@@ -5,6 +5,7 @@ import { CONFIG } from "@/config/constants";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { changeEvent, concepts, slug, type Concept } from "./concepts";
 import { Signal } from "./Signal";
+import { Postcard } from "./Postcard";
 import "./study.css";
 
 const range = (n: number, from: number, to: number) => Math.min(1, Math.max(0, (n - from) / (to - from)));
@@ -72,6 +73,7 @@ export function Study({ children }: { children: ReactNode }) {
       <div ref={spacer} data-footer-distance="" style={{ height: CONFIG.footerLab.DISTANCE_VH + "dvh" }} />
       <footer ref={footer} className="ending-stage" aria-label="Contact">
         {concept === "Signal" && <Signal active={active} reduced={reduced} back={goBack} />}
+        {concept === "Postcard" && <Postcard back={goBack} />}
       </footer>
     </div>
   );
