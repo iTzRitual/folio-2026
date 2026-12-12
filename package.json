@@ -9,6 +9,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test:mobile": "node scripts/check-browser.mjs --mobile",
     "test:browser": "node scripts/check-browser.mjs",
     "test:portfolio": "node scripts/check-browser.mjs --portfolio",
     "test:scrollbar": "node scripts/check-browser.mjs --scrollbar",

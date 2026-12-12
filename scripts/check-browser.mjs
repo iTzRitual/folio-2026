@@ -1,3 +1,4 @@
+import { checkMobileBrowser } from "./check-mobile-browser.mjs";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -114,6 +115,7 @@ const profileRoot = path.resolve(tmpdir());
 const profile = await mkdtemp(path.join(profileRoot, "folio-browser-check-"));
 try {
   const urlIndex = process.argv.indexOf("--url");
+  const mobile = process.argv.includes("--mobile");
   const loading = process.argv.includes("--loading");
   const portfolio = process.argv.includes("--portfolio");
   const scrollbar = process.argv.includes("--scrollbar");
@@ -134,12 +136,12 @@ try {
     server.stdout.on("data", record);
     server.stderr.on("data", record);
   }
-  const url = new URL(profiling || loading ? "/" : "/lab/regression", base).href;
+  const url = new URL(mobile || profiling || loading ? "/" : "/lab/regression", base).href;
   await waitForServer(url, server);
   browser = spawn(binary, [
     "--headless=new", "--no-first-run", "--no-default-browser-check",
     "--remote-debugging-port=0", `--user-data-dir=${profile}`,
-    ...(profiling ? [] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]), "about:blank",
+    ...(profiling || process.argv.includes("--native-gpu") ? [] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]), "about:blank",
   ], { windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
   const endpoint = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("Browser did not expose a DevTools endpoint")), timeout);
@@ -158,9 +160,11 @@ try {
     socket.addEventListener("error", reject, { once: true });
   });
   const devtools = new DevTools(socket);
-  const { targetId } = await devtools.send("Target.createTarget", { url: loading || portfolio || scrollbar || recovery || desktop || model || layout || profiling ? "about:blank" : url });
+  const { targetId } = await devtools.send("Target.createTarget", { url: mobile || loading || portfolio || scrollbar || recovery || desktop || model || layout || profiling ? "about:blank" : url });
   const { sessionId } = await devtools.send("Target.attachToTarget", { targetId, flatten: true });
-  if (profiling) {
+  if (mobile) {
+    console.log(await checkMobileBrowser(devtools, sessionId, base));
+  } else if (profiling) {
     const { profilePortfolioBrowser } = await import("./profile-portfolio-browser.mjs");
     console.log(await profilePortfolioBrowser(devtools, sessionId, base, path.join(root, "plans/production-profile"), root));
   } else if (loading) {

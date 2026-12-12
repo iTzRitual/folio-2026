@@ -10,7 +10,8 @@ Use Node 22 or newer and an installed Chrome or Edge. Set `BROWSER_BINARY` when 
 | --- | --- |
 | `npm run test:browser` | Production GPU startup, collision, entrance, seams, resting simulation, effect ownership and capture resource cleanup |
 | `npm run test:model` | Mounted model topology, compiled transmission samples, simulation activity and video lifecycle through quality and visibility changes |
-| `npm run test:layout` | Font-ready DOM mirrors at ten viewports, three Bio variants and fine/coarse input; complete copy, projection, row pitch, horizontal clearance, scroll extent and final Bio reachability |
+| `npm run test:layout` | Desktop DOM mirrors at four viewports, three Bio variants and both pointer modes, including line widths and Bio reachability |
+| `npm run test:mobile` | Eight touch viewports, theme, scroll-driven previews, case study flight, browser history, workstation reveal and reduced-motion direct entry |
 | `npm run test:portfolio` | Keyboard study entry/reading/return, native focus, responsive reflow and complete history camera handoff |
 | `npm run test:scrollbar` | Native capture, outside release, cancellation, resize and subsequent click |
 | `npm run test:desktop` | Interrupted app switches and independent return snapshots through native controls |

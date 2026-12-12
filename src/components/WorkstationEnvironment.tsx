@@ -9,14 +9,20 @@ import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { getCRTReferenceFrame, getRequiredObject } from "@/lib/crtScreen";
 import { createWorkstationShadow } from "@/lib/workstationShadow";
 import { workstationToScreen } from "@/lib/workstationFrame";
+import { DeskFloor } from "./Mobile/DeskFloor";
 import { Block, DesktopProxies, MusicCabinet, WallProxies } from "./WorkstationBlockout";
 
-export function WorkstationEnvironment({ width }: { width: number }) {
+export function WorkstationEnvironment({ width, portrait }: { width: number; portrait: boolean }) {
   const { scene: crt } = useGLTF(CONFIG.workstation.CRT_MODEL_URL);
   const { scene: keyboard } = useGLTF(CONFIG.workstation.KEYBOARD_MODEL_URL);
   const { scene: turntable } = useGLTF(CONFIG.workstation.TURNTABLE_MODEL_URL);
   const { scene: desk } = useGLTF(CONFIG.workstation.DESK_MODEL_URL);
-  const { workstation: w, lighting } = useDebugSettings();
+  const { workstation, lighting } = useDebugSettings();
+  const w = useMemo(() => portrait ? {
+    ...workstation,
+    monitorYaw: 0,
+    keyboardPosition: { ...workstation.keyboardPosition, x: workstation.keyboardPosition.x + CONFIG.mobile.DESK.KEYBOARD_OFFSET_X },
+  } : workstation, [portrait, workstation]);
   const gl = useThree((state) => state.gl);
   const accessories = useRef<Group>(null);
   const shadows = useMemo(() => [createWorkstationShadow(), createWorkstationShadow()], []);
@@ -78,25 +84,26 @@ export function WorkstationEnvironment({ width }: { width: number }) {
     };
     const id = requestAnimationFrame(capture);
     return () => cancelAnimationFrame(id);
-  }, [gl, resources, shadows, w, supportY, deskWidth, deskDepth, cabinet]);
+  }, [gl, resources, shadows, w, supportY, deskWidth, deskDepth, cabinet, portrait]);
   const night = lighting.mode === "night";
   return <group name="WorkstationEnvironment" matrix={matrix} matrixAutoUpdate={false}>
     <group name="MainDesk">
       <primitive object={resources.deskModel} position={[w.deskPosition.x, supportY, w.deskPosition.z]} scale={[w.deskScale.x, w.deskScale.y, w.deskScale.z]} />
       {[-1, 1].flatMap(x => [-1, 1].map(z => <Block key={`${x}:${z}`} size={[0.038, 0.68, 0.038]} position={[w.deskPosition.x + x * (deskWidth / 2 - 0.065), supportY - 0.38, w.deskPosition.z + z * (deskDepth / 2 - 0.08)]} color="#353a37" />))}
       <primitive object={resources.keyboardModel} position={[w.keyboardPosition.x, supportY + w.keyboardPosition.y, w.keyboardPosition.z]} rotation={degrees(w.keyboardRotation)} scale={w.keyboardScale} />
-      <group ref={accessories}><DesktopProxies supportY={supportY} worldScale={scale} /></group>
+      <group ref={accessories}><DesktopProxies supportY={supportY} worldScale={scale} portrait={portrait} /></group>
       <mesh name="DeskContactShadow" position={[w.deskPosition.x, supportY + CONFIG.workstation.CONTACT_SHADOW_OFFSET, w.deskPosition.z]} rotation={[Math.PI / 2, 0, 0]} material={shadows[0].material} raycast={() => null}>
         <planeGeometry args={[deskWidth, deskDepth]} />
       </mesh>
     </group>
+    {portrait && <DeskFloor surfaceY={supportY} centerX={w.deskPosition.x} frontZ={w.deskPosition.z + deskDepth / 2} />}
     <MusicCabinet supportY={supportY}>
       <primitive object={resources.turntableModel} position={[w.turntablePosition.x, w.turntablePosition.y, w.turntablePosition.z]} rotation={degrees(w.turntableRotation)} scale={w.turntableScale} />
       <mesh name="TurntableContactShadow" position={[0, CONFIG.workstation.CONTACT_SHADOW_OFFSET, 0]} rotation={[Math.PI / 2, 0, 0]} material={shadows[1].material} raycast={() => null}>
         <planeGeometry args={[cabinet.x, cabinet.z]} />
       </mesh>
     </MusicCabinet>
-    <WallProxies supportY={supportY} />
+    <WallProxies supportY={supportY} portrait={portrait} />
     <Block name="Floor" size={[CONFIG.workstation.WALL_SIZE.x, 0.04, 6]} position={[0, supportY - 0.74, 0]} color="#51554f" />
     <ambientLight intensity={lighting.fillLight * (night ? CONFIG.workstation.LIGHT_NIGHT_FILL_MULT : 1)} color={night ? "#a8b9db" : "#e1dfd0"} />
     <pointLight name="WindowLight" position={[w.windowPosition.x, supportY + w.windowPosition.y, w.windowPosition.z + CONFIG.workstation.LIGHT_WINDOW_OFFSET_Z]} intensity={lighting.windowLight * (night ? CONFIG.workstation.LIGHT_NIGHT_WINDOW_MULT : 1) * scale * scale} distance={3 * scale} decay={2} color={night ? "#6c94ce" : "#d9eceb"} />

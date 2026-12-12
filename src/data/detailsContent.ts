@@ -23,7 +23,6 @@ export type DetailsListSectionKey = Exclude<DetailsSectionKey, "bio">;
 type DetailsSectionContent = {
   heading: string;
   wideLines: readonly string[];
-  narrowLines: readonly string[];
 };
 
 const experienceLines = experienceData.map(
@@ -41,32 +40,26 @@ export const DETAILS_SECTION_CONTENT = {
   experience: {
     heading: "Experience",
     wideLines: experienceLines,
-    narrowLines: experienceLines,
   },
   skills: {
     heading: "Skills",
     wideLines: skillsData,
-    narrowLines: skillsData,
   },
   projects: {
     heading: "Featured Projects",
     wideLines: projectsData.map((item) => item.name),
-    narrowLines: projectsData.map((item) => item.title),
   },
   achievements: {
     heading: "Achievements",
     wideLines: achievementsData.map((item) => item.name),
-    narrowLines: achievementsData.map((item) => item.name),
   },
   education: {
     heading: "Education",
     wideLines: educationLines,
-    narrowLines: educationLines,
   },
   courses: {
     heading: "Courses\n& Certifications",
     wideLines: courseLines,
-    narrowLines: courseLines,
   },
 } satisfies Record<DetailsListSectionKey, DetailsSectionContent>;
 

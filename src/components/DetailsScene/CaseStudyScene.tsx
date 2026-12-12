@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Html } from "@react-three/drei";
 import { gsap } from "gsap";
 import * as THREE from "three";
+import { projectReel } from "@/lib/mobileComposition";
+import { StudyControls } from "../Mobile/StudyControls";
 import { CONFIG } from "@/config/constants";
 import { projectsData } from "@/data/content";
 import {
@@ -18,9 +19,6 @@ import { applyCaseStudyCamera } from "@/lib/caseStudyCamera";
 import { curlUniforms } from "@/lib/detailsCurl";
 import { CaseStudyCopy, useCaseStudyLayout } from "./CaseStudyCopy";
 import { CaseStudyReturn } from "./CaseStudyReturn";
-import { CaseStudyExternalLink } from "./CaseStudyExternalLink";
-import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
-import { useHeroLayout } from "@/context/HeroLayoutContext";
 import {
     acquireRootScrollLock,
     type RootScrollLockLease,
@@ -40,10 +38,6 @@ export function CaseStudyScene() {
     const { close, restoreFocus } = useCaseStudyActions();
     const { camera, viewport, size } = useThree();
     const prefersReducedMotion = usePrefersReducedMotion();
-    const { layoutMode, compactHeight, inputMode } = useSceneCapabilities();
-    const { leftX, rightX } = useHeroLayout();
-    const narrowStudy = layoutMode === "narrow";
-    const nativeStudyScroll = inputMode === "coarse";
     const tuning = useDebugSettings().projectPreview;
 
     // Kept past the close, so the copy fading out is still the copy that was
@@ -58,48 +52,34 @@ export function CaseStudyScene() {
     const reveal = useRef(0);
     const engaged = useRef(false);
     const contentRef = useRef<THREE.Group>(null);
-    const stickyOffsetRef = useRef(0);
-    const externalPositionRef = useRef(new THREE.Vector3());
-    const scrollSurfaceRef = useRef<HTMLDivElement>(null);
-    const calculateScrollPosition = useCallback(
-        (
-            _element: THREE.Object3D,
-            _camera: THREE.Camera,
-            currentSize: { width: number; height: number },
-        ) => [currentSize.width / 2, currentSize.height / 2],
-        [],
-    );
-
     // The frame the camera lands in, which every measurement below is authored
     // against: the plate stays the same size in world units the whole way, so
     // the frame is only ever a matter of how close the camera gets to it.
-    const plateWidth =
-        (narrowStudy
-            ? (rightX - leftX) *
-              (compactHeight
-                  ? CONFIG.projectPreview.MOBILE_COMPACT_WIDTH_FRACTION
-                  : CONFIG.projectPreview.MOBILE_WIDTH_FRACTION)
-            : viewport.width * CONFIG.projectPreview.WIDTH_FRACTION) *
-        tuning.sizeMult;
+    const reel = projectReel(size.width, size.height);
+    const mobile = reel.compact;
+    const plateWidth = mobile
+        ? viewport.width * reel.previewWidth / size.width
+        : viewport.width * CONFIG.projectPreview.WIDTH_FRACTION * tuning.sizeMult;
     const plateHeight = plateWidth / CONFIG.projectPreview.ASPECT;
-    const fill = narrowStudy ? cfg.MOBILE_FILL : cfg.FILL;
+    const fill = mobile ? Math.min(CONFIG.mobile.CASE_FILL, size.height * .81 / size.width) : cfg.FILL;
     const distance =
         (CONFIG.scene.CAMERA_REST_Z * plateWidth) / (fill * viewport.width);
     const frameWidth = plateWidth / fill;
     const frameHeight = frameWidth / (viewport.width / viewport.height);
-    const em = frameWidth * (narrowStudy ? cfg.MOBILE_EM_MULT : cfg.EM_MULT);
-    const textWidth =
-        frameWidth *
-        (narrowStudy ? cfg.MOBILE_TEXT_WIDTH_MULT : cfg.TEXT_WIDTH_MULT);
+    const em = frameWidth * (mobile ? Math.min(22, Math.max(17, size.width * .046)) / size.width : cfg.EM_MULT);
+    const textWidth = frameWidth * (mobile ? Math.min(.89, 590 / size.width) : cfg.TEXT_WIDTH_MULT);
     const pxPerUnit = frameWidth > 0 ? size.width / frameWidth : 0;
 
-    const layout = useCaseStudyLayout(study, em, textWidth, pxPerUnit);
+    const top = mobile ? 88 / pxPerUnit : 0;
+    const plateOffset = mobile ? frameHeight * .5 - top - plateHeight * .5 : cfg.PLATE_OFFSET * frameHeight;
+    const gap = mobile ? em * 1.65 : frameHeight * cfg.COPY_GAP_MULT;
+    const layout = useCaseStudyLayout(study, em, textWidth, pxPerUnit, mobile);
     const limit = Math.max(
-        layout.height + frameHeight * cfg.SCROLL_OVERSHOOT_MULT,
+        mobile ? top + plateHeight + gap + layout.height + em * 4 - frameHeight : layout.height + frameHeight * cfg.SCROLL_OVERSHOOT_MULT,
         0,
     );
-    const transitionSettingsRef = useRef({ prefersReducedMotion, narrowStudy });
-    transitionSettingsRef.current = { prefersReducedMotion, narrowStudy };
+    const transitionSettingsRef = useRef({ prefersReducedMotion });
+    transitionSettingsRef.current = { prefersReducedMotion };
 
     useEffect(() => {
         const transition = transitionSettingsRef.current;
@@ -108,9 +88,7 @@ export function CaseStudyScene() {
                 progress: 0,
                 duration: transition.prefersReducedMotion
                     ? 0
-                    : transition.narrowStudy
-                      ? cfg.MOBILE_CLOSE_DURATION
-                      : cfg.CLOSE_DURATION,
+                    : cfg.CLOSE_DURATION,
                 ease: "power3.inOut",
                 overwrite: true,
             });
@@ -131,9 +109,7 @@ export function CaseStudyScene() {
                 duration:
                     transition.prefersReducedMotion || instant
                         ? 0
-                        : transition.narrowStudy
-                          ? cfg.MOBILE_FLIGHT_DURATION
-                          : cfg.FLIGHT_DURATION,
+                        : cfg.FLIGHT_DURATION,
                 ease: "power3.inOut",
                 overwrite: true,
             },
@@ -157,13 +133,7 @@ export function CaseStudyScene() {
             0,
             limit,
         );
-        if (nativeStudyScroll) {
-            scrollSurfaceRef.current?.scrollTo(
-                0,
-                scrollTarget.current * Math.max(pxPerUnit, 1),
-            );
-        }
-    }, [openIndex, nativeStudyScroll, limit, pxPerUnit]);
+    }, [openIndex, limit, pxPerUnit]);
 
     useEffect(() => {
         if (openIndex === null) return;
@@ -194,17 +164,12 @@ export function CaseStudyScene() {
             const next = positions[event.key];
             event.preventDefault();
             scrollTarget.current = THREE.MathUtils.clamp(next, 0, limit);
-            if (nativeStudyScroll) {
-                scrollSurfaceRef.current?.scrollTo(
-                    0,
-                    scrollTarget.current * Math.max(pxPerUnit, 1),
-                );
-            }
+            if (mobile) document.querySelector("[data-study-scroll]")?.scrollTo(0, scrollTarget.current * pxPerUnit);
         };
 
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [openIndex, close, frameHeight, limit, nativeStudyScroll, pxPerUnit]);
+    }, [openIndex, close, frameHeight, limit, pxPerUnit, mobile]);
 
     // The page scroll drives the details sheet, so leaving it live would slide
     // the sheet out from under a camera that is no longer looking at it. Handed
@@ -242,12 +207,13 @@ export function CaseStudyScene() {
     );
 
     useEffect(() => {
-        if (openIndex === null || nativeStudyScroll) return;
+        if (openIndex === null) return;
         // Capture phase, and stopped for good: the page's smooth-scroll runner
         // listens on window and scrolls the document itself, which `overflow:
         // hidden` does nothing about. Taking the event before it reaches anyone
         // is the only way to keep the wheel without tearing that runner down.
         const onWheel = (event: WheelEvent) => {
+            if (mobile) return;
             // Only the vertical half. A sideways two-finger flick is the
             // browser's own back gesture, and a better way out of a case study
             // than anything worth reimplementing here. It is still taken off
@@ -277,7 +243,7 @@ export function CaseStudyScene() {
         });
         return () =>
             window.removeEventListener("wheel", onWheel, { capture: true });
-    }, [openIndex, size.height, frameHeight, layout.height, nativeStudyScroll, limit]);
+    }, [openIndex, size.height, frameHeight, layout.height, limit, mobile]);
 
     // Ahead of everything that reads what it writes, so the plate, the curl and
     // the sheet all act on this frame's flight rather than the last one's.
@@ -290,7 +256,7 @@ export function CaseStudyScene() {
         engaged.current = flying;
 
         const dt = Math.min(delta, 1 / 30);
-        scroll.current = prefersReducedMotion
+        scroll.current = prefersReducedMotion || mobile
             ? scrollTarget.current
             : THREE.MathUtils.damp(
                 scroll.current,
@@ -301,8 +267,7 @@ export function CaseStudyScene() {
 
         const target = anchor.current;
         const plateY =
-            target.y + cfg.PLATE_OFFSET * frameHeight + scroll.current * p;
-        stickyOffsetRef.current = scroll.current * p;
+            target.y + plateOffset * (mobile ? p : 1) + scroll.current * p;
 
         applyCaseStudyCamera(camera, target, distance, p);
 
@@ -345,25 +310,15 @@ export function CaseStudyScene() {
         if (content) {
             content.position.set(
                 target.x - textWidth / 2,
-                plateY - plateHeight / 2 - frameHeight * cfg.COPY_GAP_MULT,
+                plateY - plateHeight / 2 - gap,
                 target.z,
             );
             content.visible = p > 1e-3;
         }
 
-        const ctaFontSize = em * cfg.MOBILE_CTA_SIZE_EM;
-        const ctaWidth = ctaFontSize * 7.8;
-        const ctaHeight = ctaFontSize * 2.45;
-        const ctaInset = em * cfg.MOBILE_CTA_INSET_EM;
-        externalPositionRef.current.set(
-            target.x + plateWidth / 2 - ctaWidth / 2 - ctaInset,
-            plateY - plateHeight / 2 + ctaHeight / 2 + ctaInset,
-            target.z + 0.01,
-        );
     }, -1);
 
     return (
-        <>
         <group ref={contentRef} visible={false}>
             {study && (
                 <>
@@ -377,15 +332,12 @@ export function CaseStudyScene() {
                       the study's own masthead, and it leaves with the image
                       the copy scrolls up past.
                     */}
-                    <CaseStudyReturn
+                    {mobile ? (openIndex !== null && <StudyControls
+                        project={study} height={(limit + frameHeight) * pxPerUnit}
+                        scale={pxPerUnit} scrollTargetRef={scrollTarget} />) : <CaseStudyReturn
                         position={[
                             (textWidth - plateWidth) / 2,
-                            narrowStudy
-                                ? plateHeight / 2 + frameHeight * (
-                                    cfg.COPY_GAP_MULT - cfg.PLATE_OFFSET +
-                                    0.5 - cfg.MOBILE_RETURN_TOP_FRACTION
-                                )
-                                : plateHeight + frameHeight * (
+                            plateHeight + frameHeight * (
                                     cfg.COPY_GAP_MULT + cfg.MARK_GAP_MULT
                                 ),
                             0,
@@ -395,55 +347,9 @@ export function CaseStudyScene() {
                         em={em}
                         width={plateWidth}
                         pxPerUnit={pxPerUnit}
-                        stickyOffsetRef={narrowStudy ? stickyOffsetRef : undefined}
-                    />
+                    />}
                 </>
             )}
         </group>
-        {narrowStudy && study && (
-            <CaseStudyExternalLink
-                href={study.link}
-                positionRef={externalPositionRef}
-                progressRef={reveal}
-                em={em}
-                pxPerUnit={pxPerUnit}
-            />
-        )}
-        {nativeStudyScroll && openIndex !== null && (
-            <Html
-                fullscreen
-                calculatePosition={calculateScrollPosition}
-                zIndexRange={[
-                    cfg.MOBILE_SCROLL_Z_INDEX,
-                    cfg.MOBILE_SCROLL_Z_INDEX,
-                ]}
-                className="pointer-events-none"
-            >
-                <div
-                    ref={scrollSurfaceRef}
-                    aria-hidden
-                    className="absolute inset-0 overflow-y-auto overflow-x-hidden pointer-events-auto"
-                    style={{
-                        touchAction: "pan-y",
-                        overscrollBehaviorY: "contain",
-                    }}
-                    onScroll={(event) => {
-                        scrollTarget.current = THREE.MathUtils.clamp(
-                            event.currentTarget.scrollTop / Math.max(pxPerUnit, 1),
-                            0,
-                            limit,
-                        );
-                    }}
-                >
-                    <div
-                        className="pointer-events-none w-px"
-                        style={{
-                            height: `${size.height + limit * pxPerUnit}px`,
-                        }}
-                    />
-                </div>
-            </Html>
-        )}
-        </>
     );
 }

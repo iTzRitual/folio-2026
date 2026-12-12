@@ -7,6 +7,7 @@ import { useGLTF } from "@react-three/drei";
 import { WorkstationTextureLoader } from "./Workstation/WorkstationTextureLoader";
 import { CONFIG } from "@/config/constants";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
+import { Polaroids } from "./Mobile/Polaroids";
 import { PersonalProps } from "./WorkstationPersonalProps";
 import { LevitatingLamp } from "./LevitatingLamp";
 import { WorkstationAsset } from "./WorkstationAsset";
@@ -39,26 +40,31 @@ function FramedArtwork({ name, position, size, rotation, texture }: {
   </group>;
 }
 
-export function DesktopProxies({ supportY, worldScale }: { supportY: number; worldScale: number }) {
+export function DesktopProxies({ supportY, worldScale, portrait }: { supportY: number; worldScale: number; portrait: boolean }) {
+  const desk = CONFIG.mobile.DESK;
+  const pad = portrait ? desk.PAD_CENTER : CONFIG.workstation.MOUSE_PAD_CENTER;
+  const mouse = portrait ? desk.MOUSE_OFFSET : { x: 0, z: 0 };
   const { workstation: w } = useDebugSettings();
   return <group name="DesktopAccessories">
-    <DeskCollectionProps supportY={supportY} />
-    <group name="StudioHeadphones" position={xyz(CONFIG.workstation.HEADPHONES_POSITION, supportY)}
+    <DeskCollectionProps supportY={supportY} portrait={portrait} />
+    {!portrait && <group name="StudioHeadphones" position={xyz(CONFIG.workstation.HEADPHONES_POSITION, supportY)}
       rotation={[0, MathUtils.degToRad(CONFIG.workstation.HEADPHONES_YAW), 0]}>
       <WorkstationAsset url={CONFIG.workstation.HEADPHONES_MODEL_URL} intensity={CONFIG.workstation.MOUSE_ENV_INTENSITY} />
-    </group>
-    <group name="MousePad" position={[
-      CONFIG.workstation.MOUSE_PAD_CENTER.x,
-      supportY,
-      CONFIG.workstation.MOUSE_PAD_CENTER.z,
-    ]}>
+    </group>}
+    <group name="MousePad" position={[pad.x, supportY, pad.z]} scale={portrait ? [desk.PAD_SCALE.x, 1, desk.PAD_SCALE.z] : 1}>
       <WorkstationAsset url={CONFIG.workstation.MOUSE_PAD_MODEL_URL} intensity={CONFIG.workstation.MOUSE_ENV_INTENSITY} />
     </group>
-    <group name="Mouse" position={xyz(w.mousePosition, supportY + CONFIG.workstation.MOUSE_PAD_THICKNESS)} rotation={[0, MathUtils.degToRad(CONFIG.workstation.PROXY_YAW.mouse), 0]}>
+    <group name="Mouse" position={[
+      w.mousePosition.x + mouse.x,
+      supportY + CONFIG.workstation.MOUSE_PAD_THICKNESS + w.mousePosition.y,
+      w.mousePosition.z + mouse.z,
+    ]} rotation={[0, MathUtils.degToRad(CONFIG.workstation.PROXY_YAW.mouse), 0]}>
       <WorkstationAsset url={CONFIG.workstation.MOUSE_MODEL_URL} intensity={CONFIG.workstation.MOUSE_ENV_INTENSITY} />
     </group>
-    <WorkstationController supportY={supportY} />
-    <LevitatingLamp supportY={supportY} worldScale={worldScale} />
+    {!portrait && <WorkstationController supportY={supportY} />}
+    <group position={[portrait ? desk.LAMP_X : 0, 0, portrait ? desk.LAMP_Z : 0]}>
+      <LevitatingLamp supportY={supportY} worldScale={worldScale} disabled={portrait} />
+    </group>
   </group>;
 }
 
@@ -85,8 +91,14 @@ export function MusicCabinet({ supportY, children }: { supportY: number; childre
   </group>;
 }
 
-export function WallProxies({ supportY }: { supportY: number }) {
+export function WallProxies({ supportY, portrait }: { supportY: number; portrait: boolean }) {
+  const desk = CONFIG.mobile.DESK;
   const { workstation: w, lighting } = useDebugSettings();
+  const aspect = useThree(state => state.size.width / state.size.height);
+  const tablet = MathUtils.smoothstep(aspect, .565, .79);
+  const framePosition = (mobile: Point, desktop: Point) => portrait
+    ? xyz({ ...mobile, x: mobile.x + tablet * desk.FRAME_OFFSET_TABLET }, supportY)
+    : xyz(desktop, supportY);
   const [portraitArtwork, ronaldoArtwork] = useLoader(WorkstationTextureLoader, [
     CONFIG.workstation.ARTWORK_PORTRAIT_URL,
     CONFIG.workstation.ARTWORK_RONALDO_URL,
@@ -118,22 +130,22 @@ export function WallProxies({ supportY }: { supportY: number }) {
         <meshBasicMaterial map={city} color={view.tint[lighting.mode]} toneMapped={false} fog={false} />
       </mesh>
     </group>
-    <PersonalProps supportY={supportY} />
+    {portrait ? <Polaroids supportY={supportY} tablet={tablet} /> : <PersonalProps supportY={supportY} />}
     <FramedArtwork
       name="PortraitArtwork"
-      position={xyz(w.portraitArtworkPosition, supportY)}
+      position={framePosition(desk.PORTRAIT_FRAME, w.portraitArtworkPosition)}
       size={CONFIG.workstation.ARTWORK_PORTRAIT_SIZE}
       rotation={CONFIG.workstation.ARTWORK_ROTATION.portrait}
       texture={portraitArtwork}
     />
     <FramedArtwork
       name="RonaldoArtwork"
-      position={xyz(w.ronaldoArtworkPosition, supportY)}
+      position={framePosition(desk.RONALDO_FRAME, w.ronaldoArtworkPosition)}
       size={CONFIG.workstation.ARTWORK_RONALDO_SIZE}
       rotation={CONFIG.workstation.ARTWORK_ROTATION.ronaldo}
       texture={ronaldoArtwork}
     />
-    <group name="WallSkateboard" position={xyz(w.skateboardPosition, supportY)} rotation={[0, 0, MathUtils.degToRad(CONFIG.workstation.PROXY_YAW.skateboard)]}>
+    <group name="WallSkateboard" position={xyz(portrait ? desk.BOARD : w.skateboardPosition, supportY)} scale={portrait ? desk.BOARD.scale : 1} rotation={[0, 0, MathUtils.degToRad(CONFIG.workstation.PROXY_YAW.skateboard)]}>
       <WorkstationAsset url={CONFIG.workstation.SKATEBOARD_MODEL_URL} intensity={CONFIG.workstation.SKATEBOARD_ENV_INTENSITY} />
     </group>
     <group name="WindowsillPlant" position={xyz(w.plantPosition, supportY)}>

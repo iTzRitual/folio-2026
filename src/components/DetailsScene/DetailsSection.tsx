@@ -22,6 +22,7 @@ interface DetailsSectionProps {
     headingX: number;
     headingY: number;
     bodyX: number;
+    columnWidth?: number;
     bodyY: number;
     bodyAnchorX: "left" | "right";
     direction: "leftToRight" | "rightToLeft";
@@ -32,9 +33,6 @@ interface DetailsSectionProps {
     startTrigger: boolean;
     staggerStep: number;
     headingGroupRef?: RefObject<Group | null>;
-    columns?: number;
-    columnWidth?: number;
-    activeItemIndex?: number | null;
 }
 
 export const DetailsSection = memo(function DetailsSection({
@@ -43,6 +41,7 @@ export const DetailsSection = memo(function DetailsSection({
     headingX,
     headingY,
     bodyX,
+    columnWidth,
     bodyY,
     bodyAnchorX,
     direction,
@@ -53,11 +52,7 @@ export const DetailsSection = memo(function DetailsSection({
     startTrigger,
     staggerStep,
     headingGroupRef,
-    columns = 1,
-    columnWidth = 0,
-    activeItemIndex = null,
 }: DetailsSectionProps) {
-    const rows = Math.ceil(items.length / columns);
 
     return (
         <>
@@ -91,11 +86,10 @@ export const DetailsSection = memo(function DetailsSection({
             </group>
 
             {items.map((item, index) => {
-                const column = Math.floor(index / rows);
-                const row = index % rows;
+                if (!item.text) return null;
                 const position: [number, number, number] = [
-                    bodyX + column * columnWidth,
-                    bodyY - row * bodyLineHeight,
+                    bodyX + (columnWidth && index % 2 ? columnWidth : 0),
+                    bodyY - (columnWidth ? Math.floor(index / 2) : index) * bodyLineHeight,
                     0,
                 ];
                 const role: ThemeRole = item.href ? "bg" : "textBody";
@@ -126,7 +120,6 @@ export const DetailsSection = memo(function DetailsSection({
                         href={item.href}
                         previewImage={item.previewImage}
                         caseStudyIndex={item.caseStudyIndex}
-                        active={activeItemIndex === index}
                         rowPitchEm={bodyLineHeight / bodyFontSize}
                         {...shared}
                     />

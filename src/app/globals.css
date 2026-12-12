@@ -60,6 +60,7 @@
 }
 
 html {
+    background: var(--bg);
     scrollbar-width: none;
     -ms-overflow-style: none;
 }
@@ -147,3 +148,39 @@ p .block-line-wrapper {
     background: var(--bg);
     color: var(--text-primary);
 }
+
+.mobile-study {
+    width: 100vw;
+    height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y pinch-zoom;
+    opacity: 0;
+    scrollbar-width: none;
+    color: var(--text-primary);
+}
+
+.mobile-study nav {
+    position: sticky;
+    top: 0;
+    padding: env(safe-area-inset-top) max(5.5vw, env(safe-area-inset-right)) 0;
+    height: calc(env(safe-area-inset-top) + 60px);
+    margin-bottom: calc(-60px - env(safe-area-inset-top));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: clamp(17px, 4vw, 22px);
+    letter-spacing: -.03em;
+    font-weight: 300;
+    background: var(--bg);
+    box-shadow: 0 7px 12px var(--bg);
+}
+
+.mobile-study :is(button, a) {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    cursor: pointer;
+}
+
+.mobile-study button { font-weight: 800; }

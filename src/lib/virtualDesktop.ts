@@ -1,14 +1,15 @@
 import * as THREE from "three";
+import { mobileComposition } from "./mobileComposition";
 import { CONFIG } from "@/config/constants";
 import type { DebugSettings } from "@/config/debugSettings";
 import { buildCustomAberrationProgram } from "@/lib/customAberrationShader";
 
-type DesktopTuning = DebugSettings["desktop"];
+export type DesktopTuning = DebugSettings["desktop"] & { compact?: boolean };
 
 type DockApp = {
   id: string;
   label: string;
-  icon: "finder" | "safari" | "vscode" | "codex" | "gaming" | "notes" | "music" | "mail";
+  icon: "finder" | "safari" | "vscode" | "codex" | "gaming" | "notes" | "music" | "mail" | "play";
   isRunning: boolean;
 };
 
@@ -23,6 +24,10 @@ export const DOCK_APPS: DockApp[] = [
   { id: "mail", label: "Mail — Contact", icon: "mail", isRunning: false },
 ];
 
+const mobileApps: DockApp[] = [
+  { id: "clips", label: "PlayStation clips", icon: "play", isRunning: false },
+  ...DOCK_APPS.filter(app => app.id === "vscode"),
+];
 export const SAFARI_DOCK_INDEX = DOCK_APPS.findIndex((app) => app.id === "safari");
 export const VSCODE_DOCK_INDEX = DOCK_APPS.findIndex((app) => app.id === "vscode");
 export const WORKSTATION_WALLPAPER_SRC = "/media/workstation/wallpaper.jpeg";
@@ -86,6 +91,7 @@ function getDockLayout(
   textureHeight: number,
   tuning: DesktopTuning,
 ) {
+  const apps = tuning.compact ? mobileApps : DOCK_APPS;
   const screenMargin =
     Math.min(textureWidth, textureHeight) *
     CONFIG.workstation.BROWSER_SAFE_MARGIN_MULT;
@@ -98,7 +104,7 @@ function getDockLayout(
   const horizontalPadding = height * 0.16;
   const itemSize = height - horizontalPadding * 2;
   const itemsWidth =
-    itemSize * DOCK_APPS.length + itemGap * (DOCK_APPS.length - 1);
+    itemSize * apps.length + itemGap * (apps.length - 1);
   const width = itemsWidth + horizontalPadding * 2;
   const x = (textureWidth - width) / 2 + tuning.dockOffsetX * screenUnit;
   const y =
@@ -112,6 +118,7 @@ function getDockLayout(
     y,
     width,
     height,
+    apps,
     itemGap,
     itemSize,
     centerX: x + width / 2,
@@ -291,7 +298,7 @@ export function getDockHoveredIndex(
   let hoveredIndex = 0;
   let closestDistance = Number.POSITIVE_INFINITY;
 
-  for (let index = 0; index < DOCK_APPS.length; index += 1) {
+  for (let index = 0; index < layout.apps.length; index += 1) {
     const item = getDockItemBounds(layout, scales, x, index);
     const distance = Math.abs(pointerX - (item.x + item.width / 2));
 
@@ -313,7 +320,7 @@ function drawDockTooltip(
   activeScale: number,
 ) {
   const item = getDockItemBounds(layout, scales, x, index);
-  const label = DOCK_APPS[index].label;
+  const label = layout.apps[index].label;
   const fontSize = Math.max(12, layout.itemSize * 0.45);
   const paddingX = fontSize * 0.55;
   const paddingY = fontSize * 0.32;
@@ -471,6 +478,21 @@ function drawDockAppIcon(
     }
   }
 
+  if (app.icon === "play") {
+    const gradient = context.createLinearGradient(item.x, item.y, item.x, item.y + item.height);
+    gradient.addColorStop(0, "#ff9069");
+    gradient.addColorStop(1, "#e93247");
+    context.fillStyle = gradient;
+    context.fillRect(item.x, item.y, item.width, item.height);
+    context.fillStyle = "#fff8ef";
+    context.beginPath();
+    context.moveTo(item.x + item.width * .37, item.y + item.height * .24);
+    context.lineTo(item.x + item.width * .76, centerY);
+    context.lineTo(item.x + item.width * .37, item.y + item.height * .76);
+    context.closePath();
+    context.fill();
+  }
+
   if (app.icon === "gaming") {
     const gradient = context.createLinearGradient(item.x, item.y, item.x, item.y + item.height);
     gradient.addColorStop(0, "#f9fbff");
@@ -599,11 +621,11 @@ function drawDock(
   context.lineWidth = Math.max(1, height * 0.018);
   context.stroke();
 
-  for (let index = 0; index < DOCK_APPS.length; index += 1) {
+  for (let index = 0; index < layout.apps.length; index += 1) {
     const item = getDockItemBounds(layout, scales, x, index);
-    drawDockAppIcon(context, DOCK_APPS[index], item);
+    drawDockAppIcon(context, layout.apps[index], item);
 
-    if (DOCK_APPS[index].isRunning) {
+    if (layout.apps[index].isRunning) {
       drawDockRunningIndicator(context, layout, item);
     }
   }
@@ -652,7 +674,7 @@ export function setDockAppRunning(
   appId: string,
   activeScale: number,
 ) {
-  const app = DOCK_APPS.find((candidate) => candidate.id === appId);
+  const app = renderer.layout.apps.find((candidate) => candidate.id === appId);
   if (!app || app.isRunning) return;
   app.isRunning = true;
   redrawDockRenderer(renderer, activeScale);
@@ -667,7 +689,7 @@ function getDockTarget(
   rightAnchor: number,
 ) {
   const { itemGap, itemSize } = layout;
-  const count = DOCK_APPS.length;
+  const count = layout.apps.length;
   const radius = itemSize * CONFIG.workstation.DOCK_MAGNIFICATION_RADIUS_MULT;
 
   if (pointerX === null || magnification === 0) {
@@ -968,6 +990,7 @@ export function createDockRenderer({
   canvas.width = width;
   canvas.height = height;
   const layout = getDockLayout(width, height, tuning);
+  if (tuning.compact) layout.apps = layout.apps.map(app => ({ ...app, isRunning: false }));
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.minFilter = THREE.LinearFilter;
@@ -979,7 +1002,7 @@ export function createDockRenderer({
     context,
     texture,
     layout,
-    scales: Array.from({ length: DOCK_APPS.length }, () => 1),
+    scales: Array.from({ length: layout.apps.length }, () => 1),
     x: layout.x,
     width: layout.width,
     anchor: null,
@@ -1030,8 +1053,9 @@ function formatToolbarTimestamp(date: Date) {
 function getToolbarLayout(
   textureWidth: number,
   context: CanvasRenderingContext2D,
+  compact: boolean,
 ) {
-  const height = textureWidth * 0.0167;
+  const height = textureWidth * (compact ? .04 : .0167);
   const fontSize = height * 0.62;
   const leftPadding = height * 0.78;
   const itemGap = height * 0.72;
@@ -1046,13 +1070,14 @@ function getToolbarLayout(
   const goX = actionsX + actionsWidth + itemGap;
   const goWidth = context.measureText("Go").width + height * 0.58;
   const menuY = height + height * 0.16;
-  const menuWidth = height * 7.4;
+  const menuWidth = height * (compact ? 8.6 : 7.4);
   const menuPadding = height * 0.28;
-  const menuItemHeight = height * 1.08;
+  const menuItemHeight = height * (compact ? 2 : 1.08);
 
   return {
     height,
     fontSize,
+    apps: compact ? mobileApps : DOCK_APPS,
     leftPadding,
     itemGap,
     appX,
@@ -1064,13 +1089,14 @@ function getToolbarLayout(
     menuWidth,
     menuPadding,
     menuItemHeight,
+    textureWidth,
   };
 }
 
-function getToolbarMenuItems(menuType: "actions" | "go") {
+function getToolbarMenuItems(menuType: "actions" | "go", apps: DockApp[]) {
   return menuType === "actions"
-    ? ["Go to Top", "Toggle Theme", "Close Folio-2026"]
-    : DOCK_APPS.map((app) => app.label);
+    ? apps === mobileApps ? ["Go to Top", "Toggle Theme"] : ["Go to Top", "Toggle Theme", "Close Folio-2026"]
+    : apps.map((app) => app.label);
 }
 
 function getToolbarMenuBounds(
@@ -1080,10 +1106,10 @@ function getToolbarMenuBounds(
   const menuX =
     (menuType === "actions" ? layout.actionsX : layout.goX) -
     layout.height * 0.34;
-  const itemCount = getToolbarMenuItems(menuType).length;
+  const itemCount = getToolbarMenuItems(menuType, layout.apps).length;
 
   return {
-    x: menuX,
+    x: Math.min(menuX, layout.textureWidth - layout.menuWidth - layout.menuPadding),
     y: layout.menuY,
     width: layout.menuWidth,
     height: layout.menuPadding * 2 + layout.menuItemHeight * itemCount,
@@ -1117,7 +1143,7 @@ export function getToolbarHit(
   if (!menuType) return null;
 
   const menu = getToolbarMenuBounds(layout, menuType);
-  const menuItemCount = getToolbarMenuItems(menuType).length;
+  const menuItemCount = getToolbarMenuItems(menuType, layout.apps).length;
 
   if (
     x < menu.x ||
@@ -1145,7 +1171,7 @@ function drawToolbarMenu(
   if (!menuType) return;
 
   const menu = getToolbarMenuBounds(layout, menuType);
-  const labels = getToolbarMenuItems(menuType);
+  const labels = getToolbarMenuItems(menuType, layout.apps);
   const radius = layout.height * 0.22;
 
   context.save();
@@ -1193,7 +1219,7 @@ function drawToolbarMenu(
       menu.x + layout.height * 0.46 + (menuType === "go" ? iconSize + layout.height * 0.26 : 0);
 
     if (menuType === "go") {
-      drawDockAppIcon(context, DOCK_APPS[index], {
+      drawDockAppIcon(context, layout.apps[index], {
         x: menu.x + layout.height * 0.34,
         y: itemY + (layout.menuItemHeight - iconSize) / 2,
         width: iconSize,
@@ -1297,7 +1323,9 @@ export function updateToolbarRenderer(
 export function createToolbarRenderer({
   sourceWidth,
   sourceHeight,
+  compact = false,
 }: {
+  compact?: boolean;
   sourceWidth: number;
   sourceHeight: number;
 }) {
@@ -1318,7 +1346,7 @@ export function createToolbarRenderer({
     canvas,
     context,
     texture,
-    layout: getToolbarLayout(width, context),
+    layout: getToolbarLayout(width, context, compact),
     menuType: null,
     hoveredMenuItem: null,
     timestamp: formatToolbarTimestamp(new Date()),
@@ -1572,7 +1600,6 @@ export function isThemeToggleHit({
   size,
   leftX,
   rightX,
-  layoutMode,
 }: {
   pageX: number;
   pageY: number;
@@ -1580,28 +1607,16 @@ export function isThemeToggleHit({
   size: { width: number; height: number };
   leftX: number;
   rightX: number;
-  layoutMode: "wide" | "narrow";
 }) {
-  const headerMargin =
-    layoutMode === "narrow"
-      ? CONFIG.header.NARROW_MARGIN_Y_PX
-      : CONFIG.header.MARGIN_Y_PX;
+  const mobile = mobileComposition(size.width, size.height);
+  const headerMargin = mobile.compact ? mobile.top : CONFIG.header.MARGIN_Y_PX;
   const verticalCenter = 1 - headerMargin / size.height;
   const verticalHitRadius = 24 / size.height;
 
   if (Math.abs(pageY - verticalCenter) > verticalHitRadius) return false;
 
-  const themeX =
-    layoutMode === "narrow"
-      ? leftX +
-        (rightX - leftX) * CONFIG.header.NARROW_THEME_SLOT_T
-      : leftX + (rightX - leftX) * CONFIG.header.SLOT_TS[2];
+  const themeX = leftX + (rightX - leftX) * (mobile.compact ? .467 : CONFIG.header.SLOT_TS[2]);
   const themeXNormalized = (themeX + viewport.width / 2) / viewport.width;
-
-  if (layoutMode === "narrow") {
-    const hitRadius = 24 / size.width;
-    return Math.abs(pageX - themeXNormalized) <= hitRadius;
-  }
 
   return (
     pageX >= themeXNormalized - 18 / size.width &&

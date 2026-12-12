@@ -6,7 +6,7 @@ import { orbitIdleSpeed, orbitMomentumStep, orbitReleaseVelocity, type OrbitDrag
 
 const C = CONFIG.projectOrbit;
 
-export function useProjectOrbitDrag(rotation: RefObject<Group | null>, orbit: RefObject<Group | null>) {
+export function useProjectOrbitDrag(rotation: RefObject<Group | null>, orbit: RefObject<Group | null>, horizontal = false) {
   const get = useThree((state) => state.get);
   const runtime = useMemo(() => ({
     enabled: false,
@@ -59,6 +59,19 @@ export function useProjectOrbitDrag(rotation: RefObject<Group | null>, orbit: Re
     runtime.cancel = cancel;
     const down = (event: PointerEvent) => {
       if (drag || event.button !== 0 || !event.isPrimary) return;
+      if (horizontal) {
+        const canvas = get().gl.domElement;
+        if (!(event.target instanceof Element) || !canvas.parentElement?.contains(event.target) || !runtime.enabled || !rotation.current) return;
+        drag = {
+          id: event.pointerId, target: event.target, x: event.clientX, y: event.clientY,
+          axis: new Vector2(1, 0), pixelsPerRadian: canvas.clientWidth * CONFIG.mobile.ORBIT_DRAG_RADIUS,
+          samples: [{ time: performance.now(), phase: rotation.current.rotation.y }],
+        };
+        runtime.held = true;
+        runtime.velocity = 0;
+        event.target.setPointerCapture(event.pointerId);
+        return;
+      }
       const hit = pick(event);
       if (!hit || !orbit.current || !rotation.current || !(event.target instanceof Element)) return;
       const { gl, camera } = get();
@@ -83,7 +96,7 @@ export function useProjectOrbitDrag(rotation: RefObject<Group | null>, orbit: Re
     };
     const move = (event: PointerEvent) => {
       if (!drag) {
-        if (event.pointerType === "mouse") cursor(pick(event) ? "grab" : null);
+        if (!horizontal && event.pointerType === "mouse") cursor(pick(event) ? "grab" : null);
         return;
       }
       if (event.pointerId !== drag.id || !rotation.current) return;
@@ -124,7 +137,7 @@ export function useProjectOrbitDrag(rotation: RefObject<Group | null>, orbit: Re
       document.removeEventListener("visibilitychange", visibility);
       document.documentElement.removeEventListener("pointerleave", leave);
     };
-  }, [get, orbit, rotation, runtime]);
+  }, [get, horizontal, orbit, rotation, runtime]);
 
   return (delta: number, enabled: boolean, reducedMotion: boolean, moving = enabled, scrollAngle = 0) => {
     if (runtime.enabled && !enabled) {

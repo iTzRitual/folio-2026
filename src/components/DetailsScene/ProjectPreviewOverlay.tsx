@@ -32,31 +32,9 @@ import {
     useProjectHoverActions,
 } from "@/context/ProjectHoverContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { projectReel } from "@/lib/mobileComposition";
 import { CONFIG } from "@/config/constants";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
-import { useHeroLayout } from "@/context/HeroLayoutContext";
-
-const SCRIM_VERTEX = /* glsl */ `
-varying vec2 vUv;
-
-void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}
-`;
-
-const SCRIM_FRAGMENT = /* glsl */ `
-uniform vec3 uColor;
-uniform float uOpacity;
-varying vec2 vUv;
-
-void main() {
-  vec2 feather = smoothstep(vec2(0.0), vec2(0.12), vUv) *
-    smoothstep(vec2(0.0), vec2(0.12), 1.0 - vUv);
-  gl_FragColor = vec4(uColor, feather.x * feather.y * uOpacity);
-}
-`;
-
 /**
  * Written every frame from the plate's own travel. Module scope because there
  * is exactly one preview plate, matching how the details curl shares its
@@ -406,11 +384,10 @@ void main() {
 `;
 
 export function ProjectPreviewOverlay() {
-    const { viewport } = useThree();
-    const { leftX, rightX } = useHeroLayout();
-    const { layoutMode, compactHeight, inputMode, qualityTier } =
+    const { viewport, size } = useThree();
+    const reel = projectReel(size.width, size.height);
+    const { inputMode, qualityTier } =
         useSceneCapabilities();
-    const fixedPreview = layoutMode === "narrow";
     const { progressRef } = useHeroTransition();
     const prefersReducedMotion = usePrefersReducedMotion();
     const debug = useDebugSettings();
@@ -425,7 +402,7 @@ export function ProjectPreviewOverlay() {
     const textures = useProjectPreviewTextures();
     const hoveredPreview = useHoveredPreview();
     const openIndex = useOpenCaseStudy();
-    const { resetHoveredPreview, chargeRef } = useProjectHoverActions();
+    const { resetHoveredPreview, chargeRef, reelRef } = useProjectHoverActions();
     // An open case study outranks the hover on both counts: the plate is its
     // opening image whatever the pointer wanders over behind it, and it has to
     // stay on screen once the pointer has left the row it was opened from.
@@ -471,28 +448,21 @@ export function ProjectPreviewOverlay() {
     // falling back to the still, and nothing is left decoding off screen.
     const loopTexture = useProjectLoopTexture(
         active ? shownPreview : null,
-        !prefersReducedMotion && qualityTier !== "low",
+        !prefersReducedMotion && (reel.compact || qualityTier !== "low"),
     );
     const stillTexture = shownPreview ? (textures[shownPreview] ?? null) : null;
     const plateTexture = loopTexture ?? stillTexture;
 
     const groupRef = useRef<THREE.Group>(null);
     const materialRef = useRef<THREE.MeshBasicMaterial>(null);
-    const scrimMaterialRef = useRef<THREE.ShaderMaterial>(null);
     const radiusUv = useMemo(() => ({ value: new THREE.Vector2(1, 1) }), []);
     const applyShader = useMemo(() => previewShader(radiusUv), [radiusUv]);
 
     const cfg = CONFIG.projectPreview;
     const tuning = debug.projectPreview;
 
-    const availableWidth = rightX - leftX;
-    const width =
-        (fixedPreview
-            ? availableWidth *
-              (compactHeight
-                  ? cfg.MOBILE_COMPACT_WIDTH_FRACTION
-                  : cfg.MOBILE_WIDTH_FRACTION)
-            : viewport.width * cfg.WIDTH_FRACTION) * tuning.sizeMult;
+    const width = reel.compact ? viewport.width * reel.previewWidth / size.width
+        : viewport.width * cfg.WIDTH_FRACTION * tuning.sizeMult;
     const height = width / cfg.ASPECT;
     const bleedSpanX = 1 + 2 * cfg.GLITCH_BLEED[0];
     const bleedSpanY = 1 + 2 * cfg.GLITCH_BLEED[1];
@@ -578,23 +548,6 @@ export function ProjectPreviewOverlay() {
         useCallback((hex: string) => {
             previewUniforms.uPreviewBg.value.set(hex);
         }, []),
-    );
-
-    const scrimUniforms = useMemo(
-        () => ({
-            uColor: { value: new THREE.Color() },
-            uOpacity: { value: 0 },
-        }),
-        [],
-    );
-
-    useSweptColor(
-        "bg",
-        groupRef,
-        useCallback(
-            (hex: string) => scrimUniforms.uColor.value.set(hex),
-            [scrimUniforms],
-        ),
     );
 
     const proxy = useRef({ reveal: 0, glitch: 0, opacity: 0, scale: 1 });
@@ -727,15 +680,8 @@ export function ProjectPreviewOverlay() {
             state.camera,
             plateDepth.current,
         );
-        const targetX = fixedPreview
-            ? rightX - width / 2
-            : (state.pointer.x * plateViewport.width) / 2;
-        const mobileCenter = compactHeight
-            ? cfg.MOBILE_COMPACT_CENTER_VIEWPORT_Y
-            : cfg.MOBILE_CENTER_VIEWPORT_Y;
-        const targetY = fixedPreview
-            ? plateViewport.height * (0.5 - mobileCenter)
-            : (state.pointer.y * plateViewport.height) / 2;
+        const targetX = reel.compact ? reelRef.current.x : (state.pointer.x * plateViewport.width) / 2;
+        const targetY = reel.compact ? reelRef.current.y : (state.pointer.y * plateViewport.height) / 2;
 
         const move = motion.current;
         const scrollY = window.scrollY;
@@ -750,7 +696,7 @@ export function ProjectPreviewOverlay() {
         // whatever that wrote; only the hover follow is damped.
         if (placed) {
             group.position.set(control.x, control.y, control.z);
-        } else if (fixedPreview) {
+        } else if (reel.compact) {
             group.position.set(targetX, targetY, CONFIG.scene.DETAILS_GROUP_Z);
         } else {
             group.position.x = THREE.MathUtils.damp(
@@ -780,9 +726,7 @@ export function ProjectPreviewOverlay() {
         );
 
         const sheetTravel = (2 * (scrollY - move.scrollY)) / state.size.height;
-        const rawX = fixedPreview
-            ? 0
-            : (state.pointer.x - move.pointer.x) / Math.max(dt, 1e-4);
+        const rawX = (state.pointer.x - move.pointer.x) / Math.max(dt, 1e-4);
         const rawY =
             (state.pointer.y - move.pointer.y + sheetTravel) /
             Math.max(dt, 1e-4);
@@ -870,13 +814,7 @@ export function ProjectPreviewOverlay() {
         // been taken it is answered, and it would otherwise be baked into the
         // opening image at full size.
         captionUniforms.uCaptionOpacity.value =
-            inputMode === "fine" ? values.opacity * control.follow : 0;
-        if (scrimMaterialRef.current) {
-            scrimMaterialRef.current.uniforms.uOpacity.value = fixedPreview
-                ? values.opacity * control.follow
-                : 0;
-        }
-
+            !reel.compact && inputMode === "fine" ? values.opacity * control.follow : 0;
         group.visible = values.opacity > 1e-3 && plateTexture !== null;
         if (materialRef.current) materialRef.current.opacity = values.opacity;
     });
@@ -887,25 +825,6 @@ export function ProjectPreviewOverlay() {
             position={[0, 0, CONFIG.scene.DETAILS_GROUP_Z]}
             visible={false}
         >
-            {fixedPreview && (
-                <mesh
-                    renderOrder={cfg.RENDER_ORDER - 1}
-                    raycast={() => null}
-                    position={[0, 0, -0.001]}
-                >
-                    <planeGeometry args={[plateWidth * 1.08, plateHeight * 1.18]} />
-                    <shaderMaterial
-                        ref={scrimMaterialRef}
-                        vertexShader={SCRIM_VERTEX}
-                        fragmentShader={SCRIM_FRAGMENT}
-                        uniforms={scrimUniforms}
-                        transparent
-                        depthTest={false}
-                        depthWrite={false}
-                        toneMapped={false}
-                    />
-                </mesh>
-            )}
             <mesh renderOrder={cfg.RENDER_ORDER} raycast={() => null}>
                 <planeGeometry
                     args={[

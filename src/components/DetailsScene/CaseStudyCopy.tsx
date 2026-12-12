@@ -64,6 +64,7 @@ export function useCaseStudyLayout(
     em: number,
     maxWidth: number,
     pxPerUnit: number,
+    mobile = false,
 ): CaseStudyLayout {
     const fontsReady = useFontsReady();
 
@@ -84,7 +85,7 @@ export function useCaseStudyLayout(
         ) => {
             const wrapped = wrapText(
                 text,
-                width * pxPerUnit,
+                width * pxPerUnit * (mobile && bold ? .85 : 1),
                 size * pxPerUnit,
                 LETTER_SPACING,
                 fontsReady,
@@ -109,7 +110,7 @@ export function useCaseStudyLayout(
 
         push(
             study.title,
-            em * cfg.TITLE_SIZE_EM,
+            em * (mobile ? 2 : cfg.TITLE_SIZE_EM),
             true,
             "textPrimary",
             cfg.TITLE_LINE_HEIGHT,
@@ -121,7 +122,7 @@ export function useCaseStudyLayout(
             false,
             "textHint",
             cfg.META_LINE_HEIGHT,
-            maxWidth * cfg.META_WIDTH_MULT,
+            maxWidth * (mobile ? 1 : cfg.META_WIDTH_MULT),
         );
         gap(cfg.GAP_AFTER_META_EM);
         push(
@@ -138,7 +139,7 @@ export function useCaseStudyLayout(
         }
 
         return { lines, height: -cursor, blocks: Math.max(block - 1, 0) };
-    }, [study, em, maxWidth, pxPerUnit, fontsReady]);
+    }, [study, em, maxWidth, pxPerUnit, fontsReady, mobile]);
 }
 
 /**

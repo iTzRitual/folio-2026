@@ -10,6 +10,7 @@ export type VSCodeScrollbarDrag = {
 };
 
 export type EditorWindowLayout = {
+  compact?: boolean;
   x: number;
   y: number;
   width: number;
@@ -63,6 +64,7 @@ export type VSCodeRenderer = {
   expanded: Set<string>;
   rows: TreeRow[];
   selectedPath: string | null;
+  showFiles: boolean;
   hoveredPath: string | null;
   treeScroll: number;
   editorScrollY: number;
@@ -175,6 +177,21 @@ function getMetrics(renderer: VSCodeRenderer): EditorMetrics {
   const { layout } = renderer;
   const contentTop = layout.y + layout.chromeHeight;
   const contentBottom = layout.y + layout.height;
+  if (layout.compact) {
+    const font = layout.width * CONFIG.mobile.DESK.EDITOR_FONT;
+    return {
+      contentTop, contentBottom,
+      sidebarX: layout.x, sidebarWidth: layout.width,
+      panelHeaderHeight: 0,
+      treeTop: contentTop, treeBottom: contentBottom,
+      treePadding: font, treeFontSize: font * 1.15, treeRowHeight: font * 3.1,
+      editorX: layout.x, editorWidth: layout.width,
+      tabHeight: 0, breadcrumbHeight: 0,
+      codeTop: contentTop + font * .35, codeBottom: contentBottom - font * .4,
+      codeFontSize: font, codeLineHeight: font * 1.55,
+      lineNumberWidth: font * 2.45, codePadding: font * .65,
+    };
+  }
   const sidebarWidth = THREE.MathUtils.clamp(
     layout.width * 0.29,
     layout.chromeHeight * 6.8,
@@ -516,15 +533,17 @@ function drawSidebar(renderer: VSCodeRenderer, metrics: EditorMetrics) {
   context.fillRect(sidebarRight - 1, metrics.contentTop, 1, metrics.contentBottom - metrics.contentTop);
 
   const labelX = metrics.sidebarX + metrics.treePadding;
-  const labelY = metrics.contentTop + metrics.panelHeaderHeight * 0.32;
-  context.textAlign = "left";
-  context.textBaseline = "middle";
-  context.fillStyle = "#bbbbbb";
-  context.font = `500 ${metrics.treeFontSize * 0.82}px Arial`;
-  context.fillText("FILES", labelX, labelY);
-  context.fillStyle = "#d7d7d7";
-  context.font = `700 ${metrics.treeFontSize * 0.9}px Arial`;
-  context.fillText("FOLIO-2026", labelX, labelY + metrics.treeFontSize * 1.55);
+  if (!renderer.layout.compact) {
+    const labelY = metrics.contentTop + metrics.panelHeaderHeight * 0.32;
+    context.textAlign = "left";
+    context.textBaseline = "middle";
+    context.fillStyle = "#bbbbbb";
+    context.font = `500 ${metrics.treeFontSize * 0.82}px Arial`;
+    context.fillText("FILES", labelX, labelY);
+    context.fillStyle = "#d7d7d7";
+    context.font = `700 ${metrics.treeFontSize * 0.9}px Arial`;
+    context.fillText("FOLIO-2026", labelX, labelY + metrics.treeFontSize * 1.55);
+  }
 
   context.save();
   context.beginPath();
@@ -588,7 +607,7 @@ function drawSidebar(renderer: VSCodeRenderer, metrics: EditorMetrics) {
       drawFileBadge(context, row.node, iconX + iconSize * 1.02, centerY, iconSize);
     }
 
-    const labelX = iconX + iconSize * 2.15;
+    const labelX = iconX + iconSize * (renderer.layout.compact ? 2.65 : 2.15);
     const maxLabelWidth = sidebarRight - labelX - metrics.treePadding;
     context.fillStyle = selected ? "#ffffff" : "#cccccc";
     context.font = `400 ${metrics.treeFontSize}px Arial`;
@@ -769,7 +788,42 @@ function drawEditor(renderer: VSCodeRenderer, metrics: EditorMetrics) {
     metrics.contentTop + metrics.tabHeight + metrics.breadcrumbHeight / 2,
   );
 
-  const lines = selected.file.content.replaceAll("\r\n", "\n").split("\n");
+  drawSource(renderer, metrics, selected.file);
+}
+
+const wrapped = new WeakMap<SourceFile, { columns: number; lines: string[]; numbers: string[] }>();
+
+function wrapSource(file: SourceFile, columns: number) {
+  const cached = wrapped.get(file);
+  if (cached?.columns === columns) return cached;
+  const lines: string[] = [];
+  const numbers: string[] = [];
+  file.content.split(/\r?\n/).forEach((line, index) => {
+    let rest = line.replaceAll("\t", "  ");
+    let label = String(index + 1);
+    while (rest.length > columns) {
+      const space = rest.lastIndexOf(" ", columns);
+      const cut = space > columns / 2 ? space : columns;
+      lines.push(rest.slice(0, cut));
+      numbers.push(label);
+      rest = "  " + rest.slice(cut).trimStart();
+      label = "";
+    }
+    lines.push(rest);
+    numbers.push(label);
+  });
+  const result = { columns, lines, numbers };
+  wrapped.set(file, result);
+  return result;
+}
+
+function drawSource(renderer: VSCodeRenderer, metrics: EditorMetrics, file: SourceFile) {
+  const { context } = renderer;
+  const columns = Math.max(10, Math.floor(
+    (metrics.editorWidth - metrics.lineNumberWidth - 2 * metrics.codePadding) / (metrics.codeFontSize * .62),
+  ));
+  const rows = renderer.layout.compact ? wrapSource(file, columns) : null;
+  const lines = rows?.lines ?? file.content.replaceAll("\r\n", "\n").split("\n");
   clampEditorScroll(renderer, metrics, lines);
   context.save();
   context.beginPath();
@@ -813,7 +867,7 @@ function drawEditor(renderer: VSCodeRenderer, metrics: EditorMetrics) {
     context.fillStyle = "#858585";
     context.textAlign = "right";
     context.fillText(
-      String(lineIndex + 1),
+      rows?.numbers[lineIndex] ?? String(lineIndex + 1),
       metrics.editorX + metrics.lineNumberWidth - metrics.codePadding * 0.35,
       y,
     );
@@ -822,9 +876,58 @@ function drawEditor(renderer: VSCodeRenderer, metrics: EditorMetrics) {
   }
 
   context.restore();
+  if (rows) {
+    const height = metrics.codeBottom - metrics.codeTop;
+    const bar = createScrollbarGeometry(renderer, "editor-y", "vertical", metrics.editorX + metrics.editorWidth,
+      metrics.codeTop, height, height / metrics.codeLineHeight, rows.lines.length, renderer.editorScrollY);
+    if (bar) drawScrollbar(renderer, bar);
+    return;
+  }
   for (const scrollbar of getScrollbarGeometries(renderer, metrics)) {
     if (scrollbar.kind !== "tree-y") drawScrollbar(renderer, scrollbar);
   }
+}
+
+function drawMobileEditor(renderer: VSCodeRenderer, metrics: EditorMetrics) {
+  const { layout, context, showFiles, selectedPath } = renderer;
+  const file = selectedPath ? findFile(renderer.root, selectedPath)?.file : null;
+  const { x, y, width, height, chromeHeight } = layout;
+  const font = metrics.codeFontSize;
+  const cy = y + chromeHeight / 2;
+  context.fillStyle = "#1e1e1e";
+  context.fillRect(x, y, width, height);
+  if (showFiles) drawSidebar(renderer, metrics);
+  else if (file) drawSource(renderer, metrics, file);
+  else {
+    context.font = `500 ${font}px Arial`;
+    context.textAlign = "center";
+    context.fillStyle = "#ddd";
+    context.fillText(renderer.loadState === "error" ? "Project unavailable" : "Loading files…", x + width / 2, y + height / 2);
+  }
+
+  context.fillStyle = "#161616";
+  context.fillRect(x, y, width, chromeHeight);
+  context.fillStyle = "#007acc";
+  context.fillRect(x, metrics.contentTop - font * .16, width, font * .16);
+  context.fillStyle = "#65bfff";
+  context.font = `600 ${font * 1.08}px Arial`;
+  context.textAlign = "left";
+  context.textBaseline = "middle";
+  context.fillText(showFiles ? "‹ Code" : "Files", x + font * 1.05, cy);
+  context.fillStyle = "#efefef";
+  context.textAlign = "center";
+  const name = showFiles ? "FOLIO-2026" : file?.path.split("/").pop() ?? "Visual Studio Code";
+  context.fillText(fitText(context, name, width * .54), x + width / 2, cy);
+  const closeX = x + width - chromeHeight * .64;
+  context.strokeStyle = "#efefef";
+  context.lineWidth = font * .16;
+  context.lineCap = "round";
+  context.beginPath();
+  for (const sign of [-1, 1]) {
+    context.moveTo(closeX - font * .42, cy - sign * font * .42);
+    context.lineTo(closeX + font * .42, cy + sign * font * .42);
+  }
+  context.stroke();
 }
 
 export function drawVSCodeRenderer(renderer: VSCodeRenderer) {
@@ -837,13 +940,16 @@ export function drawVSCodeRenderer(renderer: VSCodeRenderer) {
     layout.y,
     layout.width,
     layout.height,
-    layout.chromeHeight * 0.34,
+    layout.compact ? 0 : layout.chromeHeight * 0.34,
   );
   context.clip();
-  drawChrome(renderer);
   const metrics = getMetrics(renderer);
-  drawSidebar(renderer, metrics);
-  drawEditor(renderer, metrics);
+  if (layout.compact) drawMobileEditor(renderer, metrics);
+  else {
+    drawChrome(renderer);
+    drawSidebar(renderer, metrics);
+    drawEditor(renderer, metrics);
+  }
   context.restore();
   context.strokeStyle = "#303030";
   context.lineWidth = Math.max(1, layout.chromeHeight * 0.024);
@@ -853,7 +959,7 @@ export function drawVSCodeRenderer(renderer: VSCodeRenderer) {
     layout.y,
     layout.width,
     layout.height,
-    layout.chromeHeight * 0.34,
+    layout.compact ? 0 : layout.chromeHeight * 0.34,
   );
   context.stroke();
   markTexture(renderer);
@@ -892,6 +998,7 @@ export function createVSCodeRenderer({
     expanded: new Set(["src", "src/app"]),
     rows: [],
     selectedPath: null,
+    showFiles: false,
     hoveredPath: null,
     treeScroll: 0,
     editorScrollY: 0,
@@ -1113,6 +1220,7 @@ export function updateVSCodeHover(
   y: number | null,
 ) {
   const metrics = getMetrics(renderer);
+  if (renderer.layout.compact) return;
   const scrollbar =
     x !== null && y !== null ? getScrollbarAt(renderer, x, y) : null;
   const row =
@@ -1143,6 +1251,14 @@ export function handleVSCodeClick(
   y: number,
 ) {
   const metrics = getMetrics(renderer);
+  if (renderer.layout.compact) {
+    if (y < metrics.contentTop && x < renderer.canvas.width * .28) {
+      renderer.showFiles = !renderer.showFiles;
+      drawVSCodeRenderer(renderer);
+      return true;
+    }
+    if (!renderer.showFiles) return false;
+  }
   if (x < metrics.sidebarX || x > metrics.sidebarX + metrics.sidebarWidth) {
     return false;
   }
@@ -1160,6 +1276,7 @@ export function handleVSCodeClick(
     clampTreeScroll(renderer, metrics);
   } else {
     renderer.selectedPath = row.node.path;
+    renderer.showFiles = false;
     renderer.editorScrollY = 0;
     renderer.editorScrollX = 0;
   }
@@ -1184,12 +1301,12 @@ export function handleVSCodeWheel(
 
   if (!insideWindow) return false;
 
-  if (x <= metrics.sidebarX + metrics.sidebarWidth) {
+  if (renderer.layout.compact ? renderer.showFiles : x <= metrics.sidebarX + metrics.sidebarWidth) {
     renderer.treeScroll += deltaY / metrics.treeRowHeight;
     clampTreeScroll(renderer, metrics);
   } else {
     renderer.editorScrollY += deltaY / metrics.codeLineHeight;
-    renderer.editorScrollX += deltaX;
+    if (!renderer.layout.compact) renderer.editorScrollX += deltaX;
   }
 
   drawVSCodeRenderer(renderer);

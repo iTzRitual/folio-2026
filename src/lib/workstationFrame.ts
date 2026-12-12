@@ -1,4 +1,4 @@
-import { MathUtils, Matrix4, Vector3 } from "three";
+import { MathUtils, Matrix4, Vector3, type PerspectiveCamera } from "three";
 import { CONFIG } from "@/config/constants";
 import type { DebugSettings } from "@/config/debugSettings";
 import type { getCRTReferenceFrame } from "./crtScreen";
@@ -42,4 +42,26 @@ export function createWorkstationCameraPath(frame: CRTFrame, settings: DebugSett
       lookAt.copy(startTarget).lerp(target, arc);
     },
   };
+}
+
+export function mobileMonitorWidth(aspect: number, focused: boolean) {
+  const desk = CONFIG.mobile.DESK;
+  const tablet = MathUtils.smoothstep(aspect, .48, .82);
+  return focused
+    ? Math.min(desk.FOCUS_WIDTH - .06 * tablet, desk.FOCUS_HEIGHT_LIMIT / aspect)
+    : Math.min(desk.SCREEN_WIDTH - .075 * tablet, desk.SCREEN_HEIGHT_LIMIT / aspect);
+}
+
+export function frameMobileMonitor(camera: PerspectiveCamera, target: Vector3, screenWidth: number, focus = 0, time = 0) {
+  const desk = CONFIG.mobile.DESK;
+  const zoom = MathUtils.smootherstep(focus, 0, 1);
+  const span = 2 * Math.tan(MathUtils.degToRad(camera.fov) / 2) * camera.aspect;
+  const width = MathUtils.lerp(mobileMonitorWidth(camera.aspect, false), mobileMonitorWidth(camera.aspect, true), zoom);
+  const y = screenWidth * MathUtils.lerp(desk.SCREEN_Y, desk.FOCUS_Y, zoom);
+  const z = CONFIG.workstation.PLANE_Z;
+  const travel = screenWidth * (1 - zoom);
+  const x = travel * desk.DRIFT_X * (Math.sin(time * .65) + .36 * Math.sin(time * 1.17));
+  const lift = travel * desk.DRIFT_Y * (Math.sin(time * 1.29) + .32 * Math.sin(time * .47));
+  camera.position.set(x, y + lift, z + screenWidth / (span * width));
+  target.set(x * .36, y + lift * .46, z);
 }

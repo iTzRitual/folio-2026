@@ -91,8 +91,8 @@ export function SkullGlass({
         {...CONFIG.model.GLASS}
         transparent
         clippingPlanes={clippingPlanes}
-        resolution={lowQuality ? CONFIG.model.TRANSMISSION_RESOLUTION_MOBILE : CONFIG.model.TRANSMISSION_RESOLUTION}
-        samples={lowQuality ? CONFIG.model.TRANSMISSION_SAMPLES_MOBILE : CONFIG.model.TRANSMISSION_SAMPLES}
+        resolution={lowQuality ? CONFIG.model.TRANSMISSION_RESOLUTION_LOW : CONFIG.model.TRANSMISSION_RESOLUTION}
+        samples={lowQuality ? CONFIG.model.TRANSMISSION_SAMPLES_LOW : CONFIG.model.TRANSMISSION_SAMPLES}
       />
     </mesh>
   );

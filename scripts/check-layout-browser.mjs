@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-const viewports = [[320, 568], [568, 320], [390, 844], [430, 932], [600, 900], [768, 1024], [900, 500], [1024, 768], [1440, 900], [1920, 1080]];
+const viewports = [[960, 720], [1024, 768], [1440, 900], [1920, 1080]];
 
 export async function checkLayoutBrowser(devtools, sessionId, base) {
   const send = (method, params) => devtools.send(method, params, sessionId);

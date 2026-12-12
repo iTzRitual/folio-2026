@@ -40,7 +40,7 @@ const filamentCurve = new CatmullRomCurve3(Array.from({ length: lamp.FILAMENT_TU
     .addScaledVector(new Vector3(0, 0, 1), Math.sin(phase) * lamp.FILAMENT_COIL_RADIUS);
 }));
 
-export function LevitatingLamp({ supportY, worldScale }: { supportY: number; worldScale: number }) {
+export function LevitatingLamp({ supportY, worldScale, disabled = false }: { supportY: number; worldScale: number; disabled?: boolean }) {
   const wood = useLoader(WorkstationTextureLoader, lamp.WOOD_URL);
   const { workstation: w, lighting } = useDebugSettings();
   const { revealProgressRef } = useHeroTransition();
@@ -65,7 +65,7 @@ export function LevitatingLamp({ supportY, worldScale }: { supportY: number; wor
   useEffect(() => () => base.dispose(), [base]);
 
   const interactive = () => {
-    if (isCaseStudyActive() || revealProgressRef.current < lamp.INTERACTION_REVEAL || !root.current) return false;
+    if (disabled || isCaseStudyActive() || revealProgressRef.current < lamp.INTERACTION_REVEAL || !root.current) return false;
     let visible = root.current.visible;
     root.current.traverseAncestors(parent => { visible = visible && parent.visible; });
     return visible;
@@ -113,12 +113,12 @@ export function LevitatingLamp({ supportY, worldScale }: { supportY: number; wor
       <torusGeometry args={[0.0055, 0.0006, 8, 32]} />
       <meshStandardMaterial color="#c8b79e" metalness={0.7} roughness={0.3} />
     </mesh>
-    <Html wrapperClass="workstation-control-overlay" position={[0.057, lamp.BASE_HEIGHT, 0.04]} center zIndexRange={[2, 0]}>
+    {!disabled && <Html wrapperClass="workstation-control-overlay" position={[0.057, lamp.BASE_HEIGHT, 0.04]} center zIndexRange={[2, 0]}>
       <button ref={button} type="button" hidden aria-label="Desk lamp" aria-pressed={on}
         className="sr-only focus:not-sr-only focus:rounded-full focus:bg-stone-900 focus:px-4 focus:py-2 focus:whitespace-nowrap focus:text-amber-100 focus:outline-2 focus:outline-amber-200"
         onClick={event => { event.stopPropagation(); if (interactive()) setOn(value => !value); }}
       >{on ? "Turn lamp off" : "Turn lamp on"}</button>
-    </Html>
+    </Html>}
     <group ref={bulb} name="LevitatingBulb" position={[0, lamp.BULB_HEIGHT, 0]} rotation={[0, lamp.INITIAL_YAW, 0]}>
       <mesh name="BulbContact" position={[0, 0.002, 0]}>
         <sphereGeometry args={[0.009, 20, 12]} />

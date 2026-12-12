@@ -14,7 +14,7 @@ function isPlayStationInput(state: MonitorState) {
   return state.inputMode === "LINE" && state.lineInput === "B";
 }
 
-function createPlayStationPlayback(monitorState: MonitorState) {
+function createPlayStationPlayback(monitorState: MonitorState, returnOnEnd: boolean) {
   const video = document.createElement("video");
   video.preload = "auto";
   video.playsInline = true;
@@ -56,11 +56,16 @@ function createPlayStationPlayback(monitorState: MonitorState) {
     lastInput = selected;
   };
   const ended = () => {
-    monitorState.power = false;
+    if (returnOnEnd) monitorState.lineInput = "A";
+    else monitorState.power = false;
     clipIndex = (clipIndex + 1) % CONFIG.monitor.PLAYSTATION_CLIPS.length;
-    lastPower = false;
+    sync();
+  };
+  const error = () => {
+    if (returnOnEnd && isPlayStationInput(monitorState)) monitorState.lineInput = "A";
   };
   video.addEventListener("ended", ended);
+  video.addEventListener("error", error);
 
   return {
     texture,
@@ -75,6 +80,7 @@ function createPlayStationPlayback(monitorState: MonitorState) {
     },
     dispose() {
       video.removeEventListener("ended", ended);
+      video.removeEventListener("error", error);
       video.pause();
       video.removeAttribute("src");
       video.load();
@@ -88,12 +94,13 @@ export const PlayStationSignal = forwardRef<
   {
     geometry: THREE.BufferGeometry;
     monitorState: MonitorState;
+    returnOnEnd?: boolean;
   }
->(function PlayStationSignal({ geometry, monitorState }, ref) {
+>(function PlayStationSignal({ geometry, monitorState, returnOnEnd = false }, ref) {
   const meshRef = useRef<THREE.Mesh>(null);
   const playback = useMemo(
-    () => createPlayStationPlayback(monitorState),
-    [monitorState],
+    () => createPlayStationPlayback(monitorState, returnOnEnd),
+    [monitorState, returnOnEnd],
   );
 
   useImperativeHandle(ref, () => ({ syncFromMonitor: playback.sync }));

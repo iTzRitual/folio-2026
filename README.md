@@ -32,6 +32,12 @@ Since the final vision relies heavily on **Three.js** and **React Three Fiber (R
 
 ---
 
+## Mobile
+
+The [mobile layout](docs/decisions/0024-mobile-portfolio.md) uses the desktop WebGL scene. Drag sideways across the sculpture to turn the orbit. Scroll through the projects to switch previews, then tap a title or the image to fly into a case study. In portrait the camera pulls back from a phone. As the hand lowers, the CRT shows a login screen. Tap the monitor to move closer and open the desktop. Use the Dock to watch clips or browse the source files. Tap Desk to return to the wide shot.
+
+Open [the phone preview](http://127.0.0.1:3000/lab/mobile) on the development server to try the layout at 390 CSS pixels. Run `npm run test:mobile` to check layout, touch navigation, reduced motion and workstation reveal.
+
 ## 🧠 Case Study: Architecture & Challenges
 
 Creating a DOM-like interface inside a Canvas required an unconventional approach. Here are the key mechanisms and technical decisions used in the project:

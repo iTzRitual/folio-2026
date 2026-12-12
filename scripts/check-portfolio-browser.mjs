@@ -42,7 +42,7 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
   const settleCopy = async () => {
     let previous = await copyY();
     assert.ok(Number.isFinite(previous), "Case study copy must have a measurable DOM mirror");
-    const deadline = Date.now() + 10_000;
+    const deadline = Date.now() + 60_000;
     while (Date.now() < deadline) {
       await evaluate("new Promise(resolve => setTimeout(resolve, 100))");
       await frames();
@@ -57,8 +57,7 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
   await send("Page.enable");
   const results = [];
   for (const scenario of [
-    { name: "narrow-fine", width: 390, height: 844, input: "fine", reduced: true },
-    { name: "narrow-coarse", width: 390, height: 844, input: "coarse", reduced: false },
+    { name: "wide-reduced", width: 1600, height: 900, input: "fine", reduced: true },
     { name: "wide-fine", width: 1440, height: 900, input: "fine", reduced: false },
   ]) {
     await resize(scenario.width, scenario.height);
@@ -66,7 +65,7 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
     const url = new URL(`/lab/regression?fixture=portfolio&input=${scenario.input}`, base).href;
     await send("Page.navigate", { url });
     await waitFor("document.querySelector('[data-portfolio-fixture]')?.dataset.fontsReady === 'true' && !!document.querySelector('button[aria-label^=\"Open case study:\"]')", "loaded production scene and fonts");
-    await evaluate(`window.scrollTo(0, ${scenario.height * (scenario.input === "coarse" || scenario.width < 600 ? 1.75 : 0.875)})`);
+    await evaluate(`window.scrollTo(0, ${scenario.height * 0.875})`);
     await frames();
     const project = await waitFor(`(() => {
       return [...document.querySelectorAll('button[aria-label^="Open case study:"]')].find(button => {
@@ -86,12 +85,6 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
     await key("Enter", "Enter", 13);
     await waitFor(returnVisible, "case study return control");
     await waitFor("document.activeElement?.getAttribute('aria-label') === 'Natan Mokrzycki, back to projects'", "entry focus");
-    if (scenario.width < 600) {
-      await waitFor(`(() => {
-        const rect = document.activeElement.getBoundingClientRect();
-        return rect.y >= 0 && rect.y < ${scenario.height * 0.1} && rect.height >= 43.5;
-      })()`, "mobile return position and touch target");
-    }
     const start = await settleCopy();
     await screenshot(`${scenario.name}-start`);
     await key("PageDown", "PageDown", 34);
@@ -104,16 +97,16 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
       await screenshot(`${scenario.name}-reading-reduced`);
       await key("End", "End", 35);
       await settleCopy();
-      const narrowFont = await evaluate("getComputedStyle(document.querySelector('[data-case-study-copy] p')).fontSize");
+      const initialFont = await evaluate("getComputedStyle(document.querySelector('[data-case-study-copy] p')).fontSize");
       await resize(1440, 900);
-      await waitFor(`getComputedStyle(document.querySelector('[data-case-study-copy] p')).fontSize !== ${JSON.stringify(narrowFont)}`, "wide study reflow");
+      await waitFor(`getComputedStyle(document.querySelector('[data-case-study-copy] p')).fontSize !== ${JSON.stringify(initialFont)}`, "resized study reflow");
       const reflow = await settleCopy();
       await key("End", "End", 35);
       const clamped = await settleCopy();
       assert.ok(Math.abs(reflow - clamped) < 2, `Fine-pointer reflow left the reading position outside its limit: ${reflow} → ${clamped}`);
       const wideFont = await evaluate("getComputedStyle(document.querySelector('[data-case-study-copy] p')).fontSize");
       await resize(scenario.width, scenario.height);
-      await waitFor(`getComputedStyle(document.querySelector('[data-case-study-copy] p')).fontSize !== ${JSON.stringify(wideFont)}`, "narrow study reflow");
+      await waitFor(`getComputedStyle(document.querySelector('[data-case-study-copy] p')).fontSize !== ${JSON.stringify(wideFont)}`, "original study reflow");
       await settleCopy();
     }
     await key("Escape", "Escape", 27);

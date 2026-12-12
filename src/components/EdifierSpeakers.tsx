@@ -6,7 +6,7 @@ import { MathUtils, Mesh, MeshStandardMaterial } from "three";
 import { CONFIG } from "@/config/constants";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 
-export function EdifierSpeakers({ supportY }: { supportY: number }) {
+export function EdifierSpeakers({ supportY, portrait }: { supportY: number; portrait: boolean }) {
   const { scene } = useGLTF(CONFIG.workstation.SPEAKER_MODEL_URL);
   const { workstation, lighting } = useDebugSettings();
   const models = useMemo(() => ["Edifier_Passive", "Edifier_Active"].map(name => {
@@ -34,7 +34,7 @@ export function EdifierSpeakers({ supportY }: { supportY: number }) {
     });
   }, [models, lighting.mode]);
   return <>
-    {[workstation.leftSpeakerPosition, workstation.rightSpeakerPosition].map((position, index) => <group
+    {[workstation.leftSpeakerPosition, portrait ? CONFIG.mobile.DESK.RIGHT_SPEAKER : workstation.rightSpeakerPosition].map((position, index) => <group
       key={index}
       name={index ? "RightSpeaker" : "LeftSpeaker"}
       position={[position.x, supportY + position.y, position.z]}

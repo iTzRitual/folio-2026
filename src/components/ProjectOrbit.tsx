@@ -1,3 +1,4 @@
+import { mobileComposition } from "@/lib/mobileComposition";
 import { useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
@@ -33,8 +34,9 @@ export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, 
     loaded.needsUpdate = true;
   });
   const heroLayout = useHeroLayout();
-  const { responsiveScale } = heroLayout;
-  const { layoutMode, qualityTier } = useSceneCapabilities();
+  const { responsiveScale, size } = heroLayout;
+  const { compact } = mobileComposition(size.width, size.height);
+  const { qualityTier } = useSceneCapabilities();
   const modelDepth = useMemo(() => new Vector3(0, 0, CONFIG.model.DEPTH_Z), []);
   const { progressRef, revealProgressRef } = useHeroTransition();
   const { startTrigger } = useAnimationContext();
@@ -57,7 +59,7 @@ export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, 
   }, [skullGeometry]);
   const group = useRef<Group>(null);
   const rotation = useRef<Group>(null);
-  const advanceOrbit = useProjectOrbitDrag(rotation, group);
+  const advanceOrbit = useProjectOrbitDrag(rotation, group, compact);
   const materialRef = useRef<ShaderMaterial>(null);
   const entrance = useRef({ elapsed: 0, started: false, complete: false });
   const scrollSpin = useRef(0);
@@ -219,16 +221,16 @@ export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, 
     currentMaterial.uniforms.uReveal.value = reveal;
     const targetOpacity = present && intro.started ? 1 : 0;
     const opacityResponse = targetOpacity > currentMaterial.uniforms.uOpacity.value ? C.ENTRANCE_RESPONSE : C.RESPONSE;
-    currentMaterial.uniforms.uOpacity.value = MathUtils.damp(currentMaterial.uniforms.uOpacity.value, targetOpacity, opacityResponse, dt);
+    currentMaterial.uniforms.uOpacity.value = reducedMotion ? targetOpacity : MathUtils.damp(currentMaterial.uniforms.uOpacity.value, targetOpacity, opacityResponse, dt);
     currentMaterial.uniforms.uExitOpacity.value = assembly.orbitOpacity;
     if (group.current) {
-      const orbitScale = layoutMode === "narrow" ? 1 : fitHeroOrbitSlot(
+      const orbitScale = compact ? 1 + .26 * assembly.orbitExpansion : fitHeroOrbitSlot(
         heroModelSlot(heroLayout, progressRef.current),
         radius * layout.height / state.viewport.getCurrentViewport(state.camera, modelDepth).height,
         assembly.orbitExpansion,
       );
       group.current.scale.setScalar(orbitScale);
-      group.current.position.z = layoutMode === "narrow" ? 0 : -radius * orbitScale * assembly.unfold;
+      group.current.position.z = -radius * orbitScale * assembly.unfold;
       group.current.rotation.x = MathUtils.degToRad(settings.tiltX) * (1 - assembly.unfold);
       group.current.rotation.z = MathUtils.degToRad(settings.tiltZ) * (1 - assembly.unfold);
       group.current.visible = currentMaterial.uniforms.uOpacity.value > 0.001 && exit < 1;

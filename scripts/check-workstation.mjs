@@ -16,8 +16,9 @@ function moduleFromSource(file, dependencies = {}) {
   return loaded.exports;
 }
 const { CONFIG } = moduleFromSource("src/config/constants.ts");
+const { phonePose, workstationReveal } = moduleFromSource("src/lib/phoneReveal.ts", { three: THREE, "@/config/constants": { CONFIG } });
 const { getCRTReferenceFrame } = moduleFromSource("src/lib/crtScreen.ts", { three: THREE, "@/config/constants": { CONFIG } });
-const { workstationToScreen, createWorkstationCameraPath, workstationCameraProgress } = moduleFromSource("src/lib/workstationFrame.ts", { three: THREE, "@/config/constants": { CONFIG } });
+const { workstationToScreen, createWorkstationCameraPath, workstationCameraProgress, frameMobileMonitor, mobileMonitorWidth } = moduleFromSource("src/lib/workstationFrame.ts", { three: THREE, "@/config/constants": { CONFIG } });
 const { applyCaseStudyCamera } = moduleFromSource("src/lib/caseStudyCamera.ts", { three: THREE, "@/config/constants": { CONFIG } });
 function boundsModel(file) {
   const raw = readFileSync(path.join(root, file));
@@ -203,6 +204,60 @@ for (const [position, size, rotation] of artworks) {
 assert(artworks.every(([, size, rotation]) => rotation === 0 && size.y > size.x), "Framed artworks hang upright in portrait orientation");
 assert.equal(workstationCameraProgress(1, C.CAMERA_MAX_ZOOM_OUT), C.CAMERA_MAX_ZOOM_OUT, "Maximum zoom out caps the displayed camera path");
 assert.equal(workstationCameraProgress(0.5, C.CAMERA_MAX_ZOOM_OUT), C.CAMERA_MAX_ZOOM_OUT / 2, "Zoom-out control preserves the full scroll range");
+assert.equal(workstationReveal(.001, true), 0, "Rounding at the end of the bio does not trigger a reduced-motion reveal");
+assert.equal(workstationReveal(.2, true), 1, "Reduced motion exposes the monitor and its controls together");
+assert.equal(workstationReveal(.2, false), .2, "The hand follows normal scroll progress");
+for (const [width, height] of [[320, 568], [390, 844], [430, 932], [768, 1024], [850, 880]]) {
+  const camera = new THREE.PerspectiveCamera(CONFIG.scene.CAMERA_FOV, width / height, 0.1, 1000);
+  const phone = CONFIG.mobile.PHONE;
+  const pose = progress => phonePose(progress, camera.aspect, camera.fov);
+  const start = pose(0);
+  assert(start.height * camera.aspect <= phone.DISPLAY_WIDTH + 1e-6 && start.height <= phone.DISPLAY_HEIGHT,
+    "The phone display initially covers the entire viewport");
+  const projectPhone = ({ x, y, distance, pitch, yaw, roll }) => {
+    const rotation = new THREE.Euler(pitch, yaw, roll, "ZXY");
+    return [-37.6, 37.6].flatMap(dx => [-77.6, 77.6].map(dy =>
+      new THREE.Vector3(dx, dy, 0).applyEuler(rotation).add(new THREE.Vector3(x, y, -distance)).project(camera)
+    ));
+  };
+  const raised = pose(phone.LOWER_START);
+  assert(projectPhone(raised).every(v => Math.abs(v.x) < 1 && Math.abs(v.y) < 1), "Phone frame fits before lowering");
+  assert(projectPhone(pose(phone.HIDE_AT)).every(v => v.y < -1), "The phone leaves the frame before being hidden");
+  assert.deepEqual(pose(phone.LOWER_START), raised, "Scrolling back restores the original phone pose");
+  assert(phone.HIDE_AT <= CONFIG.mobile.DESK.INTERACTION_START, "The desk is clear before it responds to touch");
+  const target = new THREE.Vector3();
+  const screenWidth = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * CONFIG.scene.CAMERA_REST_Z * (1 + C.BROWSER_CHROME_HEIGHT_MULT) * C.PLANE_ASPECT;
+  const { SLEEP_AT, WAKE_AT } = CONFIG.mobile.DESK;
+  const SCREEN_WIDTH = mobileMonitorWidth(camera.aspect, false);
+  const FOCUS_WIDTH = mobileMonitorWidth(camera.aspect, true);
+  assert(SLEEP_AT < WAKE_AT && WAKE_AT <= phone.HIDE_AT, "The monitor starts while the hand finishes lowering");
+  assert(SCREEN_WIDTH > .35 && FOCUS_WIDTH > SCREEN_WIDTH * 1.5 && FOCUS_WIDTH < 1, "The desk leaves room for a distinct close-up");
+  const display = x => new THREE.Vector3(x * screenWidth, 0, C.PLANE_Z).project(camera);
+  const sample = (zoom, time) => {
+    frameMobileMonitor(camera, target, screenWidth, zoom, time);
+    camera.lookAt(target);
+    camera.updateMatrixWorld(true);
+  };
+  sample(0, 0);
+  assert(Math.abs(display(.5).x - SCREEN_WIDTH) < 1e-8, "The monitor starts centered at desk scale");
+  const startView = camera.position.clone();
+  sample(0, 2);
+  assert(camera.position.distanceTo(startView) > 0, "The idle camera moves");
+  assert(Math.abs(display(0).x) < .02 && Math.abs(display(.5).x) < .56, "Sway keeps the login in the middle");
+  sample(1, 0);
+  const resting = camera.position.clone();
+  sample(1, 9);
+  assert(resting.equals(camera.position), "The focused camera stays still");
+  const left = display(-.5), right = display(.5);
+  assert(Math.abs(left.x + FOCUS_WIDTH) < 1e-8 && Math.abs(right.x - FOCUS_WIDTH) < 1e-8, "The desktop fills the intended width symmetrically");
+  assert(Math.abs(left.y - right.y) < 1e-8 && left.y > 0, "The CRT stays level with space for controls below it");
+  for (const x of [-.179, .181]) {
+    const control = new THREE.Vector3(x, -.229, .04).multiplyScalar(screenWidth / frame.screenWidth);
+    control.z += C.PLANE_Z;
+    control.project(camera);
+    assert(Math.abs(control.x) < 1 && Math.abs(control.y) < 1, "Input and power controls remain reachable");
+  }
+}
 for (const [width, height] of [[1440, 900], [1920, 1080], [390, 844]]) {
   const camera = new THREE.PerspectiveCamera(CONFIG.scene.CAMERA_FOV, width / height, 0.1, 1000);
   const viewportHeight = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * CONFIG.scene.CAMERA_REST_Z;

@@ -60,6 +60,7 @@ function loadArrowTexture() {
 }
 
 interface DetailsLinkProps {
+  direct?: boolean;
   text: string;
   href: string;
   previewImage?: string;
@@ -83,12 +84,12 @@ interface DetailsLinkProps {
   rowPitchEm?: number;
   blockRole?: ThemeRole;
   onSync?: (mesh: Mesh) => void;
-  active?: boolean;
 }
 
 export function DetailsLink({
   text,
   href,
+  direct = false,
   previewImage,
   caseStudyIndex,
   position,
@@ -108,10 +109,9 @@ export function DetailsLink({
   rowPitchEm,
   blockRole,
   onSync,
-  active = false,
 }: DetailsLinkProps) {
   const { inputMode } = useSceneCapabilities();
-  const opensCaseStudyDirectly = inputMode === "coarse";
+  const opensCaseStudyDirectly = direct || inputMode === "coarse";
   const materialRef = useRef<THREE.MeshBasicMaterial>(null);
   const arrowRef = useRef<THREE.MeshBasicMaterial>(null);
   const plateRef = useRef<THREE.MeshBasicMaterial>(null);
@@ -245,7 +245,7 @@ export function DetailsLink({
   };
 
   const startPress = (event: ThreeEvent<PointerEvent>) => {
-    if (!interactiveRef.current || !FINE_POINTER_QUERY?.matches) return;
+    if (direct || !interactiveRef.current || !FINE_POINTER_QUERY?.matches) return;
     // The rows are still in the scene behind an open case study, and the camera
     // now looks at them from a hand's width away — a press landing on one is
     // the pointer's, never the reader's.
@@ -345,7 +345,7 @@ export function DetailsLink({
   useFrame((_, delta) => {
     stepHold();
 
-    const wanted = active || focusedRef.current ? 1 : 0;
+    const wanted = focusedRef.current ? 1 : 0;
     const step = delta / CONFIG.header.HOVER_DURATION;
     activeCursorRef.current =
       wanted > activeCursorRef.current
@@ -522,17 +522,14 @@ export function DetailsLink({
 
   useEffect(() => {
     if (!arrowMeshRef.current) return;
-    const nudge = active
-      ? arrowSize * CONFIG.detailsLink.ARROW_NUDGE_FACTOR
-      : 0;
     gsap.to(arrowMeshRef.current.position, {
-      x: arrowX + nudge,
-      y: arrowY + nudge,
+      x: arrowX,
+      y: arrowY,
       duration: CONFIG.detailsLink.ARROW_DURATION,
       ease: "power2.out",
       overwrite: true,
     });
-  }, [active, arrowSize, arrowX, arrowY]);
+  }, [arrowX, arrowY]);
 
   const padX = calculatedFontSize * CONFIG.detailsLink.BUTTON_PAD_X_EM;
   const padY = calculatedFontSize * CONFIG.detailsLink.BUTTON_PAD_Y_EM;
@@ -570,6 +567,7 @@ export function DetailsLink({
   const twinClass = `scene-focus whitespace-nowrap m-0 p-0 pointer-events-auto font-karla ${fontWeightClass} leading-none block relative no-underline`;
   const twinStyle = {
     fontSize: `${pixelFontSize}px`,
+    whiteSpace: "pre" as const,
     letterSpacing: `${letterSpacing + htmlLetterSpacingOffset}em`,
   };
   const focus = () => {
@@ -708,7 +706,7 @@ export function DetailsLink({
                 onFocus={focus}
                 onBlur={blur}
                 onClick={(event) => {
-                  if (event.detail > 0) event.preventDefault();
+                  if (!opensCaseStudyDirectly && event.detail > 0) event.preventDefault();
                 }}
                 className={twinClass}
                 style={twinStyle}

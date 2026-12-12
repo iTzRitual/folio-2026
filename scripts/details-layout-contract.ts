@@ -9,8 +9,9 @@ import {
 import { calculateDetailsLayout } from "../src/lib/detailsLayout";
 
 export const detailsLayoutViewports = [
-  [320, 568], [568, 320], [390, 844], [430, 932],
-  [600, 900], [768, 1024], [900, 500], [1024, 768],
+  [320, 568], [390, 844], [430, 932], [600, 900], [768, 1024],
+  [568, 320], [844, 390], [820, 1180],
+  [960, 720], [1024, 768],
   [1440, 900], [1920, 1080],
 ] as const;
 
@@ -32,13 +33,11 @@ export function checkDetailsLayout(fontsReady = false) {
       for (const key of Object.keys(DETAILS_SECTION_CONTENT) as DetailsListSectionKey[]) {
         assert(layout.sectionLines[key].length > 0, `${key} preserves its copy`);
       }
-      const order: readonly DetailsListSectionKey[] = layout.layoutMode === "wide"
-        ? WIDE_STACKED_SECTION_KEYS
-        : ["experience", "skills", "projects", "achievements", "education", "courses"];
+      const order = viewportWidth <= 900 ? DETAILS_SECTION_KEYS : WIDE_STACKED_SECTION_KEYS;
       for (let index = 1; index < order.length; index++) {
         assert(layout.sections[order[index]].headingY > layout.sections[order[index - 1]].bottomY, `${order[index]} clears the previous section`);
       }
-      const detailsBottom = Math.max(...order.map(key => layout.sections[key].bottomY), layout.sections.skills.bottomY);
+      const detailsBottom = Math.max(...WIDE_STACKED_SECTION_KEYS.map(key => layout.sections[key].bottomY), layout.sections.skills.bottomY);
       assert(layout.sections.bio.headingY > detailsBottom, "Bio reads as a separate screen");
       assert(layout.bioImageWidth > 0 && layout.bioImageHeight > 0 && layout.bioLines.length > 0, "Bio retains its image and copy");
       assert(layout.bioImageY + layout.bioImageHeight <= layout.contentHeight, "Bio image stays within the scroll extent");
@@ -50,13 +49,8 @@ export function checkDetailsLayout(fontsReady = false) {
         assert(rows.map(row => row.text).join(" ") === achievement.name, "Wrapped achievement links retain the complete copy");
       }
       assert(layout.achievementRows.map(row => row.text).join("\n") === layout.sectionLines.achievements.join("\n"), "Achievement presentation covers every measured line");
-      if (layout.layoutMode === "narrow") {
-        assert(layout.modelAnchorY - layout.modelInterludeHeight / 2 > layout.sections.skills.bottomY, "Model interlude clears skills");
-        assert(layout.modelAnchorY + layout.modelInterludeHeight / 2 < layout.sections.projects.headingY, "Model interlude clears projects");
-        assert(layout.sections.bio.bodyY > layout.bioImageY + layout.bioImageHeight, "Bio copy clears the stacked image");
-      }
       scenarios++;
     }
   }
-  return `PASS: ${scenarios} layout scenarios preserve section clearance, model interludes, Bio separation and complete scroll extents (${fontsReady ? "loaded fonts" : "estimated metrics"}).`;
+  return `PASS: ${scenarios} layout scenarios preserve section clearance, Bio separation and complete scroll extents (${fontsReady ? "loaded fonts" : "estimated metrics"}).`;
 }

@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { CONFIG } from "@/config/constants";
-import type { DebugSettings } from "@/config/debugSettings";
 import type { SceneQualityTier } from "@/lib/responsiveScene";
 import type { SourceManifest } from "@/lib/sourceManifest";
 import {
@@ -20,6 +19,7 @@ import {
   getPageTargetDimensions,
   getTextureDimensions,
   type DockRenderer,
+  type DesktopTuning,
   type PageUvBounds,
   type ToolbarRenderer,
 } from "@/lib/virtualDesktop";
@@ -33,6 +33,7 @@ type DesktopTextures = {
   vscode: VSCodeRenderer;
   mask: THREE.CanvasTexture;
   layout: ReturnType<typeof getBrowserLayout>;
+  editorLayout: ReturnType<typeof getBrowserLayout>;
   bounds: PageUvBounds;
   transform: { scale: number; y: number };
 };
@@ -105,7 +106,7 @@ export class PortfolioCapture {
     return this.pageTarget;
   }
 
-  createDesktop(tuning: DebugSettings["desktop"], plane: { width: number; height: number }, manifest: SourceManifest | null) {
+  createDesktop(tuning: DesktopTuning, plane: { width: number; height: number }, manifest: SourceManifest | null) {
     if (this.textures) return this.textures;
     if (!this.pageTarget) return null;
     const sourceWidth = this.pageTarget.width;
@@ -121,9 +122,23 @@ export class PortfolioCapture {
       const chrome = own(createBrowserChromeTexture({ sourceWidth, sourceHeight, tuning }));
       const dock = createDockRenderer({ sourceWidth, sourceHeight, tuning });
       own(dock?.texture ?? null);
-      const toolbar = createToolbarRenderer({ sourceWidth, sourceHeight });
+      const toolbar = createToolbarRenderer({ sourceWidth, sourceHeight, compact: tuning.compact });
       own(toolbar?.texture ?? null);
-      const vscode = createVSCodeRenderer({ width, height, layout, controlsScale: tuning.safariControlsScale });
+      const editorWidth = width * CONFIG.mobile.DESK.EDITOR_WIDTH;
+      const editorHeight = height * CONFIG.mobile.DESK.EDITOR_HEIGHT;
+      const titleHeight = height * CONFIG.mobile.DESK.EDITOR_TITLE_HEIGHT;
+      const editorLayout = tuning.compact
+        ? {
+            x: (width - editorWidth) / 2,
+            y: (height - editorHeight) / 2,
+            width: editorWidth,
+            height: editorHeight,
+            chromeHeight: titleHeight,
+            contentHeight: editorHeight - titleHeight,
+            compact: true,
+          }
+        : layout;
+      const vscode = createVSCodeRenderer({ width, height, layout: editorLayout, controlsScale: tuning.safariControlsScale });
       own(vscode?.texture ?? null);
       const mask = own(createPageMask(width, height, layout));
       if (!chrome || !dock || !toolbar || !vscode || !mask) return null;
@@ -140,7 +155,7 @@ export class PortfolioCapture {
       const contentWidth = plane.width * layout.width / width;
       const contentCenterY = plane.height * (0.5 - (layout.y + layout.chromeHeight + layout.contentHeight / 2) / height);
       const scale = restHeight * this.camera.aspect / contentWidth;
-      this.textures = { chrome, dock, toolbar, vscode, mask, layout, bounds, transform: { scale, y: -contentCenterY * scale } };
+      this.textures = { chrome, dock, toolbar, vscode, mask, layout, editorLayout, bounds, transform: { scale, y: -contentCenterY * scale } };
       pending.length = 0;
       return this.textures;
     } finally {

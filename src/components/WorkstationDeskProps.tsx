@@ -12,7 +12,7 @@ import { EdifierSpeakers } from "./EdifierSpeakers";
 
 const noRaycast = () => null;
 
-export function DeskCollectionProps({ supportY }: { supportY: number }) {
+export function DeskCollectionProps({ supportY, portrait }: { supportY: number; portrait: boolean }) {
   const { workstation: w } = useDebugSettings();
   const { scene: can } = useGLTF(CONFIG.workstation.ENERGY_CAN_MODEL_URL);
   const canModel = useMemo(() => {
@@ -41,7 +41,7 @@ export function DeskCollectionProps({ supportY }: { supportY: number }) {
         </group>
       </group>
     </group>
-    <EdifierSpeakers supportY={supportY} />
+    <EdifierSpeakers supportY={supportY} portrait={portrait} />
     <group name="MonsterEnergyCan" position={position(w.energyCanPosition)} rotation={[0, CONFIG.workstation.ENERGY_CAN_YAW, 0]}>
       <primitive object={canModel} />
     </group>

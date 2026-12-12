@@ -1,5 +1,7 @@
 "use client";
 
+import { mobileComposition } from "@/lib/mobileComposition";
+import { ProjectReel } from "./Mobile/ProjectReel";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
@@ -16,6 +18,7 @@ import {
 import { BioSection } from "./DetailsScene/BioSection";
 import {
   projectsData,
+  achievementsData,
   DEFAULT_BIO_VARIANT,
   type BioVariant,
 } from "@/data/content";
@@ -32,7 +35,6 @@ import { caseStudyStage } from "@/lib/caseStudyStage";
 import { applyCurlSettings, curlUniforms } from "@/lib/detailsCurl";
 import { CONFIG } from "../config/constants";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
-import { useProjectHoverActions } from "@/context/ProjectHoverContext";
 
 export function Details({
   bioVariant = DEFAULT_BIO_VARIANT,
@@ -51,9 +53,7 @@ export function Details({
   } = useHeroLayout();
 
   const prefersReducedMotion = usePrefersReducedMotion();
-  const { layoutMode, inputMode } = useSceneCapabilities();
-  const { setHoveredPreview, resetHoveredPreview } =
-    useProjectHoverActions();
+  const { inputMode } = useSceneCapabilities();
   const debug = useDebugSettings();
   const anchorCfg = debug.modelAnchor;
   const {
@@ -77,17 +77,11 @@ export function Details({
   const revealedRef = useRef<
     Partial<Record<DetailsSectionKey, boolean>>
   >({});
-  const [activeProjectIndex, setActiveProjectIndex] = useState<number | null>(
-    null,
-  );
-  const activeProjectRef = useRef<number | null>(null);
-
   const experienceHeadingRef = useRef<Group>(null);
   const projectsHeadingRef = useRef<Group>(null);
   const achievementsHeadingRef = useRef<Group>(null);
   const educationHeadingRef = useRef<Group>(null);
   const coursesHeadingRef = useRef<Group>(null);
-  const skillsHeadingRef = useRef<Group>(null);
   const layout = useMemo(
     () =>
       calculateDetailsLayout({
@@ -106,8 +100,10 @@ export function Details({
   const sectionTravel =
     viewport.height * CONFIG.detailsLayout.SECTION_TRAVEL_MULT;
   const targetBaseY = viewport.height * CONFIG.detailsLayout.TARGET_BASE_Y_MULT;
-  const sectionTop =
-    viewport.height / 2 - marginY * CONFIG.detailsLayout.SECTION_TOP_OFF_MULT;
+  const mobile = mobileComposition(size.width, size.height);
+  const sectionTop = mobile.compact
+    ? viewport.height / 2 - mobile.sheetTop * pxTo3DHeight - targetBaseY
+    : viewport.height / 2 - marginY * CONFIG.detailsLayout.SECTION_TOP_OFF_MULT;
 
   const sectionY = (key: DetailsSectionKey) => {
     const offsets = layout.sections[key];
@@ -176,6 +172,10 @@ export function Details({
       key: DetailsSectionKey,
     ) => {
       if (!headingGroup) return;
+      if (mobile.compact) {
+        headingGroup.position.y = 0;
+        return;
+      }
 
       const headingHeight =
         headingBlockHeight(
@@ -200,10 +200,6 @@ export function Details({
     stickHeading(achievementsHeadingRef.current, "achievements");
     stickHeading(educationHeadingRef.current, "education");
     stickHeading(coursesHeadingRef.current, "courses");
-    if (layoutMode === "narrow") {
-      stickHeading(skillsHeadingRef.current, "skills");
-    }
-
     const gapX = layout.modelGapCenterPx / size.width - 0.5;
     const gapY =
       (groupY + sectionTop - layout.modelAnchorY * pxTo3DHeight) /
@@ -228,48 +224,7 @@ export function Details({
     anchor.xFraction = gapX;
     anchor.yFraction = gapY;
     anchor.scale =
-      CONFIG.model.DETAILS_POPUP_SCALE * foldFade * (1 - modelExit);
-
-    if (layoutMode === "narrow" && inputMode === "coarse") {
-      const projects = layout.sections.projects;
-      const activationY =
-        viewport.height *
-        (0.5 - CONFIG.projectPreview.MOBILE_ACTIVATION_VIEWPORT_Y);
-      const firstY =
-        groupY + sectionTop - projects.bodyY * pxTo3DHeight;
-      const lastY =
-        firstY -
-        (projectsData.length - 1) *
-          layout.projectLineHeight *
-          pxTo3DHeight;
-      const edgePad = layout.projectLineHeight * pxTo3DHeight * 0.5;
-      let nextIndex: number | null = null;
-
-      if (
-        activationY <= firstY + edgePad &&
-        activationY >= lastY - edgePad
-      ) {
-        nextIndex = MathUtils.clamp(
-          Math.round(
-            (firstY - activationY) /
-              (layout.projectLineHeight * pxTo3DHeight),
-          ),
-          0,
-          projectsData.length - 1,
-        );
-      }
-
-      if (nextIndex !== activeProjectRef.current) {
-        activeProjectRef.current = nextIndex;
-        setActiveProjectIndex(nextIndex);
-        if (nextIndex === null) resetHoveredPreview();
-        else setHoveredPreview(projectsData[nextIndex].preview);
-      }
-    } else if (activeProjectRef.current !== null) {
-      activeProjectRef.current = null;
-      setActiveProjectIndex(null);
-      resetHoveredPreview();
-    }
+      (mobile.compact ? .59 : CONFIG.model.DETAILS_POPUP_SCALE) * foldFade * (1 - modelExit);
 
     const revealEdge =
       -viewport.height / 2 +
@@ -280,7 +235,7 @@ export function Details({
       if (revealedRef.current[key]) continue;
 
       const worldY =
-        groupY + sectionTop - layout.sections[key].headingY * pxTo3DHeight;
+        groupY + sectionTop - (key === "bio" && mobile.compact ? layout.bioImageY : layout.sections[key].headingY) * pxTo3DHeight;
 
       if (worldY > revealEdge) {
         revealedRef.current[key] = true;
@@ -306,6 +261,13 @@ export function Details({
       })),
     [layout.sectionLines.projects],
   );
+
+  const awardItems = useMemo(() => mobile.compact
+    ? achievementsData.map(item => ({
+      text: layout.achievementRows.filter(line => line.href === item.link).map(line => line.text).join("\n"),
+      href: item.link,
+    }))
+    : layout.achievementRows, [layout.achievementRows, mobile.compact]);
 
   const educationItems: DetailsSectionItem[] = useMemo(
     () => layout.sectionLines.education.map((text) => ({ text })),
@@ -352,50 +314,53 @@ export function Details({
       <DetailsSection
         heading={DETAILS_SECTION_HEADINGS.skills}
         items={skillItems}
-        headingX={layoutMode === "narrow" ? leftX : rightTitleX}
+        headingX={mobile.compact ? leftX : rightTitleX}
         headingY={sectionY("skills").headingY}
-        bodyX={layoutMode === "narrow" ? leftX : rightX}
+        bodyX={mobile.compact ? leftX : rightX}
+        columnWidth={mobile.compact ? (rightX - leftX) * .52 : undefined}
         bodyY={sectionY("skills").bodyY}
-        bodyAnchorX={layoutMode === "narrow" ? "left" : "right"}
-        direction={layoutMode === "narrow" ? "leftToRight" : "rightToLeft"}
+        bodyAnchorX={mobile.compact ? "left" : "right"}
+        direction={"rightToLeft"}
         startTrigger={startTrigger && !!revealed.skills}
-        headingGroupRef={skillsHeadingRef}
         staggerStep={CONFIG.detailsTimings.SKILLS_STAGGER_STEP}
-        columns={layoutMode === "narrow" ? layout.skillsColumns : 1}
-        columnWidth={layout.skillsColumnWidth * pxTo3DWidth}
         {...shared}
       />
 
-      <DetailsSection
-        heading={DETAILS_SECTION_HEADINGS.projects}
-        items={projectItems}
-        headingX={leftX}
-        headingY={sectionY("projects").headingY}
-        bodyX={bodyColumnX}
-        bodyY={sectionY("projects").bodyY}
-        bodyAnchorX="left"
-        direction="leftToRight"
-        startTrigger={startTrigger && !!revealed.projects}
-        headingGroupRef={projectsHeadingRef}
-        activeItemIndex={activeProjectIndex}
-        staggerStep={CONFIG.detailsTimings.BODY_STAGGER_STEP}
-        {...shared}
-        bodyLineHeight={layout.projectLineHeight * pxTo3DHeight}
-      />
+      {mobile.compact ? (
+        <ProjectReel top={sectionY("projects").headingY} offset={layout.sections.projects.headingY}
+          startTrigger={startTrigger && !!revealed.projects} />
+      ) : (
+        <DetailsSection
+          heading={DETAILS_SECTION_HEADINGS.projects}
+          items={projectItems}
+          headingX={leftX}
+          headingY={sectionY("projects").headingY}
+          bodyX={bodyColumnX}
+          bodyY={sectionY("projects").bodyY}
+          bodyAnchorX="left"
+          direction="leftToRight"
+          startTrigger={startTrigger && !!revealed.projects}
+          headingGroupRef={projectsHeadingRef}
+          staggerStep={CONFIG.detailsTimings.BODY_STAGGER_STEP}
+          {...shared}
+          bodyLineHeight={layout.projectLineHeight * pxTo3DHeight}
+        />
+      )}
 
       <DetailsSection
         heading={DETAILS_SECTION_HEADINGS.achievements}
-        items={layout.achievementRows}
+        items={awardItems}
         headingX={leftX}
         headingY={sectionY("achievements").headingY}
-        bodyX={bodyColumnX}
-        bodyY={sectionY("achievements").bodyY}
+        bodyX={bodyColumnX + (mobile.compact ? bodySize * .8 : 0)}
+        bodyY={sectionY("achievements").bodyY - (mobile.compact ? bodySize * .6 : 0)}
         bodyAnchorX="left"
         direction="leftToRight"
         startTrigger={startTrigger && !!revealed.achievements}
         headingGroupRef={achievementsHeadingRef}
         staggerStep={CONFIG.detailsTimings.BODY_STAGGER_STEP}
         {...shared}
+        bodyLineHeight={mobile.compact ? bodySize * 3.2 : bodyLineHeight}
       />
 
       <DetailsSection
@@ -433,11 +398,7 @@ export function Details({
         lines={layout.bioLines}
         imageX={leftX + layout.bioImageXOffset * pxTo3DWidth}
         imageY={sectionTop - layout.bioImageY * pxTo3DHeight}
-        headingX={
-          layoutMode === "narrow"
-            ? leftX
-            : leftX + layout.bioTextOffset * pxTo3DWidth
-        }
+        headingX={leftX + layout.bioTextOffset * pxTo3DWidth}
         headingY={sectionY("bio").headingY}
         textY={sectionY("bio").bodyY}
         imageWidth={layout.bioImageWidth * pxTo3DWidth}

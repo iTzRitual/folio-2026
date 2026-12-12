@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, type RefObject } from "react";
+import { useCallback, useRef, type RefObject } from "react";
 import { Html, Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import type * as THREE from "three";
@@ -10,8 +10,6 @@ import { useSweptColor } from "@/context/ThemeContext";
 import { heroContent } from "@/data/content";
 import { mixHex } from "@/lib/oklab";
 import { blockReveal } from "./CaseStudyCopy";
-import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
-import { readTextBounds } from "@/lib/textBounds";
 
 const cfg = CONFIG.caseStudy;
 const LETTER_SPACING = CONFIG.detailsLayout.LETTER_SPACING;
@@ -29,7 +27,6 @@ export function CaseStudyReturn({
     em,
     width,
     pxPerUnit,
-    stickyOffsetRef,
 }: {
     position: [number, number, number];
     /** 0→1 reveal shared with the copy. */
@@ -41,16 +38,11 @@ export function CaseStudyReturn({
     width: number;
     /** Pixels per world unit in the landed frame, for the DOM twin. */
     pxPerUnit: number;
-    stickyOffsetRef?: RefObject<number>;
 }) {
-    const { layoutMode } = useSceneCapabilities();
-    const sticky = layoutMode === "narrow" && stickyOffsetRef !== undefined;
     const { close, focusStudy } = useCaseStudyActions();
     const groupRef = useRef<THREE.Group>(null);
     const riseRef = useRef<THREE.Group>(null);
     const markRef = useRef<THREE.MeshBasicMaterial>(null);
-    const plateRef = useRef<THREE.MeshBasicMaterial>(null);
-    const [markWidth, setMarkWidth] = useState(0);
     const hintRef = useRef<THREE.MeshBasicMaterial>(null);
     const twinRef = useRef<HTMLDivElement>(null);
     const twinHiddenRef = useRef(true);
@@ -80,14 +72,6 @@ export function CaseStudyReturn({
             hintRef.current?.color.set(hex);
         }, []),
     );
-    const plateColor = useSweptColor(
-        "bg",
-        groupRef,
-        useCallback((hex: string) => {
-            plateRef.current?.color.set(hex);
-        }, []),
-    );
-
     const markSize = em * cfg.MARK_SIZE_EM;
     const hintSize = em * cfg.META_SIZE_EM;
 
@@ -104,14 +88,9 @@ export function CaseStudyReturn({
     };
 
     useFrame((_, delta) => {
-        if (groupRef.current && stickyOffsetRef) {
-            groupRef.current.position.y =
-                position[1] - stickyOffsetRef.current;
-        }
         const eased = blockReveal(progressRef.current, 0, blocks);
         if (markRef.current) markRef.current.opacity = eased;
-        if (plateRef.current) plateRef.current.opacity = sticky ? eased : 0;
-        if (hintRef.current) hintRef.current.opacity = sticky ? 0 : eased;
+        if (hintRef.current) hintRef.current.opacity = eased;
         if (riseRef.current) {
             riseRef.current.position.y =
                 (1 - eased) * cfg.COPY_REVEAL_RISE * markSize;
@@ -162,30 +141,6 @@ export function CaseStudyReturn({
     return (
         <group ref={groupRef} position={position}>
             <group ref={riseRef}>
-                {sticky && markWidth > 0 && (
-                    <mesh
-                        position={[markWidth / 2, 0, 0]}
-                        renderOrder={cfg.RENDER_ORDER}
-                        raycast={() => null}
-                    >
-                        <planeGeometry args={[
-                            markWidth + markSize * cfg.MARK_HIT_PAD_EM * 2,
-                            Math.max(
-                                markSize * (1 + cfg.MARK_HIT_PAD_EM * 2),
-                                44 / Math.max(pxPerUnit, 1),
-                            ),
-                        ]} />
-                        <meshBasicMaterial
-                            ref={plateRef}
-                            color={plateColor}
-                            transparent
-                            opacity={0}
-                            toneMapped={false}
-                            depthTest={false}
-                            depthWrite={false}
-                        />
-                    </mesh>
-                )}
                 <Text
                     renderOrder={cfg.RENDER_ORDER + 1}
                     anchorX="left"
@@ -195,10 +150,6 @@ export function CaseStudyReturn({
                     letterSpacing={LETTER_SPACING}
                     lineHeight={1}
                     glyphGeometryDetail={CONFIG.detailsCurl.GLYPH_DETAIL}
-                    onSync={(mesh) => {
-                        const bounds = readTextBounds(mesh);
-                        if (bounds) setMarkWidth(bounds.maxX - bounds.minX);
-                    }}
                 >
                     {heroContent.title}
                     <meshBasicMaterial
@@ -238,11 +189,6 @@ export function CaseStudyReturn({
                 <Html
                     as="div"
                     className="left-0 top-0"
-                    zIndexRange={
-                        sticky
-                            ? [cfg.MOBILE_CONTROL_Z_INDEX, cfg.MOBILE_CONTROL_Z_INDEX]
-                            : undefined
-                    }
                 >
                     <div
                         ref={twinRef}
@@ -273,7 +219,7 @@ export function CaseStudyReturn({
                             {heroContent.title}
                         </button>
 
-                        {!sticky && <span
+                        <span
                             className="absolute top-0 m-0 block whitespace-nowrap p-0 font-light leading-none"
                             style={{
                                 left: `${width * pxPerUnit}px`,
@@ -284,7 +230,7 @@ export function CaseStudyReturn({
                             }}
                         >
                             {cfg.RETURN_HINT}
-                        </span>}
+                        </span>
                     </div>
                 </Html>
             </group>

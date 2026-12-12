@@ -33,18 +33,28 @@ import { CONFIG } from "@/config/constants";
 import { useStableSceneViewport } from "@/hooks/useStableSceneViewport";
 import { SceneMotionProvider } from "@/context/SceneMotionContext";
 import { OrbitSignalContext, useOrbitSignal } from "@/context/OrbitSignalContext";
+import { portraitDesk } from "@/lib/mobileComposition";
 
 const W = CONFIG.workstation;
 const roomModels = [
   W.KEYBOARD_MODEL_URL, W.DESK_MODEL_URL, W.TURNTABLE_MODEL_URL, W.SPEAKER_MODEL_URL,
   W.CABINET_MODEL_URL, W.ENERGY_CAN_MODEL_URL, W.CONTROLLER_MODEL_URL, W.SKATEBOARD_MODEL_URL,
-  W.MOUSE_MODEL_URL, W.MOUSE_PAD_MODEL_URL, W.HEADPHONES_MODEL_URL, W.WINDOW_MODEL_URL,
+  W.MOUSE_MODEL_URL, W.MOUSE_PAD_MODEL_URL, W.WINDOW_MODEL_URL,
 ];
 
 if (typeof window !== "undefined") {
   useGLTF.preload(CONFIG.model.MODEL_URL);
   useGLTF.preload(CONFIG.workstation.CRT_MODEL_URL);
   useEnvironment.preload({ files: CONFIG.workstation.ENVIRONMENT_URL });
+  if (portraitDesk(window.innerWidth, window.innerHeight)) {
+    useGLTF.preload(CONFIG.mobile.DESK.HEADPHONES_URL);
+    useLoader.preload(WorkstationTextureLoader, CONFIG.mobile.DESK.FLOOR_URL);
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      useGLTF.preload(CONFIG.mobile.PHONE.MODEL_URL);
+    }
+  } else {
+    useGLTF.preload(W.HEADPHONES_MODEL_URL);
+  }
   for (const url of roomModels) useGLTF.preload(url);
   useLoader.preload(WorkstationTextureLoader, [W.ARTWORK_PORTRAIT_URL, W.ARTWORK_RONALDO_URL]);
   useLoader.preload(WorkstationTextureLoader, W.WINDOW_VIEW.url);
@@ -210,7 +220,7 @@ export default function Scene({
     <div
       ref={eventWrapperRef}
       className="absolute inset-0 w-full h-full overflow-hidden"
-      style={{ touchAction: inputMode === "coarse" ? "pan-y" : "auto" }}
+      style={{ touchAction: inputMode === "coarse" ? "pan-y pinch-zoom" : "auto" }}
     >
       <Canvas
         className="bg-transparent"

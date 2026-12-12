@@ -1,6 +1,6 @@
 # ADR 0001: Shared responsive WebGL scene
 
-- Status: Accepted
+Superseded by [ADR 0024](0024-mobile-portfolio.md) for mobile.
 - Date: 2026-08-10
 
 ## Context

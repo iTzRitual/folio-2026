@@ -3,7 +3,8 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { Mesh, MeshStandardMaterial, Vector2, type Intersection, type Object3D } from "three";
+import { Box3, Mesh, MeshStandardMaterial, Vector2, Vector3, type Intersection, type Object3D } from "three";
+import { portraitDesk } from "@/lib/mobileComposition";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { CONFIG } from "@/config/constants";
 import { createMonitorControls } from "@/lib/monitorControls";
@@ -12,7 +13,8 @@ import { acquireRootScrollLock, type RootScrollLockLease } from "@/lib/rootScrol
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { getCRTReferenceFrame } from "@/lib/crtScreen";
 
-export function CRTMonitor({ width, monitorState, onButtonPress }: {
+export function CRTMonitor({ width, monitorState, onButtonPress, locked }: {
+  locked: () => boolean;
   width: number;
   monitorState: MonitorState;
   onButtonPress?: (button: MonitorButton) => void;
@@ -54,6 +56,8 @@ export function CRTMonitor({ width, monitorState, onButtonPress }: {
     runtime.current = controls;
     const pointer = new Vector2();
     const hits: Intersection[] = [];
+    const controlBox = new Box3();
+    const center = new Vector3();
     const canvas = three.gl.domElement;
     let hovered = false;
     let savedCursor = "";
@@ -66,9 +70,10 @@ export function CRTMonitor({ width, monitorState, onButtonPress }: {
       while (object) { if (!object.visible) return false; object = object.parent; }
       return true;
     };
-    const pick = ({ clientX, clientY }: { clientX: number; clientY: number }) => {
-      if (!visible()) return;
+    const pick = ({ clientX, clientY }: { clientX: number; clientY: number }, touch = false) => {
+      if (locked() || !visible()) return;
       const bounds = canvas.getBoundingClientRect();
+      const portrait = portraitDesk(bounds.width, bounds.height);
       if (clientX < bounds.left || clientX > bounds.right || clientY < bounds.top || clientY > bounds.bottom) return;
       pointer.set((clientX - bounds.left) / bounds.width * 2 - 1, -(clientY - bounds.top) / bounds.height * 2 + 1);
       model.updateWorldMatrix(true, true);
@@ -77,7 +82,23 @@ export function CRTMonitor({ width, monitorState, onButtonPress }: {
       three.raycaster.intersectObjects(controls.pickTargets, true, hits);
       const hit = hits[0];
       const control = hit && controls.resolve(hit.object);
-      return control && (monitorState.power || control.id === "power") ? control : undefined;
+      if (control) return monitorState.power || control.id === "power" ? control : undefined;
+      if (!touch || !portrait) return;
+      let nearest: (typeof controls.controls)[number] | undefined;
+      let distance = CONFIG.mobile.DESK.CONTROL_RADIUS ** 2;
+      for (const candidate of controls.controls) {
+        if (!monitorState.power && candidate.id !== "power") continue;
+        controlBox.setFromObject(candidate.group).getCenter(center).project(three.camera);
+        if (center.z < -1 || center.z > 1) continue;
+        const dx = (center.x - pointer.x) * bounds.width / 2;
+        const dy = (center.y - pointer.y) * bounds.height / 2;
+        const squared = dx * dx + dy * dy;
+        if (squared < distance) {
+          distance = squared;
+          nearest = candidate;
+        }
+      }
+      return nearest;
     };
     const cursor = (value: string | null) => {
       if (value) {
@@ -105,8 +126,8 @@ export function CRTMonitor({ width, monitorState, onButtonPress }: {
       if (event) stop(event);
     };
     const down = (event: PointerEvent) => {
-      if (drag || event.button !== 0) return;
-      const control = pick(event);
+      if (drag || event.button !== 0 || (event.target instanceof Element && event.target.closest("a, button, dialog"))) return;
+      const control = pick(event, event.pointerType === "touch");
       if (!control) return;
       stop(event);
       if (control.kind === "button") {
@@ -148,7 +169,10 @@ export function CRTMonitor({ width, monitorState, onButtonPress }: {
       resetMonitorKnob(monitorState, control.id);
       stop(event);
     };
-    const click = (event: MouseEvent) => { if (pick(event)) stop(event); };
+    const click = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest("a, button, dialog")) return;
+      if (pick(event, "pointerType" in event && event.pointerType === "touch")) stop(event);
+    };
     const blur = () => { finish(); cursor(null); };
     const preventTouchScroll = (event: TouchEvent) => { if (drag) event.preventDefault(); };
     const wheel = (event: WheelEvent) => { if (drag) stop(event); };
@@ -177,7 +201,7 @@ export function CRTMonitor({ width, monitorState, onButtonPress }: {
       window.removeEventListener("touchmove", preventTouchScroll, true);
       controls.dispose(); runtime.current = null;
     };
-  }, [model, monitorState, onButtonPress, runtime, three]);
+  }, [model, monitorState, onButtonPress, locked, runtime, three]);
 
   useFrame((_, delta) => runtime.current?.syncPhysicalControlsFromState(monitorState, delta, reducedMotion));
   const scale = width / screenWidth;

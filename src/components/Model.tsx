@@ -1,3 +1,4 @@
+import { mobileComposition } from "@/lib/mobileComposition";
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
@@ -45,11 +46,12 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
   useEffect(() => () => surface?.dispose(), [surface]);
 
   const heroLayout = useHeroLayout();
-  const { responsiveScale: baseResponsiveScale } = heroLayout;
+  const { size } = heroLayout;
+  const mobile = mobileComposition(size.width, size.height);
   const { startTrigger } = useAnimationContext();
   const { progressRef, revealProgressRef, modelAnchorRef } = useHeroTransition();
   const prefersReducedMotion = usePrefersReducedMotion();
-  const { compactHeight, inputMode, layoutMode, qualityTier } =
+  const { inputMode, qualityTier } =
     useSceneCapabilities();
   const lowQuality = !isDebug && (inputMode === "coarse" || qualityTier === "low");
 
@@ -87,7 +89,7 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
     }
 
     const duration = debug.skullAppearance.mode === "fragments" ? CONFIG.model.FRAGMENTS.ENTRANCE_DURATION : 1.5;
-    const timeline = gsap.timeline({ delay: 1 });
+    const timeline = gsap.timeline({ delay: mobile.compact ? .5 : 1 });
     timeline.to(animGroupRef.current.scale, {
       x: 1,
       y: 1,
@@ -101,10 +103,11 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
       duration: CONFIG.projectOrbit.ENTRANCE_DURATION,
       ease: "none",
     }, duration * CONFIG.projectOrbit.ENTRANCE_START);
-  }, { dependencies: [startTrigger, prefersReducedMotion], revertOnUpdate: true });
+  }, { dependencies: [startTrigger, prefersReducedMotion, mobile.compact], revertOnUpdate: true });
 
-  const responsiveScale = baseResponsiveScale * debug.particles.scale;
 
+
+  const responsiveScale = heroLayout.responsiveScale * debug.particles.scale;
   const skullRotation = debug.skullRotation;
   const modelExtent = useMemo(() => {
     if (!surface) return { height: 0, scatter: 0 };
@@ -149,7 +152,11 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
       modelDepth.current,
     );
     const scatterExtent = debug.skullAppearance.mode === "glass" ? 0 : assembly.scatter * modelExtent.scatter;
-    const heroPlacement = layoutMode === "narrow" ? null : fitHeroModelSlot(
+    const heroX = mobile.compact && mobile.horizontal ? modelViewport.width * .231 : 0;
+    const heroPlacement = mobile.compact ? {
+      y: (mobile.horizontal ? -.02 : .034) + assembly.rise * .96,
+      scale: assembly.scale,
+    } : fitHeroModelSlot(
       heroModelSlot(heroLayout, scrollProgress),
       (modelExtent.height + scatterExtent) * responsiveScale / modelViewport.height,
       assembly.scale,
@@ -162,12 +169,11 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
     if (orbitAnchorRef.current && animGroupRef.current) {
       orbitAnchorRef.current.visible = !workstationRevealed && assembly.orbitOpacity > 0;
       orbitAnchorRef.current.position.set(
-        layoutMode === "narrow" && compactHeight ? modelViewport.width * CONFIG.model.NARROW_COMPACT_X_FRACTION : 0,
-        heroPlacement ? heroPlacement.y * modelViewport.height : CONFIG.model.BASE_MODEL_Y + assembly.rise * modelViewport.height,
+        heroX,
+        heroPlacement.y * modelViewport.height,
         CONFIG.model.DEPTH_Z,
       );
-      const narrowScale = layoutMode === "narrow" ? assembly.scale * (compactHeight ? CONFIG.model.NARROW_COMPACT_HERO_SCALE : CONFIG.model.NARROW_HERO_SCALE) : 1;
-      orbitAnchorRef.current.scale.copy(animGroupRef.current.scale).multiplyScalar(narrowScale);
+      orbitAnchorRef.current.scale.copy(animGroupRef.current.scale);
     }
 
     FOLD_CLIP.constant =
@@ -177,19 +183,12 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
 
     if (animGroupRef.current) {
       animGroupRef.current.visible = !workstationRevealed && (inDetails || assembly.opacity > 0);
-      const heroYCurrent = heroPlacement ? heroPlacement.y * modelViewport.height :
-        CONFIG.model.BASE_MODEL_Y +
-        assembly.rise * modelViewport.height;
+      const heroYCurrent = heroPlacement.y * modelViewport.height;
       const detailsTargetY =
         modelAnchorRef.current.yFraction * modelViewport.height;
       const detailsTargetX =
         modelAnchorRef.current.xFraction * modelViewport.width;
-      const narrowHeroX = compactHeight
-        ? modelViewport.width * CONFIG.model.NARROW_COMPACT_X_FRACTION
-        : 0;
-
-      const targetX =
-        inDetails ? detailsTargetX : layoutMode === "narrow" ? narrowHeroX : 0;
+      const targetX = inDetails ? detailsTargetX : heroX;
       const targetY =
         inDetails ? detailsTargetY : heroYCurrent;
 
@@ -201,7 +200,7 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
             10,
             dt,
           );
-      animGroupRef.current.position.y = (heroPlacement && !inDetails) || teleported
+      animGroupRef.current.position.y = !inDetails || teleported
         ? targetY
         : THREE.MathUtils.damp(
             animGroupRef.current.position.y,
@@ -212,18 +211,12 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
     }
 
     if (transitionScaleGroupRef.current) {
-      const narrowHeroScale = compactHeight
-        ? CONFIG.model.NARROW_COMPACT_HERO_SCALE
-        : CONFIG.model.NARROW_HERO_SCALE;
-      const targetScale =
-        inDetails ? detailsScale : assembly.scale * (layoutMode === "narrow" ? narrowHeroScale : 1);
-
       const currentScale = teleported
         ? 0
         : transitionScaleGroupRef.current.scale.x;
-      const smoothScale = heroPlacement && !inDetails ? heroPlacement.scale : THREE.MathUtils.damp(
+      const smoothScale = !inDetails ? heroPlacement.scale : THREE.MathUtils.damp(
         currentScale,
-        targetScale,
+        detailsScale,
         10,
         dt,
       );

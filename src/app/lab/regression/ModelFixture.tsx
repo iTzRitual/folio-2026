@@ -102,7 +102,7 @@ export default function ModelFixture({ initialQuality = "balanced" }: { initialQ
         <button data-command="scatter" onClick={() => stage(0.3, 0)}>Scatter</button>
         <button data-command="details" onClick={() => stage(0.95, 0)}>Details</button>
         <button data-command="reveal" onClick={() => stage(1, 0.8)}>Reveal</button>
-        <output ref={output} data-quality={quality} data-started={started} data-samples={quality === "low" ? CONFIG.model.TRANSMISSION_SAMPLES_MOBILE : CONFIG.model.TRANSMISSION_SAMPLES} />
+        <output ref={output} data-quality={quality} data-started={started} data-samples={quality === "low" ? CONFIG.model.TRANSMISSION_SAMPLES_LOW : CONFIG.model.TRANSMISSION_SAMPLES} />
       </div>
       <Canvas camera={{ fov: CONFIG.scene.CAMERA_FOV, position: [0, 0, CONFIG.scene.CAMERA_REST_Z] }} gl={{ antialias: false }}>
         <SceneCapabilitiesProvider inputMode="fine" qualityTier={quality}>
