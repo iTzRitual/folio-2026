@@ -1,0 +1,53 @@
+@font-face {
+  font-family: FolioBlack;
+  src: url(/fonts/Aeonik-Black.otf);
+  font-display: swap;
+}
+@font-face {
+  font-family: FolioLight;
+  src: url(/fonts/Aeonik-Light.otf);
+  font-display: swap;
+}
+.ending {
+  --p: 0;
+  --enter: 0;
+  --shut: 0;
+  --flip: 0;
+  --turn: 0;
+  --flash: 0;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --pad: clamp(24px, 5vw, 110px);
+  --edge: clamp(16px, 4.5dvh, 60px);
+}
+.ending-room { position:relative; z-index:0 }
+.ending[data-covered] .ending-room { visibility: hidden }
+.ending-stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: 1;
+  font: 16px/1.1 FolioLight, sans-serif;
+  isolation: isolate;
+  visibility: hidden;
+}
+.ending[data-scrolling] .ending-stage { visibility: visible }
+.ending-stage :is(a,button) {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.ending-stage :focus-visible { outline: 2px solid currentColor; outline-offset: 3px }
+.ending-stage > section { position: absolute; inset:0; overflow:hidden }
+.ending-icon { width:1em; height:1em; flex-shrink:0; transition:transform .28s ease }
+.ending-stage a:hover .ending-icon { transform:translate(12%,-12%) }
+.ending-stage a[download]:hover .ending-icon { transform:translateY(12%) }
+.ending-copy { display:grid; place-items:center; font-size:18px; width:44px; height:44px; position:relative; flex-shrink:0 }
+.ending-copy span:not(:empty) {
+  position:absolute; bottom:100%; right:0; color:white; background:#141414; padding:6px 9px;
+  font:12px var(--mono); text-transform:none; letter-spacing:0;
+}
+.ending-back { min-height:44px; display:inline-flex; gap:9px; align-items:center }
+.ending-back:hover .ending-icon { transform: translateY(-18%) }
+@media(prefers-reduced-motion: reduce){
+  .ending-stage * { transition:none !important; animation:none !important }
+}

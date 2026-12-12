@@ -71,7 +71,7 @@ export function CRTMonitor({ width, monitorState, onButtonPress, locked }: {
       return true;
     };
     const pick = ({ clientX, clientY }: { clientX: number; clientY: number }, touch = false) => {
-      if (locked() || !visible()) return;
+      if (locked() || !visible() || canvas.closest("[inert]")) return;
       const bounds = canvas.getBoundingClientRect();
       const portrait = portraitDesk(bounds.width, bounds.height);
       if (clientX < bounds.left || clientX > bounds.right || clientY < bounds.top || clientY > bounds.bottom) return;

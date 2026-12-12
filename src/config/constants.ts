@@ -31,6 +31,7 @@ export const FONTS = {
 const SCROLL_TIMELINE_VIEWPORTS = 1.5;
 
 export const CONFIG = {
+  footerLab: { HOLD_MS: 1700, PLAY_MS: 2800, DISTANCE_VH: 135 },
   heroAssembly: {
     UNFOLD_START: 0.025,
     UNFOLD_END: 0.65,

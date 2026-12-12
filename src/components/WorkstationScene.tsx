@@ -552,7 +552,7 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
     };
 
     const editorPoint = (event: Pick<MouseEvent, "clientX" | "clientY">) => {
-      if (monitorCovered() || !monitorHasSignal(monitorState)) return;
+      if (monitorCovered() || !monitorHasSignal(monitorState) || gl.domElement.closest("[inert]")) return;
       const renderer = capture.desktop?.vscode;
       const interactionMesh = interactionMeshRef.current;
 
@@ -1446,7 +1446,7 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
   };
 
   const handlePagePointerDown = (event: ThreeEvent<PointerEvent>) => {
-    if (monitorCovered() || !monitorHasSignal(monitorState)) return;
+    if (monitorCovered() || !monitorHasSignal(monitorState) || gl.domElement.closest("[inert]")) return;
     if (
       returnBridgeRef.current !== null ||
       desktopController.activeApp !== "vscode" ||
