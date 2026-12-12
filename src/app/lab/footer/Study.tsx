@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CONFIG } from "@/config/constants";
+import { SceneVisibilityContext } from "@/context/SceneVisibilityContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { changeEvent, concepts, slug, type Concept } from "./concepts";
 import { Signal } from "./Signal";
 import { Postcard } from "./Postcard";
+import { SideB } from "./SideB";
 import "./study.css";
 
 const range = (n: number, from: number, to: number) => Math.min(1, Math.max(0, (n - from) / (to - from)));
@@ -13,6 +15,7 @@ const range = (n: number, from: number, to: number) => Math.min(1, Math.max(0, (
 export function Study({ children }: { children: ReactNode }) {
   const [concept, setConcept] = useState<Concept>(concepts[0]);
   const [active, setActive] = useState(false);
+  const [covered, setCovered] = useState(false);
   const study = useRef<HTMLDivElement>(null);
   const room = useRef<HTMLDivElement>(null);
   const spacer = useRef<HTMLDivElement>(null);
@@ -40,9 +43,9 @@ export function Study({ children }: { children: ReactNode }) {
       const content = range(t, .35, .91);
       const visible = t > .002;
       background.inert = visible;
-      panel.inert = !visible;
+      panel.inert = t < .55;
       root.toggleAttribute("data-scrolling", visible);
-      root.toggleAttribute("data-covered", t >= .98);
+      setCovered(t >= .98);
       root.style.setProperty("--p", String(t));
       root.style.setProperty("--enter", String(1 - (1 - content) ** 3));
       root.style.setProperty("--shut", String(range(t, .02, .34)));
@@ -68,12 +71,15 @@ export function Study({ children }: { children: ReactNode }) {
     window.scrollTo({ top: spacer.current!.offsetTop - window.innerHeight, behavior: reduced ? "instant" : "smooth" });
   };
   return (
-    <div className="ending" ref={study} data-study={slug(concept)}>
-      <div className="ending-room" ref={room}>{children}</div>
+    <div className="ending" ref={study} data-study={slug(concept)} data-covered={covered ? "" : undefined}>
+      <div className="ending-room" ref={room}>
+        <SceneVisibilityContext value={!covered}>{children}</SceneVisibilityContext>
+      </div>
       <div ref={spacer} data-footer-distance="" style={{ height: CONFIG.footerLab.DISTANCE_VH + "dvh" }} />
       <footer ref={footer} className="ending-stage" aria-label="Contact">
         {concept === "Signal" && <Signal active={active} reduced={reduced} back={goBack} />}
         {concept === "Postcard" && <Postcard back={goBack} />}
+        {concept === "Side B" && <SideB active={active} back={goBack} />}
       </footer>
     </div>
   );

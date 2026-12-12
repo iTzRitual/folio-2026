@@ -73,7 +73,7 @@
 .signal-type { align-self:center; justify-self:start; position:relative; pointer-events:none }
 .signal-type h2 {
   font:normal min(18.5vw, 32dvh)/.8 FolioBlack, sans-serif;
-  letter-spacing:-.049em;
+  letter-spacing:-.035em;
   margin-left:-.045em;
 }
 .signal-type h2 span { display:block; opacity:var(--enter); transform:translateY(calc(var(--rise) * 50%)) }
@@ -88,7 +88,7 @@
 @media (max-aspect-ratio: 9/10) {
   .signal { --pad:5vw; --edge:3.75dvh; grid-template-rows:auto 1fr auto auto }
   .signal-plot { position:relative; width:min(77vw,39dvh); align-self:center; justify-self:center; top:auto; right:auto; transform:scale(calc(.5 + var(--enter) * .5)) }
-  .signal-type h2 { font-size: min(20.35vw,15.2dvh); white-space:nowrap }
+  .signal-type h2 { font-size: min(20vw,15.2dvh); white-space:nowrap }
   .signal-type h2 span { display:inline-block }
   .signal-type h2 span+span { margin-left:.2em }
   .signal-type div { font-size:min(5.15vw,3.8dvh); margin:1.6dvh 0 4dvh; justify-content:space-between }

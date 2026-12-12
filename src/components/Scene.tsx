@@ -1,7 +1,7 @@
 "use client";
 
 import { Canvas, useFrame, useLoader } from "@react-three/fiber";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { WebGLRenderer, type WebGLRendererParameters } from "three";
 import Model from "./Model";
 import { HeroText } from "./HeroText";
@@ -32,6 +32,7 @@ import { WorkstationScene } from "./WorkstationScene";
 import { CONFIG } from "@/config/constants";
 import { useStableSceneViewport } from "@/hooks/useStableSceneViewport";
 import { SceneMotionProvider } from "@/context/SceneMotionContext";
+import { SceneVisibilityContext } from "@/context/SceneVisibilityContext";
 import { OrbitSignalContext, useOrbitSignal } from "@/context/OrbitSignalContext";
 import { portraitDesk } from "@/lib/mobileComposition";
 
@@ -155,6 +156,7 @@ export default function Scene({
   onReady: () => void;
 }) {
   const eventWrapperRef = useRef<HTMLDivElement>(null!);
+  const sceneVisible = useContext(SceneVisibilityContext);
   const orbitSignal = useOrbitSignal();
   const createRenderer = useCallback((parameters: WebGLRendererParameters) => {
     try {
@@ -225,7 +227,7 @@ export default function Scene({
       <Canvas
         className="bg-transparent"
         key="main-canvas"
-        frameloop={startAnimation ? "always" : "demand"}
+        frameloop={startAnimation && sceneVisible ? "always" : "demand"}
         eventSource={eventWrapperRef}
         eventPrefix="client"
         dpr={dpr}
