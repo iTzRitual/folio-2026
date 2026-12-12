@@ -47,10 +47,10 @@ export function Comparison() {
         const end = doc.documentElement.scrollHeight - win.innerHeight;
         const t = reduced ? 1 : Math.max(0, Math.min(1, (now - start) / CONFIG.footerLab.PLAY_MS));
         win.scrollTo(0, end - spacer.offsetHeight * (1 - t * t * (3 - 2 * t)));
-        if (t < 1) animation = requestAnimationFrame(move);
+        if (t < 1 || (reduced && now < start)) animation = requestAnimationFrame(move);
         else stop();
       };
-      win.scrollTo(0, doc.documentElement.scrollHeight - win.innerHeight - spacer.offsetHeight);
+      if (!reduced) win.scrollTo(0, doc.documentElement.scrollHeight - win.innerHeight - spacer.offsetHeight);
       win.dispatchEvent(new CustomEvent(changeEvent, { detail: concept }));
       animation = requestAnimationFrame(move);
     };

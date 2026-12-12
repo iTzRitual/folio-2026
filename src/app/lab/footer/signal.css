@@ -100,5 +100,6 @@
 @media (max-height:520px) and (orientation:landscape) {
   .signal { --edge:2dvh }
   .signal-type h2 {font-size:26dvh}
+  .signal-plot {width:min(43vw,54dvh);right:10vw}
   .signal-type div {margin-top:3dvh}
 }

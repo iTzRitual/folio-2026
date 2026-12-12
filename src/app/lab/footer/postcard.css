@@ -1,8 +1,8 @@
-.ending[data-study="postcard"][data-scrolling] .ending-room .js-only-app > div {
+.ending[data-study="postcard"][data-scrolling] .ending-room .js-only-app > div > .fixed {
   background:radial-gradient(ellipse at 42% 0%, #ff6232, #c83116 87%) fixed;
 }
-.ending[data-study="postcard"][data-scrolling] .ending-room .js-only-app > div > .fixed {
-  transform:perspective(220vw) rotateZ(calc(-4deg * var(--flip))) rotateY(calc(-90deg * var(--flip))) scale(calc(1 - .25 * var(--flip)));
+.ending[data-study="postcard"][data-scrolling] .ending-room .js-only-app > div > .fixed canvas {
+  transform:perspective(220vw) rotateZ(calc(-4deg * var(--flip))) rotateY(calc(-90deg * var(--flip))) scale(calc(1 - .32 * var(--flip)));
   box-shadow:0 0 0 1vw #fcf3dc,0 30px 60px #691500a8;
   backface-visibility:hidden;
 }
@@ -121,7 +121,13 @@
   .postcard .ending-back {right:50%; transform:translateX(50%); bottom:2dvh}
 }
 @media (max-height:520px) and (orientation:landscape) {
-  .letter {width: min(81vw,133dvh)}
+  .letter {width:min(88vw,155dvh);aspect-ratio:2}
+  .address,.message {padding:4cqw}
+  .message p,.address p {font-size:max(8px,1.48cqw)}
+  .airmail {font-size:max(6px,1.35cqw)}
+  .address strong {font-size:3cqw}
+  .address .post-links a {font-size:max(12px,2.25cqw)}
+  .mail-row .ending-copy {width:6.8cqw;font-size:3cqw}
   .postcard .ending-back {font-size:11px;bottom:0}
-  .address a {min-height:34px}
+  .address a {min-height:36px;font-size:2.55cqw}
 }

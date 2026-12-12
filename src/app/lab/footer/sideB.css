@@ -162,7 +162,7 @@
 .play-record:hover { background:#ff7844; transform:scale(1.04) }
 .play-record svg {width:1em}
 @media (max-aspect-ratio:1/1) {
-  .side-b { --disc:min(94vw,45dvh); --pad:6vw; --edge:2.3dvh }
+  .side-b { --disc:min(94vw,clamp(39dvh, 80dvh - 270px, 45dvh)); --pad:6vw; --edge:2.3dvh }
   .turntable { top:calc(7dvh + 8px); left:50%; transform:translate(-50%,calc((1 - var(--enter)) * 14dvh)) }
   .tonearm {right:5%}
   .sleeve {width:calc(100% - 2 * var(--pad))}

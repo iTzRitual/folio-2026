@@ -34,7 +34,11 @@ export function Study({ children }: { children: ReactNode }) {
     const distance = spacer.current!;
     const panel = footer.current!;
     let last = -1;
+    let previousEnd = 0;
     const update = () => {
+      const end = document.documentElement.scrollHeight - window.innerHeight;
+      if (last >= .98 && previousEnd !== end) window.scrollTo(0, end);
+      previousEnd = end;
       const bounds = distance.getBoundingClientRect();
       const p = range(window.innerHeight - bounds.top, 0, bounds.height);
       if (p === last) return;
