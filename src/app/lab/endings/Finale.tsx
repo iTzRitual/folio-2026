@@ -14,10 +14,10 @@ import Arcade from "./one";
 import { ArcadeFeed } from "./ArcadeFeed";
 import Roomtone from "./two";
 import Pond from "./three";
+import Keys from "./four";
 import styles from "./finale.module.css";
 
-function StageOnly() { return null }
-const endings = { arcade: Arcade, phone: Roomtone, window: Pond, keys: StageOnly };
+const endings = { arcade: Arcade, phone: Roomtone, window: Pond, keys: Keys };
 
 export function Finale({ children }: { children: ReactNode }) {
   const [id, setId] = useState<StudyId>(studies[0].id);
