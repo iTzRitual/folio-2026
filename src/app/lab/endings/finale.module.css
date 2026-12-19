@@ -10,3 +10,21 @@
 }
 .stage :is(button,a) { cursor:pointer; touch-action:manipulation }
 .stage :focus-visible { outline:2px solid currentColor; outline-offset:3px }
+
+:global(html):has(.room [data-renderer-status="failed"]),
+:global(body):has(.room [data-renderer-status="failed"]) { overflow:auto !important }
+.room:has([data-renderer-status="failed"]) { padding-bottom:100dvh }
+.room:has([data-renderer-status="failed"])::after {
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  background:center / cover no-repeat url("./desk.jpg");
+}
+@media (orientation:portrait) {
+  .room:has([data-renderer-status="failed"])::after { background-image:url("./desk-mobile.jpg") }
+}
+.room:has([data-renderer-status="failed"]) ~ .stage[data-ending="arcade"] nav button {
+  position:absolute;
+  top:12px;
+}

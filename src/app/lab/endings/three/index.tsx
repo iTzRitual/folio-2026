@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as T from 'three'
 import styles from './pond.module.css'
 
@@ -77,11 +77,18 @@ function paint(koi: boolean, gold = false) {
 
 export default function SkyPond({progress, reduced, back}: {progress:number; reduced:boolean; back:()=>void}) {
   const viewport = useRef<HTMLCanvasElement>(null)
+  const [software, setSoftware] = useState(false)
   const p = reduced ? 1 : progress, flight = ease((p-.43)/.51), enter = ease((p-.52)/.36)
   const visible = p > .43
   useEffect(() => {
     if (!visible) return
-    const canvas = viewport.current!, renderer = new T.WebGLRenderer({canvas, alpha:true, antialias:true})
+    const canvas = viewport.current!
+    const fallback = () => setSoftware(true)
+    const gl = software || document.querySelector('[data-renderer-status="failed"]') ? null :
+      canvas.getContext('webgl2', {alpha:true, antialias:true})
+    const renderer = gl ? new T.WebGLRenderer({canvas, context:gl, alpha:true, antialias:true}) : null
+    const paper = renderer ? null : canvas.getContext('2d')
+    canvas.addEventListener('webglcontextlost', fallback)
     const world = new T.Scene(), camera = new T.OrthographicCamera(0,1,0,1,.1,100)
     camera.position.z = 10
     const maps = [paint(true), paint(true,true), paint(false)]
@@ -133,6 +140,33 @@ export default function SkyPond({progress, reduced, back}: {progress:number; red
         pos.needsUpdate = true
       })
     }
+    function drawFlat(c: CanvasRenderingContext2D) {
+      c.clearRect(0,0,w,h)
+      for (let i=school.length-1;i>=0;i--) {
+        const {mesh}=school[i], pos=mesh.geometry.attributes.position
+        const bitmap=maps[i%2].image as HTMLCanvasElement
+        c.globalAlpha=mesh.material.opacity
+        for (let j=79;j>=0;j--) {
+          const x=pos.getX(j), y=pos.getY(j)
+          const dx=pos.getX(j+81)-x, dy=pos.getY(j+81)-y
+          const a=pos.getX(j+1)-x, b=pos.getY(j+1)-y
+          const bendX=pos.getX(j+82)-x-dx-a, bendY=pos.getY(j+82)-y-dy-b
+          for (let k=0;k<3;k++) {
+            const v=(k+.5)/3
+            c.setTransform(a+bendX*v,b+bendY*v,dx,dy,x,y)
+            c.drawImage(bitmap,j*15,k*200,15,200,0,k/3,1.22,.336)
+          }
+        }
+        c.resetTransform()
+      }
+      const glow=maps[2].image as HTMLCanvasElement
+      c.globalAlpha=1
+      for(let j=0;j<specks.length;j+=3) c.drawImage(glow,specks[j]-5,specks[j+1]-5,10,10)
+      for (const {light} of pool) {
+        const r=light.scale.x/2
+        if (r>0) c.drawImage(glow,light.position.x-r,light.position.y-r,2*r,2*r)
+      }
+    }
     function draw(now:number) {
       const dt = last ? min((now-last)/1000,.05) : 0
       last=now; time+=dt; simulate(dt)
@@ -147,12 +181,15 @@ export default function SkyPond({progress, reduced, back}: {progress:number; red
         light.scale.setScalar(min(w,h)*.15*(1-ease(age/1.6)))
         ring.scale.setScalar(r); ring.material.opacity = .68*(1-ease(age/1.5))
       })
-      renderer.render(world,camera)
+      if (renderer) renderer.render(world,camera)
+      else if (paper) drawFlat(paper)
       if (!reduced) id=requestAnimationFrame(draw)
     }
     function resize() {
       w=camera.right=canvas.clientWidth; h=camera.bottom=canvas.clientHeight
-      camera.updateProjectionMatrix(); renderer.setPixelRatio(min(devicePixelRatio,2)); renderer.setSize(w,h,false)
+      camera.updateProjectionMatrix()
+      if (renderer) { renderer.setPixelRatio(min(devicePixelRatio,2)); renderer.setSize(w,h,false) }
+      else { canvas.width=w; canvas.height=h }
       dust.material.size=min(w,h)*.022
       const start = time
       for (let j=120;j>=0;j--) {time=start-j/24; simulate(1/24,true)}
@@ -174,13 +211,14 @@ export default function SkyPond({progress, reduced, back}: {progress:number; red
       for (const item of world.children as (T.Mesh<T.BufferGeometry,T.Material>|T.Sprite|T.Points<T.BufferGeometry,T.PointsMaterial>)[]) {
         item.geometry.dispose(); item.material.dispose()
       }
-      maps.forEach(map=>map.dispose()); renderer.dispose()
+      canvas.removeEventListener('webglcontextlost', fallback)
+      maps.forEach(map=>map.dispose()); renderer?.dispose()
     }
-  },[visible,reduced])
+  },[visible,reduced,software])
   return <section className={styles.pond} aria-label="Sky Pond" inert={p<.65} style={{opacity:ease((p-.43)/.22),pointerEvents:p>=.65?'auto':'none'}}>
     <div className={styles.moon} style={{transform:`translate(-50%,${30-flight*80}%) scale(${.5+flight*.5})`}} />
     <div className={styles.city} style={{opacity:ease((p-.56)/.16),transform:`translateY(${flight*24}%) scale(${1.12-.12*flight})`}} />
-    <canvas ref={viewport} className={styles.water} aria-label="Tap or drag to feed the koi" style={{opacity:enter,transform:`translateY(${(ease((p-.48)/.17)-1)*40}%)`}} />
+    <canvas key={Number(software)} ref={viewport} className={styles.water} aria-label="Tap or drag to feed the koi" style={{opacity:enter,transform:`translateY(${(ease((p-.48)/.17)-1)*40}%)`}} />
     <nav className={styles.nav} style={{opacity:ease((p-.55)/.1)}}>
       <button onClick={back} type="button">← Back to studio</button>
       <a href="/cv/natan-mokrzycki-draft.pdf" download>Download CV ↓</a>

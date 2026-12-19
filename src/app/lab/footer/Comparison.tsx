@@ -41,8 +41,9 @@ export function Comparison({ studies }: { studies?: readonly Choice[] }) {
       const scene = doc?.querySelector<HTMLElement>("[data-renderer-status]");
       const spacer = doc?.querySelector<HTMLElement>("[data-footer-distance]");
       if (!win || !doc || !scene || !spacer) return;
-      if (scene.dataset.rendererStatus === "failed") return stop();
-      if (scene.dataset.rendererStatus !== "ready" || doc.body.style.overflow === "hidden") return;
+      if (scene.dataset.rendererStatus === "failed") {
+        if (!studies) return stop();
+      } else if (scene.dataset.rendererStatus !== "ready" || doc.body.style.overflow === "hidden") return;
       cancelAnimationFrame(animation);
       for (const event of ["pointerdown", "wheel", "keydown", "touchstart"]) {
         win.addEventListener(event, stop, { capture: true, passive: true, signal: controller.signal });
@@ -63,7 +64,7 @@ export function Comparison({ studies }: { studies?: readonly Choice[] }) {
     };
     prepare();
     return stop;
-  }, [concept, replay, mobile, manual]);
+  }, [concept, replay, mobile, manual, studies]);
 
   return (
     <main className={styles.lab} lang="pl">
