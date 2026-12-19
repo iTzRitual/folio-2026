@@ -25,8 +25,8 @@
   .room:has([data-renderer-status="failed"])::after { background-image:url("./desk-mobile.jpg") }
 }
 .room:has([data-renderer-status="failed"]) ~ .stage[data-ending="arcade"] nav button {
-  position:absolute;
-  top:12px;
+  align-self:flex-start;
+  margin-top:12px;
 }
 .room:has([data-renderer-status="failed"]) + .orbit {
   position:relative;
