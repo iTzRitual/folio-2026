@@ -1,4 +1,3 @@
-import { sheetHeight, sheetWidth } from "./letterPose";
 import { CanvasTexture, SRGBColorSpace } from "three";
 
 const ink = "#161619";
@@ -17,12 +16,12 @@ function surface(w: number, h: number, paint: (c: CanvasRenderingContext2D) => v
 }
 
 export function paperTexture() {
-  return surface(sheetWidth * 2, sheetHeight * 2, c => {
+  return surface(800, 1132, c => {
     const { width, height } = c.canvas;
     const stock = c.createLinearGradient(0, 0, width, height);
     stock.addColorStop(0, "#fff");
-    stock.addColorStop(.58, "#f8f8f7");
-    stock.addColorStop(1, "#e8e8e8");
+    stock.addColorStop(.58, "#fcfcfc");
+    stock.addColorStop(1, "#f3f3f3");
     c.fillStyle = stock;
     c.fillRect(0, 0, width, height);
     const grain = c.getImageData(0, 0, width, height);

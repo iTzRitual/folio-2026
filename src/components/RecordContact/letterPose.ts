@@ -1,6 +1,6 @@
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3, type Camera, type Group } from "three";
 
-export const sheetWidth = 400;
+export const sheetWidth = 595;
 export const sheetHeight = Math.round(sheetWidth * 297 / 210);
 export const paperWidth = .21;
 export const paperHeight = .297;

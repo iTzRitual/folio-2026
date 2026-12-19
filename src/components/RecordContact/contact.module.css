@@ -1,102 +1,124 @@
+@font-face {
+  font-family: "CV Aeonik";
+  src: url("/fonts/Aeonik-Light.otf") format("opentype");
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+}
+
 .actions {
-  --ink: #141414;
   position: fixed;
   inset: 0 auto auto 0;
-  padding: 31px 30px 28px 39px;
   transform-origin: 0 0;
-  color: var(--ink);
+  color: #292929;
   z-index: 22;
-  font: 300 18px/1.1 var(--font-karla), sans-serif;
-  letter-spacing: -.05em;
+  font: 300 24px/1.1 "CV Aeonik", Arial, sans-serif;
+  font-synthesis: none;
+  letter-spacing: normal;
   text-align: left;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: none;
   text-size-adjust: none;
 }
 .actions[inert] { pointer-events: none }
-.identity { position: relative }
+.identity {
+  position: relative;
+  height: 205px;
+  font-size: 14px;
+  line-height: 16px;
+}
+.identity > * { position: absolute }
 .identity h2 {
-  margin-left: -3px;
-  font-size: 46px;
-  font-weight: 800;
-  letter-spacing: -.075em;
-  line-height: .87;
+  left: 4px;
+  top: 5px;
+  font-size: 36px;
+  line-height: 29px;
+  font-weight: inherit;
 }
-.identity p { margin-top: 12px; line-height: 1.02 }
-.portrait {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 110px;
-  height: 126px;
-  overflow: hidden;
-  background: #ccc;
-}
-.portrait img {
-  width: 206%;
-  max-width: none;
-  height: auto;
-  transform: translate(-31%, -23%);
-  filter: grayscale(1) contrast(1.09);
-}
-.email {
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
-  font-weight: 800;
-  letter-spacing: -.06em;
-  padding: 11px 0 8px;
-}
-.email span { font: 18px/1 Arial; pointer-events: none }
-.experience { margin-top: 19px }
-.actions h3 { font-weight: 800; font-size: 25px; letter-spacing: -.065em; margin-bottom: 10px }
-.job {
+.email { top: 78px; left: 4px; padding: 28px 0 }
+.portrait { top: 7px; left: 220px; width: 156px; height: 156px }
+.professions, .tools { right: 4px; text-align: right }
+.professions { top: 4px; font-size: 16px; line-height: 15px }
+.tools { top: 78px }
+.links {
+  top: 163px;
+  left: 220px;
+  width: 156px;
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  line-height: 1.65;
-  font-size: 15px;
 }
-.job strong { font-weight: 800; margin-right: 4px }
-.job span { font-size: 14px; letter-spacing: -.035em }
-.actions form { margin-top: 19px }
-.actions form h3 { margin-bottom: 3px }
+.links a { padding: 4px 0 25px; text-decoration: underline }
+.actions form { margin: 20px 47px 0 60px }
+.actions h3 { font: inherit; margin-bottom: 35px }
+.actions label {
+  display: block;
+  position: relative;
+  border-bottom: 1px solid #999;
+  margin-bottom: 36px;
+}
+.actions label::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+.actions label:focus-within::after { transform: scaleX(1) }
 .actions input, .actions textarea {
   display: block;
   width: 100%;
   border: none;
-  border-bottom: 1px solid #888;
   border-radius: 0;
   background: transparent;
-  font: 300 20px/1.16 var(--font-karla), sans-serif;
-  letter-spacing: -.05em;
+  font: inherit;
+  line-height: 1.35;
   color: inherit;
   outline: none;
   resize: none;
+  padding: 34px 0 13px;
 }
-.actions input { height: 44px }
-.actions textarea { height: 69px; padding-top: 12px; scrollbar-width: thin }
-.actions :is(input,textarea)::placeholder { color: #585858; opacity: 1 }
-.actions :is(input,textarea):focus { border-bottom-color: var(--ink); box-shadow: 0 1px var(--ink) }
+.actions textarea { height: 245px; scrollbar-width: thin }
+.actions label span {
+  position: absolute;
+  inset: 36px auto auto 0;
+  color: #555;
+  pointer-events: none;
+  transform-origin: left top;
+}
+.actions label:focus-within span, .actions :is(input,textarea):not(:placeholder-shown) + span {
+  transform: translateY(-36px) scale(.74);
+  color: #292929;
+}
 .actions button, .download {
   position: absolute;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  bottom: 26px;
-  height: 49px;
-  font-weight: 800;
-  letter-spacing: -.06em;
+  gap: 16px;
+  bottom: 55px;
+  height: 68px;
+  font: inherit;
   cursor: pointer;
 }
-.actions button { right: 30px; padding: 0 18px; color: white; background: var(--ink) }
-.actions button:hover { background: #3a3a3a }
-.download { left: 39px; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px }
-.actions a:hover { color: #555 }
-.actions :is(button,a):focus-visible { outline: 2px solid currentColor; outline-offset: 3px }
-.actions button:focus-visible { outline-color: var(--ink) }
+.actions button { right: 47px; padding: 0 30px; color: white; background: #000 }
+.actions button:hover { background: #292929 }
+.download { left: 60px; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px }
+.actions a:hover { color: #555; text-decoration: underline }
+.actions :is(button,a):focus-visible { outline: 2px solid #292929; outline-offset: 4px }
 .actions svg { pointer-events: none }
+@media (max-width: 760px), (max-height: 640px) {
+  .actions form, .download { font-size: 28px }
+  .actions button, .download { height: 86px; bottom: 40px }
+  .actions h3 { margin-bottom: 27px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .actions label span, .actions label::after { transition: transform 190ms ease-out }
+  .actions :is(a,button) svg { transition: transform 160ms ease-out }
+  .actions button:hover svg { transform: translate(2px, -2px) }
+  .download:hover svg { transform: translateY(3px) }
+}
 .record {
   position:fixed;
   inset:0 auto auto 0;
