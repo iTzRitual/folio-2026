@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CONFIG } from "@/config/constants";
-import { changeEvent, concepts, readConcept, slug } from "./concepts";
+import { changeEvent, concepts, slug } from "./concepts";
 import styles from "./comparison.module.css";
 
 function subscribe(update: () => void) {
@@ -14,10 +14,16 @@ function getHash() {
   return location.hash;
 }
 
-export function Comparison() {
+type Choice = { id: string; label: string };
+const legacy = concepts.map(label => ({ id: slug(label), label }));
+
+export function Comparison({ studies }: { studies?: readonly Choice[] }) {
+  const options = studies ?? legacy;
   const iframe = useRef<HTMLIFrameElement>(null);
   const hash = useSyncExternalStore(subscribe, getHash, () => "");
-  const concept = readConcept(hash);
+  const selection = options.find(item => "#" + item.id === hash) ?? options[0];
+  const concept = studies ? selection.id : selection.label;
+  const [manual, setManual] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [replay, setReplay] = useState(0);
 
@@ -50,26 +56,31 @@ export function Comparison() {
         if (t < 1 || (reduced && now < start)) animation = requestAnimationFrame(move);
         else stop();
       };
-      if (!reduced) win.scrollTo(0, doc.documentElement.scrollHeight - win.innerHeight - spacer.offsetHeight);
+      if (!reduced || manual) win.scrollTo(0, doc.documentElement.scrollHeight - win.innerHeight - spacer.offsetHeight);
       win.dispatchEvent(new CustomEvent(changeEvent, { detail: concept }));
-      animation = requestAnimationFrame(move);
+      if (manual) stop();
+      else animation = requestAnimationFrame(move);
     };
     prepare();
     return stop;
-  }, [concept, replay, mobile]);
+  }, [concept, replay, mobile, manual]);
 
   return (
     <main className={styles.lab} lang="pl">
-      <nav aria-label="Wariant stopki">
-        <b>Folio 2026 <span>/</span> Footer</b>
+      <nav data-new={studies ? "" : undefined} aria-label="Wariant stopki">
+        <b>Folio 2026 <span>/</span> {studies ? "Finały" : "Footer"}</b>
         <div>
-          {concepts.map((name, i) => (
-            <a key={name} href={"#" + slug(name)} aria-current={concept === name ? "page" : undefined}>
-              <span>0{i + 1}</span> {name}
+          {options.map(({ id, label }, i) => (
+            <a key={id} href={"#" + id} aria-current={selection.id === id ? "page" : undefined}>
+              <span>0{i + 1}</span> {label}
             </a>
           ))}
         </div>
         <div>
+          {studies && <button type="button" aria-pressed={manual} onClick={() => setManual(value => !value)}
+            aria-label="Przewijanie ręczne" title={manual ? "Odtwórz automatycznie" : "Zacznij przy biurku i przewijaj ręcznie"}>
+            <svg viewBox="0 0 24 24">{manual ? <path d="M7 4l12 8-12 8z" /> : <path d="M8 5v14M16 5v14"/>}</svg>
+          </button>}
           <button type="button" className={styles.device} aria-pressed={mobile} onClick={() => setMobile(!mobile)}
             aria-label="Widok telefonu" title={mobile ? "Pełna szerokość" : "Widok telefonu"}>
             <svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18.5h2"/></svg>
@@ -79,7 +90,7 @@ export function Comparison() {
           </button>
         </div>
       </nav>
-      <iframe ref={iframe} src="/lab/footer/preview" title="Folio 2026" className={mobile ? styles.mobile : undefined} />
+      <iframe ref={iframe} src={studies ? "/lab/endings/preview" : "/lab/footer/preview"} title="Folio 2026" className={mobile ? styles.mobile : undefined} />
     </main>
   );
 }

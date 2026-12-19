@@ -1,0 +1,12 @@
+.room { position:relative; isolation:isolate }
+.stage {
+  position:fixed;
+  inset:0;
+  overflow:hidden;
+  isolation:isolate;
+  z-index:2;
+  font-family:var(--font-karla), sans-serif;
+  -webkit-tap-highlight-color:transparent;
+}
+.stage :is(button,a) { cursor:pointer; touch-action:manipulation }
+.stage :focus-visible { outline:2px solid currentColor; outline-offset:3px }

@@ -1,0 +1,23 @@
+.game, .sky, .actions, .game::after { position: absolute; inset: 0; width: 100%; height: 100%; }
+.game { background: #0c081c; overflow: hidden; isolation: isolate; touch-action: pan-y pinch-zoom; }
+.sky { display: block; image-rendering: pixelated; cursor: crosshair; }
+.sky:focus-visible { outline: 2px solid #ffbd89; outline-offset: -5px; }
+.game::after {
+  content: ''; pointer-events: none;
+  background: repeating-linear-gradient(#10052400 0 2px, #1005241a 2px 3px), radial-gradient(ellipse, transparent 60%, #10052445);
+}
+.actions { pointer-events: none; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 4% max(0px, 6.5vh - 22px, env(safe-area-inset-bottom)); box-sizing: border-box; }
+.actions a, .actions button {
+  pointer-events: auto; display: flex; align-items: center; justify-content: center; gap: .55em;
+  color: #fff3cc; background: none; border: 0; min-height: 44px; min-width: 44px; padding: 0 .25em;
+  font: bold clamp(14px, min(2.3vh, 4.5vw), 28px)/1 'Courier New', monospace;
+  text-shadow: 0 2px #4f1848; text-decoration: none; cursor: pointer; letter-spacing: -.04em;
+}
+.actions .mail { position: absolute; top: 25.5%; left: 50%; transform: translate(-50%,-50%); font-size: clamp(16px, min(2.8vh, 5vw), 36px); }
+.actions svg { color: #ff7b78; width: 1em; height: 1em; flex: none; }
+.actions :focus-visible { outline: 2px dashed #ffbf78; outline-offset: 1px; }
+@media (hover: hover) and (pointer: fine) {
+  .actions :is(button, a):hover { color: #ff9580; text-decoration: underline; text-underline-offset: .28em; }
+}
+.actions :is(button, a):active { color: #ffbd68; translate: 0 2px; }
+@media (max-aspect-ratio: 3/4) { .actions .mail { top: 22%; } }

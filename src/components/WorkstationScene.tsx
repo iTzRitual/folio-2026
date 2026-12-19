@@ -2,7 +2,7 @@
 
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject, type ReactNode } from "react";
+import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type RefObject, type ReactNode } from "react";
 import * as THREE from "three";
 import { CONFIG } from "@/config/constants";
 import { MonitorLogin } from "./Mobile/MonitorLogin";
@@ -20,6 +20,7 @@ import {
   type RootScrollLockLease,
 } from "@/lib/rootScrollLock";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
+import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { useSceneMotion } from "@/context/SceneMotionContext";
 import { useTheme } from "@/context/ThemeContext";
 import { createWorkstationScrollbarController } from "@/lib/workstationScrollbar";
@@ -271,6 +272,7 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
     [crtFrame, settings, planeWidth, size.width, size.height],
   );
   const cameraTarget = useMemo(() => new THREE.Vector3(), []);
+  const journey = useContext(SceneJourneyContext);
   const pointerCamera = useMemo(createPointerCameraRuntime, []);
   const monitorCovered = useCallback(
     () => portrait && (!framing.current.focused || framing.current.zoom < 1),
@@ -978,6 +980,7 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
     applyPointerCamera(pointerCamera, camera, cameraTarget, settings.pointerCamera,
       scrollReveal, scrollSpeedRef.current, delta,
       inputMode === "fine" && !portrait && !prefersReducedMotion);
+    journey?.frame(camera, crtFrame, settings, planeWidth, portrait);
     camera.updateMatrixWorld();
 
     const surfaceProgress = prefersReducedMotion
@@ -1575,6 +1578,7 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
           geometry={desktopGeometry}
           monitorState={monitorState}
         />
+        {journey?.signal?.(desktopGeometry)}
         </CRTDisplay>
         <mesh
           ref={interactionMeshRef}
