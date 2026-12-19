@@ -1,6 +1,6 @@
-export const eye = 39;
+export const eye = 16;
 export const sun = -.604;
-export const altitude = .061;
+export const altitude = .086;
 export const reach = 1152;
 export const stride = 2 * reach;
 

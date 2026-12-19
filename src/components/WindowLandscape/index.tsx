@@ -14,7 +14,7 @@ const vertexShader = `
   void main() {
     vUv = vec2(1.0 - uv.x, uv.y);
     vec3 p = position;
-    p.y += ${(radius * (top - span / 2)).toFixed(2)} - 0.130 * p.z - 0.090 * p.x;
+    p.y += ${(radius * (top - span / 2)).toFixed(2)};
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
     gl_Position.z = gl_Position.w * 0.99999;
   }
