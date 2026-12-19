@@ -86,8 +86,17 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await evaluate("history.back()");
   await wait("!document.querySelector('[data-study-scroll]') && document.body.style.overflow !== 'hidden'");
   await evaluate("scrollTo(0, document.body.scrollHeight)");
-  await wait("!!document.querySelector('[aria-label=Contact][role=group]:not([hidden]) a[download]')");
+  await wait("!!document.querySelector('[aria-label=Contact][role=group]:not([hidden]):not([inert]) a[download]')");
   assert.equal(await evaluate("document.querySelector('[role=group][aria-label=Contact] a').href"), "mailto:hello@natanmokrzycki.com");
+  assert.ok(await evaluate(`(() => {
+    const form = document.querySelector('[aria-label=Contact] form');
+    if (!form || form.checkValidity()) return false;
+    form.elements.email.value = 'hello@example.com';
+    form.elements.message.value = 'Testing a draft';
+    const valid = form.checkValidity();
+    form.reset();
+    return valid;
+  })()`), "The letter accepts a reply address and message");
   await evaluate("scrollTo(0, document.querySelector('[data-record-distance]').offsetTop - innerHeight)");
   await wait("Math.abs(scrollY + innerHeight - document.querySelector('[data-record-distance]').offsetTop) < 2 && !!document.querySelector('.workstation-html-overlay-hidden')");
   await frames();
@@ -118,5 +127,5 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await send("Emulation.setEmulatedMedia", { features: [{name:"prefers-reduced-motion",value:"reduce"}] });
   await send("Page.navigate", { url: new URL(path, base).href });
   await wait(`${status} && !!document.querySelector('[data-study-scroll]')`);
-  return "PASS: mobile WebGL, eight viewports, theme, CV, eight scroll previews, touch entry, history, CRT login, editor launch, touch scroll, logout, reverse scroll and reduced-motion direct entry.";
+  return "PASS: mobile WebGL, eight viewports, theme, contact form, CV, eight scroll previews, touch entry, history, CRT login, editor launch, touch scroll, logout, reverse scroll and reduced-motion direct entry.";
 }

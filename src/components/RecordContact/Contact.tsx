@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 import { SceneJourneyContext, type Journey } from "@/context/SceneJourneyContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { CONFIG } from "@/config/constants";
-import { headerContent } from "@/data/content";
+import { Letter } from "./Letter";
 import { createRecordJourney } from "./camera";
 import styles from "./contact.module.css";
 
@@ -24,8 +24,7 @@ export function ContactLinks({ contact }: { contact: NonNullable<Journey["contac
   }, [player]);
   return <>
     <div ref={links} className={styles.actions} role="group" aria-label="Contact" hidden>
-      <a href={headerContent.contact.href} aria-label={headerContent.contact.href.slice(7)} />
-      <a href="/cv/natan-mokrzycki-draft.pdf" download aria-label="Download CV" />
+      <Letter />
     </div>
     <button ref={element => player.attach(element)} type="button" className={styles.record}
       aria-label="Play Afterglow" aria-pressed="false" onClick={() => player.toggle()} hidden />

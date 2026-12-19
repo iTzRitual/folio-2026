@@ -1,5 +1,4 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
-import { headerContent, heroContent } from "@/data/content";
 
 const ink = "#161619";
 const vermilion = "#ff4926";
@@ -16,58 +15,37 @@ function surface(w: number, h: number, paint: (c: CanvasRenderingContext2D) => v
   return texture;
 }
 
-function star(c: CanvasRenderingContext2D, x: number, y: number, size: number) {
-  c.save();
-  c.translate(x, y);
-  for (let i = 0; i < 8; i++) {
-    c.fillRect(-size, -size * .105, size * 2, size * .21);
-    c.rotate(Math.PI / 8);
-  }
-  c.restore();
-}
-
-export function printContact() {
-  return surface(960, 1200, c => {
-    c.scale(1.2, 1.2);
-    const stock = c.createLinearGradient(0,0,550,1000);
-    stock.addColorStop(0, "#ffecc8");
-    stock.addColorStop(.45, "#fff8e6");
-    stock.addColorStop(1, "#f5ebd1");
+export function paperTexture() {
+  return surface(800, 1056, c => {
+    const stock = c.createLinearGradient(0, 0, 700, 1056);
+    stock.addColorStop(0, "#fff9e9");
+    stock.addColorStop(.58, "#f7f1df");
+    stock.addColorStop(1, "#eae1ca");
     c.fillStyle = stock;
-    c.fillRect(0,0,800,1000);
-    c.fillStyle = ink;
-    c.font = "bold 30px monospace";
-    c.fillText("NM — 01", 46, 74);
-    c.fillText("FOLIO    /    2026", 425, 74);
-    c.fillRect(46,102,708,4);
-    c.font = "900 153px Arial, sans-serif";
-    c.letterSpacing = "-10px";
-    const [first, last] = heroContent.title.split(" ");
-    c.fillText(first, 35, 258);
-    c.fillText(last, 35, 398, 718);
-    c.fillStyle = vermilion;
-    star(c, 660, 204, 76);
-    c.fillStyle = ink;
-    c.font = "italic 46px Georgia, serif";
-    c.letterSpacing = "-1.7px";
-    c.fillText(heroContent.professions[1], 48, 480);
-    c.fillRect(46,531,708,3);
-    c.font = "bold 54px Arial, sans-serif";
-    c.letterSpacing = "-2px";
-    c.fillText(headerContent.contact.href.slice(7), 46, 630, 651);
-    c.fillText("↗",702,630);
-    c.fillRect(46,647,651,3);
-    c.fillStyle = vermilion;
-    c.fillRect(45,727,710,190);
-    c.fillStyle = ink;
-    c.font = "bold 78px Arial, sans-serif";
-    c.letterSpacing = "-4px";
-    c.fillText("Download CV", 78, 847);
-    c.fillRect(665,777,10,75);
-    c.beginPath();
-    c.moveTo(629,819); c.lineTo(670,860); c.lineTo(711,819);
-    c.lineWidth = 10; c.strokeStyle = ink; c.stroke();
-    c.fillRect(45,957,710,3);
+    c.fillRect(0, 0, 800, 1056);
+    const grain = c.getImageData(0, 0, 800, 1056);
+    let seed = 115;
+    for (let i=0; i<grain.data.length; i+=4) {
+      seed = Math.imul(1664525, seed) + 1013904223 | 0;
+      const fleck = (seed >>> 28) - 8;
+      for (let j=0; j<3; j++) grain.data[i+j] += fleck;
+    }
+    c.putImageData(grain, 0, 0);
+    const shadow = c.createRadialGradient(12, 663, 0, 12, 663, 101);
+    shadow.addColorStop(0, "#6f361655");
+    shadow.addColorStop(.55, "#6d452521");
+    shadow.addColorStop(1, "#6d452500");
+    c.fillStyle = shadow;
+    c.fillRect(0, 562, 118, 206);
+    for (const y of [0,1038]) {
+      for (let x = -24; x < 820; x += 53) {
+        c.fillStyle = (x + 24) % 106 ? "#d45739" : "#244483";
+        c.beginPath();
+        c.moveTo(x, y); c.lineTo(x + 32, y);
+        c.lineTo(x + 16, y + 18); c.lineTo(x - 16, y + 18);
+        c.fill();
+      }
+    }
   });
 }
 
