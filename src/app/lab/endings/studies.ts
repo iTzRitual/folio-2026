@@ -3,5 +3,6 @@ export const studies = [
   { id: "phone", label: "Roomtone" },
   { id: "window", label: "Sky Pond" },
   { id: "keys", label: "Carbon Copy" },
+  { id: "bag", label: "Carry-On" },
 ] as const;
 export type StudyId = typeof studies[number]["id"];

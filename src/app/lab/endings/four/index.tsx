@@ -156,7 +156,7 @@ export default function CarbonCopy({ progress, reduced, back }: Props) {
     {k === '◉' ? <i className={s.ink} style={{ background: inks[color] }}/> : k === ' ' ? <i className={s.space}/> : k}
   </button>
 
-  return <section className={s.room} aria-label="Carbon Copy" inert={!live} style={{ opacity: clamp((p - .48) / .078), pointerEvents: live ? 'auto' : 'none' }}>
+  return <section className={s.room} aria-label="Carbon Copy" inert={!live} style={{ clipPath: p < .57 ? `inset(${100 * (1 - clamp((p - .45) / .12))}% 0 0)` : undefined, pointerEvents: live ? 'auto' : 'none' }}>
     <div className={s.machine} style={{ transform: `translateY(${-42 * zoom}%) scale(${1 + zoom * 1.15})` }}>
       <div className={s.roller}/>
       <div className={s.feed}>

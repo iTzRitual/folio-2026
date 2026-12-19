@@ -15,9 +15,10 @@ import { ArcadeFeed } from "./ArcadeFeed";
 import Roomtone from "./two";
 import Pond from "./three";
 import Keys from "./four";
+import CarryOn from "./five";
 import styles from "./finale.module.css";
 
-const endings = { arcade: Arcade, phone: Roomtone, window: Pond, keys: Keys };
+const endings = { arcade: Arcade, phone: Roomtone, window: Pond, keys: Keys, bag: CarryOn };
 
 export function Finale({ children }: { children: ReactNode }) {
   const [id, setId] = useState<StudyId>(studies[0].id);
@@ -97,7 +98,7 @@ export function Finale({ children }: { children: ReactNode }) {
     });
   }, [reduced]);
 
-  const covered = progress >= (id === "arcade" ? .62 : id === "window" || id === "phone" ? .7 : .98);
+  const covered = progress >= { arcade: .62, phone: .7, window: .73, keys: .62, bag: .96 }[id];
   const props = { progress, reduced, back, screen };
   return (
     <>

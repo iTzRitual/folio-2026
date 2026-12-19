@@ -40,11 +40,11 @@
   .lab nav[data-new] a { padding-inline:1.2vw }
 }
 @media (max-width:740px) {
-  .lab nav[data-new] a { min-width:36px; font-size:clamp(11px,2.4vw,14px) }
+  .lab nav[data-new] a { min-width:36px; white-space:nowrap; font-size:clamp(11px,2.4vw,14px) }
   .lab nav[data-new] button { width:35px }
   .lab nav[data-new] div { gap:1px }
 }
-@media (max-width:485px) {
+@media (max-width:540px) {
   .lab nav[data-new] a { font-size:0; gap:0; width:clamp(37px,11.4vw,52px) }
   .lab nav[data-new] a span { display:block; font-size:13px; color:inherit }
 }
