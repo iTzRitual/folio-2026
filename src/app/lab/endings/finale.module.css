@@ -28,3 +28,16 @@
   position:absolute;
   top:12px;
 }
+.room:has([data-renderer-status="failed"]) + .orbit {
+  position:relative;
+}
+.room:has([data-renderer-status="failed"]) + .orbit::after {
+  content:"";
+  position:absolute;
+  inset:auto 0 0;
+  height:100dvh;
+  background:center / cover no-repeat url("./turntable.jpg");
+}
+@media (orientation:portrait) {
+  .room:has([data-renderer-status="failed"]) + .orbit::after { background-image:url("./turntable-mobile.jpg") }
+}

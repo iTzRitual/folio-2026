@@ -18,7 +18,7 @@ import Keys from "./four";
 import CarryOn from "./five";
 import styles from "./finale.module.css";
 
-const endings = { arcade: Arcade, phone: Roomtone, window: Pond, keys: Keys, bag: CarryOn };
+const endings = { turntable: null, arcade: Arcade, phone: Roomtone, window: Pond, keys: Keys, bag: CarryOn };
 
 export function Finale({ children }: { children: ReactNode }) {
   const [id, setId] = useState<StudyId>(studies[0].id);
@@ -31,7 +31,11 @@ export function Finale({ children }: { children: ReactNode }) {
   const skyline = useRef<Mesh>(null);
   useLayoutEffect(() => {
     const push = id === "window" ? MathUtils.smoothstep(progress, .17, .61) : 0;
-    skyline.current?.scale.setScalar(1 + 1.9 * push * push + .95 * push);
+    const pan = id === "turntable" ? MathUtils.smoothstep(progress, .18, .97) : 0;
+    if (skyline.current) {
+      skyline.current.scale.setScalar(1 + 1.9 * push * push + .95 * push);
+      skyline.current.position.x = CONFIG.workstation.WINDOW_VIEW.offset.x + 2.6 * pan;
+    }
   }, [id, progress]);
   const journey = useMemo(() => {
     const move = createMove(id);
@@ -98,7 +102,7 @@ export function Finale({ children }: { children: ReactNode }) {
     });
   }, [reduced]);
 
-  const covered = progress >= { arcade: .62, phone: .7, window: .73, keys: .62, bag: .96 }[id];
+  const covered = id !== "turntable" && progress >= { arcade: .62, phone: .7, window: .73, keys: .62, bag: .96 }[id];
   const props = { progress, reduced, back, screen };
   return (
     <>
@@ -107,8 +111,8 @@ export function Finale({ children }: { children: ReactNode }) {
           <SceneVisibilityContext value={!covered}>{children}</SceneVisibilityContext>
         </SceneJourneyContext>
       </div>
-      <div ref={travel} data-footer-distance="" style={{ height: CONFIG.footerLab.DISTANCE_VH + "dvh" }} />
-      {progress > 0 && (
+      <div ref={travel} className={id === "turntable" ? styles.orbit : undefined} data-footer-distance="" style={{ height: CONFIG.footerLab.DISTANCE_VH + "dvh" }} />
+      {Ending && progress > 0 && (
         <footer className={styles.stage} data-ending={id} data-progress={progress} inert={progress < .65} aria-label="Contact">
           <Ending {...props} />
         </footer>

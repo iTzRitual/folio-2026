@@ -34,17 +34,17 @@
   .lab b, .lab .device, .lab a span { display:none }
   .lab a { padding:0 2.7vw; font-size:min(3.6vw,14px) }
 }
-@media (max-width:1070px) {
+@media (max-width:1100px) {
   .lab nav[data-new] { display:flex; justify-content:space-between; padding-inline:6px }
   .lab nav[data-new] b { display:none }
-  .lab nav[data-new] a { padding-inline:1.2vw }
+  .lab nav[data-new] a { padding-inline:.8vw }
 }
 @media (max-width:740px) {
   .lab nav[data-new] a { min-width:36px; white-space:nowrap; font-size:clamp(11px,2.4vw,14px) }
   .lab nav[data-new] button { width:35px }
   .lab nav[data-new] div { gap:1px }
 }
-@media (max-width:540px) {
-  .lab nav[data-new] a { font-size:0; gap:0; width:clamp(37px,11.4vw,52px) }
+@media (max-width:700px) {
+  .lab nav[data-new] a { font-size:0; gap:0; width:clamp(33px,11.4vw,52px) }
   .lab nav[data-new] a span { display:block; font-size:13px; color:inherit }
 }

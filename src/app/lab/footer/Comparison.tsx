@@ -50,10 +50,11 @@ export function Comparison({ studies }: { studies?: readonly Choice[] }) {
       }
       const reduced = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const start = performance.now() + CONFIG.footerLab.HOLD_MS;
+      const orbit = concept === "turntable";
       const move = (now: number) => {
         const end = doc.documentElement.scrollHeight - win.innerHeight;
-        const t = reduced ? 1 : Math.max(0, Math.min(1, (now - start) / CONFIG.footerLab.PLAY_MS));
-        win.scrollTo(0, end - spacer.offsetHeight * (1 - t * t * (3 - 2 * t)));
+        const t = reduced ? 1 : Math.max(0, Math.min(1, (now - start) / (orbit ? 4500 : CONFIG.footerLab.PLAY_MS)));
+        win.scrollTo(0, end - spacer.offsetHeight * (1 - (orbit ? t : t * t * (3 - 2 * t))));
         if (t < 1 || (reduced && now < start)) animation = requestAnimationFrame(move);
         else stop();
       };
