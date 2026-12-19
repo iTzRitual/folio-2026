@@ -1,102 +1,77 @@
-import { type Landscape, mix, noise } from "./landforms";
+import { canopy, clamp, eye, field, ground, mix, noise, stride, sun } from "./landforms";
+import { leaves } from "./forest";
+import { air, glint } from "./sky";
 
-const timber = 0x412232;
-const cedar = 0x9c4430;
-const honey = 0xff932d;
-const lamp = 0xffef99;
+const shadowSteps = [1, 2, 4, 7, 11, 16, 23, 31, 42, 56, 73].map(distance => ({
+  offset: Math.round(distance * Math.cos(sun)) * stride + Math.round(distance * Math.sin(sun)),
+  rise: distance * .34,
+}));
 
-function cabin(scene: Landscape) {
-  scene.block(-39, 5, 116, 27, 13, 22, cedar, 0x58273b);
-  for (let i = 0; i < 6; i++) {
-    const y = 6 + i * 2;
-    scene.front(-53, -25, y, y + .42, 104.93, 0x703036);
-    scene.side(-25.45, 105, 127, y, y + .42, 0x432136);
+function shade(key: number, height: number) {
+  let light = 1;
+  for (const { offset, rise } of shadowSteps) {
+    const k = key + offset;
+    const cover = Math.max(ground[k], canopy[k]) - height - rise;
+    if (cover >= 1) return 0;
+    light = Math.min(light, 1 - cover);
   }
-  for (const x of [-52, -26]) scene.block(x, 5, 105, 2, 13, 2, timber, 0x592738);
-  scene.block(-39, 5, 104.5, 5, 10, 1, timber, 0x572534);
-  scene.front(-40.5, -37.5, 10, 14, 103.9, honey, lamp);
-  for (const x of [-46.5, -31.5]) {
-    scene.block(x, 8, 104.5, 7, 7, 1, timber, 0x572534);
-    for (const u of [x - 2.5, x + .4]) scene.front(u, u + 2.1, 9, 14, 103.9, honey, lamp);
-    scene.block(x, 8, 103.5, 8, .7, 1, 0xe57538, 0x713341, 0xffb343);
-    scene.front(x - 2, x + 2, -15, -9, 103.9, 0xe85a37, 0xffb33e);
-  }
-  for (const d of [111, 121]) {
-    scene.block(-25.5, 8, d, 1, 7, 7, timber, timber);
-    for (const near of [d - 2.5, d + .4]) scene.side(-24.9, near, near + 2.1, 9, 14, lamp);
-    scene.side(-24.9, d - 2, d + 2, -14, -9, honey);
-  }
-  for (let i = 0; i < 7; i++) {
-    const w = 13 - i * 2, y = 18 + i * 2;
-    scene.front(-39 - w, -39 + w, y, y + 2, 105, i % 2 ? 0x783035 : cedar);
-    scene.front(-39 - w, -39 + w, -y - 2, -y, 105, 0x443349);
-    for (const sign of [-1, 1]) {
-      const x = -39 + sign * (w + 1);
-      const tile = i % 2 ? 0x30304a : 0x383653;
-      scene.block(x, y - 1, 116, 2, 3, 28, timber, tile, 0x68516b);
-      scene.front(x - 1, x + 1, y - 1, y, 101.95, 0xd15936);
-    }
-  }
-  scene.block(-39, 31, 116, 2, 2, 28, timber, 0x403453, 0xb5655d);
-  scene.block(-39, 21, 104.5, 6, 6, 1, timber, timber);
-  scene.front(-41, -37, 22, 26, 103.9, honey, lamp);
-  scene.front(-41, -37, -26, -22, 103.9, 0xffb54b);
-  scene.front(-52.5, -25.5, -18, -5, 105, 0x663747);
-  scene.side(-25.5, 105, 127, -18, -5, 0x4d324a);
-  scene.block(-47, 22, 122, 4, 12, 4, 0x783744, timber, 0xbb6353);
-  scene.block(-47, 33, 122, 5, 2, 5, 0x492c42, 0x35253c, 0x976053);
-  for (let i = 0; i < 5; i++) {
-    scene.front(-48 + i * i * .45, -46 + i * i * .45 + i * 1.2, 37 + i * 4, 40 + i * 4, 122,
-      mix(0xdf9892, 0xffbc92, i / 5));
-  }
+  return light;
 }
 
-function pier(scene: Landscape) {
-  scene.block(-38, 4, 101, 34, 1.5, 7, 0x833932, timber, 0xcb733f);
-  for (let i = 0; i < 11; i++) {
-    const d = 96 - 2 * i;
-    const wood = i % 2 ? 0xab5640 : 0xcc713d;
-    scene.block(-33, 2, d, 7, 1, 1.94, timber, 0x6a3640, wood);
+export function paint(key: number, x: number, z: number, theta: number, r: number, tree: boolean, side: boolean) {
+  const h = tree ? canopy[key] : ground[key];
+  const lit = shade(key, h);
+  const scatter = noise(x, z);
+  const gold = Math.exp(-Math.abs(theta - sun) * 4);
+  const sideLight = side && x > 0 ? .8 : .09;
+  let wall, roof;
+  if (tree) {
+    const [dark, green, tip] = leaves(key);
+    wall = mix(dark, green, .18 + scatter * .48 + lit * (sideLight + .31));
+    roof = mix(green, tip, lit * (.62 + scatter * .38));
+    roof = mix(wall, roof, .37 + lit * .63);
+    roof = mix(roof, 0xffb83a, lit * (.22 + gold * .4));
+  } else if (r > 612) {
+    const slope = ground[key - 6] - ground[key + 6];
+    const albedo = clamp(.36 - slope * .065 + .11 * scatter + .26 * (lit - .6));
+    const snow = h > 84 + field(x, z, 32) * 30 + 6 * scatter;
+    wall = snow ? mix(0x807ebe, 0xffdda7, albedo) : mix(0x342f62, 0xe87562, albedo);
+    roof = mix(wall, snow ? 0xfff0cc : 0xff9a62, .2 + lit * .45);
+  } else {
+    const beach = h <= 2;
+    const grass = mix(0x508245, 0xcda93e, field(x, z, 12));
+    wall = mix(0x32253a, 0x874432, scatter * .53 + lit * sideLight);
+    roof = mix(0x234146, beach ? 0xffbf72 : grass, .27 + lit * .73);
+    if (h > 35 && scatter < .5) roof = mix(roof, 0x956464, .53);
+    if (beach) wall = mix(wall, 0xc47a55, .54);
   }
-  for (const x of [-37, -29]) {
-    for (const d of [76, 85, 94]) {
-      scene.block(x, -5, d, 1.4, 10, 1.4, timber, 0x71393c, 0xe58445);
-    }
-  }
-  scene.block(-29, 5, 76, 1.8, 2, 1.8, lamp, honey, 0x4a2435);
-  scene.front(-30, -28, -7, -5, 75.1, honey);
+  return [air(theta, r, h, wall), air(theta, r, h, roof)];
 }
 
-function sailboat(scene: Landscape) {
-  scene.block(51, -2, 115, 21, 4, 6, 0x492b41, 0x2d233b, 0x513746);
-  scene.block(51, 2, 115, 25, 1.5, 7, 0xb74331, 0x503042, 0xffb963);
-  scene.block(50, -31, 115, .9, 62, .9, 0x43243b, 0x41233a);
-  for (let i = 0; i < 9; i++) {
-    const y = 5 + i * 2.7;
-    const end = 62 - i * 1.3;
-    scene.front(51, end, y, y + 2.7, 115, mix(0xffbf79, 0xfff4ce, i / 6));
-    scene.front(51, end, -y - 2.7, -y, 115, mix(0xf88662, 0xffb998, i / 9));
-    if (i < 6) {
-      scene.front(40 + i * 1.5, 49, y, y + 2.7, 115, 0xe45739);
-      scene.front(40 + i * 1.5, 49, -y - 2.7, -y, 115, 0xb4535e);
-    }
-  }
-  scene.front(44, 50, 29, 31.5, 114, 0xff6142);
+export function pixel(color: number, u: number, v: number, tree: boolean, wall: boolean) {
+  const i = Math.floor(u * 8), j = Math.floor(v * 8);
+  const n = .54 * noise(i, j) + .46 * noise(i >> 1, j >> 1);
+  const edge = wall && (j & 7) === 7;
+  const branch = tree && wall && Math.floor(v) % 3 === 0;
+  const amount = (n - .51) * (tree ? .29 : .17) + (edge ? .055 : 0) - (branch ? .092 : 0);
+  return mix(color, amount > 0 ? 0xffdb91 : 0x06102b, Math.abs(amount));
 }
 
-export function lakeside(scene: Landscape) {
-  cabin(scene);
-  pier(scene);
-  sailboat(scene);
-  for (let i = 0; i < 390; i++) {
-    const depth = 22 + noise(i, 2) * 233;
-    const x = (noise(i, 1) - .5) * 2.25 * (depth + 28);
-    const color = [0x65577d, 0xc07b8f, 0xeba19a, 0x9480a1, 0x614d74][i % 5];
-    scene.level(x, x + noise(i, 5) * 9 + 1, depth, depth + 1.4, 0, color);
-  }
-  for (let i = 0; i < 95; i++) {
-    const depth = 48 + noise(i, 31) * 201;
-    const x = 10 - depth * .596 + (noise(i, 30) - .5) * 46;
-    scene.level(x, x + noise(i, 42) * 12 + 1, depth, depth + 1.8, .03, i % 3 ? 0xffdb75 : 0xffa853);
-  }
+export function water(theta: number, slope: number, mirror: Uint32Array, resolution: number) {
+  const n = glint(theta, slope);
+  const streak = glint(theta * .36, slope * .84);
+  const ripple = (n - .5) * .029 + (streak - .5) * .012;
+  const sample = Math.floor((slope + ripple) * resolution);
+  const d = Math.abs(theta - sun);
+  const glow = Math.exp(-d * 14);
+  const blue = mix(0x4595af, 0x153961, (slope - .11) * 3);
+  const tint = mix(blue, 0xffad59, glow * .85);
+  const reflected = mirror[sample] ?? tint;
+  let color = mix(reflected, tint, .31 + slope * .8);
+  const path = Math.exp(-d / (.017 + slope * .053));
+  color = mix(color, 0xff9641, path * .94);
+  if (path * 1.5 + n > 1.09) color = mix(0xffac38, 0xfff6ad, n * .7 + path * .5);
+  else if (n > .936) color = mix(color, 0xffb790, .41 * streak);
+  else if (streak < .2) color = mix(color, 0x344c78, .13);
+  return mix(color, 0xffbd8a, .26 * clamp(1 - eye / (slope * 480)));
 }

@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "generate:landscape": "node scripts/check-monitor.mjs src/components/WindowLandscape/render.ts",
     "generate:sources": "node scripts/generate-source-manifest.mjs",
     "dev": "node scripts/dev.mjs",
     "prebuild": "npm run generate:sources",
