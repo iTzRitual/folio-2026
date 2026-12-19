@@ -1,7 +1,9 @@
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3, type Camera, type Group } from "three";
 
-export const paperWidth = .218;
-export const paperHeight = paperWidth * 528 / 400;
+export const sheetWidth = 400;
+export const sheetHeight = Math.round(sheetWidth * 297 / 210);
+export const paperWidth = .21;
+export const paperHeight = .297;
 
 export function createLetterPose() {
   const relative = new Matrix4();
@@ -21,23 +23,23 @@ export function createLetterPose() {
     hand.visible = reach > 0;
     if (!reach) return;
     const slide = 1 - reach;
-    hand.position.set(-paperWidth / 2 + .044 - .42 * slide, -.035 - .19 * slide, .06 * slide ** 3 - .002);
+    hand.position.set(-paperWidth / 2 + .041 - .42 * slide, -.035 - .19 * slide, .06 * slide ** 3 - .002);
     hand.rotation.z = -.21 - .19 * slide;
     if (!lift) return;
 
     page.parent!.updateWorldMatrix(true, false);
     relative.copy(page.parent!.matrixWorld).invert().multiply(camera.matrixWorld);
     const portrait = Number(w / h < 1.04);
-    const sheet = MathUtils.lerp(Math.min(w * .318, h * .58, 510), Math.min(w * .817, h * .381, 480), portrait);
+    const sheet = MathUtils.lerp(Math.min(w * .318, h * .56, 510), Math.min(w * .817, h * .36, 480), portrait);
     const cx = MathUtils.lerp(w * .258, w * .533, portrait);
-    const cy = MathUtils.lerp(h * .495, h * .957 - sheet * .66, portrait) + keyboardOffset;
+    const cy = MathUtils.lerp(h * .495, h * .957 - sheet * sheetHeight / (2 * sheetWidth), portrait) + keyboardOffset;
     const distance = .29;
     const pixel = 2 * distance / (h * camera.projectionMatrix.elements[5]);
     const depth = relative.getMaxScaleOnAxis();
     target.set((cx - w / 2) * pixel, (h / 2 - cy) * pixel, -distance)
       .divideScalar(depth).applyMatrix4(relative);
     rotation.setFromRotationMatrix(relative.extractRotation(relative));
-    tilt.setFromEuler(euler.set(0, 0, .058 - portrait * .021, "ZXY"));
+    tilt.setFromEuler(euler.set(0, 0, .041 - portrait * .014, "ZXY"));
     rotation.multiply(tilt);
     page.position.lerp(target, lift);
     page.position.y += .079 * Math.sin(Math.PI * lift);

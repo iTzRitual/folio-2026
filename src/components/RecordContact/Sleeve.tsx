@@ -7,7 +7,7 @@ import type { Journey } from "@/context/SceneJourneyContext";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { LetterHand } from "./LetterHand";
-import { createLetterPose, paperWidth as width, paperHeight as height } from "./letterPose";
+import { createLetterPose, sheetWidth, sheetHeight, paperWidth as width, paperHeight as height } from "./letterPose";
 import { pressVinyl, paperTexture, printLabel } from "./print";
 
 const flat = -Math.PI / 2;
@@ -21,7 +21,7 @@ function pixelPlane(w: number, h: number, px: number, py: number) {
   );
 }
 
-const paperPlane = pixelPlane(width, height, 400, 528);
+const paperPlane = pixelPlane(width, height, sheetWidth, sheetHeight);
 const vinylPlane = pixelPlane(.298, .298, 400, 400);
 
 export function Sleeve({ contact, model }: { contact: NonNullable<Journey["contact"]>; model: Object3D }) {
@@ -54,7 +54,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     if (!links || !button || !page.current || !letter.current || !hand.current || !disc.current || !label.current) return;
     const t = contact.reduced ? contact.progress :
       Math.min(contact.progress, Math.max(.48, last.current) + .68 * Math.min(dt, .24));
-    const hidden = t < .52 || isCaseStudyActive();
+    const hidden = t < .17 || isCaseStudyActive();
     const disabled = t < .965 || hidden;
     const changed = links.hidden !== hidden || button.hidden !== disabled;
     if (changed) {
@@ -66,7 +66,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     player.advance(Math.min(dt,.1), contact.reduced);
     label.current.rotation.z = player.rotation;
     arm?.rotation.set(player.pitch, player.yaw, 0, "YXZ");
-    if (hidden && last.current === 0) return;
+    if (t === 0 && last.current === 0) return;
     const x = size.width/2, y = size.height/2;
     projection.set(x,0,0,x, 0,-y,0,y, 0,0,1,0, 0,0,0,1)
       .multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
@@ -90,7 +90,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
         node.style.setProperty("transform", "matrix3d(" + e.join(",") + ")");
       }
     };
-    links.style.setProperty("opacity", String(MathUtils.smoothstep(t, .52, .64)));
+    links.style.setProperty("opacity", String(MathUtils.smoothstep(t, .17, .265)));
     align(links,page.current,paperPlane);
     align(button,disc.current,vinylPlane);
   }, .6);
@@ -99,7 +99,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     <group ref={letter}>
       <mesh position-z={-.001}>
         <boxGeometry args={[width, height, .0018]} />
-        <meshStandardMaterial color="#d3b995" roughness={.95} />
+        <meshStandardMaterial color="#cecece" roughness={.95} />
       </mesh>
       <mesh ref={page}>
         <planeGeometry args={[width,height]} />

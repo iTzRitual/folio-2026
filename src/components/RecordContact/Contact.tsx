@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { SceneJourneyContext, type Journey } from "@/context/SceneJourneyContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { CONFIG } from "@/config/constants";
+import { sheetWidth, sheetHeight } from "./letterPose";
 import { Letter } from "./Letter";
 import { createRecordJourney } from "./camera";
 import styles from "./contact.module.css";
@@ -23,7 +24,7 @@ export function ContactLinks({ contact }: { contact: NonNullable<Journey["contac
     };
   }, [player]);
   return <>
-    <div ref={links} className={styles.actions} role="group" aria-label="Contact" hidden>
+    <div ref={links} className={styles.actions} style={{ width: sheetWidth, height: sheetHeight }} role="group" aria-label="Contact" hidden>
       <Letter />
     </div>
     <button ref={element => player.attach(element)} type="button" className={styles.record}

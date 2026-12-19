@@ -1,3 +1,4 @@
+import { sheetHeight, sheetWidth } from "./letterPose";
 import { CanvasTexture, SRGBColorSpace } from "three";
 
 const ink = "#161619";
@@ -16,14 +17,15 @@ function surface(w: number, h: number, paint: (c: CanvasRenderingContext2D) => v
 }
 
 export function paperTexture() {
-  return surface(800, 1056, c => {
-    const stock = c.createLinearGradient(0, 0, 700, 1056);
-    stock.addColorStop(0, "#fff9e9");
-    stock.addColorStop(.58, "#f7f1df");
-    stock.addColorStop(1, "#eae1ca");
+  return surface(sheetWidth * 2, sheetHeight * 2, c => {
+    const { width, height } = c.canvas;
+    const stock = c.createLinearGradient(0, 0, width, height);
+    stock.addColorStop(0, "#fff");
+    stock.addColorStop(.58, "#f8f8f7");
+    stock.addColorStop(1, "#e8e8e8");
     c.fillStyle = stock;
-    c.fillRect(0, 0, 800, 1056);
-    const grain = c.getImageData(0, 0, 800, 1056);
+    c.fillRect(0, 0, width, height);
+    const grain = c.getImageData(0, 0, width, height);
     let seed = 115;
     for (let i=0; i<grain.data.length; i+=4) {
       seed = Math.imul(1664525, seed) + 1013904223 | 0;
@@ -31,21 +33,12 @@ export function paperTexture() {
       for (let j=0; j<3; j++) grain.data[i+j] += fleck;
     }
     c.putImageData(grain, 0, 0);
-    const shadow = c.createRadialGradient(12, 663, 0, 12, 663, 101);
-    shadow.addColorStop(0, "#6f361655");
-    shadow.addColorStop(.55, "#6d452521");
-    shadow.addColorStop(1, "#6d452500");
+    const shadow = c.createRadialGradient(12, 694, 0, 12, 694, 101);
+    shadow.addColorStop(0, "#25252544");
+    shadow.addColorStop(.55, "#33333318");
+    shadow.addColorStop(1, "#33333300");
     c.fillStyle = shadow;
-    c.fillRect(0, 562, 118, 206);
-    for (const y of [0,1038]) {
-      for (let x = -24; x < 820; x += 53) {
-        c.fillStyle = (x + 24) % 106 ? "#d45739" : "#244483";
-        c.beginPath();
-        c.moveTo(x, y); c.lineTo(x + 32, y);
-        c.lineTo(x + 16, y + 18); c.lineTo(x - 16, y + 18);
-        c.fill();
-      }
-    }
+    c.fillRect(0, 593, 118, 206);
   });
 }
 

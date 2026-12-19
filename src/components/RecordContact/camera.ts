@@ -45,8 +45,9 @@ export function createRecordJourney(reduced: boolean): Journey {
       const narrow = 1 - MathUtils.smoothstep(camera.aspect, .52, 1.42);
       const phone = 1 - MathUtils.smoothstep(camera.aspect, .37, .6);
       const bend = 4 * t * (1 - t);
-      end.set(x - .26 - .48 * narrow, y + .341 + .215 * narrow, z + .402 - .151 * narrow).applyMatrix4(matrix);
-      aim.set(x - .003 - .133 * narrow, y + .003 + .068 * narrow, z + .066 - .009 * narrow - .045 * phone).applyMatrix4(matrix);
+      const rise = MathUtils.smootherstep(contact.progress, .62, .99);
+      end.set(x - .26 - .48 * narrow, y + .341 + .215 * narrow + .085 * rise, z + .402 - .151 * narrow).applyMatrix4(matrix);
+      aim.set(x - .003 - .133 * narrow, y + .003 + .068 * narrow + rise * (.063 - .065 * narrow), z + .066 - .009 * narrow - .045 * phone).applyMatrix4(matrix);
       focus.set(0,0,-1).applyQuaternion(camera.quaternion).multiplyScalar(scale * .86).add(camera.position);
       focus.lerp(aim, t + .12 * bend);
       camera.position.lerp(end, t);
