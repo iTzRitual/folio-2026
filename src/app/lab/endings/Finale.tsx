@@ -6,13 +6,16 @@ import { SceneJourneyContext, type Journey } from "@/context/SceneJourneyContext
 import { CONFIG } from "@/config/constants";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { changeEvent } from "../footer/concepts";
+import { phoneDisplay } from "./phoneDisplay";
 import { createMove } from "./camera";
 import { studies, type StudyId } from "./studies";
 import Arcade from "./one";
 import { ArcadeFeed } from "./ArcadeFeed";
+import Roomtone from "./two";
 import styles from "./finale.module.css";
 
-const endings = { arcade: Arcade };
+function StageOnly() { return null }
+const endings = { arcade: Arcade, phone: Roomtone, window: StageOnly, keys: StageOnly };
 
 export function Finale({ children }: { children: ReactNode }) {
   const [id, setId] = useState<StudyId>(studies[0].id);
@@ -26,8 +29,15 @@ export function Finale({ children }: { children: ReactNode }) {
     const move = createMove(id);
     const shot: Journey = { frame: (...args) => move(scroll.current, ...args) };
     if (id === "arcade") shot.signal = geometry => <ArcadeFeed geometry={geometry} screen={screen} scroll={scroll} />;
+    if (id === "phone") shot.phone = { get progress() { return scroll.current; }, display: null };
     return shot;
   }, [id]);
+  useEffect(() => {
+    if (!journey.phone) return;
+    const texture = phoneDisplay();
+    journey.phone.display = texture;
+    return () => texture.dispose();
+  }, [journey]);
   const Ending = endings[id];
 
   useEffect(() => {

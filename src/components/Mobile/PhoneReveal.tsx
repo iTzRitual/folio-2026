@@ -2,10 +2,12 @@
 
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { useContext, useEffect, useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
+import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { CONFIG } from "@/config/constants";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
+import { portraitDesk } from "@/lib/mobileComposition";
 import { phonePose } from "@/lib/phoneReveal";
 import type { PortfolioCapture } from "../Workstation/PortfolioCapture";
 
@@ -22,6 +24,7 @@ uniform sampler2D page;
 uniform float edge;
 uniform float ratio;
 uniform float tilt;
+uniform float logoZoom;
 varying vec2 vUv;
 void main(){
   vec2 halfSize = .5 * vec2(${phone.DISPLAY_WIDTH}.,${phone.DISPLAY_HEIGHT}.);
@@ -30,7 +33,8 @@ void main(){
   vec2 q = abs(p)-halfSize+radius;
   if (length(max(q,0.)) > radius) discard;
   vec2 uv = (vUv-.5)*max(vec2(1.),vec2(ratio,1./ratio))+.5;
-  uv.y += smoothstep(0.,.47,edge)*(.5-.44*max(1.,1./ratio));
+  if (logoZoom > 0.) uv = (uv - .5) * logoZoom + .5;
+  else uv.y += smoothstep(0.,.47,edge)*(.5-.44*max(1.,1./ratio));
   vec3 color = texture2D(page,clamp(uv,vec2(.001),vec2(.999))).rgb;
   vec2 occlusion = (p-vec2(36.,-7.))/vec2(12.,17.);
   color *= 1.-.56*edge*exp(-dot(occlusion,occlusion));
@@ -155,6 +159,7 @@ export function PhoneReveal({
   capture: PortfolioCapture;
 }) {
   const { revealProgressRef } = useHeroTransition();
+  const journey = useContext(SceneJourneyContext);
   const foreground = useRef<THREE.Group>(null);
   const device = useRef<THREE.Group>(null);
   const { scene } = useGLTF(phone.MODEL_URL);
@@ -192,7 +197,7 @@ export function PhoneReveal({
       vertexShader,
       fragmentShader: displayShader,
       toneMapped: false,
-      uniforms: { page: { value: null }, edge: { value: 0 }, ratio: { value: 1 }, tilt: { value: 0 } },
+      uniforms: { page: { value: null }, edge: { value: 0 }, ratio: { value: 1 }, logoZoom: { value: 0 }, tilt: { value: 0 } },
     });
     return { target, background, display };
   }, []);
@@ -206,7 +211,10 @@ export function PhoneReveal({
     [target, background, display],
   );
   useFrame(({ camera, gl, scene: world, size }) => {
-    const p = revealProgressRef.current;
+    const returning = journey?.phone;
+    const raising = returning && returning.progress > 0;
+    if (!raising && !portraitDesk(size.width, size.height)) return;
+    const p = raising ? THREE.MathUtils.lerp(phone.HIDE_AT, phone.PULL_START, Math.min(1, returning.progress / .68)) : revealProgressRef.current;
     const layer = foreground.current;
     const phoneGroup = device.current;
     if (
@@ -234,9 +242,12 @@ export function PhoneReveal({
     }
     background.uniforms.pixel.value.set(5 / size.width, 5 / size.height);
     background.uniforms.focus.value = pose.focus;
-    display.uniforms.page.value = capture.target.texture;
+    display.uniforms.page.value = raising ? returning.display ?? capture.target.texture : capture.target.texture;
+    display.uniforms.logoZoom.value = raising
+      ? THREE.MathUtils.lerp(1, .32 / .14 * Math.max(1, camera.aspect), THREE.MathUtils.smoothstep(returning.progress, .45, .66))
+      : 0;
     display.uniforms.edge.value = pose.show;
-    display.uniforms.ratio.value = phone.DISPLAY_WIDTH / (phone.DISPLAY_HEIGHT * camera.aspect);
+    display.uniforms.ratio.value = raising ? 1 : phone.DISPLAY_WIDTH / (phone.DISPLAY_HEIGHT * camera.aspect);
     display.uniforms.tilt.value = pose.pitch * 0.5 + pose.roll;
     layer.position.copy(camera.position);
     layer.quaternion.copy(camera.quaternion);

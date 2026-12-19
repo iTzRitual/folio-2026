@@ -1472,7 +1472,7 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
   return (
     <group>
       {portrait && <MonitorFocus framing={framing} onFocus={focusMonitor} />}
-      {portrait && !prefersReducedMotion && (
+      {(portrait || journey?.phone) && !prefersReducedMotion && (
         <Suspense fallback={null}>
           <PhoneReveal surface={surfaceGroupRef} capture={capture} />
         </Suspense>

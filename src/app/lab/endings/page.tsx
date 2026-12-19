@@ -4,5 +4,5 @@ import { studies } from "./studies";
 
 export default function EndingLab() {
   if (process.env.NODE_ENV !== "development") notFound();
-  return <Comparison studies={studies} />;
+  return <Comparison studies={studies.slice(0,2)} />;
 }
