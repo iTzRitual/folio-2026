@@ -76,7 +76,6 @@ export default function Home() {
             <div className="js-only-app" data-renderer-status={status}>
                 {!rendererFailed && (
                     <>
-                        {isDebug && <DynamicDebugPanel onChange={setDebugSettings} />}
                         {removeLoader && !prefersReducedMotion && inputMode === "fine" && (
                             <ReactLenis root ref={lenisRef} options={{ ...LENIS_OPTIONS, virtualScroll: data => stop.virtualScroll(data, lenisRef.current?.lenis?.targetScroll ?? window.scrollY) }} />
                         )}
@@ -127,5 +126,13 @@ export default function Home() {
             </div>
         </>
     );
-    return (pathname === "/" || pathname.startsWith("/projects/")) && !rendererFailed ? <RecordContact stop={stop} lenisRef={lenisRef}>{page}</RecordContact> : page;
+    if (rendererFailed || !(isDebug || pathname === "/" || pathname.startsWith("/projects/"))) return page;
+    return (
+        <>
+            {isDebug && <DynamicDebugPanel onChange={setDebugSettings} />}
+            <RecordContact stop={stop} lenisRef={lenisRef} showCamera={isDebug && removeLoader}>
+                {page}
+            </RecordContact>
+        </>
+    );
 }

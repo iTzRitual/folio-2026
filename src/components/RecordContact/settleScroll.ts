@@ -55,10 +55,12 @@ export function settleScroll(spacer: HTMLElement, getLenis?: () => Lenis | undef
 
   window.addEventListener("wheel", event => {
     if (event.ctrlKey || !event.deltaY || rootScrollLock.active) return;
+    if (event.target instanceof Element && event.target.closest("[data-lenis-prevent]")) return;
     begin();
     schedule();
   }, options);
   window.addEventListener("touchstart", event => {
+    if (event.target instanceof Element && event.target.closest("[data-lenis-prevent]")) return;
     touching = true;
     if (event.touches.length === 1) begin();
     else cancel();

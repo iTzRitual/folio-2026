@@ -39,6 +39,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const previous = useMemo(() => new Matrix4(), []);
   const last = useRef(-1);
   const offset = useRef(0);
+  const previousFrame = useRef(contact.getFraming());
   const screen = useMemo(() => new Matrix4(), []);
   const { player } = contact;
   useEffect(() => () => {
@@ -73,10 +74,12 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     const viewport = window.visualViewport;
     const keyboard = viewport && viewport.height < size.height * .8 && links.contains(document.activeElement);
     const shift = keyboard ? viewport.offsetTop + viewport.height - size.height : 0;
-    if (!changed && last.current === t && offset.current === shift && previous.equals(projection)) return;
+    const framing = contact.getFraming();
+    if (!changed && previousFrame.current === framing && last.current === t && offset.current === shift && previous.equals(projection)) return;
+    previousFrame.current = framing;
     offset.current = shift;
     last.current = t;
-    pose(letter.current, hand.current, camera, size.width, size.height, t, shift);
+    pose(letter.current, hand.current, camera, size.width, size.height, t, shift, framing);
     if (hidden) return;
     previous.copy(projection);
     const align = (node: HTMLElement, mesh: Mesh, plane: Matrix4) => {

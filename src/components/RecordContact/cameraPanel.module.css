@@ -1,0 +1,46 @@
+.panel {
+  position: fixed;
+  z-index: 11000;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  width: min(326px, calc(100vw - 28px));
+  max-height: calc(100dvh - 76px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px;
+  color: #e8ebee;
+  background: #1a1c20f7;
+  box-shadow: 0 6px 26px #0004, inset 0 0 0 1px #ffffff18;
+  border-radius: 12px;
+  font: 13px/1.3 system-ui, sans-serif;
+  color-scheme: dark;
+}
+.panel:has(.launch) { width: auto; padding: 3px }
+.panel button {
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.panel button:hover { background: #ffffff14 }
+.bar, .tabs, .controls, .slider { display: flex; align-items: center; gap: 5px }
+.bar strong { flex: 1; padding-left: 6px }
+.bar button:nth-last-child(-n+2) { font-size: 19px }
+.tabs { margin: 7px 0; background: #101114; border-radius: 6px; padding: 3px }
+.tabs button { flex: 1; min-height: 30px }
+.tabs button[aria-pressed=true] { background: #41454d; color: white }
+.slider { height: 36px; padding: 0 5px; font-size: 12px }
+.slider span:first-child { width: 82px }
+.slider span:last-child { width: 56px; text-align: right; font-variant-numeric: tabular-nums }
+.slider input { min-width: 0; height: 100%; flex: 1; cursor: ew-resize; accent-color: white; touch-action: none }
+.controls { margin-top: 10px }
+.controls button { background: #32353b }
+.controls button:last-child { background: white; color: #151619; font-weight: 600; flex: 1 }
+.panel textarea { margin-top: 9px; width: 100%; padding: 4px; background: #101114; font-size: 16px }
+.panel[data-top=true] { top: max(56px, env(safe-area-inset-top)); bottom: auto }
+@media (orientation: portrait) {
+  .panel:has(.launch) { top: max(56px, env(safe-area-inset-top)); bottom: auto }
+}
+@media (max-width: 360px) {
+  .bar button { padding: 0 7px }
+}

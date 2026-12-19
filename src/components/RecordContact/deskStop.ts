@@ -42,6 +42,7 @@ export function createDeskStop() {
 
   function touch(event: TouchEvent) {
     reset();
+    if (event.target instanceof Element && event.target.closest("[data-lenis-prevent]")) return;
     if (event.touches.length === 1 && window.scrollY < top - 1) touchUntil = Infinity;
   }
 
