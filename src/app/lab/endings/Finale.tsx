@@ -9,6 +9,7 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { changeEvent } from "../footer/concepts";
 import { phoneDisplay } from "./phoneDisplay";
 import { createRecordJourney } from "@/components/RecordContact/camera";
+import { settleScroll } from "@/components/RecordContact/settleScroll";
 import { ContactLinks } from "@/components/RecordContact/Contact";
 import { createMove } from "./camera";
 import { studies, type StudyId } from "./studies";
@@ -51,6 +52,9 @@ export function Finale({ children }: { children: ReactNode }) {
     return () => texture.dispose();
   }, [journey]);
   const Ending = endings[id];
+  useEffect(() => {
+    if (!reduced && id === "turntable" && travel.current) return settleScroll(travel.current);
+  }, [id, reduced]);
 
   useEffect(() => {
     const choose = (key: string) => {

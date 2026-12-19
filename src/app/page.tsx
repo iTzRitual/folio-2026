@@ -127,5 +127,5 @@ export default function Home() {
             </div>
         </>
     );
-    return (pathname === "/" || pathname.startsWith("/projects/")) && !rendererFailed ? <RecordContact stop={stop}>{page}</RecordContact> : page;
+    return (pathname === "/" || pathname.startsWith("/projects/")) && !rendererFailed ? <RecordContact stop={stop} lenisRef={lenisRef}>{page}</RecordContact> : page;
 }

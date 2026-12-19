@@ -1,6 +1,8 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, type RefObject, type ReactNode } from "react";
+import { settleScroll } from "./settleScroll";
+import type { LenisRef } from "lenis/react";
 import type { DeskStop } from "./deskStop";
 import { usePathname } from "next/navigation";
 import { SceneJourneyContext, type Journey } from "@/context/SceneJourneyContext";
@@ -30,7 +32,7 @@ export function ContactLinks({ contact }: { contact: NonNullable<Journey["contac
   </>;
 }
 
-export function RecordContact({ children, stop }: { children: ReactNode; stop: DeskStop }) {
+export function RecordContact({ children, stop, lenisRef }: { children: ReactNode; stop: DeskStop; lenisRef: RefObject<LenisRef | null> }) {
   const room = useRef<HTMLDivElement>(null);
   const travel = useRef<HTMLDivElement>(null);
   const scroll = useRef(0);
@@ -43,6 +45,7 @@ export function RecordContact({ children, stop }: { children: ReactNode; stop: D
     const scene = room.current!;
     const active = pathname === "/" && !reduced;
     const detach = active ? stop.listen() : undefined;
+    const release = active ? settleScroll(spacer, () => lenisRef.current?.lenis) : undefined;
     const arrive = () => {
       if (journey.contact) journey.contact.arrival = 0;
     };
@@ -70,11 +73,12 @@ export function RecordContact({ children, stop }: { children: ReactNode; stop: D
     measure();
     return () => {
       detach?.();
+      release?.();
       observer.disconnect();
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", measure);
     };
-  }, [pathname, reduced, journey, stop]);
+  }, [pathname, reduced, journey, stop, lenisRef]);
 
   return <SceneJourneyContext value={journey}>
     <div ref={room}>{children}</div>

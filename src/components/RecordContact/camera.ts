@@ -18,7 +18,7 @@ export function createRecordJourney(reduced: boolean): Journey {
   return {
     contact,
     frame(camera, crt, settings, width, portrait, delta) {
-      const requested = MathUtils.smoothstep(scroll, .068, .99);
+      const requested = scroll;
       const scale = width / crt.screenWidth;
       if (!reduced && contact.arrival < 1) {
         contact.arrival = Math.min(1,contact.arrival + delta / .61);
@@ -28,7 +28,8 @@ export function createRecordJourney(reduced: boolean): Journey {
       const u = reduced ? Number(requested > .5) :
         MathUtils.damp(contact.progress, requested, 12, Math.min(delta, .075));
       contact.progress = Math.abs(u - requested) < .0001 ? requested : u;
-      const t = contact.progress;
+      const uCamera = Math.min(1, contact.progress / .94);
+      const t = uCamera + uCamera * uCamera * (1 - uCamera);
       if (!t) return;
       const w = settings.workstation;
       if (previous !== w || previousScale !== scale || previousPortrait !== portrait) {
