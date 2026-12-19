@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useMemo } from "react";
+import { useContext, useMemo, type RefObject } from "react";
 import { MathUtils, Mesh, MeshStandardMaterial, type Texture } from "three";
 import { useLoader, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
@@ -15,6 +15,7 @@ import { WorkstationAsset } from "./WorkstationAsset";
 import { DeskCollectionProps } from "./WorkstationDeskProps";
 import { WorkstationController } from "./WorkstationController";
 import { Block, Ellipsoid } from "./WorkstationPrimitives";
+import { WindowLandscape } from "./WindowLandscape";
 export { Block } from "./WorkstationPrimitives";
 
 type Point = { x: number; y: number; z: number };
@@ -92,9 +93,19 @@ export function MusicCabinet({ supportY, children }: { supportY: number; childre
   </group>;
 }
 
+function CityView({ skyline }: { skyline: RefObject<Mesh | null> }) {
+  const { lighting } = useDebugSettings();
+  const view = CONFIG.workstation.WINDOW_VIEW;
+  const city = useLoader(WorkstationTextureLoader, view.url);
+  return <mesh ref={skyline} name="ShinjukuSkyline" position={[view.offset.x, view.offset.y, view.offset.z]} raycast={noRaycast}>
+    <planeGeometry args={[view.width, view.height]} />
+    <meshBasicMaterial map={city} color={view.tint[lighting.mode]} toneMapped={false} fog={false} />
+  </mesh>;
+}
+
 export function WallProxies({ supportY, portrait }: { supportY: number; portrait: boolean }) {
   const desk = CONFIG.mobile.DESK;
-  const { workstation: w, lighting } = useDebugSettings();
+  const { workstation: w } = useDebugSettings();
   const aspect = useThree(state => state.size.width / state.size.height);
   const tablet = MathUtils.smoothstep(aspect, .565, .79);
   const framePosition = (mobile: Point, desktop: Point) => portrait
@@ -105,8 +116,6 @@ export function WallProxies({ supportY, portrait }: { supportY: number; portrait
     CONFIG.workstation.ARTWORK_RONALDO_URL,
   ]);
   const journey = useContext(SceneJourneyContext);
-  const view = CONFIG.workstation.WINDOW_VIEW;
-  const city = useLoader(WorkstationTextureLoader, view.url);
   const win = w.windowPosition;
   const s = CONFIG.workstation.WINDOW_SIZE;
   const wallZ = win.z - 0.07;
@@ -127,10 +136,7 @@ export function WallProxies({ supportY, portrait }: { supportY: number; portrait
     </group>
     <group name="Window" position={xyz(win, supportY)}>
       <WorkstationAsset url={CONFIG.workstation.WINDOW_MODEL_URL} intensity={CONFIG.workstation.WINDOW_ENV_INTENSITY} />
-      <mesh ref={journey?.skyline} name="ShinjukuSkyline" position={[view.offset.x, view.offset.y, view.offset.z]} raycast={noRaycast}>
-        <planeGeometry args={[view.width, view.height]} />
-        <meshBasicMaterial map={city} color={view.tint[lighting.mode]} toneMapped={false} fog={false} />
-      </mesh>
+      {journey?.skyline ? <CityView skyline={journey.skyline} /> : <WindowLandscape />}
     </group>
     {portrait ? <Polaroids supportY={supportY} tablet={tablet} /> : <PersonalProps supportY={supportY} />}
     <FramedArtwork

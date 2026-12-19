@@ -58,7 +58,6 @@ if (typeof window !== "undefined") {
   }
   for (const url of roomModels) useGLTF.preload(url);
   useLoader.preload(WorkstationTextureLoader, [W.ARTWORK_PORTRAIT_URL, W.ARTWORK_RONALDO_URL]);
-  useLoader.preload(WorkstationTextureLoader, W.WINDOW_VIEW.url);
   useLoader.preload(WorkstationTextureLoader, W.RECORD_COVER_URL);
   useLoader.preload(WorkstationTextureLoader, W.LEVITATING_LAMP.WOOD_URL);
 }
