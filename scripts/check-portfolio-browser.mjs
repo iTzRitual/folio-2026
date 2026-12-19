@@ -132,7 +132,7 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
     await key("Escape", "Escape", 27);
     await waitFor(`document.activeElement?.getAttribute('aria-label') === ${JSON.stringify(project)}`, "Space return focus");
     if (scenario.name === "wide-fine") {
-      await evaluate("window.scrollTo(0, document.documentElement.scrollHeight - innerHeight)");
+      await evaluate("window.scrollTo(0, document.querySelector('[data-record-distance]').offsetTop - innerHeight)");
       await waitFor("document.querySelector('button[aria-label=\"Desk lamp\"]')?.hidden === false && !!document.querySelector('.workstation-html-overlay-hidden')", "workstation reveal");
       await screenshot("workstation-before-history");
       const history = await send("Page.getNavigationHistory");
@@ -149,7 +149,7 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
       const historyScroll = await evaluate("scrollY");
       await key("Escape", "Escape", 27);
       await waitFor(`(() => {
-        const atWorkstation = scrollY >= document.documentElement.scrollHeight - innerHeight - 1;
+        const atWorkstation = scrollY >= document.querySelector('[data-record-distance]').offsetTop - innerHeight - 1;
         const ownerVisible = atWorkstation
           ? document.querySelector('button[aria-label="Desk lamp"]')?.hidden === false
           : getComputedStyle(document.querySelector(${JSON.stringify(selector)})).visibility !== 'hidden' && !document.querySelector(${JSON.stringify(selector)}).closest('.workstation-html-overlay-hidden');

@@ -32,7 +32,7 @@ export function MobileFrame() {
         if (app.dataset.rendererStatus !== "ready" || doc.body.style.overflow === "hidden") return;
         window.clearInterval(timer);
 
-        const end = doc.documentElement.scrollHeight - win.innerHeight;
+        const end = (doc.querySelector<HTMLElement>("[data-record-distance]")?.offsetTop ?? doc.documentElement.scrollHeight) - win.innerHeight;
         if (!phone || win.matchMedia("(prefers-reduced-motion: reduce)").matches) {
           win.scrollTo(0, end);
           return;

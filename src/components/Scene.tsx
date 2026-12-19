@@ -49,13 +49,13 @@ if (typeof window !== "undefined") {
   useEnvironment.preload({ files: CONFIG.workstation.ENVIRONMENT_URL });
   if (portraitDesk(window.innerWidth, window.innerHeight)) {
     useGLTF.preload(CONFIG.mobile.DESK.HEADPHONES_URL);
-    useLoader.preload(WorkstationTextureLoader, CONFIG.mobile.DESK.FLOOR_URL);
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       useGLTF.preload(CONFIG.mobile.PHONE.MODEL_URL);
     }
   } else {
     useGLTF.preload(W.HEADPHONES_MODEL_URL);
   }
+  useLoader.preload(WorkstationTextureLoader, CONFIG.mobile.DESK.FLOOR_URL);
   for (const url of roomModels) useGLTF.preload(url);
   useLoader.preload(WorkstationTextureLoader, [W.ARTWORK_PORTRAIT_URL, W.ARTWORK_RONALDO_URL]);
   useLoader.preload(WorkstationTextureLoader, W.RECORD_COVER_URL);

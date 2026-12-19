@@ -5,18 +5,24 @@ import { WorkstationTextureLoader } from "../Workstation/WorkstationTextureLoade
 
 const desk = CONFIG.mobile.DESK;
 
+export function StudioFloor({ surfaceY }: { surfaceY: number }) {
+  const floor = useLoader(WorkstationTextureLoader, desk.FLOOR_URL);
+  return (
+    <mesh name="StudioFloor" raycast={() => null} position={[-.42, surfaceY - .717, .28]} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[3.8, 2.04]} />
+      <meshBasicMaterial map={floor} toneMapped={false} />
+    </mesh>
+  );
+}
+
 export function DeskFloor({ surfaceY, frontZ, centerX }: {
   surfaceY: number;
   frontZ: number;
   centerX: number;
 }) {
-  const floor = useLoader(WorkstationTextureLoader, desk.FLOOR_URL);
   return (
     <group name="PortraitDesk">
-      <mesh name="StudioFloor" raycast={() => null} position={[-.02, surfaceY - .717, .1]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[2.56, 1.6]} />
-        <meshBasicMaterial map={floor} toneMapped={false} />
-      </mesh>
+      <StudioFloor surfaceY={surfaceY} />
       <group name="HeadphoneHook" position={[centerX + desk.HOOK_X, surfaceY, frontZ]}>
         <WorkstationAsset url={desk.HEADPHONES_URL} intensity={CONFIG.workstation.MOUSE_ENV_INTENSITY} />
       </group>

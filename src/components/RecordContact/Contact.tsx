@@ -1,0 +1,84 @@
+"use client";
+
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import type { DeskStop } from "./deskStop";
+import { usePathname } from "next/navigation";
+import { SceneJourneyContext, type Journey } from "@/context/SceneJourneyContext";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { CONFIG } from "@/config/constants";
+import { headerContent } from "@/data/content";
+import { createRecordJourney } from "./camera";
+import styles from "./contact.module.css";
+
+export function ContactLinks({ contact }: { contact: NonNullable<Journey["contact"]> }) {
+  const { player, links } = contact;
+  useLayoutEffect(() => {
+    const onVisibility = () => { if (document.hidden) player.stop(); };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      player.dispose();
+    };
+  }, [player]);
+  return <>
+    <div ref={links} className={styles.actions} role="group" aria-label="Contact" hidden>
+      <a href={headerContent.contact.href} aria-label={headerContent.contact.href.slice(7)} />
+      <a href="/cv/natan-mokrzycki-draft.pdf" download aria-label="Download CV" />
+    </div>
+    <button ref={element => player.attach(element)} type="button" className={styles.record}
+      aria-label="Play Afterglow" aria-pressed="false" onClick={() => player.toggle()} hidden />
+  </>;
+}
+
+export function RecordContact({ children, stop }: { children: ReactNode; stop: DeskStop }) {
+  const room = useRef<HTMLDivElement>(null);
+  const travel = useRef<HTMLDivElement>(null);
+  const scroll = useRef(0);
+  const pathname = usePathname();
+  const reduced = usePrefersReducedMotion();
+  const journey = useMemo(() => createRecordJourney(reduced), [reduced]);
+
+  useLayoutEffect(() => {
+    const spacer = travel.current!;
+    const scene = room.current!;
+    const active = pathname === "/" && !reduced;
+    const detach = active ? stop.listen() : undefined;
+    const arrive = () => {
+      if (journey.contact) journey.contact.arrival = 0;
+    };
+    let start = 0, distance = 1;
+    const update = () => {
+      const y = active ? stop.read(arrive) : window.scrollY;
+      scroll.current = Math.max(0, Math.min(1, (y - start) / distance));
+      journey.contact?.seek(scroll.current);
+      const away = pathname === "/" && scroll.current > .09;
+      if (scene.inert !== away) scene.inert = away;
+    };
+    const measure = () => {
+      const atEnd = scroll.current >= .998;
+      start = spacer.offsetTop - window.innerHeight;
+      distance = Math.max(1, spacer.offsetHeight);
+      if (atEnd) window.scrollTo(0, start + distance);
+      if (active) stop.measure(start);
+      update();
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(scene);
+    observer.observe(spacer);
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", measure);
+    measure();
+    return () => {
+      detach?.();
+      observer.disconnect();
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", measure);
+    };
+  }, [pathname, reduced, journey, stop]);
+
+  return <SceneJourneyContext value={journey}>
+    <div ref={room}>{children}</div>
+    <div ref={travel} data-record-distance="" style={{ height: CONFIG.workstation.CONTACT_VH + "dvh" }} />
+    {journey.contact && <ContactLinks contact={journey.contact} />}
+  </SceneJourneyContext>;
+}

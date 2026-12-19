@@ -1,11 +1,13 @@
 import { createContext, type ReactNode, type RefObject } from "react";
 import type { BufferGeometry, Mesh, PerspectiveCamera, Texture } from "three";
 import type { getCRTReferenceFrame } from "@/lib/crtScreen";
+import type { RecordPlayer } from "@/lib/recordPlayer";
 import type { DebugSettings } from "@/config/debugSettings";
 
 export type Journey = {
-  frame: (camera: PerspectiveCamera, crt: ReturnType<typeof getCRTReferenceFrame>, settings: DebugSettings, width: number, portrait: boolean) => void;
-  skyline: RefObject<Mesh | null>;
+  frame: (camera: PerspectiveCamera, crt: ReturnType<typeof getCRTReferenceFrame>, settings: DebugSettings, width: number, portrait: boolean, delta: number) => void;
+  contact?: { seek: (progress: number) => void; arrival: number; player: RecordPlayer; reduced: boolean; links: RefObject<HTMLDivElement | null>; progress: number };
+  skyline?: RefObject<Mesh | null>;
   signal?: (geometry: BufferGeometry) => ReactNode;
   phone?: { progress: number; display: Texture | null };
 };

@@ -86,7 +86,10 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await evaluate("history.back()");
   await wait("!document.querySelector('[data-study-scroll]') && document.body.style.overflow !== 'hidden'");
   await evaluate("scrollTo(0, document.body.scrollHeight)");
-  await wait("Math.abs(scrollY + innerHeight - document.documentElement.scrollHeight) < 2 && !!document.querySelector('.workstation-html-overlay-hidden')");
+  await wait("!!document.querySelector('[aria-label=Contact][role=group]:not([hidden]) a[download]')");
+  assert.equal(await evaluate("document.querySelector('[role=group][aria-label=Contact] a').href"), "mailto:hello@natanmokrzycki.com");
+  await evaluate("scrollTo(0, document.querySelector('[data-record-distance]').offsetTop - innerHeight)");
+  await wait("Math.abs(scrollY + innerHeight - document.querySelector('[data-record-distance]').offsetTop) < 2 && !!document.querySelector('.workstation-html-overlay-hidden')");
   await frames();
   assert.ok(await evaluate(`!document.querySelector('button[aria-label="Desk lamp"]:not([hidden]), [data-desk-guide]')`));
   const login = `document.querySelector('button[aria-label="Log in to CRT"]:not([hidden])')`;

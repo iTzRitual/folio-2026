@@ -8,6 +8,8 @@ import { CONFIG } from "@/config/constants";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { changeEvent } from "../footer/concepts";
 import { phoneDisplay } from "./phoneDisplay";
+import { createRecordJourney } from "@/components/RecordContact/camera";
+import { ContactLinks } from "@/components/RecordContact/Contact";
 import { createMove } from "./camera";
 import { studies, type StudyId } from "./studies";
 import Arcade from "./one";
@@ -31,19 +33,17 @@ export function Finale({ children }: { children: ReactNode }) {
   const skyline = useRef<Mesh>(null);
   useLayoutEffect(() => {
     const push = id === "window" ? MathUtils.smoothstep(progress, .17, .61) : 0;
-    const pan = id === "turntable" ? MathUtils.smoothstep(progress, .18, .97) : 0;
-    if (skyline.current) {
-      skyline.current.scale.setScalar(1 + 1.9 * push * push + .95 * push);
-      skyline.current.position.x = CONFIG.workstation.WINDOW_VIEW.offset.x + 2.6 * pan;
-    }
+    skyline.current?.scale.setScalar(1 + 1.9 * push * push + .95 * push);
   }, [id, progress]);
   const journey = useMemo(() => {
+    if (id === "turntable") return createRecordJourney(reduced);
     const move = createMove(id);
     const shot: Journey = { skyline, frame: (...args) => move(scroll.current, ...args) };
     if (id === "arcade") shot.signal = geometry => <ArcadeFeed geometry={geometry} screen={screen} scroll={scroll} />;
     if (id === "phone") shot.phone = { get progress() { return scroll.current; }, display: null };
     return shot;
-  }, [id]);
+  }, [id, reduced]);
+  useLayoutEffect(() => journey.contact?.seek(progress), [journey, progress]);
   useEffect(() => {
     if (!journey.phone) return;
     const texture = phoneDisplay();
@@ -112,6 +112,7 @@ export function Finale({ children }: { children: ReactNode }) {
         </SceneJourneyContext>
       </div>
       <div ref={travel} className={id === "turntable" ? styles.orbit : undefined} data-footer-distance="" style={{ height: CONFIG.footerLab.DISTANCE_VH + "dvh" }} />
+      {journey.contact && <ContactLinks contact={journey.contact} />}
       {Ending && progress > 0 && (
         <footer className={styles.stage} data-ending={id} data-progress={progress} inert={progress < .65} aria-label="Contact">
           <Ending {...props} />

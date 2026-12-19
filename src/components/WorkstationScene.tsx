@@ -980,7 +980,7 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
     applyPointerCamera(pointerCamera, camera, cameraTarget, settings.pointerCamera,
       scrollReveal, scrollSpeedRef.current, delta,
       inputMode === "fine" && !portrait && !prefersReducedMotion);
-    journey?.frame(camera, crtFrame, settings, planeWidth, portrait);
+    journey?.frame(camera, crtFrame, settings, planeWidth, portrait, delta);
     camera.updateMatrixWorld();
 
     const surfaceProgress = prefersReducedMotion

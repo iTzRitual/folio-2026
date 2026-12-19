@@ -293,6 +293,7 @@ export const CONFIG = {
     SETTLE_EPSILON: 0.00001,
   },
   workstation: {
+    CONTACT_VH: 175,
     WARMUP_BATCH_SIZE: 24,
     REVEAL_CATCH_UP_SECONDS: 0.45,
     CRT_MODEL_URL: "/glbs/crt-monitor.glb?v=bvm-8044qd-closed-badge",

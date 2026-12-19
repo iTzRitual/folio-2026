@@ -19,7 +19,7 @@ function createLandscape() {
 const noRaycast = () => null;
 
 export function WindowLandscape() {
-  const geometry = useMemo(createLandscape, []);
+  const geometry = useMemo(() => createLandscape(), []);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return <mesh name="WindowLandscape" geometry={geometry} raycast={noRaycast}
     position={[0, -.46, 0]} rotation={[.18, 0, 0]} scale={.01} renderOrder={1}>

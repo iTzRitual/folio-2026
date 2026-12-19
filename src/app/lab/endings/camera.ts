@@ -21,7 +21,7 @@ export function createMove(id: StudyId) {
       camera.quaternion.slerp(facing, MathUtils.smoothstep(t, 0, .46));
       return;
     }
-    if (id !== "turntable" && id !== "window" && id !== "keys") return;
+    if (id !== "window" && id !== "keys") return;
     const w = settings.workstation;
     const transform = workstationToScreen(crt, portrait ? { ...w, monitorYaw: 0 } : w);
     const project = (v: Vector3) => {
@@ -29,27 +29,6 @@ export function createMove(id: StudyId) {
       v.applyMatrix4(transform).multiplyScalar(width / crt.screenWidth);
       v.z += W.PLANE_Z;
     };
-    if (id === "turntable") {
-      const cabinet = w.cabinetPosition;
-      const player = w.turntablePosition;
-      const x = cabinet.x + player.x;
-      const y = cabinet.y + player.y;
-      const z = cabinet.z + player.z;
-      const narrow = 1 - MathUtils.smoothstep(camera.aspect, .52, 1.35);
-      const arc = MathUtils.smoothstep(t, 0, 1);
-      const lift = Math.sin(arc * Math.PI);
-      destination.set(x - .21 - .58 * narrow, y + .36 + .245 * narrow, z + .566 + .065 * narrow);
-      aim.set(x + .16 + .038 * narrow, y + .044, z + .018);
-      project(destination);
-      project(aim);
-      const scale = width / crt.screenWidth;
-      camera.position.lerp(destination, arc);
-      camera.position.z += scale * .19 * lift;
-      camera.position.y += scale * .12 * lift;
-      axis.lookAt(camera.position, aim, camera.up);
-      camera.quaternion.slerp(facing.setFromRotationMatrix(axis), MathUtils.smoothstep(t, 0, .72));
-      return;
-    }
     if (id === "window") {
       const window = w.windowPosition;
       const pan = MathUtils.smootherstep(t, 0, .5);

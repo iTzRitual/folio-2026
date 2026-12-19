@@ -1,7 +1,7 @@
 // src/app/page.tsx
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { ReactLenis } from "lenis/react";
@@ -15,6 +15,8 @@ import { usePageScrollRuntime } from "@/hooks/usePageScrollRuntime";
 import { pageScrollEasing } from "@/lib/pageScrollMotion";
 import { useTheme } from "@/context/ThemeContext";
 import { useSceneRecovery } from "@/hooks/useSceneRecovery";
+import { createDeskStop } from "@/components/RecordContact/deskStop";
+import { RecordContact } from "@/components/RecordContact/Contact";
 import { SceneBoundary } from "@/components/SceneBoundary";
 import {
     DEBUG_DEFAULTS,
@@ -67,7 +69,8 @@ export default function Home() {
         prefersReducedMotion,
     });
 
-    return (
+    const stop = useMemo(() => createDeskStop(), []);
+    const page = (
         <>
             <NoJsContent rendererFailed={rendererFailed} />
             <div className="js-only-app" data-renderer-status={status}>
@@ -75,7 +78,7 @@ export default function Home() {
                     <>
                         {isDebug && <DynamicDebugPanel onChange={setDebugSettings} />}
                         {removeLoader && !prefersReducedMotion && inputMode === "fine" && (
-                            <ReactLenis root ref={lenisRef} options={LENIS_OPTIONS} />
+                            <ReactLenis root ref={lenisRef} options={{ ...LENIS_OPTIONS, virtualScroll: data => stop.virtualScroll(data, lenisRef.current?.lenis?.targetScroll ?? window.scrollY) }} />
                         )}
 
                         <div className="relative w-full min-h-screen overflow-x-hidden bg-(--bg)">
@@ -124,4 +127,5 @@ export default function Home() {
             </div>
         </>
     );
+    return (pathname === "/" || pathname.startsWith("/projects/")) && !rendererFailed ? <RecordContact stop={stop}>{page}</RecordContact> : page;
 }

@@ -2,17 +2,20 @@
 
 import { useGLTF } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useContext, useEffect, useMemo, useRef } from "react";
 import { Box3, Group, MathUtils, Mesh, MeshStandardMaterial, Matrix4, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { getCRTReferenceFrame, getRequiredObject } from "@/lib/crtScreen";
 import { createWorkstationShadow } from "@/lib/workstationShadow";
 import { workstationToScreen } from "@/lib/workstationFrame";
-import { DeskFloor } from "./Mobile/DeskFloor";
+import { SceneJourneyContext } from "@/context/SceneJourneyContext";
+import { Sleeve } from "./RecordContact/Sleeve";
+import { DeskFloor, StudioFloor } from "./Mobile/DeskFloor";
 import { Block, DesktopProxies, MusicCabinet, WallProxies } from "./WorkstationBlockout";
 
 export function WorkstationEnvironment({ width, portrait }: { width: number; portrait: boolean }) {
+  const journey = useContext(SceneJourneyContext);
   const { scene: crt } = useGLTF(CONFIG.workstation.CRT_MODEL_URL);
   const { scene: keyboard } = useGLTF(CONFIG.workstation.KEYBOARD_MODEL_URL);
   const { scene: turntable } = useGLTF(CONFIG.workstation.TURNTABLE_MODEL_URL);
@@ -96,8 +99,10 @@ export function WorkstationEnvironment({ width, portrait }: { width: number; por
         <planeGeometry args={[deskWidth, deskDepth]} />
       </mesh>
     </group>
+    {!portrait && journey?.contact && <StudioFloor surfaceY={supportY} />}
     {portrait && <DeskFloor surfaceY={supportY} centerX={w.deskPosition.x} frontZ={w.deskPosition.z + deskDepth / 2} />}
     <MusicCabinet supportY={supportY}>
+      {journey?.contact && <Sleeve contact={journey.contact} model={resources.turntableModel} />}
       <primitive object={resources.turntableModel} position={[w.turntablePosition.x, w.turntablePosition.y, w.turntablePosition.z]} rotation={degrees(w.turntableRotation)} scale={w.turntableScale} />
       <mesh name="TurntableContactShadow" position={[0, CONFIG.workstation.CONTACT_SHADOW_OFFSET, 0]} rotation={[Math.PI / 2, 0, 0]} material={shadows[1].material} raycast={() => null}>
         <planeGeometry args={[cabinet.x, cabinet.z]} />
