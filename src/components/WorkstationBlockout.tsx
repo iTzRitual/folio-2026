@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
 import { MathUtils, Mesh, MeshStandardMaterial, type Texture } from "three";
 import { useLoader, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { WorkstationTextureLoader } from "./Workstation/WorkstationTextureLoader";
 import { CONFIG } from "@/config/constants";
+import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { Polaroids } from "./Mobile/Polaroids";
 import { PersonalProps } from "./WorkstationPersonalProps";
@@ -103,6 +104,7 @@ export function WallProxies({ supportY, portrait }: { supportY: number; portrait
     CONFIG.workstation.ARTWORK_PORTRAIT_URL,
     CONFIG.workstation.ARTWORK_RONALDO_URL,
   ]);
+  const journey = useContext(SceneJourneyContext);
   const view = CONFIG.workstation.WINDOW_VIEW;
   const city = useLoader(WorkstationTextureLoader, view.url);
   const win = w.windowPosition;
@@ -125,7 +127,7 @@ export function WallProxies({ supportY, portrait }: { supportY: number; portrait
     </group>
     <group name="Window" position={xyz(win, supportY)}>
       <WorkstationAsset url={CONFIG.workstation.WINDOW_MODEL_URL} intensity={CONFIG.workstation.WINDOW_ENV_INTENSITY} />
-      <mesh name="ShinjukuSkyline" position={[view.offset.x, view.offset.y, view.offset.z]} raycast={noRaycast}>
+      <mesh ref={journey?.skyline} name="ShinjukuSkyline" position={[view.offset.x, view.offset.y, view.offset.z]} raycast={noRaycast}>
         <planeGeometry args={[view.width, view.height]} />
         <meshBasicMaterial map={city} color={view.tint[lighting.mode]} toneMapped={false} fog={false} />
       </mesh>

@@ -21,6 +21,7 @@ export function createMove(id: StudyId) {
       camera.quaternion.slerp(facing, MathUtils.smoothstep(t, 0, .46));
       return;
     }
+    if (id !== "window" && id !== "keys") return;
     const w = settings.workstation;
     const transform = workstationToScreen(crt, portrait ? { ...w, monitorYaw: 0 } : w);
     const project = (v: Vector3) => {
@@ -32,8 +33,8 @@ export function createMove(id: StudyId) {
       const window = w.windowPosition;
       const pan = MathUtils.smootherstep(t, 0, .5);
       const push = MathUtils.smootherstep(t, .15, .66);
-      destination.set(window.x + .21, window.y + .1, window.z + .08);
-      aim.set(window.x - .23, window.y + .09, window.z - 1);
+      destination.set(window.x + .09, window.y - .108, window.z + .035);
+      aim.set(window.x - .14, window.y - .065, window.z - 1);
       project(destination);
       project(aim);
       camera.position.x = MathUtils.lerp(camera.position.x, destination.x, pan);

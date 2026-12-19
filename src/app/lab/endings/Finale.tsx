@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { MathUtils, type Mesh } from "three";
 import { SceneVisibilityContext } from "@/context/SceneVisibilityContext";
 import { SceneJourneyContext, type Journey } from "@/context/SceneJourneyContext";
 import { CONFIG } from "@/config/constants";
@@ -12,10 +13,11 @@ import { studies, type StudyId } from "./studies";
 import Arcade from "./one";
 import { ArcadeFeed } from "./ArcadeFeed";
 import Roomtone from "./two";
+import Pond from "./three";
 import styles from "./finale.module.css";
 
 function StageOnly() { return null }
-const endings = { arcade: Arcade, phone: Roomtone, window: StageOnly, keys: StageOnly };
+const endings = { arcade: Arcade, phone: Roomtone, window: Pond, keys: StageOnly };
 
 export function Finale({ children }: { children: ReactNode }) {
   const [id, setId] = useState<StudyId>(studies[0].id);
@@ -25,9 +27,14 @@ export function Finale({ children }: { children: ReactNode }) {
   const room = useRef<HTMLDivElement>(null);
   const scroll = useRef(0);
   const screen = useRef<HTMLCanvasElement>(null);
+  const skyline = useRef<Mesh>(null);
+  useLayoutEffect(() => {
+    const push = id === "window" ? MathUtils.smoothstep(progress, .17, .61) : 0;
+    skyline.current?.scale.setScalar(1 + 1.9 * push * push + .95 * push);
+  }, [id, progress]);
   const journey = useMemo(() => {
     const move = createMove(id);
-    const shot: Journey = { frame: (...args) => move(scroll.current, ...args) };
+    const shot: Journey = { skyline, frame: (...args) => move(scroll.current, ...args) };
     if (id === "arcade") shot.signal = geometry => <ArcadeFeed geometry={geometry} screen={screen} scroll={scroll} />;
     if (id === "phone") shot.phone = { get progress() { return scroll.current; }, display: null };
     return shot;
@@ -90,7 +97,7 @@ export function Finale({ children }: { children: ReactNode }) {
     });
   }, [reduced]);
 
-  const covered = progress >= .98;
+  const covered = progress >= (id === "arcade" ? .62 : id === "window" || id === "phone" ? .7 : .98);
   const props = { progress, reduced, back, screen };
   return (
     <>
