@@ -1,6 +1,6 @@
 import { DoubleSide, MathUtils, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Texture } from "three";
 import { CONFIG } from "@/config/constants";
-import { paperAngle, paperHeight, paperEdgeX, paperWidth } from "./letterPose";
+import { edgeTilt, paperDrag, paperAngle, paperHeight, paperEdgeX, paperWidth } from "./letterPose";
 
 const paper = CONFIG.workstation.PAPER;
 const damping = paper.FLEX_DAMPING;
@@ -89,13 +89,15 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
     bend: { value: 0 },
     curl: { value: 0 },
     printAmount: { value: 1 },
+    peel: { value: 0 },
+    pressure: { value: 0 },
   };
   const material = new ShaderMaterial({
     uniforms,
     side: DoubleSide,
     toneMapped: false,
     vertexShader: `
-      uniform float bend, curl, separation;
+      uniform float bend, curl, separation, peel;
       varying vec2 vUv;
       varying float shade;
 
@@ -121,14 +123,18 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
         vec2 corner = arc(local.y, fold);
         p.y += corner.x - local.y;
         p.z += corner.y;
-        float angle = reach * curve;
+        float radius = ${(paperWidth - paper.EDGE_SUPPORT).toFixed(3)};
+        float lengthFree = max(0., position.x + ${(paperWidth / 2 - paper.EDGE_SUPPORT).toFixed(3)});
+        vec2 lift = arc(lengthFree, peel / radius);
+        p.xz += lift - vec2(lengthFree, 0.);
+        float angle = reach * curve + peel * (lengthFree / radius - 1.);
         shade = mix(.84, 1., separation) - .32 * (1. - cos(angle)) - .18 * abs(sin(angle)) + .4 * local.y * fold;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
       }
     `,
     fragmentShader: `
       uniform sampler2D stock, ink;
-      uniform float printAmount;
+      uniform float printAmount, pressure;
       varying vec2 vUv;
       varying float shade;
 
@@ -137,7 +143,10 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
         vec4 print = texture2D(ink, vUv);
         float coverage = print.a * printAmount / max(.001, 1. - print.a * (1. - printAmount));
         vec3 color = mix(sqrt(base), sqrt(print.rgb), gl_FrontFacing ? coverage : print.a * .06);
-        gl_FragColor = vec4(color * color * shade, 1.);
+        vec2 delta = (vUv - vec2(0., .5)) * vec2(${paperWidth}, ${paperHeight}) - vec2(${paper.GRIP_INSET}, ${paper.GRIP_Y});
+        float pad = 1. - smoothstep(.002, .015, length(delta));
+        float palm = 1. - smoothstep(0., .046, length((delta + vec2(.015, .01)) * vec2(1., .7)));
+        gl_FragColor = vec4(color * color * shade * (1. - pressure * (.36 * pad + .24 * palm)), 1.);
         #include <colorspace_fragment>
       }
     `,
@@ -152,7 +161,10 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
       }
       uniforms.ink.value = image ? alternate : ink;
     },
-    update(lift: number, dt: number, still: boolean, aspect: number, drag: number) {
+    update(lift: number, dt: number, still: boolean, aspect: number, progress: number) {
+      const drag = paperDrag(progress);
+      uniforms.peel.value = edgeTilt(progress, lift);
+      uniforms.pressure.value = MathUtils.smootherstep(progress, paper.REACH_START + .08, paper.TOUCH);
       const { bend, curl, flat } = flex(lift, dt, still);
       angle.value = paperAngle(aspect, drag);
       centerX.value = MathUtils.lerp(paper.REST_X, paperEdgeX, drag);

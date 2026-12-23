@@ -3,10 +3,12 @@ import { createRef } from "react";
 import type { Journey } from "@/context/SceneJourneyContext";
 import { RecordPlayer } from "@/lib/recordPlayer";
 import { DEFAULT_RECORD_FRAME, type RecordFrame } from "@/config/recordFrame";
+import { paperDrag, paperEdgeX } from "./letterPose";
 import { CONFIG } from "@/config/constants";
 import { workstationToScreen } from "@/lib/workstationFrame";
 
 export function createRecordJourney(reduced: boolean, messages = false): Journey {
+  const paper = CONFIG.workstation.PAPER;
   const end = new Vector3();
   const aim = new Vector3();
   const focus = new Vector3();
@@ -39,8 +41,12 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
         const recoil = Math.sin(contact.arrival * 2 * Math.PI) * (1-contact.arrival) ** 2;
         camera.position.z -= scale * .021 * recoil;
       }
+      const dt = Math.min(delta, .075);
+      const step = dt * paper.MAX_SPEED;
       const u = contact.exitView ? 1 : reduced ? Number(requested > .5) :
-        MathUtils.damp(contact.progress, requested, 12, Math.min(delta, .075));
+        MathUtils.clamp(MathUtils.damp(contact.progress, requested, 12, dt),
+          contact.progress > paper.REACH_START ? contact.progress - step : 0,
+          Math.max(paper.REACH_START, contact.progress) + step);
       contact.progress = Math.abs(u - requested) < .0001 ? requested : u;
       const uCamera = Math.min(1, contact.progress / .94);
       const t = uCamera + uCamera * uCamera * (1 - uCamera);
@@ -66,7 +72,7 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
       const phone = 1 - MathUtils.smoothstep(camera.aspect, .37, .6);
       const bend = 4 * t * (1 - t);
       const rise = MathUtils.smootherstep(contact.progress, .62, .99);
-      const pan = CONFIG.workstation.PAPER.REACH_PAN * MathUtils.smootherstep(contact.progress, .37, .655) *
+      const pan = paper.REACH_PAN * MathUtils.smootherstep(contact.progress, .37, .655) *
         (1 - MathUtils.smootherstep(contact.progress, .69, .975));
       end.set(
         x - .26 - .48 * narrow - pan + framing.xCm / 100,
@@ -80,6 +86,13 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
       ).applyMatrix4(matrix);
       focus.set(0,0,-1).applyQuaternion(camera.quaternion).multiplyScalar(scale * .86).add(camera.position);
       focus.lerp(aim, t + .12 * bend);
+      if (portrait) {
+        const follow = MathUtils.smootherstep(contact.progress, paper.TRACK_START, paper.TOUCH) *
+          (1 - MathUtils.smootherstep(contact.progress, paper.LIFT_START, paper.LIFT_END));
+        const sheetX = MathUtils.lerp(paper.REST_X, paperEdgeX, paperDrag(contact.progress));
+        aim.set(x + sheetX, y + paper.TRACK_HEIGHT, z + paper.REST_Z).applyMatrix4(matrix);
+        focus.lerp(aim, paper.TRACK_WEIGHT * follow);
+      }
       camera.position.lerp(end, t);
       camera.position.x -= scale * .145 * bend;
       camera.position.y += scale * .074 * bend;

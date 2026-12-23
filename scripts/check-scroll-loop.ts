@@ -8,6 +8,8 @@ import { driftInkMask, driftPhase, setDriftFront } from "@/components/RecordCont
 import { createRecordJourney } from "@/components/RecordContact/camera";
 import { createLetterPose, paperLift, paperEdgeX, paperWidth } from "@/components/RecordContact/letterPose";
 import { DEFAULT_RECORD_FRAME } from "@/config/recordFrame";
+import { fingerClosure, shapeGrip } from "@/components/RecordContact/letterGrip";
+import { frameMobileMonitor, workstationToScreen } from "@/lib/workstationFrame";
 import { createPaperFlex } from "@/components/RecordContact/paper";
 import { createActionMotion } from "@/components/RecordContact/actions";
 
@@ -55,10 +57,12 @@ console.log("PASS: CV controls fade in once after the lift and float together on
 
 const cabinet = CONFIG.workstation.CABINET_SIZE;
 assert.ok(paperEdgeX - paperWidth / 2 < -cabinet.x / 2 && paperEdgeX > -cabinet.x / 2);
+const paper = CONFIG.workstation.PAPER;
 const gripSamples = [
-  new Vector3(.043, .027, -.0375), new Vector3(.037, .023, -.042),
-  new Vector3(.03, -.004, -.045), new Vector3(-.079, -.156, -.049),
-];
+  [46.66, 33.74, -7.86], [46.41, 32.54, -7.38], [44.07, 31.38, -6.68],
+  [-27.32, 3.68, 20.25], [-22.44, 4.35, 11.34],
+  [43, 27, -37.5], [37, 23, -42], [30, -4, -45], [-79, -156, -49],
+].map(([x, y, z]) => [0, 1].map(state => shapeGrip(new Vector3(x, y, z), state).multiplyScalar(.001)));
 for (const aspect of [.46, 1, 1.33, 1.78, 2.4]) {
   const pose = createLetterPose();
   const camera = new PerspectiveCamera(CONFIG.scene.CAMERA_FOV, aspect);
@@ -68,23 +72,35 @@ for (const aspect of [.46, 1, 1.33, 1.78, 2.4]) {
   const page = new Group(), hand = new Group(), shadow = new Mesh();
   new Group().add(page);
   page.add(hand);
-  for (let i = 300; i <= 1000; i++) {
+  const wrist = hand.quaternion.clone();
+  for (let i = 295; i <= 1000; i++) {
     const t = i / 1000;
     pose(page, hand, shadow, camera, 900 * aspect, 900, t, paperLift(t), DEFAULT_RECORD_FRAME);
-    const paper = CONFIG.workstation.PAPER;
     if (t <= paper.TOUCH) close(page.position.x, paper.REST_X);
     if (t <= paper.UNDER_EDGE) close(page.position.y, paper.REST_HEIGHT);
     if (t >= paper.DRAG_END && t <= paper.UNDER_EDGE) close(page.position.x, paperEdgeX);
     if (!hand.visible) continue;
     page.updateMatrixWorld();
-    for (const point of gripSamples) {
-      const { x, y, z } = point.clone().applyMatrix4(hand.matrixWorld);
-      assert.ok(Math.max(Math.abs(x) - cabinet.x / 2, Math.abs(z) - cabinet.z / 2, y) > .002,
+    const points = gripSamples.map(([from, to]) => from.clone().lerp(to, fingerClosure(t)));
+    if (t === paper.TOUCH) wrist.copy(hand.quaternion);
+    if (t >= paper.TOUCH) {
+      assert.ok(wrist.angleTo(hand.quaternion) < .75, "The wrist cannot turn over between contact and lift");
+      const pads = points.slice(0, 3).map(point => point.clone().applyMatrix4(hand.matrix));
+      assert.ok(pads.some(pad => Math.abs(pad.z) < .0006 && pad.x > -paperWidth / 2 &&
+        Math.abs(pad.y - paper.GRIP_Y) < .004), `Index finger slips off the page at ${t}`);
+    }
+    if (t >= paper.UNDER_EDGE) {
+      const thumb = points[4].clone().applyMatrix4(hand.matrix);
+      assert.ok(thumb.z < 0 && thumb.x > -paperWidth / 2, "The thumb must catch the underside before the lift");
+    }
+    for (const point of points) {
+      const { x, y, z } = point.applyMatrix4(hand.matrixWorld);
+      assert.ok(Math.max(Math.abs(x) - cabinet.x / 2, Math.abs(z) - cabinet.z / 2, y) > .0019,
         `Grip enters the cabinet at ${t} with aspect ${aspect}`);
     }
   }
 }
-console.log("PASS: the hand reaches under the overhanging edge and clears the cabinet.");
+console.log("PASS: the index finger tracks the sheet, the thumb catches the edge and the wrist clears the cabinet.");
 
 for (const height of [375, 722, 844, 1440]) {
   for (const overflow of [0, 0.3, 5.231, 15]) {
@@ -118,6 +134,38 @@ for (const height of [375, 722, 844, 1440]) {
 }
 
 const frame = { screenCenter: new Vector3(0, 0.17, 0.15), screenWidth: 0.18, screenFront: 0.16, supportY: 0 };
+for (const aspect of [360 / 915, 390 / 844, 320 / 568, 768 / 1024]) {
+  const view = new PerspectiveCamera(CONFIG.scene.CAMERA_FOV, aspect);
+  const journey = createRecordJourney(false);
+  const contact = journey.contact!;
+  const settings = { ...DEBUG_DEFAULTS.workstation, monitorYaw: 0 };
+  const box = settings.cabinetPosition;
+  const room = new Matrix4().makeTranslation(0, 0, CONFIG.workstation.PLANE_Z)
+    .multiply(workstationToScreen(frame, settings)).multiply(new Matrix4()
+      .makeTranslation(box.x, box.y + settings.deskPosition.y, box.z));
+  const pose = createLetterPose();
+  const page = new Group(), hand = new Group(), shadow = new Mesh();
+  const target = new Vector3();
+  const dt = 1 / 60;
+  contact.seek(1);
+  for (let i = 0; i < 120; i++) {
+    frameMobileMonitor(view, target, frame.screenWidth);
+    view.lookAt(target);
+    const previous = contact.progress;
+    journey.frame(view, frame, DEBUG_DEFAULTS, frame.screenWidth, true, dt);
+    if (previous > paper.REACH_START) assert.ok(contact.progress - previous <= paper.MAX_SPEED * dt + 1e-6);
+    if (contact.progress < paper.TOUCH || contact.progress > paper.UNDER_EDGE) continue;
+    view.updateMatrixWorld();
+    pose(page, hand, shadow, view, 844 * aspect, 844, contact.progress, 0, DEFAULT_RECORD_FRAME);
+    page.updateMatrix();
+    const pad = new Vector3(-paperWidth / 2 + paper.GRIP_INSET, paper.GRIP_Y, 0)
+      .applyMatrix4(page.matrix).applyMatrix4(room).project(view);
+    assert.ok(Math.abs(pad.x) < .85 && Math.abs(pad.y) < .8, `Grip out of frame at ${aspect}: ${pad.toArray()}`);
+  }
+  close(contact.progress, 1);
+}
+console.log("PASS: fast scrolling preserves the pickup and keeps it in the portrait frame.");
+
 for (const aspect of [390 / 844, 1, 16 / 9, 21 / 9]) {
   for (const id of DRIFT_VARIANTS) {
     assert.equal(loopFromId(id), id);

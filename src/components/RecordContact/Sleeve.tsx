@@ -12,8 +12,9 @@ import { isDrift } from "@/lib/scrollLoop";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { driftInkMask, driftPhase, setDriftFront } from "./drift";
+import { fingerClosure } from "./letterGrip";
 import { LetterHand } from "./LetterHand";
-import { createLetterPose, paperDrag, paperLift, sheetWidth, sheetHeight, paperWidth as width, paperHeight as height } from "./letterPose";
+import { createLetterPose, paperLift, sheetWidth, sheetHeight, paperWidth as width, paperHeight as height } from "./letterPose";
 import { createPaperSurface } from "./paper";
 import { createActionMotion } from "./actions";
 import { pressVinyl, paperTexture, printLabel } from "./print";
@@ -38,6 +39,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const pose = useMemo(() => createLetterPose(), []);
   const letter = useRef<Group>(null);
   const hand = useRef<Group>(null);
+  const closure = useRef(0);
   const page = useRef<Mesh>(null);
   const shadow = useRef<Mesh>(null);
   const disc = useRef<Mesh>(null);
@@ -77,8 +79,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     const links = contact.links.current;
     const button = player.button;
     if (!links || !button || !page.current || !letter.current || !hand.current || !shadow.current || !disc.current || !label.current) return;
-    const t = contact.reduced || contact.progress === 1 ? contact.progress :
-      Math.min(contact.progress, Math.max(CONFIG.workstation.PAPER.REACH_START, last.current) + .68 * Math.min(dt, .24));
+    const t = contact.progress;
     letter.current.visible = lower < 1;
     const hidden = lower >= 1 || t < .17 || isCaseStudyActive();
     const { presence, offset } = actions(t, exit, dt, contact.reduced);
@@ -100,8 +101,9 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     arm?.rotation.set(player.pitch, player.yaw, 0, "YXZ");
     if (t === 0 && last.current === 0) return;
     const lift = paperLift(t);
+    closure.current = fingerClosure(t);
     surface.setPrint(contact.alternatePrint.current);
-    const flat = surface.update(lift, dt, contact.reduced || exit > 0, size.width / size.height, paperDrag(t));
+    const flat = surface.update(lift, dt, contact.reduced || exit > 0, size.width / size.height, t);
     if (lastFlat.current !== flat) {
       links.style.setProperty("--flat", String(flat));
       lastFlat.current = flat;
@@ -161,7 +163,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     <group ref={letter}>
       <mesh ref={page} {...surface.mesh} />
       <group ref={hand} visible={false}>
-        <Suspense fallback={null}><LetterHand /></Suspense>
+        <Suspense fallback={null}><LetterHand closure={closure} /></Suspense>
       </group>
     </group>
     <group position={[x,y,z]} scale={w.turntableScale} rotation-y={w.turntableRotation.y*Math.PI/180}>

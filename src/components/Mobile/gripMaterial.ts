@@ -8,10 +8,12 @@ export function gripMaterial() {
       #include <morphtarget_pars_vertex>
       varying vec3 vNormal, vTint, vEye;
       void main(){
+        #include <beginnormal_vertex>
+        #include <morphnormal_vertex>
         #include <begin_vertex>
         #include <morphtarget_vertex>
         vec4 mv = modelViewMatrix * vec4(transformed,1.);
-        vNormal=normalMatrix*normal;
+        vNormal=normalMatrix*objectNormal;
         vEye=-mv.xyz;
         vTint=color.rgb;
         gl_Position=projectionMatrix*mv;
