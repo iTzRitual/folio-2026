@@ -3,6 +3,7 @@ import { HalfFloatType, type Camera, type Scene, type WebGLRenderer, type WebGLR
 import { CONFIG } from "@/config/constants";
 import { CustomAberrationEffect } from "./CustomAberrationEffect";
 import { HeaderExclusionEffect } from "./HeaderExclusionEffect";
+import { ScrollLoopEffect } from "./ScrollLoopEffect";
 
 export function selectAntialiasingSamples(colorSamples: Iterable<number>, depthSamples: Iterable<number>, budget: number = CONFIG.antialiasing.MSAA_SAMPLES) {
   const depth = new Set(depthSamples);
@@ -15,9 +16,11 @@ export class PortfolioEffectPipeline {
   readonly composer: EffectComposer;
   readonly header: HeaderExclusionEffect;
   readonly aberration: CustomAberrationEffect;
+  readonly loop: ScrollLoopEffect;
   readonly antialiasing: SMAAEffect;
   private readonly headerPass: EffectPass;
   private readonly aberrationPass: EffectPass;
+  private readonly loopPass: EffectPass;
   private readonly antialiasingPass: EffectPass;
   private readonly multisampling: number;
   private readonly workstationMultisampling: number;
@@ -36,9 +39,12 @@ export class PortfolioEffectPipeline {
     this.multisampling = selectAntialiasingSamples(colorSamples, depthSamples) || this.workstationMultisampling;
     this.header = new HeaderExclusionEffect(scene, camera);
     this.aberration = new CustomAberrationEffect();
+    this.loop = new ScrollLoopEffect(scene);
     this.antialiasing = new SMAAEffect({ preset: SMAAPreset[CONFIG.antialiasing.SMAA_PRESET] });
     this.headerPass = new EffectPass(camera, this.header);
     this.aberrationPass = new EffectPass(camera, this.aberration);
+    this.loopPass = new EffectPass(camera, this.loop);
+    this.loopPass.enabled = false;
     this.composer = new EffectComposer(renderer, { multisampling: this.multisampling, frameBufferType: HalfFloatType });
     this.composer.outputBuffer.samples = 0;
     this.inputBuffers.set(this.multisampling, this.composer.inputBuffer);
@@ -46,6 +52,7 @@ export class PortfolioEffectPipeline {
     this.composer.addPass(new RenderPass(scene, camera));
     this.composer.addPass(this.headerPass);
     this.composer.addPass(this.aberrationPass);
+    this.composer.addPass(this.loopPass);
     this.antialiasingPass = new EffectPass(camera, this.antialiasing);
     this.composer.addPass(this.antialiasingPass);
     this.setAntialiasingMode("msaa");
@@ -65,6 +72,11 @@ export class PortfolioEffectPipeline {
 
   setAberrationEnabled(enabled: boolean) {
     this.aberrationPass.enabled = enabled;
+    this.updateOutput();
+  }
+
+  setLoopEnabled(enabled: boolean) {
+    this.loopPass.enabled = enabled;
     this.updateOutput();
   }
 
@@ -88,8 +100,10 @@ export class PortfolioEffectPipeline {
   private updateOutput() {
     const antialiasing = this.antialiasingPass.enabled;
     const aberration = this.aberrationPass.enabled;
-    this.headerPass.renderToScreen = !antialiasing && !aberration;
-    this.aberrationPass.renderToScreen = !antialiasing && aberration;
+    const loop = this.loopPass.enabled;
+    this.headerPass.renderToScreen = !antialiasing && !loop && !aberration;
+    this.aberrationPass.renderToScreen = !antialiasing && !loop && aberration;
+    this.loopPass.renderToScreen = !antialiasing && loop;
     this.antialiasingPass.renderToScreen = antialiasing;
   }
 

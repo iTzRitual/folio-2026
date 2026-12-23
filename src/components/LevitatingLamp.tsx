@@ -43,7 +43,7 @@ const filamentCurve = new CatmullRomCurve3(Array.from({ length: lamp.FILAMENT_TU
 export function LevitatingLamp({ supportY, worldScale, disabled = false }: { supportY: number; worldScale: number; disabled?: boolean }) {
   const wood = useLoader(WorkstationTextureLoader, lamp.WOOD_URL);
   const { workstation: w, lighting } = useDebugSettings();
-  const { revealProgressRef } = useHeroTransition();
+  const { revealProgressRef, loopProgressRef } = useHeroTransition();
   const reducedMotion = usePrefersReducedMotion();
   const root = useRef<Group>(null);
   const bulb = useRef<Group>(null);
@@ -83,7 +83,7 @@ export function LevitatingLamp({ supportY, worldScale, disabled = false }: { sup
     if (!enabled && hovered) setHovered(false);
     let visible = root.current.visible;
     root.current.traverseAncestors(parent => { visible = visible && parent.visible; });
-    if (!visible) return;
+    if (!visible && loopProgressRef.current === 0) return;
     const dt = Math.min(delta, 1 / 20);
     if (!reducedMotion) runtime.current.elapsed += dt;
     const elapsed = runtime.current.elapsed;

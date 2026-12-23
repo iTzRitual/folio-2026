@@ -10,6 +10,8 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { HEADER_LAYER } from "./HeaderExclusionEffect";
 import type { WorkstationPreview } from "../Workstation/prepareWorkstation";
 import { PortfolioEffectPipeline } from "./PortfolioEffectPipeline";
+import type { LoopView } from "../Workstation/LoopView";
+import { isCaseStudyActive } from "@/lib/caseStudyStage";
 
 function affordableTaps(width: number, height: number) {
   const config = CONFIG.customAberration;
@@ -21,12 +23,12 @@ function affordableTaps(width: number, height: number) {
   );
 }
 
-export function PortfolioEffects({ previewRef }: { previewRef: RefObject<WorkstationPreview | null> }) {
+export function PortfolioEffects({ previewRef, loopView }: { previewRef: RefObject<WorkstationPreview | null>; loopView: LoopView }) {
   const pipelineRef = useRef<PortfolioEffectPipeline | null>(null);
   const { gl, scene, camera, size, viewport } = useThree();
   const { headerExclusion, scrollBlur } = useDebugSettings();
   const { inputMode, qualityTier } = useSceneCapabilities();
-  const { revealProgressRef } = useHeroTransition();
+  const { revealProgressRef, loopProgressRef, loopVariant } = useHeroTransition();
   const motion = useSceneMotion();
   const reducedMotion = usePrefersReducedMotion();
 
@@ -53,7 +55,8 @@ export function PortfolioEffects({ previewRef }: { previewRef: RefObject<Worksta
     const pipeline = pipelineRef.current;
     if (!pipeline) return;
     const workstationSurfaceActive = revealProgressRef.current >= CONFIG.workstation.BROWSER_REVEAL_START;
-    const enabled = !workstationSurfaceActive && qualityTier !== "low" && !reducedMotion;
+    const looping = loopProgressRef.current > 0 && !isCaseStudyActive();
+    const enabled = !looping && !workstationSurfaceActive && qualityTier !== "low" && !reducedMotion;
     pipeline.header.configure(headerExclusion.strength, headerExclusion.threshold, headerExclusion.softness);
     const effect = pipeline.aberration;
     effect.setTaps(Math.min(scrollBlur.taps, affordableTaps(size.width, size.height), inputMode === "coarse" ? CONFIG.customAberration.SCROLL_TAPS_COARSE : CONFIG.customAberration.SCROLL_TAPS));
@@ -82,12 +85,18 @@ export function PortfolioEffects({ previewRef }: { previewRef: RefObject<Worksta
       if (preview) {
         previewRef.current = null;
         pipeline.setAntialiasingMode("workstation");
+        pipeline.loop.prepare();
+        pipeline.setLoopEnabled(!!loopVariant && !reducedMotion);
         pipeline.setAberrationEnabled(false);
         pipeline.header.setActive(false);
         preview(() => pipeline.composer.render(0));
       }
       pipeline.setAntialiasingMode(workstationSurfaceActive ? "workstation" : "msaa");
       pipeline.setAberrationEnabled(enabled);
+      if (looping && loopVariant) {
+        pipeline.loop.configure(loopView, loopVariant, loopProgressRef.current, reducedMotion, qualityTier === "low");
+      }
+      pipeline.setLoopEnabled(looping);
       pipeline.header.setActive(!workstationSurfaceActive);
       pipeline.composer.render(delta);
     } finally {

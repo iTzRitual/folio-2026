@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { SceneJourneyContext, type Journey } from "@/context/SceneJourneyContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { LOOP_VIEWPORTS } from "@/lib/scrollLoop";
 import { CONFIG } from "@/config/constants";
 import { sheetWidth, sheetHeight } from "./letterPose";
 import { Letter } from "./Letter";
@@ -35,11 +36,12 @@ export function ContactLinks({ contact }: { contact: NonNullable<Journey["contac
   </>;
 }
 
-export function RecordContact({ children, stop, lenisRef, showCamera }: {
+export function RecordContact({ children, stop, lenisRef, showCamera, loopEnabled }: {
   children: ReactNode;
   stop: DeskStop;
   lenisRef: RefObject<LenisRef | null>;
   showCamera: boolean;
+  loopEnabled: boolean;
 }) {
   const room = useRef<HTMLDivElement>(null);
   const travel = useRef<HTMLDivElement>(null);
@@ -51,7 +53,8 @@ export function RecordContact({ children, stop, lenisRef, showCamera }: {
   useLayoutEffect(() => {
     const spacer = travel.current!;
     const scene = room.current!;
-    const inRoom = pathname === "/" || pathname === "/debug";
+    const preview = pathname === "/lab/loops";
+    const inRoom = preview || pathname === "/" || pathname === "/debug";
     const active = inRoom && !reduced;
     const detach = active ? stop.listen() : undefined;
     const release = active ? settleScroll(spacer, () => lenisRef.current?.lenis) : undefined;
@@ -60,18 +63,19 @@ export function RecordContact({ children, stop, lenisRef, showCamera }: {
     };
     let start = 0, distance = 1;
     const update = () => {
-      const y = active ? stop.read(arrive) : window.scrollY;
+      const y = active ? stop.read(arrive, lenisRef.current?.lenis) : window.scrollY;
       scroll.current = Math.max(0, Math.min(1, (y - start) / distance));
       journey.contact?.seek(scroll.current);
+      if (preview && scroll.current === 1 && journey.contact) journey.contact.progress = 1;
       const away = inRoom && scroll.current > .09;
       if (scene.inert !== away) scene.inert = away;
     };
     const measure = () => {
-      const atEnd = scroll.current >= .998;
+      const atEnd = scroll.current >= .998 && window.scrollY <= start + distance + 1;
       start = spacer.offsetTop - window.innerHeight;
       distance = Math.max(1, spacer.offsetHeight);
       if (atEnd) window.scrollTo(0, start + distance);
-      if (active) stop.measure(start);
+      if (active) stop.measure(start, start + distance);
       update();
     };
     const observer = new ResizeObserver(measure);
@@ -92,6 +96,7 @@ export function RecordContact({ children, stop, lenisRef, showCamera }: {
   return <SceneJourneyContext value={journey}>
     <div ref={room}>{children}</div>
     <div ref={travel} data-record-distance="" style={{ height: CONFIG.workstation.CONTACT_VH + "dvh" }} />
+    {loopEnabled && <div data-loop-distance="" style={{ height: LOOP_VIEWPORTS * 100 + "dvh" }} />}
     {showCamera && journey.contact && <CameraPanel contact={journey.contact} />}
     {journey.contact && <ContactLinks contact={journey.contact} />}
   </SceneJourneyContext>;

@@ -1,8 +1,12 @@
+import type Lenis from "lenis";
 import type { VirtualScrollData } from "lenis";
+import { wrapScroll } from "@/lib/scrollLoop";
 import { rootScrollLock } from "@/lib/rootScrollLock";
 
 export function createDeskStop() {
   let top = Infinity;
+  let contact = Infinity;
+  let touchStop = Infinity;
   let previousY = 0;
   let lastWheel = -Infinity;
   let previousDelta = 0;
@@ -18,6 +22,7 @@ export function createDeskStop() {
 
   function virtualScroll(data: VirtualScrollData, target: number) {
     const { event, deltaY } = data;
+    if (event.target instanceof Element && event.target.closest("[data-lenis-prevent]")) return true;
     if (event.type !== "wheel" || event.ctrlKey || !Number.isFinite(top) || rootScrollLock.active) return true;
     if (deltaY <= 0 || Math.abs(data.deltaX) > deltaY) {
       reset();
@@ -32,9 +37,10 @@ export function createDeskStop() {
       event.preventDefault();
       return false;
     }
-    if (target < top && target + deltaY >= top) {
-      data.deltaY = top - target;
-      approaching = true;
+    const destination = target < top ? top : contact;
+    if (target < destination && target + deltaY >= destination) {
+      data.deltaY = destination - target;
+      approaching = destination === top;
       heldAt = now;
     }
     return true;
@@ -43,7 +49,8 @@ export function createDeskStop() {
   function touch(event: TouchEvent) {
     reset();
     if (event.target instanceof Element && event.target.closest("[data-lenis-prevent]")) return;
-    if (event.touches.length === 1 && window.scrollY < top - 1) touchUntil = Infinity;
+    touchStop = window.scrollY < top - 1 ? top : contact;
+    if (event.touches.length === 1 && window.scrollY < touchStop - 1) touchUntil = Infinity;
   }
 
   function end() {
@@ -59,31 +66,34 @@ export function createDeskStop() {
     window.addEventListener("keydown",reset,options);
     window.addEventListener("pointerdown",reset,options);
     return () => {
-      top = Infinity;
+      contact = top = Infinity;
       reset();
       signal.abort();
     };
   }
 
-  function measure(start: number) {
-    if (top === start) return;
+  function measure(start: number, end: number) {
+    if (top === start && contact === end) return;
+    contact = end;
     top = start;
     previousY = window.scrollY;
     reset();
   }
 
-  function read(onArrival: () => void) {
+  function read(onArrival: () => void, lenis?: Lenis) {
     const now = performance.now();
-    let y = window.scrollY;
-    const crossing = previousY < top - .5 && y >= top - .5;
-    if (crossing && (approaching || now < touchUntil)) {
+    let y = lenis?.options.infinite ? wrapScroll(window.scrollY, lenis.limit) : window.scrollY;
+    if (lenis && Math.abs(y - previousY) > lenis.limit / 2) reset();
+    const touching = now < touchUntil;
+    if (previousY < top - .5 && y >= top - .5 && (approaching || touching)) {
       onArrival();
       approaching = false;
-      if (now < touchUntil) heldAt = now;
     }
-    if (y > top && now < touchUntil && now-heldAt < 850) {
-      window.scrollTo({top, behavior:"instant"});
-      y = top;
+    if (touching && previousY < touchStop - .5 && y >= touchStop - .5) heldAt = now;
+    if (touching && y > touchStop && now-heldAt < 850) {
+      if (lenis) lenis.scrollTo(touchStop, { immediate: true });
+      else window.scrollTo({ top: touchStop, behavior: "instant" });
+      y = touchStop;
     }
     previousY = y;
     return y;

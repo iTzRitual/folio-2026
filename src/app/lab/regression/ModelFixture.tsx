@@ -79,12 +79,14 @@ export default function ModelFixture({ initialQuality = "balanced" }: { initialQ
   const output = useRef<HTMLOutputElement>(null);
   const progressRef = useRef(0);
   const revealProgressRef = useRef(0);
+  const loopProgressRef = useRef(0);
   const detailsScrollRef = useRef(0);
   const modelAnchorRef = useRef({ xFraction: 0, yFraction: 0, scale: 1 });
   const transition = useMemo<HeroTransitionContextType>(() => ({
     progressRef,
     detailsScrollRef,
     revealProgressRef,
+    loopProgressRef,
     modelAnchorRef,
   }), []);
   const stage = (progress: number, reveal: number) => {

@@ -5,6 +5,7 @@ import type { LenisRef } from "lenis/react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
+import { scrollTimeline } from "@/lib/scrollLoop";
 import {
   acquireRootScrollLock,
   rootScrollLock,
@@ -19,6 +20,7 @@ const RESIZE_DEBOUNCE_MS = 150;
 
 interface PageScrollRuntimeOptions {
   enabled?: boolean;
+  loopEnabled?: boolean;
   bioVariant: BioVariant;
   fontsReady: boolean;
   removeLoader: boolean;
@@ -27,6 +29,7 @@ interface PageScrollRuntimeOptions {
 
 export function usePageScrollRuntime({
   enabled = true,
+  loopEnabled = false,
   bioVariant,
   fontsReady,
   removeLoader,
@@ -64,8 +67,34 @@ export function usePageScrollRuntime({
   }, [enabled, bioVariant, fontsReady]);
 
   useEffect(() => {
+    lenisRef.current?.lenis?.resize();
     ScrollTrigger.refresh();
   }, [overflowViewports]);
+
+  useEffect(() => {
+    if (!enabled || !loopEnabled || !removeLoader || prefersReducedMotion) return;
+    const onKey = (event: KeyboardEvent) => {
+      const lenis = lenisRef.current?.lenis;
+      if (!lenis || rootScrollLock.active || event.defaultPrevented ||
+        event.metaKey || event.ctrlKey || event.altKey ||
+        (event.target instanceof HTMLElement && event.target.closest("a, button, input, textarea, select, [contenteditable], [data-lenis-prevent]"))) return;
+      const height = window.innerHeight;
+      if (event.key === "End" || event.key === "Home") {
+        event.preventDefault();
+        const { contact } = scrollTimeline(height, overflowViewports, true);
+        lenis.scrollTo(event.key === "End" ? contact : 0, { immediate: true });
+        return;
+      }
+      const step = event.key === "ArrowDown" ? 40 : event.key === "ArrowUp" ? -40
+        : event.key === "PageDown" || (event.key === " " && !event.shiftKey) ? height
+        : event.key === "PageUp" || event.key === " " ? -height : 0;
+      if (!step || (lenis.scroll + step > 0 && lenis.scroll + step < lenis.limit)) return;
+      event.preventDefault();
+      lenis.scrollTo(lenis.scroll + step, { immediate: true });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [enabled, loopEnabled, removeLoader, prefersReducedMotion, overflowViewports]);
 
   useEffect(() => {
     const syncNativeScrollLock = () => {

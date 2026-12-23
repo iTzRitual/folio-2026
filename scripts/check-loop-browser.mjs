@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+function observeLoop(record) {
+  let time = performance.now();
+  if (record) performance.now = () => time;
+  const next = () => new Promise(resolve => requestAnimationFrame(resolve));
+  const controls = document.querySelector("[data-loop-controls]");
+  const range = controls.querySelector("input");
+  const style = document.createElement("style");
+  style.textContent = "[data-loop-controls], nextjs-portal { visibility:hidden !important }";
+  document.head.append(style);
+  const change = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+  const canvas = document.querySelector(".js-only-app canvas");
+  const gl = canvas.getContext("webgl2");
+  const test = document.createElement("canvas");
+  test.width = 48;
+  test.height = 27;
+  const context = test.getContext("2d", { willReadFrequently: true });
+  const image = () => {
+    context.drawImage(canvas, 0, 0, test.width, test.height);
+    const pixels = context.getImageData(0, 0, test.width, test.height).data;
+    const luminance = [];
+    for (let i = 0; i < pixels.length; i += 4) luminance.push((pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3);
+    return {
+      data: canvas.toDataURL("image/jpeg", 0.96).split(",")[1],
+      range: Math.max(...luminance) - Math.min(...luminance),
+      error: gl.getError(),
+      y: scrollY,
+    };
+  };
+  window.loopTest = {
+    async select(index) {
+      const buttons = controls.querySelectorAll("button[aria-label^='" + index + ".']");
+      if (buttons.length !== 1) throw Error("Missing variant " + index);
+      buttons[0].click();
+      controls.querySelector("button[title='Wróć do CV']").click();
+      await next();
+      await next();
+      await next();
+      return buttons[0].getAttribute("aria-pressed") === "true";
+    },
+    async sample(p) {
+      time += 1000 / 30;
+      change.call(range, Math.round(p * 1000));
+      range.dispatchEvent(new Event("input", { bubbles: true }));
+      await next();
+      if (!record || p < .26) await next();
+      return image();
+    }
+  };
+}
+
+export async function checkLoopBrowser(devtools, sessionId, url, directory) {
+  const send = (method, params) => devtools.send(method, params, sessionId);
+  const evaluate = expression => devtools.evaluate(expression, sessionId);
+  const wait = async expression => {
+    const end = Date.now() + 120000;
+    do {
+      if (await evaluate(expression)) return;
+      await new Promise(resolve => setTimeout(resolve, 120));
+    } while (Date.now() < end);
+    throw Error("Timed out waiting for " + expression);
+  };
+  await mkdir(directory, { recursive: true });
+  await send("Page.enable");
+  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, mobile: false, deviceScaleFactor: 1 });
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
+  await send("Page.navigate", { url });
+  await wait("!!document.querySelector('[data-loop-controls]') && scrollY > 0 && document.fonts.status === 'loaded'");
+  if (process.env.LOOP_FRAMES) await new Promise(resolve => setTimeout(resolve, 4500));
+  await evaluate(`(${observeLoop.toString()})(${Boolean(process.env.LOOP_FRAMES)})`);
+  const limit = await evaluate("document.documentElement.scrollHeight - innerHeight");
+  const boundaries = await evaluate(`(() => {
+    const travel = document.querySelector('[data-record-distance]');
+    const desk = travel.offsetTop - innerHeight;
+    return { desk, contact: desk + travel.offsetHeight };
+  })()`);
+  const activeCV = "!!document.querySelector('[role=group][aria-label=Contact]:not([inert]):not([hidden]) a[download]')";
+  await wait(activeCV);
+  const draft = "document.querySelector('[aria-label=Contact] textarea')";
+  if (!process.env.LOOP_FRAMES) await evaluate(`${draft}.value = 'Unsent draft'`);
+  const count = Number(process.env.LOOP_FRAMES ?? 6);
+  for (let index = 1; index <= 7; index++) {
+    assert(await evaluate(`window.loopTest.select(${index})`));
+    await wait(activeCV);
+    const start = Date.now();
+    let previous = 0;
+    for (let i = 0; i <= count; i++) {
+      const { data, range, error, y } = await evaluate(`window.loopTest.sample(${i / count})`);
+      assert.equal(error, 0, "WebGL must render without errors");
+      assert.ok(range > 8, `Variant ${index}, frame ${i} must have visible contrast (${range})`);
+      if (i === count) assert.equal(y, 0, "The loop ends at the original hero");
+      else assert.ok(y > previous && y < limit, "Each scrub step advances along the loop");
+      previous = y;
+      if (!i) assert.ok(y >= boundaries.contact, "The loop starts after the CV");
+      const frame = i / count < .26
+        ? (await send("Page.captureScreenshot", { format: "jpeg", quality: 97 })).data
+        : data;
+      await writeFile(path.join(directory, `${index}-${String(i).padStart(3, "0")}.jpg`), Buffer.from(frame, "base64"));
+    }
+    console.log(`PASS: variant ${index}, ${count + 1} WebGL frames in ${Date.now() - start}ms`);
+  }
+  const wheel = deltaY => send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 120, y: 120, deltaX: 0, deltaY });
+  if (process.env.LOOP_FRAMES) await evaluate("delete performance.now");
+  await wheel(-300);
+  await wait(`Math.abs(scrollY - ${limit - 300}) <= 1`);
+  await wheel(375);
+  await wait("Math.abs(scrollY - 75) <= 1");
+  await wheel(limit);
+  await wait(`Math.abs(scrollY - ${boundaries.desk}) <= 1`);
+  await wheel(limit);
+  await wait(`Math.abs(scrollY - ${boundaries.contact}) <= 1`);
+  await wait(activeCV);
+  if (!process.env.LOOP_FRAMES) assert.equal(await evaluate(`${draft}.value`), "Unsent draft", "Looping keeps the unsent message");
+  await wheel(limit - boundaries.contact + 75);
+  await wait("Math.abs(scrollY - 75) <= 1");
+  assert.equal(await evaluate("document.querySelector('.js-only-app').dataset.rendererStatus"), "ready");
+  await send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, mobile: true, deviceScaleFactor: 1 });
+  await wait(`innerWidth === 390 && ${activeCV}`);
+  assert.ok(await evaluate("document.querySelector('[data-loop-controls]').scrollWidth < innerWidth"));
+  for (const index of [1, 6, 7]) {
+    assert.ok(await evaluate(`window.loopTest.select(${index})`));
+    const { data, range, error } = await evaluate(`window.loopTest.sample(${index === 6 ? 0.32 : 0.5})`);
+    assert.equal(error, 0);
+    assert.ok(range > 8);
+    await writeFile(path.join(directory, `mobile-${index}.jpg`), Buffer.from(data, "base64"));
+  }
+  await evaluate("window.loopTest.sample(1)");
+  const touch = (type, y) => send("Input.dispatchTouchEvent", { type, touchPoints: y ? [{ x: 90, y }] : [] });
+  await touch("touchStart", 210);
+  for (let y = 230; y <= 450; y += 20) await touch("touchMove", y);
+  await touch("touchEnd");
+  await wait("scrollY > document.documentElement.scrollHeight / 2");
+  return "PASS: seven live transitions, CV and desk stops, repeated wheel wraps in both directions, narrow framing and reverse touch scroll.";
+}

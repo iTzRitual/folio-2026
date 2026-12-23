@@ -5,6 +5,8 @@ import { Suspense, useEffect, useMemo, useRef } from "react";
 import { MathUtils, Matrix4, type Mesh, type Group, type Object3D } from "three";
 import type { Journey } from "@/context/SceneJourneyContext";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
+import { CONFIG } from "@/config/constants";
+import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { LetterHand } from "./LetterHand";
 import { createLetterPose, sheetWidth, sheetHeight, paperWidth as width, paperHeight as height } from "./letterPose";
@@ -25,6 +27,7 @@ const paperPlane = pixelPlane(width, height, sheetWidth, sheetHeight);
 const vinylPlane = pixelPlane(.298, .298, 400, 400);
 
 export function Sleeve({ contact, model }: { contact: NonNullable<Journey["contact"]>; model: Object3D }) {
+  const { loopProgressRef } = useHeroTransition();
   const pose = useMemo(() => createLetterPose(), []);
   const letter = useRef<Group>(null);
   const hand = useRef<Group>(null);
@@ -38,6 +41,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const projection = useMemo(() => new Matrix4(), []);
   const previous = useMemo(() => new Matrix4(), []);
   const last = useRef(-1);
+  const departure = useRef(0);
   const offset = useRef(0);
   const previousFrame = useRef(contact.getFraming());
   const screen = useMemo(() => new Matrix4(), []);
@@ -49,21 +53,25 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   }, [stock, vinyl, print]);
   useEffect(() => () => { arm?.rotation.set(0,0,0); }, [arm]);
 
-  useFrame(({camera, size}, dt) => {
+  useFrame(({camera: mainCamera, size}, dt) => {
+    const camera = contact.exitCamera ?? mainCamera;
+    const exit = loopProgressRef.current;
+    const lower = contact.reduced ? 0 : MathUtils.smootherstep(exit, 0, CONFIG.scrollLoop.LETTER_EXIT);
     const links = contact.links.current;
     const button = player.button;
     if (!links || !button || !page.current || !letter.current || !hand.current || !disc.current || !label.current) return;
-    const t = contact.reduced ? contact.progress :
+    const t = contact.reduced || contact.progress === 1 ? contact.progress :
       Math.min(contact.progress, Math.max(.48, last.current) + .68 * Math.min(dt, .24));
-    const hidden = t < .17 || isCaseStudyActive();
-    const disabled = t < .965 || hidden;
+    letter.current.visible = lower < 1;
+    const hidden = lower >= 1 || t < .17 || isCaseStudyActive();
+    const disabled = exit > 0 || t < .965 || hidden;
     const changed = links.hidden !== hidden || button.hidden !== disabled;
     if (changed) {
       links.toggleAttribute("hidden", hidden);
       button.toggleAttribute("hidden", disabled);
     }
     if (links.inert !== disabled) links.toggleAttribute("inert", disabled);
-    if (t < .72 || hidden) player.stop();
+    if (exit > 0 || t < .72 || hidden) player.stop();
     player.advance(Math.min(dt,.1), contact.reduced);
     label.current.rotation.z = player.rotation;
     arm?.rotation.set(player.pitch, player.yaw, 0, "YXZ");
@@ -75,25 +83,26 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     const keyboard = viewport && viewport.height < size.height * .8 && links.contains(document.activeElement);
     const shift = keyboard ? viewport.offsetTop + viewport.height - size.height : 0;
     const framing = contact.getFraming();
-    if (!changed && previousFrame.current === framing && last.current === t && offset.current === shift && previous.equals(projection)) return;
+    if (!changed && departure.current === exit && previousFrame.current === framing && last.current === t && offset.current === shift && previous.equals(projection)) return;
+    departure.current = exit;
     previousFrame.current = framing;
     offset.current = shift;
     last.current = t;
-    pose(letter.current, hand.current, camera, size.width, size.height, t, shift, framing);
+    pose(letter.current, hand.current, camera, size.width, size.height, t, shift, framing, lower);
     if (hidden) return;
     previous.copy(projection);
     const align = (node: HTMLElement, mesh: Mesh, plane: Matrix4) => {
       mesh.updateWorldMatrix(true,false);
       screen.multiplyMatrices(projection,mesh.matrixWorld).multiply(plane);
       const e = screen.elements;
-      if (mesh === page.current && t >= .99) {
+      if (mesh === page.current && t >= .99 && lower === 0) {
         const d = e[15];
         node.style.setProperty("transform", "matrix(" + [e[0]/d, e[1]/d, e[4]/d, e[5]/d, e[12]/d, e[13]/d].join(",") + ")");
       } else {
         node.style.setProperty("transform", "matrix3d(" + e.join(",") + ")");
       }
     };
-    links.style.setProperty("opacity", String(MathUtils.smoothstep(t, .17, .265)));
+    links.style.setProperty("opacity", String(MathUtils.smoothstep(t, .17, .265) * (contact.reduced ? 1 - exit : 1)));
     align(links,page.current,paperPlane);
     align(button,disc.current,vinylPlane);
   }, .6);

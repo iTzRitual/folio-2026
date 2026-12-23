@@ -85,7 +85,8 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await wait("!!document.querySelector('[data-study-scroll]')");
   await evaluate("history.back()");
   await wait("!document.querySelector('[data-study-scroll]') && document.body.style.overflow !== 'hidden'");
-  await evaluate("scrollTo(0, document.body.scrollHeight)");
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "End", code: "End", windowsVirtualKeyCode: 35 });
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key: "End", code: "End", windowsVirtualKeyCode: 35 });
   await wait("!!document.querySelector('[aria-label=Contact][role=group]:not([hidden]):not([inert]) a[download]')");
   assert.equal(await evaluate("document.querySelector('[role=group][aria-label=Contact] a').href"), "mailto:hello@natanmokrzycki.com");
   assert.ok(await evaluate(`(() => {

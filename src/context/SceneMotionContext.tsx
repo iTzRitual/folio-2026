@@ -10,6 +10,8 @@ import {
   type ReactNode,
 } from "react";
 import { MathUtils, Vector2 } from "three";
+import { useLenis } from "lenis/react";
+import { loopScrollDelta } from "@/lib/scrollLoop";
 import { CONFIG } from "@/config/constants";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
@@ -38,7 +40,8 @@ export function useSceneMotion() {
 export function SceneMotionProvider({ children }: { children: ReactNode }) {
   const scroll = useDebugSettings().scrollBlur;
   const { inputMode } = useSceneCapabilities();
-  const { revealProgressRef } = useHeroTransition();
+  const { revealProgressRef, loopProgressRef } = useHeroTransition();
+  const lenis = useLenis();
   const { size } = useThree();
   const pointerRef = useRef(new Vector2(0.5, 0.5));
   const targetPointerRef = useRef(new Vector2(0.5, 0.5));
@@ -103,11 +106,11 @@ export function SceneMotionProvider({ children }: { children: ReactNode }) {
     const scrollDelta =
       previousScrollYRef.current === null
         ? 0
-        : scrollY - previousScrollYRef.current;
+        : loopScrollDelta(previousScrollYRef.current, scrollY, lenis?.limit ?? 0);
     previousScrollYRef.current = scrollY;
     scrollSpeedRef.current = scrollDelta / (size.height * safeDelta);
 
-    if (revealProgressRef.current > 0) {
+    if (revealProgressRef.current > 0 || loopProgressRef.current > 0) {
       targetScrollVelocityRef.current *= Math.exp(
         -CONFIG.scrollTimeline.LENIS_DECAY * delta,
       );

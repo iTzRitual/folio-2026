@@ -1,7 +1,7 @@
 "use client";
 
 import { Canvas, useFrame, useLoader } from "@react-three/fiber";
-import { Suspense, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { WebGLRenderer, type WebGLRendererParameters } from "three";
 import Model from "./Model";
 import { HeroText } from "./HeroText";
@@ -29,6 +29,8 @@ import type {
 import { WorkstationTextureLoader } from "./Workstation/WorkstationTextureLoader";
 import type { WorkstationPreview } from "./Workstation/prepareWorkstation";
 import { WorkstationScene } from "./WorkstationScene";
+import { LoopView } from "./Workstation/LoopView";
+import type { LoopVariant } from "@/lib/scrollLoop";
 import { CONFIG } from "@/config/constants";
 import { useStableSceneViewport } from "@/hooks/useStableSceneViewport";
 import { SceneMotionProvider } from "@/context/SceneMotionContext";
@@ -79,6 +81,7 @@ function SceneContent({
   onWorkstationProgress,
   bioVariant,
   detailsOverflowViewports,
+  loopVariant,
   onReady,
   onFailure,
 }: {
@@ -87,18 +90,21 @@ function SceneContent({
   onWorkstationProgress?: (progress: number) => void;
   bioVariant: BioVariant;
   detailsOverflowViewports: number;
+  loopVariant?: LoopVariant;
   onReady: () => void;
   onFailure: (error: unknown) => void;
 }) {
   useStableSceneViewport();
   const workstationReady = useRef(false);
   const workstationPreview = useRef<WorkstationPreview | null>(null);
+  const loopView = useMemo(() => new LoopView(), []);
 
   return (
     <HeroLayoutProvider startAnimation={startAnimation}>
       <HeroTransitionProvider
         workstationReady={workstationReady}
         detailsOverflowViewports={detailsOverflowViewports}
+        loopVariant={loopVariant}
       >
         <SceneMotionProvider>
           <ProjectHoverProvider>
@@ -107,7 +113,7 @@ function SceneContent({
               <Environment files={CONFIG.workstation.ENVIRONMENT_URL} />
 
               <Suspense fallback={null}>
-                <WorkstationScene readyRef={workstationReady} previewRef={workstationPreview} onProgress={onWorkstationProgress} onFailure={onFailure}>
+                <WorkstationScene readyRef={workstationReady} previewRef={workstationPreview} loopView={loopView} onProgress={onWorkstationProgress} onFailure={onFailure}>
                   <directionalLight intensity={3} position={[0, 3, 2]} />
                   <Model isDebug={isDebug} />
 
@@ -120,7 +126,7 @@ function SceneContent({
                   <SceneReady onReady={onReady} />
                 </WorkstationScene>
               </Suspense>
-              <PortfolioEffects previewRef={workstationPreview} />
+              <PortfolioEffects previewRef={workstationPreview} loopView={loopView} />
             </CaseStudyProvider>
           </ProjectHoverProvider>
         </SceneMotionProvider>
@@ -135,6 +141,7 @@ export default function Scene({
   onCanvasReady,
   inputMode,
   detailsOverflowViewports,
+  loopVariant,
   isDebug,
   bioVariant,
   themeContext,
@@ -147,6 +154,7 @@ export default function Scene({
   onCanvasReady?: () => void;
   inputMode: SceneInputMode;
   detailsOverflowViewports: number;
+  loopVariant?: LoopVariant;
   isDebug: boolean;
   bioVariant: BioVariant;
   themeContext: ThemeContextValue;
@@ -273,6 +281,7 @@ export default function Scene({
                   onWorkstationProgress={onWorkstationProgress}
                   bioVariant={bioVariant}
                   detailsOverflowViewports={detailsOverflowViewports}
+                  loopVariant={loopVariant}
                   onReady={onReady}
                   onFailure={onFailure}
                 />

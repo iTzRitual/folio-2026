@@ -11,6 +11,7 @@ export type Journey = {
     seek: (progress: number) => void;
     setFraming: (frame: RecordFrame) => void;
     getFraming: () => RecordFrame;
+    exitCamera: PerspectiveCamera | null;
     arrival: number;
     player: RecordPlayer;
     reduced: boolean;

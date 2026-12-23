@@ -4,6 +4,7 @@ import {
   type MutableRefObject,
   type ReactNode,
 } from "react";
+import type { LoopVariant } from "@/lib/scrollLoop";
 
 export interface ModelAnchor {
   xFraction: number;
@@ -15,6 +16,8 @@ export interface HeroTransitionContextType {
   progressRef: MutableRefObject<number>;
   detailsScrollRef: MutableRefObject<number>;
   revealProgressRef: MutableRefObject<number>;
+  loopProgressRef: MutableRefObject<number>;
+  loopVariant?: LoopVariant;
   modelAnchorRef: MutableRefObject<ModelAnchor>;
 }
 

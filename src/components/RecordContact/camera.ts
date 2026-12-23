@@ -13,11 +13,12 @@ export function createRecordJourney(reduced: boolean): Journey {
   const matrix = new Matrix4();
   let scroll = 0;
   let framing = DEFAULT_RECORD_FRAME;
-  const contact = {
+  const contact: NonNullable<Journey["contact"]> = {
     seek(value: number) { scroll = value; },
     setFraming(value: RecordFrame) { framing = value; },
     getFraming: () => framing,
     links: createRef<HTMLDivElement>(),
+    exitCamera: null,
     arrival: 1,
     progress: 0,
     player: new RecordPlayer(),
@@ -29,14 +30,14 @@ export function createRecordJourney(reduced: boolean): Journey {
   return {
     contact,
     frame(camera, crt, settings, width, portrait, delta) {
-      const requested = scroll;
+      const requested = contact.exitCamera ? 1 : scroll;
       const scale = width / crt.screenWidth;
       if (!reduced && contact.arrival < 1) {
         contact.arrival = Math.min(1,contact.arrival + delta / .61);
         const recoil = Math.sin(contact.arrival * 2 * Math.PI) * (1-contact.arrival) ** 2;
         camera.position.z -= scale * .021 * recoil;
       }
-      const u = reduced ? Number(requested > .5) :
+      const u = contact.exitCamera ? 1 : reduced ? Number(requested > .5) :
         MathUtils.damp(contact.progress, requested, 12, Math.min(delta, .075));
       contact.progress = Math.abs(u - requested) < .0001 ? requested : u;
       const uCamera = Math.min(1, contact.progress / .94);

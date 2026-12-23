@@ -1,5 +1,6 @@
 import type Lenis from "lenis";
 import { CONFIG } from "@/config/constants";
+import { wrapScroll } from "@/lib/scrollLoop";
 import { rootScrollLock } from "@/lib/rootScrollLock";
 
 export function settleScroll(spacer: HTMLElement, getLenis?: () => Lenis | undefined) {
@@ -23,7 +24,8 @@ export function settleScroll(spacer: HTMLElement, getLenis?: () => Lenis | undef
     const start = spacer.offsetTop - innerHeight;
     const distance = spacer.offsetHeight;
     const y = window.scrollY;
-    const target = lenis?.isScrolling === "smooth" ? lenis.targetScroll : y;
+    const raw = lenis?.isScrolling === "smooth" ? lenis.targetScroll : y;
+    const target = lenis?.options.infinite ? wrapScroll(raw, lenis.limit) : raw;
     const part = (target - start) / distance;
     if (rootScrollLock.active || part <= 0 || part >= 1 || y < start - 1) return;
     const threshold = CONFIG.workstation.CONTACT_THRESHOLD;

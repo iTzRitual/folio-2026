@@ -107,6 +107,8 @@ p .block-line-wrapper {
     display: flex;
 }
 
+.no-js [data-record-distance],
+.no-js [data-loop-distance],
 .no-js .js-only-app {
     display: none !important;
 }

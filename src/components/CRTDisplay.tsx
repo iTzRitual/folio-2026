@@ -22,6 +22,7 @@ import {
 import type { MonitorState } from "@/lib/monitorState";
 import { crtMorph } from "@/lib/crtScreen";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
+import type { LoopView } from "./Workstation/LoopView";
 
 const vertexShader = `
 attribute float screenEdge;
@@ -45,6 +46,10 @@ void main() {
 const fragmentShader = `
 varying float vEdge;
 uniform sampler2D desktop;
+uniform sampler2D heroFrame;
+uniform float heroMix;
+uniform float heroFit;
+uniform vec2 frameSize;
 uniform vec2 texel;
 uniform vec2 desktopScale;
 uniform float amount;
@@ -104,8 +109,19 @@ void main() {
   vec2 coverage = 1.0 - smoothstep(-antialias, vec2(0.0), distanceToEdge);
   float image = coverage.x * coverage.y;
   color = monitorColor(color);
+  if (heroMix > 0.0) {
+    float aspect = frameSize.x / frameSize.y / ${CONFIG.workstation.PLANE_ASPECT};
+    vec2 uv = (vUv - 0.5) * max(vec2(1.0), vec2(1.0 / aspect, aspect)) + 0.5;
+    uv = mix(uv, gl_FragCoord.xy / frameSize, heroFit);
+    vec2 fringe = vec2(0.0016, 0.0) * (1.0 - heroFit);
+    vec3 hero = texture2D(heroFrame, uv).rgb;
+    hero.r = texture2D(heroFrame, uv + fringe).r;
+    hero.b = texture2D(heroFrame, uv - fringe).b;
+    hero *= 1.0 - (1.0 - heroFit) * (0.18 * scan + 0.12 * dot(p, p));
+    color = mix(color, hero, heroMix);
+  }
   color = mix(color, vec3(0.8), monitorPowerFlash);
-  color *= image * rasterMask * monitorPowerLevel;
+  color *= image * mix(rasterMask * monitorPowerLevel, 1.0, heroMix);
   #endif
   vec3 reflected = reflect(-normalize(vView), normalize(vNormal));
   float softbox = exp(-pow((reflected.x + 0.32) * 7.0, 2.0) - pow((reflected.y - 0.45) * 2.0, 2.0));
@@ -124,13 +140,14 @@ export type CRTDisplayHandle = {
 
 export const CRTDisplay = forwardRef<CRTDisplayHandle, {
   monitorState: MonitorState;
+  loopSignal: LoopView["signal"];
   width: number;
   height: number;
   geometry: THREE.BufferGeometry;
   borderGeometry: THREE.BufferGeometry;
   children: ReactNode;
 }>(function CRTDisplay(
-  { width, height, geometry, borderGeometry, monitorState, children },
+  { width, height, geometry, borderGeometry, monitorState, loopSignal, children },
   ref,
 ) {
   const { revealProgressRef } = useHeroTransition();
@@ -158,6 +175,7 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
       vertexShader, fragmentShader, toneMapped: false,
       uniforms: {
         ...monitorUniforms,
+        ...loopSignal,
         amount: { value: 0 },
         desktop: { value: target.texture },
         desktopScale: { value: new THREE.Vector2(1, 1) },
@@ -178,7 +196,7 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
       uniforms: material.uniforms,
     });
     return { scene, camera, material, marginMaterial, target };
-  }, [monitorUniforms]);
+  }, [monitorUniforms, loopSignal]);
 
   useImperativeHandle(
     ref,

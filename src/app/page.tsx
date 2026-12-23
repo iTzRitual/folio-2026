@@ -4,6 +4,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
+import type { LenisOptions } from "lenis";
 import { ReactLenis } from "lenis/react";
 import { Loader, type LoaderHandle } from "@/components/Loader";
 import { useInputMode } from "@/hooks/useInputMode";
@@ -13,6 +14,7 @@ import { CONFIG } from "@/config/constants";
 import { useFontsReady } from "@/hooks/useFontsReady";
 import { usePageScrollRuntime } from "@/hooks/usePageScrollRuntime";
 import { pageScrollEasing } from "@/lib/pageScrollMotion";
+import { LOOP_VARIANTS, wrapScroll, type LoopVariant } from "@/lib/scrollLoop";
 import { useTheme } from "@/context/ThemeContext";
 import { useSceneRecovery } from "@/hooks/useSceneRecovery";
 import { createDeskStop } from "@/components/RecordContact/deskStop";
@@ -30,6 +32,10 @@ const DynamicScene = dynamic(() => import("@/components/Scene"), {
 // Code-split so leva never reaches the production bundle; only /debug pays for
 // it.
 const DynamicDebugPanel = dynamic(() => import("@/components/DebugPanel"), {
+    ssr: false,
+});
+
+const LoopPreview = dynamic(() => import("@/components/LoopPreview"), {
     ssr: false,
 });
 
@@ -53,6 +59,14 @@ export default function Home() {
     const prefersReducedMotion = usePrefersReducedMotion();
     const pathname = usePathname();
     const isDebug = pathname === "/debug";
+    const preview = pathname === "/lab/loops";
+    const [variant, setVariant] = useState<LoopVariant>(() => {
+        if (typeof window === "undefined") return CONFIG.scrollLoop.DEFAULT;
+        const selected = new URLSearchParams(window.location.search).get("loop");
+        return LOOP_VARIANTS.find(choice => choice === selected) ?? CONFIG.scrollLoop.DEFAULT;
+    });
+    const withContact = preview || isDebug || pathname === "/" || pathname.startsWith("/projects/");
+    const loopEnabled = withContact && (!prefersReducedMotion || preview);
     const fontsReady = useFontsReady();
     const themeContext = useTheme();
     const { status, fail, ready } = useSceneRecovery();
@@ -63,6 +77,7 @@ export default function Home() {
     const bioVariant = debugSettings.bio.variant;
     const { lenisRef, overflowViewports } = usePageScrollRuntime({
         enabled: !rendererFailed,
+        loopEnabled,
         bioVariant,
         fontsReady,
         removeLoader,
@@ -70,16 +85,26 @@ export default function Home() {
     });
 
     const stop = useMemo(() => createDeskStop(), []);
+    const options = useMemo<LenisOptions>(() => ({
+        ...LENIS_OPTIONS,
+        infinite: loopEnabled,
+        syncTouch: loopEnabled,
+        virtualScroll: data => {
+            const lenis = lenisRef.current?.lenis;
+            if (data.event.defaultPrevented) return false;
+            const y = lenis?.targetScroll ?? window.scrollY;
+            return stop.virtualScroll(data, loopEnabled ? wrapScroll(y, lenis?.limit) : y);
+        },
+    }), [lenisRef, stop, loopEnabled]);
     const page = (
         <>
             <NoJsContent rendererFailed={rendererFailed} />
             <div className="js-only-app" data-renderer-status={status}>
                 {!rendererFailed && (
                     <>
-                        {removeLoader && !prefersReducedMotion && inputMode === "fine" && (
-                            <ReactLenis root ref={lenisRef} options={{ ...LENIS_OPTIONS, virtualScroll: data => stop.virtualScroll(data, lenisRef.current?.lenis?.targetScroll ?? window.scrollY) }} />
+                        {removeLoader && !prefersReducedMotion && (loopEnabled || inputMode === "fine") && (
+                            <ReactLenis root ref={lenisRef} options={options} />
                         )}
-
                         <div className="relative w-full min-h-screen overflow-x-hidden bg-(--bg)">
                             <div className="fixed inset-0 z-0 pointer-events-none">
                                 {!removeLoader && (
@@ -99,6 +124,7 @@ export default function Home() {
                                             onCanvasReady={canvasCreated}
                                             inputMode={inputMode}
                                             detailsOverflowViewports={overflowViewports}
+                                            loopVariant={loopEnabled ? variant : undefined}
                                             isDebug={isDebug}
                                             bioVariant={bioVariant}
                                             themeContext={themeContext}
@@ -126,11 +152,19 @@ export default function Home() {
             </div>
         </>
     );
-    if (rendererFailed || !(isDebug || pathname === "/" || pathname.startsWith("/projects/"))) return page;
+    if (rendererFailed || !withContact) return page;
     return (
         <>
             {isDebug && <DynamicDebugPanel onChange={setDebugSettings} />}
-            <RecordContact stop={stop} lenisRef={lenisRef} showCamera={isDebug && removeLoader}>
+            {preview && removeLoader && (
+                <LoopPreview
+                    variant={variant}
+                    onChange={setVariant}
+                    reducedMotion={prefersReducedMotion}
+                    overflowViewports={overflowViewports}
+                />
+            )}
+            <RecordContact loopEnabled={loopEnabled} stop={stop} lenisRef={lenisRef} showCamera={isDebug && removeLoader}>
                 {page}
             </RecordContact>
         </>

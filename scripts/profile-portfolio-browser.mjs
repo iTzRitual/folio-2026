@@ -123,7 +123,7 @@ export async function profilePortfolioBrowser(devtools, sessionId, base, artifac
     await screenshot("profile-study");
     await key("Escape", "Escape", 27);
     await wait(`document.activeElement?.getAttribute('aria-label') === ${JSON.stringify(project)} && getComputedStyle(document.documentElement).overflow !== 'hidden'`, "case-study return");
-    const maximum = await evaluate("document.documentElement.scrollHeight - innerHeight");
+    const maximum = await evaluate("document.querySelector('[data-record-distance]').offsetTop - innerHeight");
     await measure("workstation-reveal", async () => {
       const start = await evaluate("scrollY");
       for (let i = 1; i <= 30; i++) { await scroll(start + (maximum - start) * i / 30); await delay(16); }

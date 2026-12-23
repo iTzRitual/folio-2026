@@ -38,7 +38,7 @@ export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, 
   const { compact } = mobileComposition(size.width, size.height);
   const { qualityTier } = useSceneCapabilities();
   const modelDepth = useMemo(() => new Vector3(0, 0, CONFIG.model.DEPTH_Z), []);
-  const { progressRef, revealProgressRef } = useHeroTransition();
+  const { progressRef, revealProgressRef, loopProgressRef } = useHeroTransition();
   const { startTrigger } = useAnimationContext();
   const reducedMotion = usePrefersReducedMotion();
   const videoAllowed = !reducedMotion && qualityTier !== "low";
@@ -210,7 +210,7 @@ export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, 
     }
     const moving = present && exit < 1 && intro.complete && !document.hidden;
     const scrollAngle = intro.complete ? assembly.spin - scrollSpin.current : 0;
-    advanceOrbit(delta, moving && progressRef.current <= CONFIG.heroAssembly.UNFOLD_START, reducedMotion, moving, scrollAngle);
+    advanceOrbit(delta, moving && loopProgressRef.current === 0 && progressRef.current <= CONFIG.heroAssembly.UNFOLD_START, reducedMotion, moving, scrollAngle);
     if (rotation.current) {
       rotation.current.rotation.y += scrollAngle;
       scrollSpin.current = intro.complete ? assembly.spin : 0;

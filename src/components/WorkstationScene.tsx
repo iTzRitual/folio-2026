@@ -55,6 +55,7 @@ import { applyPointerCamera, bindPointerCameraInput, createPointerCameraRuntime 
 import { scheduleWork, warmWorkstation, type WorkstationPreview } from "./Workstation/prepareWorkstation";
 import { WorkstationTextureLoader } from "./Workstation/WorkstationTextureLoader";
 import { PortfolioCapture } from "./Workstation/PortfolioCapture";
+import type { LoopView } from "./Workstation/LoopView";
 import { WorkstationEnvironment } from "./WorkstationEnvironment";
 import {
   CRTDisplay,
@@ -102,8 +103,9 @@ type ReturnBridge = DesktopReturn & {
   autoScroll: ReturnBridgeAutoScroll | null;
 };
 
-export function WorkstationScene({ children, readyRef, previewRef, onProgress, onFailure }: {
+export function WorkstationScene({ children, readyRef, previewRef, loopView, onProgress, onFailure }: {
   children: ReactNode;
+  loopView: LoopView;
   readyRef: RefObject<boolean>;
   previewRef: RefObject<WorkstationPreview | null>;
   onProgress?: (progress: number) => void;
@@ -119,7 +121,7 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
     leftX,
     rightX,
   } = useHeroLayout();
-  const { revealProgressRef } = useHeroTransition();
+  const { revealProgressRef, loopProgressRef, loopVariant } = useHeroTransition();
   const { scrollVelocityRef, scrollSpeedRef } = useSceneMotion();
   const { camera, events, gl, scene, size, invalidate } = useThree();
   if (!(camera instanceof THREE.PerspectiveCamera)) {
@@ -145,8 +147,7 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
   }, [monitorState]);
   const { inputMode, qualityTier } = useSceneCapabilities();
   const { theme, setTheme } = useTheme();
-  const pageGroupRef = useRef<THREE.Group>(null);
-  const surfaceGroupRef = useRef<THREE.Group>(null);
+  const { page: pageGroupRef, surface: surfaceGroupRef } = loopView;
   const windowGroupRef = useRef<THREE.Group>(null);
   const vscodeWindowGroupRef = useRef<THREE.Group>(null);
   const wallpaperSettled = useRef(false);
@@ -399,6 +400,8 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
     }
   }, [
     capture,
+    pageGroupRef,
+    surfaceGroupRef,
     genieUniforms,
     desktop.dockScale,
     desktop.dockOffsetX,
@@ -493,7 +496,7 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
       cancel();
       previewRef.current = null;
     };
-  }, [capture, gl, camera, scene, readyRef, previewRef, cameraPath, cameraTarget, settings.sceneFraming.maxZoomOut, size.height, size.width, desktop, onProgress, onFailure, invalidate]);
+  }, [capture, gl, camera, scene, readyRef, previewRef, pageGroupRef, surfaceGroupRef, cameraPath, cameraTarget, settings.sceneFraming.maxZoomOut, size.height, size.width, desktop, onProgress, onFailure, invalidate]);
 
   useEffect(() => {
     return () => {
@@ -554,7 +557,7 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
     };
 
     const editorPoint = (event: Pick<MouseEvent, "clientX" | "clientY">) => {
-      if (monitorCovered() || !monitorHasSignal(monitorState) || gl.domElement.closest("[inert]")) return;
+      if (!surfaceGroupRef.current?.visible || monitorCovered() || !monitorHasSignal(monitorState) || gl.domElement.closest("[inert]")) return;
       const renderer = capture.desktop?.vscode;
       const interactionMesh = interactionMeshRef.current;
 
@@ -649,7 +652,7 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
         capture: true,
       });
     };
-  }, [camera, capture, monitorCovered, desktopController, gl, mapContentUv, monitorState, portrait]);
+  }, [camera, capture, monitorCovered, desktopController, gl, mapContentUv, monitorState, portrait, surfaceGroupRef]);
 
   const getWindowGroup = (appId: WindowAppId) =>
     appId === "safari" ? windowGroupRef.current : vscodeWindowGroupRef.current;
@@ -784,7 +787,8 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
       }
       return;
     }
-    const scrollReveal = THREE.MathUtils.clamp(revealProgressRef.current, 0, 1);
+    const returning = loopProgressRef.current;
+    const scrollReveal = returning > 0 ? 1 : THREE.MathUtils.clamp(revealProgressRef.current, 0, 1);
     const previousReveal = previousRevealRef.current;
     const reveal = workstationReveal(scrollReveal, prefersReducedMotion);
     const { SLEEP_AT, WAKE_AT } = CONFIG.mobile.DESK;
@@ -948,7 +952,7 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
       htmlOverlayHiddenRef.current = hideHtmlOverlays;
     }
     const lens = framing.current;
-    lens.active = handheld && reveal >= CONFIG.mobile.DESK.INTERACTION_START;
+    lens.active = !returning && handheld && reveal >= CONFIG.mobile.DESK.INTERACTION_START;
     if (!lens.active) lens.focused = false;
     const step = Math.min(delta, .08) / CONFIG.mobile.DESK.FOCUS_DURATION;
     lens.zoom = !handheld || prefersReducedMotion
@@ -967,21 +971,44 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
         drawToolbar(toolbar);
       }
     }
+    const view = returning > 0 && loopVariant ? loopView.camera : camera;
+    if (view !== camera) {
+      camera.position.set(0, 0, CONFIG.scene.CAMERA_REST_Z);
+      camera.rotation.set(0, 0, 0);
+      if (camera.zoom !== 1) {
+        camera.zoom = 1;
+        camera.updateProjectionMatrix();
+      }
+      camera.updateMatrixWorld();
+      view.copy(camera, false);
+    }
     if (handheld) {
       if (!prefersReducedMotion && lens.zoom < 1) lens.time += Math.min(delta, .08);
       const focus = lens.zoom * THREE.MathUtils.smoothstep(reveal, CONFIG.mobile.PHONE.LOWER_START, CONFIG.mobile.DESK.INTERACTION_START);
-      frameMobileMonitor(camera, cameraTarget, planeWidth, focus, prefersReducedMotion ? 0 : lens.time);
+      frameMobileMonitor(view, cameraTarget, planeWidth, focus, prefersReducedMotion ? 0 : lens.time);
     } else {
       const cameraProgress = workstationCameraProgress(reveal, settings.sceneFraming.maxZoomOut);
-      cameraPath.sample(cameraProgress, camera.position, cameraTarget);
+      cameraPath.sample(cameraProgress, view.position, cameraTarget);
     }
-    camera.up.set(0, 1, 0);
-    camera.lookAt(cameraTarget);
-    applyPointerCamera(pointerCamera, camera, cameraTarget, settings.pointerCamera,
-      scrollReveal, scrollSpeedRef.current, delta,
+    view.up.set(0, 1, 0);
+    view.lookAt(cameraTarget);
+    applyPointerCamera(pointerCamera, view, cameraTarget, settings.pointerCamera,
+      scrollReveal * (1 - returning), scrollSpeedRef.current, delta,
       inputMode === "fine" && !portrait && !prefersReducedMotion);
-    journey?.frame(camera, crtFrame, settings, planeWidth, portrait, delta);
-    camera.updateMatrixWorld();
+    if (journey?.contact) {
+      if (journey.contact.exitCamera && !returning && scrollReveal < .99) {
+        journey.contact.seek(0);
+        journey.contact.progress = 0;
+      }
+      journey.contact.exitCamera = returning > 0 ? view : null;
+    }
+    journey?.frame(view, crtFrame, settings, planeWidth, portrait, delta);
+    if (returning > 0 && loopVariant) {
+      loopView.frame(loopVariant, prefersReducedMotion ? 0 : returning, planeWidth / crtFrame.screenWidth);
+    } else {
+      loopView.signal.heroMix.value = 0;
+    }
+    view.updateMatrixWorld();
 
     const surfaceProgress = prefersReducedMotion
       ? reveal
@@ -1001,7 +1028,7 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
 
     if (capture.ready && pageGroupRef.current) {
       pageGroupRef.current.visible =
-        reveal < CONFIG.workstation.BROWSER_REVEAL_START;
+        returning > 0 || reveal < CONFIG.workstation.BROWSER_REVEAL_START;
     }
 
     if (surfaceGroupRef.current && capture.ready) {
@@ -1018,7 +1045,7 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
         );
       }
       surfaceGroupRef.current.visible =
-        reveal >= CONFIG.workstation.BROWSER_REVEAL_START;
+        returning === 0 && reveal >= CONFIG.workstation.BROWSER_REVEAL_START;
     }
 
   });
@@ -1256,6 +1283,7 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
   }, 0.5);
 
   const handlePageClick = (event: ThreeEvent<MouseEvent>) => {
+    if (!surfaceGroupRef.current?.visible) return;
     if (portrait && (event.delta > CONFIG.monitor.TAP_SLOP || !framing.current.active)) return;
     if (monitorCovered()) {
       event.stopPropagation();
@@ -1449,7 +1477,7 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
   };
 
   const handlePagePointerDown = (event: ThreeEvent<PointerEvent>) => {
-    if (monitorCovered() || !monitorHasSignal(monitorState) || gl.domElement.closest("[inert]")) return;
+    if (!surfaceGroupRef.current?.visible || monitorCovered() || !monitorHasSignal(monitorState) || gl.domElement.closest("[inert]")) return;
     if (
       returnBridgeRef.current !== null ||
       desktopController.activeApp !== "vscode" ||
@@ -1495,7 +1523,7 @@ export function WorkstationScene({ children, readyRef, previewRef, onProgress, o
             <WorkstationEnvironment width={planeWidth} portrait={portrait} />
           </group>
         </Suspense>
-        <CRTDisplay ref={crtScreenRef} monitorState={monitorState} width={planeWidth} height={planeHeight} geometry={planeGeometry} borderGeometry={borderGeometry}>
+        <CRTDisplay ref={crtScreenRef} loopSignal={loopView.signal} monitorState={monitorState} width={planeWidth} height={planeHeight} geometry={planeGeometry} borderGeometry={borderGeometry}>
         <group ref={desktopSignalGroupRef}>
         <mesh
           geometry={desktopGeometry}

@@ -35,7 +35,7 @@ export function SkullParticles({
   const worldScale = useMemo(() => new THREE.Vector3(), []);
   const { gl } = useThree();
   const { inputMode } = useSceneCapabilities();
-  const { progressRef, revealProgressRef } = useHeroTransition();
+  const { progressRef, revealProgressRef, loopProgressRef, loopVariant } = useHeroTransition();
   const reducedMotion = usePrefersReducedMotion();
   const { particles: settings } = useDebugSettings();
   const [initialLowQuality] = useState(lowQuality);
@@ -126,7 +126,10 @@ export function SkullParticles({
     object.traverseAncestors(parent => { visible = visible && parent.visible; });
     const running = visible && object.visible && !document.hidden && settings.scale > 0
       && !inDetails && revealProgressRef.current <= 0.001;
-    particles.uniforms.scrollScatter.value = assembly.scatter;
+    const returning = loopProgressRef.current;
+    particles.uniforms.scrollScatter.value = returning > 0 && loopVariant === "drift" && !reducedMotion
+      ? CONFIG.scrollLoop.DRIFT_SCATTER * (1 - THREE.MathUtils.smoothstep(returning, 0.32, 0.8))
+      : assembly.scatter;
     if (fragments) {
       particles.setEntranceScale(entranceRef.current?.scale.x ?? 0, delta,
         running && !reducedMotion
@@ -152,6 +155,7 @@ export function SkullParticles({
       inputMode === "fine" &&
       !reducedMotion &&
       settings.scale > 0 &&
+      returning === 0 &&
       progressRef.current <= CONFIG.model.INTERACTION_LOCK_EPSILON &&
       revealProgressRef.current === 0 &&
       skullInteractionTransform(object, state.inverse);

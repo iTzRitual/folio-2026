@@ -49,7 +49,7 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
   const { size } = heroLayout;
   const mobile = mobileComposition(size.width, size.height);
   const { startTrigger } = useAnimationContext();
-  const { progressRef, revealProgressRef, modelAnchorRef } = useHeroTransition();
+  const { progressRef, revealProgressRef, modelAnchorRef, loopProgressRef, loopVariant } = useHeroTransition();
   const prefersReducedMotion = usePrefersReducedMotion();
   const { inputMode, qualityTier } =
     useSceneCapabilities();
@@ -134,6 +134,11 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
     const workstationRevealed = revealProgressRef.current > 0.001;
     const inDetails = scrollProgress >= CONFIG.model.DETAILS_POPUP_START;
     const assembly = heroAssemblyAt(scrollProgress, prefersReducedMotion);
+    const returning = loopProgressRef.current;
+    const arrival = returning > 0 && !prefersReducedMotion ? 1 - THREE.MathUtils.smootherstep(returning, 0.25, 1) : 0;
+    if (skullRotationGroupRef.current) {
+      skullRotationGroupRef.current.rotation.y = skullRotation.y + (loopVariant === "orbit" ? arrival * Math.PI : 0);
+    }
 
     const stage = inDetails ? 1 : 0;
     const teleported = stage !== previousStage.current;
@@ -200,6 +205,7 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
             10,
             dt,
           );
+      animGroupRef.current.position.z = CONFIG.model.DEPTH_Z - (loopVariant === "return" || loopVariant === "lens" ? arrival : 0);
       animGroupRef.current.position.y = !inDetails || teleported
         ? targetY
         : THREE.MathUtils.damp(
