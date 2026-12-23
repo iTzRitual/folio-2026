@@ -10,132 +10,188 @@
   position: fixed;
   inset: 0 auto auto 0;
   transform-origin: 0 0;
-  color: #292929;
+  color: #141414;
   z-index: 22;
-  font: 300 24px/1.1 "CV Aeonik", Arial, sans-serif;
+  font: 300 18px/1.2 "CV Aeonik", var(--font-karla, Arial), sans-serif;
   font-synthesis: none;
   letter-spacing: normal;
   text-align: left;
+  padding: 24px 26px 28px;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: none;
   text-size-adjust: none;
 }
+.actions:not([hidden]) {
+  display: grid;
+  grid-template-rows: 192px 206px minmax(0, 1fr);
+}
 .actions[inert] { pointer-events: none }
+.actions h3 {
+  font-size: 32px;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+}
+.actions a { text-underline-offset: .13em }
+.actions svg { pointer-events: none }
 .identity {
-  position: relative;
-  height: 205px;
-  font-size: 14px;
-  line-height: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 144px minmax(0, 1fr);
+  grid-template-rows: 80px 64px 48px;
+  column-gap: 12px;
+  font-size: 16px;
+  line-height: 1.12;
 }
-.identity > * { position: absolute }
 .identity h2 {
-  left: 4px;
-  top: 5px;
-  font-size: 36px;
-  line-height: 29px;
-  font-weight: inherit;
+  font-size: 43px;
+  line-height: .84;
+  letter-spacing: -.025em;
 }
-.email { top: 78px; left: 4px; padding: 28px 0 }
-.portrait { top: 7px; left: 220px; width: 156px; height: 156px }
-.professions, .tools { right: 4px; text-align: right }
-.professions { top: 4px; font-size: 16px; line-height: 15px }
-.tools { top: 78px }
+.address {
+  grid-area: 2 / 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-style: normal;
+  font-size: 15px;
+  line-height: 1.24;
+  letter-spacing: -.01em;
+}
+.address a { margin-top: -26px; padding-top: 26px; width: fit-content }
+.portrait { grid-area: 1 / 2 / 3 }
+.professions, .tools { text-align: right }
+.tools { white-space: pre-line }
+.professions { font-size: 18px; line-height: 1 }
 .links {
-  top: 163px;
-  left: 220px;
-  width: 156px;
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+}
+.links a {
+  padding: 8px 11px;
+  text-decoration: underline;
+}
+.role {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
+  margin-top: 14px;
+  font-size: 19px;
 }
-.links a { padding: 4px 0 25px; text-decoration: underline }
-.form {
-  margin: 32px 54px 0 60px;
-  height: 565px;
-  display: grid;
-  grid-template-rows: 84px 1fr 104px;
-  color: #141414;
+.role h4 { -webkit-text-stroke: .45px }
+.role p { white-space: nowrap; font-variant-numeric: tabular-nums }
+.project {
+  margin: 13px 0 0 36px;
+  line-height: 1.28;
+  text-wrap: balance;
 }
-.heading, .from, .download, .send, .arrow {
+.stack {
   display: flex;
-  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+  font-size: 16px;
+  line-height: 1;
 }
-.heading, .send { justify-content: space-between }
-.heading { border-bottom: 1.5px solid }
-.heading h3 { font: inherit; font-size: 36px }
-.download { height: 76px; gap: 12px; font-size: 21px }
+.stack li {
+  background: #0c0c0c;
+  color: white;
+  padding: 6px 15px;
+}
+.form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) 100px;
+  font-size: 26px;
+}
+.form h3 { padding-bottom: 13px; border-bottom: 2px solid }
 .fields, .receipt { grid-area: 2 / 1 }
 .fields:not([hidden]) {
   display: grid;
-  grid-template-rows: 90px 1fr;
+  grid-template-rows: 74px minmax(0, 1fr);
 }
-.from { border-bottom: 1px solid #aaa; gap: 36px }
-.from:focus-within { border-color: currentColor }
+.from, .controls, .download, .send, .receipt {
+  display: flex;
+  align-items: center;
+}
+.from {
+  gap: 32px;
+  padding-left: 36px;
+  border-bottom: 1px solid #838383;
+}
 .form input, .form textarea {
   display: block;
   width: 100%;
+  height: 100%;
   min-width: 0;
+  min-height: 0;
+  padding-right: 12px;
   border: none;
   border-radius: 0;
   background: transparent;
   font: inherit;
   color: inherit;
   resize: none;
-  outline: none;
 }
-.form input { height: 100% }
 .form textarea {
-  line-height: 1.45;
-  padding: 27px 0;
+  line-height: 36px;
+  border-block: 11px solid transparent;
+  padding-left: 36px;
   scrollbar-width: thin;
+  overscroll-behavior: contain;
 }
-.form :is(input,textarea)::placeholder { color: #747474; opacity: 1 }
-.form textarea:focus { box-shadow: inset 0 -2px }
+.form :is(input,textarea)::placeholder { color: #646464; opacity: 1 }
 .receipt {
-  display: grid;
-  align-self: center;
-  justify-items: center;
+  gap: 18px;
+  justify-content: center;
   font-size: 36px;
   pointer-events: none;
 }
-.receipt p { margin-top: 24px }
-.send {
-  border-top: 1.5px solid;
-  font-size: 36px;
-  text-align: left;
-  cursor: pointer;
+.controls {
+  justify-content: space-between;
+  border-top: 2px solid;
+  padding-top: 22px;
 }
-.arrow {
-  width: 68px;
-  height: 68px;
-  border-radius: 50%;
-  justify-content: center;
-  background: #141414;
+.download {
+  height: 100%;
+  gap: 14px;
+  text-decoration: underline;
+}
+.send {
+  height: 100%;
+  width: 286px;
+  padding: 0 22px;
+  justify-content: space-between;
+  background: #0c0c0c;
   color: white;
+  cursor: pointer;
+  font-size: 28px;
+  letter-spacing: -.015em;
 }
 .send[aria-disabled=true] { cursor: progress }
-.actions a:hover { text-decoration: underline; text-underline-offset: .15em }
-.actions :is(button,a):focus-visible { outline: 2px solid #292929; outline-offset: 4px }
-.actions svg { pointer-events: none }
+.form :is(input,textarea):focus-visible { outline: 2px solid transparent; outline-offset: -2px }
+.from:focus-within { border-color: currentColor; box-shadow: inset 0 -2px }
+.form:has(textarea:focus-visible) .controls { box-shadow: 0 -2px currentColor }
+.actions :is(button,a):focus-visible { outline: 2px solid #141414; outline-offset: 3px }
 @media (max-width: 760px), (max-height: 640px) {
   .form { font-size: 28px }
-  .download { font-size: 25px; height: 82px }
-  .arrow { width: 78px; height: 78px }
+  .controls { padding-top: 12px }
+  .send { font-size: 30px }
+}
+@media (hover: hover) and (pointer: fine) {
+  .actions a:hover { text-decoration: underline; text-decoration-thickness: .09em }
+  .send:hover { background: #282828 }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .download svg, .arrow svg { transition: transform 200ms ease-out }
+  .download svg, .send svg { transition: transform 180ms ease-out }
   .download:hover svg { transform: translateY(3px) }
-  .send[data-status=idle]:is(:hover,:focus-visible) .arrow svg { transform: rotate(-35deg) }
+  .send[data-status=idle]:is(:hover,:focus-visible) svg { transform: translateX(5px) }
   .send[aria-disabled=true] svg { animation: dispatch 680ms ease-in-out infinite }
-  .arrow { overflow: hidden }
-  .receipt p, .receipt svg { animation: confirm 280ms ease-out }
+  .receipt p, .receipt svg { animation: confirm 250ms ease-out }
 }
 @keyframes dispatch {
-  0% { transform: translateX(-55px) }
-  50% { transform: translateX(0) }
-  100% { transform: translateX(55px) }
+  0%, 100% { transform: translateX(-6px) }
+  50% { transform: translateX(6px) }
 }
 @keyframes confirm {
-  from { transform: translateY(10px) }
+  from { transform: translateY(6px) }
 }
 .record {
   position:fixed;

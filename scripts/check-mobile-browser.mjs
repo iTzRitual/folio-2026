@@ -89,6 +89,20 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await send("Input.dispatchKeyEvent", { type: "keyUp", key: "End", code: "End", windowsVirtualKeyCode: 35 });
   await wait("!!document.querySelector('[aria-label=Contact][role=group]:not([hidden]):not([inert]) a[download]')");
   assert.equal(await evaluate("document.querySelector('[role=group][aria-label=Contact] a').href"), "mailto:hello@natanmokrzycki.com");
+  await wait(`document.querySelector('[role=group][aria-label=Contact]').style.transform.startsWith('matrix(')`);
+  assert.ok(await evaluate(`(() => {
+    const paper = document.querySelector('[role=group][aria-label=Contact]');
+    const experience = paper.querySelector('section');
+    const form = paper.querySelector('form');
+    const controls = [...paper.querySelectorAll('a, input, textarea, button')];
+    return paper.scrollWidth <= paper.clientWidth && paper.scrollHeight <= paper.clientHeight
+      && experience.scrollHeight <= experience.clientHeight && form.scrollHeight <= form.clientHeight
+      && controls.every(el => {
+        const r = el.getBoundingClientRect();
+        return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
+          && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      });
+  })()`), "The experience entry fits and every link and form control is reachable on the held CV");
   assert.ok(await evaluate(`(() => {
     const form = document.querySelector('[aria-label=Contact] form');
     if (!form || form.checkValidity()) return false;

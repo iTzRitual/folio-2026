@@ -28,6 +28,18 @@ export const headerContent = {
 
 export type ThemeOption = (typeof headerContent.themeOptions)[number];
 
+export const contactSheet = {
+    location: "Wrocław, Poland",
+    tools: ["React, TypeScript, Liquid,", "Three.js, Blender, Figma,", "Docker, AI Agents"],
+    experience: {
+        role: "Frontend Engineer and E-commerce Specialist",
+        employer: "Nowa Łukasz Walter – Comarch Partner",
+        since: "2018",
+        stack: ["React", "TypeScript", "C#"],
+        description: "I built a product configurator for Comarch e-Sklep that syncs stock levels with Comarch ERP in real time.",
+    },
+} as const;
+
 export const experienceData = [
     {
         company: "micro1",
@@ -276,7 +288,7 @@ export const bioVariants = {
         "Currently exploring WebGPU and procedural geometry.",
     ],
     facts: [
-        "Based in / Wrocław, Poland",
+        `Based in / ${contactSheet.location}`,
         "Focus / Real-time 3D, WebGL, creative frontend",
         "Toolkit / React, Three.js, GSAP, Blender",
         "Open to / Freelance and full-time roles",
