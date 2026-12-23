@@ -42,9 +42,9 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const [stock, vinyl, print] = useMemo(() => [paperTexture(), pressVinyl(), printLabel()], []);
   const projection = useMemo(() => new Matrix4(), []);
   const previous = useMemo(() => new Matrix4(), []);
+  const previousRoom = useMemo(() => new Matrix4(), []);
   const last = useRef(-1);
   const departure = useRef(0);
-  const offset = useRef(0);
   const previousFrame = useRef(contact.getFraming());
   const screen = useMemo(() => new Matrix4(), []);
   const { player } = contact;
@@ -84,18 +84,18 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     const x = size.width/2, y = size.height/2;
     projection.set(x,0,0,x, 0,-y,0,y, 0,0,1,0, 0,0,0,1)
       .multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
-    const viewport = window.visualViewport;
-    const keyboard = viewport && viewport.height < size.height * .8 && links.contains(document.activeElement);
-    const shift = keyboard ? viewport.offsetTop + viewport.height - size.height : 0;
+    const room = letter.current.parent!;
+    room.updateWorldMatrix(true, false);
     const framing = contact.getFraming();
-    if (!changed && departure.current === exit && previousFrame.current === framing && last.current === t && offset.current === shift && previous.equals(projection)) return;
+    if (!changed && departure.current === exit && previousFrame.current === framing &&
+      last.current === t && previous.equals(projection) && previousRoom.equals(room.matrixWorld)) return;
     departure.current = exit;
     previousFrame.current = framing;
-    offset.current = shift;
     last.current = t;
-    pose(letter.current, hand.current, camera, size.width, size.height, t, shift, framing, lower, phase);
+    pose(letter.current, hand.current, camera, size.width, size.height, t, framing, lower, phase);
     if (hidden) return;
     previous.copy(projection);
+    previousRoom.copy(room.matrixWorld);
     const align = (node: HTMLElement, mesh: Mesh, plane: Matrix4) => {
       mesh.updateWorldMatrix(true,false);
       screen.multiplyMatrices(projection,mesh.matrixWorld).multiply(plane);
@@ -123,6 +123,13 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
       align(button,disc.current,vinylPlane);
     }
     align(links,page.current,paperPlane);
+    const enter = MathUtils.smoothstep(t, CONFIG.workstation.CONTACT_ACTIONS_ENTER, .99);
+    const leave = MathUtils.smoothstep(exit, 0, CONFIG.workstation.CONTACT_ACTIONS_EXIT);
+    links.style.setProperty("--presence", String(enter * (1 - leave)));
+    if (enter && leave < 1) {
+      const e = screen.elements;
+      links.style.setProperty("--inverse-scale", String(e[15] / Math.hypot(e[0], e[1])));
+    }
     links.style.setProperty("mask-image", drift && view ? driftInkMask(view.driftFront, screen, size.height) : "");
   }, .6);
 

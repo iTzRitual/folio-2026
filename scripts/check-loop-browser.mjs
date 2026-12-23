@@ -72,14 +72,14 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, mobile: false, deviceScaleFactor: 1 });
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
   await send("Page.navigate", { url });
-  const activeCV = "!!document.querySelector('[role=group][aria-label=Contact]:not([inert]):not([hidden]) a[download]')";
-  const draft = "document.querySelector('[aria-label=Contact] textarea')";
+  const paper = "document.querySelector('[aria-label=Contact][role=group]')";
+  const activeCV = `!!document.querySelector('[role=group][aria-label=Contact]:not([inert]):not([hidden]) a[download]') && ${paper}.querySelector('img')?.naturalWidth > 0 && ${paper}.style.transform.startsWith('matrix(')`;
+  const actions = `${paper}.querySelector('a[download]').parentElement`;
   const wheel = deltaY => send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 120, y: 120, deltaX: 0, deltaY });
   if (new URL(url).pathname === "/") {
     await wait("document.querySelector('.js-only-app')?.dataset.rendererStatus === 'ready' && !document.querySelector('[data-loader-count]') && document.fonts.status === 'loaded'");
     assert.equal(await evaluate("!!document.querySelector('[data-loop-controls]')"), false);
     assert.equal(await evaluate("scrollY"), 0);
-    const paper = "document.querySelector('[aria-label=Contact][role=group]')";
     const mask = `getComputedStyle(${paper}).maskImage`;
     const limit = await evaluate("document.documentElement.scrollHeight - innerHeight");
     const contact = await evaluate("document.querySelector('[data-loop-distance]').offsetTop - innerHeight");
@@ -96,11 +96,22 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     await wait(activeCV);
     assert.equal(await evaluate(mask), "none");
     await capture("cv");
-    await evaluate(`${draft}.value = 'Unsent draft'`);
+    const checkActions = async () => {
+      assert.equal(await evaluate(`getComputedStyle(${actions}).opacity`), "1");
+      assert.equal(await evaluate(`${actions}.querySelector('a').pathname`), "/cv/natan-mokrzycki.pdf");
+      assert.equal(await evaluate(`${actions}.querySelector('button').textContent`), "n.mokrzycki@icloud.com");
+      assert.ok(await evaluate(`[...${actions}.children].every(el => {
+        const r = el.getBoundingClientRect();
+        return r.left > ${paper}.getBoundingClientRect().right && r.right <= innerWidth &&
+          el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      })`), "The floating controls stay beside the page and receive pointer events");
+    };
+    await checkActions();
     await wheel(middle - contact);
     await at(middle);
     await wait(`${paper}.inert && !${paper}.hidden && ${mask} !== 'none'`);
     assert.match(await evaluate(mask), /^linear-gradient/, "The wave crosses the raised CV");
+    assert.equal(await evaluate(`getComputedStyle(${actions}).opacity`), "0");
     await capture("wave");
     await wheel(limit - middle + 75);
     await at(75);
@@ -112,11 +123,12 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     await at(contact);
     await wait(activeCV);
     assert.equal(await evaluate(mask), "none");
-    assert.equal(await evaluate(`${draft}.value`), "Unsent draft");
+    await checkActions();
     assert.equal(await evaluate("document.querySelector('.js-only-app canvas').getContext('webgl2').getError()"), 0);
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await wait(`!document.querySelector('[data-loop-distance]') && ${activeCV}`);
-    return "PASS: homepage stops at the workstation and CV, waves to the hero, reverses with the draft intact and ends at contact for reduced motion.";
+    await checkActions();
+    return "PASS: homepage stops at the workstation and CV, waves to the hero, restores both floating controls in reverse and ends at contact for reduced motion.";
   }
   await wait("!!document.querySelector('[data-loop-controls]') && scrollY > 0 && document.fonts.status === 'loaded'");
   if (process.env.LOOP_FRAMES) await new Promise(resolve => setTimeout(resolve, 4500));
@@ -129,7 +141,6 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
   })()`);
   await wait(activeCV);
   if (!process.env.LOOP_FRAMES) {
-    await evaluate(`${draft}.value = 'Unsent draft'`);
     const compare = "document.querySelector('[aria-label=\"Porównaj trzy wersje Dryfu\"]')";
     await evaluate(`${compare}.click()`);
     await wait(`${compare}.getAttribute('aria-pressed') === 'true'`);
@@ -180,7 +191,7 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
   await wheel(limit);
   await wait(`Math.abs(scrollY - ${boundaries.contact}) <= 1`);
   await wait(activeCV);
-  if (!process.env.LOOP_FRAMES) assert.equal(await evaluate(`${draft}.value`), "Unsent draft", "Looping keeps the unsent message");
+  assert.equal(await evaluate(`getComputedStyle(${actions}).opacity`), "1", "Looping restores the contact actions");
   await wheel(limit - boundaries.contact + 75);
   await wait("Math.abs(scrollY - 75) <= 1");
   assert.equal(await evaluate("document.querySelector('.js-only-app').dataset.rendererStatus"), "ready");

@@ -32,12 +32,12 @@ export function paperTexture() {
       for (let j=0; j<3; j++) grain.data[i+j] += fleck;
     }
     c.putImageData(grain, 0, 0);
-    const shadow = c.createRadialGradient(12, 694, 0, 12, 694, 101);
+    const shadow = c.createRadialGradient(0, 590, 0, 0, 590, 90);
     shadow.addColorStop(0, "#25252544");
     shadow.addColorStop(.55, "#33333318");
     shadow.addColorStop(1, "#33333300");
     c.fillStyle = shadow;
-    c.fillRect(0, 593, 118, 206);
+    c.fillRect(0, 500, 90, 180);
   });
 }
 

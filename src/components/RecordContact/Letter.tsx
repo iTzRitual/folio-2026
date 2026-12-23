@@ -1,112 +1,58 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { contactSheet, heroContent, headerContent } from "@/data/content";
+import { CONFIG } from "@/config/constants";
+import { contactSheet, heroContent } from "@/data/content";
+import { sheetHeight, sheetWidth } from "./letterPose";
 import styles from "./contact.module.css";
 
-const mail = headerContent.contact.href;
+const { email, pdf, page, links } = contactSheet;
 
-function Experience() {
-  const { role, employer, since, stack, description } = contactSheet.experience;
-  return <section>
-    <h3>Experience</h3>
-    <div className={styles.role}>
-      <h4>{role}</h4>
-      <p><time dateTime={since}>{since}</time> – present</p>
-    </div>
-    <p>{employer}</p>
-    <div className={styles.project}>
-      <ul className={styles.stack} aria-label="Technologies">
-        {stack.map(name => <li key={name}>{name}</li>)}
-      </ul>
-      <p>{description}</p>
-    </div>
-  </section>;
-}
+export function Letter() {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef(0);
 
-function ContactForm() {
-  const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
-  const email = useRef<HTMLInputElement>(null);
-  const sending = status === "sending";
-  const sent = status === "sent";
+  useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  useEffect(() => {
-    if (!sending) return;
-    const timer = window.setTimeout(() => setStatus("sent"), 950);
-    return () => window.clearTimeout(timer);
-  }, [sending]);
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (sending) return;
-    const form = event.currentTarget;
-    if (sent) {
-      form.reset();
-      setStatus("idle");
-      requestAnimationFrame(() => email.current?.focus({ preventScroll: true }));
+  async function copyEmail() {
+    window.clearTimeout(timer.current);
+    try {
+      await navigator.clipboard.writeText(email);
+    } catch {
+      setCopied(false);
+      window.prompt("Copy email address", email);
       return;
     }
-    const message = form.querySelector("textarea")!;
-    if (!message.value.trim()) {
-      message.value = "";
-      message.reportValidity();
-      return;
-    }
-    setStatus("sending");
+    setCopied(true);
+    timer.current = window.setTimeout(() => setCopied(false), CONFIG.workstation.CONTACT_COPY_MS);
   }
 
-  return <form className={styles.form} onSubmit={submit} aria-label="Get in touch">
-    <h3>Get in touch</h3>
-    <div className={styles.fields} hidden={sent}>
-      <label className={styles.from}>
-        <span>From</span>
-        <input ref={email} type="email" autoComplete="email" name="email" aria-label="Your email" placeholder="you@example.com" required readOnly={sending || sent} maxLength={160} />
-      </label>
-      <textarea name="message" rows={4} aria-label="Your message" placeholder="Write your message…" required readOnly={sending || sent} maxLength={1200} data-lenis-prevent="" />
-    </div>
-    <div role="status" className={styles.receipt}>
-      {sent && <>
-        <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-          <path d="m6 24 12 12 24-25" />
-        </svg>
-        <p>Message sent</p>
-      </>}
-    </div>
+  return <>
+    <a className={styles.page} href={pdf} target="_blank" rel="noopener" aria-label="Open full CV (PDF, 3 pages)">
+      <Image src={page} width={sheetWidth} height={sheetHeight} alt={`${heroContent.title} — CV, page 1`}
+        draggable={false} unoptimized loading="eager" fetchPriority="low" />
+    </a>
+    {links.map(({ label, href, left, width }) =>
+      <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={label}
+        className={styles.profile} style={{ left, width }} />
+    )}
+    <button className={styles.printedEmail} type="button" onClick={copyEmail} tabIndex={-1} aria-label="Copy printed email" />
     <div className={styles.controls}>
-      <a className={styles.download} href="/cv/natan-mokrzycki-draft.pdf" download aria-label="Download CV">
+      <a className={styles.download} href={pdf} download={`${heroContent.title} CV.pdf`}>
         Download CV
-        <svg width="26" height="26" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
-          <path d="M10 1v12M5 8l5 5 5-5M2 14v4h16v-4"/>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" aria-hidden="true">
+          <path d="M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5" />
         </svg>
       </a>
-      <button className={styles.send} type="submit" data-status={status} aria-disabled={sending} aria-live="polite">
-        {sent ? "Write another" : sending ? "Sending…" : "Send message"}
-        <svg width="34" height="34" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.65" aria-hidden="true">
-          {sent ? <path d="M5 16h22M16 5v22"/> : <path d="M3 16h25M17 5l11 11-11 11"/>}
+      <button className={styles.copy} type="button" onClick={copyEmail} data-copied={copied} aria-label={`Copy email address ${email}`}>
+        <span className={styles.label}>
+          <span>{email}</span>
+          <span role="status">{copied && "Email copied"}</span>
+        </span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" aria-hidden="true">
+          <path d="M8 8h13v13H8zM15 5V2.5H3V15h2" />
+          <path d="m3 12 6 6L21 6" />
         </svg>
       </button>
     </div>
-  </form>;
-}
-
-export function Letter() {
-  const [first, last] = heroContent.title.split(" ");
-  return <>
-    <div className={styles.identity}>
-      <h2>{first}<br />{last}</h2>
-      <address className={styles.address}>
-        <a href={mail}>{mail.slice(7)}</a>
-        {contactSheet.location}
-      </address>
-      <Image className={styles.portrait} src="/images/cv-portrait.jpg" alt="" width={144} height={144} unoptimized />
-      <p className={styles.professions}>{heroContent.professions[0]}<br />{heroContent.professions[1]}</p>
-      <p className={styles.tools}>{contactSheet.tools.join("\n")}</p>
-      <div className={styles.links}>
-        <a href="https://folio-2026-alpha.vercel.app/" target="_blank" rel="noreferrer">Portfolio</a>
-        <a href="https://github.com/iTzRitual" target="_blank" rel="noreferrer">GitHub</a>
-        <a href="https://www.linkedin.com/in/natanmokrzycki/" target="_blank" rel="noreferrer">LinkedIn</a>
-      </div>
-    </div>
-    <Experience />
-    <ContactForm />
   </>;
 }

@@ -29,15 +29,14 @@ export const headerContent = {
 export type ThemeOption = (typeof headerContent.themeOptions)[number];
 
 export const contactSheet = {
-    location: "Wrocław, Poland",
-    tools: ["React, TypeScript, Liquid,", "Three.js, Blender, Figma,", "Docker, AI Agents"],
-    experience: {
-        role: "Frontend Engineer and E-commerce Specialist",
-        employer: "Nowa Łukasz Walter – Comarch Partner",
-        since: "2018",
-        stack: ["React", "TypeScript", "C#"],
-        description: "I built a product configurator for Comarch e-Sklep that syncs stock levels with Comarch ERP in real time.",
-    },
+    email: "n.mokrzycki@icloud.com",
+    pdf: "/cv/natan-mokrzycki.pdf",
+    page: "/cv/natan-mokrzycki.webp",
+    links: [
+        { label: "Portfolio", href: "https://folio-2026-alpha.vercel.app/", left: 220, width: 50 },
+        { label: "GitHub", href: "https://github.com/iTzRitual", left: 276, width: 41 },
+        { label: "LinkedIn", href: "https://www.linkedin.com/in/natanmokrzycki/", left: 323, width: 50 },
+    ],
 } as const;
 
 export const experienceData = [
@@ -288,7 +287,7 @@ export const bioVariants = {
         "Currently exploring WebGPU and procedural geometry.",
     ],
     facts: [
-        `Based in / ${contactSheet.location}`,
+        "Based in / Wrocław, Poland",
         "Focus / Real-time 3D, WebGL, creative frontend",
         "Toolkit / React, Three.js, GSAP, Blender",
         "Open to / Freelance and full-time roles",

@@ -10,188 +10,143 @@
   position: fixed;
   inset: 0 auto auto 0;
   transform-origin: 0 0;
-  color: #141414;
   z-index: 22;
-  font: 300 18px/1.2 "CV Aeonik", var(--font-karla, Arial), sans-serif;
-  font-synthesis: none;
-  letter-spacing: normal;
-  text-align: left;
-  padding: 24px 26px 28px;
+  font: 300 clamp(16px, 1.36vw, 22px)/1 "CV Aeonik", var(--font-karla, Arial), sans-serif;
+  letter-spacing: -.015em;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: none;
   text-size-adjust: none;
-}
-.actions:not([hidden]) {
-  display: grid;
-  grid-template-rows: 192px 206px minmax(0, 1fr);
+  user-select: none;
 }
 .actions[inert] { pointer-events: none }
-.actions h3 {
-  font-size: 32px;
-  line-height: 1.1;
-  letter-spacing: -.02em;
+.actions :is(button, a):focus-visible {
+  outline: 3px solid #ff502c;
+  outline-offset: 3px;
 }
-.actions a { text-underline-offset: .13em }
-.actions svg { pointer-events: none }
-.identity {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 144px minmax(0, 1fr);
-  grid-template-rows: 80px 64px 48px;
-  column-gap: 12px;
-  font-size: 16px;
-  line-height: 1.12;
+.page, .profile, .printedEmail {
+  position: absolute;
+  cursor: pointer;
 }
-.identity h2 {
-  font-size: 43px;
-  line-height: .84;
-  letter-spacing: -.025em;
+.page {
+  inset: 0;
+  cursor: zoom-in;
 }
-.address {
-  grid-area: 2 / 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  font-style: normal;
-  font-size: 15px;
-  line-height: 1.24;
-  letter-spacing: -.01em;
-}
-.address a { margin-top: -26px; padding-top: 26px; width: fit-content }
-.portrait { grid-area: 1 / 2 / 3 }
-.professions, .tools { text-align: right }
-.tools { white-space: pre-line }
-.professions { font-size: 18px; line-height: 1 }
-.links {
-  grid-column: 1 / -1;
-  display: flex;
-  justify-content: center;
-}
-.links a {
-  padding: 8px 11px;
-  text-decoration: underline;
-}
-.role {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-top: 14px;
-  font-size: 19px;
-}
-.role h4 { -webkit-text-stroke: .45px }
-.role p { white-space: nowrap; font-variant-numeric: tabular-nums }
-.project {
-  margin: 13px 0 0 36px;
-  line-height: 1.28;
-  text-wrap: balance;
-}
-.stack {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 7px;
-  font-size: 16px;
-  line-height: 1;
-}
-.stack li {
-  background: #0c0c0c;
-  color: white;
-  padding: 6px 15px;
-}
-.form {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) 100px;
-  font-size: 26px;
-}
-.form h3 { padding-bottom: 13px; border-bottom: 2px solid }
-.fields, .receipt { grid-area: 2 / 1 }
-.fields:not([hidden]) {
-  display: grid;
-  grid-template-rows: 74px minmax(0, 1fr);
-}
-.from, .controls, .download, .send, .receipt {
-  display: flex;
-  align-items: center;
-}
-.from {
-  gap: 32px;
-  padding-left: 36px;
-  border-bottom: 1px solid #838383;
-}
-.form input, .form textarea {
-  display: block;
+.page img {
   width: 100%;
   height: 100%;
-  min-width: 0;
-  min-height: 0;
-  padding-right: 12px;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  font: inherit;
-  color: inherit;
-  resize: none;
 }
-.form textarea {
-  line-height: 36px;
-  border-block: 11px solid transparent;
-  padding-left: 36px;
-  scrollbar-width: thin;
-  overscroll-behavior: contain;
+.profile {
+  top: 164px;
+  height: 27px;
 }
-.form :is(input,textarea)::placeholder { color: #646464; opacity: 1 }
-.receipt {
-  gap: 18px;
-  justify-content: center;
-  font-size: 36px;
-  pointer-events: none;
+.printedEmail {
+  left: 3px;
+  top: 104px;
+  width: 153px;
+  height: 20px;
 }
 .controls {
+  --offset-x: clamp(22px, 2.4vw, 50px);
+  --offset-y: -2dvh;
+  position: absolute;
+  left: 100%;
+  bottom: 0;
+  width: max-content;
+  display: grid;
+  justify-items: start;
+  gap: clamp(10px, 1.6dvh, 18px);
+  opacity: var(--presence, 0);
+  transform-origin: 0 100%;
+  transform: scale(var(--inverse-scale, 1))
+    translate(var(--offset-x), calc(var(--offset-y) + (1 - var(--presence, 0)) * 20px));
+}
+.download, .copy {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  border-top: 2px solid;
-  padding-top: 22px;
+  height: clamp(48px, 6.7dvh, 68px);
+  padding: 0 1.05em;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 #ffffff35, 0 1.5px 0 var(--edge), 0 4px 8px #170e0924, 0 14px 30px #170e0938;
+  cursor: pointer;
+  touch-action: manipulation;
+  letter-spacing: inherit;
+  white-space: nowrap;
 }
 .download {
-  height: 100%;
-  gap: 14px;
-  text-decoration: underline;
+  --edge: #090909;
+  color: #fff;
+  background: #171717;
+  gap: 2.25em;
 }
-.send {
-  height: 100%;
-  width: 286px;
-  padding: 0 22px;
-  justify-content: space-between;
-  background: #0c0c0c;
-  color: white;
-  cursor: pointer;
-  font-size: 28px;
-  letter-spacing: -.015em;
+.copy {
+  --edge: #c9c7c3;
+  color: #151515;
+  background: #faf9f7;
+  gap: 1.1em;
 }
-.send[aria-disabled=true] { cursor: progress }
-.form :is(input,textarea):focus-visible { outline: 2px solid transparent; outline-offset: -2px }
-.from:focus-within { border-color: currentColor; box-shadow: inset 0 -2px }
-.form:has(textarea:focus-visible) .controls { box-shadow: 0 -2px currentColor }
-.actions :is(button,a):focus-visible { outline: 2px solid #141414; outline-offset: 3px }
-@media (max-width: 760px), (max-height: 640px) {
-  .form { font-size: 28px }
-  .controls { padding-top: 12px }
-  .send { font-size: 30px }
+.controls svg {
+  width: 1.12em;
+  height: 1.12em;
+  pointer-events: none;
+}
+.label { display: grid }
+.label span { grid-area: 1 / 1; text-align: left }
+.copy :is([role=status], path:last-child) { opacity: 0 }
+.copy[data-copied=true] :is(.label span:first-child, path:first-child) { opacity: 0 }
+.copy[data-copied=true] :is([role=status], path:last-child) { opacity: 1 }
+
+@media (aspect-ratio < 26/25) {
+  .controls {
+    --offset-y: max(-17dvh, 118px - 44dvh);
+    left: 50%;
+    bottom: 100%;
+    justify-items: center;
+    transform-origin: 50% 100%;
+    transform: translateX(-50%) scale(var(--inverse-scale, 1))
+      translateY(calc(var(--offset-y) + (1 - var(--presence, 0)) * 20px));
+  }
+}
+@media (aspect-ratio >= 26/25) and (max-width: 520px) {
+  .controls {
+    --offset-x: 3vw;
+    --offset-y: 1dvh;
+    font-size: min(16px, 3.8vw);
+  }
+  .download, .copy { padding-inline: .8em }
+  .copy { gap: .6em }
+}
+@media (max-height: 520px) {
+  .download, .copy { height: 44px }
 }
 @media (hover: hover) and (pointer: fine) {
-  .actions a:hover { text-decoration: underline; text-decoration-thickness: .09em }
-  .send:hover { background: #282828 }
+  .profile:hover, .printedEmail:hover { box-shadow: inset 0 -2px #ff502c }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .download svg, .send svg { transition: transform 180ms ease-out }
-  .download:hover svg { transform: translateY(3px) }
-  .send[data-status=idle]:is(:hover,:focus-visible) svg { transform: translateX(5px) }
-  .send[aria-disabled=true] svg { animation: dispatch 680ms ease-in-out infinite }
-  .receipt p, .receipt svg { animation: confirm 250ms ease-out }
+  .controls > * {
+    animation: hoverPaper 4.8s ease-in-out infinite;
+    transition: transform 170ms ease-out;
+  }
+  .controls .copy { animation-delay: -1.35s }
+  .controls > :focus-visible { animation-play-state: paused }
+  .controls > :active { transform: scale(.97) }
+  .copy path, .label span, .download svg {
+    transition: transform 180ms ease-out, opacity 150ms ease-out;
+    transform-origin: center;
+  }
+  .copy path:last-child { transform: scale(.82) }
+  .copy [role=status] { transform: translateY(5px) }
+  .copy[data-copied=true] .label span:first-child { transform: translateY(-5px) }
+  .copy[data-copied=true] :is([role=status], path:last-child) { transform: none }
+  @media (hover: hover) and (pointer: fine) {
+    .controls > :hover { animation-play-state: paused }
+    .controls > :hover:not(:active) { transform: translateY(-3px) }
+    .download:hover svg { transform: translateY(2px) }
+  }
 }
-@keyframes dispatch {
-  0%, 100% { transform: translateX(-6px) }
-  50% { transform: translateX(6px) }
-}
-@keyframes confirm {
-  from { transform: translateY(6px) }
+@keyframes hoverPaper {
+  0%, 100% { translate: 0 3px }
+  50% { translate: 0 -3px }
 }
 .record {
   position:fixed;

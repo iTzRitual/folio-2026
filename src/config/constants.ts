@@ -321,6 +321,9 @@ export const CONFIG = {
   workstation: {
     CONTACT_VH: 137,
     CONTACT_THRESHOLD: .35,
+    CONTACT_ACTIONS_ENTER: .925,
+    CONTACT_ACTIONS_EXIT: .1,
+    CONTACT_COPY_MS: 1800,
     WARMUP_BATCH_SIZE: 24,
     REVEAL_CATCH_UP_SECONDS: 0.45,
     CRT_MODEL_URL: "/glbs/crt-monitor.glb?v=bvm-8044qd-closed-badge",

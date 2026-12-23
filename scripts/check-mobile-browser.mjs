@@ -88,36 +88,39 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await send("Input.dispatchKeyEvent", { type: "keyDown", key: "End", code: "End", windowsVirtualKeyCode: 35 });
   await send("Input.dispatchKeyEvent", { type: "keyUp", key: "End", code: "End", windowsVirtualKeyCode: 35 });
   await wait("!!document.querySelector('[aria-label=Contact][role=group]:not([hidden]):not([inert]) a[download]')");
-  assert.equal(await evaluate("document.querySelector('[role=group][aria-label=Contact] a').href"), "mailto:hello@natanmokrzycki.com");
-  await wait(`document.querySelector('[role=group][aria-label=Contact]').style.transform.startsWith('matrix(')`);
+  const paper = "document.querySelector('[role=group][aria-label=Contact]')";
+  const copy = `${paper}.querySelector('button[data-copied]')`;
+  await wait(`${paper}.style.transform.startsWith('matrix(') && ${paper}.querySelector('img')?.naturalWidth > 0`);
   assert.ok(await evaluate(`(() => {
-    const paper = document.querySelector('[role=group][aria-label=Contact]');
-    const experience = paper.querySelector('section');
-    const form = paper.querySelector('form');
-    const controls = [...paper.querySelectorAll('a, input, textarea, button')];
-    return paper.scrollWidth <= paper.clientWidth && paper.scrollHeight <= paper.clientHeight
-      && experience.scrollHeight <= experience.clientHeight && form.scrollHeight <= form.clientHeight
+    const paper = ${paper};
+    const download = paper.querySelector('a[download]');
+    const page = paper.querySelector('img');
+    const actions = [download, ${copy}];
+    const record = document.querySelector('button[aria-label="Play Afterglow"]');
+    const controls = [...paper.querySelectorAll('a, button'), record];
+    return !paper.querySelector('form') && page.naturalWidth / page.naturalHeight === 595 / 842
+      && page.closest('a').href === download.href && download.pathname === '/cv/natan-mokrzycki.pdf'
+      && actions.every(el => {
+        const r = el.getBoundingClientRect();
+        return r.height >= 44 && r.bottom < record.getBoundingClientRect().top;
+      })
       && controls.every(el => {
         const r = el.getBoundingClientRect();
         return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
           && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
       });
-  })()`), "The experience entry fits and every link and form control is reachable on the held CV");
-  assert.ok(await evaluate(`(() => {
-    const form = document.querySelector('[aria-label=Contact] form');
-    if (!form || form.checkValidity()) return false;
-    form.elements.email.value = 'hello@example.com';
-    form.elements.message.value = 'Testing a draft';
-    if (!form.checkValidity()) return false;
-    form.requestSubmit();
-    return true;
-  })()`), "The letter accepts a reply address and message");
-  const action = "document.querySelector('[aria-label=Contact] form button')";
-  await wait(`${action}.textContent.includes('Write another')`);
-  assert.equal(await evaluate("document.querySelector('[aria-label=Contact] [role=status]').textContent"), "Message sent");
-  await tap(action);
-  await wait(`${action}.textContent.includes('Send message')`);
-  assert.ok(await evaluate("!document.querySelector('[aria-label=Contact] form').checkValidity()"));
+  })()`), "The full page, printed links, record and floating actions are reachable on mobile");
+  await evaluate(`Object.defineProperty(navigator, "clipboard", {
+    configurable: true, value: { writeText: async value => { window.copiedEmail = value; } }
+  }); true`);
+  for (const control of [copy, `${paper}.querySelector('[aria-label="Copy printed email"]')`]) {
+    await tap(control);
+    await wait(`${copy}.querySelector('[role=status]').textContent === 'Email copied'`);
+    assert.equal(await evaluate("window.copiedEmail"), "n.mokrzycki@icloud.com");
+    await evaluate("delete window.copiedEmail");
+    await wait(`${copy}.dataset.copied === 'false'`);
+  }
+  await evaluate("delete navigator.clipboard");
   await evaluate("document.activeElement?.blur()");
   await evaluate("scrollTo(0, document.querySelector('[data-record-distance]').offsetTop - innerHeight)");
   await wait("Math.abs(scrollY + innerHeight - document.querySelector('[data-record-distance]').offsetTop) < 2 && !!document.querySelector('.workstation-html-overlay-hidden')");
@@ -149,5 +152,5 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await send("Emulation.setEmulatedMedia", { features: [{name:"prefers-reduced-motion",value:"reduce"}] });
   await send("Page.navigate", { url: new URL(path, base).href });
   await wait(`${status} && !!document.querySelector('[data-study-scroll]')`);
-  return "PASS: mobile WebGL, eight viewports, theme, contact form, CV, eight scroll previews, touch entry, history, CRT login, editor launch, touch scroll, logout, reverse scroll and reduced-motion direct entry.";
+  return "PASS: mobile WebGL, eight viewports, theme, CV download, email copy, eight scroll previews, touch entry, history, CRT login, editor launch, touch scroll, logout, reverse scroll and reduced-motion direct entry.";
 }

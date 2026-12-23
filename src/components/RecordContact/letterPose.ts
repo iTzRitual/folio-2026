@@ -15,7 +15,7 @@ export function createLetterPose() {
   const euler = new Euler();
   const origin = new Vector3(-.212, .009, .025);
 
-  return (page: Group, hand: Group, camera: Camera, w: number, h: number, progress: number, keyboardOffset: number, framing: RecordFrame, lower = 0, drift = 0) => {
+  return (page: Group, hand: Group, camera: Camera, w: number, h: number, progress: number, framing: RecordFrame, lower = 0, drift = 0) => {
     const narrow = 1 - MathUtils.smoothstep(w / h, .52, 1.42);
     const lift = MathUtils.smootherstep(progress, .655, .99);
     const reach = MathUtils.smootherstep(progress, .49, .69);
@@ -25,16 +25,15 @@ export function createLetterPose() {
     hand.visible = reach > 0;
     if (!reach) return;
     const slide = 1 - reach;
-    hand.position.set(-paperWidth / 2 + .041 - .42 * slide, -.035 - .19 * slide, .06 * slide ** 3 - .002);
+    hand.position.set(-paperWidth / 2 + .032 - .004 * narrow - .42 * slide, -.011 - .19 * slide, .06 * slide ** 3 - .002);
     hand.rotation.z = -.21 - .19 * slide;
     if (!lift) return;
 
-    page.parent!.updateWorldMatrix(true, false);
     relative.copy(page.parent!.matrixWorld).invert().multiply(camera.matrixWorld);
     const portrait = Number(w / h < 1.04);
     const sheet = MathUtils.lerp(Math.min(w * .318, h * .56, 510), Math.min(w * .817, h * .36, 480), portrait) * framing.paperScalePercent / 100;
     const cx = MathUtils.lerp(w * .258, w * .533, portrait) + w * (framing.paperXPercent / 100 - .13 * lower);
-    const cy = MathUtils.lerp(h * .495, h * .957 - sheet * sheetHeight / (2 * sheetWidth), portrait) + keyboardOffset + h * (framing.paperYPercent / 100 + 1.16 * lower - CONFIG.scrollLoop.DRIFT_LIFT * drift);
+    const cy = MathUtils.lerp(h * .495, h * .957 - sheet * sheetHeight / (2 * sheetWidth), portrait) + h * (framing.paperYPercent / 100 + 1.16 * lower - CONFIG.scrollLoop.DRIFT_LIFT * drift);
     const distance = .29;
     const pixel = 2 * distance / (h * camera.projectionMatrix.elements[5]);
     const depth = relative.getMaxScaleOnAxis();
