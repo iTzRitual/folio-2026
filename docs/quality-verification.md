@@ -12,6 +12,8 @@ Use Node 22 or newer and an installed Chrome or Edge. Set `BROWSER_BINARY` when 
 | `npm run test:model` | Mounted model topology, compiled transmission samples, simulation activity and video lifecycle through quality and visibility changes |
 | `npm run test:layout` | Desktop DOM mirrors at four viewports, three Bio variants and both pointer modes, including line widths and Bio reachability |
 | `npm run test:mobile` | Eight touch viewports, theme, scroll-driven previews, case study flight, browser history, workstation reveal and reduced-motion direct entry |
+| `npm run test:loops -- --site` | After a production build, scroll the homepage through the workstation, contact sheet and wave, then reverse to check the draft and reduced motion |
+| `npm run test:loops` | Compare experimental transitions on the development route `/lab/loops`, including the three drift variants, narrow framing and reverse touch input |
 | `npm run test:portfolio` | Keyboard study entry/reading/return, native focus, responsive reflow and complete history camera handoff |
 | `npm run test:scrollbar` | Native capture, outside release, cancellation, resize and subsequent click |
 | `npm run test:desktop` | Interrupted app switches and independent return snapshots through native controls |

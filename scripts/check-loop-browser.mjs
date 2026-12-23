@@ -72,6 +72,52 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, mobile: false, deviceScaleFactor: 1 });
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
   await send("Page.navigate", { url });
+  const activeCV = "!!document.querySelector('[role=group][aria-label=Contact]:not([inert]):not([hidden]) a[download]')";
+  const draft = "document.querySelector('[aria-label=Contact] textarea')";
+  const wheel = deltaY => send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 120, y: 120, deltaX: 0, deltaY });
+  if (new URL(url).pathname === "/") {
+    await wait("document.querySelector('.js-only-app')?.dataset.rendererStatus === 'ready' && !document.querySelector('[data-loader-count]') && document.fonts.status === 'loaded'");
+    assert.equal(await evaluate("!!document.querySelector('[data-loop-controls]')"), false);
+    assert.equal(await evaluate("scrollY"), 0);
+    const paper = "document.querySelector('[aria-label=Contact][role=group]')";
+    const mask = `getComputedStyle(${paper}).maskImage`;
+    const limit = await evaluate("document.documentElement.scrollHeight - innerHeight");
+    const contact = await evaluate("document.querySelector('[data-loop-distance]').offsetTop - innerHeight");
+    const middle = Math.round(contact + (limit - contact) * .6);
+    const at = y => wait(`Math.abs(scrollY - ${y}) <= 1`);
+    const capture = async name => {
+      const { data } = await send("Page.captureScreenshot", { format: "jpeg", quality: 97 });
+      await writeFile(path.join(directory, `site-${name}.jpg`), Buffer.from(data, "base64"));
+    };
+    await wheel(limit);
+    await at(await evaluate("document.querySelector('[data-record-distance]').offsetTop - innerHeight"));
+    await wheel(limit);
+    await at(contact);
+    await wait(activeCV);
+    assert.equal(await evaluate(mask), "none");
+    await capture("cv");
+    await evaluate(`${draft}.value = 'Unsent draft'`);
+    await wheel(middle - contact);
+    await at(middle);
+    await wait(`${paper}.inert && !${paper}.hidden && ${mask} !== 'none'`);
+    assert.match(await evaluate(mask), /^linear-gradient/, "The wave crosses the raised CV");
+    await capture("wave");
+    await wheel(limit - middle + 75);
+    await at(75);
+    await wait(`${paper}.hidden`);
+    await wheel(middle - limit - 75);
+    await at(middle);
+    await wait(`!${paper}.hidden && ${mask}.startsWith('linear-gradient')`);
+    await wheel(contact - middle);
+    await at(contact);
+    await wait(activeCV);
+    assert.equal(await evaluate(mask), "none");
+    assert.equal(await evaluate(`${draft}.value`), "Unsent draft");
+    assert.equal(await evaluate("document.querySelector('.js-only-app canvas').getContext('webgl2').getError()"), 0);
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    await wait(`!document.querySelector('[data-loop-distance]') && ${activeCV}`);
+    return "PASS: homepage stops at the workstation and CV, waves to the hero, reverses with the draft intact and ends at contact for reduced motion.";
+  }
   await wait("!!document.querySelector('[data-loop-controls]') && scrollY > 0 && document.fonts.status === 'loaded'");
   if (process.env.LOOP_FRAMES) await new Promise(resolve => setTimeout(resolve, 4500));
   await evaluate(`(${observeLoop.toString()})(${Boolean(process.env.LOOP_FRAMES)})`);
@@ -81,9 +127,7 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     const desk = travel.offsetTop - innerHeight;
     return { desk, contact: desk + travel.offsetHeight };
   })()`);
-  const activeCV = "!!document.querySelector('[role=group][aria-label=Contact]:not([inert]):not([hidden]) a[download]')";
   await wait(activeCV);
-  const draft = "document.querySelector('[aria-label=Contact] textarea')";
   if (!process.env.LOOP_FRAMES) {
     await evaluate(`${draft}.value = 'Unsent draft'`);
     const compare = "document.querySelector('[aria-label=\"Porównaj trzy wersje Dryfu\"]')";
@@ -126,7 +170,6 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     }
     console.log(`PASS: variant ${index}, ${count + 1} WebGL frames in ${Date.now() - start}ms`);
   }
-  const wheel = deltaY => send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 120, y: 120, deltaX: 0, deltaY });
   if (process.env.LOOP_FRAMES) await evaluate("delete performance.now");
   await wheel(-300);
   await wait(`Math.abs(scrollY - ${limit - 300}) <= 1`);

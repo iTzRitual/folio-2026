@@ -109,11 +109,16 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     };
     links.style.setProperty("opacity", String(MathUtils.smoothstep(t, .17, .265) * (contact.reduced ? 1 - exit : 1)));
     if (drift && view) {
-      disc.current.updateWorldMatrix(true, false);
-      screen.multiplyMatrices(projection, disc.current.matrixWorld);
-      const e = screen.elements;
-      const unit = e[15] * size.height;
-      setDriftFront(view.driftFront, drift, phase, size.width / size.height, e[12] / unit, e[13] / unit);
+      let discX = 0, discY = 0;
+      if (drift === "drift-vinyl") {
+        disc.current.updateWorldMatrix(true, false);
+        screen.multiplyMatrices(projection, disc.current.matrixWorld);
+        const e = screen.elements;
+        const unit = e[15] * size.height;
+        discX = e[12] / unit;
+        discY = e[13] / unit;
+      }
+      setDriftFront(view.driftFront, drift, phase, size.width / size.height, discX, discY);
     } else {
       align(button,disc.current,vinylPlane);
     }

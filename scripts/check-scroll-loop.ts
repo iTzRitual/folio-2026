@@ -8,7 +8,7 @@ import { driftInkMask, driftPhase, setDriftFront } from "@/components/RecordCont
 import { createRecordJourney } from "@/components/RecordContact/camera";
 
 assert.equal(new Set(LOOP_VARIANTS).size, 7);
-assert.ok(LOOP_VARIANTS.includes(CONFIG.scrollLoop.DEFAULT));
+assert.equal(CONFIG.scrollLoop.DEFAULT, "drift");
 const close = (x: number, y: number) => assert.ok(Math.abs(x - y) < 1e-8, `${x} ≠ ${y}`);
 
 for (const height of [375, 722, 844, 1440]) {

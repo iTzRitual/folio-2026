@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import Home from "../../page";
 
 export const metadata = {
@@ -6,5 +7,6 @@ export const metadata = {
 };
 
 export default function LoopLab() {
+  if (process.env.NODE_ENV !== "development") notFound();
   return <Home />;
 }

@@ -118,6 +118,7 @@ try {
   const mobile = process.argv.includes("--mobile");
   const loading = process.argv.includes("--loading");
   const loops = process.argv.includes("--loops");
+  const siteLoop = loops && process.argv.includes("--site");
   const portfolio = process.argv.includes("--portfolio");
   const scrollbar = process.argv.includes("--scrollbar");
   const recovery = process.argv.includes("--recovery");
@@ -130,14 +131,14 @@ try {
   if (!base) {
     const port = await freePort();
     base = `http://127.0.0.1:${port}`;
-    server = spawn(process.execPath, [path.join(root, "node_modules/next/dist/bin/next"), profiling ? "start" : "dev", "-p", String(port)], {
+    server = spawn(process.execPath, [path.join(root, "node_modules/next/dist/bin/next"), profiling || siteLoop ? "start" : "dev", "-p", String(port)], {
       cwd: root, windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
     });
     const record = chunk => { serverOutput = (serverOutput + chunk).slice(-8000); };
     server.stdout.on("data", record);
     server.stderr.on("data", record);
   }
-  const url = new URL(loops ? "/lab/loops" : mobile || profiling || loading ? "/" : "/lab/regression", base).href;
+  const url = siteLoop ? new URL(base).href : new URL(loops ? "/lab/loops" : mobile || profiling || loading ? "/" : "/lab/regression", base).href;
   await waitForServer(url, server);
   browser = spawn(binary, [
     "--headless=new", "--no-first-run", "--no-default-browser-check",

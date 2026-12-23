@@ -106,7 +106,7 @@ export default function LoopPreview({ variant, onChange, overflowViewports, redu
 
   useEffect(() => {
     if (!lenis && !reducedMotion) return;
-    const initial = loopFromId(location.hash.slice(1));
+    const initial = loopFromId(location.hash.slice(1)) ?? loopFromId(new URLSearchParams(location.search).get("loop"));
     if (initial) onChange(initial);
     const first = requestAnimationFrame(() => {
       stop();

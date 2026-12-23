@@ -1,11 +1,10 @@
 import { LOOP_VARIANTS } from "@/lib/scrollLoop";
 import { CONFIG } from "@/config/constants";
 
-export const loopShader = `
+const driftShader = `
 uniform sampler2D uRoom;
 uniform vec4 uDriftFront;
 uniform float uProgress;
-uniform int uMode;
 
 float hashCell(vec2 p) {
   vec3 v = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
@@ -40,7 +39,7 @@ vec3 drift(vec2 uv, float t, vec2 ratio) {
   float swell = 4.0 * wave * (1.0 - wave);
   vec2 q = uv * ratio;
   vec2 point = vec2(q.x, 1.0 - q.y);
-  bool circular = uDriftFront.w > 0.5;
+  bool circular = ${process.env.NODE_ENV === "development" ? "uDriftFront.w > 0.5" : "false"};
   vec2 axis = uDriftFront.xy;
   vec2 radius = point - axis;
   float distanceToFront = uDriftFront.z - (circular ? length(radius) : dot(point, axis));
@@ -66,6 +65,15 @@ vec3 drift(vec2 uv, float t, vec2 ratio) {
   color = mix(color, ice * 0.4, band * (0.25 + 0.45 * fog));
   return color + ice * (stars * (band * 2.8 + swell * 0.12) + 0.025 * band);
 }
+`;
+
+export const loopShader = process.env.NODE_ENV !== "development" ? `${driftShader}
+void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+  vec2 ratio = vec2(resolution.x / resolution.y, 1.0);
+  outputColor = vec4(drift(uv, uProgress, ratio), 1.0);
+}
+` : `${driftShader}
+uniform int uMode;
 
 vec3 orbit(vec2 uv, float t, vec2 ratio) {
   float sweep = smoothstep(0.0, 1.0, t);
