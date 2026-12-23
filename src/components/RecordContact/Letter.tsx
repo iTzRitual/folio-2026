@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import Image from "next/image";
 import { CONFIG } from "@/config/constants";
 import { contactSheet, heroContent } from "@/data/content";
 import { sheetHeight, sheetWidth } from "./letterPose";
+import { CvPager } from "./CvPager";
 import styles from "./contact.module.css";
 
-const { email, pdf, page, links } = contactSheet;
+const { email, pdf, pages, links } = contactSheet;
 
-export function Letter({ children }: { children?: ReactNode }) {
+export function Letter({ children, alternatePrint }: { children?: ReactNode; alternatePrint: RefObject<HTMLImageElement | null> }) {
+  const [index, setIndex] = useState(0);
+  const [requested, requestPage] = useState(0);
   const [copied, setCopied] = useState(false);
   const timer = useRef(0);
 
@@ -27,15 +30,22 @@ export function Letter({ children }: { children?: ReactNode }) {
   }
 
   return <>
-    <a className={styles.page} href={pdf} target="_blank" rel="noopener" aria-label="Open full CV (PDF, 3 pages)">
-      <Image src={page} width={sheetWidth} height={sheetHeight} alt={`${heroContent.title} — CV, page 1`}
-        draggable={false} unoptimized loading="eager" fetchPriority="low" />
+    <a className={styles.page} href={index ? `${pdf}#page=${index + 1}` : pdf} target="_blank" rel="noopener"
+      aria-label="Open full CV (PDF, 3 pages)" aria-busy={requested !== index}>
+      {pages.map((src, i) => (i === index || i === requested) && (
+        <Image key={src} src={src} width={sheetWidth} height={sheetHeight} alt={`${heroContent.title} — CV, page ${i + 1}`}
+          ref={i && i === index ? alternatePrint : undefined} hidden={i !== index}
+          draggable={false} unoptimized loading="eager" fetchPriority={i === index ? "low" : "high"}
+          onLoad={() => { if (i === requested) setIndex(i); }}
+          onError={() => requestPage(index)} />
+      ))}
     </a>
-    {links.map(({ label, href, left, width }) =>
+    {index === 0 && links.map(({ label, href, left, width }) =>
       <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={label}
         className={styles.profile} style={{ left, width }} />
     )}
-    <button className={styles.printedEmail} type="button" onClick={copyEmail} tabIndex={-1} aria-label="Copy printed email" />
+    {index === 0 && <button className={styles.printedEmail} type="button" onClick={copyEmail} tabIndex={-1} aria-label="Copy printed email" />}
+    <CvPager index={index} count={pages.length} onChange={requestPage} />
     <div className={styles.controls}>
       <a className={styles.download} href={pdf} download={`${heroContent.title} CV.pdf`}>
         Download CV

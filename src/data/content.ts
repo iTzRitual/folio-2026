@@ -31,7 +31,11 @@ export type ThemeOption = (typeof headerContent.themeOptions)[number];
 export const contactSheet = {
     email: "n.mokrzycki@icloud.com",
     pdf: "/cv/natan-mokrzycki.pdf",
-    page: "/cv/natan-mokrzycki.webp",
+    pages: [
+        "/cv/natan-mokrzycki.webp",
+        "/cv/natan-mokrzycki-2.webp",
+        "/cv/natan-mokrzycki-3.webp",
+    ],
     links: [
         { label: "Portfolio", href: "https://folio-2026-alpha.vercel.app/", left: 220, width: 50 },
         { label: "GitHub", href: "https://github.com/iTzRitual", left: 276, width: 41 },

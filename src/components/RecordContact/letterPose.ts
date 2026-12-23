@@ -68,9 +68,12 @@ export function createLetterPose() {
 
     relative.copy(page.parent!.matrixWorld).invert().multiply(camera.matrixWorld);
     const portrait = Number(w / h < 1.04);
-    const sheet = MathUtils.lerp(Math.min(w * .318, h * .56, 510), Math.min(w * .817, h * .36, 480), portrait) * framing.paperScalePercent / 100;
+    const bottom = h - paper.PAGER_SPACE;
+    const room = Math.max(0, bottom - (portrait ? h * .43 : 18));
+    const sheet = Math.min(room * sheetWidth / sheetHeight, portrait ? Math.min(w * .817, h * .36, 480) : Math.min(w * .318, h * .56, 510)) * framing.paperScalePercent / 100;
     const cx = MathUtils.lerp(w * .258, w * .533, portrait) + w * (framing.paperXPercent / 100 - .13 * lower);
-    const cy = MathUtils.lerp(h * .495, h * .957 - sheet * sheetHeight / (2 * sheetWidth), portrait) + h * (framing.paperYPercent / 100 + 1.16 * lower - CONFIG.scrollLoop.DRIFT_LIFT * drift);
+    const center = Math.min(portrait ? h : h * .495, bottom - sheet * sheetHeight / (2 * sheetWidth));
+    const cy = center + h * (framing.paperYPercent / 100 + 1.16 * lower - CONFIG.scrollLoop.DRIFT_LIFT * drift);
     const distance = .29;
     const pixel = 2 * distance / (h * camera.projectionMatrix.elements[5]);
     const depth = relative.getMaxScaleOnAxis();

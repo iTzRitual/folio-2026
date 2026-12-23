@@ -45,7 +45,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const { workstation: w } = useDebugSettings();
   const { x, y, z } = w.turntablePosition;
   const arm = useMemo(() => model.getObjectByName("Tonearm_Pivot"), [model]);
-  const ink = useLoader(WorkstationTextureLoader, contactSheet.page);
+  const ink = useLoader(WorkstationTextureLoader, contactSheet.pages[0]);
   const [stock, vinyl, print] = useMemo(() => [paperTexture(), pressVinyl(), printLabel()], []);
   const surface = useMemo(() => createPaperSurface(stock, ink), [stock, ink]);
   const lastFlat = useRef(-1);
@@ -100,6 +100,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     arm?.rotation.set(player.pitch, player.yaw, 0, "YXZ");
     if (t === 0 && last.current === 0) return;
     const lift = paperLift(t);
+    surface.setPrint(contact.alternatePrint.current);
     const flat = surface.update(lift, dt, contact.reduced || exit > 0, size.width / size.height, paperDrag(t));
     if (lastFlat.current !== flat) {
       links.style.setProperty("--flat", String(flat));

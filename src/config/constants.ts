@@ -345,6 +345,7 @@ export const CONFIG = {
       GRIP_X: .7,
     },
     PAPER: {
+      PAGER_SPACE: 64,
       OVERHANG: .043,
       REACH_PAN: .12,
       REST_X: -.212,

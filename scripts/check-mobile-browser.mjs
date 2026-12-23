@@ -121,6 +121,13 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
     await wait(`${copy}.dataset.copied === 'false'`);
   }
   await evaluate("delete navigator.clipboard");
+  const pageLink = `${paper}.querySelector('a[aria-label^="Open full CV"]')`;
+  for (const [direction, number] of [["Next", 2], ["Next", 3], ["Previous", 2], ["Previous", 1]]) {
+    await tap(`${paper}.querySelector('[aria-label="${direction} CV page"]')`);
+    await wait(`${pageLink}.querySelector('img:not([hidden])')?.alt.endsWith("page ${number}")`);
+    assert.equal(await evaluate(`${pageLink}.hash`), number > 1 ? `#page=${number}` : "");
+    assert.equal(await evaluate(`!!${paper}.querySelector('[aria-label="Copy printed email"]')`), number === 1);
+  }
   await evaluate("document.activeElement?.blur()");
   await evaluate("scrollTo(0, document.querySelector('[data-record-distance]').offsetTop - innerHeight)");
   await wait("Math.abs(scrollY + innerHeight - document.querySelector('[data-record-distance]').offsetTop) < 2 && !!document.querySelector('.workstation-html-overlay-hidden')");

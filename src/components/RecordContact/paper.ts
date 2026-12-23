@@ -1,4 +1,4 @@
-import { DoubleSide, MathUtils, PlaneGeometry, ShaderMaterial, type Texture } from "three";
+import { DoubleSide, MathUtils, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Texture } from "three";
 import { CONFIG } from "@/config/constants";
 import { paperAngle, paperHeight, paperEdgeX, paperWidth } from "./letterPose";
 
@@ -47,6 +47,8 @@ export function createPaperFlex() {
 
 export function createPaperSurface(stock: Texture, ink: Texture) {
   const flex = createPaperFlex();
+  const alternate = new Texture<HTMLImageElement>();
+  alternate.colorSpace = SRGBColorSpace;
   const geometry = new PlaneGeometry(paperWidth, paperHeight, 40, 32);
   const separation = { value: 0 };
   const angle = { value: 0 };
@@ -143,6 +145,13 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
   return {
     mesh: { geometry, material },
     shadow: { geometry, material: shadow },
+    setPrint(image: HTMLImageElement | null) {
+      if (image && image !== alternate.image) {
+        alternate.image = image;
+        alternate.needsUpdate = true;
+      }
+      uniforms.ink.value = image ? alternate : ink;
+    },
     update(lift: number, dt: number, still: boolean, aspect: number, drag: number) {
       const { bend, curl, flat } = flex(lift, dt, still);
       angle.value = paperAngle(aspect, drag);
@@ -154,6 +163,7 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
       return flat;
     },
     dispose() {
+      alternate.dispose();
       shadow.dispose();
       material.dispose();
       geometry.dispose();

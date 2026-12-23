@@ -1,0 +1,67 @@
+.pager {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform-origin: 50% 0;
+  transform: translateX(-50%) scale(var(--inverse-scale, 1)) translateY(12px);
+  opacity: var(--presence, 0);
+  display: flex;
+  align-items: center;
+  width: max-content;
+  height: 36px;
+  border-radius: 3px;
+  background: #171717;
+  color: #fff;
+  box-shadow: inset 0 1px 0 #ffffff35, 0 1.5px 0 #090909, 0 3px 6px #170e0924, 0 8px 16px -4px #170e0938;
+}
+
+.counter {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  place-items: center;
+  min-width: 46px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.counter span { opacity: .56 }
+
+.arrow {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.arrow:first-child svg { rotate: 180deg }
+.arrow[aria-disabled=true] {
+  cursor: default;
+  color: #ffffff60;
+}
+.pager .arrow:focus-visible {
+  outline: 2px solid #ff502c;
+  outline-offset: -6px;
+}
+.arrow::before {
+  content: "";
+  position: absolute;
+  inset: 6px 2px;
+  border-radius: 2px;
+  background: #fff;
+  opacity: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .arrow[aria-disabled=false]:hover::before { opacity: .09 }
+}
+.arrow:active::before { opacity: .16 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .arrow::before { transition: opacity 140ms ease }
+  .arrow svg { transition: transform 160ms cubic-bezier(.23, 1, .32, 1) }
+  @media (hover: hover) and (pointer: fine) {
+    .arrow[aria-disabled=false]:hover:not(:active) svg { transform: translateX(2px) }
+  }
+  .arrow:active svg { transform: scale(.95) }
+}

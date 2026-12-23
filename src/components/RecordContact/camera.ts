@@ -18,6 +18,7 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
     setFraming(value: RecordFrame) { framing = value; },
     getFraming: () => framing,
     links: createRef<HTMLDivElement>(),
+    alternatePrint: createRef<HTMLImageElement>(),
     messages: messages ? createRef<HTMLDivElement>() : undefined,
     exitView: null,
     arrival: 1,

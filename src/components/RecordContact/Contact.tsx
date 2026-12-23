@@ -30,7 +30,7 @@ export function ContactLinks({ contact }: { contact: NonNullable<Journey["contac
   }, [player]);
   return <>
     <div ref={links} className={styles.actions} style={{ width: sheetWidth, height: sheetHeight }} role="group" aria-label="Contact" hidden>
-      <Letter>
+      <Letter alternatePrint={contact.alternatePrint}>
         {contact.messages && <Messages screen={contact.messages} player={player} />}
       </Letter>
     </div>

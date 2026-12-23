@@ -17,6 +17,7 @@ export type Journey = {
     player: RecordPlayer;
     reduced: boolean;
     links: RefObject<HTMLDivElement | null>;
+    alternatePrint: RefObject<HTMLImageElement | null>;
     messages?: RefObject<HTMLDivElement | null>;
     progress: number;
   };
