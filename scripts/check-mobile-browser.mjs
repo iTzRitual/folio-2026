@@ -128,6 +128,68 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
     assert.equal(await evaluate(`${pageLink}.hash`), number > 1 ? `#page=${number}` : "");
     assert.equal(await evaluate(`!!${paper}.querySelector('[aria-label="Copy printed email"]')`), number === 1);
   }
+  const bubble = `${paper}.querySelector('button[aria-controls="contact-messages"]')`;
+  const phone = "document.getElementById('contact-messages')";
+  const raised = `!${phone}.hidden && !${phone}.inert && document.body.style.overflow === 'hidden'`;
+  const lowered = `${phone}.hidden && !${paper}.hidden && !${paper}.inert && document.body.style.overflow !== 'hidden'`;
+  const draft = `${phone}.querySelector('textarea')`;
+  const suggestion = `[...${phone}.querySelectorAll('button')].find(el => el.textContent === 'A project')`;
+  const contactY = await evaluate("scrollY");
+  await wait(`!!${bubble} && ${lowered}`);
+  await evaluate(`(() => {
+    const phone = ${phone};
+    window.chatArrival = [];
+    const observer = new MutationObserver(() => {
+      const count = phone.querySelectorAll('[role=log] p').length;
+      const replies = !!${suggestion};
+      if (count === window.chatArrival.at(-1)?.count && !replies) return;
+      window.chatArrival.push({ count, replies, raised: !phone.inert && !phone.hidden });
+      if (replies) observer.disconnect();
+    });
+    observer.observe(phone, { subtree: true, childList: true, attributeFilter: ['hidden', 'inert'] });
+    return true;
+  })()`);
+  await tap(bubble);
+  await wait(`${raised} && !!${suggestion}`);
+  assert.deepEqual(await evaluate("window.chatArrival.filter(event => event.count || event.replies)"), [
+    { count: 1, replies: false, raised: true },
+    { count: 2, replies: true, raised: true },
+  ], "The phone rises before the greeting, prompt and quick replies");
+  await evaluate("delete window.chatArrival");
+  assert.ok(await evaluate(`(() => {
+    const phone = ${phone};
+    const r = phone.getBoundingClientRect();
+    return (${paper}.inert || ${paper}.hidden) && phone.style.transform.startsWith('matrix3d(')
+      && r.width > innerWidth * .7 && r.left > 0 && r.right < innerWidth && r.top > 0 && r.bottom < innerHeight
+      && parseFloat(getComputedStyle(${draft}).fontSize) >= 16
+      && !phone.querySelector('button[aria-pressed]') && !phone.textContent.includes('Afterglow');
+  })()`), "The raised phone has a readable projected screen and the CV is put away");
+  await tap(suggestion);
+  await wait(`document.activeElement === ${draft} && ${draft}.value.length > 0`);
+  await send("Input.insertText", { text: "an installation." });
+  const message = await evaluate(`${draft}.value`);
+  await tap(`${phone}.querySelector('[aria-label="Close messages"]')`);
+  await wait(lowered);
+  assert.equal(await evaluate("scrollY"), contactY);
+  await tap(bubble);
+  await wait(raised);
+  assert.equal(await evaluate(`${draft}.value`), message);
+  assert.equal(await evaluate(`${phone}.querySelectorAll('[role=log] p').length`), 2);
+  await tap(`${phone}.querySelector('[aria-label="Continue"]')`);
+  await wait(`!!${phone}.querySelector('input[type=email]')`);
+  await tap(`${phone}.querySelector('input[type=email]')`);
+  await send("Input.insertText", { text: "visitor@example.com" });
+  await tap(`${phone}.querySelector('[aria-label="Review draft"]')`);
+  const mail = `${phone}.querySelector('a[href^="mailto:"]')`;
+  await wait(`!!${mail}`);
+  const url = new URL(await evaluate(`${mail}.href`));
+  assert.equal(url.pathname, "n.mokrzycki@icloud.com");
+  assert.equal(url.searchParams.get("body"), `${message.trim()}\r\n\r\nReply to visitor@example.com`);
+  for (const type of ["keyDown", "keyUp"]) {
+    await send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  }
+  await wait(lowered);
+  assert.equal(await evaluate("scrollY"), contactY);
   await evaluate("document.activeElement?.blur()");
   await evaluate("scrollTo(0, document.querySelector('[data-record-distance]').offsetTop - innerHeight)");
   await wait("Math.abs(scrollY + innerHeight - document.querySelector('[data-record-distance]').offsetTop) < 2 && !!document.querySelector('.workstation-html-overlay-hidden')");
@@ -159,5 +221,5 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await send("Emulation.setEmulatedMedia", { features: [{name:"prefers-reduced-motion",value:"reduce"}] });
   await send("Page.navigate", { url: new URL(path, base).href });
   await wait(`${status} && !!document.querySelector('[data-study-scroll]')`);
-  return "PASS: mobile WebGL, eight viewports, theme, CV download, email copy, eight scroll previews, touch entry, history, CRT login, editor launch, touch scroll, logout, reverse scroll and reduced-motion direct entry.";
+  return "PASS: mobile WebGL, eight viewports, theme, CV download, pagination, email copy, phone handoff, chat draft and mailto review, eight scroll previews, touch entry, history, CRT login, editor launch, touch scroll, logout, reverse scroll and reduced-motion direct entry.";
 }

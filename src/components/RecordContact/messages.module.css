@@ -14,7 +14,22 @@
 @media (max-height: 520px) {
   .trigger { height: 44px }
 }
-.screen, .dialog {
+.modal {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.modal::backdrop { background: transparent }
+.screen {
   position: fixed;
   inset: 0 auto auto 0;
   overflow: hidden;
@@ -25,8 +40,6 @@
   -webkit-tap-highlight-color: transparent;
   text-size-adjust: none;
   -webkit-text-size-adjust: none;
-}
-.screen {
   z-index: 23;
   aspect-ratio: 69 / 149;
   transform-origin: 0 0;
@@ -40,19 +53,16 @@
   pointer-events: none;
   background: linear-gradient(130deg, #f8faff0f, transparent 46%), radial-gradient(ellipse 20% 15% at 104% 54%, #0009, transparent);
 }
-.dialog {
-  --visible: 100dvh;
-  --sheet: min(550px, 85dvh, var(--visible));
-  inset: calc(var(--top, 0px) + var(--visible) - var(--sheet)) 0 auto;
-  margin: 0 auto;
-  width: min(100%, 480px);
-  height: var(--sheet);
-  max-width: none;
-  max-height: none;
-  border-radius: 26px 26px 0 0;
-  overscroll-behavior: contain;
+.screen[data-keyboard] {
+  container-type: size;
+  inset: var(--top) auto auto var(--left);
+  width: var(--visible-width) !important;
+  height: var(--visible-height);
+  transform: none !important;
+  aspect-ratio: auto;
+  border-radius: 0;
 }
-.dialog::backdrop { background: #08090d80; backdrop-filter: blur(6px) }
+.screen[data-keyboard]::after { display: none }
 .chat {
   --pad: 5cqw;
   display: flex;
@@ -63,10 +73,13 @@
   letter-spacing: -.025em;
   background: radial-gradient(100% 34% at 52% 0, #242831, transparent), linear-gradient(#101116,#070709);
 }
-.dialog .chat {
+.modal .chat { font-size: clamp(15px, 5.85cqw, 18px) }
+.screen[data-keyboard] .chat {
+  --pad: 16px;
   font-size: 17px;
-  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  padding: env(safe-area-inset-top) 0 10px;
 }
+.screen[data-keyboard] :is(.status, .indicator) { display: none }
 .chat :is(button,a) {
   cursor: pointer;
   touch-action: manipulation;
@@ -120,27 +133,30 @@
   box-shadow: 0 0 0 1px #ffffff26;
 }
 .header strong { font-size: .88em; font-weight: 550 }
-.dialog .header {
-  flex-direction: row;
-  justify-content: start;
-  padding: 14px var(--pad);
-}
-.dialog .header img { width: 44px; height: 44px }
-.dialog .header strong { font-size: 1em }
 .close {
-  margin-left: auto;
-  background: #ffffff14;
-  border-radius: 50%;
-  padding: 10px;
-}
-.close svg { width: 24px; height: 24px }
-.screen .close {
   position: absolute;
   top: 16cqw;
   right: var(--pad);
-  padding: 2.8cqw;
+  display: grid;
+  place-items: center;
+  background: #ffffff14;
+  border-radius: 50%;
+  width: 12.6cqw;
+  aspect-ratio: 1;
 }
-.screen .close svg { width: 7cqw; height: 7cqw }
+.close svg { width: 55% }
+.modal .close { min-width: 44px }
+.screen[data-keyboard] .header {
+  flex-direction: row;
+  gap: 10px;
+  padding: 6px var(--pad);
+}
+.screen[data-keyboard] .header img { width: 36px; height: 36px }
+.screen[data-keyboard] .close {
+  position: static;
+  margin-left: auto;
+  width: 44px;
+}
 .thread {
   flex: 1;
   min-height: 0;
@@ -154,14 +170,14 @@
 .chat .thread:focus-visible { outline-offset: -2px }
 .history {
   display: flex;
+  flex: none;
   flex-direction: column;
   align-items: flex-start;
   gap: 2cqw;
-  margin-block: auto;
-  padding-block: 4cqw;
+  padding-block: min(6cqw, 18px);
 }
 .today { align-self: center; margin-bottom: 1.7cqw; color: #a7a7b0; font-size: .76em; font-weight: 500 }
-.history p, .reply, .track {
+.history p, .reply, .typing {
   padding: .56em .8em;
   max-width: 90%;
   border-radius: 1.23em;
@@ -170,45 +186,18 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.history p { border-bottom-left-radius: .38em }
-.track {
+.history p, .typing { border-bottom-left-radius: .38em }
+.typing {
   display: flex;
-  width: 97%;
   align-items: center;
-  padding: 3.4cqw;
-  gap: 3.4cqw;
-  background: linear-gradient(110deg, #74332b, #392529 90%);
-  box-shadow: inset 0 0 0 1px #ffffff0f;
-  border-radius: .4em 1.2em 1.2em .4em;
-  font-weight: 550;
+  gap: .22em;
+  min-height: 2.4em;
 }
-.track small {
-  display: block;
-  margin-top: .16em;
-  color: #f3c9c3;
-  font-size: .75em;
-  font-weight: 400;
-}
-.track svg { width: 11cqw; margin-left: auto }
-.vinyl {
-  flex: none;
-  position: relative;
-  width: 17cqw;
+.typing i {
+  width: .42em;
   aspect-ratio: 1;
+  background: #a7a7b0;
   border-radius: 50%;
-  background:
-    radial-gradient(#18161b 2%, #fe502a 3% 23%, transparent 24%),
-    repeating-radial-gradient(#0000 0 2px, #0005 2px 3px),
-    repeating-conic-gradient(#101013 0deg, #48454c 72deg, #101013 105deg 180deg);
-  box-shadow: 0 2px 5px #10070566;
-}
-.vinyl::after {
-  content: "";
-  position: absolute;
-  inset: 36% 45% auto;
-  height: 7%;
-  background: #141318;
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 .reply {
   align-self: flex-end;
@@ -271,6 +260,7 @@
   margin: .325em;
   background: #1683ff;
 }
+.composer button:disabled { background: #35373d; color: #b4b6bb; cursor: default }
 .composer svg { width: 68%; height: 68% }
 .composer [role="alert"] {
   position: absolute;
@@ -284,12 +274,13 @@
 }
 .review {
   display: grid;
+  flex: none;
   text-align: center;
   padding: .65em var(--pad) 0;
   gap: .55em;
   border-top: 1px solid #ffffff15;
 }
-.review span { font-size: .8em; color: #c1c2c8 }
+.review > span { font-size: .8em; color: #c1c2c8; text-wrap: balance }
 .review a {
   display: flex;
   justify-content: center;
@@ -302,6 +293,7 @@
 }
 .review svg { width: 1.1em }
 .review button { color: #72b8ff; font-size: .88em; padding: .16em }
+.review button svg { display: none }
 .indicator {
   width: 33%;
   height: 1.35cqw;
@@ -309,20 +301,66 @@
   background: #f3f3f3;
   margin: 6.7cqw auto 2.7cqw;
 }
-.dialog :is(.suggestions button,.review a,.review button,.composer button) { min-height: 44px }
-.dialog .composer button { min-width: 44px }
-@media (hover: hover) {
+.modal :is(.suggestions button, .review a, .review button, .composer button) { min-height: 44px }
+.modal .composer button { min-width: 44px; margin: 4px }
+.screen[data-keyboard] .suggestions { padding-block: 4px 10px }
+@container (max-width: 225px) {
+  .modal .chat { font-size: clamp(13px, 6.7cqw, 14px) }
+  .modal .header { flex-direction: row; justify-content: start; padding: 4px var(--pad) }
+  .modal .header img { display: none }
+  .modal .header strong { text-wrap: balance }
+  .modal .close { position: static; flex: none; margin-left: auto }
+  .modal .suggestions { flex-wrap: nowrap; overflow-x: auto; justify-content: start; scrollbar-width: none }
+  .modal .suggestions button { flex: none }
+  .modal .composer label { padding-left: .5em }
+  .modal .history:has(.reply) .today { display: none }
+  .modal .history { padding-block: 7px; gap: 4px }
+  .modal .history :is(p, .reply) { max-width: 100%; padding: .45em .62em }
+  .modal .review {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 5px;
+    padding-top: 5px;
+  }
+  .modal .review > span { grid-column: 1 / -1; font-size: 12px }
+  .modal .review a { padding: 0; gap: 3px; white-space: nowrap }
+  .modal .review button { display: grid; place-items: center; border-radius: 50%; background: #ffffff14 }
+  .modal .review button span { display: none }
+  .modal .review button svg { display: block; width: 20px }
+}
+@container (max-width: 190px) {
+  .modal .chat { --pad: 4cqw }
+  .modal .header { padding-block: 1px }
+  .modal .header strong { font-size: 12px }
+  .modal .suggestions { display: none }
+  .modal .composer label { padding-left: 6px }
+  .modal .composer button { margin: 3px 3px 3px 1px }
+  .modal .composer ::placeholder { font-size: min(10cqw, 16px); white-space: nowrap }
+  .modal .indicator { height: 2px; margin: 6px auto 4px }
+}
+@container (max-width: 150px) {
+  .modal .review a svg { display: none }
+}
+@container (max-height: 260px) {
+  .screen[data-keyboard] .header { padding-block: 0 }
+  .screen[data-keyboard] .suggestions { display: none }
+  .screen[data-keyboard] .history { padding-block: 4px; gap: 4px }
+  .screen[data-keyboard] .composer textarea { max-height: 1.22em }
+}
+@media (hover: hover) and (pointer: fine) {
   .suggestions button:hover { background: #1683ff2b }
-  .chat :is(.track,.reply,a,.composer button):hover { filter: brightness(1.13) }
+  .chat :is(.reply,a,.composer button:enabled,.close):hover { filter: brightness(1.13) }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .track[aria-pressed=true] .vinyl { animation: play 1.8s linear infinite }
   .chat :is(a,button) { transition: transform 155ms ease-out, background-color 155ms ease-out }
-  .chat :is(a,button):active { transform: scale(.965) }
-  .reply, .reply + p { animation: message 230ms cubic-bezier(.2,.8,.25,1) both }
+  .chat :is(a,button:enabled):active { transform: scale(.965) }
+  .history p, .reply, .suggestions { animation: message 230ms cubic-bezier(.2,.8,.25,1) both }
   .reply + p { animation-delay: 180ms }
-  .dialog[open] { animation: showChat 310ms cubic-bezier(.2,.8,.25,1) }
+  .typing i { animation: pulse 750ms ease-in-out infinite }
+  .typing i:nth-child(2) { animation-delay: 110ms }
+  .typing i:nth-child(3) { animation-delay: 220ms }
 }
-@keyframes play { to { transform: rotate(360deg) } }
+@keyframes pulse {
+  0%, 70%, 100% { opacity: .48 }
+  35% { opacity: 1; transform: translateY(-2px) }
+}
 @keyframes message { from { opacity: 0; transform: translateY(7px) scale(.98) } }
-@keyframes showChat { from { transform: translateY(100%) } }

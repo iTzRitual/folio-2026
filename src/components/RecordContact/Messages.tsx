@@ -5,11 +5,11 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { createPortal } from "react-dom";
 import { CONFIG } from "@/config/constants";
 import { contactMessages as copy, contactSheet, heroContent } from "@/data/content";
-import type { RecordPlayer } from "@/lib/recordPlayer";
-import { acquireRootScrollLock } from "@/lib/rootScrollLock";
+import { acquireRootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
 import styles from "./messages.module.css";
 
-const desktop = () => window.matchMedia(CONFIG.workstation.MESSAGES.DESKTOP_QUERY);
+const M = CONFIG.workstation.MESSAGES;
+const desktop = () => window.matchMedia(M.DESKTOP_QUERY);
 function subscribe(callback: () => void) {
   const media = desktop();
   media.addEventListener("change", callback);
@@ -37,95 +37,165 @@ function StatusBar() {
   </div>;
 }
 
-function Track({ player }: { player: RecordPlayer }) {
-  const playing = useSyncExternalStore(player.subscribe, player.isPlaying);
-  return <button type="button" className={styles.track} onClick={player.toggle} aria-pressed={playing}
-    aria-label={playing ? "Stop the turntable" : "Play Afterglow on the turntable"}>
-    <span className={styles.vinyl} />
-    <span>Afterglow<small>Vinyl · 0:48</small></span>
-    <svg viewBox="0 0 32 32" aria-hidden="true">
-      <circle cx="16" cy="16" r="16" fill="currentColor" />
-      <path d={playing ? "M11 11h10v10H11z" : "M12 9.5 23 16l-11 6.5z"} fill="#111" />
-    </svg>
-  </button>;
-}
-
 type Stage = "message" | "email" | "review";
 
-export default function Messages({ screen, player }: { screen: RefObject<HTMLDivElement | null>; player: RecordPlayer }) {
+function useKeyboardViewport(screen: RefObject<HTMLDivElement | null>, enabled: boolean) {
+  useLayoutEffect(() => {
+    const node = screen.current;
+    if (!enabled || !node) return;
+    const viewport = window.visualViewport;
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    const fit = () => {
+      if (width !== window.innerWidth) {
+        width = window.innerWidth;
+        height = window.innerHeight;
+      }
+      height = Math.max(height, window.innerHeight);
+      const visible = viewport?.height ?? window.innerHeight;
+      const keyboard = (viewport?.scale ?? 1) === 1 && height - visible > M.MOBILE.KEYBOARD_INSET;
+      node.toggleAttribute("data-keyboard", keyboard);
+      if (!keyboard) return;
+      node.style.setProperty("--visible-height", visible + "px");
+      node.style.setProperty("--visible-width", (viewport?.width ?? width) + "px");
+      node.style.setProperty("--top", (viewport?.offsetTop ?? 0) + "px");
+      node.style.setProperty("--left", (viewport?.offsetLeft ?? 0) + "px");
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    viewport?.addEventListener("resize", fit);
+    viewport?.addEventListener("scroll", fit);
+    return () => {
+      node.removeAttribute("data-keyboard");
+      window.removeEventListener("resize", fit);
+      viewport?.removeEventListener("resize", fit);
+      viewport?.removeEventListener("scroll", fit);
+    };
+  }, [enabled, screen]);
+}
+
+export default function Messages({ screen, reduced, lockRef }: {
+  screen: RefObject<HTMLDivElement | null>;
+  reduced: boolean;
+  lockRef?: RefObject<RootScrollLockLease | null>;
+}) {
   const wide = useSyncExternalStore(subscribe, () => desktop().matches);
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const dismiss = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const emailField = useRef<HTMLInputElement>(null);
   const mail = useRef<HTMLAnchorElement>(null);
   const thread = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const [phase, setPhase] = useState("down");
+  const [received, setReceived] = useState(0);
   const [stage, setStage] = useState<Stage>("message");
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const editing = stage === "message";
   const review = stage === "review";
+  const raised = open && phase === "raised";
+  const inHand = open || phase === "moving" || phase === "raised";
+  const visible = raised || (!open && inHand);
+  const ready = received === 2;
+  const [address, domain] = email.trim().split("@");
   const href = `mailto:${contactSheet.email}?subject=${encodeURIComponent(copy.subject)}&body=${encodeURIComponent(message.trim() + "\r\n\r\nReply to " + email.trim())}`;
+
+  useKeyboardViewport(screen, !wide && raised);
 
   function close() {
     setOpen(false);
-    trigger.current?.focus({ preventScroll: true });
+    if (wide) trigger.current?.focus({ preventScroll: true });
+    else restoreFocus.current = true;
   }
 
-  useEffect(() => {
-    const panel = screen.current;
-    if (!wide || !open || !panel) return;
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-    const focus = () => {
-      if (panel.inert || panel.hidden || !window.matchMedia("(pointer:fine)").matches) return;
-      if (document.activeElement === trigger.current)
-        (field.current ?? emailField.current ?? mail.current)?.focus({ preventScroll: true });
-    };
-    const observe = new MutationObserver(focus);
-    observe.observe(panel, { attributes: true, attributeFilter: ["inert", "hidden"] });
-    focus();
-    window.addEventListener("keydown", escape);
-    return () => {
-      observe.disconnect();
-      window.removeEventListener("keydown", escape);
-    };
-  }, [open, wide, screen]);
-
   useLayoutEffect(() => {
-    const node = dialog.current;
-    if (wide || !open || !node) return;
-    const lease = acquireRootScrollLock(window.scrollY, { preventNativeScroll: true });
-    const viewport = window.visualViewport;
-    const fit = () => {
-      node.style.setProperty("--visible", (viewport?.height ?? window.innerHeight) + "px");
-      node.style.setProperty("--top", (viewport?.offsetTop ?? 0) + "px");
+    const panel = screen.current;
+    if (!panel) return;
+    const sync = () => {
+      const current = panel.dataset.phase;
+      if (!current) return;
+      setPhase(current);
+      if (current === "away") setOpen(false);
+      if (current === "raised" && reduced) setReceived(2);
     };
-    fit();
-    viewport?.addEventListener("resize", fit);
-    viewport?.addEventListener("scroll", fit);
-    node.showModal();
-    return () => {
-      viewport?.removeEventListener("resize", fit);
-      viewport?.removeEventListener("scroll", fit);
-      node.close();
-      lease.release();
+    const observer = new MutationObserver(sync);
+    observer.observe(panel, { attributeFilter: ["data-phase"] });
+    sync();
+    return () => observer.disconnect();
+  }, [screen, wide, reduced]);
+
+  useEffect(() => {
+    if (!raised || ready) return;
+    const timer = window.setTimeout(() => setReceived(received + 1), received ? M.PROMPT_DELAY_MS : M.GREETING_MS);
+    return () => window.clearTimeout(timer);
+  }, [raised, ready, received]);
+
+  useEffect(() => {
+    if (!open || !wide) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.isComposing) {
+        setOpen(false);
+        trigger.current?.focus({ preventScroll: true });
+      }
     };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
   }, [open, wide]);
 
   useLayoutEffect(() => {
+    const node = dialog.current;
+    if (wide || !inHand || !node) return;
+    node.showModal();
+    const lease = acquireRootScrollLock(window.scrollY, { preventNativeScroll: true });
+    if (lockRef) lockRef.current = lease;
+    return () => {
+      node.close();
+      if (lockRef) lockRef.current = null;
+      lease.release();
+    };
+  }, [inHand, wide, lockRef]);
+
+  useLayoutEffect(() => {
+    if (inHand || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    const button = trigger.current;
+    if (phase !== "down" || !button) return;
+    const focus = () => button.focus({ preventScroll: true });
+    const controls = button.closest("[inert]");
+    if (!controls) return focus();
+    const observer = new MutationObserver(() => {
+      observer.disconnect();
+      if (document.activeElement === document.body) focus();
+    });
+    observer.observe(controls, { attributeFilter: ["inert"] });
+    return () => observer.disconnect();
+  }, [inHand, phase]);
+
+  useLayoutEffect(() => {
+    if (!raised) return;
+    const focus = wide && window.matchMedia("(pointer:fine)").matches
+      ? field.current ?? emailField.current ?? mail.current : dismiss.current;
+    focus?.focus({ preventScroll: true });
+  }, [raised, wide]);
+
+  useLayoutEffect(() => {
     const area = thread.current;
-    if (!area || editing || !open) return;
+    if (!area || !raised || editing) return;
     area.scrollTop = area.scrollHeight;
-    if (review) mail.current?.focus({ preventScroll: true });
-    else if (wide) emailField.current?.focus({ preventScroll: true });
-  }, [editing, review, open, wide]);
+  }, [raised, editing, review]);
+
+  useLayoutEffect(() => {
+    if (stage === "email") emailField.current?.focus({ preventScroll: true });
+    if (stage === "review") mail.current?.focus({ preventScroll: true });
+  }, [stage]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!ready || !raised) return;
     if (editing && !message.trim()) return setError("Write a message first.");
     if (!editing && (!email.trim() || !emailField.current?.validity.valid)) return setError("Enter a valid email address.");
     setError("");
@@ -139,28 +209,31 @@ export default function Messages({ screen, player }: { screen: RefObject<HTMLDiv
   }
 
   const chat = <div className={styles.chat} data-lenis-prevent="">
-    {wide && <StatusBar />}
+    {inHand && <StatusBar />}
     <div className={styles.header}>
       <Image src={copy.portrait} width={90} height={90} alt="" unoptimized draggable={false} />
       <strong>{heroContent.title}</strong>
-      <button type="button" aria-label="Close messages" className={styles.close} onClick={close}>
+      <button type="button" aria-label="Close messages" ref={dismiss} className={styles.close} onClick={close}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
       </button>
     </div>
     <div className={styles.thread} ref={thread} role="log" aria-label="Messages" tabIndex={0}>
-      <div className={styles.history}>
+      {visible && <div className={styles.history}>
         <div className={styles.today}>Today</div>
-        <p>{copy.greeting}</p>
-        <Track player={player} />
-        <p>{copy.prompt}</p>
+        {received > 0 && <p>{copy.greeting}</p>}
+        {ready ? <p>{copy.prompt}</p> : <span className={styles.typing} aria-hidden="true"><i /><i /><i /></span>}
         {!editing && <>
-          <button type="button" className={styles.reply} aria-label="Edit message" onClick={editMessage}>{message.trim()}</button>
+          <button type="button" className={styles.reply} aria-label="Edit message" aria-describedby="chat-message" onClick={editMessage}>
+            <span id="chat-message">{message.trim()}</span>
+          </button>
           <p>{copy.followUp}</p>
         </>}
-        {review && <button type="button" className={styles.reply} aria-label="Edit email" onClick={() => setStage("email")}>{email.trim()}</button>}
-      </div>
+        {review && <button type="button" className={styles.reply} aria-label="Edit email" aria-describedby="chat-email" onClick={() => setStage("email")}>
+          <span id="chat-email">{address}@<wbr />{domain}</span>
+        </button>}
+      </div>}
     </div>
-    {editing && !message && <div className={styles.suggestions}>
+    {visible && ready && editing && !message && <div className={styles.suggestions}>
       {copy.suggestions.map(({ label, text }) =>
         <button key={label} type="button" onClick={() => {
           setMessage(text);
@@ -171,7 +244,12 @@ export default function Messages({ screen, player }: { screen: RefObject<HTMLDiv
     {review ? <div className={styles.review}>
       <span>Send this draft from your email app.</span>
       <a ref={mail} href={href}>Open Mail <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11" /></svg></a>
-      <button type="button" onClick={editMessage}>Edit draft</button>
+      <button type="button" aria-label="Edit draft" onClick={editMessage}>
+        <span>Edit draft</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+          <path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4" />
+        </svg>
+      </button>
     </div> : <form onSubmit={submit} className={styles.composer} noValidate aria-label="Message Natan">
       {error && <span id="chat-error" role="alert">{error}</span>}
       <label>
@@ -192,24 +270,28 @@ export default function Messages({ screen, player }: { screen: RefObject<HTMLDiv
             if (event.target.validity.valid) setError("");
           }} />}
       </label>
-      <button type="submit" aria-label={editing ? "Continue" : "Review draft"}>
+      <button type="submit" disabled={!ready} aria-label={editing ? "Continue" : "Review draft"}>
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2.5" aria-hidden="true"><path d="M11 18V4M4.5 10.5 11 4l6.5 6.5" /></svg>
       </button>
     </form>}
-    {wide && <div className={styles.indicator} />}
+    <div className={styles.indicator} />
   </div>;
 
+  const display = <div id="contact-messages" ref={screen} className={styles.screen}
+    data-open={open} data-mobile={!wide} hidden inert={!raised} role={wide ? "dialog" : undefined}
+    aria-label={wide ? "Message Natan" : undefined}>{chat}</div>;
+
   return <>
-    <button type="button" aria-label="Message Natan" ref={trigger} aria-haspopup={wide ? undefined : "dialog"}
+    <button type="button" aria-label="Message Natan" ref={trigger} aria-haspopup="dialog"
       aria-controls="contact-messages" aria-expanded={open} className={styles.trigger} onClick={() => setOpen(!open)}>
       <svg viewBox="0 0 28 28" aria-hidden="true" fill="currentColor">
         <path d="M14 3C7 3 2 7.5 2 13.5c0 3 1.4 5.5 4 7.5l-1 5 6-2.5a15 15 0 0 0 3 .3c7 0 12-4.4 12-10.3S21 3 14 3Z" />
         {[9,14,19].map(x => <circle key={x} cx={x} cy="13.5" r="1.5" fill="#fc502c" />)}
       </svg>
     </button>
-    {createPortal(wide ?
-      <div id="contact-messages" ref={screen} className={styles.screen} data-open={open} hidden>{chat}</div> :
-      <dialog id="contact-messages" ref={dialog} className={styles.dialog} aria-label="Message Natan" onClose={() => setOpen(false)}
-        onClick={event => { if (event.target === event.currentTarget) setOpen(false); }}>{chat}</dialog>, document.body)}
+    {createPortal(wide ? display :
+      <dialog ref={dialog} className={styles.modal} aria-label="Message Natan" data-lenis-prevent=""
+        onCancel={event => { event.preventDefault(); close(); }}
+        onClick={event => { if (event.target === event.currentTarget) close(); }}>{display}</dialog>, document.body)}
   </>;
 }

@@ -99,7 +99,7 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     const checkActions = async () => {
       assert.equal(await evaluate(`getComputedStyle(${actions}).opacity`), "1");
       assert.equal(await evaluate(`${actions}.querySelector('a').pathname`), "/cv/natan-mokrzycki.pdf");
-      assert.equal(await evaluate(`${actions}.querySelector('button').textContent`), "n.mokrzycki@icloud.com");
+      assert.equal(await evaluate(`${actions}.querySelector('button[data-copied]').textContent`), "n.mokrzycki@icloud.com");
       assert.ok(await evaluate(`[...${actions}.children].every(el => {
         const r = el.getBoundingClientRect();
         return r.left > ${paper}.getBoundingClientRect().right && r.right <= innerWidth &&
@@ -128,7 +128,7 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await wait(`!document.querySelector('[data-loop-distance]') && ${activeCV}`);
     await checkActions();
-    return "PASS: homepage stops at the workstation and CV, waves to the hero, restores both floating controls in reverse and ends at contact for reduced motion.";
+    return "PASS: homepage stops at the workstation and CV, waves to the hero, restores the floating controls in reverse and ends at contact for reduced motion.";
   }
   await wait("!!document.querySelector('[data-loop-controls]') && scrollY > 0 && document.fonts.status === 'loaded'");
   if (process.env.LOOP_FRAMES) await new Promise(resolve => setTimeout(resolve, 4500));

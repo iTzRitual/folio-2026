@@ -9,12 +9,6 @@ export class RecordPlayer {
   private volume?: GainNode;
   private loading?: Promise<AudioBuffer>;
   private playing = false;
-  private readonly listeners = new Set<() => void>();
-  isPlaying = () => this.playing;
-  subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
   private travel = 0;
   private spin = 0;
   private elapsed = 0;
@@ -26,7 +20,6 @@ export class RecordPlayer {
     this.playing = next;
     this.button?.setAttribute("aria-pressed", String(next));
     this.button?.setAttribute("aria-label", next ? "Stop Afterglow" : "Play Afterglow");
-    for (const listener of this.listeners) listener();
   }
 
   toggle = async () => {

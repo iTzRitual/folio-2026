@@ -40,6 +40,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const letter = useRef<Group>(null);
   const hand = useRef<Group>(null);
   const closure = useRef(0);
+  const putDown = useRef(0);
   const page = useRef<Mesh>(null);
   const shadow = useRef<Mesh>(null);
   const disc = useRef<Mesh>(null);
@@ -79,7 +80,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     const links = contact.links.current;
     const button = player.button;
     if (!links || !button || !page.current || !letter.current || !hand.current || !shadow.current || !disc.current || !label.current) return;
-    const t = contact.progress;
+    const t = Math.min(contact.progress, MathUtils.lerp(1, CONFIG.workstation.PAPER.REACH_START, putDown.current));
     letter.current.visible = lower < 1;
     const hidden = lower >= 1 || t < .17 || isCaseStudyActive();
     const { presence, offset } = actions(t, exit, dt, contact.reduced);
@@ -158,7 +159,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   }, .6);
 
   return <>
-    {contact.messages && <Suspense fallback={null}><ContactPhone contact={contact} /></Suspense>}
+    {contact.messages && <Suspense fallback={null}><ContactPhone contact={contact} putDown={putDown} /></Suspense>}
     <mesh ref={shadow} {...surface.shadow} raycast={() => null} />
     <group ref={letter}>
       <mesh ref={page} {...surface.mesh} />

@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { SceneJourneyContext, type Journey } from "@/context/SceneJourneyContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { LOOP_VIEWPORTS } from "@/lib/scrollLoop";
+import type { RootScrollLockLease } from "@/lib/rootScrollLock";
 import { CONFIG } from "@/config/constants";
 import { sheetWidth, sheetHeight } from "./letterPose";
 import { Letter } from "./Letter";
@@ -18,7 +19,10 @@ import styles from "./contact.module.css";
 const CameraPanel = dynamic(() => import("./CameraPanel"), { ssr: false });
 const Messages = dynamic(() => import("./Messages"), { ssr: false });
 
-export function ContactLinks({ contact }: { contact: NonNullable<Journey["contact"]> }) {
+export function ContactLinks({ contact, phoneLock }: {
+  contact: NonNullable<Journey["contact"]>;
+  phoneLock?: RefObject<RootScrollLockLease | null>;
+}) {
   const { player, links } = contact;
   useLayoutEffect(() => {
     const onVisibility = () => { if (document.hidden) player.stop(); };
@@ -31,7 +35,7 @@ export function ContactLinks({ contact }: { contact: NonNullable<Journey["contac
   return <>
     <div ref={links} className={styles.actions} style={{ width: sheetWidth, height: sheetHeight }} role="group" aria-label="Contact" hidden>
       <Letter alternatePrint={contact.alternatePrint}>
-        {contact.messages && <Messages screen={contact.messages} player={player} />}
+        {contact.messages && <Messages screen={contact.messages} reduced={contact.reduced} lockRef={phoneLock} />}
       </Letter>
     </div>
     <button ref={element => player.attach(element)} type="button" className={styles.record}
@@ -49,14 +53,16 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
 }) {
   const room = useRef<HTMLDivElement>(null);
   const travel = useRef<HTMLDivElement>(null);
+  const phoneLock = useRef<RootScrollLockLease | null>(null);
   const scroll = useRef(0);
   const pathname = usePathname();
   const reduced = usePrefersReducedMotion();
-  const messages = pathname === "/lab/messages";
+  const previewMessages = pathname === "/lab/messages";
+  const messages = previewMessages || pathname === "/" || pathname === "/debug";
   const journey = useMemo(() => createRecordJourney(reduced, messages), [reduced, messages]);
 
   useLayoutEffect(() => {
-    if (!messages || !ready) return;
+    if (!previewMessages || !ready) return;
     const frame = requestAnimationFrame(() => {
       const spacer = travel.current!;
       const end = spacer.offsetTop + spacer.offsetHeight - window.innerHeight;
@@ -65,13 +71,13 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
       else window.scrollTo(0, end);
     });
     return () => cancelAnimationFrame(frame);
-  }, [messages, ready, lenisRef]);
+  }, [previewMessages, ready, lenisRef]);
 
   useLayoutEffect(() => {
     const spacer = travel.current!;
     const scene = room.current!;
     const preview = pathname === "/lab/loops";
-    const inRoom = preview || messages || pathname === "/" || pathname === "/debug";
+    const inRoom = preview || messages;
     const active = inRoom && !reduced;
     const detach = active ? stop.listen() : undefined;
     const release = active ? settleScroll(spacer, () => lenisRef.current?.lenis) : undefined;
@@ -91,7 +97,8 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
       const atEnd = scroll.current >= .998 && window.scrollY <= start + distance + 1;
       start = spacer.offsetTop - window.innerHeight;
       distance = Math.max(1, spacer.offsetHeight);
-      if (atEnd) {
+      if (atEnd || phoneLock.current) {
+        phoneLock.current?.update(start + distance);
         window.scrollTo(0, start + distance);
         lenisRef.current?.lenis?.resize();
       }
@@ -118,6 +125,6 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
     <div ref={travel} data-record-distance="" style={{ height: CONFIG.workstation.CONTACT_VH + "dvh" }} />
     {loopEnabled && <div data-loop-distance="" style={{ height: LOOP_VIEWPORTS * 100 + "dvh" }} />}
     {showCamera && journey.contact && <CameraPanel contact={journey.contact} />}
-    {journey.contact && <ContactLinks contact={journey.contact} />}
+    {journey.contact && <ContactLinks contact={journey.contact} phoneLock={phoneLock} />}
   </SceneJourneyContext>;
 }
