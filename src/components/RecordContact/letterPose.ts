@@ -1,11 +1,16 @@
 import { CONFIG } from "@/config/constants";
 import type { RecordFrame } from "@/config/recordFrame";
-import { Euler, MathUtils, Matrix4, Quaternion, Vector3, type Camera, type Group } from "three";
+import { Euler, MathUtils, Matrix4, Quaternion, Vector3, type Camera, type Group, type Mesh } from "three";
 
 export const sheetWidth = 595;
 export const sheetHeight = Math.round(sheetWidth * 297 / 210);
 export const paperWidth = .21;
 export const paperHeight = .297;
+
+export function paperLift(progress: number) {
+  const { LIFT_START, LIFT_END } = CONFIG.workstation.PAPER;
+  return MathUtils.smootherstep(progress, LIFT_START, LIFT_END);
+}
 
 export function createLetterPose() {
   const relative = new Matrix4();
@@ -15,13 +20,18 @@ export function createLetterPose() {
   const euler = new Euler();
   const origin = new Vector3(-.212, .009, .025);
 
-  return (page: Group, hand: Group, camera: Camera, w: number, h: number, progress: number, framing: RecordFrame, lower = 0, drift = 0) => {
+  return (page: Group, hand: Group, shadow: Mesh, camera: Camera, w: number, h: number, progress: number, lift: number, framing: RecordFrame, lower = 0, drift = 0) => {
     const narrow = 1 - MathUtils.smoothstep(w / h, .52, 1.42);
-    const lift = MathUtils.smootherstep(progress, .655, .99);
     const reach = MathUtils.smootherstep(progress, .49, .69);
     page.position.copy(origin);
     page.rotation.set(-Math.PI / 2, -.49 - .81 * narrow, 0, "YXZ");
     page.scale.setScalar(1);
+    shadow.visible = lift < CONFIG.workstation.PAPER.SHADOW_END;
+    if (shadow.visible) {
+      shadow.position.copy(origin);
+      shadow.position.y = CONFIG.workstation.CONTACT_SHADOW_OFFSET;
+      shadow.quaternion.copy(page.quaternion);
+    }
     hand.visible = reach > 0;
     if (!reach) return;
     const slide = 1 - reach;

@@ -1,17 +1,20 @@
 "use client";
 
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useLoader } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import { MathUtils, Matrix4, type Mesh, type Group, type Object3D } from "three";
 import type { Journey } from "@/context/SceneJourneyContext";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { CONFIG } from "@/config/constants";
+import { contactSheet } from "@/data/content";
+import { WorkstationTextureLoader } from "../Workstation/WorkstationTextureLoader";
 import { isDrift } from "@/lib/scrollLoop";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { driftInkMask, driftPhase, setDriftFront } from "./drift";
 import { LetterHand } from "./LetterHand";
-import { createLetterPose, sheetWidth, sheetHeight, paperWidth as width, paperHeight as height } from "./letterPose";
+import { createLetterPose, paperLift, sheetWidth, sheetHeight, paperWidth as width, paperHeight as height } from "./letterPose";
+import { createPaperSurface } from "./paper";
 import { pressVinyl, paperTexture, printLabel } from "./print";
 
 const flat = -Math.PI / 2;
@@ -34,12 +37,16 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const letter = useRef<Group>(null);
   const hand = useRef<Group>(null);
   const page = useRef<Mesh>(null);
+  const shadow = useRef<Mesh>(null);
   const disc = useRef<Mesh>(null);
   const label = useRef<Mesh>(null);
   const { workstation: w } = useDebugSettings();
   const { x, y, z } = w.turntablePosition;
   const arm = useMemo(() => model.getObjectByName("Tonearm_Pivot"), [model]);
+  const ink = useLoader(WorkstationTextureLoader, contactSheet.page);
   const [stock, vinyl, print] = useMemo(() => [paperTexture(), pressVinyl(), printLabel()], []);
+  const surface = useMemo(() => createPaperSurface(stock, ink), [stock, ink]);
+  const lastFlat = useRef(-1);
   const projection = useMemo(() => new Matrix4(), []);
   const previous = useMemo(() => new Matrix4(), []);
   const previousRoom = useMemo(() => new Matrix4(), []);
@@ -54,6 +61,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     print.dispose();
   }, [stock, vinyl, print]);
   useEffect(() => () => { arm?.rotation.set(0,0,0); }, [arm]);
+  useEffect(() => () => surface.dispose(), [surface]);
 
   useFrame(({camera: mainCamera, size}, dt) => {
     const view = contact.exitView;
@@ -64,7 +72,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     const lower = contact.reduced || drift ? 0 : MathUtils.smootherstep(exit, 0, CONFIG.scrollLoop.LETTER_EXIT);
     const links = contact.links.current;
     const button = player.button;
-    if (!links || !button || !page.current || !letter.current || !hand.current || !disc.current || !label.current) return;
+    if (!links || !button || !page.current || !letter.current || !hand.current || !shadow.current || !disc.current || !label.current) return;
     const t = contact.reduced || contact.progress === 1 ? contact.progress :
       Math.min(contact.progress, Math.max(.48, last.current) + .68 * Math.min(dt, .24));
     letter.current.visible = lower < 1;
@@ -81,6 +89,12 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     label.current.rotation.z = player.rotation;
     arm?.rotation.set(player.pitch, player.yaw, 0, "YXZ");
     if (t === 0 && last.current === 0) return;
+    const lift = paperLift(t);
+    const flat = surface.update(lift, dt, contact.reduced || exit > 0);
+    if (lastFlat.current !== flat) {
+      links.style.setProperty("--flat", String(flat));
+      lastFlat.current = flat;
+    }
     const x = size.width/2, y = size.height/2;
     projection.set(x,0,0,x, 0,-y,0,y, 0,0,1,0, 0,0,0,1)
       .multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
@@ -92,7 +106,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     departure.current = exit;
     previousFrame.current = framing;
     last.current = t;
-    pose(letter.current, hand.current, camera, size.width, size.height, t, framing, lower, phase);
+    pose(letter.current, hand.current, shadow.current, camera, size.width, size.height, t, lift, framing, lower, phase);
     if (hidden) return;
     previous.copy(projection);
     previousRoom.copy(room.matrixWorld);
@@ -134,15 +148,9 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   }, .6);
 
   return <>
+    <mesh ref={shadow} {...surface.shadow} raycast={() => null} />
     <group ref={letter}>
-      <mesh position-z={-.001}>
-        <boxGeometry args={[width, height, .0018]} />
-        <meshStandardMaterial color="#cecece" roughness={.95} />
-      </mesh>
-      <mesh ref={page}>
-        <planeGeometry args={[width,height]} />
-        <meshBasicMaterial map={stock} toneMapped={false} />
-      </mesh>
+      <mesh ref={page} {...surface.mesh} />
       <group ref={hand} visible={false}>
         <Suspense fallback={null}><LetterHand /></Suspense>
       </group>

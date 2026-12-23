@@ -6,10 +6,36 @@ import { LoopView } from "@/components/Workstation/LoopView";
 import { DRIFT_VARIANTS, LOOP_VARIANTS, LOOP_VIEWPORTS, loopFamily, loopFromId, loopProgress, loopScrollDelta, scrollTimeline, wrapScroll } from "@/lib/scrollLoop";
 import { driftInkMask, driftPhase, setDriftFront } from "@/components/RecordContact/drift";
 import { createRecordJourney } from "@/components/RecordContact/camera";
+import { paperLift } from "@/components/RecordContact/letterPose";
+import { createPaperFlex } from "@/components/RecordContact/paper";
 
 assert.equal(new Set(LOOP_VARIANTS).size, 7);
 assert.equal(CONFIG.scrollLoop.DEFAULT, "drift");
 const close = (x: number, y: number) => assert.ok(Math.abs(x - y) < 1e-8, `${x} ≠ ${y}`);
+
+const peaks = [30, 60, 120].map(fps => {
+  const flex = createPaperFlex();
+  const sample = (progress: number) => ({ ...flex(paperLift(progress), 1 / fps, false) });
+  const raise = Array.from({ length: fps / 2 + 1 }, (_, i) => sample(.65 + .7 * i / fps));
+  const rest = Array.from({ length: fps }, () => sample(1));
+  const peak = Math.min(...raise.map(frame => frame.bend));
+  assert.ok(peak < -.5 && peak >= -CONFIG.workstation.PAPER.MAX_BEND);
+  assert.ok(raise.some(frame => frame.curl > .1));
+  assert.ok(rest.some(frame => frame.bend > 0), "The free edge follows through as the grip stops");
+  assert.ok(rest.every((frame, i) => !i || frame.flat >= rest[i - 1].flat), "The sharp print comes back once");
+  close(rest.at(-1)!.flat, 1);
+  close(rest.at(-1)!.bend, 0);
+  for (const p of [.9, .8, .91, .71, .66, 0]) {
+    const frame = sample(p);
+    assert.ok(Math.abs(frame.bend) <= CONFIG.workstation.PAPER.MAX_BEND);
+  }
+  close(sample(0).bend, 0);
+  close(flex(.5, 1 / fps, true).bend, 0);
+  close(flex(1, 1 / fps, true).flat, 1);
+  return peak;
+});
+assert.ok(Math.max(...peaks) - Math.min(...peaks) < .02, "Bending stays consistent across refresh rates");
+console.log("PASS: the sheet flexes, rebounds, settles, reverses and respects reduced motion.");
 
 for (const height of [375, 722, 844, 1440]) {
   for (const overflow of [0, 0.3, 5.231, 15]) {

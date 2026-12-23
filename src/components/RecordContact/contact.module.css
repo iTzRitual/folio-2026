@@ -34,6 +34,7 @@
 .page img {
   width: 100%;
   height: 100%;
+  opacity: var(--flat, 1);
 }
 .profile {
   top: 164px;
