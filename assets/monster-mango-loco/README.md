@@ -1,8 +1,10 @@
 # Monster Juiced Mango Loco 500 ml
 
-Blender-built real-time can replacing the primitive Monster can on the workstation desk. Nominal dimensions: 66 mm diameter, 168 mm height. These are modeling dimensions for a standard 500 ml can, not manufacturer CAD measurements.
+The workstation can measures 66 mm across and 168 mm tall. These are nominal modeling dimensions for a 500 ml can. Blender uses Z up. The glTF export uses Y up, with the label facing +Z and the base at Y=0.
 
-The mesh includes tapered shoulders, a domed underside, standing chime, double rolled rim, recessed lid, scored unopened drinking panel, stay-on tab, and rivet. Blender uses Z up; glTF exports Y up, with the label facing +Z and the base at Y=0. The existing desk position and debug controls remain the placement authority.
+The three meshes total 2,784 triangles. The printed body, domed base and rolled rim retain their silhouettes. A recessed disk carries the lid detail on 48 triangles. `bake_lid.py` models the stamped recess, double score, flat pull tab and rivet as a height field using the supplied top view as a reference. It bakes two 256 × 256 textures, a tangent-space normal map and a packed map with occlusion in red, roughness in green and metalness in blue. The workstation supplies the reflections at runtime.
+
+Each row of `body_profile` gives the radius and height in meters, the vertical coordinate from the top of the artwork and the horizontal UV adjustment. The adjustment widens the claw near the front while keeping the rear seam closed.
 
 ## Artwork provenance
 
@@ -14,13 +16,12 @@ The mesh includes tapered shoulders, a domed underside, standing chime, double r
 
 ## Files and rebuilding
 
-`monster-mango-loco.blend` is editable and contains the packed texture plus preview lighting. `monster-mango-loco.glb` embeds the texture and excludes the studio. The runtime copy is `public/glbs/monster-mango-loco.glb`. Preview images show the front and lid. `asset-report.json` and `import-validation.json` record geometry and export checks.
+`monster-mango-loco.blend` contains the packed textures and studio lights. The adjacent GLB contains the full-resolution artwork and the baked lid. The runtime GLB in `public/glbs/` uses a 768 × 512 JPEG for the label and preserves both lid maps losslessly. `asset-report.json` describes the source export and `import-validation.json` describes the optimized model.
 
-Run from the repository root:
+Run from the repository root with Blender and Python with Pillow installed.
 
-```powershell
+```sh
 blender -b --python assets/monster-mango-loco/build_can.py
+python3 assets/optimize_workstation_textures.py
 blender -b --python assets/monster-mango-loco/verify_import.py
 ```
-
-The build script also updates the runtime GLB. Rebuilding the geometry does not regenerate the artwork.

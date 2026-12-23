@@ -6,12 +6,23 @@
     0.1679999977350235
   ],
   "base_on_ground": true,
-  "meshes": 9,
-  "materials": 4,
-  "embedded_images": 1,
-  "image_size": [
-    1536,
-    1024
-  ],
-  "runtime_asset_matches": true
+  "meshes": 3,
+  "materials": 3,
+  "triangles": 2784,
+  "lid_triangles": 48,
+  "runtime_bytes": 574956,
+  "images": {
+    "Lid ORM": [
+      256,
+      256
+    ],
+    "Lid normal": [
+      256,
+      256
+    ],
+    "label": [
+      768,
+      512
+    ]
+  }
 }

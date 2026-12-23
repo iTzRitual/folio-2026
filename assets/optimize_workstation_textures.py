@@ -9,7 +9,7 @@ MODELS = Path(__file__).resolve().parents[1] / "public" / "glbs"
 COLOR_MAPS = {
     "edifier-r1280dbs": {"walnut": 512, "paper-fibers": 512},
     "music-cabinet": {"walnut": 1024, "spines": 1024},
-    "monster-mango-loco": {"label": 1024},
+    "monster-mango-loco": {"label": 768},
 }
 
 

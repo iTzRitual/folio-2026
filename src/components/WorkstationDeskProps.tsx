@@ -1,27 +1,18 @@
 "use client";
 
 import { useLoader } from "@react-three/fiber";
-import { useMemo } from "react";
-import { MathUtils, Mesh } from "three";
-import { useGLTF } from "@react-three/drei";
+import { MathUtils } from "three";
 import { WorkstationTextureLoader } from "./Workstation/WorkstationTextureLoader";
 import { CONFIG } from "@/config/constants";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { Block } from "./WorkstationPrimitives";
 import { EdifierSpeakers } from "./EdifierSpeakers";
+import { WorkstationAsset } from "./WorkstationAsset";
 
 const noRaycast = () => null;
 
 export function DeskCollectionProps({ supportY, portrait }: { supportY: number; portrait: boolean }) {
   const { workstation: w } = useDebugSettings();
-  const { scene: can } = useGLTF(CONFIG.workstation.ENERGY_CAN_MODEL_URL);
-  const canModel = useMemo(() => {
-    const model = can.clone(true);
-    model.traverse(object => {
-      if (object instanceof Mesh) object.raycast = noRaycast;
-    });
-    return model;
-  }, [can]);
   const artwork = useLoader(WorkstationTextureLoader, CONFIG.workstation.RECORD_COVER_URL);
   const position = (p: { x: number; y: number; z: number }): [number, number, number] => [p.x, supportY + p.y, p.z];
   const recordSize = CONFIG.workstation.RECORD_SIZE;
@@ -43,7 +34,12 @@ export function DeskCollectionProps({ supportY, portrait }: { supportY: number; 
     </group>
     <EdifierSpeakers supportY={supportY} portrait={portrait} />
     <group name="MonsterEnergyCan" position={position(w.energyCanPosition)} rotation={[0, CONFIG.workstation.ENERGY_CAN_YAW, 0]}>
-      <primitive object={canModel} />
+      <WorkstationAsset
+        url={CONFIG.workstation.ENERGY_CAN_MODEL_URL}
+        intensity={CONFIG.workstation.ENERGY_CAN_ENV_INTENSITY}
+        envRotation={CONFIG.workstation.ENERGY_CAN_ENV_ROTATION}
+        filterDetailMaps
+      />
     </group>
   </group>;
 }

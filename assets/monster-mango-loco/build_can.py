@@ -1,12 +1,19 @@
 from pathlib import Path
 import bpy
-import bmesh
 import math
 import json
 import shutil
+import sys
 from mathutils import Vector
 
 OUT = Path(__file__).resolve().parent
+sys.path.insert(0, str(OUT))
+from bake_lid import RADIUS_MM, apply_lid_maps
+
+SEGMENTS = 48
+LID_HEIGHT = .1646
+LID_RADIUS = RADIUS_MM / 1000
+
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete(use_global=False)
 scene = bpy.context.scene
@@ -19,6 +26,7 @@ scene.collection.children.link(asset)
 def material(name, color, metallic, roughness):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
+    mat.use_backface_culling = True
     node = mat.node_tree.nodes.get('Principled BSDF')
     node.inputs['Base Color'].default_value = (*color, 1)
     node.inputs['Metallic'].default_value = metallic
@@ -26,13 +34,13 @@ def material(name, color, metallic, roughness):
     return mat
 
 
-silver = material('Brushed aluminium', (.64, .68, .72), 1, .27)
-dark = material('Recessed score', (.08, .095, .10), .85, .38)
-tab_mat = material('Stamped aluminium tab', (.52, .57, .61), 1, .3)
-ink = material('Mango Loco | printed aluminium', (1, 1, 1), .15, .36)
+silver = material('Rolled aluminium', (.64, .68, .72), 1, .34)
+lid = material('Stamped aluminium lid', (.75, .76, .77), 1, .4)
+lid_occlusion = apply_lid_maps(lid)
+ink = material('Mango Loco | printed aluminium', (1, 1, 1), .3, .27)
 shader = ink.node_tree.nodes.get('Principled BSDF')
-shader.inputs['Coat Weight'].default_value = .25
-shader.inputs['Coat Roughness'].default_value = .24
+shader.inputs['Coat Weight'].default_value = .7
+shader.inputs['Coat Roughness'].default_value = .21
 texture = ink.node_tree.nodes.new('ShaderNodeTexImage')
 texture.image = bpy.data.images.load(str(OUT / 'label.png'))
 texture.image.pack()
@@ -40,110 +48,74 @@ texture.extension = 'EXTEND'
 ink.node_tree.links.new(texture.outputs['Color'], shader.inputs['Base Color'])
 
 
-def finish(ob, name, mat):
-    ob.name = name
-    for collection in list(ob.users_collection):
-        collection.objects.unlink(ob)
-    asset.objects.link(ob)
-    ob.data.materials.append(mat)
-    for poly in ob.data.polygons:
-        poly.use_smooth = True
-    return ob
-
-
-def lathe(name, profile, mat, label=False):
-    n = 128
-    vertices = [(r * math.sin(i * math.tau / n), r * math.cos(i * math.tau / n), z)
-                for r, z in profile for i in range(n + 1)]
-    faces = [(j*(n+1)+i, (j+1)*(n+1)+i, (j+1)*(n+1)+i+1, j*(n+1)+i+1)
-             for j in range(len(profile)-1) for i in range(n)]
+def surface(name, vertices, faces, mat):
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(vertices, [], faces)
     mesh.update()
     ob = bpy.data.objects.new(name, mesh)
     asset.objects.link(ob)
     mesh.materials.append(mat)
-    uv = mesh.uv_layers.new(name='Cylindrical label')
     for face in mesh.polygons:
         face.use_smooth = True
-        for loop in face.loop_indices:
-            index = mesh.loops[loop].vertex_index
-            z = vertices[index][2]
-            uv.data[loop].uv = (1-(index % (n+1))/n, max(0, min(1, (z-.004)/.161)) if label else z/.168)
     return ob
 
 
-body = lathe('Printed body and tapered shoulders', [
-    (.0278,.0035), (.0295,.0045), (.0313,.0065), (.0325,.009),
-    (.03295,.012), (.033,.018), (.033,.145), (.0329,.150),
-    (.0324,.153), (.0314,.156), (.0294,.160), (.0282,.1635),
-    (.0282,.165)], ink, True)
-lathe('Domed bottom and standing chime', [
-    (0,.010), (.010,.0098), (.020,.008), (.025,.0048),
-    (.0264,.0012), (.0272,0), (.0281,0), (.0288,.0008),
-    (.0292,.002), (.0293,.003), (.0288,.004), (.0278,.0042)], silver)
-lathe('Double rolled top seam', [
-    (.0281,.164), (.0289,.1644), (.0295,.1651), (.02965,.166),
-    (.0294,.1671), (.0288,.168), (.0279,.168), (.0272,.1675),
-    (.0269,.1666), (.0271,.1654), (.0275,.1648)], silver)
-lathe('Recessed lid with concentric countersink', [
-    (0,.1636), (.0218,.1636), (.023,.1637), (.024,.1643),
-    (.0249,.1645), (.0257,.1635), (.0263,.1633), (.0269,.1643),
-    (.0276,.1658)], silver)
+def ring(radius, z):
+    return [(radius * math.sin(i * math.tau / SEGMENTS), radius * math.cos(i * math.tau / SEGMENTS), z)
+            for i in range(SEGMENTS)]
 
 
-def tube(name, points, radius, mat, cyclic=True):
-    curve = bpy.data.curves.new(name, 'CURVE')
-    curve.dimensions = '3D'
-    curve.resolution_u = 1
-    curve.bevel_depth = radius
-    curve.bevel_resolution = 3
-    spline = curve.splines.new('POLY')
-    spline.points.add(len(points)-1)
-    for point, xyz in zip(spline.points, points):
-        point.co = (*xyz, 1)
-    spline.use_cyclic_u = cyclic
-    ob = bpy.data.objects.new(name, curve)
-    asset.objects.link(ob)
-    bpy.context.view_layer.objects.active = ob
-    ob.select_set(True)
-    bpy.ops.object.convert(target='MESH')
-    ob.select_set(False)
-    ob.data.materials.append(mat)
-    for face in ob.data.polygons:
-        face.use_smooth = True
-    return ob
+def lathe(name, profile, mat, dome_height=None):
+    n = SEGMENTS
+    vertices = [point for r, z, *_ in profile for point in ring(r, z)]
+    faces = [(j*n+i, (j+1)*n+i, (j+1)*n+(i+1)%n, j*n+(i+1)%n)
+             for j in range(len(profile)-1) for i in range(n)]
+    if dome_height is not None:
+        faces.extend((len(vertices), i, (i+1) % n) for i in range(n))
+        vertices.append((0, 0, dome_height))
+    return surface(name, vertices, faces, mat)
 
 
-tube('Stay-on opening score', [(.0083*math.sin(t), -.011+.009*math.cos(t), .16373)
-     for t in [i*math.tau/80 for i in range(80)]], .00012, dark)
-tube('Pull tab rolled edge', [(.0053*math.sin(t), .002+.0105*math.cos(t), .165)
-     for t in [i*math.tau/80 for i in range(80)]], .00115, tab_mat)
-tube('Pull tab inner grip', [(.0036*math.sin(t), .006+.0045*math.cos(t), .16505)
-     for t in [i*math.tau/64 for i in range(64)]], .00048, tab_mat)
-bpy.ops.mesh.primitive_cube_add(size=1, location=(0,-.0025,.165))
-bridge = bpy.context.object
-bridge.dimensions = (.0088,.008,.0012)
-bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-bevel = bridge.modifiers.new('Stamped corners', 'BEVEL')
-bevel.width = .0007
-bevel.segments = 3
-bpy.ops.object.modifier_apply(modifier=bevel.name)
-finish(bridge, 'Pull tab bridge', tab_mat)
-bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1, location=(0,-.001,.1658))
-rivet = bpy.context.object
-rivet.scale = (.0016,.0016,.00055)
-bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-finish(rivet, 'Lid rivet', silver)
+body_profile = [
+    (.0278, .0035, 1, 0), (.0295, .0045, .99, 0), (.0313, .0065, .97, 0),
+    (.0325, .009, .95, 0), (.033, .014, .91, 0), (.033, .041, .74, 0),
+    (.033, .061, .615, .02), (.033, .139, .127, .02), (.0329, .150, .081, 0),
+    (.0324, .153, .064, 0), (.0314, .156, .048, 0), (.0294, .160, .025, 0),
+    (.0282, .1635, .007, 0), (.0282, .165, 0, 0),
+]
+body = lathe('Printed body and tapered shoulders', body_profile, ink)
+uv = body.data.uv_layers.new(name='Cylindrical label')
+for face in body.data.polygons:
+    for loop in face.loop_indices:
+        row, column = divmod(body.data.loops[loop].vertex_index, SEGMENTS)
+        if column == 0 and face.index % SEGMENTS == SEGMENTS - 1:
+            column = SEGMENTS
+        _, _, v, spread = body_profile[row]
+        u = 1 - column / SEGMENTS
+        uv.data[loop].uv = (u - spread * math.sin(math.tau * (u - .5)), 1 - v)
+
+base = lathe('Domed bottom and standing chime', [
+    (.020, .008), (.025, .0048), (.0265, .001), (.0273, 0), (.0283, 0),
+    (.0292, .0016), (.0292, .003), (.0278, .0035)], silver, dome_height=.01)
+rim = lathe('Rolled aluminium rims', [
+    (.0282, .165), (.0292, .1651), (.02965, .166), (.0294, .1673),
+    (.0288, .168), (.0279, .168), (.0272, .1675), (LID_RADIUS, .1666),
+    (LID_RADIUS, LID_HEIGHT)], silver)
+base.select_set(True)
+rim.select_set(True)
+bpy.context.view_layer.objects.active = rim
+bpy.ops.object.join()
+
+top = surface('Recessed lid', [(0, 0, LID_HEIGHT)] + ring(LID_RADIUS, LID_HEIGHT),
+              [(0, (i+1) % SEGMENTS + 1, i+1) for i in range(SEGMENTS)], lid)
+uv = top.data.uv_layers.new(name='Stamped lid')
+for loop in top.data.loops:
+    x, y, _ = top.data.vertices[loop.vertex_index].co
+    uv.data[loop.index].uv = (.5 + x / (2 * LID_RADIUS), .5 + y / (2 * LID_RADIUS))
 
 bpy.ops.object.select_all(action='DESELECT')
 for ob in asset.objects:
     ob.select_set(True)
-    bm = bmesh.new()
-    bm.from_mesh(ob.data)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(ob.data)
-    bm.free()
 bpy.ops.export_scene.gltf(filepath=str(OUT / 'monster-mango-loco.glb'), export_format='GLB',
     use_selection=True, export_yup=True, export_cameras=False, export_lights=False)
 shutil.copy2(OUT / 'monster-mango-loco.glb', OUT.parents[1] / 'public/glbs/monster-mango-loco.glb')
@@ -186,12 +158,20 @@ scene.render.resolution_x = 900
 scene.render.resolution_y = 1100
 scene.render.resolution_percentage = 100
 scene.view_settings.view_transform = 'AgX'
-bpy.ops.wm.save_as_mainfile(filepath=str(OUT / 'monster-mango-loco.blend'))
+texture.image.filepath = '//label.png'
+bpy.ops.wm.save_as_mainfile(filepath=str(OUT / 'monster-mango-loco.blend'), compress=True)
+base_color = lid.node_tree.nodes.get('Principled BSDF').inputs['Base Color']
+preview = lid.node_tree.nodes.new('ShaderNodeMixRGB')
+preview.blend_type = 'MULTIPLY'
+preview.inputs[0].default_value = 1
+preview.inputs[1].default_value = base_color.default_value
+lid.node_tree.links.new(lid_occlusion, preview.inputs[2])
+lid.node_tree.links.new(preview.outputs['Color'], base_color)
 scene.render.filepath = str(OUT / 'preview.png')
 bpy.ops.render.render(write_still=True)
-camera.location = (.04,-.12,.32)
-aim(camera, (0,0,.15))
-camera.data.ortho_scale = .095
+camera.location = (.018,-.095,.36)
+aim(camera, (0,0,.157))
+camera.data.ortho_scale = .085
 scene.render.resolution_x = 900
 scene.render.resolution_y = 900
 scene.render.filepath = str(OUT / 'lid.png')

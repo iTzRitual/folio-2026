@@ -9,6 +9,13 @@ import { useDebugSettings } from "@/context/DebugSettingsContext";
 
 const environments = new WeakMap<WebGLRenderer, Map<Texture, { target: WebGLRenderTarget; users: number }>>();
 
+type WorkstationAssetProps = {
+  url: string;
+  intensity: Record<"day" | "night", number>;
+  envRotation?: readonly [number, number, number];
+  filterDetailMaps?: boolean;
+};
+
 function acquireEnvironment(gl: WebGLRenderer, texture: Texture) {
   const maps = environments.get(gl) ?? new Map<Texture, { target: WebGLRenderTarget; users: number }>();
   environments.set(gl, maps);
@@ -32,19 +39,23 @@ function acquireEnvironment(gl: WebGLRenderer, texture: Texture) {
   };
 }
 
-function applyEnvironment(materials: Material[], texture: Texture, anisotropy: number) {
+function applyEnvironment(materials: Material[], texture: Texture, anisotropy: number, filterDetailMaps: boolean) {
   for (const material of materials) {
     if (!(material instanceof MeshStandardMaterial)) continue;
     material.setValues({ envMap: texture });
-    if (material.map && material.map.anisotropy !== anisotropy) {
-      material.map.anisotropy = anisotropy;
-      material.map.needsUpdate = true;
+    const maps = filterDetailMaps
+      ? [material.map, material.normalMap, material.roughnessMap, material.metalnessMap, material.aoMap]
+      : [material.map];
+    for (const map of maps) {
+      if (!map || map.anisotropy === anisotropy) continue;
+      map.anisotropy = anisotropy;
+      map.needsUpdate = true;
     }
     material.needsUpdate = true;
   }
 }
 
-export function WorkstationAsset({ url, intensity }: { url: string; intensity: Record<"day" | "night", number> }) {
+export function WorkstationAsset({ url, intensity, envRotation, filterDetailMaps = false }: WorkstationAssetProps) {
   const { scene } = useGLTF(url);
   const { lighting } = useDebugSettings();
   const gl = useThree(state => state.gl);
@@ -55,6 +66,7 @@ export function WorkstationAsset({ url, intensity }: { url: string; intensity: R
     const materials: Material[] = [];
     const copy = (material: Material) => {
       const clone = material.clone();
+      if (envRotation && clone instanceof MeshStandardMaterial) clone.envMapRotation.set(...envRotation);
       materials.push(clone);
       return clone;
     };
@@ -64,12 +76,12 @@ export function WorkstationAsset({ url, intensity }: { url: string; intensity: R
       object.material = Array.isArray(object.material) ? object.material.map(copy) : copy(object.material);
     });
     return { model, materials };
-  }, [scene]);
+  }, [scene, envRotation]);
   useLayoutEffect(() => {
     const map = acquireEnvironment(gl, environment);
-    applyEnvironment(materials, map.texture, anisotropy);
+    applyEnvironment(materials, map.texture, anisotropy, filterDetailMaps);
     return map.release;
-  }, [materials, gl, environment, anisotropy]);
+  }, [materials, gl, environment, anisotropy, filterDetailMaps]);
   useLayoutEffect(() => {
     for (const material of materials) {
       if (material instanceof MeshStandardMaterial) material.setValues({ envMapIntensity: intensity[lighting.mode] });
