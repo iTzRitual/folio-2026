@@ -82,10 +82,19 @@
   gap: 2.25em;
 }
 .copy {
+  grid-column: 1 / -1;
   --edge: #c9c7c3;
   color: #151515;
   background: #faf9f7;
   gap: 1.1em;
+}
+.controls:has(> [aria-controls="contact-messages"]) {
+  grid-template-columns: 1fr auto;
+  column-gap: .55em;
+}
+.controls:has(> [aria-controls="contact-messages"]) .download {
+  width: 100%;
+  gap: .75em;
 }
 .controls svg {
   width: 1.12em;

@@ -16,6 +16,7 @@ import { createRecordJourney } from "./camera";
 import styles from "./contact.module.css";
 
 const CameraPanel = dynamic(() => import("./CameraPanel"), { ssr: false });
+const Messages = dynamic(() => import("./Messages"), { ssr: false });
 
 export function ContactLinks({ contact }: { contact: NonNullable<Journey["contact"]> }) {
   const { player, links } = contact;
@@ -29,18 +30,21 @@ export function ContactLinks({ contact }: { contact: NonNullable<Journey["contac
   }, [player]);
   return <>
     <div ref={links} className={styles.actions} style={{ width: sheetWidth, height: sheetHeight }} role="group" aria-label="Contact" hidden>
-      <Letter />
+      <Letter>
+        {contact.messages && <Messages screen={contact.messages} player={player} />}
+      </Letter>
     </div>
     <button ref={element => player.attach(element)} type="button" className={styles.record}
       aria-label="Play Afterglow" aria-pressed="false" onClick={() => player.toggle()} hidden />
   </>;
 }
 
-export function RecordContact({ children, stop, lenisRef, showCamera, loopEnabled }: {
+export function RecordContact({ children, stop, lenisRef, showCamera, loopEnabled, ready }: {
   children: ReactNode;
   stop: DeskStop;
   lenisRef: RefObject<LenisRef | null>;
   showCamera: boolean;
+  ready: boolean;
   loopEnabled: boolean;
 }) {
   const room = useRef<HTMLDivElement>(null);
@@ -48,13 +52,26 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
   const scroll = useRef(0);
   const pathname = usePathname();
   const reduced = usePrefersReducedMotion();
-  const journey = useMemo(() => createRecordJourney(reduced), [reduced]);
+  const messages = pathname === "/lab/messages";
+  const journey = useMemo(() => createRecordJourney(reduced, messages), [reduced, messages]);
+
+  useLayoutEffect(() => {
+    if (!messages || !ready) return;
+    const frame = requestAnimationFrame(() => {
+      const spacer = travel.current!;
+      const end = spacer.offsetTop + spacer.offsetHeight - window.innerHeight;
+      const lenis = lenisRef.current?.lenis;
+      if (lenis) lenis.scrollTo(end, { immediate: true });
+      else window.scrollTo(0, end);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [messages, ready, lenisRef]);
 
   useLayoutEffect(() => {
     const spacer = travel.current!;
     const scene = room.current!;
     const preview = pathname === "/lab/loops";
-    const inRoom = preview || pathname === "/" || pathname === "/debug";
+    const inRoom = preview || messages || pathname === "/" || pathname === "/debug";
     const active = inRoom && !reduced;
     const detach = active ? stop.listen() : undefined;
     const release = active ? settleScroll(spacer, () => lenisRef.current?.lenis) : undefined;
@@ -94,7 +111,7 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", measure);
     };
-  }, [pathname, reduced, journey, stop, lenisRef]);
+  }, [pathname, reduced, journey, stop, lenisRef, messages]);
 
   return <SceneJourneyContext value={journey}>
     <div ref={room}>{children}</div>

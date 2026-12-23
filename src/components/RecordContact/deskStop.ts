@@ -82,6 +82,7 @@ export function createDeskStop() {
 
   function read(onArrival: () => void, lenis?: Lenis) {
     const now = performance.now();
+    if (lenis?.options.infinite && window.scrollY > lenis.limit) lenis.resize();
     let y = lenis?.options.infinite ? wrapScroll(window.scrollY, lenis.limit) : window.scrollY;
     if (lenis && Math.abs(y - previousY) > lenis.limit / 2) reset();
     const touching = now < touchUntil;

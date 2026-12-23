@@ -17,6 +17,7 @@ export type Journey = {
     player: RecordPlayer;
     reduced: boolean;
     links: RefObject<HTMLDivElement | null>;
+    messages?: RefObject<HTMLDivElement | null>;
     progress: number;
   };
   skyline?: RefObject<Mesh | null>;

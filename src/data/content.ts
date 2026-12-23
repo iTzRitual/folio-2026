@@ -39,6 +39,19 @@ export const contactSheet = {
     ],
 } as const;
 
+export const contactMessages = {
+    portrait: "/images/cv-portrait.jpg",
+    greeting: "Hey, I’m Natan 👋",
+    prompt: "What’s on your mind?",
+    followUp: "What’s the best email to reach you?",
+    suggestions: [
+        { label: "A project", text: "Hey Natan, I’d love to work with you on " },
+        { label: "A job offer", text: "Hi Natan, we’re hiring for " },
+        { label: "Just saying hi", text: "Hey Natan! I wanted to say " },
+    ],
+    subject: "Hello from your portfolio",
+} as const;
+
 export const experienceData = [
     {
         company: "micro1",

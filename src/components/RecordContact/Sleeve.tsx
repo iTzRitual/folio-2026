@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame, useLoader } from "@react-three/fiber";
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
 import { MathUtils, Matrix4, type Mesh, type Group, type Object3D } from "three";
 import type { Journey } from "@/context/SceneJourneyContext";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
@@ -19,6 +19,7 @@ import { createActionMotion } from "./actions";
 import { pressVinyl, paperTexture, printLabel } from "./print";
 
 const flat = -Math.PI / 2;
+const ContactPhone = lazy(() => import("./ContactPhone"));
 
 function pixelPlane(w: number, h: number, px: number, py: number) {
   return new Matrix4().set(
@@ -154,6 +155,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   }, .6);
 
   return <>
+    {contact.messages && <Suspense fallback={null}><ContactPhone contact={contact} /></Suspense>}
     <mesh ref={shadow} {...surface.shadow} raycast={() => null} />
     <group ref={letter}>
       <mesh ref={page} {...surface.mesh} />

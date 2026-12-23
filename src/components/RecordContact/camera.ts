@@ -6,7 +6,7 @@ import { DEFAULT_RECORD_FRAME, type RecordFrame } from "@/config/recordFrame";
 import { CONFIG } from "@/config/constants";
 import { workstationToScreen } from "@/lib/workstationFrame";
 
-export function createRecordJourney(reduced: boolean): Journey {
+export function createRecordJourney(reduced: boolean, messages = false): Journey {
   const end = new Vector3();
   const aim = new Vector3();
   const focus = new Vector3();
@@ -18,6 +18,7 @@ export function createRecordJourney(reduced: boolean): Journey {
     setFraming(value: RecordFrame) { framing = value; },
     getFraming: () => framing,
     links: createRef<HTMLDivElement>(),
+    messages: messages ? createRef<HTMLDivElement>() : undefined,
     exitView: null,
     arrival: 1,
     progress: 0,

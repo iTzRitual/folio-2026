@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { CONFIG } from "@/config/constants";
 import { contactSheet, heroContent } from "@/data/content";
@@ -7,7 +7,7 @@ import styles from "./contact.module.css";
 
 const { email, pdf, page, links } = contactSheet;
 
-export function Letter() {
+export function Letter({ children }: { children?: ReactNode }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef(0);
 
@@ -43,6 +43,7 @@ export function Letter() {
           <path d="M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5" />
         </svg>
       </a>
+      {children}
       <button className={styles.copy} type="button" onClick={copyEmail} data-copied={copied} aria-label={`Copy email address ${email}`}>
         <span className={styles.label}>
           <span>{email}</span>

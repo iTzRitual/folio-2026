@@ -62,7 +62,7 @@ export default function Home() {
     const preview = process.env.NODE_ENV === "development" && pathname === "/lab/loops";
     const [previewVariant, setPreviewVariant] = useState<LoopVariant>(CONFIG.scrollLoop.DEFAULT);
     const variant = preview ? previewVariant : CONFIG.scrollLoop.DEFAULT;
-    const withContact = preview || isDebug || pathname === "/" || pathname.startsWith("/projects/");
+    const withContact = preview || isDebug || pathname === "/" || pathname === "/lab/messages" || pathname.startsWith("/projects/");
     const loopEnabled = withContact && (!prefersReducedMotion || preview);
     const fontsReady = useFontsReady();
     const themeContext = useTheme();
@@ -161,7 +161,7 @@ export default function Home() {
                     overflowViewports={overflowViewports}
                 />
             )}
-            <RecordContact loopEnabled={loopEnabled} stop={stop} lenisRef={lenisRef} showCamera={isDebug && removeLoader}>
+            <RecordContact loopEnabled={loopEnabled} stop={stop} lenisRef={lenisRef} ready={removeLoader} showCamera={isDebug && removeLoader}>
                 {page}
             </RecordContact>
         </>
