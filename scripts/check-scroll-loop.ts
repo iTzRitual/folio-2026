@@ -6,7 +6,7 @@ import { LoopView } from "@/components/Workstation/LoopView";
 import { DRIFT_VARIANTS, LOOP_VARIANTS, LOOP_VIEWPORTS, loopFamily, loopFromId, loopProgress, loopScrollDelta, scrollTimeline, wrapScroll } from "@/lib/scrollLoop";
 import { driftInkMask, driftPhase, setDriftFront } from "@/components/RecordContact/drift";
 import { createRecordJourney } from "@/components/RecordContact/camera";
-import { createLetterPose, paperLift, paperRestX, paperWidth } from "@/components/RecordContact/letterPose";
+import { createLetterPose, paperLift, paperEdgeX, paperWidth } from "@/components/RecordContact/letterPose";
 import { DEFAULT_RECORD_FRAME } from "@/config/recordFrame";
 import { createPaperFlex } from "@/components/RecordContact/paper";
 import { createActionMotion } from "@/components/RecordContact/actions";
@@ -54,7 +54,7 @@ for (const fps of [30, 60, 120]) {
 console.log("PASS: CV controls fade in once after the lift and float together on the scene clock.");
 
 const cabinet = CONFIG.workstation.CABINET_SIZE;
-assert.ok(paperRestX - paperWidth / 2 < -cabinet.x / 2 && paperRestX > -cabinet.x / 2);
+assert.ok(paperEdgeX - paperWidth / 2 < -cabinet.x / 2 && paperEdgeX > -cabinet.x / 2);
 const gripSamples = [
   new Vector3(.043, .027, -.0375), new Vector3(.037, .023, -.042),
   new Vector3(.03, -.004, -.045), new Vector3(-.079, -.156, -.049),
@@ -68,9 +68,13 @@ for (const aspect of [.46, 1, 1.33, 1.78, 2.4]) {
   const page = new Group(), hand = new Group(), shadow = new Mesh();
   new Group().add(page);
   page.add(hand);
-  for (let i = 460; i <= 1000; i++) {
+  for (let i = 300; i <= 1000; i++) {
     const t = i / 1000;
     pose(page, hand, shadow, camera, 900 * aspect, 900, t, paperLift(t), DEFAULT_RECORD_FRAME);
+    const paper = CONFIG.workstation.PAPER;
+    if (t <= paper.TOUCH) close(page.position.x, paper.REST_X);
+    if (t <= paper.UNDER_EDGE) close(page.position.y, paper.REST_HEIGHT);
+    if (t >= paper.DRAG_END && t <= paper.UNDER_EDGE) close(page.position.x, paperEdgeX);
     if (!hand.visible) continue;
     page.updateMatrixWorld();
     for (const point of gripSamples) {

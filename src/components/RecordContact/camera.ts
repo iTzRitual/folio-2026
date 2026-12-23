@@ -65,7 +65,8 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
       const phone = 1 - MathUtils.smoothstep(camera.aspect, .37, .6);
       const bend = 4 * t * (1 - t);
       const rise = MathUtils.smootherstep(contact.progress, .62, .99);
-      const pan = CONFIG.workstation.PAPER.REACH_PAN * (1 - MathUtils.smootherstep(contact.progress, .635, .97));
+      const pan = CONFIG.workstation.PAPER.REACH_PAN * MathUtils.smootherstep(contact.progress, .37, .655) *
+        (1 - MathUtils.smootherstep(contact.progress, .69, .975));
       end.set(
         x - .26 - .48 * narrow - pan + framing.xCm / 100,
         y + .341 + .215 * narrow + .085 * rise + framing.yCm / 100,

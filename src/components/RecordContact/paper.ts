@@ -1,6 +1,6 @@
 import { DoubleSide, MathUtils, PlaneGeometry, ShaderMaterial, type Texture } from "three";
 import { CONFIG } from "@/config/constants";
-import { paperAngle, paperHeight, paperRestX, paperRestZ, paperWidth } from "./letterPose";
+import { paperAngle, paperHeight, paperEdgeX, paperWidth } from "./letterPose";
 
 const paper = CONFIG.workstation.PAPER;
 const damping = paper.FLEX_DAMPING;
@@ -50,12 +50,13 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
   const geometry = new PlaneGeometry(paperWidth, paperHeight, 40, 32);
   const separation = { value: 0 };
   const angle = { value: 0 };
+  const centerX = { value: paper.REST_X as number };
   const shadow = new ShaderMaterial({
-    uniforms: { separation, angle },
+    uniforms: { separation, angle, centerX },
     transparent: true,
     depthWrite: false,
     vertexShader: `
-      uniform float separation, angle;
+      uniform float separation, angle, centerX;
       varying vec2 offset;
       varying vec2 desk;
       void main() {
@@ -63,7 +64,7 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
         vec3 p = position * 1.35;
         p.xy -= vec2(.003, .002) * (1. + 5. * separation);
         p.xy = mat2(cos(angle), sin(angle), -sin(angle), cos(angle)) * p.xy;
-        desk = p.xy + vec2(${paperRestX}, ${-paperRestZ});
+        desk = p.xy + vec2(centerX, ${-paper.REST_Z});
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
       }
     `,
@@ -142,9 +143,10 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
   return {
     mesh: { geometry, material },
     shadow: { geometry, material: shadow },
-    update(lift: number, dt: number, still: boolean, aspect: number) {
+    update(lift: number, dt: number, still: boolean, aspect: number, drag: number) {
       const { bend, curl, flat } = flex(lift, dt, still);
-      angle.value = paperAngle(aspect);
+      angle.value = paperAngle(aspect, drag);
+      centerX.value = MathUtils.lerp(paper.REST_X, paperEdgeX, drag);
       separation.value = MathUtils.smoothstep(lift, 0, paper.SHADOW_END);
       uniforms.bend.value = bend;
       uniforms.curl.value = curl;
