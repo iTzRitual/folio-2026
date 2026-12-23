@@ -1,6 +1,6 @@
 import { DoubleSide, MathUtils, PlaneGeometry, ShaderMaterial, type Texture } from "three";
 import { CONFIG } from "@/config/constants";
-import { paperHeight, paperWidth } from "./letterPose";
+import { paperAngle, paperHeight, paperRestX, paperRestZ, paperWidth } from "./letterPose";
 
 const paper = CONFIG.workstation.PAPER;
 const damping = paper.FLEX_DAMPING;
@@ -49,24 +49,30 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
   const flex = createPaperFlex();
   const geometry = new PlaneGeometry(paperWidth, paperHeight, 40, 32);
   const separation = { value: 0 };
+  const angle = { value: 0 };
   const shadow = new ShaderMaterial({
-    uniforms: { separation },
+    uniforms: { separation, angle },
     transparent: true,
     depthWrite: false,
     vertexShader: `
-      uniform float separation;
+      uniform float separation, angle;
       varying vec2 offset;
+      varying vec2 desk;
       void main() {
         offset = (uv - .5) * 1.35;
         vec3 p = position * 1.35;
         p.xy -= vec2(.003, .002) * (1. + 5. * separation);
+        p.xy = mat2(cos(angle), sin(angle), -sin(angle), cos(angle)) * p.xy;
+        desk = p.xy + vec2(${paperRestX}, ${-paperRestZ});
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
       }
     `,
     fragmentShader: `
       uniform float separation;
       varying vec2 offset;
+      varying vec2 desk;
       void main() {
+        if (abs(desk.x) > ${CONFIG.workstation.CABINET_SIZE.x / 2} || abs(desk.y) > ${CONFIG.workstation.CABINET_SIZE.z / 2}) discard;
         float blur = .024 + .15 * separation;
         vec2 cover = 1. - smoothstep(vec2(.5 - blur), vec2(.5 + blur), abs(offset));
         gl_FragColor = vec4(0., 0., 0., cover.x * cover.y * .38 * (1. - separation));
@@ -136,8 +142,9 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
   return {
     mesh: { geometry, material },
     shadow: { geometry, material: shadow },
-    update(lift: number, dt: number, still: boolean) {
+    update(lift: number, dt: number, still: boolean, aspect: number) {
       const { bend, curl, flat } = flex(lift, dt, still);
+      angle.value = paperAngle(aspect);
       separation.value = MathUtils.smoothstep(lift, 0, paper.SHADOW_END);
       uniforms.bend.value = bend;
       uniforms.curl.value = curl;

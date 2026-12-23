@@ -64,13 +64,14 @@ export function createRecordJourney(reduced: boolean): Journey {
       const phone = 1 - MathUtils.smoothstep(camera.aspect, .37, .6);
       const bend = 4 * t * (1 - t);
       const rise = MathUtils.smootherstep(contact.progress, .62, .99);
+      const pan = CONFIG.workstation.PAPER.REACH_PAN * (1 - MathUtils.smootherstep(contact.progress, .635, .97));
       end.set(
-        x - .26 - .48 * narrow + framing.xCm / 100,
+        x - .26 - .48 * narrow - pan + framing.xCm / 100,
         y + .341 + .215 * narrow + .085 * rise + framing.yCm / 100,
         z + .402 - .151 * narrow + framing.zCm / 100,
       ).applyMatrix4(matrix);
       aim.set(
-        x - .003 - .133 * narrow + framing.targetXCm / 100,
+        x - .003 - .133 * narrow - pan + framing.targetXCm / 100,
         y + .003 + .068 * narrow + rise * (.063 - .065 * narrow) + framing.targetYCm / 100,
         z + .066 - .009 * narrow - .045 * phone + framing.targetZCm / 100,
       ).applyMatrix4(matrix);

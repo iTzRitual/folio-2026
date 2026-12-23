@@ -6,6 +6,13 @@ export const sheetWidth = 595;
 export const sheetHeight = Math.round(sheetWidth * 297 / 210);
 export const paperWidth = .21;
 export const paperHeight = .297;
+const paper = CONFIG.workstation.PAPER;
+export const paperRestX = -(CONFIG.workstation.CABINET_SIZE.x - paperWidth) / 2 - paper.OVERHANG;
+export const paperRestZ = .025;
+
+export function paperAngle(aspect: number) {
+  return paper.REST_ANGLE - .125 * (1 - MathUtils.smoothstep(aspect, .52, 1.42));
+}
 
 export function paperLift(progress: number) {
   const { LIFT_START, LIFT_END } = CONFIG.workstation.PAPER;
@@ -18,25 +25,32 @@ export function createLetterPose() {
   const target = new Vector3();
   const rotation = new Quaternion();
   const euler = new Euler();
-  const origin = new Vector3(-.212, .009, .025);
+  const origin = new Vector3(paperRestX, paper.REST_HEIGHT, paperRestZ);
 
   return (page: Group, hand: Group, shadow: Mesh, camera: Camera, w: number, h: number, progress: number, lift: number, framing: RecordFrame, lower = 0, drift = 0) => {
     const narrow = 1 - MathUtils.smoothstep(w / h, .52, 1.42);
-    const reach = MathUtils.smootherstep(progress, .49, .69);
+    const reach = MathUtils.smootherstep(progress, paper.REACH_START, paper.TOUCH);
+    const edge = MathUtils.smootherstep(progress, paper.TOUCH, paper.INSERT);
+    const pitch = edge * (1 - MathUtils.smootherstep(lift, .1, .52)) * paper.EDGE_ANGLE;
     page.position.copy(origin);
-    page.rotation.set(-Math.PI / 2, -.49 - .81 * narrow, 0, "YXZ");
+    page.rotation.set(-Math.PI / 2, paperAngle(w / h), 0, "YXZ");
     page.scale.setScalar(1);
     shadow.visible = lift < CONFIG.workstation.PAPER.SHADOW_END;
     if (shadow.visible) {
       shadow.position.copy(origin);
       shadow.position.y = CONFIG.workstation.CONTACT_SHADOW_OFFSET;
-      shadow.quaternion.copy(page.quaternion);
+      shadow.rotation.set(-Math.PI / 2, 0, 0);
     }
     hand.visible = reach > 0;
     if (!reach) return;
     const slide = 1 - reach;
-    hand.position.set(-paperWidth / 2 + .032 - .004 * narrow - .42 * slide, -.011 - .19 * slide, .06 * slide ** 3 - .002);
+    const insert = MathUtils.smootherstep(edge, .22, 1);
+    hand.position.set(-paperWidth / 2 + .032 - .004 * narrow - .37 * slide - paper.FINGERTIP_REACH * (1 - insert),
+      -.011 - .19 * slide, .068 * slide ** 2 - .002);
     hand.rotation.z = -.21 - .19 * slide;
+    page.translateX(paperWidth / 2);
+    page.rotateY(pitch);
+    page.translateX(-paperWidth / 2);
     if (!lift) return;
 
     relative.copy(page.parent!.matrixWorld).invert().multiply(camera.matrixWorld);

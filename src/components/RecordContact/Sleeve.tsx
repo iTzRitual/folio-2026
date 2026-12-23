@@ -99,7 +99,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     arm?.rotation.set(player.pitch, player.yaw, 0, "YXZ");
     if (t === 0 && last.current === 0) return;
     const lift = paperLift(t);
-    const flat = surface.update(lift, dt, contact.reduced || exit > 0);
+    const flat = surface.update(lift, dt, contact.reduced || exit > 0, size.width / size.height);
     if (lastFlat.current !== flat) {
       links.style.setProperty("--flat", String(flat));
       lastFlat.current = flat;
