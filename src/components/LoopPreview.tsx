@@ -3,7 +3,7 @@
 import { useLenis } from "lenis/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CONFIG } from "@/config/constants";
-import { LOOP_VARIANTS, scrollTimeline, type LoopVariant } from "@/lib/scrollLoop";
+import { DRIFT_VARIANTS, isDrift, LOOP_VARIANTS, loopFamily, loopFromId, scrollTimeline, type LoopVariant } from "@/lib/scrollLoop";
 import { rootScrollLock } from "@/lib/rootScrollLock";
 import styles from "./LoopPreview.module.css";
 
@@ -15,10 +15,16 @@ const choices = {
   prism: ["Pryzmat", "M3 7l4-3v13l-4 3zM10 7l4-3v13l-4 3zM17 7l4-3v13l-4 3z"],
   signal: ["Kineskop", "M2 12h20M12 7v10M5 7V5h3M16 5h3v2M5 17v2h3M16 19h3v-2"],
   return: ["Powrót do CRT", "M3 5h18v13H3zM8 9h8v5H8zM9 21h6"],
-} satisfies Record<LoopVariant, [string, string]>;
+} satisfies Record<typeof LOOP_VARIANTS[number], [string, string]>;
+
+const drifts = {
+  drift: "Fala",
+  "drift-slope": "Skos",
+  "drift-vinyl": "Winyl",
+};
 
 const C = CONFIG.scrollLoop;
-type Playback = "single" | "all";
+type Playback = "single" | "all" | "drifts";
 
 function Glyph({ path }: { path: string }) {
   return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round">
@@ -33,6 +39,7 @@ export default function LoopPreview({ variant, onChange, overflowViewports, redu
   reducedMotion: boolean;
 }) {
   const lenis = useLenis();
+  const family = loopFamily(variant);
   const range = useRef<HTMLInputElement>(null);
   const number = useRef<HTMLOutputElement>(null);
   const progress = useRef(0);
@@ -76,7 +83,8 @@ export default function LoopPreview({ variant, onChange, overflowViewports, redu
     if (reducedMotion) return;
     setPlaying(mode);
     let start: number | undefined;
-    let index = LOOP_VARIANTS.indexOf(next);
+    const sequence: readonly LoopVariant[] = mode === "drifts" ? DRIFT_VARIANTS : LOOP_VARIANTS;
+    let index = sequence.indexOf(next);
     const tick = (now: number) => {
       if (rootScrollLock.active) return stop();
       start ??= now - from * C.PREVIEW_DURATION_MS;
@@ -84,9 +92,9 @@ export default function LoopPreview({ variant, onChange, overflowViewports, redu
       const p = Math.min(1, elapsed / C.PREVIEW_DURATION_MS);
       seek(p);
       if (p === 1) {
-        if (mode === "single" || index === LOOP_VARIANTS.length - 1) return stop();
+        if (mode === "single" || index === sequence.length - 1) return stop();
         if (elapsed >= C.PREVIEW_DURATION_MS + C.PREVIEW_HOLD_MS) {
-          select(LOOP_VARIANTS[++index]);
+          select(sequence[++index]);
           seek(0);
           start = now;
         }
@@ -98,7 +106,7 @@ export default function LoopPreview({ variant, onChange, overflowViewports, redu
 
   useEffect(() => {
     if (!lenis && !reducedMotion) return;
-    const initial = LOOP_VARIANTS.find(choice => location.hash === "#" + choice);
+    const initial = loopFromId(location.hash.slice(1));
     if (initial) onChange(initial);
     const first = requestAnimationFrame(() => {
       stop();
@@ -113,6 +121,7 @@ export default function LoopPreview({ variant, onChange, overflowViewports, redu
       if (event.ctrlKey || event.altKey || event.metaKey || event.repeat || rootScrollLock.active) return;
       if (event.target instanceof HTMLElement && event.target.closest("textarea, input:not([type=range]), [contenteditable]")) return;
       if (event.key === "Escape") setCollapsed(value => !value);
+      if (/^[abc]$/i.test(event.key)) play(DRIFT_VARIANTS["abc".indexOf(event.key.toLowerCase())], "single");
       if (/^[1-7]$/.test(event.key)) play(LOOP_VARIANTS[Number(event.key) - 1], "single");
       if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End"].includes(event.key)) stop();
     };
@@ -142,7 +151,7 @@ export default function LoopPreview({ variant, onChange, overflowViewports, redu
           <path d={playing ? "M3 2h3.5v12H3zM9.5 2H13v12H9.5z" : "M4 1.8v12.4L14 8z"} />
         </svg>
       </button>
-      <strong>{choices[variant][0]}</strong>
+      <strong>{isDrift(variant) ? "Dryf · " + drifts[variant] : choices[family][0]}</strong>
       <input ref={range} type="range" min="0" max="1000" defaultValue="0"
         aria-label="Postęp przejścia" onPointerDown={stop}
         onChange={event => { stop(); seek(Number(event.target.value) / 1000); }} />
@@ -161,11 +170,25 @@ export default function LoopPreview({ variant, onChange, overflowViewports, redu
     </div>
     {!collapsed && <div className={styles.options}>
       {LOOP_VARIANTS.map((id, i) => <button key={id} type="button" aria-label={`${i + 1}. ${choices[id][0]}`}
-        title={choices[id][0]} aria-pressed={variant === id} onClick={() => play(id, "single")}>
+        title={choices[id][0]} aria-pressed={family === id} onClick={() => play(id, "single")}>
         <Glyph path={choices[id][1]} />
         <span>0{i + 1}</span>
       </button>)}
     </div>}
+    {isDrift(variant) && !collapsed && playing !== "all" && !reducedMotion && (
+      <div role="group" aria-label="Warianty Dryfu" className={styles.drifts}>
+        {DRIFT_VARIANTS.map((id, i) => <button type="button" key={id}
+          aria-label={`${"ABC"[i]}. ${drifts[id]}`} aria-pressed={variant === id}
+          onClick={() => play(id, "single")}>
+          <span>{"ABC"[i]}</span>{drifts[id]}
+        </button>)}
+        <button type="button" aria-pressed={playing === "drifts"} aria-label="Porównaj trzy wersje Dryfu"
+          onClick={() => playing === "drifts" ? stop() : play("drift", "drifts")}>
+          <Glyph path={playing === "drifts" ? "M8 5v14M16 5v14" : "M3 6h16M3 12h9M3 18h6M16 12l6 4-6 4z"} />
+          {playing === "drifts" ? "Stop" : "Porównaj"}
+        </button>
+      </div>
+    )}
     {reducedMotion && !collapsed && <p>Ograniczony ruch w systemie. Przeciągnij suwak, aby zobaczyć łagodne przenikanie.</p>}
   </aside>;
 }

@@ -8,6 +8,7 @@ function observeLoop(record) {
   const next = () => new Promise(resolve => requestAnimationFrame(resolve));
   const controls = document.querySelector("[data-loop-controls]");
   const range = controls.querySelector("input");
+  const paper = document.querySelector('[role="group"][aria-label="Contact"]');
   const style = document.createElement("style");
   style.textContent = "[data-loop-controls], nextjs-portal { visibility:hidden !important }";
   document.head.append(style);
@@ -18,16 +19,19 @@ function observeLoop(record) {
   test.width = 48;
   test.height = 27;
   const context = test.getContext("2d", { willReadFrequently: true });
-  const image = () => {
+  const image = withInk => {
     context.drawImage(canvas, 0, 0, test.width, test.height);
     const pixels = context.getImageData(0, 0, test.width, test.height).data;
     const luminance = [];
     for (let i = 0; i < pixels.length; i += 4) luminance.push((pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3);
     return {
-      data: canvas.toDataURL("image/jpeg", 0.96).split(",")[1],
+      data: withInk ? null : canvas.toDataURL("image/jpeg", 0.96).split(",")[1],
       range: Math.max(...luminance) - Math.min(...luminance),
       error: gl.getError(),
       y: scrollY,
+      top: paper.getBoundingClientRect().top,
+      held: !paper.hidden && paper.inert,
+      mask: getComputedStyle(paper).maskImage,
     };
   };
   window.loopTest = {
@@ -41,13 +45,13 @@ function observeLoop(record) {
       await next();
       return buttons[0].getAttribute("aria-pressed") === "true";
     },
-    async sample(p) {
+    async sample(p, withInk = false) {
       time += 1000 / 30;
       change.call(range, Math.round(p * 1000));
       range.dispatchEvent(new Event("input", { bubbles: true }));
       await next();
       if (!record || p < .26) await next();
-      return image();
+      return image(withInk);
     }
   };
 }
@@ -80,22 +84,42 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
   const activeCV = "!!document.querySelector('[role=group][aria-label=Contact]:not([inert]):not([hidden]) a[download]')";
   await wait(activeCV);
   const draft = "document.querySelector('[aria-label=Contact] textarea')";
-  if (!process.env.LOOP_FRAMES) await evaluate(`${draft}.value = 'Unsent draft'`);
+  if (!process.env.LOOP_FRAMES) {
+    await evaluate(`${draft}.value = 'Unsent draft'`);
+    const compare = "document.querySelector('[aria-label=\"Porównaj trzy wersje Dryfu\"]')";
+    await evaluate(`${compare}.click()`);
+    await wait(`${compare}.getAttribute('aria-pressed') === 'true'`);
+    await wait(`${compare}.getAttribute('aria-pressed') === 'false'`);
+    assert.equal(await evaluate("location.hash"), "#drift-vinyl", "Comparison plays through the third drift");
+    assert.equal(await evaluate("scrollY"), 0, "Comparison finishes at the hero");
+  }
   const count = Number(process.env.LOOP_FRAMES ?? 6);
-  for (let index = 1; index <= 7; index++) {
-    assert(await evaluate(`window.loopTest.select(${index})`));
+  const drifts = [1, "B", "C"];
+  const variants = process.env.LOOP_DRIFTS ? drifts : [...drifts, 2, 3, 4, 5, 6, 7];
+  for (const index of variants) {
+    assert(await evaluate(`window.loopTest.select(${JSON.stringify(index)})`));
     await wait(activeCV);
     const start = Date.now();
     let previous = 0;
+    let initialTop = 0;
     for (let i = 0; i <= count; i++) {
-      const { data, range, error, y } = await evaluate(`window.loopTest.sample(${i / count})`);
+      const withInk = drifts.includes(index) || i / count < .26;
+      const { data, range, error, y, top, held, mask } = await evaluate(`window.loopTest.sample(${i / count}, ${withInk})`);
       assert.equal(error, 0, "WebGL must render without errors");
       assert.ok(range > 8, `Variant ${index}, frame ${i} must have visible contrast (${range})`);
       if (i === count) assert.equal(y, 0, "The loop ends at the original hero");
       else assert.ok(y > previous && y < limit, "Each scrub step advances along the loop");
       previous = y;
-      if (!i) assert.ok(y >= boundaries.contact, "The loop starts after the CV");
-      const frame = i / count < .26
+      if (!i) {
+        assert.ok(y >= boundaries.contact, "The loop starts after the CV");
+        assert.equal(mask, "none", "All ink is visible on the interactive CV");
+        initialTop = top;
+      }
+      if (drifts.includes(index) && i > 0 && i < count) {
+        assert.ok(held && top <= initialTop + 1, "The hand keeps the CV up while the wave replaces the scene");
+        if (i / count >= .5) assert.match(mask, index === "C" ? /^radial-gradient/ : /^linear-gradient/);
+      }
+      const frame = withInk
         ? (await send("Page.captureScreenshot", { format: "jpeg", quality: 97 })).data
         : data;
       await writeFile(path.join(directory, `${index}-${String(i).padStart(3, "0")}.jpg`), Buffer.from(frame, "base64"));
@@ -121,12 +145,17 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, mobile: true, deviceScaleFactor: 1 });
   await wait(`innerWidth === 390 && ${activeCV}`);
   assert.ok(await evaluate("document.querySelector('[data-loop-controls]').scrollWidth < innerWidth"));
-  for (const index of [1, 6, 7]) {
-    assert.ok(await evaluate(`window.loopTest.select(${index})`));
-    const { data, range, error } = await evaluate(`window.loopTest.sample(${index === 6 ? 0.32 : 0.5})`);
+  for (const index of [...drifts, 6, 7]) {
+    assert.ok(await evaluate(`window.loopTest.select(${JSON.stringify(index)})`));
+    const { data, range, error, held, mask } = await evaluate(`window.loopTest.sample(${index === 6 ? 0.32 : 0.5})`);
     assert.equal(error, 0);
     assert.ok(range > 8);
-    await writeFile(path.join(directory, `mobile-${index}.jpg`), Buffer.from(data, "base64"));
+    if (drifts.includes(index)) {
+      assert.ok(held);
+      assert.notEqual(mask, "none");
+    }
+    const mobile = drifts.includes(index) ? (await send("Page.captureScreenshot", { format: "jpeg", quality: 97 })).data : data;
+    await writeFile(path.join(directory, `mobile-${index}.jpg`), Buffer.from(mobile, "base64"));
   }
   await evaluate("window.loopTest.sample(1)");
   const touch = (type, y) => send("Input.dispatchTouchEvent", { type, touchPoints: y ? [{ x: 90, y }] : [] });
@@ -134,5 +163,5 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
   for (let y = 230; y <= 450; y += 20) await touch("touchMove", y);
   await touch("touchEnd");
   await wait("scrollY > document.documentElement.scrollHeight / 2");
-  return "PASS: seven live transitions, CV and desk stops, repeated wheel wraps in both directions, narrow framing and reverse touch scroll.";
+  return "PASS: three drift paths with the CV held, desk and contact stops, repeated wheel wraps in both directions, narrow framing and reverse touch scroll.";
 }

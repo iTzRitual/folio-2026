@@ -2,12 +2,13 @@ import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
 import {
   HalfFloatType,
   Uniform,
+  Vector4,
   WebGLRenderTarget,
   type Scene,
   type WebGLRenderer,
 } from "three";
 import { CONFIG } from "@/config/constants";
-import { LOOP_VARIANTS, type LoopVariant } from "@/lib/scrollLoop";
+import { LOOP_VARIANTS, loopFamily, type LoopVariant } from "@/lib/scrollLoop";
 import type { LoopView } from "../Workstation/LoopView";
 import { loopShader } from "./loopShader";
 
@@ -28,6 +29,7 @@ export class ScrollLoopEffect extends Effect {
       blendFunction: BlendFunction.SRC,
       uniforms: new Map<string, Uniform<unknown>>([
         ["uRoom", new Uniform(room.texture)],
+        ["uDriftFront", new Uniform(new Vector4())],
         ["uProgress", progress],
         ["uMode", mode],
       ]),
@@ -46,7 +48,7 @@ export class ScrollLoopEffect extends Effect {
     this.view = view;
     this.maxSize = lowQuality ? CONFIG.scrollLoop.TARGET_LOW_MAX_SIZE : CONFIG.scrollLoop.TARGET_MAX_SIZE;
     this.progress.value = progress;
-    this.mode.value = reduced ? -1 : LOOP_VARIANTS.indexOf(variant);
+    this.mode.value = reduced ? -1 : LOOP_VARIANTS.indexOf(loopFamily(variant));
   }
 
   update(renderer: WebGLRenderer, input: WebGLRenderTarget) {
@@ -56,6 +58,7 @@ export class ScrollLoopEffect extends Effect {
     if (!view || !page || !surface) return;
     if (this.mode.value === LOOP_VARIANTS.indexOf("signal") &&
       this.progress.value >= (1 + CONFIG.scrollLoop.LETTER_EXIT) / 2) return;
+    this.uniforms.get("uDriftFront")!.value = view.driftFront;
     const size = Math.min(1, this.maxSize / Math.max(input.width, input.height));
     this.room.setSize(Math.round(input.width * size), Math.round(input.height * size));
     const previous = renderer.getRenderTarget();

@@ -179,3 +179,41 @@
 @media (prefers-reduced-motion: reduce) {
   .panel button { transition: none; }
 }
+.drifts {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  display: flex;
+  padding: 5px;
+  gap: 2px;
+  border-radius: 17px;
+  background: rgb(21 22 24 / 94%);
+  border: 1px solid rgb(255 255 255 / 18%);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 18%);
+}
+.drifts button {
+  height: 34px;
+  padding-inline: 12px;
+  font-size: 13px;
+}
+.drifts span {
+  font: 500 11px ui-monospace, monospace;
+  opacity: .76;
+}
+.drifts button:last-child {
+  min-width: 108px;
+  background: rgb(255 255 255 / 8%);
+  color: white;
+}
+.drifts button[aria-pressed="true"] {
+  color: #0e2920;
+  background: #beffdc;
+}
+@media (max-width: 839px) and (orientation: portrait) {
+  .drifts { top: calc(100% + 6px); bottom: auto; }
+}
+@media (max-width: 560px) {
+  .drifts { width: 100%; }
+  .drifts button { flex: 1; padding-inline: 4px; font-size: 12px; gap: 5px; }
+  .drifts button:last-child { min-width: 90px; }
+}

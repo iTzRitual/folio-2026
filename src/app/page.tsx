@@ -14,7 +14,7 @@ import { CONFIG } from "@/config/constants";
 import { useFontsReady } from "@/hooks/useFontsReady";
 import { usePageScrollRuntime } from "@/hooks/usePageScrollRuntime";
 import { pageScrollEasing } from "@/lib/pageScrollMotion";
-import { LOOP_VARIANTS, wrapScroll, type LoopVariant } from "@/lib/scrollLoop";
+import { loopFromId, wrapScroll, type LoopVariant } from "@/lib/scrollLoop";
 import { useTheme } from "@/context/ThemeContext";
 import { useSceneRecovery } from "@/hooks/useSceneRecovery";
 import { createDeskStop } from "@/components/RecordContact/deskStop";
@@ -63,7 +63,7 @@ export default function Home() {
     const [variant, setVariant] = useState<LoopVariant>(() => {
         if (typeof window === "undefined") return CONFIG.scrollLoop.DEFAULT;
         const selected = new URLSearchParams(window.location.search).get("loop");
-        return LOOP_VARIANTS.find(choice => choice === selected) ?? CONFIG.scrollLoop.DEFAULT;
+        return loopFromId(selected) ?? CONFIG.scrollLoop.DEFAULT;
     });
     const withContact = preview || isDebug || pathname === "/" || pathname.startsWith("/projects/");
     const loopEnabled = withContact && (!prefersReducedMotion || preview);

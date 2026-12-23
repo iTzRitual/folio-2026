@@ -1,7 +1,21 @@
 import { CONFIG } from "@/config/constants";
 
 export const LOOP_VARIANTS = ["drift", "orbit", "raster", "lens", "prism", "signal", "return"] as const;
-export type LoopVariant = typeof LOOP_VARIANTS[number];
+export const DRIFT_VARIANTS = ["drift", "drift-slope", "drift-vinyl"] as const;
+export type DriftVariant = typeof DRIFT_VARIANTS[number];
+export type LoopVariant = typeof LOOP_VARIANTS[number] | DriftVariant;
+
+export function isDrift(variant?: LoopVariant): variant is DriftVariant {
+  return variant === "drift" || variant === "drift-slope" || variant === "drift-vinyl";
+}
+
+export function loopFamily(variant: LoopVariant) {
+  return isDrift(variant) ? "drift" : variant;
+}
+
+export function loopFromId(id: string | null) {
+  return LOOP_VARIANTS.find(choice => choice === id) ?? DRIFT_VARIANTS.find(choice => choice === id);
+}
 
 const C = CONFIG.scrollLoop;
 export const LOOP_VIEWPORTS = C.CONTACT_HOLD_VIEWPORTS + C.TRANSITION_VIEWPORTS;

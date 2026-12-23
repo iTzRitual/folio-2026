@@ -3,6 +3,7 @@ import { CONFIG } from "@/config/constants";
 
 export const loopShader = `
 uniform sampler2D uRoom;
+uniform vec4 uDriftFront;
 uniform float uProgress;
 uniform int uMode;
 
@@ -38,18 +39,28 @@ vec3 drift(vec2 uv, float t, vec2 ratio) {
   float wave = smoothstep(0.0, 1.0, t);
   float swell = 4.0 * wave * (1.0 - wave);
   vec2 q = uv * ratio;
-  vec2 flow = q + vec2(t * 0.12, -t * 0.72);
+  vec2 point = vec2(q.x, 1.0 - q.y);
+  bool circular = uDriftFront.w > 0.5;
+  vec2 axis = uDriftFront.xy;
+  vec2 radius = point - axis;
+  float distanceToFront = uDriftFront.z - (circular ? length(radius) : dot(point, axis));
+  vec2 normal = (circular ? radius / max(length(radius), 0.0001) : axis) * vec2(1.0, -1.0);
+  vec2 flow = q + vec2(t * 0.12, 0.0) - normal * (t * 0.72);
   float fog = field(flow * 3.8) * 0.65 + field(flow * 11.0) * 0.25 + field(flow * 32.0) * 0.1;
-  float edge = wave * 1.48 - 0.24 - uv.y + swell * ((fog - 0.5) * 0.28 + 0.065 * sin(q.x * 4.8 + t * 5.0));
+  float crest = sin(dot(q, vec2(normal.y, -normal.x)) * 5.2 + t * 5.0);
+  float edge = distanceToFront + swell * ((fog - 0.5) * 0.22 + 0.039 * crest);
   float band = swell * exp(-abs(edge) * 8.0);
   vec2 bend = vec2((fog - 0.5) * 0.13, (fog - 0.4) * 0.22) * band;
-  vec2 rgb = vec2(0.002, 0.008) * band;
-  vec2 outUv = uv - vec2(0.0, 0.18 * wave) + bend;
-  vec2 inUv = uv + vec2(0.0, 0.68 * (1.0 - wave)) - bend;
-  vec3 room = splitLight(uRoom, outUv, rgb);
+  vec2 rgb = (0.008 * normal + vec2(0.002, 0.0)) * band;
+  float soften = smoothstep(-0.12, 0.04, distanceToFront);
+  vec2 outUv = uv + bend * soften;
+  vec2 origin = vec2(axis.x / ratio.x, 1.0 - axis.y);
+  vec2 entry = circular ? 0.5 + (uv - origin) * 0.68 : uv + normal * vec2(0.49, 0.61);
+  vec2 inUv = mix(entry, uv, wave) - bend;
+  vec3 room = splitLight(uRoom, outUv, rgb * soften);
   vec3 hero = splitLight(inputBuffer, inUv, -rgb);
-  vec3 color = mix(room, hero, smoothstep(-0.2, 0.18, edge));
-  vec2 stream = q + vec2(0.025 * sin(q.y * 8.0 + t * 3.0), -t * 0.95);
+  vec3 color = mix(room, hero, smoothstep(-0.17, 0.17, edge));
+  vec2 stream = q + vec2(0.025 * sin(q.y * 8.0 + t * 3.0), 0.0) - normal * (t * 0.95);
   float stars = motes(stream * 42.0, 2.0, 0.8) + motes(flow * 91.0, 9.0, 1.0) * 0.65;
   vec3 ice = mix(vec3(0.32, 0.65, 1.0), vec3(1.0, 0.74, 0.56), fog);
   color = mix(color, ice * 0.4, band * (0.25 + 0.45 * fog));
@@ -160,7 +171,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
     max(0.0, (uProgress - ${CONFIG.scrollLoop.LETTER_EXIT.toFixed(3)}) / ${(1 - CONFIG.scrollLoop.LETTER_EXIT).toFixed(3)});
   vec2 ratio = vec2(resolution.x / resolution.y, 1.0);
   vec3 color;
-  if (uMode == ${LOOP_VARIANTS.indexOf("drift")}) color = drift(uv, t, ratio);
+  if (uMode == ${LOOP_VARIANTS.indexOf("drift")}) color = drift(uv, uProgress, ratio);
   else if (uMode == ${LOOP_VARIANTS.indexOf("orbit")}) color = orbit(uv, t, ratio);
   else if (uMode == ${LOOP_VARIANTS.indexOf("raster")}) color = raster(uv, t, ratio);
   else if (uMode == ${LOOP_VARIANTS.indexOf("lens")}) color = lens(uv, t, ratio);

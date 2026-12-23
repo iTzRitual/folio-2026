@@ -2,6 +2,7 @@ import { createContext, type ReactNode, type RefObject } from "react";
 import type { BufferGeometry, Mesh, PerspectiveCamera, Texture } from "three";
 import type { getCRTReferenceFrame } from "@/lib/crtScreen";
 import type { RecordPlayer } from "@/lib/recordPlayer";
+import type { LoopView } from "@/components/Workstation/LoopView";
 import type { RecordFrame } from "@/config/recordFrame";
 import type { DebugSettings } from "@/config/debugSettings";
 
@@ -11,7 +12,7 @@ export type Journey = {
     seek: (progress: number) => void;
     setFraming: (frame: RecordFrame) => void;
     getFraming: () => RecordFrame;
-    exitCamera: PerspectiveCamera | null;
+    exitView: LoopView | null;
     arrival: number;
     player: RecordPlayer;
     reduced: boolean;

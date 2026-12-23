@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { Vector3 } from "three";
+import { Matrix4, Vector3, Vector4 } from "three";
 import { CONFIG } from "@/config/constants";
 import { DEBUG_DEFAULTS } from "@/config/debugSettings";
 import { LoopView } from "@/components/Workstation/LoopView";
-import { LOOP_VARIANTS, LOOP_VIEWPORTS, loopProgress, loopScrollDelta, scrollTimeline, wrapScroll } from "@/lib/scrollLoop";
+import { DRIFT_VARIANTS, LOOP_VARIANTS, LOOP_VIEWPORTS, loopFamily, loopFromId, loopProgress, loopScrollDelta, scrollTimeline, wrapScroll } from "@/lib/scrollLoop";
+import { driftInkMask, driftPhase, setDriftFront } from "@/components/RecordContact/drift";
 import { createRecordJourney } from "@/components/RecordContact/camera";
 
 assert.equal(new Set(LOOP_VARIANTS).size, 7);
@@ -43,16 +44,41 @@ for (const height of [375, 722, 844, 1440]) {
 
 const frame = { screenCenter: new Vector3(0, 0.17, 0.15), screenWidth: 0.18, screenFront: 0.16, supportY: 0 };
 for (const aspect of [390 / 844, 1, 16 / 9, 21 / 9]) {
+  for (const id of DRIFT_VARIANTS) {
+    assert.equal(loopFromId(id), id);
+    assert.equal(loopFamily(id), "drift");
+    const front = new Vector4();
+    const paper = new Matrix4().makeRotationZ(-0.04).scale(new Vector3(.5, .5, 1)).setPosition(40, 80, 0);
+    const corners = [[0, 0], [0, 1], [aspect, 0], [aspect, 1]];
+    let last = -Infinity;
+    for (let i = 0; i <= 100; i++) {
+      const t = driftPhase(i / 100);
+      setDriftFront(front, id, t, aspect, aspect * .55, .4);
+      const offsets = corners.map(([x, y]) => front.z - (front.w
+        ? Math.hypot(x - front.x, y - front.y) : x * front.x + y * front.y));
+      assert.ok(front.z > last);
+      last = front.z;
+      if (i === 0) {
+        assert.ok(Math.max(...offsets) < -.16);
+        assert.equal(driftInkMask(front, paper, 720), "");
+      }
+      if (i === 100) {
+        assert.ok(Math.min(...offsets) > .16);
+        assert.match(driftInkMask(front, paper, 720), front.w ? /^radial-gradient/ : /^linear-gradient/);
+      }
+    }
+  }
   const view = new LoopView();
   const journey = createRecordJourney(false);
   view.camera.aspect = aspect;
-  journey.contact!.exitCamera = view.camera;
+  journey.contact!.exitView = view;
   journey.frame(view.camera, frame, DEBUG_DEFAULTS, 12, aspect < 1, 1 / 60);
   const initial = view.camera.clone();
   const start = initial.position;
   const scale = 12 / frame.screenWidth;
   const signatures = new Set<string>();
-  for (const variant of LOOP_VARIANTS) {
+  const paths = [...new Set([...LOOP_VARIANTS, ...DRIFT_VARIANTS])];
+  for (const variant of paths) {
     const pose = (t: number) => {
       view.camera.copy(initial);
       view.frame(variant, t, scale);
@@ -66,7 +92,7 @@ for (const aspect of [390 / 844, 1, 16 / 9, 21 / 9]) {
     signatures.add(JSON.stringify(forward[50]));
     for (let i = 100; i >= 0; --i) assert.deepEqual(pose(i / 100), forward[i]);
   }
-  assert.equal(signatures.size, LOOP_VARIANTS.length);
+  assert.equal(signatures.size, paths.length);
   for (const t of [0, 1]) {
     view.camera.copy(initial);
     view.frame("return", t, scale);
@@ -74,4 +100,4 @@ for (const aspect of [390 / 844, 1, 16 / 9, 21 / 9]) {
     close(view.signal.heroFit.value, t);
   }
 }
-console.log("PASS: scroll stages, seamless velocity, seven distinct reversible camera paths and CRT handoff.");
+console.log("PASS: scroll stages, seamless velocity, seven reversible transitions, three drift paths with complete CV coverage and CRT handoff.");

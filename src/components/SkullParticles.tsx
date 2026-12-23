@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { CONFIG } from "@/config/constants";
+import { isDrift } from "@/lib/scrollLoop";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
@@ -127,7 +128,7 @@ export function SkullParticles({
     const running = visible && object.visible && !document.hidden && settings.scale > 0
       && !inDetails && revealProgressRef.current <= 0.001;
     const returning = loopProgressRef.current;
-    particles.uniforms.scrollScatter.value = returning > 0 && loopVariant === "drift" && !reducedMotion
+    particles.uniforms.scrollScatter.value = returning > 0 && isDrift(loopVariant) && !reducedMotion
       ? CONFIG.scrollLoop.DRIFT_SCATTER * (1 - THREE.MathUtils.smoothstep(returning, 0.32, 0.8))
       : assembly.scatter;
     if (fragments) {

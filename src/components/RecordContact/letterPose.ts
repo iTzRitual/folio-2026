@@ -1,3 +1,4 @@
+import { CONFIG } from "@/config/constants";
 import type { RecordFrame } from "@/config/recordFrame";
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3, type Camera, type Group } from "three";
 
@@ -14,7 +15,7 @@ export function createLetterPose() {
   const euler = new Euler();
   const origin = new Vector3(-.212, .009, .025);
 
-  return (page: Group, hand: Group, camera: Camera, w: number, h: number, progress: number, keyboardOffset: number, framing: RecordFrame, lower = 0) => {
+  return (page: Group, hand: Group, camera: Camera, w: number, h: number, progress: number, keyboardOffset: number, framing: RecordFrame, lower = 0, drift = 0) => {
     const narrow = 1 - MathUtils.smoothstep(w / h, .52, 1.42);
     const lift = MathUtils.smootherstep(progress, .655, .99);
     const reach = MathUtils.smootherstep(progress, .49, .69);
@@ -33,14 +34,14 @@ export function createLetterPose() {
     const portrait = Number(w / h < 1.04);
     const sheet = MathUtils.lerp(Math.min(w * .318, h * .56, 510), Math.min(w * .817, h * .36, 480), portrait) * framing.paperScalePercent / 100;
     const cx = MathUtils.lerp(w * .258, w * .533, portrait) + w * (framing.paperXPercent / 100 - .13 * lower);
-    const cy = MathUtils.lerp(h * .495, h * .957 - sheet * sheetHeight / (2 * sheetWidth), portrait) + keyboardOffset + h * (framing.paperYPercent / 100 + 1.16 * lower);
+    const cy = MathUtils.lerp(h * .495, h * .957 - sheet * sheetHeight / (2 * sheetWidth), portrait) + keyboardOffset + h * (framing.paperYPercent / 100 + 1.16 * lower - CONFIG.scrollLoop.DRIFT_LIFT * drift);
     const distance = .29;
     const pixel = 2 * distance / (h * camera.projectionMatrix.elements[5]);
     const depth = relative.getMaxScaleOnAxis();
     target.set((cx - w / 2) * pixel, (h / 2 - cy) * pixel, -distance)
       .divideScalar(depth).applyMatrix4(relative);
     rotation.setFromRotationMatrix(relative.extractRotation(relative));
-    tilt.setFromEuler(euler.set(-.34 * lower, -.19 * lower, .21 * lower + .041 - portrait * .014 + MathUtils.degToRad(framing.paperRoll), "ZXY"));
+    tilt.setFromEuler(euler.set(-.34 * lower, -.19 * lower, .21 * lower + .041 - portrait * .014 + MathUtils.degToRad(framing.paperRoll + CONFIG.scrollLoop.DRIFT_TILT * drift), "ZXY"));
     rotation.multiply(tilt);
     page.position.lerp(target, lift);
     page.position.y += .079 * Math.sin(Math.PI * lift);

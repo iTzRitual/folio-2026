@@ -1,5 +1,5 @@
 import { createRef } from "react";
-import { Group, MathUtils, PerspectiveCamera, Quaternion, Uniform, Vector2, Vector3, type Texture } from "three";
+import { Group, MathUtils, PerspectiveCamera, Quaternion, Uniform, Vector2, Vector3, Vector4, type Texture } from "three";
 import { CONFIG } from "@/config/constants";
 import type { LoopVariant } from "@/lib/scrollLoop";
 
@@ -9,6 +9,7 @@ export class LoopView {
   readonly page = createRef<Group>();
   readonly surface = createRef<Group>();
   readonly camera = new PerspectiveCamera();
+  readonly driftFront = new Vector4();
   readonly signal = {
     heroFrame: new Uniform<Texture | null>(null),
     heroMix: new Uniform(0),
@@ -28,6 +29,14 @@ export class LoopView {
       case "drift":
         camera.translateY(-distance * C.DRIFT_DROP * t);
         camera.rotateX(-C.DRIFT_DROP * t);
+        break;
+      case "drift-slope":
+        camera.translateX(distance * C.DRIFT_DROP * t);
+        camera.rotateZ(-C.DRIFT_DROP * t);
+        break;
+      case "drift-vinyl":
+        camera.translateZ(-distance * C.DRIFT_VINYL_PUSH * t);
+        camera.rotateZ(C.DRIFT_VINYL_PUSH * t);
         break;
       case "orbit":
         camera.getWorldDirection(target).multiplyScalar(distance).add(camera.position);

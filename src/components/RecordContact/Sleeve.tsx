@@ -6,8 +6,10 @@ import { MathUtils, Matrix4, type Mesh, type Group, type Object3D } from "three"
 import type { Journey } from "@/context/SceneJourneyContext";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { CONFIG } from "@/config/constants";
+import { isDrift } from "@/lib/scrollLoop";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
+import { driftInkMask, driftPhase, setDriftFront } from "./drift";
 import { LetterHand } from "./LetterHand";
 import { createLetterPose, sheetWidth, sheetHeight, paperWidth as width, paperHeight as height } from "./letterPose";
 import { pressVinyl, paperTexture, printLabel } from "./print";
@@ -27,7 +29,7 @@ const paperPlane = pixelPlane(width, height, sheetWidth, sheetHeight);
 const vinylPlane = pixelPlane(.298, .298, 400, 400);
 
 export function Sleeve({ contact, model }: { contact: NonNullable<Journey["contact"]>; model: Object3D }) {
-  const { loopProgressRef } = useHeroTransition();
+  const { loopProgressRef, loopVariant } = useHeroTransition();
   const pose = useMemo(() => createLetterPose(), []);
   const letter = useRef<Group>(null);
   const hand = useRef<Group>(null);
@@ -54,9 +56,12 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   useEffect(() => () => { arm?.rotation.set(0,0,0); }, [arm]);
 
   useFrame(({camera: mainCamera, size}, dt) => {
-    const camera = contact.exitCamera ?? mainCamera;
+    const view = contact.exitView;
+    const camera = view?.camera ?? mainCamera;
     const exit = loopProgressRef.current;
-    const lower = contact.reduced ? 0 : MathUtils.smootherstep(exit, 0, CONFIG.scrollLoop.LETTER_EXIT);
+    const drift = !contact.reduced && view && isDrift(loopVariant) ? loopVariant : null;
+    const phase = drift ? driftPhase(exit) : 0;
+    const lower = contact.reduced || drift ? 0 : MathUtils.smootherstep(exit, 0, CONFIG.scrollLoop.LETTER_EXIT);
     const links = contact.links.current;
     const button = player.button;
     if (!links || !button || !page.current || !letter.current || !hand.current || !disc.current || !label.current) return;
@@ -88,7 +93,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     previousFrame.current = framing;
     offset.current = shift;
     last.current = t;
-    pose(letter.current, hand.current, camera, size.width, size.height, t, shift, framing, lower);
+    pose(letter.current, hand.current, camera, size.width, size.height, t, shift, framing, lower, phase);
     if (hidden) return;
     previous.copy(projection);
     const align = (node: HTMLElement, mesh: Mesh, plane: Matrix4) => {
@@ -103,8 +108,17 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
       }
     };
     links.style.setProperty("opacity", String(MathUtils.smoothstep(t, .17, .265) * (contact.reduced ? 1 - exit : 1)));
+    if (drift && view) {
+      disc.current.updateWorldMatrix(true, false);
+      screen.multiplyMatrices(projection, disc.current.matrixWorld);
+      const e = screen.elements;
+      const unit = e[15] * size.height;
+      setDriftFront(view.driftFront, drift, phase, size.width / size.height, e[12] / unit, e[13] / unit);
+    } else {
+      align(button,disc.current,vinylPlane);
+    }
     align(links,page.current,paperPlane);
-    align(button,disc.current,vinylPlane);
+    links.style.setProperty("mask-image", drift && view ? driftInkMask(view.driftFront, screen, size.height) : "");
   }, .6);
 
   return <>

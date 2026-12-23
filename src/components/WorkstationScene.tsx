@@ -996,11 +996,11 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
       scrollReveal * (1 - returning), scrollSpeedRef.current, delta,
       inputMode === "fine" && !portrait && !prefersReducedMotion);
     if (journey?.contact) {
-      if (journey.contact.exitCamera && !returning && scrollReveal < .99) {
+      if (journey.contact.exitView && !returning && scrollReveal < .99) {
         journey.contact.seek(0);
         journey.contact.progress = 0;
       }
-      journey.contact.exitCamera = returning > 0 ? view : null;
+      journey.contact.exitView = returning > 0 ? loopView : null;
     }
     journey?.frame(view, crtFrame, settings, planeWidth, portrait, delta);
     if (returning > 0 && loopVariant) {
