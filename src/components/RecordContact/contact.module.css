@@ -49,6 +49,7 @@
 .controls {
   --offset-x: clamp(22px, 2.4vw, 50px);
   --offset-y: -2dvh;
+  --rise: calc(var(--offset-y) + (1 - var(--presence, 0)) * 14px + var(--float, 0px));
   position: absolute;
   left: 100%;
   bottom: 0;
@@ -59,7 +60,7 @@
   opacity: var(--presence, 0);
   transform-origin: 0 100%;
   transform: scale(var(--inverse-scale, 1))
-    translate(var(--offset-x), calc(var(--offset-y) + (1 - var(--presence, 0)) * 20px));
+    translate(var(--offset-x), var(--rise));
 }
 .download, .copy {
   display: flex;
@@ -105,7 +106,7 @@
     justify-items: center;
     transform-origin: 50% 100%;
     transform: translateX(-50%) scale(var(--inverse-scale, 1))
-      translateY(calc(var(--offset-y) + (1 - var(--presence, 0)) * 20px));
+      translateY(var(--rise));
   }
 }
 @media (aspect-ratio >= 26/25) and (max-width: 520px) {
@@ -125,11 +126,8 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .controls > * {
-    animation: hoverPaper 4.8s ease-in-out infinite;
     transition: transform 170ms ease-out;
   }
-  .controls .copy { animation-delay: -1.35s }
-  .controls > :focus-visible { animation-play-state: paused }
   .controls > :active { transform: scale(.97) }
   .copy path, .label span, .download svg {
     transition: transform 180ms ease-out, opacity 150ms ease-out;
@@ -140,14 +138,9 @@
   .copy[data-copied=true] .label span:first-child { transform: translateY(-5px) }
   .copy[data-copied=true] :is([role=status], path:last-child) { transform: none }
   @media (hover: hover) and (pointer: fine) {
-    .controls > :hover { animation-play-state: paused }
     .controls > :hover:not(:active) { transform: translateY(-3px) }
     .download:hover svg { transform: translateY(2px) }
   }
-}
-@keyframes hoverPaper {
-  0%, 100% { translate: 0 3px }
-  50% { translate: 0 -3px }
 }
 .record {
   position:fixed;

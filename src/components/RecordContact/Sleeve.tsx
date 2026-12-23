@@ -15,6 +15,7 @@ import { driftInkMask, driftPhase, setDriftFront } from "./drift";
 import { LetterHand } from "./LetterHand";
 import { createLetterPose, paperLift, sheetWidth, sheetHeight, paperWidth as width, paperHeight as height } from "./letterPose";
 import { createPaperSurface } from "./paper";
+import { createActionMotion } from "./actions";
 import { pressVinyl, paperTexture, printLabel } from "./print";
 
 const flat = -Math.PI / 2;
@@ -47,6 +48,8 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const [stock, vinyl, print] = useMemo(() => [paperTexture(), pressVinyl(), printLabel()], []);
   const surface = useMemo(() => createPaperSurface(stock, ink), [stock, ink]);
   const lastFlat = useRef(-1);
+  const actions = useMemo(() => createActionMotion(), []);
+  const lastPresence = useRef(0);
   const projection = useMemo(() => new Matrix4(), []);
   const previous = useMemo(() => new Matrix4(), []);
   const previousRoom = useMemo(() => new Matrix4(), []);
@@ -77,7 +80,13 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
       Math.min(contact.progress, Math.max(.48, last.current) + .68 * Math.min(dt, .24));
     letter.current.visible = lower < 1;
     const hidden = lower >= 1 || t < .17 || isCaseStudyActive();
-    const disabled = exit > 0 || t < .965 || hidden;
+    const { presence, offset } = actions(t, exit, dt, contact.reduced);
+    if (presence !== lastPresence.current) {
+      links.style.setProperty("--presence", String(presence));
+      lastPresence.current = presence;
+    }
+    if (presence && !contact.reduced) links.style.setProperty("--float", offset.toFixed(2) + "px");
+    const disabled = exit > 0 || presence < 1 || hidden;
     const changed = links.hidden !== hidden || button.hidden !== disabled;
     if (changed) {
       links.toggleAttribute("hidden", hidden);
@@ -137,10 +146,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
       align(button,disc.current,vinylPlane);
     }
     align(links,page.current,paperPlane);
-    const enter = MathUtils.smoothstep(t, CONFIG.workstation.CONTACT_ACTIONS_ENTER, .99);
-    const leave = MathUtils.smoothstep(exit, 0, CONFIG.workstation.CONTACT_ACTIONS_EXIT);
-    links.style.setProperty("--presence", String(enter * (1 - leave)));
-    if (enter && leave < 1) {
+    if (t >= CONFIG.workstation.CONTACT_ACTIONS_ENTER && exit < CONFIG.workstation.CONTACT_ACTIONS_EXIT) {
       const e = screen.elements;
       links.style.setProperty("--inverse-scale", String(e[15] / Math.hypot(e[0], e[1])));
     }

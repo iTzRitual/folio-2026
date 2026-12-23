@@ -74,7 +74,10 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
       const atEnd = scroll.current >= .998 && window.scrollY <= start + distance + 1;
       start = spacer.offsetTop - window.innerHeight;
       distance = Math.max(1, spacer.offsetHeight);
-      if (atEnd) window.scrollTo(0, start + distance);
+      if (atEnd) {
+        window.scrollTo(0, start + distance);
+        lenisRef.current?.lenis?.resize();
+      }
       if (active) stop.measure(start, start + distance);
       update();
     };

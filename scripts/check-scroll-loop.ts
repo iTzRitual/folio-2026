@@ -8,6 +8,7 @@ import { driftInkMask, driftPhase, setDriftFront } from "@/components/RecordCont
 import { createRecordJourney } from "@/components/RecordContact/camera";
 import { paperLift } from "@/components/RecordContact/letterPose";
 import { createPaperFlex } from "@/components/RecordContact/paper";
+import { createActionMotion } from "@/components/RecordContact/actions";
 
 assert.equal(new Set(LOOP_VARIANTS).size, 7);
 assert.equal(CONFIG.scrollLoop.DEFAULT, "drift");
@@ -36,6 +37,20 @@ const peaks = [30, 60, 120].map(fps => {
 });
 assert.ok(Math.max(...peaks) - Math.min(...peaks) < .02, "Bending stays consistent across refresh rates");
 console.log("PASS: the sheet flexes, rebounds, settles, reverses and respects reduced motion.");
+
+for (const fps of [30, 60, 120]) {
+  const step = createActionMotion();
+  const dt = 1 / fps;
+  for (const t of [.72, .93, .97, .983, .978]) close(step(t, 0, dt, false).presence, 0);
+  const frames = Array.from({ length: fps }, () => ({ ...step(1, 0, dt, false) }));
+  assert.ok(frames.every(({ presence }, i) => !i || presence >= frames[i - 1].presence));
+  assert.ok(frames.every(({ offset }, i) => !i || Math.abs(offset - frames[i - 1].offset) < .1));
+  close(frames.at(-1)!.presence, 1);
+  close(step(1, .5, dt, false).presence, 0);
+  close(step(1, 0, dt, true).presence, 1);
+  close(step(1, 0, dt, true).offset, 0);
+}
+console.log("PASS: CV controls fade in once after the lift and float together on the scene clock.");
 
 for (const height of [375, 722, 844, 1440]) {
   for (const overflow of [0, 0.3, 5.231, 15]) {
