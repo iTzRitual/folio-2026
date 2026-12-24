@@ -7,14 +7,14 @@ import { handSet as a } from "@/components/Hands/a/index";
 import { handSet as b } from "@/components/Hands/b/index";
 import { handSet as c } from "@/components/Hands/c/index";
 import { createRecordJourney } from "@/components/RecordContact/camera";
-import { createLetterPose, paperLift, paperWidth } from "@/components/RecordContact/letterPose";
+import { createLetterPose, createReadingGrip, paperLift, paperWidth } from "@/components/RecordContact/letterPose";
 import { CONFIG } from "@/config/constants";
 import { DEBUG_DEFAULTS } from "@/config/debugSettings";
-import { DEFAULT_RECORD_FRAME } from "@/config/recordFrame";
-import { createWorkstationCameraPath, workstationToScreen } from "@/lib/workstationFrame";
+import { portraitDesk } from "@/lib/mobileComposition";
+import { createWorkstationCameraPath, frameMobileMonitor, workstationToScreen } from "@/lib/workstationFrame";
 
 const { PAPER: paper, CABINET_SIZE: cabinet } = CONFIG.workstation;
-const frame = { screenCenter: new Vector3(0, .17, .15), screenWidth: .18, screenFront: .16, supportY: 0 };
+const frame = { screenCenter: new Vector3(0, 0, -.0095), screenWidth: .352, screenFront: 0, supportY: -.2808662 };
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 async function asset(url?: string) {
@@ -42,32 +42,75 @@ function sample(model: Object3D) {
   };
 }
 
-function cabinetPose(aspect: number) {
+function cabinetPose(aspect: number, height = 900) {
   const camera = new PerspectiveCamera(CONFIG.scene.CAMERA_FOV, aspect);
+  const width = aspect * height;
+  const portrait = portraitDesk(width, height);
+  const span = 2 * CONFIG.scene.CAMERA_REST_Z * Math.tan(camera.fov * Math.PI / 360);
+  const size = span * Math.max(aspect, (1 + CONFIG.workstation.BROWSER_CHROME_HEIGHT_MULT) * CONFIG.workstation.PLANE_ASPECT);
+  const scale = size / frame.screenWidth;
   const room = new Group(), page = new Group(), hand = new Group(), shadow = new Mesh();
   const pose = createLetterPose();
-  const path = createWorkstationCameraPath(frame, DEBUG_DEFAULTS, frame.screenWidth, aspect);
+  const path = createWorkstationCameraPath(frame, DEBUG_DEFAULTS, size, aspect);
   const journey = createRecordJourney(false);
+  const contact = journey.contact!;
   const w = DEBUG_DEFAULTS.workstation;
   const box = w.cabinetPosition;
   const target = new Vector3();
   room.matrixAutoUpdate = false;
   room.matrix.makeTranslation(0, 0, CONFIG.workstation.PLANE_Z)
-    .multiply(workstationToScreen(frame, aspect < 1 ? { ...w, monitorYaw: 0 } : w))
-    .multiply(new Matrix4().makeTranslation(box.x, box.y + w.deskPosition.y, box.z));
+    .multiply(new Matrix4().makeScale(scale, scale, scale))
+    .multiply(workstationToScreen(frame, portrait ? { ...w, monitorYaw: 0 } : w))
+    .multiply(new Matrix4().makeTranslation(box.x, box.y + frame.supportY + w.deskPosition.y, box.z));
   room.add(page);
-  room.updateMatrixWorld();
-  return (t: number) => {
-    path.sample(1, camera.position, target);
+  page.add(hand);
+  room.updateMatrixWorld(true);
+  const clip = new Matrix4();
+  const grip = createReadingGrip();
+  return (t: number, cameraProgress = t, index = 0) => {
+    if (portrait) frameMobileMonitor(camera, target, size, 1);
+    else path.sample(DEBUG_DEFAULTS.sceneFraming.maxZoomOut, camera.position, target);
     camera.lookAt(target);
-    journey.contact!.progress = t;
-    journey.contact!.seek(t);
-    journey.frame(camera, frame, DEBUG_DEFAULTS, frame.screenWidth, aspect < 1, 1 / 60);
+    contact.progress = cameraProgress;
+    contact.seek(cameraProgress);
+    journey.frame(camera, frame, DEBUG_DEFAULTS, size, portrait, 0);
     camera.updateMatrixWorld();
-    pose(page, hand, shadow, camera, aspect * 900, 900, t, paperLift(t), DEFAULT_RECORD_FRAME);
-    page.updateMatrix();
-    return page.matrix;
+    pose(page, hand, shadow, camera, width, height, t, paperLift(t), contact.getFraming());
+    grip(hand.position, aspect, paperLift(t), index, 0, true);
+    page.updateWorldMatrix(true, false);
+    clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(page.matrixWorld);
+    return { matrix: page.matrix, clip, offset: hand.position };
   };
+}
+
+function testReadingGrip() {
+  const position = new Vector3();
+  for (const aspect of [390 / 844, 16 / 9]) {
+    const { pages, x } = aspect < 1 ? paper.READING_GRIP.PORTRAIT : paper.READING_GRIP.LANDSCAPE;
+    const sample = (fps: number) => {
+      const grip = createReadingGrip();
+      const path: number[] = [];
+      grip(position, aspect, 0, 0, 0, false);
+      assert.equal(position.length(), 0);
+      for (const index of [0, 1, 2, 1, 0]) {
+        for (let frame = 0; frame < fps; frame++) {
+          const previous = position.y;
+          grip(position, aspect, 1, index, 1 / fps, false);
+          assert.equal(position.x, x);
+          assert.ok(Math.abs(position.y - pages[index]) <= Math.abs(previous - pages[index]));
+          if ((frame + 1) % (fps / 30) === 0) path.push(position.y);
+        }
+        assert.ok(Math.abs(position.y - pages[index]) < 1e-9);
+      }
+      grip(position, aspect, 1, 2, 0, true);
+      assert.equal(position.y, pages[2]);
+      return path;
+    };
+    const reference = sample(30);
+    for (const fps of [60, 120]) {
+      sample(fps).forEach((value, i) => assert.ok(Math.abs(reference[i] - value) < 1e-12));
+    }
+  }
 }
 
 function testPaper(rig: ReturnType<typeof a.createPaper>, aspect: number) {
@@ -79,13 +122,15 @@ function testPaper(rig: ReturnType<typeof a.createPaper>, aspect: number) {
     paper.UNDER_EDGE, paper.LIFT_START, .71, .735, .768, .81, .842, .885, .93, .97, 1];
   samples.sort((x, y) => x - y);
   const witness = new Map<number, Vector3>();
-  for (const t of [...samples, 1, .842, .71, .58, .54, .41, 1]) {
-    const matrix = cabinetMatrix(t);
+  const sequence = [...samples, 1, .842, .71, .58, .54, .41, 1];
+  for (const [t, index] of [...sequence.map(t => [t, 0]), [1, 1], [1, 2]]) {
+    const { matrix, offset } = cabinetMatrix(t, t, index);
     rig.pose(t, aspect);
     let above = Infinity, below = Infinity, clearance = Infinity, extent = 0;
     const sum = new Vector3();
     vertices(v => {
       sum.add(v);
+      v.add(offset);
       local.copy(v).applyMatrix4(matrix);
       clearance = Math.min(clearance, Math.max(Math.abs(local.x) - cabinet.x / 2, local.y, Math.abs(local.z) - cabinet.z / 2));
       const x = v.x + paperWidth / 2;
@@ -93,11 +138,11 @@ function testPaper(rig: ReturnType<typeof a.createPaper>, aspect: number) {
       if (v.z > 0) {
         extent = Math.max(extent, x);
         if (Math.abs(v.y - paper.GRIP_Y) < .012) above = Math.min(above, v.z);
-      } else {
+      } else if (x < .015 && Math.abs(v.y - paper.GRIP_Y) < .016) {
         below = Math.min(below, -v.z);
       }
     });
-    const details = `p=${t} aspect=${aspect}`;
+    const details = `p=${t} aspect=${aspect} page=${index + 1}`;
     assert.ok(clearance > 0, `Hand intersects the cabinet at ${details} by ${-1000 * clearance} mm`);
     if (t >= paper.TOUCH) assert.ok(above < .00065, `Thumb loses the page at ${details} by ${1000 * above} mm`);
     if (t >= paper.LIFT_START) assert.ok(below < .0016, `Missing support under the page at ${details} by ${1000 * below} mm`);
@@ -105,6 +150,43 @@ function testPaper(rig: ReturnType<typeof a.createPaper>, aspect: number) {
     const previous = witness.get(t);
     if (previous) assert.ok(previous.distanceTo(sum) < 1e-7, `Non-reversible grip at ${details}`);
     witness.set(t, sum);
+  }
+}
+
+function testSleeve(rig: ReturnType<typeof a.createPaper>) {
+  const hem: Array<{ mesh: Mesh; index: number }> = [];
+  const point = new Vector3();
+  rig.model.traverse(part => {
+    const mesh = part as Mesh;
+    if (!mesh.isMesh) return;
+    const positions = mesh.geometry.attributes.position;
+    let farthest = 0;
+    for (let i = 0; i < positions.count; i++) {
+      farthest = Math.max(farthest, point.fromBufferAttribute(positions, i).length());
+    }
+    if (farthest < 300) return;
+    for (let i = 0; i < positions.count; i++) {
+      if (point.fromBufferAttribute(positions, i).length() > farthest - 35) hem.push({ mesh, index: i });
+    }
+  });
+  assert.ok(hem.length, "Missing forearm");
+  for (const [width, height] of [[320, 568], [390, 844], [820, 1180], [768, 800], [900, 900], [1280, 720], [3840, 1080]]) {
+    const aspect = width / height;
+    const pose = cabinetPose(aspect, height);
+    for (const swap of [false, true]) {
+      for (let i = 0; i <= 108; i++) {
+        const t = paper.REACH_START + (1 - paper.REACH_START) * (i + 1) / 109;
+        const { clip, offset } = pose(t, swap ? 1 : t);
+        rig.pose(t, aspect);
+        rig.model.updateMatrixWorld(true);
+        for (const { mesh, index } of hem) {
+          mesh.getVertexPosition(index, point).applyMatrix4(mesh.matrixWorld).add(offset).applyMatrix4(clip);
+          if (Math.abs(point.z) >= 1) continue;
+          assert.ok(Math.max(Math.abs(point.x), Math.abs(point.y)) > 1,
+            `Visible sleeve end at ${t} aspect=${aspect} swap=${swap}`);
+        }
+      }
+    }
   }
 }
 
@@ -149,13 +231,15 @@ function testPhone(rig: ReturnType<typeof a.createPhone>) {
 }
 
 async function check() {
+  testReadingGrip();
   for (const [key, set] of Object.entries({ a, b, c })) {
     const left = set.createPaper(await asset(set.paperUrl));
     const right = set.createPhone(await asset(set.phoneUrl));
     try {
       for (const aspect of [390 / 844, 1, 16 / 9]) testPaper(left, aspect);
+      testSleeve(left);
       testPhone(right);
-      console.log(`PASS: hand set ${key.toUpperCase()} clears the cabinet, grips both objects and reverses.`);
+      console.log(`PASS: hand set ${key.toUpperCase()} clears the cabinet, keeps the sleeve continuous, grips both objects and reverses.`);
     } finally {
       left.dispose();
       right.dispose();
