@@ -31,7 +31,7 @@ function observeLoop(record) {
       y: scrollY,
       top: paper.getBoundingClientRect().top,
       held: !paper.hidden && paper.inert,
-      mask: getComputedStyle(paper).maskImage,
+      mask: getComputedStyle(paper.firstElementChild).maskImage,
     };
   };
   window.loopTest = {
@@ -73,14 +73,14 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
   await send("Page.navigate", { url });
   const paper = "document.querySelector('[aria-label=Contact][role=group]')";
-  const activeCV = `!!document.querySelector('[role=group][aria-label=Contact]:not([inert]):not([hidden]) a[download]') && ${paper}.querySelector('img')?.naturalWidth > 0 && ${paper}.style.transform.startsWith('matrix(')`;
+  const activeCV = `!!document.querySelector('[role=group][aria-label=Contact]:not([inert]):not([hidden]) a[download]') && ${paper}.querySelector('img')?.naturalWidth > 0 && ${paper}.style.getPropertyValue('--projection').startsWith('matrix(')`;
   const actions = `${paper}.querySelector('a[download]').parentElement`;
   const wheel = deltaY => send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 120, y: 120, deltaX: 0, deltaY });
   if (new URL(url).pathname === "/") {
     await wait("document.querySelector('.js-only-app')?.dataset.rendererStatus === 'ready' && !document.querySelector('[data-loader-count]') && document.fonts.status === 'loaded'");
     assert.equal(await evaluate("!!document.querySelector('[data-loop-controls]')"), false);
     assert.equal(await evaluate("scrollY"), 0);
-    const mask = `getComputedStyle(${paper}).maskImage`;
+    const mask = `getComputedStyle(${paper}.firstElementChild).maskImage`;
     const limit = await evaluate("document.documentElement.scrollHeight - innerHeight");
     const contact = await evaluate("document.querySelector('[data-loop-distance]').offsetTop - innerHeight");
     const middle = Math.round(contact + (limit - contact) * .6);

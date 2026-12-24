@@ -23,7 +23,7 @@ export function ContactLinks({ contact, phoneLock }: {
   contact: NonNullable<Journey["contact"]>;
   phoneLock?: RefObject<RootScrollLockLease | null>;
 }) {
-  const { player, links } = contact;
+  const { player, links, messages } = contact;
   useLayoutEffect(() => {
     const onVisibility = () => { if (document.hidden) player.stop(); };
     document.addEventListener("visibilitychange", onVisibility);
@@ -33,10 +33,11 @@ export function ContactLinks({ contact, phoneLock }: {
     };
   }, [player]);
   return <>
-    <div ref={links} className={styles.actions} style={{ width: sheetWidth, height: sheetHeight }} role="group" aria-label="Contact" hidden>
-      <Letter alternatePrint={contact.alternatePrint}>
-        {contact.messages && <Messages screen={contact.messages} reduced={contact.reduced} lockRef={phoneLock} />}
-      </Letter>
+    <div ref={links} className={styles.actions} style={{ width: sheetWidth, height: sheetHeight }}
+      data-messages={messages ? "" : undefined} role="group" aria-label="Contact" hidden>
+      <Letter alternatePrint={contact.alternatePrint} renderControls={messages ? controls =>
+        <Messages screen={messages} reduced={contact.reduced} lockRef={phoneLock} controls={controls} />
+        : undefined} />
     </div>
     <button ref={element => player.attach(element)} type="button" className={styles.record}
       aria-label="Play Afterglow" aria-pressed="false" onClick={() => player.toggle()} hidden />

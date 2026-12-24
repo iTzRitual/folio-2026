@@ -10,7 +10,10 @@
   position: fixed;
   inset: 0 auto auto 0;
   transform-origin: 0 0;
+  transform: var(--projection);
   z-index: 22;
+}
+.actions, .controls {
   font: 300 clamp(16px, 1.36vw, 22px)/1 "CV Aeonik", var(--font-karla, Arial), sans-serif;
   letter-spacing: -.015em;
   -webkit-tap-highlight-color: transparent;
@@ -18,8 +21,14 @@
   text-size-adjust: none;
   user-select: none;
 }
+.sheet {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  mask-image: var(--ink-mask, none);
+}
 .actions[inert] { pointer-events: none }
-.actions :is(button, a):focus-visible {
+:is(.actions, .controls) :is(button, a):focus-visible {
   outline: 3px solid #ff502c;
   outline-offset: 3px;
 }
@@ -129,6 +138,33 @@
 }
 @media (max-height: 520px) {
   .download, .copy { height: 44px }
+}
+@media (width < 990px), (height < 570px), (aspect-ratio < 6/5) {
+  .actions[data-messages] {
+    pointer-events: none;
+    transform: none;
+  }
+  .actions[data-messages] .sheet {
+    transform: var(--projection);
+  }
+  .actions[data-messages]:not([inert]) > * { pointer-events: auto }
+  .actions[data-messages] .sheet nav { opacity: calc(var(--presence, 0) * var(--flat, 0)) }
+  .controls:has([aria-controls="contact-messages"]) {
+    position: fixed;
+    left: 50%;
+    top: min(85px, clamp(14px, 14dvh - 60px, 7dvh));
+    bottom: auto;
+    transform-origin: 50% 50%;
+    transform: translate(-50%, calc((1 - var(--presence, 1)) * 14px)) rotate(-1.55deg);
+    opacity: var(--presence, 1);
+  }
+  @media (aspect-ratio >= 26/25) {
+    .controls:has([aria-controls="contact-messages"]) {
+      left: 72%;
+      top: 50%;
+      transform: translate(-50%, -50%) rotate(-2.35deg);
+    }
+  }
 }
 @media (hover: hover) and (pointer: fine) {
   .profile:hover, .printedEmail:hover { box-shadow: inset 0 -2px #ff502c }

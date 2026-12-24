@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { CONFIG } from "@/config/constants";
 import { contactMessages as copy, contactSheet, heroContent } from "@/data/content";
 import { acquireRootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
+import type { RenderControls } from "./Letter";
 import styles from "./messages.module.css";
 
 const M = CONFIG.workstation.MESSAGES;
@@ -74,7 +75,8 @@ function useKeyboardViewport(screen: RefObject<HTMLDivElement | null>, enabled: 
   }, [enabled, screen]);
 }
 
-export default function Messages({ screen, reduced, lockRef }: {
+export default function Messages({ screen, reduced, lockRef, controls }: {
+  controls: RenderControls;
   screen: RefObject<HTMLDivElement | null>;
   reduced: boolean;
   lockRef?: RefObject<RootScrollLockLease | null>;
@@ -150,6 +152,7 @@ export default function Messages({ screen, reduced, lockRef }: {
     const node = dialog.current;
     if (wide || !inHand || !node) return;
     node.showModal();
+    trigger.current?.focus({ preventScroll: true });
     const lease = acquireRootScrollLock(window.scrollY, { preventNativeScroll: true });
     if (lockRef) lockRef.current = lease;
     return () => {
@@ -281,17 +284,29 @@ export default function Messages({ screen, reduced, lockRef }: {
     data-open={open} data-mobile={!wide} hidden inert={!raised} role={wide ? "dialog" : undefined}
     aria-label={wide ? "Message Natan" : undefined}>{chat}</div>;
 
-  return <>
-    <button type="button" aria-label="Message Natan" ref={trigger} aria-haspopup="dialog"
-      aria-controls="contact-messages" aria-expanded={open} className={styles.trigger} onClick={() => setOpen(!open)}>
-      <svg viewBox="0 0 28 28" aria-hidden="true" fill="currentColor">
+  const swap = !wide && inHand;
+  const toolbar = controls(
+    <button type="button" aria-label={swap && open ? "Back to CV" : "Message Natan"} ref={trigger}
+      aria-haspopup="dialog" aria-controls="contact-messages" aria-expanded={open} className={styles.trigger}
+      onClick={() => open ? close() : setOpen(true)}>
+      {swap && open ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round"
+        strokeLinejoin="round" strokeWidth="1.7" aria-hidden="true">
+        <path d="M5 2.5h9l5 5v14H5zM14 2.5V8h5M8.5 12h7m-7 4h5"/>
+      </svg> : <svg viewBox="0 0 28 28" aria-hidden="true" fill="currentColor">
         <path d="M14 3C7 3 2 7.5 2 13.5c0 3 1.4 5.5 4 7.5l-1 5 6-2.5a15 15 0 0 0 3 .3c7 0 12-4.4 12-10.3S21 3 14 3Z" />
         {[9,14,19].map(x => <circle key={x} cx={x} cy="13.5" r="1.5" fill="#fc502c" />)}
-      </svg>
+      </svg>}
     </button>
+  );
+
+  return <>
+    {!swap && toolbar}
     {createPortal(wide ? display :
       <dialog ref={dialog} className={styles.modal} aria-label="Message Natan" data-lenis-prevent=""
         onCancel={event => { event.preventDefault(); close(); }}
-        onClick={event => { if (event.target === event.currentTarget) close(); }}>{display}</dialog>, document.body)}
+        onClick={event => { if (event.target === event.currentTarget) close(); }}>
+        {swap && toolbar}
+        {display}
+      </dialog>, document.body)}
   </>;
 }

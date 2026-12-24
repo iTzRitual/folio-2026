@@ -90,7 +90,7 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await wait("!!document.querySelector('[aria-label=Contact][role=group]:not([hidden]):not([inert]) a[download]')");
   const paper = "document.querySelector('[role=group][aria-label=Contact]')";
   const copy = `${paper}.querySelector('button[data-copied]')`;
-  await wait(`${paper}.style.transform.startsWith('matrix(') && ${paper}.querySelector('img')?.naturalWidth > 0`);
+  await wait(`${paper}.style.getPropertyValue('--projection').startsWith('matrix(') && ${paper}.querySelector('img')?.naturalWidth > 0`);
   assert.ok(await evaluate(`(() => {
     const paper = ${paper};
     const download = paper.querySelector('a[download]');
@@ -120,9 +120,8 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
     await evaluate("delete window.copiedEmail");
     await wait(`${copy}.dataset.copied === 'false'`);
   }
-  await evaluate("delete navigator.clipboard");
   const pageLink = `${paper}.querySelector('a[aria-label^="Open full CV"]')`;
-  for (const [direction, number] of [["Next", 2], ["Next", 3], ["Previous", 2], ["Previous", 1]]) {
+  for (const [direction, number] of [["Next", 2], ["Next", 3], ["Previous", 2], ["Previous", 1], ["Next", 2]]) {
     await tap(`${paper}.querySelector('[aria-label="${direction} CV page"]')`);
     await wait(`${pageLink}.querySelector('img:not([hidden])')?.alt.endsWith("page ${number}")`);
     assert.equal(await evaluate(`${pageLink}.hash`), number > 1 ? `#page=${number}` : "");
@@ -136,6 +135,12 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   const suggestion = `[...${phone}.querySelectorAll('button')].find(el => el.textContent === 'A project')`;
   const contactY = await evaluate("scrollY");
   await wait(`!!${bubble} && ${lowered}`);
+  const toolbar = `document.querySelector('[aria-controls="contact-messages"]').parentElement`;
+  const controlRects = () => evaluate(`[...${toolbar}.children].map(el => {
+    const r = el.getBoundingClientRect();
+    return [r.left, r.top, r.width, r.height].map(Math.round);
+  })`);
+  const restingControls = await controlRects();
   await evaluate(`(() => {
     const phone = ${phone};
     window.chatArrival = [];
@@ -164,12 +169,24 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
       && parseFloat(getComputedStyle(${draft}).fontSize) >= 16
       && !phone.querySelector('button[aria-pressed]') && !phone.textContent.includes('Afterglow');
   })()`), "The raised phone has a readable projected screen and the CV is put away");
+  assert.deepEqual(await controlRects(), restingControls, "The toolbar stays in place above both hands");
+  assert.ok(await evaluate(`[...${toolbar}.children].every(el => {
+    const r = el.getBoundingClientRect();
+    return r.bottom + 10 < ${phone}.getBoundingClientRect().top &&
+      el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  })`), "Download, return to CV and copy email remain accessible in the chat");
+  await tap(`${toolbar}.querySelector('[data-copied]')`);
+  await wait(`${toolbar}.querySelector('[data-copied]').dataset.copied === 'true'`);
+  assert.equal(await evaluate("window.copiedEmail"), "n.mokrzycki@icloud.com");
+  await evaluate("delete window.copiedEmail; delete navigator.clipboard");
   await tap(suggestion);
   await wait(`document.activeElement === ${draft} && ${draft}.value.length > 0`);
   await send("Input.insertText", { text: "an installation." });
   const message = await evaluate(`${draft}.value`);
-  await tap(`${phone}.querySelector('[aria-label="Close messages"]')`);
+  await tap(`${toolbar}.querySelector('[aria-label="Back to CV"]')`);
   await wait(lowered);
+  assert.equal(await evaluate(`${pageLink}.hash`), "#page=2");
+  assert.deepEqual(await controlRects(), restingControls);
   assert.equal(await evaluate("scrollY"), contactY);
   await tap(bubble);
   await wait(raised);
@@ -189,6 +206,8 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
     await send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   }
   await wait(lowered);
+  assert.equal(await evaluate(`${pageLink}.hash`), "#page=2");
+  assert.deepEqual(await controlRects(), restingControls);
   assert.equal(await evaluate("scrollY"), contactY);
   await evaluate("document.activeElement?.blur()");
   await evaluate("scrollTo(0, document.querySelector('[data-record-distance]').offsetTop - innerHeight)");

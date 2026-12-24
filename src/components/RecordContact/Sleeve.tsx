@@ -83,13 +83,13 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     const t = Math.min(contact.progress, MathUtils.lerp(1, CONFIG.workstation.PAPER.REACH_START, putDown.current));
     letter.current.visible = lower < 1;
     const hidden = lower >= 1 || t < .17 || isCaseStudyActive();
-    const { presence, offset } = actions(t, exit, dt, contact.reduced);
+    const { presence, offset } = actions(contact.progress, exit, dt, contact.reduced);
     if (presence !== lastPresence.current) {
       links.style.setProperty("--presence", String(presence));
       lastPresence.current = presence;
     }
     if (presence && !contact.reduced) links.style.setProperty("--float", offset.toFixed(2) + "px");
-    const disabled = exit > 0 || presence < 1 || hidden;
+    const disabled = exit > 0 || presence < 1 || hidden || putDown.current > 0;
     const changed = links.hidden !== hidden || button.hidden !== disabled;
     if (changed) {
       links.toggleAttribute("hidden", hidden);
@@ -128,11 +128,12 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
       mesh.updateWorldMatrix(true,false);
       screen.multiplyMatrices(projection,mesh.matrixWorld).multiply(plane);
       const e = screen.elements;
+      const property = mesh === page.current ? "--projection" : "transform";
       if (mesh === page.current && t >= .99 && lower === 0) {
         const d = e[15];
-        node.style.setProperty("transform", "matrix(" + [e[0]/d, e[1]/d, e[4]/d, e[5]/d, e[12]/d, e[13]/d].join(",") + ")");
+        node.style.setProperty(property, "matrix(" + [e[0]/d, e[1]/d, e[4]/d, e[5]/d, e[12]/d, e[13]/d].join(",") + ")");
       } else {
-        node.style.setProperty("transform", "matrix3d(" + e.join(",") + ")");
+        node.style.setProperty(property, "matrix3d(" + e.join(",") + ")");
       }
     };
     links.style.setProperty("opacity", String(MathUtils.smoothstep(t, .17, .265) * (contact.reduced ? 1 - exit : 1)));
@@ -155,7 +156,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
       const e = screen.elements;
       links.style.setProperty("--inverse-scale", String(e[15] / Math.hypot(e[0], e[1])));
     }
-    links.style.setProperty("mask-image", drift && view ? driftInkMask(view.driftFront, screen, size.height) : "");
+    links.style.setProperty("--ink-mask", drift && view ? driftInkMask(view.driftFront, screen, size.height) : "");
   }, .6);
 
   return <>

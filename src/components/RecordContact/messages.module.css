@@ -29,6 +29,8 @@
   overscroll-behavior: contain;
 }
 .modal::backdrop { background: transparent }
+.modal:has([data-keyboard]) > :first-child { visibility: hidden }
+.modal .trigger:focus:not(:focus-visible) { outline: 0 }
 .screen {
   position: fixed;
   inset: 0 auto auto 0;
@@ -310,8 +312,10 @@
   .modal .header img { display: none }
   .modal .header strong { text-wrap: balance }
   .modal .close { position: static; flex: none; margin-left: auto }
-  .modal .suggestions { flex-wrap: nowrap; overflow-x: auto; justify-content: start; scrollbar-width: none }
-  .modal .suggestions button { flex: none }
+  @media (orientation: landscape) {
+    .modal .suggestions { flex-wrap: nowrap; overflow-x: auto; justify-content: start; scrollbar-width: none }
+    .modal .suggestions button { flex: none }
+  }
   .modal .composer label { padding-left: .5em }
   .modal .history:has(.reply) .today { display: none }
   .modal .history { padding-block: 7px; gap: 4px }
@@ -331,7 +335,9 @@
   .modal .chat { --pad: 4cqw }
   .modal .header { padding-block: 1px }
   .modal .header strong { font-size: 12px }
-  .modal .suggestions { display: none }
+  @media (orientation: landscape) {
+    .modal .suggestions { display: none }
+  }
   .modal .composer label { padding-left: 6px }
   .modal .composer button { margin: 3px 3px 3px 1px }
   .modal .composer ::placeholder { font-size: min(10cqw, 16px); white-space: nowrap }

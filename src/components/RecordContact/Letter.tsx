@@ -8,7 +8,12 @@ import styles from "./contact.module.css";
 
 const { email, pdf, pages, links } = contactSheet;
 
-export function Letter({ children, alternatePrint }: { children?: ReactNode; alternatePrint: RefObject<HTMLImageElement | null> }) {
+export type RenderControls = (trigger?: ReactNode) => ReactNode;
+
+export function Letter({ renderControls, alternatePrint }: {
+  renderControls?: (controls: RenderControls) => ReactNode;
+  alternatePrint: RefObject<HTMLImageElement | null>;
+}) {
   const [index, setIndex] = useState(0);
   const [requested, requestPage] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -29,23 +34,7 @@ export function Letter({ children, alternatePrint }: { children?: ReactNode; alt
     timer.current = window.setTimeout(() => setCopied(false), CONFIG.workstation.CONTACT_COPY_MS);
   }
 
-  return <>
-    <a className={styles.page} href={index ? `${pdf}#page=${index + 1}` : pdf} target="_blank" rel="noopener"
-      aria-label="Open full CV (PDF, 3 pages)" aria-busy={requested !== index}>
-      {pages.map((src, i) => (i === index || i === requested) && (
-        <Image key={src} src={src} width={sheetWidth} height={sheetHeight} alt={`${heroContent.title} — CV, page ${i + 1}`}
-          ref={i && i === index ? alternatePrint : undefined} hidden={i !== index}
-          draggable={false} unoptimized loading="eager" fetchPriority={i === index ? "low" : "high"}
-          onLoad={() => { if (i === requested) setIndex(i); }}
-          onError={() => requestPage(index)} />
-      ))}
-    </a>
-    {index === 0 && links.map(({ label, href, left, width }) =>
-      <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={label}
-        className={styles.profile} style={{ left, width }} />
-    )}
-    {index === 0 && <button className={styles.printedEmail} type="button" onClick={copyEmail} tabIndex={-1} aria-label="Copy printed email" />}
-    <CvPager index={index} count={pages.length} onChange={requestPage} />
+  const controls: RenderControls = trigger => (
     <div className={styles.controls}>
       <a className={styles.download} href={pdf} download={`${heroContent.title} CV.pdf`}>
         Download CV
@@ -53,7 +42,7 @@ export function Letter({ children, alternatePrint }: { children?: ReactNode; alt
           <path d="M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5" />
         </svg>
       </a>
-      {children}
+      {trigger}
       <button className={styles.copy} type="button" onClick={copyEmail} data-copied={copied} aria-label={`Copy email address ${email}`}>
         <span className={styles.label}>
           <span>{email}</span>
@@ -65,5 +54,27 @@ export function Letter({ children, alternatePrint }: { children?: ReactNode; alt
         </svg>
       </button>
     </div>
+  );
+
+  return <>
+    <div className={styles.sheet}>
+      <a className={styles.page} href={index ? `${pdf}#page=${index + 1}` : pdf} target="_blank" rel="noopener"
+        aria-label="Open full CV (PDF, 3 pages)" aria-busy={requested !== index}>
+        {pages.map((src, i) => (i === index || i === requested) && (
+          <Image key={src} src={src} width={sheetWidth} height={sheetHeight} alt={`${heroContent.title} — CV, page ${i + 1}`}
+            ref={i && i === index ? alternatePrint : undefined} hidden={i !== index}
+            draggable={false} unoptimized loading="eager" fetchPriority={i === index ? "low" : "high"}
+            onLoad={() => { if (i === requested) setIndex(i); }}
+            onError={() => requestPage(index)} />
+        ))}
+      </a>
+      {index === 0 && links.map(({ label, href, left, width }) =>
+        <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={label}
+          className={styles.profile} style={{ left, width }} />
+      )}
+      {index === 0 && <button className={styles.printedEmail} type="button" onClick={copyEmail} tabIndex={-1} aria-label="Copy printed email" />}
+      <CvPager index={index} count={pages.length} onChange={requestPage} />
+    </div>
+    {renderControls ? renderControls(controls) : controls()}
   </>;
 }
