@@ -1,6 +1,6 @@
 import { MathUtils, type Object3D } from "three";
 import { CONFIG } from "@/config/constants";
-import { paperWidth } from "../../RecordContact/letterPose";
+import { applyReadingPose, paperWidth } from "../../RecordContact/letterPose";
 import { handSet as base, prepareGrip } from "../a/index";
 import type { HandSet, PaperHand } from "../types";
 
@@ -36,6 +36,7 @@ function createPaper(source?: Object3D): PaperHand {
       paper.GRIP_Y - .19 * slide,
       .12 * slide + .015 * Math.sin(Math.PI * slide),
     );
+    applyReadingPose(model.position, "e", aspect, progress);
   }
   return { model, pose, dispose };
 }

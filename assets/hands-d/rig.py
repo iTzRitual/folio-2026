@@ -76,6 +76,8 @@ def fit_paper(p):
     x, y, z = p.T
     compression = (.116 + .092*ease(y, 4, -7)) * ease(x, -14, 2) * ease(z, 0, 6)
     y -= y * compression
+    tip = ease(x, -11.6, 3.4) * ease(z, 0, 3.7) * ease(np.abs(y), 20, 12)
+    y -= (y + .4) * .235 * tip
     fingers = (z < -1) & (x > -11)
     press = ease(x, -10, 4) * ease(z, -30, -10)
     lift = 2.85 * ease(y, -14, -3) + 1.64 * ease(y, -41, -26) * ease(y, -6, -15)

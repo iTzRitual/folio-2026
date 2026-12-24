@@ -1,7 +1,7 @@
 import { Euler, MathUtils, Quaternion, Vector3, type Object3D, type SkinnedMesh } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { CONFIG } from "@/config/constants";
-import { paperDrag, paperWidth } from "../../RecordContact/letterPose";
+import { applyReadingPose, paperDrag, paperWidth } from "../../RecordContact/letterPose";
 import type { HandSet, PaperHand, PhoneHand } from "../types";
 import { handMaterial } from "./material";
 
@@ -175,6 +175,7 @@ function createPaper(source?: Object3D): PaperHand {
       paper.GRIP_Y - .19 * slide,
       support(turn) * .001 + .12 * slide + .015 * Math.sin(Math.PI * reach),
     ).addScaledVector(offset, -.001);
+    applyReadingPose(model.position, "b", aspect, progress);
   }
   return { model, pose, dispose };
 }

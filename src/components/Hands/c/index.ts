@@ -1,6 +1,6 @@
 import { MathUtils, Vector3, type Mesh, type Object3D } from "three";
 import { CONFIG } from "@/config/constants";
-import { paperWidth } from "../../RecordContact/letterPose";
+import { applyReadingPose, paperWidth } from "../../RecordContact/letterPose";
 import type { HandSet, PaperHand, PhoneHand } from "../types";
 import { handMaterial } from "./material";
 
@@ -50,6 +50,7 @@ function createPaper(source?: Object3D): PaperHand {
       paper.GRIP_Y - .182 * slide,
       padRadius + touch + .118 * slide + .017 * Math.sin(Math.PI * reach),
     ).sub(pivot);
+    applyReadingPose(model.position, "c", aspect, progress);
     weights[0] = arc;
     weights[1] = open * (2 * open - 1);
   }
