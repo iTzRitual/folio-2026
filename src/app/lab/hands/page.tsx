@@ -13,6 +13,6 @@ export default async function HandLab({ searchParams }: {
   const { set } = await searchParams;
   const local = process.env.NODE_ENV === "development"
     && ["paper.glb", "phone.glb"].every(file => existsSync(join(process.cwd(), "raw/hands-e", file)));
-  const initial = set === "b" || set === "c" || set === "d" || (local && set === "e") ? set : "a";
+  const initial = set === "a" || set === "b" || set === "c" || set === "d" || (local && set === "e") ? set : "b";
   return <HandPreview initial={initial} local={local} />;
 }

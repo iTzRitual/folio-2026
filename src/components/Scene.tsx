@@ -37,6 +37,7 @@ import { SceneMotionProvider } from "@/context/SceneMotionContext";
 import { SceneVisibilityContext } from "@/context/SceneVisibilityContext";
 import { OrbitSignalContext, useOrbitSignal } from "@/context/OrbitSignalContext";
 import { portraitDesk } from "@/lib/mobileComposition";
+import { defaultHandSet } from "./Hands/sets";
 
 const W = CONFIG.workstation;
 const roomModels = [
@@ -51,8 +52,8 @@ if (typeof window !== "undefined") {
   useEnvironment.preload({ files: CONFIG.workstation.ENVIRONMENT_URL });
   if (portraitDesk(window.innerWidth, window.innerHeight)) {
     useGLTF.preload(CONFIG.mobile.DESK.HEADPHONES_URL);
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      useGLTF.preload(CONFIG.mobile.PHONE.MODEL_URL);
+    if (defaultHandSet.phoneUrl && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      useGLTF.preload(defaultHandSet.phoneUrl);
     }
   } else {
     useGLTF.preload(W.HEADPHONES_MODEL_URL);
