@@ -397,6 +397,11 @@ export const CONFIG = {
       THUMB_RADIUS: .0095,
       GRIP_INSET: .0016,
       GRIP_Y: -.0024,
+      READING_GRIP: {
+        LANDSCAPE: { x: -.0011, pages: [0, .00035, -.00045] },
+        PORTRAIT: { x: -.0031, pages: [.001, .00425, -.00035] },
+        DAMPING: 23,
+      },
       GRIP_PRINT_RADIUS: .014,
       GRIP_PRINT_FEATHER: .004,
       LIFT_START: .689,

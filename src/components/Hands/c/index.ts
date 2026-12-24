@@ -39,7 +39,6 @@ function createPaper(source?: Object3D): PaperHand {
     const open = 1 - MathUtils.smoothstep(progress, paper.PINCH_START, paper.INSERT - .018);
     const settle = 1 - MathUtils.smootherstep(progress, paper.UNDER_EDGE, paper.LIFT_END);
     const narrow = 1 - MathUtils.smoothstep(aspect, .52, 1.42);
-    const portrait = (1 - MathUtils.smoothstep(aspect, .94, 1.14)) * MathUtils.smootherstep(progress, paper.LIFT_START, paper.LIFT_END);
     const arc = 4 * open * (1 - open);
     const pitch = 2.04 * turn + .257 * arc + .018 * settle - .12 * slide;
     const yaw = -(.564 + .034 * narrow) * turn - .13 * slide;
@@ -47,8 +46,8 @@ function createPaper(source?: Object3D): PaperHand {
     pivot.set(0, 0, padRadius).applyQuaternion(model.quaternion);
     const touch = .000307 * MathUtils.smoothstep(pitch, 0, .26);
     model.position.set(
-      -paperWidth / 2 + paper.GRIP_INSET - .382 * slide - .00094 * portrait,
-      paper.GRIP_Y - .182 * slide + .00229 * portrait,
+      -paperWidth / 2 + paper.GRIP_INSET - .382 * slide,
+      paper.GRIP_Y - .182 * slide,
       padRadius + touch + .118 * slide + .017 * Math.sin(Math.PI * reach),
     ).sub(pivot);
     weights[0] = arc;

@@ -13,7 +13,7 @@ import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { driftInkMask, driftPhase, setDriftFront } from "./drift";
 import { LetterHand } from "./LetterHand";
-import { createLetterPose, paperLift, sheetWidth, sheetHeight, paperWidth as width, paperHeight as height } from "./letterPose";
+import { createLetterPose, createReadingGrip, paperLift, sheetWidth, sheetHeight, paperWidth as width, paperHeight as height } from "./letterPose";
 import { createPaperSurface } from "./paper";
 import { createActionMotion } from "./actions";
 import { pressVinyl, paperTexture, printLabel } from "./print";
@@ -36,6 +36,7 @@ const vinylPlane = pixelPlane(.298, .298, 400, 400);
 export function Sleeve({ contact, model }: { contact: NonNullable<Journey["contact"]>; model: Object3D }) {
   const { loopProgressRef, loopVariant } = useHeroTransition();
   const pose = useMemo(() => createLetterPose(), []);
+  const grip = useMemo(() => createReadingGrip(), []);
   const letter = useRef<Group>(null);
   const hand = useRef<Group>(null);
   const handProgress = useRef(0);
@@ -102,6 +103,8 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     if (t === 0 && last.current === 0) return;
     const lift = paperLift(t);
     handProgress.current = t;
+    const index = Number(contact.alternatePrint.current?.dataset.cvPage ?? 0);
+    grip(hand.current.position, size.width / size.height, lift, index, dt, contact.reduced);
     surface.setPrint(contact.alternatePrint.current);
     const flat = surface.update(lift, dt, contact.reduced || exit > 0, size.width / size.height, t);
     if (lastFlat.current !== flat) {

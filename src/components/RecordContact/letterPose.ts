@@ -28,6 +28,17 @@ export function paperLift(progress: number) {
   return MathUtils.smootherstep(progress, LIFT_START, LIFT_END);
 }
 
+export function createReadingGrip() {
+  const { LANDSCAPE, PORTRAIT, DAMPING } = paper.READING_GRIP;
+  let height = 0;
+  return (position: Vector3, aspect: number, lift: number, index: number, dt: number, reduced: boolean) => {
+    const { x, pages } = aspect < 1.04 ? PORTRAIT : LANDSCAPE;
+    const target = pages[index] ?? pages[0];
+    height = reduced || !lift ? target : MathUtils.damp(height, target, DAMPING, dt);
+    position.set(lift * x, lift * height, 0);
+  };
+}
+
 export function createLetterPose() {
   const relative = new Matrix4();
   const tilt = new Quaternion();

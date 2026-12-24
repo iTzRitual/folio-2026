@@ -67,7 +67,7 @@ export function Letter({ renderControls, alternatePrint }: {
         aria-label="Open full CV (PDF, 3 pages)" aria-busy={requested !== index}>
         {pages.map((src, i) => (i === index || i === requested) && (
           <Image key={src} src={src} width={sheetWidth} height={sheetHeight} alt={`${heroContent.title} — CV, page ${i + 1}`}
-            ref={i && i === index ? alternatePrint : undefined} hidden={i !== index}
+            ref={i && i === index ? alternatePrint : undefined} hidden={i !== index} data-cv-page={i}
             style={{ maskImage }} draggable={false} unoptimized loading="eager" fetchPriority={i === index ? "low" : "high"}
             onLoad={() => { if (i === requested) setIndex(i); }}
             onError={() => requestPage(index)} />

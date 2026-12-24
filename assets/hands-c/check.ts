@@ -4,7 +4,7 @@ import { Box3, Euler, Group, Matrix4, Mesh, PerspectiveCamera, Triangle, Vector3
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { handSet } from "@/components/Hands/c/index";
 import { createRecordJourney } from "@/components/RecordContact/camera";
-import { createLetterPose, edgeTilt, paperLift, paperWidth } from "@/components/RecordContact/letterPose";
+import { createLetterPose, createReadingGrip, edgeTilt, paperLift, paperWidth } from "@/components/RecordContact/letterPose";
 import { createPaperFlex } from "@/components/RecordContact/paper";
 import { CONFIG } from "@/config/constants";
 import { DEBUG_DEFAULTS } from "@/config/debugSettings";
@@ -87,6 +87,8 @@ async function checkPaper() {
   assert.equal(parts.length, 2);
   assert.notEqual(parts[0].material, (source.children[0] as Mesh).material);
   const q = new Vector3();
+  const offset = new Vector3();
+  const readingGrip = createReadingGrip();
   const positions = new Float64Array(3 * Math.max(...parts.map(m => m.geometry.attributes.position.count)));
   const checks = [0, .295, .37, .435, .495, .55, .609, .656, .689, .845, .99, 1];
   let cross = 0, clearance = Infinity, contact = 0, back = 0, print = 0, samples = 0;
@@ -119,6 +121,7 @@ async function checkPaper() {
       previous = t;
       const peel = edgeTilt(t, lift);
       hand.pose(t, aspect);
+      readingGrip(offset, aspect, lift, 0, 0, true);
       model.updateMatrix();
       const eye = page.worldToLocal(camera.position.clone()).multiplyScalar(1000);
       const m = page.matrix.elements;
@@ -126,7 +129,7 @@ async function checkPaper() {
       for (const mesh of parts) {
         const a = mesh.geometry.attributes.position;
         for (let i = 0; i < a.count; i++) {
-          mesh.getVertexPosition(i, q).applyMatrix4(model.matrix).multiplyScalar(1000);
+          mesh.getVertexPosition(i, q).applyMatrix4(model.matrix).add(offset).multiplyScalar(1000);
           const { x, y, z } = q;
           const rx = x*m[0] + y*m[4] + z*m[8] + m[12]*1000;
           const ry = x*m[1] + y*m[5] + z*m[9] + m[13]*1000;
