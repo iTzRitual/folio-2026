@@ -2,11 +2,16 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import Image from "next/image";
 import { CONFIG } from "@/config/constants";
 import { contactSheet, heroContent } from "@/data/content";
-import { sheetHeight, sheetWidth } from "./letterPose";
+import { paperHeight, paperWidth, sheetHeight, sheetWidth } from "./letterPose";
 import { CvPager } from "./CvPager";
 import styles from "./contact.module.css";
 
 const { email, pdf, pages, links } = contactSheet;
+const { GRIP_Y, GRIP_INSET, GRIP_PRINT_RADIUS, GRIP_PRINT_FEATHER } = CONFIG.workstation.PAPER;
+const gripCenter = `${100 * GRIP_INSET / paperWidth}% ${50 - 100 * GRIP_Y / paperHeight}%`;
+const printRadius = sheetWidth * GRIP_PRINT_RADIUS / paperWidth;
+const fadeEnd = printRadius + sheetWidth * GRIP_PRINT_FEATHER / paperWidth;
+const maskImage = `radial-gradient(circle at ${gripCenter}, transparent ${printRadius}px, black ${fadeEnd}px)`;
 
 export type RenderControls = (trigger?: ReactNode) => ReactNode;
 
@@ -63,7 +68,7 @@ export function Letter({ renderControls, alternatePrint }: {
         {pages.map((src, i) => (i === index || i === requested) && (
           <Image key={src} src={src} width={sheetWidth} height={sheetHeight} alt={`${heroContent.title} — CV, page ${i + 1}`}
             ref={i && i === index ? alternatePrint : undefined} hidden={i !== index}
-            draggable={false} unoptimized loading="eager" fetchPriority={i === index ? "low" : "high"}
+            style={{ maskImage }} draggable={false} unoptimized loading="eager" fetchPriority={i === index ? "low" : "high"}
             onLoad={() => { if (i === requested) setIndex(i); }}
             onError={() => requestPage(index)} />
         ))}

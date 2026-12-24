@@ -12,7 +12,6 @@ import { isDrift } from "@/lib/scrollLoop";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { driftInkMask, driftPhase, setDriftFront } from "./drift";
-import { fingerClosure } from "./letterGrip";
 import { LetterHand } from "./LetterHand";
 import { createLetterPose, paperLift, sheetWidth, sheetHeight, paperWidth as width, paperHeight as height } from "./letterPose";
 import { createPaperSurface } from "./paper";
@@ -39,7 +38,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const pose = useMemo(() => createLetterPose(), []);
   const letter = useRef<Group>(null);
   const hand = useRef<Group>(null);
-  const closure = useRef(0);
+  const handProgress = useRef(0);
   const putDown = useRef(0);
   const page = useRef<Mesh>(null);
   const shadow = useRef<Mesh>(null);
@@ -102,7 +101,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     arm?.rotation.set(player.pitch, player.yaw, 0, "YXZ");
     if (t === 0 && last.current === 0) return;
     const lift = paperLift(t);
-    closure.current = fingerClosure(t);
+    handProgress.current = t;
     surface.setPrint(contact.alternatePrint.current);
     const flat = surface.update(lift, dt, contact.reduced || exit > 0, size.width / size.height, t);
     if (lastFlat.current !== flat) {
@@ -165,7 +164,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     <group ref={letter}>
       <mesh ref={page} {...surface.mesh} />
       <group ref={hand} visible={false}>
-        <Suspense fallback={null}><LetterHand closure={closure} /></Suspense>
+        <Suspense fallback={null}><LetterHand progress={handProgress} /></Suspense>
       </group>
     </group>
     <group position={[x,y,z]} scale={w.turntableScale} rotation-y={w.turntableRotation.y*Math.PI/180}>

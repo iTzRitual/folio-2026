@@ -5,7 +5,8 @@ import { CONFIG } from "@/config/constants";
 import type { Journey } from "@/context/SceneJourneyContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
-import { PhoneDevice, usePhoneGrip } from "../Mobile/PhoneDevice";
+import { usePhoneGrip } from "../Hands/sets";
+import { PhoneDevice } from "../Mobile/PhoneDevice";
 
 const M = CONFIG.workstation.MESSAGES;
 const { DISPLAY_WIDTH: width, DISPLAY_HEIGHT: height } = CONFIG.mobile.PHONE;
@@ -107,6 +108,6 @@ export default function ContactPhone({ contact, putDown: putDownRef }: {
 
   return <group ref={device} matrixAutoUpdate={false} visible={false}>
     <PhoneDevice />
-    <primitive object={grip.model} position-x={M.GRIP_X} />
+    <primitive object={grip.model} />
   </group>;
 }

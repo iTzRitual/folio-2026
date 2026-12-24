@@ -7,7 +7,8 @@ import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { CONFIG } from "@/config/constants";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { portraitDesk } from "@/lib/mobileComposition";
-import { PhoneDevice, usePhoneGrip } from "./PhoneDevice";
+import { usePhoneGrip } from "../Hands/sets";
+import { PhoneDevice } from "./PhoneDevice";
 import { phonePose } from "@/lib/phoneReveal";
 import type { PortfolioCapture } from "../Workstation/PortfolioCapture";
 

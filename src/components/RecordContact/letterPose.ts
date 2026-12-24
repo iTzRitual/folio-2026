@@ -34,10 +34,6 @@ export function createLetterPose() {
   const target = new Vector3();
   const rotation = new Quaternion();
   const euler = new Euler();
-  const pad = new Vector3();
-  const touchPad = new Vector3(.0467, .0337, -.0079);
-  const holdPad = new Vector3(.0441, .0314, -.0067);
-  const wrist = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -paper.WRIST_TURN);
 
   return (page: Group, hand: Group, shadow: Mesh, camera: Camera, w: number, h: number, progress: number, lift: number, framing: RecordFrame, lower = 0, drift = 0) => {
     const reach = MathUtils.smootherstep(progress, paper.REACH_START, paper.TOUCH);
@@ -54,18 +50,6 @@ export function createLetterPose() {
     }
     hand.visible = reach > 0;
     if (!reach) return;
-    const slide = 1 - reach;
-    const lowerWrist = MathUtils.smootherstep(progress, paper.WRIST_START, paper.DRAG_END);
-    const scoop = MathUtils.smootherstep(progress, paper.PINCH_START, paper.UNDER_EDGE);
-    const squeeze = MathUtils.smootherstep(progress, paper.DRAG_END, paper.UNDER_EDGE);
-    const roll = MathUtils.lerp(paper.DRAG_ROLL, paper.GRIP_ROLL, lowerWrist);
-    const lean = MathUtils.lerp(paper.DRAG_PITCH, paper.SCOOP_PITCH, lowerWrist) + (paper.GRIP_PITCH - paper.SCOOP_PITCH) * squeeze;
-    const turn = MathUtils.lerp(paper.DRAG_YAW, paper.GRIP_YAW, scoop);
-    hand.rotation.set(roll + .08 * slide, lean - .24 * slide, turn - .15 * slide, "ZYX");
-    hand.quaternion.multiply(wrist);
-    pad.lerpVectors(touchPad, holdPad, lowerWrist).applyQuaternion(hand.quaternion);
-    hand.position.set(-paperWidth / 2 + paper.GRIP_INSET - .37 * slide,
-      paper.GRIP_Y - .19 * slide, .0002 + .12 * slide + .015 * Math.sin(Math.PI * reach)).sub(pad);
     if (pitch) {
       const pivot = paper.EDGE_SUPPORT - paperWidth / 2 + (paperWidth - paper.EDGE_SUPPORT) * Math.tan(pitch / 2) / pitch;
       page.translateX(pivot);

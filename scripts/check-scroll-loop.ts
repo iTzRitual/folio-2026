@@ -8,7 +8,6 @@ import { driftInkMask, driftPhase, setDriftFront } from "@/components/RecordCont
 import { createRecordJourney } from "@/components/RecordContact/camera";
 import { createLetterPose, paperLift, paperEdgeX, paperWidth } from "@/components/RecordContact/letterPose";
 import { DEFAULT_RECORD_FRAME } from "@/config/recordFrame";
-import { fingerClosure, shapeGrip } from "@/components/RecordContact/letterGrip";
 import { frameMobileMonitor, workstationToScreen } from "@/lib/workstationFrame";
 import { createPaperFlex } from "@/components/RecordContact/paper";
 import { createActionMotion } from "@/components/RecordContact/actions";
@@ -58,11 +57,6 @@ console.log("PASS: CV controls fade in once after the lift and float together on
 const cabinet = CONFIG.workstation.CABINET_SIZE;
 assert.ok(paperEdgeX - paperWidth / 2 < -cabinet.x / 2 && paperEdgeX > -cabinet.x / 2);
 const paper = CONFIG.workstation.PAPER;
-const gripSamples = [
-  [46.66, 33.74, -7.86], [46.41, 32.54, -7.38], [44.07, 31.38, -6.68],
-  [-27.32, 3.68, 20.25], [-22.44, 4.35, 11.34],
-  [43, 27, -37.5], [37, 23, -42], [30, -4, -45], [-79, -156, -49],
-].map(([x, y, z]) => [0, 1].map(state => shapeGrip(new Vector3(x, y, z), state).multiplyScalar(.001)));
 for (const aspect of [.46, 1, 1.33, 1.78, 2.4]) {
   const pose = createLetterPose();
   const camera = new PerspectiveCamera(CONFIG.scene.CAMERA_FOV, aspect);
@@ -72,35 +66,16 @@ for (const aspect of [.46, 1, 1.33, 1.78, 2.4]) {
   const page = new Group(), hand = new Group(), shadow = new Mesh();
   new Group().add(page);
   page.add(hand);
-  const wrist = hand.quaternion.clone();
   for (let i = 295; i <= 1000; i++) {
     const t = i / 1000;
     pose(page, hand, shadow, camera, 900 * aspect, 900, t, paperLift(t), DEFAULT_RECORD_FRAME);
     if (t <= paper.TOUCH) close(page.position.x, paper.REST_X);
     if (t <= paper.UNDER_EDGE) close(page.position.y, paper.REST_HEIGHT);
     if (t >= paper.DRAG_END && t <= paper.UNDER_EDGE) close(page.position.x, paperEdgeX);
-    if (!hand.visible) continue;
-    page.updateMatrixWorld();
-    const points = gripSamples.map(([from, to]) => from.clone().lerp(to, fingerClosure(t)));
-    if (t === paper.TOUCH) wrist.copy(hand.quaternion);
-    if (t >= paper.TOUCH) {
-      assert.ok(wrist.angleTo(hand.quaternion) < .75, "The wrist cannot turn over between contact and lift");
-      const pads = points.slice(0, 3).map(point => point.clone().applyMatrix4(hand.matrix));
-      assert.ok(pads.some(pad => Math.abs(pad.z) < .0006 && pad.x > -paperWidth / 2 &&
-        Math.abs(pad.y - paper.GRIP_Y) < .004), `Index finger slips off the page at ${t}`);
-    }
-    if (t >= paper.UNDER_EDGE) {
-      const thumb = points[4].clone().applyMatrix4(hand.matrix);
-      assert.ok(thumb.z < 0 && thumb.x > -paperWidth / 2, "The thumb must catch the underside before the lift");
-    }
-    for (const point of points) {
-      const { x, y, z } = point.applyMatrix4(hand.matrixWorld);
-      assert.ok(Math.max(Math.abs(x) - cabinet.x / 2, Math.abs(z) - cabinet.z / 2, y) > .0019,
-        `Grip enters the cabinet at ${t} with aspect ${aspect}`);
-    }
+    assert.equal(hand.visible, t > paper.REACH_START);
   }
 }
-console.log("PASS: the index finger tracks the sheet, the thumb catches the edge and the wrist clears the cabinet.");
+console.log("PASS: the sheet slides to the cabinet edge before lifting.");
 
 for (const height of [375, 722, 844, 1440]) {
   for (const overflow of [0, 0.3, 5.231, 15]) {

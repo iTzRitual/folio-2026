@@ -1,8 +1,5 @@
-import { useGLTF } from "@react-three/drei";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import * as THREE from "three";
-import { CONFIG } from "@/config/constants";
-import { gripMaterial } from "./gripMaterial";
 
 const ignore = () => null;
 
@@ -50,31 +47,4 @@ export function PhoneDevice() {
       ))}
     </>
   );
-}
-
-export function usePhoneGrip() {
-  const { scene } = useGLTF(CONFIG.mobile.PHONE.MODEL_URL);
-  const grip = useMemo(() => {
-    const model = scene.clone(true);
-    const joints: number[][] = [];
-    const material = gripMaterial();
-    model.traverse((o) => {
-      o.raycast = ignore;
-      if (o instanceof THREE.Mesh) {
-        o.material = material;
-        if (o.morphTargetInfluences) joints.push(o.morphTargetInfluences);
-      }
-    });
-    const hold = (amount: number) => {
-      for (const joint of joints) joint[0] = amount;
-    };
-    return { model, hold, material };
-  }, [scene]);
-  useEffect(
-    () => () => {
-      grip.material.dispose();
-    },
-    [grip],
-  );
-  return grip;
 }

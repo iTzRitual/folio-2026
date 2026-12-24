@@ -141,9 +141,11 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
       void main() {
         vec3 base = texture2D(stock, vUv).rgb;
         vec4 print = texture2D(ink, vUv);
-        float coverage = print.a * printAmount / max(.001, 1. - print.a * (1. - printAmount));
-        vec3 color = mix(sqrt(base), sqrt(print.rgb), gl_FrontFacing ? coverage : print.a * .06);
         vec2 delta = (vUv - vec2(0., .5)) * vec2(${paperWidth}, ${paperHeight}) - vec2(${paper.GRIP_INSET}, ${paper.GRIP_Y});
+        float mask = clamp((length(delta) - ${paper.GRIP_PRINT_RADIUS}) / ${paper.GRIP_PRINT_FEATHER}, 0., 1.);
+        float overlay = (1. - printAmount) * mask;
+        float coverage = print.a * (1. - overlay) / max(.001, 1. - print.a * overlay);
+        vec3 color = mix(sqrt(base), sqrt(print.rgb), gl_FrontFacing ? coverage : print.a * .06);
         float pad = 1. - smoothstep(.002, .015, length(delta));
         float palm = 1. - smoothstep(0., .046, length((delta + vec2(.015, .01)) * vec2(1., .7)));
         gl_FragColor = vec4(color * color * shade * (1. - pressure * (.36 * pad + .24 * palm)), 1.);
