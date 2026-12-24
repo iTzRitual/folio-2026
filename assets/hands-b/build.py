@@ -28,6 +28,11 @@ def sleeve(hand):
     count = 168
     angle = np.arange(count) * 2 * np.pi / count
     for distance, width, height, pitch, light in profiles:
+        if hand.left:
+            lift = np.clip((65 - distance) / 40, 0, 1)
+            distance -= 3.8 * lift
+            width += .75 * lift
+            height += .9 * lift
         fabric = min(1., max(0., (distance - 43) / 8))
         spin = angle + .0021 * distance
         rib = np.cos(angle * 42)

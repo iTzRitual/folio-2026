@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { Box3, Group, Mesh, PerspectiveCamera, Triangle, Vector3, type Object3D, type SkinnedMesh } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { handSet } from "@/components/Hands/b/index";
-import { createLetterPose, paperHeight, paperWidth } from "@/components/RecordContact/letterPose";
+import { createLetterPose, createReadingGrip, paperHeight, paperWidth } from "@/components/RecordContact/letterPose";
 import { CONFIG } from "@/config/constants";
 import { DEFAULT_RECORD_FRAME } from "@/config/recordFrame";
 
@@ -32,6 +32,9 @@ function inspect(model: Object3D, scale: number) {
   const indices = mesh.geometry.index!.array;
   const face = new Triangle();
   const lengths = mesh.skeleton.bones.map(b => b.position.length());
+  assert.equal(mesh.geometry.attributes.color.itemSize, 4);
+  assert(!mesh.geometry.attributes.uv);
+  assert.equal(mesh.skeleton.bones.length, 17);
 
   function sample() {
     model.updateMatrixWorld(true);
@@ -63,17 +66,8 @@ function inspect(model: Object3D, scale: number) {
   }
 
   function fingerShape() {
-    const radial = new Vector3(0, 0, 1).applyQuaternion(model.quaternion);
-    const { color, uv, skinIndex } = mesh.geometry.attributes;
+    const { skinIndex } = mesh.geometry.attributes;
     const { bones } = mesh.skeleton;
-    const nails = bones.map(() => new Vector3());
-    const normal = new Vector3();
-    for (let i = 0; i < indices.length; i += 3) {
-      const a = indices[i];
-      if (color.getW(a) < .8 || Math.abs(uv.getX(a)) > .45 || Math.abs(uv.getY(a)) > .6) continue;
-      face.set(vertices[a], vertices[indices[i + 1]], vertices[indices[i + 2]]);
-      nails[skinIndex.getX(a)].add(face.getNormal(normal));
-    }
     const pads = new Map<string, Vector3>();
     for (let i = 0; i < vertices.length; i++) {
       const p = vertices[i];
@@ -96,16 +90,39 @@ function inspect(model: Object3D, scale: number) {
       const from = middle.clone().sub(pip.parent!.getWorldPosition(new Vector3()));
       const to = distal.getWorldPosition(new Vector3()).sub(middle);
       bends.push(from.angleTo(to) * 180 / Math.PI);
-      const dorsal = new Vector3().crossVectors(radial, to).normalize();
-      assert(nails[bones.indexOf(distal)].normalize().dot(dorsal) > .5, finger + " nail orientation");
     }
     assert(Math.min(...bends) > 50 && Math.max(...bends) < 90, "Finger flexion");
     assert(Math.max(...bends) - Math.min(...bends) < 22, "Finger coordination");
     const thumb = mesh.skeleton.getBoneByName("ThumbIP")!;
-    assert(nails[bones.indexOf(thumb)].normalize().z > .7, "Thumb nail orientation");
+    const base = thumb.parent!;
+    const joint = base.getWorldPosition(new Vector3());
+    const metacarpal = joint.clone().sub(base.parent!.getWorldPosition(new Vector3()));
+    const proximal = thumb.getWorldPosition(new Vector3()).sub(joint);
+    assert(metacarpal.angleTo(proximal) < Math.PI / 4, "Thumb opposition");
+    assert(proximal.x > 0 && proximal.y > 0, "Ascending thumb");
   }
 
-  return { sample, excludes, replay, fingerShape };
+  function silhouette(eye: Vector3, offset: Vector3) {
+    const { skinIndex } = mesh.geometry.attributes;
+    const { bones } = mesh.skeleton;
+    let thumb = -Infinity;
+    let index = -Infinity;
+    let radius = 0;
+    for (let i = 0; i < vertices.length; i++) {
+      const p = vertices[i];
+      const factor = eye.z / (eye.z - p.z);
+      const x = eye.x + (p.x + offset.x - eye.x) * factor + halfWidth;
+      const y = eye.y + (p.y + offset.y - eye.y) * factor - gripY;
+      const name = bones[skinIndex.getX(i)].name;
+      if (p.z > 0 && x > 0) radius = Math.max(radius, Math.hypot(x - PAPER.GRIP_INSET * 1000, y));
+      if (name === "ThumbIP") thumb = Math.max(thumb, y);
+      if (x < 0 && p.z < 0 && name.startsWith("Index")) index = Math.max(index, y);
+    }
+    assert(radius > 3 && radius < PAPER.GRIP_PRINT_RADIUS * 1000, `Print clearance at radius ${radius} mm`);
+    assert(index > thumb + 2 && index < thumb + 21, `Visible index height ${index - thumb} mm`);
+  }
+
+  return { sample, excludes, replay, fingerShape, silhouette };
 }
 
 async function checkPaper() {
@@ -115,12 +132,26 @@ async function checkPaper() {
   const page = new Group();
   const carrier = new Group();
   const shadow = new Mesh();
-  const camera = new PerspectiveCamera();
+  const camera = new PerspectiveCamera(CONFIG.scene.CAMERA_FOV);
+  const reading = createReadingGrip();
+  const room = new Group();
+  room.add(page);
+  room.updateMatrixWorld(true);
   hand.pose(0, 1);
   assert.equal(hand.model.visible, false);
-  for (const aspect of [.46, 1.78]) {
+  for (const aspect of [.46, 1, 1.78]) {
     const pose = (t: number) => hand.pose(t, aspect);
-    for (const progress of [.435, .598, .656, .689, .835, 1]) test.replay(pose, progress);
+    for (const progress of [.435, .598, .656, .658, .689, .835, 1]) test.replay(pose, progress);
+    pose(1);
+    test.sample();
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+    position(page, carrier, shadow, camera, aspect * 900, 900, 1, 1, DEFAULT_RECORD_FRAME);
+    const eye = page.worldToLocal(camera.position.clone()).multiplyScalar(1000);
+    for (const index of [0, 1, 2]) {
+      reading(carrier.position, aspect, 1, index, 0, true);
+      test.silhouette(eye, carrier.position.clone().multiplyScalar(1000));
+    }
     for (let i = 296; i <= 1000; i += 4) {
       const t = i / 1000;
       pose(t);
@@ -174,7 +205,7 @@ async function checkPhone() {
       if (p.x > 0) right = Math.min(right, gap);
       else left = Math.min(left, gap);
     }
-    assert(thumbBase < 2.5 && thumbPad < .65, `Thumb gaps ${thumbBase} / ${thumbPad} mm at ${i}%`);
+    assert(thumbBase < 1.8 && thumbPad < .5, `Thumb gaps ${thumbBase} / ${thumbPad} mm at ${i}%`);
     assert(left < .65 && right < .65, `Phone gaps ${left} / ${right} mm at ${i}%`);
     for (const box of [phone, screen, ...controls]) test.excludes(box, `Phone at ${i}%`);
   }

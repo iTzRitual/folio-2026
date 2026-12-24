@@ -81,14 +81,14 @@ class Surface:
         self.faces = []
 
     def weights(self, points, name):
-        return points[:, 8 + self.joint_index[name]]
+        return points[:, 6 + self.joint_index[name]]
 
-    def point(self, p, color, weights, uv=(0, -4), nail=0):
+    def point(self, p, color, weights):
         w = np.zeros(len(self.joint_index))
         for name, value in weights.items():
             w[self.joint_index[name]] = value
         assert abs(sum(w) - 1) < 1e-5
-        self.vertices.append(np.hstack([p, color, uv, w, nail]))
+        self.vertices.append(np.hstack([p, color, w]))
         return len(self.vertices) - 1
 
     def bridge(self, a, b, skip=()):
@@ -121,7 +121,7 @@ def glb(name, skeleton, parts):
     faces = np.vstack(triangles)
     vertices = attributes[:, :3]
     normal = normals(vertices, faces)
-    weights = attributes[:, 8:-1]
+    weights = attributes[:, 6:]
     joints = np.argsort(-weights, axis=1)[:, :4]
     amount = np.take_along_axis(weights, joints, axis=1)
     amount /= amount.sum(axis=1, keepdims=True)
@@ -173,13 +173,14 @@ def glb(name, skeleton, parts):
         nodes.append({"name": bone, "translation": origin.tolist()})
     document["skins"].append({"joints": list(range(1, len(nodes))), "skeleton": 1,
                               "inverseBindMatrices": pack(inverse, np.float32, "MAT4")})
-    rgba = np.c_[np.clip(np.rint(attributes[:, 3:6] * 255), 0, 255), np.rint(attributes[:, -1] * 255)]
+    thumb = list(skeleton).index("ThumbCMC")
+    receive = 1 - weights[:, thumb:thumb + 3].sum(axis=1)
+    rgba = np.clip(np.rint(np.c_[attributes[:, 3:6], receive] * 255), 0, 255)
     document["meshes"].append({"name": name, "primitives": [{
         "attributes": {
             "POSITION": pack(vertices, np.float32, "VEC3", bounds=True),
             "NORMAL": pack(np.rint(normal * 127), np.int8, "VEC3", True),
             "COLOR_0": pack(rgba, np.uint8, "VEC4", True),
-            "TEXCOORD_0": pack(attributes[:, 6:8], np.float32, "VEC2"),
             "JOINTS_0": pack(joints, np.uint8, "VEC4"),
             "WEIGHTS_0": pack(amount, np.uint8, "VEC4", True),
         },

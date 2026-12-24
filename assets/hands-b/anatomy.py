@@ -8,9 +8,9 @@ from surface import Surface, normals, smooth, unit
 
 digits = ("Little", "Ring", "Middle", "Index")
 bones = ("MCP", "PIP", "DIP")
-skin = np.array([.78, .35, .218])
-flush = np.array([.882, .316, .207])
-palm = np.array([.86, .406, .283])
+skin = np.array([.734, .313, .181])
+flush = np.array([.814, .268, .163])
+palm = np.array([.81, .369, .235])
 
 
 def mix(a, b, t):
@@ -25,6 +25,10 @@ def step(start, end, value):
     return smooth((value - start) / (end - start))
 
 
+def compression(depth, softness):
+    return softness * np.logaddexp(0, depth / softness)
+
+
 def path(base, lengths, flexion, lateral):
     pitch = np.deg2rad(flexion)
     yaw = np.deg2rad(lateral)
@@ -36,11 +40,11 @@ class Hand:
     def __init__(self, left):
         self.left = left
         if left:
-            self.wrist = np.array([-45, -96, -40.])
-            self.forearm = unit(np.array([-.31, -.94, -.13]))
+            self.wrist = np.array([-44, -81, -38.5])
+            self.forearm = unit(np.array([-.48, -.86, .187]))
             self.radial = np.array([0., 0, 1])
             self.forward = np.array([0., 1, 0])
-            self.thumb = np.array([[-24., -60, -11], [-24.5, -36, 7], [-12, -16.2, 13], [7.6, 2.4, 6.8]])
+            self.thumb = np.array([[-21., -60, -19], [-22.75, -34.9, 5], [-10.6, -15.4, 10.5], [7.2, 2.1, 7.1]])
             self.fingers = [
                 path([-25, -24, -79], [31, 19, 20], [20, 68, 107], [-3, -1, 0]),
                 path([-29, -16, -60], [39, 24, 22], [21, 67, 106], [-1, 0, 1]),
@@ -48,16 +52,16 @@ class Hand:
                 path([-26, -17.5, -18.3], [39, 23, 22], [23, 68, 106], [5, 6, 6]),
             ]
         else:
-            self.wrist = np.array([40., -87, -35])
-            self.forearm = unit(np.array([.51, -.86, -.03]))
+            self.wrist = np.array([59.5, -98.5, -33.5])
+            self.forearm = unit(np.array([.195, -.966, -.073]))
             self.radial = unit(np.array([.54, .84, 0]))
             self.forward = unit(np.array([-.84, .54, 0]))
-            self.thumb = np.array([[47., -63, -16], [49.45, -36, 2.7], [48.1, -13.1, 7.3], [41.25, 3.5, .6]])
+            self.thumb = np.array([[57., -63, -15], [54.9, -34.2, .95], [50., -11.65, 6.35], [39.3, 4.85, .65]])
             self.fingers = [
-                np.array([[-9., -52, -28], [-33, -50, -20.6], [-47.4, -49, -14.2], [-44., -48, 5]]),
-                np.array([[-5., -32, -31], [-35, -29, -21.5], [-50.77, -28, -12.9], [-43.77, -27, 10.1]]),
-                np.array([[4., -13.6, -32], [-31, -8, -21.6], [-51.72, -6, -13.61], [-43.76, -5., 11.6]]),
-                np.array([[17., 5, -29], [-16, 14, -20.6], [-41.8, 18, -20.65], [-51.4, 20, 2.4]]),
+                np.array([[-9., -52, -28], [-33.1, -51.6, -22.65], [-47.3, -50.2, -13.9], [-43.86, -42.95, 5.04]]),
+                np.array([[-5., -32, -31], [-35, -29, -23.6], [-50.86, -28.35, -13.5], [-42.39, -25.05, 7.9]]),
+                np.array([[4., -13.6, -32], [-31, -7, -23.85], [-53.4, -2.35, -13.1], [-42.12, -6.08, 9.84]]),
+                np.array([[17., 5, -29], [-16, 16.5, -24.6], [-48.3, 25.75, -16.25], [-46.05, 14.85, 5.44]]),
             ]
         self.palmar = self.facing(self.forward, self.radial)
         self.skeleton = {"Palm": (None, self.wrist), "Wrist": ("Palm", self.wrist)}
@@ -77,17 +81,32 @@ class Hand:
             self.digit(web, self.fingers[i], i)
         self.digit(thumb, self.thumb, 4)
         self.blend_joints()
+        if self.left:
+            self.arch()
         vertices, faces = self.mesh.finish()
-        manicure(vertices, faces)
         if self.left:
             self.thumb_weights(vertices, faces)
+            load = step(.6, 1, self.mesh.weights(vertices, "ThumbIP"))
+            vertices[:, 2] += load * compression(.05 - vertices[:, 2], .57)
         else:
             n = unit(np.array([1., 0, .86]))
             signed = (vertices[:, :3] - [37.55, 0, 0]) @ n
-            pressure = .42 * np.logaddexp(0, (.225 - signed) / .42) * step(.05, .52, self.mesh.weights(vertices, "ThumbIP"))
+            pressure = compression(.268 - signed, .42) * step(.05, .52, self.mesh.weights(vertices, "ThumbIP"))
             vertices[:, :3] += pressure[:, None] * n
+            x, y, z = vertices[:, :3].T
+            grip = step(-22, -36, x) * step(-9, -3, z) * step(6.6, .2, z)
+            x -= grip * compression(37.72 + x, .5)
+            facing = step(3.9, .65, z) * step(-13, -7, z) * step(-8, -16, y)
+            support = 37.88 + .9 * bell((y + 30.5) / 11.6)
+            x += facing * step(33, 36, x) * compression(support - x, .64)
         self.shade(vertices, faces)
         return vertices, faces
+
+    def arch(self):
+        for point in self.mesh.vertices:
+            x, y, z = point[:3] - self.thumb[0]
+            pad = step(-24, 21, z) * step(-28, -5, x) * bell((y - 6) / 13)
+            point[:3] += pad * np.array([3.2, -.8, -9.4])
 
     def thumb_weights(self, vertices, faces):
         a, b = faces.ravel(), np.roll(faces, -1, axis=1).ravel()
@@ -104,6 +123,14 @@ class Hand:
         shift = np.clip(mix(field, smooth(field), .25) - start, -thenar, palm_weight)
         thenar += shift
         palm_weight -= shift
+        knuckle = self.mesh.weights(vertices, "ThumbMCP")
+        distal = self.mesh.weights(vertices, "ThumbIP")
+        spread = knuckle + distal
+        for _ in range(38):
+            spread = .3 * spread + .7 * (diffusion @ spread)
+        shift = np.clip(spread - knuckle - distal, -knuckle, thenar)
+        knuckle += shift
+        thenar -= shift
 
     def shade(self, vertices, faces):
         p = vertices[:, :3]
@@ -128,8 +155,9 @@ class Hand:
         shadow *= 4 / count
         if not self.left:
             gap = np.maximum.reduce([abs(p[:, 0]) - 37.5, abs(p[:, 1]) - 77, abs(p[:, 2] + 4.75) - 4.75])
-            shadow += .41 * np.exp(-gap / 5.2)
-        vertices[:, 3:6] *= 1 - shadow[:, None] * np.array([.42, .53, .59])
+            shadow += .6 * np.exp(-gap / 7.4) + .25 * np.exp(-gap / 15) * step(-52, -81, p[:, 1])
+            shadow += .12 * bell((p[:, 0] - 42) / 9.5) * bell((p[:, 1] + 47) / 18)
+        vertices[:, 3:6] *= 1 - shadow[:, None] * np.array([.48, .57, .64])
 
     def blend_joints(self):
         points = np.array(self.mesh.vertices)
@@ -195,26 +223,31 @@ class Hand:
                 side_pad = bell((u - .61) / .42) * bell((t - .47) / .33)
                 heel = bell((u + .66) / .4) * bell((t - .44) / .4)
                 crest = .5 - .5 * np.cos(2 * np.pi * a)
-                vein = .5 - .5 * np.cos(np.pi * 2 * (a + .21 * np.sin(t * 6 + a)))
+                tendon = .5 - .5 * np.cos(np.pi * 2 * (a + .24 * (a - 2) * (1 - t)))
+                ridge = (tendon ** 2 - .35) * bell((t - .72) / .32)
+                hollow = bell((u - .38 + .47 * (t - .43)) / .22) * bell((t - .5) / .29)
                 if v > 0:
-                    depth += v * (side_pad * 6.5 + heel * 3.3 - 3.6 * bell(u / .47) * bell((t - .65) / .35)
+                    depth += v * (side_pad * 6.7 + heel * 3.9 - 3.9 * bell(u / .47) * bell((t - .65) / .35) - 1.4 * hollow
                                   + 1.1 * crest * bell((t - 1.04) / .14))
                 else:
-                    depth += v * ((2 * crest - .8) * bell((t - 1) / .155)
-                                  + .9 * vein * bell((t - .68) / .3))
+                    depth += v * ((3.55 * crest - 1.6) * bell((t - .96) / .142) + 2.45 * ridge)
                 if self.left:
-                    center[0] -= 2 * bell((t - .64) / .36)
+                    center[0] -= 1.5 * bell((t - .72) / .3)
+                    center[2] -= (3.6 + 13.2 * step(-.05, .96, u)) * bell((t - .525) / .238)
                 else:
                     center[2] -= 4.1 * bell((t - .57) / .35)
                 orientation = unit(mix(self.palmar, self.facing(along(a), self.radial), step(.78, 1.25, t)))
+                if self.left:
+                    orientation = unit(mix(self.facing(-self.forearm, arm), orientation, step(-.028, .31, t)))
                 point = center + orientation * depth
                 color = mix(skin, palm, max(0, v) * .74)
-                color = mix(color, flush, .43 * crest * bell((t - .99) / .18))
+                color = mix(color, flush, .64 * crest * bell((t - .98) / .175))
+                color *= 1 + .071 * ridge * max(0, -v) - .095 * hollow * max(0, v)
                 color *= 1 - .25 * step(.04, -.12, t) - .07 * (1 - crest) * step(.89, 1.14, t)
                 finger = np.clip(a - .5, 0, 3)
                 nearest = min(2, int(finger))
                 share = step(.06, .94, finger - nearest)
-                weight = .88 * step(.735, 1.278, t)
+                weight = .88 * (step(.66, 1.31, t) if self.left else step(.735, 1.278, t))
                 wrist = step(.26, -.022, t)
                 weights = {"Palm": 1 - weight - wrist, "Wrist": wrist,
                            digits[nearest] + "MCP": weight * (1 - share), digits[nearest + 1] + "MCP": weight * share}
@@ -265,11 +298,14 @@ class Hand:
         if pinch:
             width = min(13, lengths[1] * .57)
             tip_width = min(9, lengths[1] * .39)
+        if thumb:
+            width = 6.4
+            tip_width = 5.2
         if width + tip_width > lengths[1] - .5:
             width = max(3, lengths[1] - tip_width - .5)
         if thumb:
-            nail = np.array([-.12, .48, .85] if self.left else [.3, .46, .84])
-            axis = unit(np.cross(axes[-1], nail)) * (1 if self.left else -1)
+            dorsum = np.array([-.12, .48, .85] if self.left else [.3, .46, .84])
+            axis = unit(np.cross(axes[-1], dorsum)) * (1 if self.left else -1)
         else:
             axis = self.radial if self.left else unit(np.array([axes[0, 1], -axes[0, 0], 0]))
 
@@ -286,7 +322,7 @@ class Hand:
                             np.cos(a) * u + np.sin(a) * v)
             return points[-1] + axes[-1] * (t - end), axes[-1]
 
-        start = knuckle - 7 if thumb else (16 if self.left or index < 3 else 18.5)
+        start = knuckle - 9 if thumb else (16 if self.left or index < 3 else 18.5)
         loops = [start, knuckle - width, knuckle - 4.7, knuckle - 2.4, knuckle - .95, knuckle,
                  knuckle + 1.4, knuckle + 3.2, knuckle + 5.3, knuckle + width,
                  last - tip_width, last - 5, last - 3, last - 1.25, last, last + 1.35, last + 3.4,
@@ -302,7 +338,6 @@ class Hand:
         front = np.sin(angle)
         back = np.maximum(0, -front)
         pad = np.maximum(0, front)
-        nail_length = (11, 12.6, 13.5, 12.8, 15.1)[index]
         shaft = np.sign(side) * np.abs(side) ** .91
         plane = np.sign(front) * np.abs(front) ** .87
         for row, t in enumerate(steps):
@@ -316,36 +351,63 @@ class Hand:
             middle = step(-10, 10, dp)
             distal = step(-9, 7, dd)
             first = 1 - step(start, knuckle, t)
-            base = 1.05 - .096 * middle - .096 * distal + (.19 if thumb else .086) * first
-            joint = .085 * bell(dp / 4.2) + .061 * bell(dd / 3.6)
+            base = 1.042 - .104 * middle - .09 * distal + .099 * first
+            joint = .111 * bell((dp + .86) / 4.88) + .076 * bell((dd + .43) / 3.75)
             bulb = bell((dt - 8.6) / 5.7)
             fold = (bell((dp + .4) / 1.15) + .41 * bell((dp - 2.4) / 1.1) +
                     .72 * bell((dd - .18) / 1.12))
             dorsal = (.5 * bell((dp - 2.8) / 1.15) + .6 * bell((dp + 2.35) / 1.2) +
                       .45 * bell((dd + 1.4) / 1.12))
+            crease = dd + .55 - 1.55 * side ** 2 + .76 * side
+            lines = (bell(crease / .87) + .48 * bell((crease - 2.67) / .86)
+                     + .54 * bell((dp + 1.2 - .84 * side ** 2) / .91))
+            crown = bell((side - .17) / .53) * back
             cap = (1 - min(1., max(0., 1 - dt / (.85 * size))) ** 2) ** .49
+            if thumb:
+                base = 1.108 - .162 * step(-8, 13, dp) - .123 * step(-5, 14, dd) + .1 * first
+                joint = .113 * bell((dp - 1.85) / 5.38) + .058 * bell((dd + .55) / 4.55)
+                cap = (1 - min(1., max(0., 1 - dt / (.92 * size))) ** 2) ** .47
+                bulb *= .52
             lateral = shaft * size * (base + joint + .082 * bulb) * cap
             height = plane * size * (base + .048 * bulb + back * joint + .03) * cap
-            height += (.107 * pad * bulb - .063 * back * distal - .105 * pad ** 2 * fold +
+            height += (.107 * pad * bulb - .063 * back * distal - .094 * pad ** 2 * fold +
                        .046 * back * dorsal + .065 * back * distal * bulb) * size * cap
-            height += .075 * size * step(8., 0, dt)
+            height += .092 * size * step(9., 0, dt)
+            relief = bell((dp - 3.44) / 4.65) + .71 * bell((dd + 2.14) / 3.65)
+            height += (.036 * lines * back - .065 * crown * relief) * size * cap
+            if thumb:
+                height += size * cap * (back * (.166 * distal + .062 * bell((dp + 7) / 6))
+                                        - .075 * bell((dd + 1.4) / 4.1) * back ** 2
+                                        + .042 * pad * bell((dp - 9) / 4.8))
+                if not self.left:
+                    height += back * (.53 * bell((dp - 1.3) / 6) - .29 * bell((dd + 3.8) / 4.25))
+                    lateral += .85 * bell((dp - 3.8) / 12) * np.maximum(0, side)
+                lateral *= 1 + .049 * side * bell((dp - 2.4) / 8) - .047 * side * distal
+                if self.left:
+                    height -= .45 * cap * back * bell((dp - 11.4) / 5.4)
+                    lateral *= 1 + .054 * bell((dp - 10.4) / 6.5)
+            else:
+                shaft_line = step(-1., -6., dp) * (1 - first) + middle * (1 - distal)
+                height += .034 * size * cap * shaft_line * (back - 1.65 * crown)
             vertex = center + lateral[:, None] * u + height[:, None] * v
-            nail_u = side / (.728 if thumb else .68)
-            nail_v = 1 + (2.9 - dt) * 2 / nail_length - 4.1 * step(-.2, .41, front)
-            blend = min(19, lengths[0] * .5) if pinch else 10
+            if thumb and not self.left:
+                inner = step(0, -9.5, vertex[:, 0] - center[0])
+                vertex[:, 0] -= inner * (6.1 * bell((dp + 3.1) / 17) + 2.42 * bell((dd + 3.) / 10)
+                                         + 2.04 * bell((vertex[:, 1] + 11.6) / 4.65))
+            blend = min(19, lengths[0] * .5) if pinch else (13.5 if thumb and self.left else 10)
             a = step(-blend, blend, dp)
-            root = 1 - step(2, 28, t) if not thumb else 0.
+            root = 1 - step(2, 32 if pinch else 28, t) if not thumb else 0.
             b = (step(-12, 12, dd) if pinch else step(-10, 10, dd)) * (1 - root)
             weights = {"Palm": root, labels[0]: (1 - root) * (1 - a),
                        labels[1]: (1 - root) * a - b, labels[2]: b}
             colors = mix(skin, flush, .43 * distal + .46 * joint * 10 + .14 * bulb)
             colors = mix(colors, palm, .51 * pad[:, None])
-            occlusion = 1 - .18 * pad ** 2 * fold - .13 * back * dorsal - .12 * first
+            occlusion = 1 - .24 * pad ** 2 * fold - .1 * back * dorsal - .11 * first
+            occlusion += .034 * crown * relief - .173 * back * lines - .05 * bell((dd - 6.) / 4.2) * pad
             colors *= occlusion[:, None]
             if thumb and row == 0:
                 seam = self.thenar(seam, vertex)
-            loop = [self.mesh.point(vertex[k], colors[k], weights, [nail_u[k], nail_v[k]],
-                                    float(front[k] < -.25 and dt > 1.8)) for k in range(16)]
+            loop = [self.mesh.point(vertex[k], colors[k], weights) for k in range(16)]
             self.mesh.bridge(seam, loop)
             seam = loop
         self.mesh.faces.append(seam)
@@ -361,18 +423,9 @@ class Hand:
                 p = mix(boundary[k], target[j], t)
                 q = p - mix(boundary.mean(axis=0), target.mean(axis=0), t)
                 bulge = np.sin(np.pi * t)
-                p += bulge * (unit(q) * 2.8 + (np.array([.7, -2, 1.7]) if self.left else np.array([2, -3, 0])))
+                p += bulge * (unit(q) * 2.8 + (np.array([1.4, -1.6, -2.37]) if self.left else np.array([2, -3, 0])))
                 skin_tone = mix(skin, palm, .38) * (1 - .18 * max(0, unit(q)[1]))
                 ring.append(self.mesh.point(p, skin_tone, {"Palm": .56 * (1 - t), "ThumbCMC": .44 + .56 * t}))
             self.mesh.bridge(seam, ring)
             seam = ring
         return seam
-
-
-def manicure(vertices, faces):
-    x, y = vertices[:, 6:8].T
-    qx = np.abs(x) - (.46 + .072 * y)
-    qy = np.abs(y) - .54
-    d = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - .46
-    lift = .44 * step(.16, -.09, d) - .35 * bell((d - .14) / .19)
-    vertices[:, :3] += normals(vertices[:, :3], faces) * (lift * vertices[:, -1])[:, None]

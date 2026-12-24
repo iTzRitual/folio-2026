@@ -11,18 +11,46 @@ const anglesPerRadian = 18;
 const names = ["Index", "Middle", "Ring", "Little"] as const;
 const ignore = () => null;
 const paperFingers = [
-  { rest: [23, 45, 38], drag: [1, 13, 19], edge: [32.61, 79, 40, -12.5], raised: [30.02, 80, 40.5, -14.5] },
-  { rest: [21, 45, 38], drag: [2, 16, 18], edge: [44, 64, 36, -1.8], raised: [42.6, 63, 35.5, -3] },
-  { rest: [21, 46, 39], drag: [3.2, 17.5, 20], edge: [51, 69, 37, 5], raised: [50.5, 65, 36, 3] },
-  { rest: [20, 48, 39], drag: [3.3, 21, 22], edge: [54, 68, 38, 10], raised: [53.7, 65.5, 37.3, 7.6] },
+  {
+    rest: [23, 45, 38], reach: [.5, 38, 19, -3.3],
+    touch: [-.4, 29.5, 17, -2], drag: [-2.8, 25.5, 16, -.85],
+    edge: [29.85, 73, 42.5, -19.7], raised: [28.5, 74.8, 39.6, -21.5],
+  },
+  {
+    rest: [21, 45, 38], reach: [-.3, 42, 21, -1.2],
+    touch: [-2.8, 36, 19, -.7], drag: [-3.4, 31.5, 18, -.4],
+    edge: [41.5, 61, 35, -7.6], raised: [39.8, 61.5, 35, -8.5],
+  },
+  {
+    rest: [21, 46, 39], reach: [.8, 52, 24, 1.3],
+    touch: [-1.3, 40, 22, 1.3], drag: [-3, 32, 20, .8],
+    edge: [54, 67.5, 34, 2], raised: [54.2, 68, 34.4, 2.3],
+  },
+  {
+    rest: [20, 48, 39], reach: [1.8, 57, 32, 4.5],
+    touch: [-3.5, 44, 26, 3.8], drag: [-4.5, 35, 23, 2.1],
+    edge: [65.5, 61, 34, 11], raised: [66, 61.5, 33.5, 11.6],
+  },
 ] as const;
+
+const portraitIndex = [34.89, 67.45, 40.65, -18.55] as const;
+
+function fingerAngle(finger: typeof paperFingers[number], channel: number, stretch: number, shift: number,
+  wrap: number, bearing: number, portrait: number) {
+  const approach = lerp(finger.reach[channel], finger.touch[channel], stretch);
+  const sliding = lerp(approach, finger.drag[channel], shift);
+  const raised = lerp(finger.raised[channel], portraitIndex[channel], portrait);
+  return lerp(sliding, lerp(finger.edge[channel], raised, bearing), wrap);
+}
 
 function rig(source?: Object3D) {
   if (!source) throw new Error("Missing hand asset");
   const model = clone(source);
   const mesh = model.getObjectByProperty("isSkinnedMesh", true) as SkinnedMesh;
   const { skeleton } = mesh;
-  const material = handMaterial();
+  const knuckle = new Vector3();
+  const cushion = new Vector3();
+  const material = handMaterial(knuckle, cushion);
   mesh.material = material;
   mesh.raycast = ignore;
   mesh.frustumCulled = false;
@@ -36,6 +64,12 @@ function rig(source?: Object3D) {
 
   return {
     model, mesh, thumb, fingers, wrist: joint("Wrist"),
+    thumbCenter(anchor: Vector3) {
+      knuckle.copy(thumb.base.position).applyQuaternion(thumb.root.quaternion)
+        .add(thumb.root.position).add(thumb.root.parent!.position);
+      return cushion.copy(anchor).applyQuaternion(thumb.tip.quaternion).add(thumb.tip.position)
+        .applyQuaternion(thumb.base.quaternion).applyQuaternion(thumb.root.quaternion).add(knuckle);
+    },
     dispose() {
       skeleton.dispose();
       material.dispose();
@@ -64,12 +98,11 @@ function padSupport(mesh: SkinnedMesh, center: Vector3) {
 }
 
 function createPaper(source?: Object3D): PaperHand {
-  const { model, mesh, thumb, fingers, wrist, dispose } = rig(source);
-  const pad = new Vector3(1.15, -4.8, 8.5);
+  const { model, mesh, thumb, fingers, wrist, thumbCenter, dispose } = rig(source);
+  const pad = new Vector3(1.43, -4.41, 8.5);
   const support = padSupport(mesh, pad);
   const anchor = pad.clone().sub(thumb.tip.getWorldPosition(new Vector3()));
   const offset = new Vector3();
-  const palm = thumb.root.parent!;
   const axes = new Euler(0, 0, 0, "YXZ");
   const metacarpus = new Quaternion();
   const saddle = new Quaternion();
@@ -94,48 +127,49 @@ function createPaper(source?: Object3D): PaperHand {
     const seat = smootherstep(progress, paper.LIFT_START, .864);
     const pinch = smootherstep(progress, .583, paper.UNDER_EDGE);
     const turn = 1.56 + .08 * slide - .17 * drag - 1.39 * roll;
-    const yaw = -.38 * (1 - roll) ** 2.45 - .18 * slide + degToRad(-12 + (5 + 2 * narrow) * seat) * pinch;
+    const yaw = -.38 * (1 - roll) ** 2.45 - .18 * slide + degToRad(-10.5 + (9.7 + 1.15 * narrow) * seat) * pinch;
     const closure = degToRad(pinch);
     metacarpus.setFromEuler(axes.set(
-      closure * lerp(-24.7, -23.2, seat),
-      closure * lerp(-48, -46.6, seat),
-      closure * lerp(20, 19.5, seat),
+      closure * lerp(-17.8, -15.6 - 3.1 * narrow, seat),
+      closure * lerp(-40.5, -38.1, seat),
+      closure * lerp(10.4, 9.6 + 5.05 * narrow, seat),
     ));
     saddle.setFromEuler(axes.set(
-      closure * lerp(-20, -25.1, seat),
-      closure * lerp(-1, -2.7, seat),
-      closure * lerp(-32, -30.8, seat),
+      closure * lerp(-27.5, -28.8 - 5.3 * narrow, seat),
+      closure * lerp(-2.9, -3.7, seat),
+      closure * lerp(-27.8, -26.9, seat),
     ));
     phalanx.setFromEuler(axes.set(
-      closure * lerp(-2.5, -2.4, seat),
-      closure * lerp(-4.9, -5.1, seat) + .092 * open - .08 * slide,
-      closure * lerp(-7, -6.8, seat),
+      closure * lerp(.5, 0, seat),
+      closure * lerp(-3.3, -3.1, seat) + .092 * open - .08 * slide,
+      closure * lerp(-10.3, -9.5, seat),
     ));
     model.rotation.set(0, turn, yaw, "ZYX");
     model.quaternion.multiply(metacarpus);
     thumb.root.quaternion.copy(metacarpus).invert().multiply(saddle);
     thumb.base.quaternion.copy(saddle).invert().multiply(phalanx);
     thumb.tip.quaternion.copy(phalanx).invert();
-    wrist.rotation.set(.105 * pinch, 0, .08 * open - .12 * slide - .129 * pinch, "ZYX");
+    wrist.rotation.set(.068 * pinch, 0, .062 * open - .105 * slide, "ZYX");
 
     for (let i = 0; i < fingers.length; i++) {
       const { base, middle, tip } = fingers[i];
-      const { rest, drag: relaxed, edge, raised } = paperFingers[i];
+      const finger = paperFingers[i];
+      const portrait = i === 0 ? narrow : 0;
       const wrap = smootherstep(progress, .586 - .009 * i, paper.UNDER_EDGE);
       const bend = smootherstep(progress, .58 - .009 * i, .648 + .002 * i);
       const bearing = i ? smootherstep(progress, paper.LIFT_START + .008 * i, .864 + .01 * i) : seat;
-      const metacarpal = lerp(relaxed[0] - 4 * slide, lerp(edge[0], raised[0], bearing), wrap);
-      const proximal = lerp(relaxed[1], lerp(edge[1], raised[1], bearing), bend);
-      const distal = lerp(relaxed[2], lerp(edge[2], raised[2], bearing), bend);
-      const spread = -degToRad(lerp(edge[3], raised[3], bearing));
-      base.rotation.set(0, spread * wrap, degToRad(rest[0] - metacarpal));
-      middle.rotation.z = degToRad(rest[1] - proximal);
-      tip.rotation.z = degToRad(rest[2] - distal);
+      const stretch = smootherstep(progress, paper.REACH_START + .02, paper.TOUCH + .006 * i);
+      const shift = smootherstep(progress, paper.TOUCH + .012 * i, .515 + .004 * i);
+      const metacarpal = fingerAngle(finger, 0, stretch, shift, wrap, bearing, portrait);
+      const proximal = fingerAngle(finger, 1, stretch, shift, bend, bearing, portrait);
+      const distal = fingerAngle(finger, 2, stretch, shift, bend, bearing, portrait);
+      const spread = fingerAngle(finger, 3, stretch, shift, wrap, bearing, portrait);
+      base.rotation.set(0, -degToRad(spread), degToRad(finger.rest[0] - metacarpal));
+      middle.rotation.z = degToRad(finger.rest[1] - proximal);
+      tip.rotation.z = degToRad(finger.rest[2] - distal);
     }
 
-    offset.copy(anchor).applyQuaternion(thumb.tip.quaternion).add(thumb.tip.position)
-      .applyQuaternion(thumb.base.quaternion).add(thumb.base.position)
-      .applyQuaternion(thumb.root.quaternion).add(thumb.root.position).add(palm.position).applyQuaternion(model.quaternion);
+    offset.copy(thumbCenter(anchor)).applyQuaternion(model.quaternion);
     model.position.set(
       -paperWidth / 2 + paper.GRIP_INSET - .37 * slide,
       paper.GRIP_Y - .19 * slide,
@@ -146,23 +180,25 @@ function createPaper(source?: Object3D): PaperHand {
 }
 
 function createPhone(source?: Object3D): PhoneHand {
-  const { model, thumb, fingers, wrist, dispose } = rig(source);
+  const { model, thumb, fingers, wrist, thumbCenter, dispose } = rig(source);
 
+  const pad = new Vector3(-3.9, 9.7, -3.2);
   let lastAmount = -1;
   function hold(amount: number) {
     if (lastAmount === amount) return;
     lastAmount = amount;
     const loose = 1 - smoothstep(amount, 0, 1);
-    thumb.root.rotation.set(-.027 * loose, -.021 * loose, .037 * loose);
-    thumb.base.rotation.set(.021 * loose, .056 * loose, -.106 * loose);
-    thumb.tip.rotation.set(.068 * loose, .054 * loose, -.024 * loose);
+    thumb.root.rotation.set(-.026 * loose, -.024 * loose, .023 * loose);
+    thumb.base.rotation.set(.018 * loose, .046 * loose, -.066 * loose);
+    thumb.tip.rotation.set(.043 * loose, .04 * loose, -.012 * loose);
+    thumbCenter(pad);
     wrist.rotation.z = .07 * loose;
     for (let i = 0; i < fingers.length; i++) {
       const { base, middle, tip } = fingers[i];
       const opening = 1 - smoothstep(amount, .055 * i, 1 - .04 * i);
-      base.rotation.set(0, -.004 * opening, (.05 - i * .017) * opening);
+      base.rotation.set(0, -.004 * opening, (.031 - i * .013) * opening);
       middle.rotation.y = -.007 * opening;
-      tip.rotation.y = .009 * opening;
+      tip.rotation.set((i * .048 - .056) * opening, .009 * opening, 0);
     }
   }
   hold(0);
