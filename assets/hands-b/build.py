@@ -22,6 +22,8 @@ def sleeve(hand):
         (126, 50, 49, 0, .95), (145, 52, 50, 0, 1), (174, 54, 51, 0, 1),
         (220, 57, 53, 0, 1), (290, 61, 58, 0, 1), (400, 64, 61, 0, 1),
     ]
+    if hand.left:
+        profiles.extend([(448, 66, 62, 0, .94), (507, 68, 64, 0, 1.02), (580, 72, 67, 0, 1)])
     last = []
     count = 168
     angle = np.arange(count) * 2 * np.pi / count
@@ -34,6 +36,10 @@ def sleeve(hand):
                  1.75 * np.sin(angle * 3 + .03 * distance + 1.7) +
                  1.8 * np.cos(angle * 4 - .018 * distance)) * fabric
         wrinkle = 4 * fabric * np.sin(angle * 2 - distance * .026)
+        if hand.left and distance >= 290:
+            elbow = np.exp(-((distance - 366) / 88) ** 2)
+            folds += 2.8 * elbow * np.cos(angle * 3 + .037 * distance)
+            wrinkle += 5.2 * elbow * np.cos(angle - .016 * distance)
         crease = pitch * rib + folds
         points = (hand.wrist + (distance + roll + wrinkle)[:, None] * down
                   + ((width + crease) * np.cos(spin))[:, None] * across

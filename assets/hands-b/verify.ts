@@ -74,9 +74,23 @@ function inspect(model: Object3D, scale: number) {
       face.set(vertices[a], vertices[indices[i + 1]], vertices[indices[i + 2]]);
       nails[skinIndex.getX(a)].add(face.getNormal(normal));
     }
+    const pads = new Map<string, Vector3>();
+    for (let i = 0; i < vertices.length; i++) {
+      const p = vertices[i];
+      if (p.z >= 0 || p.x < -halfWidth) continue;
+      const name = bones[skinIndex.getX(i)].name;
+      const previous = pads.get(name);
+      if (!previous || p.z > previous.z) pads.set(name, p);
+    }
+    const support = pads.get("IndexDIP")!;
+    const inset = support.x + halfWidth;
+    assert(inset >= 6 && inset <= 10, `Index inset ${inset} mm`);
+    assert(Math.abs(support.y - gripY) < 2 && support.z > -.4, "Index opposition");
     const bends = [];
     for (const finger of ["Little", "Ring", "Middle", "Index"]) {
       const distal = mesh.skeleton.getBoneByName(finger + "DIP")!;
+      const pad = pads.get(distal.name)!;
+      assert(pad.z > -25, `${finger} gap ${-pad.z} mm`);
       const pip = distal.parent!;
       const middle = pip.getWorldPosition(new Vector3());
       const from = middle.clone().sub(pip.parent!.getWorldPosition(new Vector3()));
@@ -148,12 +162,19 @@ async function checkPhone() {
     const points = test.sample();
     let left = Infinity;
     let right = Infinity;
+    let thumbBase = Infinity;
+    let thumbPad = Infinity;
     for (const p of points) {
       if (p.y < -65 || p.y > 50) continue;
       const gap = phone.distanceToPoint(p);
+      if (p.x > 0 && p.z > -5) {
+        if (p.y > -35 && p.y < -28) thumbBase = Math.min(thumbBase, gap);
+        if (p.y > -13 && p.y < 2) thumbPad = Math.min(thumbPad, gap);
+      }
       if (p.x > 0) right = Math.min(right, gap);
       else left = Math.min(left, gap);
     }
+    assert(thumbBase < 2.5 && thumbPad < .65, `Thumb gaps ${thumbBase} / ${thumbPad} mm at ${i}%`);
     assert(left < .65 && right < .65, `Phone gaps ${left} / ${right} mm at ${i}%`);
     for (const box of [phone, screen, ...controls]) test.excludes(box, `Phone at ${i}%`);
   }

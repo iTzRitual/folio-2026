@@ -1,4 +1,5 @@
 import numpy as np
+from scipy import sparse
 from scipy.interpolate import CubicSpline
 from scipy.ndimage import maximum_filter
 
@@ -51,7 +52,7 @@ class Hand:
             self.forearm = unit(np.array([.51, -.86, -.03]))
             self.radial = unit(np.array([.54, .84, 0]))
             self.forward = unit(np.array([-.84, .54, 0]))
-            self.thumb = np.array([[49., -63, -16], [55.6, -37, -1.3], [51.8, -15.5, 9.5], [38.95, -1.6, 2.1]])
+            self.thumb = np.array([[47., -63, -16], [49.45, -36, 2.7], [48.1, -13.1, 7.3], [41.25, 3.5, .6]])
             self.fingers = [
                 np.array([[-9., -52, -28], [-33, -50, -20.6], [-47.4, -49, -14.2], [-44., -48, 5]]),
                 np.array([[-5., -32, -31], [-35, -29, -21.5], [-50.77, -28, -12.9], [-43.77, -27, 10.1]]),
@@ -78,13 +79,31 @@ class Hand:
         self.blend_joints()
         vertices, faces = self.mesh.finish()
         manicure(vertices, faces)
-        if not self.left:
+        if self.left:
+            self.thumb_weights(vertices, faces)
+        else:
             n = unit(np.array([1., 0, .86]))
             signed = (vertices[:, :3] - [37.55, 0, 0]) @ n
-            pressure = .36 * np.logaddexp(0, (.19 - signed) / .36) * step(.1, .7, self.mesh.weights(vertices, "ThumbIP"))
+            pressure = .42 * np.logaddexp(0, (.225 - signed) / .42) * step(.05, .52, self.mesh.weights(vertices, "ThumbIP"))
             vertices[:, :3] += pressure[:, None] * n
         self.shade(vertices, faces)
         return vertices, faces
+
+    def thumb_weights(self, vertices, faces):
+        a, b = faces.ravel(), np.roll(faces, -1, axis=1).ravel()
+        distance = np.linalg.norm(vertices[a, :3] - vertices[b, :3], axis=1)
+        links = sparse.csr_matrix(((.3 + distance) ** -2, (a, b)))
+        diffusion = sparse.diags(1 / links.sum(axis=1).A.ravel()) @ links
+        palm_weight = self.mesh.weights(vertices, "Palm")
+        thenar = self.mesh.weights(vertices, "ThumbCMC")
+        start = thenar + self.mesh.weights(vertices, "ThumbMCP") + self.mesh.weights(vertices, "ThumbIP")
+        influence = start.copy()
+        for _ in range(340):
+            influence = .25 * influence + .75 * (diffusion @ influence)
+        field = np.clip((influence - .025) / .875, 0, 1)
+        shift = np.clip(mix(field, smooth(field), .25) - start, -thenar, palm_weight)
+        thenar += shift
+        palm_weight -= shift
 
     def shade(self, vertices, faces):
         p = vertices[:, :3]
