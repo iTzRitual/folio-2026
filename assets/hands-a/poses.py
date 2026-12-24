@@ -36,9 +36,9 @@ def fold(v, a, w):
 
 def poses(model):
     name, v, f, _ = model
-    if name not in ("Palm", "ThumbNail"):
+    if name != "Palm":
         return model
-    w = abduction(v, f) if name == "Palm" else np.ones(len(v))
+    w = abduction(v, f)
     return (*model, fold(v, 0.36, w), fold(v, 0.72, w))
 
 
@@ -120,7 +120,7 @@ def seat(models):
     name, v, f, c, *rest = models[0]
     w, weight = profile(v, f)
     center = np.array([0.0, 0.0, 9.5])
-    yaw = -0.407
+    yaw = -0.08
 
     def hold(p, alpha=1):
         return rotate(p, center, yaw * alpha)
@@ -144,12 +144,8 @@ def seat(models):
         result += weight[:, i, None] * (arch(v, i, angles) - v)
         for k, phase in enumerate([0.5, 1.0]):
             rest[k] += weight[:, i, None] * (spread(v, i, phase) - v)
-        j = 2 + i
-        x = models[j][1]
-        models[j] = (*models[j], spread(x, i, 0.5), spread(x, i, 1.0), hold(arch(x, i, angles)))
     q = hold(result, 1 - w)
     models[0] = (name, v, f, c, *relax(v, f, [*rest, q]))
-    models[1] = (*models[1], models[1][1].copy())
     models[-1] = (*models[-1], hold(models[-1][1]))
     return models
 

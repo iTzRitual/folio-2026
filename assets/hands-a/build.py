@@ -16,7 +16,7 @@ def export(path, parts):
     states = [[] for _ in range(count)]
     start = 0
     for name, points, indices, tint, *motion in parts:
-        tag = {"Cuff": 0, "Palm": 0.5}.get(name, 1)
+        tag = int(name == "Palm")
         colors.append(np.column_stack((tint, np.full(len(tint), tag))))
         vertices.append(points)
         faces.append(indices + start)
@@ -31,7 +31,6 @@ def export(path, parts):
     with tempfile.TemporaryDirectory() as folder:
         source = Path(folder) / "Grip"
         with source.open("wb") as stream:
-
             def write(data, kind="<f4"):
                 stream.write(np.asarray(data, dtype=kind).tobytes())
 
