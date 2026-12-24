@@ -2,7 +2,9 @@ import { useGLTF } from "@react-three/drei";
 import { createContext, useContext, useEffect, useMemo } from "react";
 import type { Object3D } from "three";
 import type { HandSet } from "./types";
-import { handSet } from "./a";
+import { handSet } from "./c";
+
+export { handSet as defaultHandSet };
 
 export const HandContext = createContext<HandSet>(handSet);
 
