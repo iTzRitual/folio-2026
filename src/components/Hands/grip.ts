@@ -1,10 +1,19 @@
-import { MathUtils, type Object3D } from "three";
+import { MathUtils, type Mesh, type Object3D } from "three";
 import { CONFIG } from "@/config/constants";
-import { applyReadingPose, paperWidth } from "../../RecordContact/letterPose";
-import { handSet as base, prepareGrip } from "../a/index";
-import type { HandSet, PaperHand } from "../types";
+import { applyReadingPose, paperWidth } from "../RecordContact/letterPose";
+import { gripMaterial } from "./material";
 
 const paper = CONFIG.workstation.PAPER;
+
+function prepareGrip(source: Object3D) {
+  const mesh = source.getObjectByName("Grip") as Mesh | undefined;
+  if (!mesh?.isMesh || !mesh.morphTargetInfluences) throw new Error("Missing grip mesh");
+  const model = mesh.clone();
+  const material = gripMaterial();
+  model.raycast = () => null;
+  model.material = material;
+  return { model, weights: model.morphTargetInfluences!, dispose: () => material.dispose() };
+}
 
 function interpolate(weights: number[], frame: number) {
   const index = Math.floor(frame);
@@ -19,7 +28,7 @@ function interpolate(weights: number[], frame: number) {
   weights[Math.min(index + 1, last)] += .5 * (t3 - t2);
 }
 
-function createPaper(source?: Object3D): PaperHand {
+export function createPaper(source: Object3D) {
   const { model, weights, dispose } = prepareGrip(source);
   const pinch = model.morphTargetDictionary?.Pinch;
   const turnFrames = pinch === undefined ? weights.length : pinch + 1;
@@ -37,14 +46,12 @@ function createPaper(source?: Object3D): PaperHand {
       paper.GRIP_Y - .19 * slide,
       .12 * slide + .015 * Math.sin(Math.PI * slide),
     );
-    applyReadingPose(model.position, "e", aspect, progress);
+    applyReadingPose(model.position, aspect, progress);
   }
   return { model, pose, dispose };
 }
 
-export const handSet: HandSet = {
-  paperUrl: "/lab/hands/rig/paper.glb",
-  phoneUrl: "/lab/hands/rig/phone.glb",
-  createPaper,
-  createPhone: base.createPhone,
-};
+export function createPhone(source: Object3D) {
+  const { model, weights, dispose } = prepareGrip(source);
+  return { model, dispose, hold(amount: number) { weights[0] = amount; } };
+}

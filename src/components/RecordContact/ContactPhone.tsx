@@ -5,7 +5,7 @@ import { CONFIG } from "@/config/constants";
 import type { Journey } from "@/context/SceneJourneyContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
-import { usePhoneGrip } from "../Hands/sets";
+import { usePhoneGrip } from "../Hands/useGrip";
 import { PhoneDevice } from "../Mobile/PhoneDevice";
 
 const M = CONFIG.workstation.MESSAGES;

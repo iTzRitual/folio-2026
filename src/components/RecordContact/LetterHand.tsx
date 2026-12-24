@@ -1,6 +1,6 @@
 import { useFrame } from "@react-three/fiber";
 import type { RefObject } from "react";
-import { usePaperHand } from "../Hands/sets";
+import { usePaperHand } from "../Hands/useGrip";
 
 export function LetterHand({ progress }: { progress: RefObject<number> }) {
   const hand = usePaperHand();

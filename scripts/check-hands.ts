@@ -1,13 +1,9 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { Group, Matrix4, Mesh, PerspectiveCamera, Vector3, type Object3D } from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { handSet as a } from "@/components/Hands/a/index";
-import { handSet as b } from "@/components/Hands/b/index";
-import { handSet as c } from "@/components/Hands/c/index";
-import { handSet as d } from "@/components/Hands/d/index";
-import { handSet as e } from "@/components/Hands/e/index";
+import { createPaper, createPhone } from "@/components/Hands/grip";
 import { createRecordJourney } from "@/components/RecordContact/camera";
 import { createLetterPose, createReadingGrip, paperLift, paperWidth } from "@/components/RecordContact/letterPose";
 import { CONFIG } from "@/config/constants";
@@ -19,10 +15,8 @@ const { PAPER: paper, CABINET_SIZE: cabinet } = CONFIG.workstation;
 const frame = { screenCenter: new Vector3(0, 0, -.0095), screenWidth: .352, screenFront: 0, supportY: -.2808662 };
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
-async function asset(url?: string) {
-  if (!url) return;
-  const file = url.startsWith("/lab/hands/rig/") ? url.replace("/lab/hands/rig/", "raw/hands-e/") : "public" + url;
-  const bytes = new Uint8Array(readFileSync(file));
+async function asset(url: string) {
+  const bytes = new Uint8Array(readFileSync("public" + url));
   return (await loader.parseAsync(bytes.buffer, "")).scene;
 }
 
@@ -116,7 +110,7 @@ function testReadingGrip() {
   }
 }
 
-function testPaper(rig: ReturnType<typeof a.createPaper>, aspect: number) {
+function testPaper(rig: ReturnType<typeof createPaper>, aspect: number) {
   const vertices = sample(rig.model);
   const cabinetMatrix = cabinetPose(aspect);
   const local = new Vector3();
@@ -156,7 +150,7 @@ function testPaper(rig: ReturnType<typeof a.createPaper>, aspect: number) {
   }
 }
 
-function testSleeve(rig: ReturnType<typeof a.createPaper>) {
+function testSleeve(rig: ReturnType<typeof createPaper>) {
   const hem: Array<{ mesh: Mesh; index: number }> = [];
   const point = new Vector3();
   rig.model.traverse(part => {
@@ -200,7 +194,7 @@ function outside(a: number, b: number) {
   return Math.min(Math.max(a, b), 0) + Math.hypot(Math.max(a, 0), Math.max(b, 0));
 }
 
-function testPhone(rig: ReturnType<typeof a.createPhone>) {
+function testPhone(rig: ReturnType<typeof createPhone>) {
   const vertices = sample(rig.model);
   const { DISPLAY_WIDTH, DISPLAY_HEIGHT } = CONFIG.mobile.PHONE;
   const buttons = [[1, 22, 18], [-1, 27, 11], [-1, 12, 11], [-1, 44, 6]];
@@ -238,19 +232,20 @@ function testPhone(rig: ReturnType<typeof a.createPhone>) {
 
 async function check() {
   testReadingGrip();
-  const local = existsSync("raw/hands-e/paper.glb") && existsSync("raw/hands-e/phone.glb");
-  for (const [key, set] of Object.entries(local ? { a, b, c, d, e } : { a, b, c, d })) {
-    const left = set.createPaper(await asset(set.paperUrl));
-    const right = set.createPhone(await asset(set.phoneUrl));
-    try {
-      for (const aspect of [390 / 844, 1, 16 / 9]) testPaper(left, aspect);
-      testSleeve(left);
-      testPhone(right);
-      console.log(`PASS: hand set ${key.toUpperCase()} clears the cabinet, keeps the sleeve continuous, grips both objects and reverses.`);
-    } finally {
-      left.dispose();
-      right.dispose();
-    }
+  const left = createPaper(await asset(paper.HAND_URL));
+  const right = createPhone(await asset(CONFIG.mobile.PHONE.MODEL_URL));
+  try {
+    assert.deepEqual(left.model.morphTargetDictionary, {
+      Roll1: 0, Roll2: 1, Roll3: 2, Roll4: 3, Roll5: 4, Roll6: 5, Roll7: 6, Pinch: 7, Support: 8, Read: 9,
+    });
+    assert.equal(right.model.morphTargetInfluences?.length, 1);
+    for (const aspect of [390 / 844, 1, 16 / 9]) testPaper(left, aspect);
+    testSleeve(left);
+    testPhone(right);
+    console.log("PASS: the hands clear the cabinet, keep the sleeve continuous, grip both objects and reverse.");
+  } finally {
+    left.dispose();
+    right.dispose();
   }
 }
 

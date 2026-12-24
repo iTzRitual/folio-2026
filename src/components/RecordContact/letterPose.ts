@@ -28,14 +28,13 @@ export function paperLift(progress: number) {
   return MathUtils.smootherstep(progress, LIFT_START, LIFT_END);
 }
 
-export function applyReadingPose(position: Vector3, set: keyof typeof paper.READING_GRIP.OFFSETS, aspect: number, progress: number) {
-  const { OFFSETS, PORTRAIT_ASPECT, NARROW_ASPECT } = paper.READING_GRIP;
-  const offset = OFFSETS[set];
-  const [x, y] = aspect < PORTRAIT_ASPECT ? offset.portrait : offset.landscape;
+export function applyReadingPose(position: Vector3, aspect: number, progress: number) {
+  const { LANDSCAPE, PORTRAIT, PORTRAIT_ASPECT, NARROW_ASPECT, NARROW_OFFSET } = paper.READING_GRIP;
+  const [x, y] = aspect < PORTRAIT_ASPECT ? PORTRAIT.offset : LANDSCAPE.offset;
   const narrow = MathUtils.clamp(MathUtils.inverseLerp(NARROW_ASPECT[1], NARROW_ASPECT[0], aspect), 0, 1);
   const lift = paperLift(progress);
   position.x += lift * x;
-  position.y += lift * (y + narrow * offset.narrow);
+  position.y += lift * (y + narrow * NARROW_OFFSET);
 }
 
 export function createReadingGrip() {

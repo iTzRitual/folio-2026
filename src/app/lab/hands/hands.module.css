@@ -12,22 +12,19 @@
   border: 1px solid #ffffff24;
   border-radius: 12px;
   box-shadow: inset 0 1px #ffffff08, 0 3px 4px #0001, 0 8px 26px #0003;
-  font: 500 14px/1 system-ui, sans-serif;
-  letter-spacing: -.025em;
   user-select: none;
   touch-action: manipulation;
 }
 .panel button {
   display: grid;
   place-items: center;
-  width: min(10.3vw, 40px);
+  width: 40px;
   height: 36px;
   border-radius: 8px;
   cursor: pointer;
 }
-.panel button[aria-pressed="true"] { background: #faf9f5; color: #151515 }
 .panel input {
-  width: min(24vw, 134px);
+  width: min(44vw, 134px);
   height: 36px;
   margin-right: 10px;
   cursor: ew-resize;
@@ -36,7 +33,7 @@
 }
 .panel :focus-visible { outline: 2px solid #fc502c; outline-offset: 1px }
 @media (hover: hover) {
-  .panel button:hover:not([aria-pressed="true"]) { background: #ffffff1a }
+  .panel button:hover { background: #ffffff1a }
 }
 @media (width < 990px), (height < 570px), (aspect-ratio < 6/5) {
   .panel { top: max(4px, env(safe-area-inset-top)) }
@@ -49,4 +46,4 @@
   .panel { padding: 2px; top: max(2px, env(safe-area-inset-top)) }
   .panel button, .panel input { height: 32px }
 }
-:global(dialog:has([data-keyboard])) .panel { display: none }
+:global(body:has(dialog[open] #contact-messages)) .panel { visibility: hidden }
