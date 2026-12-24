@@ -62,7 +62,7 @@ export default function Home() {
     const preview = process.env.NODE_ENV === "development" && pathname === "/lab/loops";
     const [previewVariant, setPreviewVariant] = useState<LoopVariant>(CONFIG.scrollLoop.DEFAULT);
     const variant = preview ? previewVariant : CONFIG.scrollLoop.DEFAULT;
-    const withContact = preview || isDebug || pathname === "/" || pathname === "/lab/messages" || pathname.startsWith("/projects/");
+    const withContact = preview || isDebug || pathname === "/" || pathname === "/lab/messages" || pathname === "/lab/hands" || pathname.startsWith("/projects/");
     const loopEnabled = withContact && (!prefersReducedMotion || preview);
     const fontsReady = useFontsReady();
     const themeContext = useTheme();

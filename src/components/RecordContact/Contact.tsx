@@ -58,7 +58,7 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
   const scroll = useRef(0);
   const pathname = usePathname();
   const reduced = usePrefersReducedMotion();
-  const previewMessages = pathname === "/lab/messages";
+  const previewMessages = pathname === "/lab/messages" || pathname === "/lab/hands";
   const messages = previewMessages || pathname === "/" || pathname === "/debug";
   const journey = useMemo(() => createRecordJourney(reduced, messages), [reduced, messages]);
 

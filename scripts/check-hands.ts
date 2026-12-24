@@ -4,6 +4,8 @@ import { Group, Matrix4, Mesh, PerspectiveCamera, Vector3, type Object3D } from 
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { handSet as a } from "@/components/Hands/a/index";
+import { handSet as b } from "@/components/Hands/b/index";
+import { handSet as c } from "@/components/Hands/c/index";
 import { createRecordJourney } from "@/components/RecordContact/camera";
 import { createLetterPose, paperLift, paperWidth } from "@/components/RecordContact/letterPose";
 import { CONFIG } from "@/config/constants";
@@ -147,7 +149,7 @@ function testPhone(rig: ReturnType<typeof a.createPhone>) {
 }
 
 async function check() {
-  for (const [key, set] of Object.entries({ a })) {
+  for (const [key, set] of Object.entries({ a, b, c })) {
     const left = set.createPaper(await asset(set.paperUrl));
     const right = set.createPhone(await asset(set.phoneUrl));
     try {
