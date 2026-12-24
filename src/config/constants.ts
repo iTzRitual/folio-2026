@@ -387,7 +387,7 @@ export const CONFIG = {
       EDGE_SUPPORT: .023,
       HAND_URL: "/glbs/hands-a/paper.glb",
       DRAG_ROLL: 0,
-      DRAG_PITCH: 1.48,
+      DRAG_PITCH: 1.525,
       DRAG_YAW: -.65,
       THUMB_HINGE: { x: -.033, y: -.038, z: .007 },
       THUMB_ABDUCTION: .72,
