@@ -11,4 +11,4 @@ python3 -B assets/hands-a/build.py
 node scripts/check-monitor.mjs scripts/check-hands.ts
 ```
 
-All landmarks in `shape.py` are in millimetres. `poses.py` fits the fingertip contacts, diffuses joint weights over the mesh and relaxes the skin around the thumb base. The paper mesh stores a half-open grasp, an open grasp and a reading grip as three relative morph targets. The phone mesh stores one squeeze target. `pack.mjs` compresses the GLBs with meshoptimizer. Vertex RGB is linear colour. The alpha channel identifies the cuff, skin and nails for shading.
+All landmarks in `shape.py` are in millimetres. `poses.py` fits the fingertip contacts, diffuses joint weights over the mesh and relaxes the skin around the thumb base. The paper mesh stores a half-open grasp, an open grasp and a reading grip as three relative morph targets. The phone mesh stores one squeeze target. `assets/pack-grip.mjs` compresses the GLBs with meshoptimizer. Vertex RGB is linear colour. The alpha channel identifies the cuff, skin and nails for shading.

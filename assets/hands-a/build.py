@@ -29,7 +29,7 @@ def export(path, parts):
     normals = normal(positions, indices)
     rgba = np.rint(np.concatenate(colors) * 255).clip(0, 255)
     with tempfile.TemporaryDirectory() as folder:
-        source = Path(folder) / "vertices"
+        source = Path(folder) / "Grip"
         with source.open("wb") as stream:
 
             def write(data, kind="<f4"):
@@ -44,7 +44,7 @@ def export(path, parts):
                 points = np.concatenate(state)
                 write(points - positions)
                 write(normal(points, indices) - normals)
-        subprocess.run(["node", here / "pack.mjs", source, path], check=True)
+        subprocess.run(["node", here.parent / "pack-grip.mjs", path, source], check=True)
 
 
 if __name__ == "__main__":

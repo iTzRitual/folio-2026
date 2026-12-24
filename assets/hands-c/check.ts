@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { Box3, Euler, Group, Matrix4, Mesh, PerspectiveCamera, Triangle, Vector3, type Object3D } from "three";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { handSet } from "@/components/Hands/c/index";
 import { createRecordJourney } from "@/components/RecordContact/camera";
@@ -19,7 +20,7 @@ const crt = { screenCenter: new Vector3(0, 0, -.0095), screenWidth: .352, screen
 
 async function load(url: string) {
   const data = readFileSync("public" + url);
-  return (await new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), "")).scene;
+  return (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), "")).scene;
 }
 
 function view(width: number, height: number) {
