@@ -44,9 +44,9 @@
 @media (aspect-ratio < 26/25) {
   :global(body):has(.panel) { --preview-toolbar: max(59px, calc(55px + env(safe-area-inset-top))) }
 }
-@media (aspect-ratio < 26/25) and (height < 680px) {
-  :global(body):has(.panel) { --preview-toolbar: 47px; --preview-fit: .88 }
-  .panel { padding: 2px; top: 3px }
-  .panel button, .panel input { height: 30px }
+@media (max-aspect-ratio: 1/1) and (max-height: 679px) {
+  :global(body):has(.panel) { --preview-toolbar: max(39px, calc(37px + env(safe-area-inset-top))); --preview-fit: .86 }
+  .panel { padding: 2px; top: max(2px, env(safe-area-inset-top)) }
+  .panel button, .panel input { height: 32px }
 }
 :global(dialog:has([data-keyboard])) .panel { display: none }
