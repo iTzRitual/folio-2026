@@ -33,23 +33,31 @@ const fragmentShader = `
     vec3 desk = normalize(vec3(-.71, -.51, -.45));
     float face = clamp(dot(n, view), 0., 1.);
     float key = dot(n, windowLight);
-    float rim = max(dot(n, edgeLight), 0.);
+    float rim = dot(n, edgeLight);
     float bounce = max(dot(n, desk), 0.);
     float glint = max(dot(n, normalize(windowLight + view)), 0.);
-    float cloth = 1. - step(.008, vPigment.a);
-    float polish = smoothstep(.19, .79, vPigment.a);
-    vec3 scatter = clamp(.68 * key + vec3(.36, .31, .29), 0., 1.);
-    vec3 irradiance = vec3(.247,.207,.242) + scatter * vec3(1.02, 1.09, 1.16)
-                    + rim * vec3(.91, 1.12, 1.39) + bounce * vec3(.62, .42, .25);
     float footprint = length(fwidth(vRest));
-    float fleck = grain(vRest * mix(2.4, 1.4, cloth)) * (1. - smoothstep(.35, 1.4, footprint));
-    vec3 color = vPigment.rgb * irradiance * (1. + fleck * mix(.052, .39, cloth));
-    float broad = pow(glint, 23.) * mix(.022, .004, cloth);
-    float highlight = pow(glint, 82.) * (.013 + .155 * polish);
-    float reflection = pow(max(dot(n, normalize(edgeLight + view)), 0.), 61.);
-    color += broad + (1. - cloth) * (highlight + reflection * (.016 + .108 * polish));
-    vec3 edge = mix(vec3(.049, .026, .016), vec3(.014, .02, .036), cloth);
-    color += edge * pow(1. - face, 3.);
+    float grazing = pow(1. - face, 3.);
+    vec3 color;
+    if (vPigment.a < .008) {
+      vec3 scatter = clamp(.68 * key + vec3(.36, .31, .29), 0., 1.);
+      vec3 irradiance = vec3(.247,.207,.242) + scatter * vec3(1.02, 1.09, 1.16)
+                      + max(rim, 0.) * vec3(.91, 1.12, 1.39) + bounce * vec3(.62, .42, .25);
+      float fleck = grain(vRest * 1.4) * (1. - smoothstep(.35, 1.4, footprint));
+      color = vPigment.rgb * irradiance * (1. + fleck * .39)
+            + pow(glint, 23.) * .004 + vec3(.014, .02, .036) * grazing;
+    } else {
+      float light = smoothstep(-.86, 1.08, key);
+      float edge = smoothstep(-.16, 1.04, rim);
+      vec3 irradiance = vec3(.306,.252,.279) + light * vec3(.856,.946,.988)
+                      + edge * vec3(.69,.838,1.04) + bounce * vec3(.4,.24,.17);
+      float reflection = max(dot(n, normalize(edgeLight + view)), 0.);
+      float sheen = pow(glint, 18.) * .019 + pow(reflection, 38.) * .01;
+      float pores = grain(vRest * 2.45) * (1. - smoothstep(.36, 1.26, footprint));
+      color = vPigment.rgb * irradiance * (1. + pores * .082)
+            + vec3(.049,.029,.022) * grazing * (.9 + vPigment.a * .35)
+            + sheen * smoothstep(.06, .22, vPigment.a);
+    }
     gl_FragColor = vec4(color, 1.);
     #include <colorspace_fragment>
   }`;

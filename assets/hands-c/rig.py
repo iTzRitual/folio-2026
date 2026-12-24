@@ -2,14 +2,13 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 from scipy import sparse
 from scipy.sparse.linalg import spsolve
-from detail import NAIL_VERTICES
 from shape import dot, laplace, norm, normals, plane, rotate, span, step, unit, vec
 
 
 def thumb_target(digit, tension):
     a, b, c, d = digit.bones
-    tip = d + vec(.055, -6.72, .12) * tension
-    mcp = rotate(b[None, :], a, (.23, -.83, -1), tension * 4.65)[0]
+    tip = d + vec(-.02, -5.24, .24) * tension
+    mcp = rotate(b[None, :], a, (.74, .068, -.67), tension * 9.1)[0]
     line = unit(tip - mcp)
     h = (norm(tip - mcp)**2 + norm(c - b)**2 - norm(d - c)**2) / (2 * norm(tip - mcp))
     ip = mcp + line*h + plane(line, c-b) * np.sqrt(norm(c-b)**2 - h*h)
@@ -65,8 +64,6 @@ def weights(hand, p, f):
     for i, digit in enumerate(hand.digits):
         tip = norm(p - digit.tip) / digit.r[-1]
         settle = step(tip, 2.1, 1.28) * step(influence[:, i], .62, .92)
-        start = len(p) - (len(hand.digits)-i) * NAIL_VERTICES
-        settle[start:start + NAIL_VERTICES] = 1
         w *= 1 - settle[:, None]
         w[:, i*3 + 2] += settle
     w[w < 1e-4] = 0
@@ -109,9 +106,8 @@ def pose(hand, p, f, w, tension):
             rotation_field += (rotation.as_matrix() - np.eye(3)) * w[:, i*3 + j, None, None]
         tip = norm(p - digit.tip) / digit.r[-1]
         anchor = np.maximum(anchor, step(tip, 2.05, 1.28) * step(w[:, i*3 + 2], .56, .96))
-    count = len(p) - len(hand.digits) * NAIL_VERTICES
-    surface = relax(p[:count], f[f.max(axis=1) < count], result[:count], rotation_field[:count])
-    result[:count] += (surface - result[:count]) * (1 - anchor[:count, None])
+    surface = relax(p, f, result, rotation_field)
+    result += (surface - result) * (1 - anchor[:, None])
     frozen = norm(result - p) < .0015
     result[frozen] = p[frozen]
     return result
@@ -139,11 +135,11 @@ def phone(p):
     nx = np.where(x < 0, -1, 1)
     bx = abs(x) - side
     bz = np.maximum(-z-9.5, z)
-    radius = 1.55
+    radius = 1.55 + 1.94 * step(abs(z + 4.75), .68, 3.94)
     t = np.clip(.5 + .5 * (bz - bx) / radius, 0, 1)
     depth = bx * (1-t) + bz * t + radius * t * (1-t)
     push = unpress(depth, radius/4 + .145, .54) - depth
-    push *= step(depth, 2.8, 1.4) * step(abs(y), 80, 77)
+    push *= step(depth, 2.8, 1.4) * step(abs(y), 86, 79)
     push /= (1-t)**2 + t*t
     x += push * nx * (1-t)
     z += push * np.sign(h - .5) * t
