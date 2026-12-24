@@ -407,7 +407,7 @@ export const CONFIG = {
           b: { portrait: [0, -.00024], landscape: [0, -.00098], narrow: .00052 },
           c: { portrait: [0, 0], landscape: [0, .00015], narrow: 0 },
           d: { portrait: [-.00085, -.00064], landscape: [-.00036, -.00227], narrow: .00092 },
-          e: { portrait: [-.00142, -.00216], landscape: [-.00035, -.00294], narrow: .0007 },
+          e: { portrait: [-.00181, -.00266], landscape: [-.00123, -.00294], narrow: .0007 },
         },
         DAMPING: 23,
       },

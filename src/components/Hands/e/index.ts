@@ -6,8 +6,7 @@ import type { HandSet, PaperHand } from "../types";
 
 const paper = CONFIG.workstation.PAPER;
 
-function interpolate(weights: number[], time: number) {
-  const frame = time * weights.length;
+function interpolate(weights: number[], frame: number) {
   const index = Math.floor(frame);
   const t = frame - index;
   const t2 = t * t;
@@ -22,13 +21,15 @@ function interpolate(weights: number[], time: number) {
 
 function createPaper(source?: Object3D): PaperHand {
   const { model, weights, dispose } = prepareGrip(source);
+  const pinch = model.morphTargetDictionary?.Pinch;
+  const turnFrames = pinch === undefined ? weights.length : pinch + 1;
   model.scale.setScalar(.001);
 
   function pose(progress: number, aspect: number) {
     const slide = 1 - MathUtils.smootherstep(progress, paper.REACH_START, paper.TOUCH);
     const turn = MathUtils.smootherstep(progress, paper.PINCH_START, paper.LIFT_START);
-    interpolate(weights, turn);
     const settle = MathUtils.smootherstep(progress, paper.LIFT_START, paper.SETTLE_AT);
+    interpolate(weights, turn * turnFrames + settle * (weights.length - turnFrames));
     const wide = MathUtils.smoothstep(aspect, .52, 1.42);
     model.rotation.set(.08 * slide, -.14 * slide, -.15 * slide - .07 * wide * settle, "ZYX");
     model.position.set(
