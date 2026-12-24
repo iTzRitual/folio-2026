@@ -18,7 +18,7 @@ function makeGrip(source: Object3D | undefined) {
     const mesh = part as Mesh;
     if (mesh.isMesh) {
       mesh.material = material;
-      if (mesh.morphTargetInfluences) weights = mesh.morphTargetInfluences;
+      if (mesh.name !== "Knit" && mesh.morphTargetInfluences) weights = mesh.morphTargetInfluences;
     }
   });
   if (!weights) throw new Error("Missing finger poses");
@@ -27,6 +27,7 @@ function makeGrip(source: Object3D | undefined) {
 
 function createPaper(source?: Object3D): PaperHand {
   const { model, weights, dispose } = makeGrip(source);
+  const sleeve = (model.getObjectByName("Knit") as Mesh | undefined)?.morphTargetInfluences;
   const pivot = new Vector3();
   model.scale.setScalar(.001);
   model.visible = false;
@@ -53,6 +54,12 @@ function createPaper(source?: Object3D): PaperHand {
     applyReadingPose(model.position, "c", aspect, progress);
     weights[0] = arc;
     weights[1] = open * (2 * open - 1);
+    if (sleeve) {
+      const portrait = 1 - MathUtils.smoothstep(aspect, .92, 1.04);
+      const bend = portrait * (1 - MathUtils.smoothstep(progress, paper.PINCH_START, paper.DRAG_END));
+      weights[2] = sleeve[0] = 4 * bend * (1 - bend);
+      weights[3] = sleeve[1] = bend * (2 * bend - 1);
+    }
   }
 
   return { model, pose, dispose };

@@ -146,6 +146,18 @@ def phone(p):
     return p
 
 
+def forearm(hand, points, skin=False):
+    target = unit(vec(-.118, -.961, .229))
+    axis = unit(np.cross(hand.axis, target))
+    angle = np.arccos(dot(hand.axis, target))
+    pivot = hand.wrist + 7 * hand.axis
+    offset = points - pivot
+    if skin:
+        angle *= step(offset @ hand.axis, -26, 10)
+    return [pivot + Rotation.from_rotvec(np.asarray(angle * t)[..., None] * axis).apply(offset)
+            for t in (.5, 1)]
+
+
 def animate(hand, p, f):
     if hand.left:
         p = paper(p, hand)
