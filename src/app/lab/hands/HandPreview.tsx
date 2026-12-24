@@ -7,12 +7,14 @@ import { HandContext } from "@/components/Hands/sets";
 import { handSet as a } from "@/components/Hands/a";
 import { handSet as b } from "@/components/Hands/b";
 import { handSet as c } from "@/components/Hands/c";
+import { handSet as d } from "@/components/Hands/d";
+import { handSet as e } from "@/components/Hands/e";
 import { CONFIG } from "@/config/constants";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import Home from "../../page";
 import styles from "./hands.module.css";
 
-const sets = { a, b, c };
+const sets = { a, b, c, d, e };
 const names = Object.keys(sets) as (keyof typeof sets)[];
 const start = CONFIG.workstation.PAPER.REACH_START;
 
@@ -93,17 +95,19 @@ function Timeline() {
   </>;
 }
 
-export function HandPreview({ initial }: { initial: keyof typeof sets }) {
+export function HandPreview({ initial, local }: { initial: keyof typeof sets; local: boolean }) {
   const [name, setName] = useState(initial);
   const [pending, transition] = useTransition();
   const dialog = useSyncExternalStore(watchDialog, getDialog, () => null);
 
   useEffect(() => {
-    for (const set of Object.values(sets)) {
+    for (const key of names) {
+      if (key === "e" && !local) continue;
+      const set = sets[key];
       if (set.paperUrl) useGLTF.preload(set.paperUrl);
       if (set.phoneUrl) useGLTF.preload(set.phoneUrl);
     }
-  }, []);
+  }, [local]);
 
   function select(key: keyof typeof sets) {
     const url = new URL(location.href);
@@ -113,7 +117,7 @@ export function HandPreview({ initial }: { initial: keyof typeof sets }) {
   }
 
   const controls = <div className={styles.panel} role="group" aria-label="Hand sets" aria-busy={pending} data-lenis-prevent="">
-    {names.map(key => <button key={key} type="button" aria-pressed={name === key}
+    {names.map(key => (local || key !== "e") && <button key={key} type="button" aria-pressed={name === key}
       onClick={() => select(key)}>{key.toUpperCase()}</button>)}
     {!dialog && <Timeline />}
   </div>;

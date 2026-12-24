@@ -20,14 +20,14 @@
 .panel button {
   display: grid;
   place-items: center;
-  width: 40px;
+  width: min(10.3vw, 40px);
   height: 36px;
   border-radius: 8px;
   cursor: pointer;
 }
 .panel button[aria-pressed="true"] { background: #faf9f5; color: #151515 }
 .panel input {
-  width: min(27vw, 134px);
+  width: min(24vw, 134px);
   height: 36px;
   margin-right: 10px;
   cursor: ew-resize;

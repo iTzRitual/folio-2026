@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { Group, Matrix4, Mesh, PerspectiveCamera, Vector3, type Object3D } from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { handSet as a } from "@/components/Hands/a/index";
 import { handSet as b } from "@/components/Hands/b/index";
 import { handSet as c } from "@/components/Hands/c/index";
+import { handSet as d } from "@/components/Hands/d/index";
+import { handSet as e } from "@/components/Hands/e/index";
 import { createRecordJourney } from "@/components/RecordContact/camera";
 import { createLetterPose, createReadingGrip, paperLift, paperWidth } from "@/components/RecordContact/letterPose";
 import { CONFIG } from "@/config/constants";
@@ -19,7 +21,8 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 async function asset(url?: string) {
   if (!url) return;
-  const bytes = new Uint8Array(readFileSync("public" + url));
+  const file = url.startsWith("/lab/hands/rig/") ? url.replace("/lab/hands/rig/", "raw/hands-e/") : "public" + url;
+  const bytes = new Uint8Array(readFileSync(file));
   return (await loader.parseAsync(bytes.buffer, "")).scene;
 }
 
@@ -232,7 +235,8 @@ function testPhone(rig: ReturnType<typeof a.createPhone>) {
 
 async function check() {
   testReadingGrip();
-  for (const [key, set] of Object.entries({ a, b, c })) {
+  const local = existsSync("raw/hands-e/paper.glb") && existsSync("raw/hands-e/phone.glb");
+  for (const [key, set] of Object.entries(local ? { a, b, c, d, e } : { a, b, c, d })) {
     const left = set.createPaper(await asset(set.paperUrl));
     const right = set.createPhone(await asset(set.phoneUrl));
     try {

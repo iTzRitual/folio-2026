@@ -8,7 +8,7 @@ const paper = CONFIG.workstation.PAPER;
 const up = new Vector3(0, 1, 0);
 const pivot = new Vector3().copy(paper.THUMB_HINGE);
 
-function prepare(source?: Object3D) {
+export function prepareGrip(source?: Object3D) {
   const mesh = source?.getObjectByName("Grip") as Mesh | undefined;
   if (!mesh?.morphTargetInfluences) throw new Error("Missing grip mesh");
   const model = mesh.clone();
@@ -19,7 +19,7 @@ function prepare(source?: Object3D) {
 }
 
 function createPaper(source?: Object3D): PaperHand {
-  const { model, weights, dispose } = prepare(source);
+  const { model, weights, dispose } = prepareGrip(source);
   const pad = new Vector3();
   model.scale.setScalar(.001);
 
@@ -51,7 +51,7 @@ function createPaper(source?: Object3D): PaperHand {
 }
 
 function createPhone(source?: Object3D): PhoneHand {
-  const { model, weights, dispose } = prepare(source);
+  const { model, weights, dispose } = prepareGrip(source);
   return { model, dispose, hold(amount) { weights[0] = amount; } };
 }
 

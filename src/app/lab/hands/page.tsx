@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { HandPreview } from "./HandPreview";
 
 export const metadata = {
@@ -9,5 +11,8 @@ export default async function HandLab({ searchParams }: {
   searchParams: Promise<{ set?: string }>;
 }) {
   const { set } = await searchParams;
-  return <HandPreview initial={set === "b" || set === "c" ? set : "a"} />;
+  const local = process.env.NODE_ENV === "development"
+    && ["paper.glb", "phone.glb"].every(file => existsSync(join(process.cwd(), "raw/hands-e", file)));
+  const initial = set === "b" || set === "c" || set === "d" || (local && set === "e") ? set : "a";
+  return <HandPreview initial={initial} local={local} />;
 }
