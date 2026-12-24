@@ -155,8 +155,7 @@
     top: min(85px, clamp(14px, 14dvh - 60px, 7dvh));
     bottom: auto;
     transform-origin: 50% 50%;
-    transform: translate(-50%, calc((1 - var(--presence, 1)) * 14px)) rotate(-1.55deg);
-    opacity: var(--presence, 1);
+    transform: translate(-50%, calc((1 - var(--presence, 0)) * 14px)) rotate(-1.55deg);
   }
   @media (aspect-ratio >= 26/25) {
     .controls:has([aria-controls="contact-messages"]) {

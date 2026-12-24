@@ -85,10 +85,19 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await wait("!!document.querySelector('[data-study-scroll]')");
   await evaluate("history.back()");
   await wait("!document.querySelector('[data-study-scroll]') && document.body.style.overflow !== 'hidden'");
+  const paper = "document.querySelector('[role=group][aria-label=Contact]')";
+  const toolbar = `document.querySelector('[aria-controls="contact-messages"]').parentElement`;
+  const toolbarOpacity = () => evaluate(`getComputedStyle(${toolbar}).opacity`);
+  await evaluate(`(() => {
+    const travel = document.querySelector('[data-record-distance]');
+    window.scrollTo(0, travel.offsetTop - innerHeight + travel.offsetHeight * .3);
+  })()`);
+  await wait(`!${paper}.hidden && !!document.querySelector('[aria-controls="contact-messages"]')`);
+  assert.equal(await toolbarOpacity(), "0", "The controls stay hidden while the CV rests on the cabinet");
   await send("Input.dispatchKeyEvent", { type: "keyDown", key: "End", code: "End", windowsVirtualKeyCode: 35 });
   await send("Input.dispatchKeyEvent", { type: "keyUp", key: "End", code: "End", windowsVirtualKeyCode: 35 });
   await wait("!!document.querySelector('[aria-label=Contact][role=group]:not([hidden]):not([inert]) a[download]')");
-  const paper = "document.querySelector('[role=group][aria-label=Contact]')";
+  assert.equal(await toolbarOpacity(), "1", "The controls appear when the CV is raised");
   const copy = `${paper}.querySelector('button[data-copied]')`;
   await wait(`${paper}.style.getPropertyValue('--projection').startsWith('matrix(') && ${paper}.querySelector('img')?.naturalWidth > 0`);
   assert.ok(await evaluate(`(() => {
@@ -135,7 +144,6 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   const suggestion = `[...${phone}.querySelectorAll('button')].find(el => el.textContent === 'A project')`;
   const contactY = await evaluate("scrollY");
   await wait(`!!${bubble} && ${lowered}`);
-  const toolbar = `document.querySelector('[aria-controls="contact-messages"]').parentElement`;
   const controlRects = () => evaluate(`[...${toolbar}.children].map(el => {
     const r = el.getBoundingClientRect();
     return [r.left, r.top, r.width, r.height].map(Math.round);
@@ -170,6 +178,7 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
       && !phone.querySelector('button[aria-pressed]') && !phone.textContent.includes('Afterglow');
   })()`), "The raised phone has a readable projected screen and the CV is put away");
   assert.deepEqual(await controlRects(), restingControls, "The toolbar stays in place above both hands");
+  assert.equal(await toolbarOpacity(), "1", "The controls remain visible above the phone");
   assert.ok(await evaluate(`[...${toolbar}.children].every(el => {
     const r = el.getBoundingClientRect();
     return r.bottom + 10 < ${phone}.getBoundingClientRect().top &&

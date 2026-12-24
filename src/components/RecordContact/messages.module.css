@@ -15,6 +15,7 @@
   .trigger { height: 44px }
 }
 .modal {
+  --presence: 1;
   position: fixed;
   inset: 0;
   width: 100%;
