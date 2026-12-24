@@ -175,6 +175,7 @@ function testSleeve(rig: ReturnType<typeof a.createPaper>) {
   assert.ok(hem.length, "Missing forearm");
   for (const [width, height] of [[320, 568], [390, 844], [820, 1180], [768, 800], [900, 900], [1280, 720], [3840, 1080]]) {
     const aspect = width / height;
+    const portrait = portraitDesk(width, height);
     const pose = cabinetPose(aspect, height);
     for (const swap of [false, true]) {
       for (let i = 0; i <= 108; i++) {
@@ -182,9 +183,11 @@ function testSleeve(rig: ReturnType<typeof a.createPaper>) {
         const { clip, offset } = pose(t, swap ? 1 : t);
         rig.pose(t, aspect);
         rig.model.updateMatrixWorld(true);
+        const reaching = swap && portrait && t >= paper.TOUCH && t <= paper.PINCH_START;
         for (const { mesh, index } of hem) {
           mesh.getVertexPosition(index, point).applyMatrix4(mesh.matrixWorld).add(offset).applyMatrix4(clip);
           if (Math.abs(point.z) >= 1) continue;
+          if (reaching) assert.ok(point.y < -1, `Forearm enters sideways during mobile handoff at ${t} aspect=${aspect}`);
           assert.ok(Math.max(Math.abs(point.x), Math.abs(point.y)) > 1,
             `Visible sleeve end at ${t} aspect=${aspect} swap=${swap}`);
         }
