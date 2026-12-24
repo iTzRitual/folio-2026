@@ -1,6 +1,8 @@
 import numpy as np
 from shape import frame, step, vec
 
+LEFT_CUFF_SHIFT = 8
+
 
 def sleeve(hand):
     length, across, up = frame(hand.axis, hand.normal)
@@ -25,7 +27,8 @@ def sleeve(hand):
         radius += np.sin(2*a - .15*s) * .45
         x = (w + radius) * np.cos(theta)
         z = (h + radius) * np.sin(theta)
-        center = hand.wrist + (3 if hand.left else .4) * length
+        offset = 3 + LEFT_CUFF_SHIFT * step(s, 96, 35) if hand.left else .4
+        center = hand.wrist + offset * length
         t.append(center + np.outer(height, length) + np.outer(x, across) + np.outer(z, up))
         brightness = light * (1 + .26*ripple) * (1 + .056*radius)
         brightness *= 1 + .078*np.sin(13*theta + .058*s)
@@ -53,7 +56,12 @@ def sleeve(hand):
               (81, 48, 41.6, .96, 4.8), (89, 49, 42, .94, 4.6), (97, 49, 42, .78, 4.3),
               (104, 49, 43, .73, 4.3), (113, 50, 44, .8, 4.32), (121, 51, 45, .85, 4.38),
               (134, 52, 46, .84, 3.7), (148, 53, 46, .82, 3.1), (174, 54, 46, .82, 2.6),
-              (215, 54, 47, .81, 2.1), (275, 56, 49, .81, 1.9), (375, 60, 53, .78, 1.1))
+              (215, 54, 47, .81, 2.1), (275, 56, 49, .81, 1.9))
+    if hand.left:
+        fabric += ((316, 58, 51, .84, 3.8), (375, 60, 53, .76, 3.1), (409, 63, 55, .81, 3.4),
+                   (484, 67, 59, .82, 2.1), (605, 70, 64, .79, 1.3))
+    else:
+        fabric += ((375, 60, 53, .78, 1.1),)
     for s, w, h, light, gather in fabric:
         course(s, w, h, 0, light, twist=.045, gather=gather)
     return np.concatenate(t), np.array(f), np.concatenate(tint)

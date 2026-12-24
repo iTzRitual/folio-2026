@@ -1,5 +1,6 @@
 import numpy as np
 from scipy.ndimage import maximum_filter
+from knit import LEFT_CUFF_SHIFT
 from shape import bell, dot, frame, laplace, mix, norm, normals, span, step, unit, vec
 
 NAIL_SIDES = 48
@@ -131,8 +132,15 @@ def sculpt(hand, p, f):
     if hand.left:
         m = laplace(len(p), f)
         x, y, z = p.T
-        mask = step(-x, 9, 20) * step(-y, 10, 22) * step(-y, 83, 72) * step(z, -21, -6)
-        for _ in range(13):
+        dorsal = step(-x, 12, 26) * step(z, 3, 19)
+        knuckle = dorsal * bell((y + 9) / 10)
+        bridge = dorsal * bell((y + 21) / 10)
+        thenar = bell((x + 15) / 21) * bell((y + 36) / 24) * step(z, -8, 6) * step(-x, 2, 17)
+        ridge = step(-x, 21, 33) * bell((y + 36) / 16) * step(z, -6, 9)
+        p += np.outer(knuckle, vec(1.85, -1.2, -1.7)) + np.outer(thenar, vec(1.4, -.5, 1.6))
+        p += np.outer(ridge, vec(2.1, 0, -.45)) + np.outer(bridge, vec(-1.25, 0, .66))
+        mask = step(-x, 7, 17) * step(-y, 10, 22) * step(-y, 83, 72) * step(z, -21, -6)
+        for _ in range(24):
             n = normals(p, f)
             p += n * (dot(m @ p - p, n) * mask * .45)[:, None]
     p, f = refine(hand, p, f)
@@ -200,7 +208,8 @@ def sculpt(hand, p, f):
     crease += .47 * folds
     prominence -= .4 * folds
     p += n * prominence[:, None]
-    compression = .088 * step(t, -21 if hand.left else -14, .25) * step(t, 35, 18)
+    offset = LEFT_CUFF_SHIFT if hand.left else 0
+    compression = .088 * step(t - offset, -21 if hand.left else -14, .25) * step(t, 35, 18)
     p -= (p - hand.wrist - np.outer(t, hand.axis)) * compression[:, None]
     m = laplace(len(p), f)
     n = normals(p, f)
@@ -215,6 +224,9 @@ def sculpt(hand, p, f):
                       + keratin[:, None] * vec(.045, .032, .027))
     ao = np.clip(1 - .84 * occlusion - .43 * cavity - .22 * crease, .18, 1)
     color[:, :3] *= ao[:, None]**vec(.81, 1.07, 1.11)
-    color[:, :3] *= (1 - .56 * step(t, -3, 10))[:, None]
+    color[:, :3] *= (1 - .56 * step(t - offset, -3, 10))[:, None]
+    if hand.left:
+        flush = bell((x + 12) / 17) * bell((y + 27) / 19) * step(z, -4, 9)
+        color[:, :3] *= 1 + np.outer(flush, vec(.39, .44, .41))
     color[:, 3] += np.clip(.11 * blood - .23 * crease, 0, .13)
     return add_nails(hand, p, f, color)
