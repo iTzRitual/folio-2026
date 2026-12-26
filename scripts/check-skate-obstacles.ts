@@ -198,3 +198,47 @@ for (const [x, z] of [[.055, -.375], [.51, -.56]]) {
   hull.update(b.support);
   assert(obstacles.resolve(park, b, hull, { ...b, y: .005 }));
 }
+
+{
+  const { start, advance, b, input, park } = run(true);
+  start(.178, .013, Math.PI / 2);
+  input.set("up", false);
+  input.set("left", true);
+  const hull = new BoardHull();
+  const gap = park.solids.filter(s => s.name === "Keyboard" || s.name === "Mouse");
+  for (let i = 0; i < 125; i++) {
+    advance(1);
+    hull.update(b.support);
+    const p = hull.points;
+    for (let j = 0; j < p.length; j += 3) {
+      const height = b.support.y + p[j + 1];
+      assert(!gap.some(s => height > s.bottom && height < s.top &&
+        insideSolid(s, b.support.x + p[j], b.support.z + p[j + 2])), "Steering in a tight gap cannot turn the deck through a prop");
+    }
+  }
+  input.set("left", false);
+  input.set("down", true);
+  advance(110, () => b.z > .085);
+}
+
+{
+  const { start, advance, b, input, events } = run(true);
+  start(-.18151, -.64781, .13091, .32);
+  input.set("manual", true);
+  advance(5);
+  assert(!events.some(e => e.type === "manual"));
+  assert(b.mode === "ride" && b.x > -.17 && Math.abs(b.z + .64781) < .003, "A low case keeps the front truck down");
+}
+
+{
+  const { start, advance, b, events } = run(true);
+  start(-.325, -.112, Math.PI / 2, cruise, .075);
+  b.vx = cruise;
+  b.vz = 0;
+  advance(100, () => {
+    if (b.x < -.155) assert(b.y > .03, "A blocked boardslide stays on the bridge");
+    return b.x > -.095;
+  });
+  assert(events.some(e => e.type === "trick" && e.name === "Boardslide"));
+  assert(b.mode === "ride" && b.y < .003);
+}

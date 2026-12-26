@@ -1,14 +1,16 @@
 import { CONFIG } from "@/config/constants";
+import { SKATE } from "@/config/skate";
 import { SKATE_COLLISION as tuning } from "@/config/skateCollision";
 import { SKATE_PARK } from "@/config/skatePark";
 import { SKATE_SOLIDS as shapes } from "@/config/skateSolids";
 import { BOARD_SHAPE } from "@/config/skateSupport";
 import type { BoardHull } from "./hull";
-import { insideSolid, type Park } from "./park";
+import { contains, insideSolid, type Park } from "./park";
+import { contact } from "./surface";
 import type { SkateBoard as Board } from "./ride";
 import type { Solid } from "./solids";
 
-type Previous = Pick<Board, "x" | "y" | "z" | "ground">;
+type Previous = Pick<Board, "x" | "y" | "z" | "ground" | "mode" | "heading" | "yaw">;
 type Obstacle = Solid & { rail?: boolean };
 const { step, skin, clearance, seam } = tuning;
 const { keyboard } = SKATE_PARK;
@@ -131,6 +133,7 @@ export class Obstacles {
     this.cos = Math.cos(pose.yaw);
     this.sin = Math.sin(pose.yaw);
     const air = b.mode === "air";
+    const startX = b.x, startZ = b.z;
     let moved = false;
     const probe = b.z - Math.max(skin, previous.z - b.z);
     if (b.z < previous.z && previous.ground > flatHeight && previous.y <= previous.ground + step && b.vy <= 0
@@ -175,7 +178,8 @@ export class Obstacles {
           || (s.rail && b.mode === "grind") || !this.overlap(s, b, hull, park)) continue;
         const { top, low, high, nx, nz, depth } = this;
         const rise = top - low;
-        const carried = (this.contacts.get(s) ?? -2) >= this.frame - 1 && Math.max(b.y, low) + tuning.overhang >= top;
+        const previousHit = this.contacts.get(s) ?? -2;
+        const carried = previousHit >= this.frame - 1 && Math.max(b.y, low) + tuning.overhang >= top;
         const fromAbove = previous.y >= top - seam || b.y >= top - seam || carried ||
           (s.rail && air && b.vy <= 0 && previous.y >= top - shapes.rail.radius * 2);
         if (fromAbove || (!air && b.ground + step >= top && rise <= step)) {
@@ -183,7 +187,28 @@ export class Obstacles {
           this.contacts.set(s, this.frame);
           const support = !s.rail || (carried && rise > step && Math.abs(b.x - s.x) <= Math.max(s.halfX, BOARD_SHAPE.track) &&
             Math.abs(b.z - s.z) <= Math.max(s.halfZ, BOARD_SHAPE.track));
-          if (support && air && Math.cos(pose.roll) > 0 && b.vy <= 0 && b.y < top && b.ground < top - seam) {
+          if (previousHit < this.frame && s.rail && !support && air && b.vy < 0 && s.halfX > BOARD_SHAPE.halfLength &&
+            Math.abs(b.x - s.x) <= s.halfX && Math.abs(b.z - s.z) > BOARD_SHAPE.track) {
+            const start = Math.min(previous.y, top);
+            const drop = start - b.y;
+            if (drop > 0) {
+              const gap = b.z < s.z ? s.back - skin - pose.z - hull.maxZ : s.front + skin - pose.z - hull.minZ;
+              const shift = gap * drop / Math.max(drop, tuning.overhang + start - top);
+              b.z += shift;
+              pose.z += shift;
+              moved = true;
+              if (!this.overlap(s, b, hull, park) || !this.sample) continue;
+            }
+          }
+          if (support && air && b.vy <= 0 && b.y < top && b.ground < top - seam) {
+            if (Math.cos(pose.roll) <= 0) {
+              if (rise > step && depth > BOARD_SHAPE.track) {
+                b.ground = top;
+                return true;
+              }
+              pose.y += rise;
+              continue;
+            }
             const drop = Math.min(rise, top - b.y);
             pose.y += drop;
             b.y += drop;
@@ -235,10 +260,23 @@ export class Obstacles {
         blocked = moved = true;
       }
       if (!blocked) break;
+      if (pass === shapes.passes - 1 && b.mode === "ride" && previous.mode === "ride" &&
+        b.ground <= step && previous.ground <= step && Math.abs(b.heading - previous.heading) < Math.PI / 2) {
+        b.x = pose.x = previous.x;
+        b.z = pose.z = previous.z;
+        const c = Math.cos(previous.heading), s = Math.sin(previous.heading);
+        const slip = b.vx * s + b.vz * c;
+        const yaw = -Math.sign(b.vx * c - b.vz * s) * slip / BOARD_SHAPE.halfLength;
+        const turn = Math.max(-SKATE.ride.turn, Math.min(SKATE.ride.turn, yaw)) * SKATE.ride.tick;
+        b.heading = previous.heading + turn;
+        b.yaw = pose.yaw = previous.yaw + turn;
+        hull.update(pose);
+      }
     }
     if (moved) {
-      const ground = park.groundHeight(b.x, b.z, b.y + step);
-      if (!air && b.mode !== "grind" && Math.abs(ground - b.ground) <= step) {
+      const face = !air && b.mode !== "grind" && b.ground > 0 ? contact(park, { x: startX, z: startZ, ground: b.ground }) : undefined;
+      const ground = park.groundHeight(b.x, b.z, b.y + step, face);
+      if ((face && contains(face, b.x, b.z)) || (!air && b.mode !== "grind" && Math.abs(ground - b.ground) <= step)) {
         pose.y += ground - b.ground;
         b.y += ground - b.ground;
       }

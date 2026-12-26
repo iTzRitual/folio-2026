@@ -156,6 +156,14 @@ export class SkateGame {
     if (!this.park.supported(b.x, b.z) && b.y <= 0) return this.leaveDesk();
     this.pose();
     if (this.contacts.resolve(this.park, b)) return this.bail();
+    if (this.rail) {
+      const { line, distance } = this.rail;
+      const at = b[line.axis];
+      if (Math.abs(line.positionAt(distance) - at) > SKATE_COLLISION.skin) {
+        this.rail.distance = line.distanceAlong(at);
+        this.rail.speed = (line.axis === "x" ? b.vx : b.vz) * Math.hypot(1, line.slopeAt(at));
+      }
+    }
     if (!this.flight && !this.rail && !b.wallRide && b.y - b.ground > ride.curb) {
       this.landing = null;
       this.launch("drop", Math.min(0, b.vy));
@@ -246,7 +254,8 @@ export class SkateGame {
     const { board: b, park, input } = this;
     const { ground, vy: rise } = b;
     const release = this.trucks.roll(b, input, park);
-    if (!park.supported(b.x, b.z) || ground - b.ground > Math.max(ride.curb, 1.4 * dt * b.speed))
+    const curb = b.ground ? Math.max(ride.curb, 1.4 * dt * b.speed) : SKATE_COLLISION.step;
+    if (!park.supported(b.x, b.z) || ground - b.ground > curb)
       return this.launch("drop", rise);
     b.y = b.ground;
     const { vy, vx } = b;
@@ -399,11 +408,27 @@ export class SkateGame {
     return flight.speed < .14 && Math.hypot(this.board.x - flight.x, this.board.z - flight.z) < BOARD_LENGTH / 2;
   }
 
+  private manualClear() {
+    const b = this.board;
+    if (underMonitor(this.park, b)) return false;
+    const { halfLength, halfWidth, clearance, top } = BOARD_SHAPE;
+    const height = b.ground + clearance + top + (axle + halfLength) * Math.sin(ride.manualAngle);
+    const x = Math.cos(b.heading) * halfLength / 2;
+    const z = -Math.sin(b.heading) * halfLength / 2;
+    for (const s of this.park.solids) {
+      if (s.bottom <= b.ground || s.bottom >= height) continue;
+      const dx = b.x + x - s.x, dz = b.z + z - s.z;
+      if (Math.abs(dx * s.cos - dz * s.sin) < s.halfX + halfWidth + Math.abs(x * s.cos - z * s.sin) &&
+        Math.abs(dx * s.sin + dz * s.cos) < s.halfZ + halfWidth + Math.abs(x * s.sin + z * s.cos)) return false;
+    }
+    return true;
+  }
+
   private touchDown(impact: number) {
     const b = this.board;
     this.crosswise = false;
     if (b.mode === "manual" && this.holdTicks * dt >= ride.maxManual) this.manualLock = true;
-    const manual = !this.manualLock && this.input.wants("manual") && b.speed >= ride.manualSpeed && !underMonitor(this.park, b);
+    const manual = !this.manualLock && this.input.wants("manual") && b.speed >= ride.manualSpeed && this.manualClear();
     b.y = b.ground + (manual ? axle * Math.sin(ride.manualAngle) : 0);
     if (manual && b.mode !== "manual") {
       b.mode = "manual";
@@ -577,6 +602,8 @@ export class SkateGame {
     if (t === 1) {
       b.mode = "ride";
       b.roll = b.pitch = 0;
+      b.ground = this.park.groundHeight(b.x, b.z, b.y + SKATE_COLLISION.step);
+      if (b.y > b.ground + SKATE_COLLISION.step) this.launch("drop", 0);
       this.contacts.begin(b);
       this.pose();
       this.contacts.resolve(this.park, b);

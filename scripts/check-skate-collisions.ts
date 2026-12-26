@@ -4,7 +4,7 @@ import { SkateGame } from "@/lib/skate/game";
 import type { SkateFlick } from "@/lib/skate/input";
 import { createPark, profileSegment, type Ramp } from "@/lib/skate/park";
 import { ride, spawnBoard } from "@/lib/skate/ride";
-import type { SupportPose } from "@/lib/skate/support";
+import { BOARD_SHAPE, supportPose, type SupportPose } from "@/lib/skate/support";
 import { matrix, points } from "./skate-mesh";
 
 const vertices = [...new Map(points.map(v => [v.toArray().map(n => Math.round(n * 700)).join(), v])).values()];
@@ -127,6 +127,31 @@ for (const portrait of [false, true]) {
   assert(!contacts.resolve(park, b));
   assert(Math.abs(b.support.x - b.x) < .008, "The two faces of a spine cannot shift a flipping deck to opposite sides");
   for (const ramp of park.ramps.slice(10)) assert(interference(ramp, b.support) < .001);
+}
+
+{
+  const park = createPark(false);
+  const contacts = new DeckContacts();
+  const b = spawnBoard(park);
+  Object.assign(b, { x: -.15647, z: -.11517, heading: -7.61691, yaw: -7.61691 });
+  contacts.begin(b);
+  Object.assign(b, { x: -.15518, z: -.1098, vx: .15569, vz: .64438 });
+  supportPose(park, b, b.yaw, 0, 0, undefined, b.support);
+  assert(!contacts.resolve(park, b));
+  assert(b.z === -.1098 && !b.vx && b.vz > .64, "Contact along the underside must not eject the tail out of the side");
+  assert(interference(park.ramps[7], b.support) < .001);
+}
+
+{
+  const park = createPark(true);
+  const contacts = new DeckContacts();
+  const b = spawnBoard(park);
+  Object.assign(b, { mode: "air", x: .16292, y: .0208, z: -.01199, vx: -.00717, vy: -.48967, vz: .08194 });
+  contacts.begin(b);
+  Object.assign(b, { x: .16125, y: .01681, z: -.01145, yaw: 6.20363, roll: 3.95405 });
+  Object.assign(b.support, { x: b.x, y: b.y + BOARD_SHAPE.clearance, z: b.z, yaw: b.yaw, pitch: .0002, roll: b.roll });
+  assert(contacts.resolve(park, b), "An inverted deck striking the keyboard edge bails on contact");
+  assert(b.ground > .02 && Math.abs(b.z + .01145) < .001);
 }
 
 console.log("PASS: " + trials + " ramp impacts, jumps and low clearances plus overlapping contacts checked against the board model.");

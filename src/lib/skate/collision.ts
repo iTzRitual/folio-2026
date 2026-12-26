@@ -30,7 +30,7 @@ function headroom({ base, profile }: Ramp, i: number, y: number) {
 export class DeckContacts {
   private readonly hull = new BoardHull();
   private readonly obstacles = new Obstacles();
-  private readonly previous = { x: 0, y: 0, z: 0, ground: 0 };
+  private readonly previous = { x: 0, y: 0, z: 0, ground: 0, mode: "ride" as SkateBoard["mode"], heading: 0, yaw: 0 };
 
   reset() {
     this.obstacles.reset();
@@ -43,6 +43,9 @@ export class DeckContacts {
     p.y = b.y;
     p.z = b.z;
     p.ground = b.ground;
+    p.mode = b.mode;
+    p.heading = b.heading;
+    p.yaw = b.yaw;
   }
 
   resolve(park: Park, b: SkateBoard) {
@@ -111,7 +114,7 @@ export class DeckContacts {
       const height = h0 + slope * (u - x0);
       const bottom = kind === "bridge" ? underside(ramp, u, k) : 0;
       if (underneath && !side) {
-        if (y <= bottom - clearance) continue;
+        if (y <= bottom - clearance + Number.EPSILON) continue;
         if (b.mode === "air") {
           const grade = (ramp.base[k + 1] - ramp.base[k]) / (x1 - x0);
           const depth = (y - bottom + clearance) / Math.hypot(1, grade);
@@ -125,7 +128,7 @@ export class DeckContacts {
         }
         continue;
       }
-      if (y >= height || (underneath && !movingOut && y < bottom - clearance)) continue;
+      if (y >= height || (underneath && !movingOut && y <= bottom - clearance + Number.EPSILON)) continue;
       if (side && !above && !movingOut && !riding && b.mode !== "grind" && (top > p.y + step || height > y + step)) {
         barrier = Math.max(barrier, (side < 0 ? v - min : max - v) + skin);
         if (underneath && b.mode === "air") ceiling = Math.max(ceiling, y - bottom + clearance);

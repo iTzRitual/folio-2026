@@ -116,7 +116,12 @@ for (const backwards of [false, true]) {
   input.set(turn, true);
   run(sidewaysTicks);
   input.set(turn, false);
-  until(() => b.sliding);
+  let z = b.z;
+  until(() => {
+    assert(Math.abs(b.z - z) < .01, "Clip the rail without snapping the deck sideways");
+    z = b.z;
+    return b.sliding;
+  });
   until(() => b.mode === "ride");
   assert(b.vx < -.1 && !b.braking);
   assert(Math.cos(b.heading) * (backwards ? 1 : -1) > .98);
