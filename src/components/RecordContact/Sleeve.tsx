@@ -13,7 +13,7 @@ import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { driftInkMask, driftPhase, setDriftFront } from "./drift";
 import { LetterHand } from "./LetterHand";
-import { createLetterPose, createReadingGrip, paperLift, sheetWidth, sheetHeight, paperWidth as width, paperHeight as height } from "./letterPose";
+import { createLetterPose, createReadingGrip, paperLift, paperProgress, sheetWidth, sheetHeight, paperWidth as width, paperHeight as height } from "./letterPose";
 import { createPaperSurface } from "./paper";
 import { createActionMotion } from "./actions";
 import { pressVinyl, paperTexture, printLabel } from "./print";
@@ -80,7 +80,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     const links = contact.links.current;
     const button = player.button;
     if (!links || !button || !page.current || !letter.current || !hand.current || !shadow.current || !disc.current || !label.current) return;
-    const t = Math.min(contact.progress, MathUtils.lerp(1, CONFIG.workstation.PAPER.REACH_START, putDown.current));
+    const t = paperProgress(contact.progress, putDown.current);
     letter.current.visible = lower < 1;
     const hidden = lower >= 1 || t < .17 || isCaseStudyActive();
     const { presence, offset } = actions(contact.progress, exit, dt, contact.reduced);

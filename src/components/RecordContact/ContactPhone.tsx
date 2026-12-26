@@ -69,7 +69,7 @@ export default function ContactPhone({ contact, putDown: putDownRef }: {
     const away = contact.progress < M.REACH_START || exit > 0 || study;
     const open = node.dataset.open === "true" && !away;
     const time = pose.step(open, dt, framing.REACH_SECONDS, contact.reduced);
-    putDownRef.current = mobile ? MathUtils.smoothstep(time, 0, M.MOBILE.PAPER_DOWN) : 0;
+    putDownRef.current = mobile ? time : 0;
     const reach = MathUtils.smoothstep(contact.progress, M.REACH_START, CONFIG.workstation.PAPER.LIFT_END);
     const lift = MathUtils.smootherstep(time, mobile ? M.MOBILE.PHONE_START : 0, 1) *
       reach * (1 - MathUtils.smootherstep(exit, 0, M.LEAVE_END));

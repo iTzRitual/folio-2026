@@ -9,6 +9,11 @@ export const paperHeight = .297;
 const paper = CONFIG.workstation.PAPER;
 export const paperEdgeX = -(CONFIG.workstation.CABINET_SIZE.x - paperWidth) / 2 - paper.OVERHANG;
 
+export function paperProgress(progress: number, phoneTime: number) {
+  const putDown = Math.min(1, phoneTime / CONFIG.workstation.MESSAGES.MOBILE.PAPER_DOWN);
+  return Math.min(progress, MathUtils.lerp(1, paper.REACH_START, putDown));
+}
+
 export function paperDrag(progress: number) {
   return MathUtils.smootherstep(progress, paper.TOUCH, paper.DRAG_END);
 }

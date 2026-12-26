@@ -5,7 +5,8 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { createPaper, createPhone } from "@/components/Hands/grip";
 import { createRecordJourney } from "@/components/RecordContact/camera";
-import { createLetterPose, createReadingGrip, paperHeight, paperLift, paperWidth } from "@/components/RecordContact/letterPose";
+import { createFingerContact } from "@/components/RecordContact/fingerContact";
+import { createLetterPose, createReadingGrip, paperHeight, paperLift, paperProgress, paperWidth } from "@/components/RecordContact/letterPose";
 import { CONFIG } from "@/config/constants";
 import { DEBUG_DEFAULTS } from "@/config/debugSettings";
 import { portraitDesk } from "@/lib/mobileComposition";
@@ -196,6 +197,38 @@ function testPickupFraming(rig: ReturnType<typeof createPaper>) {
   }
 }
 
+function testPhoneHandoff(rig: ReturnType<typeof createPaper>) {
+  const { PAPER_DOWN, REACH_SECONDS } = CONFIG.workstation.MESSAGES.MOBILE;
+  const vertices = sample(rig.model);
+  const tip = new Vector3();
+  const previous = new Vector3();
+  assert.equal(paperProgress(1, 0), 1);
+  assert.equal(paperProgress(1, 1), paper.REACH_START);
+  assert.equal(paperProgress(0, 1), 0);
+  for (const [width, height] of [[320, 960], [390, 844], [375, 667], [768, 1024], [768, 790], [930, 800], [667, 375], [844, 390], [930, 360]]) {
+    const aspect = width / height;
+    const pose = cabinetPose(aspect, height);
+    for (let frame = 0; frame <= Math.ceil(PAPER_DOWN * REACH_SECONDS * 30); frame++) {
+      const time = Math.max(0, PAPER_DOWN - frame / (30 * REACH_SECONDS));
+      const t = paperProgress(1, time);
+      const { clip, offset } = pose(t, 1);
+      rig.pose(t, aspect, 1);
+      rig.model.updateMatrix();
+      rig.model.getVertexPosition(11302, tip).applyMatrix4(rig.model.matrix).add(offset).applyMatrix4(clip);
+      if (!frame) {
+        vertices(point => {
+          point.add(offset).applyMatrix4(clip);
+          assert.ok(Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) > 1, `Hand pops into view at ${width}×${height}`);
+        });
+      } else {
+        const distance = Math.hypot((tip.x - previous.x) * aspect, tip.y - previous.y) / 2;
+        assert.ok(distance < (aspect < .6 ? .16 : .21), `Finger jumps ${distance} screen heights at ${width}×${height}, t=${t}`);
+      }
+      previous.copy(tip);
+    }
+  }
+}
+
 function testArticulation(rig: ReturnType<typeof createPaper>) {
   const mesh = rig.model;
   const joints = [
@@ -235,6 +268,7 @@ function testArticulation(rig: ReturnType<typeof createPaper>) {
 function testFingertips(rig: ReturnType<typeof createPaper>) {
   const mesh = rig.model;
   const pads = [22624, 18929, 11302, 7257, 252];
+  const shadow = createFingerContact();
   const anchor = new Vector3();
   const middleKnuckle = [13209, 6967];
   const previous = new Vector3();
@@ -246,6 +280,9 @@ function testFingertips(rig: ReturnType<typeof createPaper>) {
       for (let frame = Math.round(paper.HAND.RELAXED * 1000); frame <= paper.SETTLE_AT * 1000; frame++) {
         const t = frame / 1000;
         rig.pose(t, aspect, swap ? 1 : t);
+        shadow.project(mesh, t);
+        if (t >= paper.TOUCH && t <= paper.DRAG_END) assert.equal(shadow.uniforms.contact.value, 1);
+        if (t >= paper.UNDER_EDGE) assert.equal(shadow.uniforms.contact.value, 0);
         mesh.updateMatrix();
         const wrist = centerOf(mesh, cuffRim);
         const arm = centerOf(mesh, forearm);
@@ -261,6 +298,7 @@ function testFingertips(rig: ReturnType<typeof createPaper>) {
         for (const [i, id] of pads.entries()) {
           previous.copy(points[i]);
           const p = mesh.getVertexPosition(id, points[i]).applyMatrix4(mesh.matrix);
+          if (shadow.uniforms.contact.value > 0) assert.ok(p.equals(shadow.uniforms.fingertips.value[i]), `Detached fingertip shadow ${i} at ${t}`);
           if (t > paper.TOUCH) assert.ok(previous.distanceTo(p) < .006, `Jump at fingertip ${i}, t=${t}`);
           if (t === paper.TOUCH) {
             contacts[i].copy(p);
@@ -410,6 +448,7 @@ async function check() {
     for (const aspect of [390 / 844, 1, 16 / 9]) testPaper(left, aspect);
     testArticulation(left);
     testPickupFraming(left);
+    testPhoneHandoff(left);
     testFingertips(left);
     testCuff(left);
     testSleeve(left);

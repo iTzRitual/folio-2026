@@ -65,16 +65,22 @@ export function createPaper(source: Object3D) {
     const settle = MathUtils.smootherstep(progress, paper.LIFT_START, paper.SETTLE_AT);
     const wide = MathUtils.smoothstep(aspect, .52, 1.42);
     const arc = Math.sin(Math.PI * slide);
-    const approach = 1 - MathUtils.smootherstep(cameraProgress, ...hand.CAMERA_BLEND);
-    const open = approach * (1 - MathUtils.smootherstep(progress, paper.DRAG_END, hand.TURN));
+    const swap = MathUtils.smootherstep(cameraProgress, ...hand.CAMERA_BLEND);
+    const open = (1 - swap) * (1 - MathUtils.smootherstep(progress, paper.DRAG_END, hand.TURN));
+    const landscape = MathUtils.smoothstep(aspect, ...hand.SWAP_ASPECT);
+    const retreat = MathUtils.lerp(remaining, 1 - MathUtils.smoothstep(progress, paper.REACH_START, paper.TOUCH), landscape);
+    const swapX = MathUtils.lerp(...hand.SWAP_X, landscape) * retreat;
+    const swapY = MathUtils.lerp(...hand.SWAP_Y, landscape) * retreat;
+    const reachX = MathUtils.lerp(hand.REACH_X * slide * slide - hand.ARC_X * arc, swapX, swap);
+    const reachY = MathUtils.lerp(hand.REACH_Y * slide + hand.ARC_Y * arc, swapY, swap);
     const scoop = MathUtils.smootherstep(progress, paper.PINCH_START, paper.UNDER_EDGE) * (1 - settle);
     const pressYaw = MathUtils.lerp(hand.PRESS_YAW[0], hand.PRESS_YAW[1], wide);
     const pinchYaw = MathUtils.lerp(hand.PINCH_YAW[0], hand.PINCH_YAW[1], wide);
     poseWeights(weights, progress);
     model.rotation.z = pressYaw * open + hand.REACH_YAW * slide + pinchYaw * scoop + hand.READ_YAW * wide * settle;
     model.position.set(
-      -paperWidth / 2 + hand.PRESS_X * open - hand.REACH_X * slide * slide + hand.ARC_X * arc * approach,
-      paper.GRIP_Y - hand.REACH_Y * slide - hand.ARC_Y * arc * approach,
+      -paperWidth / 2 + hand.PRESS_X * open - reachX,
+      paper.GRIP_Y - reachY,
       hand.REACH_Z * slide + hand.ARC_Z * arc,
     );
     applyReadingPose(model.position, aspect, progress);
