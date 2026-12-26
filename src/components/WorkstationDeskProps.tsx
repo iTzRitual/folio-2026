@@ -24,7 +24,7 @@ export function DeskCollectionProps({ supportY, portrait }: { supportY: number; 
         <group position={[0, thickness / 2 * Math.sin(lean), 0]} rotation={[-lean, 0, 0]}>
           <group position={[0, recordSize / 2, 0]}>
             <Block size={[recordSize, recordSize, thickness]} color="#232b2b" />
-            <mesh position={[0, 0, thickness / 2 + 0.0001]} raycast={noRaycast}>
+            <mesh name="RecordSleeve" position={[0, 0, thickness / 2 + 0.0001]} raycast={noRaycast}>
               <planeGeometry args={[recordSize, recordSize]} />
               <meshStandardMaterial map={artwork} roughness={0.66} />
             </mesh>

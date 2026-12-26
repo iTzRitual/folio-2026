@@ -140,8 +140,21 @@ export async function profilePortfolioBrowser(devtools, sessionId, base, artifac
     const width = size * dockCount + gap * (dockCount - 1) + height * 0.32;
     const u = 0.5 - width / aspect / 2 + tuning.dockOffsetX / aspect + height * 0.16 / aspect + (size + gap) * editorIndex / aspect + size / aspect / 2;
     const v = W.BROWSER_SAFE_MARGIN_MULT + height / 2 - tuning.dockOffsetY;
-    const dock = await evaluate(`window.__folioProfile.rasterPoint(${u}, ${v})`);
+    const projectEditor = () => evaluate(`window.__folioProfile.rasterPoint(${u}, ${v})`);
+    const entry = await projectEditor();
+    await mouse("mouseMoved", entry.x, entry.y);
+    await wait("document.querySelector('[role=tooltip][data-open]')?.innerText === '[ USE TV ]'", "TV action over the inactive dock");
+    await screenshot("profile-tv-action");
+    const focus = await measure("monitor-focus", async () => {
+      const current = await projectEditor();
+      await mouse("mousePressed", current.x, current.y, true);
+      await mouse("mouseReleased", current.x, current.y);
+      await wait("!!document.querySelector('[aria-label=\"Back to desk\"]:not([hidden])')", "monitor close-up");
+    }, 1400);
+    assert.equal(focus.summary.editorDraws, 0, "Entering the TV cannot also open the editor underneath");
+    const dock = await projectEditor();
     assert.ok(dock && Number.isFinite(dock.x) && Number.isFinite(dock.y), "CRT raster projects the editor icon");
+    assert.ok(dock.y > entry.y, "The dock moves closer as the TV fills the frame");
     const editor = await measure("editor-open", async () => {
       await mouse("mouseMoved", dock.x, dock.y);
       await delay(200);

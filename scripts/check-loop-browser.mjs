@@ -92,6 +92,25 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     };
     await wheel(limit);
     await at(desk);
+    const tv = `document.querySelector('[data-scene-action="Use TV"]:not([hidden])')`;
+    const leave = `document.querySelector('button[aria-label="Back to desk"]:not([hidden])')`;
+    await wait(`!!${tv}`);
+    const center = await evaluate(`(() => {
+      const { x, y, width, height } = ${tv}.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    })()`);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...center });
+    await wait("document.querySelector('[role=tooltip][data-open]')?.innerText === '[ USE TV ]'");
+    await capture("use-tv");
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await send("Input.dispatchMouseEvent", { type, ...center, button: "left", clickCount: 1 });
+    }
+    await wait(`!!${leave} && !${tv} && !document.querySelector('[role=tooltip][data-open]')`);
+    for (const type of ["keyDown", "keyUp"]) {
+      await send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    }
+    await wait(`!!${tv} && !${leave}`);
+    assert.ok(Math.abs(await evaluate("scrollY") - desk) <= 1, "TV focus is independent of page scroll");
     await wheel(-Math.round((contact - desk) * .23));
     await wait(`scrollY < ${desk - 20}`);
     await at(desk);

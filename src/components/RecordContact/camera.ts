@@ -26,6 +26,7 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
     arrival: 1,
     progress: 0,
     player: new RecordPlayer(),
+    back: createRef<HTMLButtonElement>(),
     reduced,
   };
   let previous: Parameters<Journey["frame"]>[2]["workstation"] | undefined;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, type RefObject, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, type RefObject, type ReactNode } from "react";
 import { settleScroll } from "./settleScroll";
 import { useLenis, type LenisRef } from "lenis/react";
 import type { DeskStop } from "./deskStop";
@@ -9,30 +9,35 @@ import { usePathname } from "next/navigation";
 import { SceneJourneyContext, type Journey } from "@/context/SceneJourneyContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { LOOP_VIEWPORTS } from "@/lib/scrollLoop";
-import type { RootScrollLockLease } from "@/lib/rootScrollLock";
+import { rootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
 import { CONFIG } from "@/config/constants";
 import { sheetWidth, sheetHeight } from "./letterPose";
 import { Letter } from "./Letter";
 import { createRecordJourney } from "./camera";
+import { SceneAction, SceneTooltip } from "../Workstation/SceneAction";
 import styles from "./contact.module.css";
 
 const CameraPanel = dynamic(() => import("./CameraPanel"), { ssr: false });
 const Messages = dynamic(() => import("./Messages"), { ssr: false });
 
-export function ContactLinks({ contact, phoneLock }: {
+export function ContactLinks({ contact, phoneLock, visit }: {
   contact: NonNullable<Journey["contact"]>;
+  visit?: Journey["visit"];
   phoneLock?: RefObject<RootScrollLockLease | null>;
 }) {
-  const { player, links, messages } = contact;
+  const { player, links, messages, alternatePrint, reduced, back } = contact;
   return <>
     <div ref={links} className={styles.actions} style={{ width: sheetWidth, height: sheetHeight }}
       data-messages={messages ? "" : undefined} role="group" aria-label="Contact" hidden>
-      <Letter alternatePrint={contact.alternatePrint} renderControls={messages ? controls =>
-        <Messages screen={messages} reduced={contact.reduced} lockRef={phoneLock} controls={controls} />
+      <Letter alternatePrint={alternatePrint} renderControls={messages ? controls =>
+        <Messages screen={messages} reduced={reduced} lockRef={phoneLock} controls={controls} />
         : undefined} />
     </div>
-    <button ref={element => player.attach(element)} type="button" className={styles.record}
-      aria-label="Spin record" aria-pressed={!contact.reduced} onClick={() => player.toggle()} hidden />
+    <SceneAction ref={element => player.attach(element)} label="Spin record" data-scene-on="Pause record" className={styles.record}
+      aria-pressed={!reduced} onClick={() => player.toggle()} hidden />
+    <SceneAction ref={back} label="Back to desk" style={{ position: "fixed", zIndex: 20 }}
+      onClick={() => visit?.("desk")} hidden />
+    <SceneTooltip />
   </>;
 }
 
@@ -53,6 +58,18 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
   const previewMessages = pathname === "/lab/messages" || pathname === "/lab/hands";
   const messages = previewMessages || pathname === "/" || pathname === "/debug";
   const journey = useMemo(() => createRecordJourney(reduced, messages), [reduced, messages]);
+  const visit = useCallback((stage: "desk" | "cv") => {
+    const spacer = travel.current;
+    if (!spacer || rootScrollLock.active) return;
+    const y = spacer.offsetTop - innerHeight + (stage === "cv" ? spacer.offsetHeight : 0);
+    const lenis = lenisRef.current?.lenis;
+    if (reduced || !lenis) window.scrollTo({ top: y, behavior: "instant" });
+    else lenis.scrollTo(y, {
+      duration: CONFIG.workstation.REST.VISIT_SECONDS,
+      easing: t => t * t * (3 - 2 * t),
+    });
+  }, [reduced, lenisRef]);
+  const value = useMemo(() => ({ ...journey, visit }), [journey, visit]);
   useLenis(stop.nativeScroll);
 
   useLayoutEffect(() => {
@@ -115,11 +132,11 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
     };
   }, [pathname, reduced, journey, stop, lenisRef, messages]);
 
-  return <SceneJourneyContext value={journey}>
+  return <SceneJourneyContext value={value}>
     <div ref={room}>{children}</div>
     <div ref={travel} data-record-distance="" style={{ height: CONFIG.workstation.CONTACT_VH + "dvh" }} />
     {loopEnabled && <div data-loop-distance="" style={{ height: LOOP_VIEWPORTS * 100 + "dvh" }} />}
     {showCamera && journey.contact && <CameraPanel contact={journey.contact} />}
-    {journey.contact && <ContactLinks contact={journey.contact} phoneLock={phoneLock} />}
+    {journey.contact && <ContactLinks contact={journey.contact} visit={visit} phoneLock={phoneLock} />}
   </SceneJourneyContext>;
 }

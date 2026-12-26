@@ -8,6 +8,7 @@ import type { DebugSettings } from "@/config/debugSettings";
 
 export type Journey = {
   frame: (camera: PerspectiveCamera, crt: ReturnType<typeof getCRTReferenceFrame>, settings: DebugSettings, width: number, portrait: boolean, delta: number) => void;
+  visit?: (stage: "desk" | "cv") => void;
   contact?: {
     seek: (progress: number) => void;
     setFraming: (frame: RecordFrame) => void;
@@ -15,6 +16,7 @@ export type Journey = {
     exitView: LoopView | null;
     arrival: number;
     player: RecordPlayer;
+    back: RefObject<HTMLButtonElement | null>;
     reduced: boolean;
     links: RefObject<HTMLDivElement | null>;
     alternatePrint: RefObject<HTMLImageElement | null>;

@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { CONFIG } from "@/config/constants";
 import { MonitorLogin } from "./Mobile/MonitorLogin";
 import { MonitorFocus } from "./Mobile/MonitorFocus";
+import { DeskFocus } from "./Workstation/DeskFocus";
 import { PhoneReveal } from "./Mobile/PhoneReveal";
 import { workstationReveal } from "@/lib/phoneReveal";
 import { portraitDesk } from "@/lib/mobileComposition";
@@ -43,6 +44,7 @@ import { createMonitorState, monitorHasSignal } from "@/lib/monitorState";
 import { CRTMonitor } from "./CRTMonitor";
 import {
   createWorkstationCameraPath,
+  focusDesktopMonitor,
   frameMobileMonitor,
   mobileMonitorWidth,
   workstationCameraProgress,
@@ -125,9 +127,11 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   } : settings.desktop, [portrait, settings.desktop]);
   const waitingForMonitor = useRef(false);
   const previousPortrait = useRef(portrait);
-  const framing = useRef({ active: false, focused: false, zoom: 0, time: 0 });
-  const focusMonitor = useCallback((focused: boolean) => {
+  const framing = useRef({ active: false, focused: false, zoom: 0, time: 0, openCode: false });
+  const focusMonitor = useCallback((focused: boolean, code = false) => {
+    if (focused && !framing.current.active) return;
     framing.current.focused = focused;
+    framing.current.openCode = focused && code;
     if (focused && !monitorState.power) monitorState.power = true;
   }, [monitorState]);
   const { inputMode, qualityTier } = useSceneCapabilities();
@@ -178,7 +182,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   useFrame(() => {
     if (scrollbarController.pointerId === null) return;
     if (
-      !monitorHasSignal(monitorState) || isCaseStudyActive() ||
+      monitorLocked() || !monitorHasSignal(monitorState) || isCaseStudyActive() ||
       returnBridgeRef.current !== null || desktopController.activeApp !== "vscode" ||
       desktopController.runtimes.vscode.state !== "open"
     ) scrollbarController.cancel();
@@ -248,6 +252,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   );
   const cameraTarget = useMemo(() => new THREE.Vector3(), []);
   const journey = useContext(SceneJourneyContext);
+  const desktopFocus = !portrait && !!journey?.visit;
   const phoneReveal = portrait || Boolean(journey?.phone);
   const pointerCamera = useMemo(createPointerCameraRuntime, []);
   const monitorCovered = useCallback(
@@ -258,6 +263,10 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     () => bindPointerCameraInput(pointerCamera, gl.domElement),
     [pointerCamera, gl],
   );
+  const monitorLocked = useCallback(() => {
+    const lens = framing.current;
+    return monitorCovered() || (desktopFocus && (!lens.active || !lens.focused || lens.zoom < 1));
+  }, [desktopFocus, monitorCovered]);
   const desktopGeometry = useMemo(
     () => createPlaneGeometry(planeWidth, planeHeight),
     [planeWidth, planeHeight],
@@ -523,7 +532,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     const contentUv = new THREE.Vector2();
     const intersections: THREE.Intersection[] = [];
     const editorPoint = (event: Pick<MouseEvent, "clientX" | "clientY">) => {
-      if (!surfaceGroupRef.current?.visible || monitorCovered() || !monitorHasSignal(monitorState) || gl.domElement.closest("[inert]")) return;
+      if (!surfaceGroupRef.current?.visible || monitorLocked() || !monitorHasSignal(monitorState) || gl.domElement.closest("[inert]")) return;
       const renderer = capture.desktop?.vscode;
       const interactionMesh = interactionMeshRef.current;
 
@@ -581,7 +590,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       pan = { ...point, lastY: touch.clientY };
     };
     const touchMove = (event: TouchEvent) => {
-      if (!pan || event.touches.length !== 1 || pan.renderer !== capture.desktop?.vscode || monitorCovered()) return;
+      if (!pan || event.touches.length !== 1 || pan.renderer !== capture.desktop?.vscode || monitorLocked()) return;
       const next = event.touches[0].clientY;
       if (!event.cancelable) return;
       event.preventDefault();
@@ -608,7 +617,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       window.removeEventListener("touchend", touchEnd, true);
       window.removeEventListener("touchcancel", touchEnd, true);
     };
-  }, [camera, capture, monitorCovered, desktopController, gl, mapContentUv, monitorState, portrait, surfaceGroupRef]);
+  }, [camera, capture, monitorLocked, desktopController, gl, mapContentUv, monitorState, portrait, surfaceGroupRef]);
 
   const getWindowGroup = (appId: WindowAppId) =>
     appId === "safari" ? windowGroupRef.current : vscodeWindowGroupRef.current;
@@ -838,12 +847,28 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       htmlOverlayHiddenRef.current = hideHtmlOverlays;
     }
     const lens = framing.current;
-    lens.active = !returning && handheld && reveal >= CONFIG.mobile.DESK.INTERACTION_START;
-    if (!lens.active) lens.focused = false;
-    const step = Math.min(delta, .08) / CONFIG.mobile.DESK.FOCUS_DURATION;
-    lens.zoom = !handheld || prefersReducedMotion
+    const focus = CONFIG.workstation.TV_FOCUS;
+    const atDesk = reveal >= (portrait ? CONFIG.mobile.DESK.INTERACTION_START : focus.READY)
+      && !returning && !journey?.contact?.progress;
+    lens.active = atDesk && (handheld || desktopFocus) && capture.ready && !bridge;
+    if (!lens.active && lens.focused) focusMonitor(false);
+    const duration = portrait ? CONFIG.mobile.DESK.FOCUS_DURATION : lens.focused ? focus.ENTER_SECONDS : focus.EXIT_SECONDS;
+    const step = Math.min(delta, .08) / duration;
+    lens.zoom = (!handheld && !desktopFocus) || prefersReducedMotion || returning || reveal < start
       ? Number(lens.focused)
       : THREE.MathUtils.clamp(lens.zoom + (lens.focused ? step : -step), 0, 1);
+    if (lens.openCode && !monitorLocked()) {
+      lens.openCode = false;
+      monitorState.syncExternal = false;
+      playClips(false);
+      if (desktopController.activeApp !== "vscode") switchToApp("vscode");
+    }
+    if (desktopFocus && !lens.focused && capture.desktop?.toolbar.menuType) {
+      const { toolbar } = capture.desktop;
+      toolbar.menuType = null;
+      toolbar.hoveredMenuItem = null;
+      drawToolbar(toolbar);
+    }
     const unlocked = portrait ? THREE.MathUtils.smoothstep(lens.zoom, .58, 1) : 1;
     if (dockMaterialRef.current) dockMaterialRef.current.opacity = unlocked;
     if (toolbarMaterialRef.current) toolbarMaterialRef.current.opacity = unlocked;
@@ -881,6 +906,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     applyPointerCamera(pointerCamera, view, cameraTarget, settings.pointerCamera,
       scrollReveal * (1 - returning), scrollSpeedRef.current, delta,
       inputMode === "fine" && !portrait && !prefersReducedMotion);
+    if (desktopFocus && lens.zoom) focusDesktopMonitor(view, planeWidth, lens.zoom * reveal);
     if (journey?.contact) {
       if (journey.contact.exitView && !returning && scrollReveal < .99) {
         journey.contact.seek(0);
@@ -952,8 +978,10 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
 
     const intersections = intersectionsRef.current;
     intersections.length = 0;
-    state.raycaster.setFromCamera(state.pointer, state.camera);
-    state.raycaster.intersectObject(interactionMeshRef.current, false, intersections);
+    if (!monitorLocked()) {
+      state.raycaster.setFromCamera(state.pointer, state.camera);
+      state.raycaster.intersectObject(interactionMeshRef.current, false, intersections);
+    }
     const pageUv = mapContentUv(
       intersections[0]?.uv,
       interactionUvRef.current,
@@ -1190,9 +1218,9 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const handlePageClick = (event: ThreeEvent<MouseEvent>) => {
     if (!surfaceGroupRef.current?.visible) return;
     if (portrait && (event.delta > CONFIG.monitor.TAP_SLOP || !framing.current.active)) return;
-    if (monitorCovered()) {
+    if (monitorLocked()) {
       event.stopPropagation();
-      focusMonitor(true);
+      if (portrait && !framing.current.zoom) focusMonitor(true);
       return;
     }
     if (!monitorHasSignal(monitorState)) {
@@ -1384,7 +1412,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   };
 
   const handlePagePointerDown = (event: ThreeEvent<PointerEvent>) => {
-    if (!surfaceGroupRef.current?.visible || monitorCovered() || !monitorHasSignal(monitorState) || gl.domElement.closest("[inert]")) return;
+    if (!surfaceGroupRef.current?.visible || monitorLocked() || !monitorHasSignal(monitorState) || gl.domElement.closest("[inert]")) return;
     if (
       returnBridgeRef.current !== null ||
       desktopController.activeApp !== "vscode" ||
@@ -1407,6 +1435,9 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   return (
     <group>
       {portrait && <MonitorFocus framing={framing} onFocus={focusMonitor} />}
+      {!portrait && journey?.contact && journey.visit && (
+        <DeskFocus room={surfaceGroupRef} framing={framing} contact={journey.contact} visit={journey.visit} onFocus={focusMonitor} />
+      )}
       <group ref={pageGroupRef}><Suspense fallback={null}>{children}</Suspense></group>
 
       <group
@@ -1420,7 +1451,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
               width={planeWidth}
               monitorState={monitorState}
               onButtonPress={syncPlayStationSignal}
-              locked={monitorCovered}
+              locked={monitorLocked}
             />
             <WorkstationEnvironment width={planeWidth} portrait={portrait} />
             {phoneReveal && !prefersReducedMotion && (

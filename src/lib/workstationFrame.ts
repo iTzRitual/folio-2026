@@ -1,4 +1,4 @@
-import { MathUtils, Matrix4, Vector3, type PerspectiveCamera } from "three";
+import { MathUtils, Matrix4, Quaternion, Vector3, type PerspectiveCamera } from "three";
 import { CONFIG } from "@/config/constants";
 import type { DebugSettings } from "@/config/debugSettings";
 import type { getCRTReferenceFrame } from "./crtScreen";
@@ -7,6 +7,22 @@ type CRTFrame = ReturnType<typeof getCRTReferenceFrame>;
 
 export function workstationCameraProgress(reveal: number, maxZoomOut: number) {
   return MathUtils.clamp(reveal, 0, 1) * MathUtils.clamp(maxZoomOut, 0, 1);
+}
+
+const forward = new Quaternion();
+
+export function focusDesktopMonitor(camera: PerspectiveCamera, screenWidth: number, progress: number) {
+  if (progress <= 0) return;
+  const { PLANE_ASPECT, PLANE_Z, TV_FOCUS } = CONFIG.workstation;
+  const t = MathUtils.smootherstep(progress, 0, 1);
+  const span = 2 * Math.tan(MathUtils.degToRad(camera.fov) / 2);
+  const distance = screenWidth / (span * PLANE_ASPECT * TV_FOCUS.SCREEN_HEIGHT);
+  const start = camera.position.z - PLANE_Z;
+  const dolly = start * t / MathUtils.lerp(distance, start, t);
+  camera.position.x *= 1 - dolly;
+  camera.position.y = MathUtils.lerp(camera.position.y, screenWidth * TV_FOCUS.CENTER_Y, dolly);
+  camera.position.z = MathUtils.lerp(camera.position.z, PLANE_Z + distance, dolly);
+  camera.quaternion.slerp(forward, dolly);
 }
 
 export function workstationToScreen(frame: CRTFrame, settings: DebugSettings["workstation"]) {

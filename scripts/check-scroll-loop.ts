@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { Group, Matrix4, Mesh, PerspectiveCamera, Vector3, Vector4 } from "three";
+import { BoxGeometry, Group, Matrix4, Mesh, PerspectiveCamera, Vector3, Vector4 } from "three";
 import { CONFIG } from "@/config/constants";
 import { DEBUG_DEFAULTS } from "@/config/debugSettings";
 import { LoopView } from "@/components/Workstation/LoopView";
@@ -9,13 +9,48 @@ import { createRecordJourney } from "@/components/RecordContact/camera";
 import { restingScroll } from "@/components/RecordContact/settleScroll";
 import { createLetterPose, paperLift, paperEdgeX, paperWidth } from "@/components/RecordContact/letterPose";
 import { DEFAULT_RECORD_FRAME } from "@/config/recordFrame";
-import { frameMobileMonitor, workstationToScreen } from "@/lib/workstationFrame";
+import { focusDesktopMonitor, frameMobileMonitor, workstationToScreen } from "@/lib/workstationFrame";
+import { actionProjection } from "@/components/Workstation/actionProjection";
 import { createPaperFlex } from "@/components/RecordContact/paper";
 import { createActionMotion } from "@/components/RecordContact/actions";
 
 assert.equal(new Set(LOOP_VARIANTS).size, 7);
 assert.equal(CONFIG.scrollLoop.DEFAULT, "drift");
 const close = (x: number, y: number) => assert.ok(Math.abs(x - y) < 1e-8, `${x} ≠ ${y}`);
+
+{
+  const room = new Group();
+  const shell = new Mesh(new BoxGeometry(1.3, 1.33, 1.3));
+  shell.name = "Housing";
+  room.add(shell);
+  const hotspot = actionProjection(shell.name);
+  for (const aspect of [1, 1.33, 1.6, 1.78, 2.4]) {
+    const camera = new PerspectiveCamera(75, aspect, .01, 100);
+    const height = 900, width = height * aspect;
+    const z = CONFIG.workstation.PLANE_Z;
+    shell.position.set(0, -.1, z - .56);
+    let previous = 0;
+    for (let frame = 0; frame <= 60; frame++) {
+      camera.position.set(-.31, .49, 3.2);
+      camera.lookAt(0, 0, z);
+      focusDesktopMonitor(camera, 1, frame / 60);
+      camera.updateMatrixWorld();
+      const span = (new Vector3(.5, 0, z).project(camera).x - new Vector3(-.5, 0, z).project(camera).x) * aspect / 2;
+      assert.ok(span > previous, "The TV approaches monotonically");
+      previous = span;
+      assert.ok(hotspot.project(room, camera, width, height));
+      assert.ok(hotspot.contains(width / 2, height / 2));
+      assert.ok(!hotspot.contains(0, 0));
+    }
+    close(previous, CONFIG.workstation.TV_FOCUS.SCREEN_HEIGHT * CONFIG.workstation.PLANE_ASPECT);
+    const controls = new Vector3(.51, -.65, z + .12).project(camera);
+    assert.ok(controls.y > -1 && controls.x < 1, "The power switch stays on screen");
+    shell.position.z = 5;
+    assert.equal(hotspot.project(room, camera, width, height), false);
+    assert.equal(hotspot.contains(width / 2, height / 2), false);
+  }
+  shell.geometry.dispose();
+}
 
 const peaks = [30, 60, 120].map(fps => {
   const flex = createPaperFlex();
