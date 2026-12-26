@@ -1,4 +1,5 @@
 import { SKATE } from "@/config/skate";
+import { SKATE_GRIND } from "@/config/skateGrind";
 import type { FLIPS } from "@/config/skateTricks";
 import { SkateTrace } from "./trace";
 
@@ -30,6 +31,7 @@ export class SkateInput {
   private releasedAt = -Infinity;
   private nextPush = 0;
   private impulse = 0;
+  private weight = 0;
   private tick = 0;
   private chargeEpoch = 0;
   private readonly until = new Map<SkateAction, number>();
@@ -54,6 +56,11 @@ export class SkateInput {
   get charging() { return this.held("jump") || this.held("nose"); }
   get chargeId() { return this.chargeEpoch; }
   get nose() { return this.queue[0]?.nose ?? this.held("nose"); }
+  get railWeight() { return this.charging ? this.weight : 0; }
+
+  aimRail(x: number, y: number, threshold: number) {
+    this.weight = Math.abs(y) >= threshold && Math.abs(x) <= Math.abs(y) * SKATE_GRIND.weightCone ? -Math.sign(y) : 0;
+  }
 
   stick(x: number, z: number) {
     this.steer = Math.min(1, Math.max(-1, x));
@@ -98,6 +105,7 @@ export class SkateInput {
   }
 
   cancelJump() {
+    this.weight = 0;
     if (this.trace.phase === "drawing") this.trace.clear();
     for (const action of ["jump", "nose"] as const) {
       this.buttons.delete(action);
@@ -151,7 +159,10 @@ export class SkateInput {
         this.release = this.enqueue("ollie", action === "nose");
       return;
     }
-    if ((action === "jump" || action === "nose") && !this.charging) this.chargeEpoch++;
+    if ((action === "jump" || action === "nose") && !this.charging) {
+      this.chargeEpoch++;
+      this.weight = 0;
+    }
     this.active.add(action);
     if (action === "up" || action === "down" || action === "brake") this.pedal();
     this.taps.add(action);

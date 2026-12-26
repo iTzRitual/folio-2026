@@ -8,6 +8,11 @@ export const SKATE_GRIND = {
   assistedAlignment: .63,
   wallTransferAlignment: .41,
   boardslideAlignment: .52,
+  weightCone: .46,
+  truckPitch: .24,
+  slidePitch: .285,
+  slideReach: .03,
+  slideCapture: 30,
   capture: 46,
   drag: .085,
   stall: .064,
@@ -15,4 +20,13 @@ export const SKATE_GRIND = {
   popSteer: .58,
   turnTime: .085,
   turnDeadZone: .3,
+} as const;
+
+export const RAIL_TRICKS = {
+  grind: { name: "50-50 Grind", points: 160 },
+  boardslide: { name: "Boardslide", points: 240 },
+  nosegrind: { name: "Nosegrind", points: 290 },
+  fiveO: { name: "5-0 Grind", points: 280 },
+  noseslide: { name: "Noseslide", points: 340 },
+  tailslide: { name: "Tailslide", points: 330 },
 } as const;

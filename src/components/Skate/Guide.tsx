@@ -150,7 +150,15 @@ function TimingInput({ move, pad, touch }: { move: TimingMove } & DeviceMode) {
       : <>RMB <Flick move="ollie" nose pad={false} />Drag and hold</>;
     case "slide": return <>Tap {turn} to land sideways</>;
     case "grind": return "Land along a rail or ramp edge";
-    case "boardslide": return "Land across a rail";
+    case "boardslide": return "Land sideways or shove onto a rail";
+    case "nosegrind":
+    case "fiveO":
+    case "noseslide":
+    case "tailslide": {
+      const slide = move === "noseslide" || move === "tailslide";
+      const up = move === "nosegrind" || move === "noseslide";
+      return <>{slide ? "Across" : "Along"} · {pad ? "Hold RS" : touch ? "Swipe & hold" : "Drag & hold LMB"} {up ? "↑" : "↓"} before landing</>;
+    }
     case "wall": return <>Hold {pad ? "RT" : touch ? "Wallride" : "RMB"} up the back ramp</>;
     case "quarter": return <><Flick move="ollie" pad={pad} />Pop at the lip</>;
     default: return <>
@@ -166,7 +174,7 @@ function TimingInput({ move, pad, touch }: { move: TimingMove } & DeviceMode) {
 
 function Timing({ run, pad, touch }: Page) {
   return <>
-    <p>Charge your ollie and start a second flick on the way up. Finish near the peak.</p>
+    <p>Finish late flips near the peak. For a nose or tail lock, start a new gesture in the air and hold it until the board touches the rail.</p>
     <table className={styles.timing}>
       <thead><tr><th>Move</th><th>How to land it</th><th aria-label="Landed" /></tr></thead>
       <tbody>{lines.map(([name, move]) =>

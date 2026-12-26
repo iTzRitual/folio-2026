@@ -1,5 +1,7 @@
 import { CONFIG } from "@/config/constants";
+import { SKATE_COLLISION } from "@/config/skateCollision";
 import { SKATE_PARK } from "@/config/skatePark";
+import { SKATE_SOLIDS } from "@/config/skateSolids";
 import { BOARD_SHAPE } from "@/config/skateSupport";
 import type { GrindLine } from "./edges";
 import { contains, profileSegment, rampHeight, type Park, type Ramp } from "./park";
@@ -17,6 +19,30 @@ const inset = track - wheelWidth / 2 + shoulder;
 const wheelEdges = [-tread, -inset, inset, tread];
 const reach = Math.hypot(front, tread) + radius;
 const { foot, bridge, roof } = SKATE_PARK;
+
+function railLift(line: GrindLine, b: Contact, heading: number, pitch: number) {
+  const bar = SKATE_SOLIDS.rail.radius;
+  const offset = b[line.axis === "x" ? "z" : "x"] - line.cross;
+  const dx = line.axis === "x" ? -Math.sin(heading) : Math.cos(heading);
+  const dz = Math.sqrt(Math.max(0, 1 - dx * dx));
+  const c = Math.cos(pitch), s = Math.sin(pitch);
+  let lift = 0;
+  function seat(x: number, y: number, width: number, wheel = false) {
+    const across = Math.abs(offset + dx * (x * c - y * s));
+    const lateral = wheel ? Math.abs(across - dz * track) : across;
+    const distance = Math.max(0, lateral - dz * width);
+    const reach = bar + (wheel ? radius : 0);
+    if (distance > reach) return;
+    lift = Math.max(lift, Math.sqrt(reach * reach - distance * distance) - bar - (x * s + y * c));
+  }
+  seat(front, frontY, wheelWidth / 2 - shoulder, true);
+  seat(rear, rearY, wheelWidth / 2 - shoulder, true);
+  for (const [x, y] of BOARD_SHAPE.hangers) seat(x, y, inset);
+  const end = Math.sign(-offset * dx) || 1;
+  if (dx) seat(Math.max(casting.rear, Math.min(casting.front, -offset / (dx * c))), -maple, tread);
+  for (const [x, width, low] of SKATE_COLLISION.deckSections) seat(end * x / 1000, low / 1000, width / 1000);
+  return lift;
+}
 
 function approach(park: Park, b: Contact) {
   let entry: Ramp | undefined;
@@ -215,7 +241,9 @@ class SupportFrame {
     out.roll = Math.atan2(-sign * (this.tz * sin + this.nz * cos), sign * (this.ty * sin + this.ny * cos));
     let lift = 0;
     if (!surface) {
-      if (line && line.kind !== "edge") {
+      if (line?.rail) {
+        lift = railLift(line, b, heading, pitch);
+      } else if (line?.kind === "coping") {
         const parallel = Math.abs(line.axis === "x" ? ch : sh);
         lift = maple + (truck - maple) * Math.min(1, parallel * 2) + halfBase * Math.abs(st);
       } else {

@@ -1,4 +1,5 @@
 import { FLIPS } from "@/config/skateTricks";
+import { RAIL_TRICKS } from "@/config/skateGrind";
 
 const bookKey = "folio.skate.landed.v1";
 
@@ -11,8 +12,12 @@ export const lines = [
   ["Late FS Shove-it", "frontShove"],
   ["Manual", "manual"],
   ["Powerslide", "slide"],
-  ["50-50 Grind", "grind"],
-  ["Boardslide", "boardslide"],
+  [RAIL_TRICKS.grind.name, "grind"],
+  [RAIL_TRICKS.nosegrind.name, "nosegrind"],
+  [RAIL_TRICKS.fiveO.name, "fiveO"],
+  [RAIL_TRICKS.boardslide.name, "boardslide"],
+  [RAIL_TRICKS.noseslide.name, "noseslide"],
+  [RAIL_TRICKS.tailslide.name, "tailslide"],
   ["Wallride", "wall"],
   ["Quarter Air", "quarter"],
 ] as const;

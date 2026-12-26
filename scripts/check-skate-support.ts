@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { matrix, points, wheels } from "./skate-mesh";
+import { barClearance, matrix, points, wheels } from "./skate-mesh";
 import { Box3, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
 import { SKATE_PARK } from "@/config/skatePark";
+import { SKATE_SOLIDS } from "@/config/skateSolids";
 import { makeGrindLines } from "@/lib/skate/edges";
 import { createPark, profileSegment, rampHeight, rampSlope, type Ramp } from "@/lib/skate/park";
 import { BOARD_SHAPE as shape, supportPose, surfacePose, type SupportPose } from "@/lib/skate/support";
@@ -145,7 +146,8 @@ for (const portrait of [false, true]) {
       assert(clearance(line.ramp, pose) > -.00004);
     } else {
       const slide = supportPose(park, board, axis + Math.PI / 2, 0, 0, line);
-      assert(pose.y - y < shape.clearance && pose.y - y >= shape.truck);
+      if (line.rail) near(barClearance(pose, "z", line.cross, y, SKATE_SOLIDS.rail.radius), 0, .00002);
+      else assert(pose.y - y < shape.clearance && pose.y - y >= shape.truck);
       near(slide.y - y, shape.maple, .00012);
     }
   }

@@ -166,6 +166,7 @@ export class FlickDrag extends FlickStroke {
     if (!this.active) return;
     const { trace } = this.input;
     const first = this.points[0];
+    this.input.aimRail(x - first.x, y - first.y, slop * 2);
     if (this.id) trace.point(this.id, x - first.x, y - first.y, this.motion.energy);
     else if (this.move) {
       this.id = trace.begin("mouse");

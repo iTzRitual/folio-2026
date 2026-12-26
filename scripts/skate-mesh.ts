@@ -11,6 +11,18 @@ const rotation = new Euler(0, 0, 0, "YZX");
 export const matrix = (pose: SupportPose) =>
   new Matrix4().makeRotationFromEuler(rotation.set(pose.roll, pose.yaw, pose.pitch)).setPosition(pose.x, pose.y, pose.z);
 
+export function barClearance(pose: SupportPose, cross: "x" | "z", center: number, top: number, radius: number) {
+  const m = matrix(pose).elements, axis = cross === "x" ? 0 : 2;
+  let gap = Infinity;
+  for (const v of points) {
+    const d = pose[cross] + m[axis] * v.x + m[axis + 4] * v.y + m[axis + 8] * v.z - center;
+    if (Math.abs(d) >= radius) continue;
+    const height = pose.y + m[1] * v.x + m[5] * v.y + m[9] * v.z;
+    gap = Math.min(gap, height - top + radius - Math.sqrt(radius * radius - d * d));
+  }
+  return gap;
+}
+
 {
   const { SKATEBOARD_MODEL_URL, SKATEBOARD_SIZE } = CONFIG.workstation;
   const file = readFileSync("public" + SKATEBOARD_MODEL_URL.split("?")[0]);

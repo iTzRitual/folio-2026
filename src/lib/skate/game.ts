@@ -453,20 +453,23 @@ export class SkateGame {
   private targetRail() {
     const b = this.board;
     if (this.lockout || !this.park.supported(b.x, b.z) || underMonitor(this.park, b)) return;
-    return catchGrind(this.lines, b, this.input, this.transfer === "wall");
+    return catchGrind(this.lines, b, this.input, this.transfer === "wall", this.crosswise);
   }
 
   private lockRail(rail: Grind) {
     this.trucks.reset();
     this.holdTicks = 0;
     this.rail = rail;
-    const sideways = engageGrind(rail, this.board, this.park);
+    const trick = engageGrind(rail, this.board, this.park, this.crosswise, this.stance);
     this.slideAngle = angleTo(this.board.heading + this.stance, this.board.yaw);
-    this.crosswise ||= sideways;
+    if (rail.weight) {
+      const { trace } = this.input;
+      trace.end(trace.id, trick.name);
+      this.input.cancelJump();
+      this.board.charge = 0;
+    }
     this.emit({ type: "grind" });
-    this.emit(this.crosswise
-      ? { type: "trick", name: "Boardslide", points: 240 }
-      : { type: "trick", name: "50-50 Grind", points: 160 });
+    this.emit({ type: "trick", ...trick });
     if (this.transfer === "wall") this.emit({ type: "trick", name: "Wall to Rail", points: 480 });
     this.transfer = null;
   }
@@ -520,7 +523,7 @@ export class SkateGame {
     const weight = this.input.x * ride.lean * Math.min(1, b.speed / ride.cruise);
     this.carve = damp(this.carve, weight, ride.rotation, dt);
     const sideways = b.sliding ? -Math.sign(this.input.x) * ride.slideAngle
-      : this.rail && this.crosswise ? Math.sign(this.slideAngle || 1) * Math.PI / 2 : 0;
+      : (this.rail?.side ?? 0) * Math.PI / 2;
     this.slideAngle = this.trucks.landingAngle ?? damp(this.slideAngle, sideways, 24, dt);
     b.yaw = b.heading + this.stance + this.slideAngle;
     const support = b.support;
@@ -540,7 +543,8 @@ export class SkateGame {
       const manual = b.mode === "manual" ? ride.manualAngle : 0;
       const load = (this.input.nose ? -1 : 1) * b.charge * ride.chargeAngle;
       const lean = this.rail ? 0 : this.carve * Math.cos(this.slideAngle);
-      supportPose(park, b, b.yaw, (manual + load) * forward, lean * forward, this.rail?.line, support);
+      const tilt = manual + load + (this.rail?.tilt ?? 0);
+      supportPose(park, b, b.yaw, tilt * forward, lean * forward, this.rail?.line, support);
       b.pitch = support.pitch;
       b.yaw = support.yaw;
       this.bank = b.roll = support.roll;

@@ -201,6 +201,7 @@ export class SkatePad {
       if (centered) this.cancelFlick();
       return;
     }
+    this.input.aimRail(rx, ry, pull);
     const y = ry * this.preload;
     if (this.pending && (reach < this.pending.reach - retreat || centered)) return this.pending.move;
     if (centered) {

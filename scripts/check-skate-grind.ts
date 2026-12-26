@@ -1,6 +1,12 @@
 import { pushCadence } from "./skate-test-drive";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
+import { SKATE_SOLIDS } from "@/config/skateSolids";
+import { TrickBook } from "@/lib/skate/book";
+import { FlickPointer } from "@/lib/skate/gesture";
+import { PadSample, SkatePad } from "@/lib/skate/pad";
+import { SkateScore } from "@/lib/skate/score";
+import { barClearance } from "./skate-mesh";
 import { makeGrindLines } from "@/lib/skate/edges";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import type { SkateFlick } from "@/lib/skate/input";
@@ -235,4 +241,89 @@ for (const portrait of [false, true]) {
   assert.equal(board.y, 0);
 }
 
-console.log("PASS: automatic grinds, boardslides, rail hops, steering, stalls and curved edges.");
+for (const pad of [false, true]) {
+  for (const reverse of [false, true]) {
+    for (const move of ["ollie", "shove", "kickflip"] as const) {
+      for (const weight of [-1, 1]) {
+        const { input, park, board, start, step, count, until, tricks } = session(pad);
+        const rail = park.rails[0];
+        const slide = move !== "ollie";
+        const trick = slide ? weight > 0 ? "Noseslide" : "Tailslide" : weight > 0 ? "Nosegrind" : "5-0 Grind";
+        const offset = move === "shove" ? .028 : .003;
+        start(reverse ? rail.x2 + BOARD_LENGTH : rail.x1 - BOARD_LENGTH, rail.z1 + offset, reverse ? Math.PI : 0);
+        input.flick(move);
+        input.set("left", move === "kickflip");
+        for (let i = 0; i < 15; i++) step();
+        input.set("left", false);
+        assert.equal(board.mode, "air");
+        const pointer = new FlickPointer(input);
+        const controller = new SkatePad(input, () => {}, () => {}, () => {});
+        const sample = new PadSample();
+        if (pad) {
+          sample.ry = -weight;
+          controller.apply(sample, false);
+        } else {
+          pointer.sample(1, 140, 180, undefined, 0);
+          pointer.sample(1, 140, 180 - 64 * weight, undefined, 40);
+        }
+        until(() => board.mode === "grind", trick + " entry");
+        assert.equal(tricks().at(-1), trick);
+        assert.equal(input.trace.label, trick);
+        assert.equal(input.trace.phase, "released");
+        assert(!input.charging);
+        if (pad) {
+          sample.ry = 0;
+          sample.at = 180;
+          controller.apply(sample, false);
+        } else pointer.sample(0, 140, 180 - 64 * weight, undefined, 180);
+        assert(!input.trick, "Releasing the held end must not pop the board");
+        for (let i = 0; i < 28; i++) {
+          step();
+          assert.equal(board.mode, "grind");
+          const gap = barClearance(board.support, "z", rail.z1, rail.y, SKATE_SOLIDS.rail.radius);
+          assert(gap > -.0004, trick + " intersects the bar by " + -gap);
+          if (i === 27) assert(gap < .0004, trick + " floats above the bar by " + gap);
+        }
+        assert(Math.abs(Math.cos(board.yaw) ** 2 - Number(!slide)) < .02);
+        if (slide) assert(Math.abs(board.z - rail.z1) > .027);
+        else assert(Math.abs(board.z - rail.z1) < .001);
+        assert.equal(Math.sign(board.pitch), weight * (move === "shove" ? 1 : -1));
+        until(() => board.mode === "ride", trick + " exit");
+        assert.equal(count("grind"), 1);
+        assert.equal(count("land"), 1);
+        assert.equal(count("pop"), 1);
+        assert.equal(count("bail"), 0);
+        assert.equal(Math.sign(board.vx), reverse ? -1 : 1);
+        assert(!input.railWeight);
+      }
+    }
+  }
+}
+
+{
+  const book = new TrickBook();
+  const score = new SkateScore({ score: 0, line: "" }, (_, tricks) => book.bank(tricks));
+  const game = new SkateGame(false, event => score.accept(event));
+  const { board, input, park } = game;
+  input.set("up", true);
+  for (let i = 0; i < 250 && board.x < park.rails[0].x1 - BOARD_LENGTH; i++) game.update(tick);
+  input.flick("ollie");
+  game.update(tick);
+  const drag = new FlickPointer(input);
+  drag.sample(1, 120, 120);
+  drag.sample(1, 120, 40);
+  for (let i = 0; i < 90 && board.mode !== "grind"; i++) game.update(tick);
+  drag.sample(0, 120, 40);
+  assert.deepEqual(score.tricks, ["Ollie", "Nosegrind"]);
+  for (let i = 0; i < 40 && board.x < park.rails[0].x2 - BOARD_LENGTH; i++) game.update(tick);
+  input.flick("heelflip");
+  for (let i = 0; i < 190; i++) {
+    game.update(tick);
+    score.update(tick);
+  }
+  assert.equal(score.multiplier, 3);
+  assert.equal(score.best.line, "Ollie + Nosegrind + Heelflip");
+  assert(book.landed.has("Nosegrind"));
+}
+
+console.log("PASS: automatic and weighted grinds, tip slides, bar clearance, trick release, scoring and curved edges.");

@@ -1,5 +1,5 @@
 import { MathUtils } from "three";
-import { SKATE_GRIND as tuning } from "@/config/skateGrind";
+import { RAIL_TRICKS, SKATE_GRIND as tuning } from "@/config/skateGrind";
 import type { GrindLine } from "./edges";
 import type { SkateInput } from "./input";
 import { contains, type Park } from "./park";
@@ -13,10 +13,15 @@ export type Grind = {
   distance: number;
   speed: number;
   steering: number;
+  weight: number;
+  side: number;
+  offset: number;
+  tilt: number;
 };
 
-export function catchGrind(lines: readonly GrindLine[], b: SkateBoard, input: SkateInput, fromWall: boolean) {
+export function catchGrind(lines: readonly GrindLine[], b: SkateBoard, input: SkateInput, fromWall: boolean, crosswise = false) {
   const air = b.mode === "air";
+  const weight = air ? input.railWeight : 0;
   const assisted = input.wants("grind");
   if (b.sliding || b.braking || input.wants("brake") || (!assisted && input.wants("manual"))) return;
   const alignment = fromWall ? tuning.wallTransferAlignment : assisted ? tuning.assistedAlignment : tuning.alignment;
@@ -27,7 +32,13 @@ export function catchGrind(lines: readonly GrindLine[], b: SkateBoard, input: Sk
     const cross = line.axis === "x" ? b.z : b.x;
     const radius = line.kind === "rail" ? assisted ? ride.catchRadius : tuning.railRadius
       : assisted ? tuning.edgeAssist : tuning.edgeRadius;
-    if (Math.abs(cross - line.cross) > radius) continue;
+    if (Math.abs(cross - line.cross) > radius) {
+      if (!weight) continue;
+      const direction = line.axis === "x" ? -Math.sin(b.heading) : Math.cos(b.heading);
+      if (!crosswise && Math.abs(direction) < Math.sqrt(1 - tuning.boardslideAlignment ** 2)) continue;
+      const reach = crosswise ? Math.sign(line.cross - cross) : direction * weight;
+      if (Math.abs(cross + reach * tuning.slideReach - line.cross) > radius) continue;
+    }
     if (!air && line.ramp && !contains(line.ramp, b.x, b.z)) continue;
     const slope = line.slopeAt(along);
     const horizontal = line.axis === "x" ? b.vx : b.vz;
@@ -44,7 +55,7 @@ export function catchGrind(lines: readonly GrindLine[], b: SkateBoard, input: Sk
     if (Math.abs(air ? horizontal : speed) < alignment * approach) continue;
     const distance = line.distanceAlong(along);
     if ((speed > 0 ? line.length - distance : distance) < axle) continue;
-    return { line, speed, distance, steering: 0 };
+    return { line, speed, distance, steering: 0, weight, side: 0, offset: 0, tilt: 0 };
   }
 }
 
@@ -56,7 +67,10 @@ function place(b: SkateBoard, grind: Grind, park: Park) {
   const slope = line.slopeAt(along);
   const horizontal = speed / Math.hypot(1, slope);
   b[axis] = along;
-  b[cross] = damp(b[cross], line.cross, tuning.capture, dt);
+  const capture = grind.offset ? tuning.slideCapture : tuning.capture;
+  b[cross] = damp(b[cross], line.cross + grind.offset, capture, dt);
+  const pitch = grind.side ? tuning.slidePitch : tuning.truckPitch;
+  grind.tilt = damp(grind.tilt, -grind.weight * pitch, capture, dt);
   b.y = line.heightAt(along);
   b.ground = park.groundHeight(b.x, b.z, b.y + ride.clearance);
   b.vx = axis === "x" ? horizontal : 0;
@@ -65,16 +79,26 @@ function place(b: SkateBoard, grind: Grind, park: Park) {
   b.speed = Math.abs(speed);
 }
 
-export function engageGrind(grind: Grind, b: SkateBoard, park: Park) {
+export function engageGrind(grind: Grind, b: SkateBoard, park: Park, crosswise = false, stance = 0) {
+  const { line, weight } = grind;
   const axis = grind.line.axis === "x" ? 0 : -Math.PI / 2;
   const facing = Math.cos(b.heading - axis);
   const sideways = Math.abs(facing) < tuning.boardslideAlignment;
   const reverse = sideways ? grind.speed < 0 : facing < 0;
   b.heading += angleTo(b.heading, axis + (reverse ? Math.PI : 0));
+  if (sideways || crosswise) {
+    const side = Math.sign(angleTo(b.heading + stance, b.yaw) || 1);
+    const across = Math.sign(line.axis === "x" ? Math.cos(b.heading) : Math.sin(b.heading));
+    const approach = Math.sign(b[line.axis === "x" ? "z" : "x"] - line.cross);
+    const inside = line.inside || (!sideways && approach);
+    grind.side = weight && inside ? inside * across * weight : side;
+    grind.offset = grind.side * across * weight * tuning.slideReach * Math.cos(tuning.slidePitch);
+  }
   b.mode = "grind";
   b.braking = false;
   place(b, grind, park);
-  return sideways;
+  if (grind.side) return weight > 0 ? RAIL_TRICKS.noseslide : weight < 0 ? RAIL_TRICKS.tailslide : RAIL_TRICKS.boardslide;
+  return weight > 0 ? RAIL_TRICKS.nosegrind : weight < 0 ? RAIL_TRICKS.fiveO : RAIL_TRICKS.grind;
 }
 
 export function steerOff({ line }: Grind, b: SkateBoard, steering: number, pop: boolean) {
