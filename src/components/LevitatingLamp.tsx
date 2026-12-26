@@ -2,9 +2,10 @@
 
 import { Html, useCursor } from "@react-three/drei";
 import { useFrame, useLoader, type ThreeEvent } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { CatmullRomCurve3, Color, Group, LatheGeometry, MathUtils, MeshStandardMaterial, PointLight, Vector2, Vector3 } from "three";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { AdditiveBlending, CatmullRomCurve3, Color, Group, LatheGeometry, MathUtils, MeshStandardMaterial, PointLight, ShaderMaterial, Uniform, Vector2, Vector3 } from "three";
 import { WorkstationTextureLoader } from "./Workstation/WorkstationTextureLoader";
+import { LampPowerContext } from "./WorkstationLighting";
 import { CONFIG } from "@/config/constants";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
@@ -12,6 +13,26 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
 
 const lamp = CONFIG.workstation.LEVITATING_LAMP;
+const glow = CONFIG.workstation.LIGHT_LAMP_GLOW;
+const glowVertex = `
+  varying vec2 offset;
+  void main() {
+    offset = uv * 2. - 1.;
+    vec4 center = modelViewMatrix[3];
+    center.xy += position.xy * length(modelMatrix[0].xyz);
+    gl_Position = projectionMatrix * center;
+  }
+`;
+const glowFragment = `
+  uniform vec3 tint;
+  uniform float power;
+  varying vec2 offset;
+  void main() {
+    float r2 = dot(offset, offset);
+    float halo = .115 * exp(-6. * r2) + .21 * exp(-36. * r2);
+    gl_FragColor = vec4(tint, power * halo * (1. - smoothstep(.5, 1., r2)));
+  }
+`;
 const noRaycast = () => null;
 const cold = new Color(lamp.FILAMENT_COLD_COLOR);
 const hot = new Color(lamp.FILAMENT_COLOR);
@@ -43,6 +64,9 @@ const filamentCurve = new CatmullRomCurve3(Array.from({ length: lamp.FILAMENT_TU
 export function LevitatingLamp({ supportY, worldScale, disabled = false }: { supportY: number; worldScale: number; disabled?: boolean }) {
   const wood = useLoader(WorkstationTextureLoader, lamp.WOOD_URL);
   const { workstation: w, lighting } = useDebugSettings();
+  const setLampPower = useContext(LampPowerContext);
+  const halo = useRef<ShaderMaterial>(null);
+  const glowUniforms = useMemo(() => ({ power: new Uniform(0), tint: new Uniform(new Color(glow.color)) }), []);
   const { revealProgressRef, loopProgressRef } = useHeroTransition();
   const reducedMotion = usePrefersReducedMotion();
   const root = useRef<Group>(null);
@@ -90,11 +114,15 @@ export function LevitatingLamp({ supportY, worldScale, disabled = false }: { sup
     bulb.current.position.y = lamp.BULB_HEIGHT + (reducedMotion ? 0 : Math.sin(elapsed * Math.PI * 2 / lamp.FLOAT_PERIOD) * lamp.FLOAT_AMPLITUDE);
     bulb.current.rotation.y = lamp.INITIAL_YAW + elapsed * Math.PI * 2 / lamp.ROTATION_PERIOD;
     runtime.current.power = MathUtils.damp(runtime.current.power, on ? 1 : 0, lamp.SWITCH_DAMPING, dt);
-    const power = runtime.current.power < 0.001 ? 0 : runtime.current.power;
-    filament.current.color.copy(cold).lerp(hot, power);
+    const power = (runtime.current.power < 0.001 ? 0 : runtime.current.power) * lighting.lampLight / CONFIG.workstation.LAMP_LIGHT;
+    const night = lighting.mode === "night";
+    const emission = power * (night ? 1 : CONFIG.workstation.LIGHT_DAY_LAMP_MULT);
+    if (halo.current) halo.current.uniforms.power.value = power * glow[lighting.mode];
+    setLampPower?.(Math.min(1, emission) * CONFIG.workstation.LIGHT_SHADOW.lamp);
+    filament.current.color.copy(cold).lerp(hot, Math.min(1, power));
     filament.current.emissiveIntensity = power * lamp.FILAMENT_INTENSITY;
-    light.current.intensity = power * lighting.lampLight * (lighting.mode === "night" ? 1 : CONFIG.workstation.LIGHT_DAY_LAMP_MULT)
-      * worldScale * worldScale * CONFIG.workstation.LIGHT_LAMP_POWER_MULT;
+    light.current.intensity = emission * CONFIG.workstation.LAMP_LIGHT * CONFIG.workstation.LIGHT_LAMP_POWER_MULT
+      * worldScale ** CONFIG.workstation.LIGHT_LAMP_DECAY;
   });
 
   return <group ref={root} name="DeskLamp" position={[w.lampPosition.x, supportY + w.lampPosition.y, w.lampPosition.z]} scale={CONFIG.workstation.LAMP_SCALE}
@@ -148,7 +176,12 @@ export function LevitatingLamp({ supportY, worldScale, disabled = false }: { sup
         <tubeGeometry args={[filamentCurve, lamp.FILAMENT_TURNS * 12, lamp.FILAMENT_RADIUS, 5, false]} />
         <meshStandardMaterial ref={filament} color={lamp.FILAMENT_COLOR} emissive={lamp.FILAMENT_COLOR} emissiveIntensity={lamp.FILAMENT_INTENSITY} toneMapped={false} />
       </mesh>
-      <pointLight ref={light} name="LampLight" position={[0, lamp.LIGHT_HEIGHT, 0]} color={lamp.FILAMENT_COLOR} distance={lamp.LIGHT_DISTANCE * worldScale} decay={2} intensity={0} />
+      <mesh name="FilamentGlow" position={[0, lamp.LIGHT_HEIGHT, 0]} renderOrder={2} raycast={noRaycast}>
+        <planeGeometry args={[glow.size, glow.size]} />
+        <shaderMaterial ref={halo} uniforms={glowUniforms} vertexShader={glowVertex} fragmentShader={glowFragment}
+          transparent blending={AdditiveBlending} depthWrite={false} toneMapped={false} />
+      </mesh>
+      <pointLight ref={light} name="LampLight" position={[0, lamp.LIGHT_HEIGHT, 0]} color={lamp.FILAMENT_COLOR} distance={lamp.LIGHT_DISTANCE * worldScale} decay={CONFIG.workstation.LIGHT_LAMP_DECAY} intensity={0} />
     </group>
   </group>;
 }
