@@ -1,5 +1,6 @@
 import { MathUtils } from "three";
 import { SKATE } from "@/config/skate";
+import { SKATE_SLIDE } from "@/config/skateSlide";
 import type { SkateInput } from "./input";
 import { BOARD_LENGTH, contains, type Park } from "./park";
 import { contact, slopeAt, travel } from "./surface";
@@ -50,10 +51,49 @@ export class Trucks {
   private angular = 0;
   private padTime = 0;
   private lastPad = -1;
+  private skid: { start: number; angle: number; elapsed: number; duration: number } | null = null;
 
   reset() {
     this.angular = this.padTime = 0;
     this.lastPad = -1;
+    this.skid = null;
+  }
+
+  get landingAngle() { return this.skid?.angle; }
+
+  get skidWeight() {
+    if (!this.skid) return 1;
+    return Math.abs(this.skid.start) >= SKATE_SLIDE.scoreAngle ? Math.abs(Math.sin(this.skid.angle)) : 0;
+  }
+
+  catchSlide(b: SkateBoard, park: Park, offset: number, approach: number, reverse: boolean) {
+    this.skid = null;
+    if (b.speed < SKATE_SLIDE.entrySpeed || underMonitor(park, b)) return;
+    const yaw = b.heading + offset;
+    if (Math.abs(Math.sin(yaw - approach)) < Math.sin(SKATE_SLIDE.entryAngle)) return;
+    const ramp = contact(park, b);
+    const scale = Math.hypot(1, slopeAt(ramp, b));
+    const vx = b.vx * (ramp?.axis === "x" ? scale : 1);
+    const vz = b.vz * (ramp?.axis === "z" ? scale : 1);
+    const line = Math.atan2(-vz, vx) + (reverse ? Math.PI : 0);
+    const difference = angleTo(line, yaw);
+    const swap = Math.abs(difference) > Math.PI / 2 ? Math.sign(difference) * Math.PI : 0;
+    const angle = difference - swap;
+    if (Math.abs(angle) < SKATE_SLIDE.entryAngle) return;
+    const duration = SKATE_SLIDE.settleTime + SKATE_SLIDE.turnTime * Math.abs(angle) / (Math.PI / 2);
+    this.skid = { start: angle, angle, elapsed: 0, duration };
+    this.angular = 0;
+    b.heading += angleTo(b.heading, line);
+    b.sliding = b.braking = true;
+    return swap;
+  }
+
+  private settleSlide() {
+    const skid = this.skid;
+    if (!skid) return;
+    skid.elapsed += dt;
+    if (skid.elapsed >= skid.duration) this.skid = null;
+    else skid.angle = skid.start * (1 - MathUtils.smootherstep(skid.elapsed, 0, skid.duration));
   }
 
   private drive(b: SkateBoard, input: SkateInput, park: Park) {
@@ -90,19 +130,23 @@ export class Trucks {
     let longitudinal = vx * forward - vz * across;
     const lateral = vx * across + vz * forward;
     const brake = input.wants("brake") || (input.held("up") && input.held("down"));
-    b.braking = brake || input.z * longitudinal > .02;
-    b.sliding = brake && Math.abs(input.x) > .3 && b.speed >= (b.sliding ? .1 : ride.slideSpeed);
+    const drift = brake && Math.abs(input.x) > .3 && b.speed >= (b.sliding ? .1 : ride.slideSpeed);
+    if (drift && this.skid && this.skid.angle * input.x < 0) this.skid = null;
+    else this.settleSlide();
+    b.braking = !!this.skid || brake || input.z * longitudinal > .02;
+    b.sliding = !!this.skid || drift;
     const target = this.drive(b, input, park);
     const speed = Math.abs(longitudinal);
     const steer = lerp(ride.pivot, ride.turn, clamp(speed / ride.carveSpeed, 0, 1));
     const stability = lerp(1, ride.highSpeedTurn, MathUtils.smoothstep(speed, ride.cruise, ride.turbo));
-    const turn = this.steer(b, input.x, underMonitor(park, b) ? ride.tunnelTurn : b.sliding ? .73 : steer * stability);
+    const turn = this.steer(b, input.x, underMonitor(park, b) ? ride.tunnelTurn : b.sliding ? SKATE_SLIDE.steerRate : steer * stability);
 
     const gravity = ride.gravity * slope / scale;
     const along = ramp?.axis === "z" ? -across : forward;
     const side = ramp?.axis === "z" ? forward : across;
     if (b.braking) {
-      const effort = b.sliding ? ride.slideDrag : ride.braking;
+      const effort = this.skid && !brake ? lerp(ride.rolling, ride.slideDrag, Math.sin(this.skid.angle) ** 2)
+        : b.sliding ? ride.slideDrag : ride.braking;
       longitudinal = approach(longitudinal, 0, effort * dt / (brake ? 1 : scale));
       if (!brake) longitudinal -= gravity * along * dt;
     } else {
@@ -141,6 +185,7 @@ export class Trucks {
   }
 
   fly(b: SkateBoard, input: SkateInput, park: Park) {
+    this.settleSlide();
     b.braking = false;
     b.boost = damp(b.boost, 0, 6, dt);
     this.steer(b, input.x, ride.airTurn);
@@ -155,7 +200,8 @@ export class Trucks {
     const { bounds, tunnel } = park;
     const gap = ride.wallClearance;
     let x = Math.min(nextX, bounds.right);
-    let z = Math.max(nextZ, park.wallRide(x, bounds.back) ? bounds.back : bounds.back + gap);
+    const back = nextZ > b.z || park.wallRide(x, bounds.back) ? bounds.back : bounds.back + gap;
+    let z = Math.max(nextZ, back);
     if (b.y + ride.curb > tunnel.height && b.y < park.roof.height - ride.curb && contains(tunnel, x, z)) {
       if (b.x <= tunnel.left || b.x >= tunnel.right) x = b.x <= tunnel.left ? tunnel.left : tunnel.right;
     }

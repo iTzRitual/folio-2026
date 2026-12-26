@@ -60,13 +60,12 @@ function testRun(portrait = false) {
   function grindLowRail(boost = false) {
     const rail = game.park.rails[0];
     key("KeyW", true);
-    key("KeyE", true);
     if (boost) key("ShiftLeft", true);
     const speed = boost ? ride.turbo : ride.cruise;
     const time = (ride.ollie + Math.sqrt(ride.ollie ** 2 - 2 * ride.gravity * rail.y)) / ride.gravity;
     until(() => board.x >= rail.x1 + BOARD_LENGTH / 2 - speed * time, "ollie before low rail");
     assert.equal(board.mode, "ride");
-    tap("Space");
+    tap("KeyN");
     until(() => board.mode === "grind", "landing on low rail", 1);
     assert.deepEqual(tricks(), ["Ollie", "50-50 Grind"]);
     return rail;
@@ -74,8 +73,20 @@ function testRun(portrait = false) {
   return { game, events, board, input, run, tricks, until, face, rideTo, grindLowRail };
 }
 
+{
+  const { input, events, run } = testRun();
+  const dispose = input.bind();
+  for (const code of ["Space", "KeyE", "KeyQ", "KeyB"]) {
+    assert(!key(code, true));
+    assert(!key(code, false));
+  }
+  run(1);
+  assert.deepEqual(events, []);
+  dispose();
+}
+
 const moves: [string, SkateFlick, string][] = [
-  ["Space", "ollie", "Ollie"],
+  ["KeyN", "ollie", "Ollie"],
   ["KeyJ", "kickflip", "Kickflip"],
   ["KeyK", "shove", "Pop Shove-it"],
   ["KeyU", "heelflip", "Heelflip"],
@@ -124,10 +135,12 @@ for (const [code, sign] of [["KeyW", 1], ["KeyS", -1]] as const) {
   const push = (board.x - start) * sign;
   assert(push > .004 && push < BOARD_LENGTH / 2, "A quick push is captured at 10 fps");
   assert(board.speed > 0, "Coast after releasing the drive key");
-  key("KeyB", true);
+  key("KeyW", true);
+  key("KeyS", true);
   run(.2);
   assert.equal(board.speed, 0);
-  key("KeyB", false);
+  key("KeyS", false);
+  key("KeyW", false);
   const stop = board.x;
   tap(code);
   tap(code);
@@ -166,7 +179,7 @@ for (const [code, sign] of [["KeyA", 1], ["KeyD", -1]] as const) {
   key("KeyA", true);
   key("ArrowLeft", false);
   assert.equal(input.x, -1);
-  key("Space", true);
+  key("KeyN", true);
   run(.2);
   keyboard.dispatchEvent(new Event("blur"));
   run(.8);
@@ -234,9 +247,8 @@ for (const portrait of [false, true]) {
   const { input, board, game, until, events } = testRun(portrait);
   const dispose = input.bind();
   key("KeyW", true);
-  key("KeyE", true);
   until(() => {
-    assert.equal(board.mode, "ride", "E cannot auto-pop or grind from the ground");
+    assert.equal(board.mode, "ride", "Riding under the rail cannot pop or start a grind");
     assert.equal(board.y, board.ground);
     return board.x > game.park.rails[0].x2 + BOARD_LENGTH;
   }, "ride past the entire low rail");
@@ -252,8 +264,8 @@ for (const grind of [false, true]) {
   input.flick("kickflip");
   until(() => board.vy < 0, "descending above rail height", 1);
   assert(board.y > rail.y && board.mode === "air");
-  input.set("grind", grind);
-  until(() => board.mode !== "air", "landing with or without E", 1);
+  if (!grind) board.z += .04;
+  until(() => board.mode !== "air", "landing on or alongside the rail", 1);
   assert.equal(board.mode, grind ? "grind" : "ride");
   assert.equal(board.y, grind ? rail.y : rail.base);
   assert.deepEqual(tricks(), grind ? ["Kickflip", "50-50 Grind"] : ["Kickflip"]);
@@ -267,11 +279,11 @@ for (const portrait of [false, true]) {
   tap("KeyJ");
   until(() => tricks().includes("Kickflip"), "kickflip out of the grind", 1);
   tap("KeyK");
-  key("KeyQ", true);
+  key("KeyM", true);
   until(() => board.mode === "manual", "manual catch", 1);
   assert.deepEqual(tricks(), ["Ollie", "50-50 Grind", "Kickflip", "Pop Shove-it", "Manual"]);
   assert(!events.some(e => e.type === "land"));
-  key("KeyQ", false);
+  key("KeyM", false);
   until(() => board.mode === "ride", "manual release", 1);
   assert.equal(events.at(-1)?.type, "land");
   tap("KeyR");
@@ -325,10 +337,10 @@ for (const boost of [false, true]) {
   const { board, input, run, until, grindLowRail } = testRun();
   const dispose = input.bind();
   grindLowRail();
-  key("Space", true);
+  key("KeyN", true);
   until(() => board.mode === "air", "leaving the rail while charging", 1);
   assert.equal(board.charge, 1);
-  key("Space", false);
+  key("KeyN", false);
   run(tick);
   assert(board.vy > ride.charged - .03);
   dispose();
@@ -347,7 +359,7 @@ for (const boost of [false, true]) {
   key("KeyW", true);
   key("KeyD", true);
   key("ShiftLeft", true);
-  key("Space", true);
+  key("KeyN", true);
   run(.13);
   assert(board.charge > 0 && board.speed > 0);
   tap("KeyI");
@@ -361,7 +373,7 @@ for (const boost of [false, true]) {
   assert.equal(input.x, 1);
   assert.equal(input.z, -1);
   assert(input.held("boost"));
-  key("Space", false);
+  key("KeyN", false);
   run(.1);
   assert(board.boost > .5 && board.speed > 0 && board.heading < saved.heading);
   assert(!events.some(e => e.type === "pop"));
@@ -500,13 +512,13 @@ for (const portrait of [false, true]) {
     }, `crossing the tunnel at x=${x}`);
   }
   crossTo(tunnel.right - BOARD_LENGTH);
-  tap("Space");
+  tap("KeyN");
   crossTo(tunnel.right - BOARD_LENGTH * 2);
   tap("KeyJ");
   crossTo((tunnel.left + tunnel.right) / 2);
-  key("KeyQ", true);
+  key("KeyM", true);
   crossTo(tunnel.left + BOARD_LENGTH * 2);
-  key("KeyQ", false);
+  key("KeyM", false);
   crossTo(tunnel.left - BOARD_LENGTH);
   assert.deepEqual(tricks(), ["Backstage"]);
   assert.deepEqual(events.map(e => e.type), ["trick", "land"]);
@@ -521,10 +533,10 @@ for (const portrait of [false, true]) {
   key("KeyW", true);
   const passage = portrait ? -.493 : -.29;
   until(() => board.x <= passage + brakingDistance(board.speed), "west exit past the CRT");
-  key("KeyW", false);
-  key("KeyB", true);
+  key("KeyS", true);
   until(() => board.speed < .001, "braking beside the left speaker", 1);
-  key("KeyB", false);
+  key("KeyS", false);
+  key("KeyW", false);
   if (!portrait) {
     rideTo(passage, -.242);
     rideTo(-.207, -.166);
@@ -589,7 +601,7 @@ for (const portrait of [false, true]) {
 }
 
 for (const portrait of [false, true]) {
-  const { input, board, until, tricks, rideTo, face } = testRun(portrait);
+  const { game, input, board, until, tricks, rideTo, face } = testRun(portrait);
   rideTo(1.015, board.z);
   face(Math.PI / 2);
   input.set("up", true);
@@ -597,28 +609,33 @@ for (const portrait of [false, true]) {
   until(() => board.wallRide && board.vy <= 0, "wallride apex");
   input.flick("ollie");
   until(() => board.mode === "grind", "transfer from wall to rear rail", 1);
-  assert.deepEqual(tricks(), ["Wallride", "Ollie", "50-50 Grind", "Wall to Rail"]);
+  const bar = game.park.rails.find(r => r.name === "Back Rail")!;
+  assert.equal(board.y, bar.y);
+  assert(Math.abs(board.z - bar.z1) < ride.catchRadius);
+  assert.deepEqual(tricks(), ["Wallride", "Ollie", "Boardslide", "Wall to Rail"]);
 }
 
 for (const portrait of [false, true]) {
-  const { input, board, game, until, tricks, rideTo, face } = testRun(portrait);
-  const bar = game.park.rails.find(r => r.name === "Back Rail")!;
-  rideTo(.91, board.z);
-  rideTo(.91, bar.z1);
-  rideTo(bar.x1, bar.z1);
-  face(0);
-  input.set("up", true);
-  input.set("boost", true);
-  input.set("grind", true);
-  until(() => board.speed >= .49, "turbo run-up to the rear rail", 1);
-  input.flick("kickflip");
-  until(() => board.mode === "grind", "kickflip onto the rear rail", 1);
-  input.set("left", true);
-  input.flick("ollie");
-  until(() => board.heading > 1, "steering towards the rear wall", .5);
-  input.set("left", false);
-  until(() => board.wallRide, "transfer from rear rail to wall", 1.5);
-  assert.deepEqual(tricks(), ["Kickflip", "50-50 Grind", "Ollie", "Wallride", "Rail to Wall"]);
+  for (const pop of [false, true]) {
+    const { input, board, game, until, tricks, rideTo, face } = testRun(portrait);
+    const bar = game.park.rails.find(r => r.name === "Back Rail")!;
+    rideTo(.91, board.z);
+    rideTo(.91, bar.z1);
+    rideTo(bar.x1, bar.z1);
+    face(0);
+    input.set("up", true);
+    input.set("boost", true);
+    input.set("grind", true);
+    until(() => board.speed >= .49, "turbo run-up to the rear rail", 1);
+    input.flick("kickflip");
+    until(() => board.mode === "grind", "kickflip onto the rear rail", 1);
+    input.set("left", true);
+    if (pop) input.flick("ollie");
+    until(() => board.heading > (pop ? 1 : 1.3), "steering towards the rear wall", .5);
+    input.set("left", false);
+    until(() => board.wallRide, "transfer from rear rail to wall", 1.5);
+    assert.deepEqual(tricks(), ["Kickflip", "50-50 Grind", ...(pop ? ["Ollie"] : []), "Wallride", "Rail to Wall"]);
+  }
 }
 
 function line(fps: number) {

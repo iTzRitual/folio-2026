@@ -52,7 +52,6 @@ export const SKATE = {
     dropBuffer: .18,
     coyoteTime: .08,
     catchRadius: .03,
-    railClearance: .009,
     axleOffset: .31,
     clearance: .025,
     curb: .011,

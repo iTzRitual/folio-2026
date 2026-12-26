@@ -1,6 +1,7 @@
 import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Shape } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { SKATE_PARK } from "@/config/skatePark";
+import { copingLine, rampEdges, trimWidth } from "@/lib/skate/edges";
 import type { Park, Ramp } from "@/lib/skate/park";
 
 const colors = SKATE_PARK.colors;
@@ -39,11 +40,14 @@ export function extensionGeometry() {
   return geometry;
 }
 
-export function rampSurface(ramp: Ramp) {
+export function rampSurface(ramp: Ramp, park: Park) {
   const { axis, kind, profile } = ramp;
   const near = axis === "x" ? ramp.front : -ramp.left;
   const far = axis === "x" ? ramp.back : -ramp.right;
-  const edge = kind === "bridge" ? .004 : .003;
+  const edge = trimWidth(ramp);
+  const lines = rampEdges(park, ramp);
+  const deck = kind === "bridge" || kind === "wall" ? colors.deck : colors.bank;
+  const trim = new Color(colors.trim), edgeBase = new Color(deck);
   const positions: number[] = [], indices: number[] = [], tints: number[] = [];
   const surface: number[] = [];
   const color = new Color();
@@ -63,11 +67,12 @@ export function rampSurface(ramp: Ramp) {
     else positions.push(-v, y, u);
     tints.push(color.r, color.g, color.b);
   }
-  function strip(from: number, to: number, top: boolean, bottom: boolean, paint: string) {
+  function strip(from: number, to: number, top: boolean, bottom: boolean, paint: string, inside?: 1 | -1) {
     color.set(paint);
     const start = positions.length / 3;
     if (top && !bottom) surface.push(start);
     for (const [u, y] of profile) {
+      if (inside) color.copy(lines.some(line => line.inside === inside && u >= line.start && u <= line.end) ? trim : edgeBase);
       const under = underside(u, y);
       const i = positions.length / 3;
       vertex(u, top ? y : under, from);
@@ -76,9 +81,9 @@ export function rampSurface(ramp: Ramp) {
       indices.push(i - 2, i, i + 1, i - 2, i + 1, i - 1);
     }
   }
-  strip(near, near - edge, true, false, colors.trim);
-  strip(near - edge, far + edge, true, false, kind === "bridge" || kind === "wall" ? colors.deck : colors.bank);
-  strip(far + edge, far, true, false, colors.trim);
+  strip(near, near - edge, true, false, deck, axis === "x" ? -1 : 1);
+  strip(near - edge, far + edge, true, false, deck);
+  strip(far + edge, far, true, false, deck, axis === "x" ? 1 : -1);
   strip(near, near, false, false, colors.base);
   strip(far, far, true, true, colors.base);
   if (kind === "bridge") strip(far, near, false, true, colors.base);
@@ -152,14 +157,11 @@ function hardware() {
 
 export function coping(ramp: Ramp) {
   const part = hardware();
-  const first = ramp.profile[0], last = ramp.profile[ramp.profile.length - 1];
-  const [u, y] = first[1] > last[1] ? first : last;
+  const { axis, start, end, cross, length, heightAt } = copingLine(ramp);
+  const mid = (start + end) / 2;
   const radius = .0035, overhang = .0008;
-  if (ramp.axis === "z") {
-    part.rod((ramp.left + ramp.right) / 2, y - radius, u, radius, ramp.right - ramp.left + 2 * overhang, "x", colors.steel);
-  } else {
-    part.rod(u, y - radius, (ramp.front + ramp.back) / 2, radius, ramp.front - ramp.back + 2 * overhang, "z", colors.steel);
-  }
+  part.rod(axis === "x" ? mid : cross, heightAt(mid) - radius, axis === "z" ? mid : cross,
+    radius, length + 2 * overhang, axis, colors.steel);
   return part.assemble();
 }
 

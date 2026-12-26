@@ -52,9 +52,9 @@ export function slopeAt(ramp: Ramp | undefined, b: Position) {
   return ramp ? rampSlope(ramp, b.x, b.z) : 0;
 }
 
-export function wheelLift(ramp: Ramp, b: Position & { heading: number }, axle: number) {
+export function wheelLift(ramp: Ramp, b: Position & { yaw: number }, axle: number) {
   const x = ramp.axis === "x";
-  const along = x ? Math.cos(b.heading) : -Math.sin(b.heading);
+  const along = x ? Math.cos(b.yaw) : -Math.sin(b.yaw);
   const reach = axle * (Math.abs(along) + Math.sqrt(Math.max(0, 1 - along * along)) * .34);
   const slope = slopeAt(ramp, b);
   const cos = 1 / Math.hypot(1, slope), sin = slope * cos;

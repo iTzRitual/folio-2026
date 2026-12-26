@@ -3,12 +3,12 @@ import { SKATE } from "@/config/skate";
 const keys = {
   ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
   ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
-  ShiftLeft: "boost", ShiftRight: "boost", KeyB: "brake", Space: "jump",
+  ShiftLeft: "boost", ShiftRight: "boost", KeyN: "jump",
   KeyJ: "flip", KeyK: "shove", KeyU: "heel", KeyI: "varial", KeyO: "360",
-  KeyL: "grind", KeyE: "grind", KeyM: "manual", KeyQ: "manual", KeyR: "reset",
+  KeyL: "grind", KeyM: "manual", KeyR: "reset",
 } as const;
 
-export type SkateAction = (typeof keys)[keyof typeof keys];
+export type SkateAction = (typeof keys)[keyof typeof keys] | "brake";
 export type SkateFlick = "ollie" | "kickflip" | "heelflip" | "shove" | "360" | "varial";
 
 const shortcuts: Partial<Record<SkateAction, SkateFlick>> = {
@@ -75,6 +75,10 @@ export class SkateInput {
     const reverse = opposite[action];
     if (reverse) {
       this.until.delete(reverse);
+      if (this.active.has(reverse)) {
+        this.until.delete(action);
+        return;
+      }
       const duration = action === "left" || action === "right" ? steer : push;
       const start = Math.max(this.tick, this.until.get(action) ?? 0);
       this.until.set(action, Math.min(this.tick + 2 * duration, start + duration));

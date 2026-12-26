@@ -21,17 +21,21 @@ export function Sparks({ run }: { run: SkateSession }) {
     const state = pool.current;
     const b = run.game.board;
     if (b.mode === "grind" && !run.leaving) {
+      const speed = Math.hypot(b.vx, b.vz) || 1;
+      const dx = b.vx / speed, dz = b.vz / speed;
       state.carry += dt * rate;
       while (state.carry >= 1) {
         const p = state.particles[state.next];
         state.next = (state.next + 1) % count;
         state.carry--;
-        p.x = b.x - Math.sign(b.vx) * .012;
-        p.y = b.y + .002;
-        p.z = b.z;
-        p.vx = -b.vx * (.16 + Math.random() * .52);
-        p.vy = Math.random() * .25;
-        p.vz = (Math.random() - .5) * .26;
+        const scatter = (Math.random() - .5) * .26;
+        const trail = .16 + Math.random() * .52;
+        p.x = b.x - dx * .012;
+        p.y = b.y + .002 - b.vy / speed * .012;
+        p.z = b.z - dz * .012;
+        p.vx = -b.vx * trail - dz * scatter;
+        p.vy = Math.random() * .25 - b.vy * trail;
+        p.vz = -b.vz * trail + dx * scatter;
         p.age = 0;
       }
     }

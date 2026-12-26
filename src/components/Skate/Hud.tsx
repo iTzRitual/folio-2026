@@ -6,10 +6,10 @@ import styles from "./skate.module.css";
 
 const format = new Intl.NumberFormat("en-US");
 const touchKeys = [
-  ["manual", "Manual"], ["grind", "Grind"], ["boost", "Turbo"], ["jump", "Ollie"],
+  ["manual", "Manual"], ["grind", "Wallride"], ["boost", "Turbo"], ["jump", "Ollie"],
 ] as const;
 const flicks = [
-  ["ollie", "Space", "↓ ↑", "M16 26V5m-6 6 6-6 6 6"],
+  ["ollie", "N", "↓ ↑", "M16 26V5m-6 6 6-6 6 6"],
   ["kickflip", "J", "↓ ↖", "M25 25 7 7h9M7 7v9"],
   ["heelflip", "U", "↓ ↗", "M7 25 25 7h-9m9 0v9"],
   ["shove", "K", "↓ ←", "M27 16H5l6-6m-6 6 6 6"],
@@ -54,7 +54,7 @@ function Guide({ run }: { run: SkateSession }) {
   return <section className={styles.guide}>
     <div>
       <h2>Trick list</h2>
-      <p>Hold Space on the way up a ramp. Release near the lip for a higher air. Or hold the left mouse button, draw a stroke and release.</p>
+      <p>Hold the left mouse button, draw a stroke and release. On a keyboard, hold N and release near the lip for a higher ollie.</p>
       <table>
         <thead><tr><th>Move</th><th>Mouse</th><th>Key</th><th>Stick</th></tr></thead>
         <tbody>{flicks.map(([move, key, pad, path]) =>
@@ -69,15 +69,15 @@ function Guide({ run }: { run: SkateSession }) {
         <div><dt>Push / reverse</dt><dd>W / S · LS ↑ ↓</dd></div>
         <div><dt>Carve</dt><dd>A / D · LS ← →</dd></div>
         <div><dt>Turbo</dt><dd>Shift · RB</dd></div>
-        <div><dt>Brake / slide</dt><dd>B · LB</dd></div>
-        <div><dt>Grind / wallride</dt><dd>RMB / E / L · RT</dd></div>
-        <div><dt>Manual</dt><dd>Q / M · LT</dd></div>
+        <div><dt>Brake / slide</dt><dd>W + S · LB</dd></div>
+        <div><dt>Wallride</dt><dd>RMB / L · RT</dd></div>
+        <div><dt>Manual</dt><dd>M · LT</dd></div>
         <div><dt>Swap cameras</dt><dd>C · R3</dd></div>
         <div><dt>Retry</dt><dd>R · View</dd></div>
         <div><dt>Set / clear marker</dt><dd>F · L3</dd></div>
         <div><dt>Spin in air</dt><dd>A / D · LS ← →</dd></div>
       </dl>
-      <p>Pop before the rail, then hold E or RT to land a grind. Jump off and hold Q or LT to link a manual. Follow the dashed left turn to ride up the CRT.</p>
+      <p>Land in line with a rail or ride along a ramp edge to grind. Steer away or pop out. Land sideways to powerslide. Hold M or LT to link a manual.</p>
       {run.score.best.line && <p className={styles.record}>Best combo · {format.format(run.score.best.score)}<br/>{run.score.best.line}</p>}
       <footer>
         <button onClick={run.togglePause}>Resume <kbd>{run.usingPad ? "A / ×" : "P"}</kbd></button>
@@ -113,14 +113,12 @@ function Hints({ pad, marked }: { pad: boolean; marked: boolean }) {
   return <div className={styles.keys} data-pad={pad || undefined}>
     {pad ? <>
       <span><kbd>LS</kbd> Ride</span><span><kbd>RS</kbd> ↓ Flick ↑</span>
-      <span><kbd>RT</kbd> Grind</span><span><kbd>LT</kbd> Manual</span>
+      <span><kbd>RT</kbd> Wallride</span><span><kbd>LT</kbd> Manual</span>
       <span><kbd>RB</kbd> Turbo</span><span><kbd>LB</kbd> Brake</span>
       <span><kbd>L3</kbd> {marked ? "Clear" : "Marker"}</span><span><kbd>View</kbd> Retry</span>
     </> : <>
       <span><kbd>W S</kbd> Ride</span><span><kbd>A D</kbd> Turn</span>
-      <span><kbd>Shift</kbd> Turbo</span><span><kbd>Space</kbd> Hold & release</span>
-      <span><kbd>E</kbd> Grind</span><span><kbd>Q</kbd> Manual</span>
-      <span><kbd>B</kbd> Brake</span><span><kbd>F</kbd> {marked ? "Clear" : "Marker"}</span>
+      <span><kbd>Shift</kbd> Turbo</span><span><kbd>F</kbd> {marked ? "Clear" : "Marker"}</span>
       <span><kbd>R</kbd> Retry</span>
       <span className={styles.drawHint}>Mouse <kbd>↖ ↑ ↗</kbd> Flick</span>
     </>}

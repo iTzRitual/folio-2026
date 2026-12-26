@@ -117,6 +117,7 @@ function createMixer(ctx: AudioContext) {
     const moving = Math.min(1, speed / SKATE.ride.turbo);
     const pressure = moving ** .68;
     const grinding = mode === "grind";
+    const skid = board.sliding;
     const onGround = mode === "ride" || mode === "manual";
     const weight = mode === "manual" ? .68 : onGround ? 1 : 0;
     const floor = surface(board, park);
@@ -125,8 +126,8 @@ function createMixer(ctx: AudioContext) {
     const drag = board.braking ? 1 : board.wallRide ? .42 : Math.max(0, Math.min(1, (slip - .075) * 4));
     const rate = .36 + 1.18 * moving;
     wheels(weight * rumble * pressure, pitch * (.62 + moving), rate);
-    hiss((grinding ? .32 : weight * grit) * pressure, grinding ? 3430 : 1210 + 1460 * moving, rate);
-    scrape((grinding ? .53 : weight * drag * .41) * pressure, grinding ? 1710 : 930 + moving * 410, rate * .8);
+    hiss((grinding ? .32 : skid ? .21 : weight * grit) * pressure, grinding ? 3430 : skid ? 2540 : 1210 + 1460 * moving, rate);
+    scrape((grinding ? .53 : skid ? .48 : weight * drag * .41) * pressure, grinding ? 1710 : 930 + moving * 410, rate * .8);
     wind(boost * pressure * .35, 185 + boost * 420 + moving * 530, .85 + moving);
     if (!boosting && boost > .39 && speed > .1) {
       boosting = true;

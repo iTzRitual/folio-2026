@@ -1,0 +1,18 @@
+export const SKATE_GRIND = {
+  railRadius: .017,
+  edgeRadius: .0075,
+  edgeAssist: .012,
+  contact: .002,
+  copingContact: .005,
+  alignment: .89,
+  assistedAlignment: .63,
+  wallTransferAlignment: .41,
+  boardslideAlignment: .52,
+  capture: 46,
+  drag: .085,
+  stall: .064,
+  exitSteer: .4,
+  popSteer: .58,
+  turnTime: .085,
+  turnDeadZone: .3,
+} as const;

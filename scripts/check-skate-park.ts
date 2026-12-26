@@ -3,7 +3,11 @@ import { readFileSync } from "node:fs";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
 import { CONFIG } from "../src/config/constants";
 import { SKATE } from "../src/config/skate";
+import { SKATE_GRIND } from "../src/config/skateGrind";
 import { SKATE_PARK } from "../src/config/skatePark";
+import { makeGrindLines } from "../src/lib/skate/edges";
+import { advanceGrind, catchGrind, engageGrind } from "../src/lib/skate/grind";
+import { SkateInput } from "../src/lib/skate/input";
 import { BOARD_LENGTH, contains, createPark, PARK_LANDINGS, profileSegment, rampHeight, rampSlope, type Ramp } from "../src/lib/skate/park";
 import { coping, extensionGeometry, railHardware, rampSurface } from "../src/components/Skate/ParkGeometry";
 import { boostMarks, turnMarks } from "../src/components/Skate/ParkPrint";
@@ -317,10 +321,106 @@ for (const portrait of [false, true]) {
   near(route([[-.4, .295], [bounds.right, .295]]).highest, .159);
   near(route([[.91, .295], [bounds.left, .295]]).highest, .126);
 
+  const lines = makeGrindLines(park);
+  assert.deepEqual(lines.filter(line => line.rail).map(line => line.rail), rails);
+  const copings = ramps.filter(part => ["wall", "quarter", "kicker"].includes(part.kind));
+  assert.deepEqual(lines.filter(line => line.kind === "coping").map(line => line.ramp), copings);
+  for (const ramp of ramps.filter(r => r.kind === "bank" || r.kind === "kicker" || r.kind === "bridge")) {
+    for (const inside of [-1, 1]) {
+      assert(lines.some(line => line.ramp === ramp && line.kind === "edge" && line.inside === inside));
+    }
+  }
+  for (const line of lines) {
+    const { rail, ramp, kind, axis, cross, length, start, end, positionAt, distanceAlong, heightAt, slopeAt } = line;
+    assert(length >= deck && end > start);
+    if (kind === "edge" && ramp?.kind === "quarter" && ramp.back < spawn.z && ramp.front > spawn.z) {
+      assert(Math.abs(cross - rails[0].z1) > SKATE_GRIND.edgeRadius, "Quarter catches a rider exiting Low Rail");
+    }
+    near(positionAt(-1), start);
+    near(positionAt(length + 1), end);
+    near(distanceAlong(start - 1), 0);
+    near(distanceAlong(end + 1), length);
+    for (const direction of [-1, 1]) {
+      const b = spawnBoard(park), input = new SkateInput();
+      input.set("up", true);
+      const s = direction > 0 ? start : end;
+      const slope = slopeAt(s);
+      b[axis] = s;
+      b[axis === "x" ? "z" : "x"] = cross;
+      b.speed = SKATE.ride.cruise;
+      const speed = direction * b.speed / Math.hypot(1, slope);
+      b[axis === "x" ? "vx" : "vz"] = speed;
+      b.heading = b.yaw = Math.atan2(-b.vz, b.vx);
+      b.y = heightAt(s);
+      b.ground = rail?.base ?? b.y;
+      b.mode = rail ? "air" : "ride";
+      b.vy = rail ? -SKATE.ride.grindSpeed : speed * slope;
+      const grind = catchGrind(lines, b, input, false);
+      assert(grind && grind.line === line, `Could not catch ${line.name} at ${s}`);
+      engageGrind(grind, b, park);
+      const steps = Math.ceil(3 * length / (b.speed * SKATE.ride.tick));
+      for (let i = 0; i < steps; i++) if (advanceGrind(grind, b, input, park)) break;
+      near(b[axis], direction > 0 ? end : start);
+      near(b.y, heightAt(b[axis]));
+    }
+    const geometry = rail ? railHardware(rail, rail.base, groundHeight)
+      : kind === "coping" ? coping(ramp!) : rampSurface(ramp!, park);
+    const mesh = new Mesh(geometry, new MeshBasicMaterial());
+    const boundary = kind === "edge" ? ramp!.profile.filter(([s]) => s >= start && s <= end).map(([s]) => s) : [start, end];
+    near(boundary[0], start);
+    near(boundary.at(-1)!, end);
+    for (let i = 1; i < boundary.length; i++) {
+      const a = boundary[i - 1], b = boundary[i];
+      const dh = heightAt(b) - heightAt(a);
+      near(distanceAlong(b) - distanceAlong(a), Math.hypot(b - a, dh));
+      near(slopeAt((a + b) / 2), dh / (b - a));
+    }
+    for (let i = 0; i < 80; i++) {
+      const distance = length * (i + .5) / 80;
+      const s = positionAt(distance);
+      near(distanceAlong(s), distance);
+      const x = axis === "x" ? s : cross, z = axis === "z" ? s : cross, y = heightAt(s);
+      assert(park.supported(x, z));
+      const slope = slopeAt(s), reach = deck / (2 * Math.hypot(1, slope));
+      for (const tip of [-reach, reach]) {
+        for (const side of [-halfWidth, halfWidth]) {
+          const px = x + (axis === "x" ? tip : side), pz = z + (axis === "z" ? tip : side);
+          for (const wall of walls) {
+            assert(y + tip * slope >= wall.height || !contains(wall, px, pz),
+              `${line.name} passes through ${wall.name} at ${px}, ${pz}`);
+          }
+        }
+      }
+      ray.ray.origin.set(x, 1, z);
+      const hit = ray.intersectObject(mesh)[0];
+      assert(hit?.face, `Grind outside ${line.name} at ${x}, ${z}`);
+      near(hit.point.y, y);
+      if (!ramp) continue;
+      near(groundHeight(x, z), y);
+      const inside = line.inside!;
+      assert(inside === 1 || inside === -1);
+      const dx = axis === "z" ? inside : 0, dz = axis === "x" ? inside : 0;
+      assert(contains(ramp, x + dx * width, z + dz * width));
+      if (kind === "coping") {
+        assert(rampHeight(ramp, x + dx * width, z + dz * width) < y);
+        continue;
+      }
+      assert(!contains(ramp, x - dx * width, z - dz * width));
+      const tint = geometry.getAttribute("color");
+      assert([hit.face.a, hit.face.b, hit.face.c].every(j => tint.getX(j) > .6), "Unmarked grind edge");
+      assert(y - groundHeight(x - dx * width, z - dz * width) >= SKATE.ride.curb,
+        `Unexposed ${line.name} at ${x}, ${z}`);
+      near(slopeAt(s), rampSlope(ramp, x, z));
+      if (ramp.kind === "quarter" || ramp.kind === "wall") assert(Math.abs(slopeAt(s)) <= Math.sqrt(3));
+    }
+    geometry.dispose();
+    mesh.material.dispose();
+  }
+
   for (const part of ramps) {
     assert(PARK_LANDINGS[part.drop] > 0);
     checkTransition(part);
-    const geometry = rampSurface(part);
+    const geometry = rampSurface(part, park);
     const mesh = new Mesh(geometry, new MeshBasicMaterial());
     const profile = part.profile;
     for (const prop of fixtures) {
@@ -422,4 +522,4 @@ for (const portrait of [false, true]) {
     model.dispose();
   }
 }
-console.log("PASS: both layouts have continuous ramp profiles, deck clearance, working underpasses and matching mesh contacts.");
+console.log("PASS: both layouts have continuous ramp profiles, working underpasses and grind lines matching the visible geometry.");

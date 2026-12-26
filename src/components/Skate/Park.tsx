@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import { DoubleSide, MathUtils, type BufferGeometry, type Group, type Mesh } from "three";
 import { SKATE_PARK } from "@/config/skatePark";
+import { hasCoping } from "@/lib/skate/edges";
 import { PARK_LANDINGS, type Park, type Ramp } from "@/lib/skate/park";
 import { useStudioSubject } from "../Workstation/StudioRoom";
 import { coping, extensionGeometry, railHardware, rampSurface } from "./ParkGeometry";
@@ -50,8 +51,8 @@ function Boosts({ park, support }: { park: Park; support?: Ramp }) {
 }
 
 function Obstacle({ ramp, park }: { ramp: Ramp; park: Park }) {
-  const geometry = useMemo(() => rampSurface(ramp), [ramp]);
-  const trim = useMemo(() => ramp.kind === "quarter" || ramp.kind === "wall" || ramp.kind === "kicker" ? coping(ramp) : null, [ramp]);
+  const geometry = useMemo(() => rampSurface(ramp, park), [ramp, park]);
+  const trim = useMemo(() => hasCoping(ramp) ? coping(ramp) : null, [ramp]);
   const bridge = ramp.kind === "bridge";
   useEffect(() => () => geometry.dispose(), [geometry]);
   return <group name={bridge ? "SkateBridge:" + ramp.left : "SkateRamp"} userData={{ ramp }}>
