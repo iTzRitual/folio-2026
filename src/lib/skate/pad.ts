@@ -1,5 +1,5 @@
 import type { SkateFlick, SkateInput } from "./input";
-import type { StrokePoint } from "./trace";
+import { StrokeMotion, type StrokePoint } from "./trace";
 import { moveLabel, Scoops } from "./gesture";
 import { SKATE_GESTURE } from "@/config/skateGesture";
 import { SKATE } from "@/config/skate";
@@ -43,6 +43,7 @@ export class SkatePad {
   private preload = 0;
   private centering = false;
   private traceId = 0;
+  private readonly motion = new StrokeMotion("pad");
   private scoops = new Scoops();
   private pullX = 0;
   private lastMotion = 0;
@@ -169,11 +170,12 @@ export class SkatePad {
       this.centering = !centered;
       return;
     }
+    const energy = this.motion.sample(rx, ry, now);
     if (!this.traceId) {
       if (centered || this.input.charging) return;
       this.traceId = trace.begin("pad");
     }
-    trace.point(this.traceId, rx, ry);
+    trace.point(this.traceId, rx, ry, energy);
     const trick = this.readFlick(rx, ry, now, reach);
     if (!trick) return;
     const nose = this.preload < 0;
@@ -252,6 +254,7 @@ export class SkatePad {
       else trace.clear();
     }
     this.preload = this.traceId = 0;
+    this.motion.reset();
     this.neutral = undefined;
     this.edge = undefined;
     this.pending = undefined;

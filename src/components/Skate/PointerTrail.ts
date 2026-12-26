@@ -1,4 +1,4 @@
-import { CanvasTexture, LinearFilter, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector4,
+import { CanvasTexture, LinearFilter, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Vector2, Vector4,
   type Camera, type WebGLRenderer } from "three";
 import { SKATE_GESTURE } from "@/config/skateGesture";
 import type { StrokePoint } from "@/lib/skate/trace";
@@ -25,6 +25,7 @@ export function createPointerTrail() {
   canvas.width = canvas.height = resolution;
   const ctx = canvas.getContext("2d")!;
   const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
   texture.flipY = texture.generateMipmaps = false;
   texture.minFilter = LinearFilter;
   const uniforms = {

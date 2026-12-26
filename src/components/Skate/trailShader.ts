@@ -7,12 +7,14 @@ float signalNoise(vec2 cell) {
 
 vec3 trailRead(sampler2D image, vec2 uv) {
   vec4 mask = texture2D(image, uv);
-  return vec3(mask.rg, 1.) * mask.a;
+  float glow = sqrt(mask.g) * mask.a;
+  return vec3(mask.r * mask.a, smoothstep(.34, .94, glow), glow);
 }
 
 vec4 phosphorTrail(sampler2D image, vec2 uv, vec2 pixel, vec2 p, float field, float energy) {
   float motion = step(.5, field);
-  float drive = mix(.29, 1., energy) * motion;
+  float speed = texture2D(image, uv).b;
+  float drive = (.045 + .955 * speed) * mix(.2, 1., energy) * motion;
   float row = floor(p.y / 2.);
   float grain = signalNoise(vec2(row, field));
   float block = signalNoise(vec2(floor(p.y / 6.), floor(field / 2.)));
@@ -21,18 +23,19 @@ vec4 phosphorTrail(sampler2D image, vec2 uv, vec2 pixel, vec2 p, float field, fl
   float sweep = 1. - smoothstep(.008, .082, band);
   float tear = max(sweep, smoothstep(.82, .97, block)) * drive;
   float drop = smoothstep(.73, .97, column) * drive;
-  float shift = (grain - .5) * (.45 * drive + 2.4 * tear) + (block - .5) * 4.8 * tear;
+  float shift = (grain - .5) * (.58 * drive + 2.6 * tear) + (block - .5) * 5.2 * tear;
   vec2 center = uv + pixel * vec2(shift, drop * (grain - .15) * 2.8);
-  vec2 split = pixel * vec2(2.6 + tear * 6., 1.5 + 3.9 * drop + 1.4 * tear);
+  vec2 split = pixel * vec2(.65 + 2.7 * drive + tear * 5., .42 + 1.5 * drive + 3.7 * drop + tear);
   vec3 ink = trailRead(image, center);
   vec3 left = trailRead(image, center + split);
   vec3 right = trailRead(image, center - split);
-  float smear = trailRead(image, center + 1.65 * split).g * .6
-              + trailRead(image, center + 2.2 * split).g * .4;
-  float pulse = (1. - smoothstep(.12, .39, band)) * motion;
-  float cyan = left.g * .62 + smear * (.12 + .38 * max(tear, drop));
-  float pink = right.g * (.58 + .33 * max(tear, drop));
-  float halo = ink.b * .54 + (left.b + right.b) * .23;
+  ink.rg = mix(ink.rg, .25 * (left.rg + 2. * ink.rg + right.rg), .68 * drive);
+  float smear = trailRead(image, center + 1.55 * split).b * .62
+              + trailRead(image, center + 2.15 * split).b * .38;
+  float pulse = (1. - smoothstep(.12, .39, band)) * drive;
+  float cyan = left.g * (.3 + .33 * drive) + smear * (.31 * drive + .37 * max(tear, drop));
+  float pink = right.g * (.26 + .34 * drive + .32 * max(tear, drop));
+  float halo = ink.b * .46 + (left.b + right.b) * (.08 + .32 * drive);
   vec3 color = vec3(.008, .29, .72) * halo;
   color += vec3(.0, .89, 1.0) * cyan + vec3(1., .015, .36) * pink;
   color += vec3(.03, .59, .87) * ink.g + vec3(.89, 1., 1.) * ink.r;

@@ -2,7 +2,7 @@ import { SKATE } from "@/config/skate";
 import { SKATE_GESTURE } from "@/config/skateGesture";
 import { FLIPS } from "@/config/skateTricks";
 import type { SkateFlick, SkateInput } from "./input";
-import type { StrokePoint } from "./trace";
+import { StrokeMotion, type StrokePoint } from "./trace";
 
 export type { StrokePoint } from "./trace";
 type Stroke = { move: SkateFlick; nose: boolean };
@@ -121,16 +121,18 @@ export function readStroke(points: readonly StrokePoint[]): SkateFlick | null {
 
 export class FlickStroke {
   readonly points: StrokePoint[] = [];
+  protected readonly motion = new StrokeMotion("mouse");
   private result?: Stroke | null;
 
-  add(x: number, y: number, final = false) {
+  add(x: number, y: number, final = false, at?: number) {
+    const energy = this.motion.sample(x, y, at);
     const last = this.points.at(-1);
     if (last && (final ? last.x === x && last.y === y : Math.hypot(last.x - x, last.y - y) < sample)) return;
     if (this.points.length >= maxSamples) {
       for (let i = 1; i < maxSamples / 2; i++) this.points[i] = this.points[i * 2];
       this.points.length = maxSamples / 2;
     }
-    this.points.push({ x, y });
+    this.points.push(energy === undefined ? { x, y } : { x, y, energy });
     this.result = undefined;
   }
 
@@ -159,15 +161,15 @@ export class FlickDrag extends FlickStroke {
     return this.input.charging && this.input.chargeId === this.chargeId;
   }
 
-  override add(x: number, y: number, final = false) {
-    super.add(x, y, final);
+  override add(x: number, y: number, final = false, at?: number) {
+    super.add(x, y, final, at);
     if (!this.active) return;
     const { trace } = this.input;
     const first = this.points[0];
-    if (this.id) trace.point(this.id, x - first.x, y - first.y);
+    if (this.id) trace.point(this.id, x - first.x, y - first.y, this.motion.energy);
     else if (this.move) {
       this.id = trace.begin("mouse");
-      for (const point of this.points) trace.point(this.id, point.x - first.x, point.y - first.y);
+      for (const point of this.points) trace.point(this.id, point.x - first.x, point.y - first.y, point.energy);
     }
   }
 
@@ -197,6 +199,7 @@ export class FlickDrag extends FlickStroke {
 export class BalanceDrag {
   private mode: "grind" | "manual" = "grind";
   private id = 0;
+  private readonly motion = new StrokeMotion("mouse");
 
   constructor(private readonly input: SkateInput, private x: number, private y: number) {
     input.set("grind", true);
@@ -204,18 +207,20 @@ export class BalanceDrag {
 
   resume(x: number, y: number) {
     if (this.mode === "manual") return;
+    this.motion.reset();
     this.x = x;
     this.y = y;
     this.id = 0;
   }
 
-  add(x: number, y: number) {
+  add(x: number, y: number, at?: number) {
     const dx = x - this.x, dy = y - this.y;
+    const energy = this.motion.sample(x, y, at);
     const { trace } = this.input;
     if (!this.input.held(this.mode)) return;
     if (!this.id && !this.input.charging && dy >= manual && dy >= Math.abs(dx) * manualSlope)
       this.id = trace.begin("mouse");
-    trace.point(this.id, dx, dy);
+    trace.point(this.id, dx, dy, energy);
     if (this.mode === "manual" || dy < manual || dy < Math.abs(dx) * manualSlope) return;
     this.input.set("grind", false);
     this.mode = "manual";
@@ -241,21 +246,22 @@ export class FlickPointer {
 
   get drawing() { return !!this.stroke; }
 
-  sample(buttons: number, x: number, y: number, samples?: readonly { clientX: number; clientY: number }[]) {
+  sample(buttons: number, x: number, y: number,
+    samples?: readonly { clientX: number; clientY: number; timeStamp?: number }[], at?: number) {
     const drawing = Boolean(buttons & 1);
     if (buttons & 2) {
       this.balance ??= new BalanceDrag(this.input, x, y);
-      if (!drawing && !this.stroke) this.balance.add(x, y);
+      if (!drawing && !this.stroke) this.balance.add(x, y, at);
     } else if (this.balance) {
       this.balance.finish();
       this.balance = undefined;
     }
     if (this.stroke && samples) {
-      for (const point of samples) this.stroke.add(point.clientX, point.clientY);
+      for (const point of samples) this.stroke.add(point.clientX, point.clientY, false, point.timeStamp);
     }
     if (drawing) this.stroke ??= new FlickDrag(this.input);
     if (!this.stroke) return;
-    this.stroke.add(x, y, !drawing);
+    this.stroke.add(x, y, !drawing, at);
     const result = { label: this.stroke.preview(), points: this.stroke.points };
     if (!drawing) {
       this.stroke.finish();

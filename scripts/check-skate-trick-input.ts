@@ -478,14 +478,17 @@ for (const sign of [-1, 1]) {
   frame();
   frame(0, 0, [], 80);
   assert.deepEqual(events.at(-1), ["frontShove", sign < 0]);
-  assert.deepEqual(input.trace.points.at(-1), { x: 1, y: 0 });
+  const shove = input.trace.points.at(-1)!;
+  assert.deepEqual([shove.x, shove.y], [1, 0]);
+  assert((shove.energy ?? 0) > .6);
   frame(0, sign);
   frame(-.96, .05);
   for (let i = 1; i <= 11; i++) frame(-.96 + 1.92 * i / 11, 0, [], 1000 / 30);
   frame(-.71, -.7 * sign);
   frame();
   assert.deepEqual(events.at(-1), ["doubleKick", sign < 0]);
-  assert.deepEqual(input.trace.points.at(-1), { x: -.71, y: -.7 * sign });
+  const kick = input.trace.points.at(-1)!;
+  assert.deepEqual([kick.x, kick.y], [-.71, -.7 * sign]);
 }
 
 {

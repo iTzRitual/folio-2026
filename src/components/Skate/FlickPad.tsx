@@ -54,7 +54,7 @@ export function FlickPad({ run, trail }: { run: SkateSession; trail: PointerTrai
     if (run.paused || run.leaving || (e.type === "pointermove" && !e.buttons)) return cancel(e);
     const buttons = e.type === "pointerup" ? 0 : e.buttons;
     const points = finger.pointer.drawing && e.type === "pointermove" ? e.nativeEvent.getCoalescedEvents?.() : undefined;
-    const stroke = finger.pointer.sample(buttons, e.clientX, e.clientY, points);
+    const stroke = finger.pointer.sample(buttons, e.clientX, e.clientY, points, e.nativeEvent.timeStamp);
     if (!stroke) return;
     paint(e, stroke.label);
     trail.draw(stroke.points, finger.pointer.drawing);

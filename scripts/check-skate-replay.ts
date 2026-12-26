@@ -3,11 +3,78 @@ import { Camera, type Mesh, type ShaderMaterial, type WebGLRenderer } from "thre
 import { createReplay, drawTrace, traceFrame, traceScale } from "@/components/Skate/StrokeReplay";
 import { createPointerTrail, trailBounds } from "@/components/Skate/PointerTrail";
 import { SKATE_GESTURE } from "@/config/skateGesture";
+import { FlickPointer } from "@/lib/skate/gesture";
+import { SkateInput } from "@/lib/skate/input";
+import { PadSample, SkatePad } from "@/lib/skate/pad";
 import { SkateTrace } from "@/lib/skate/trace";
 
 const trace = new SkateTrace();
 const stroke: number[][] = [], shifts: number[][] = [], turns: number[] = [];
 function noop() {}
+
+function mouseMotion(duration: number, chunks: number) {
+  const input = new SkateInput();
+  const pointer = new FlickPointer(input);
+  const samples = Array.from({ length: 20 }, (_, i) => ({
+    clientX: 300 - (i + 1) * 6,
+    clientY: 400 - (i + 1) * 8,
+    timeStamp: (i + 1) * duration / 20,
+  }));
+  pointer.sample(1, 300, 400, undefined, 0);
+  for (let i = 0; i < samples.length; i += chunks) {
+    const batch = samples.slice(i, i + chunks);
+    const tip = batch.at(-1)!;
+    pointer.sample(1, tip.clientX, tip.clientY, batch, tip.timeStamp);
+  }
+  const live = pointer.sample(0, 180, 240, undefined, duration + 300)!;
+  assert.equal(input.trace.label, "Kickflip");
+  assert.equal(input.trace.points.at(-1)?.energy, live.points.at(-1)?.energy);
+  return live.points.at(-1)!.energy!;
+}
+
+for (const batch of [1, 4, 20]) {
+  assert(mouseMotion(800, batch) < .05);
+  assert(Math.abs(mouseMotion(220, batch) - .5) < .03);
+  assert(mouseMotion(90, batch) > .95);
+}
+
+{
+  const input = new SkateInput();
+  const pointer = new FlickPointer(input);
+  pointer.sample(1, 0, 0, undefined, 10);
+  pointer.sample(1, 0, -40, undefined, 210);
+  pointer.sample(1, 0, -60, undefined, 210);
+  pointer.sample(1, 0, -120, undefined, 240);
+  pointer.sample(0, 0, -180, undefined, 270);
+  const { points } = input.trace;
+  assert(points[1].energy! < .02 && points[2].energy! < .02);
+  assert(points.at(-1)!.energy! > .95);
+}
+
+function stickMotion(duration: number, poll: number) {
+  const input = new SkateInput();
+  const pad = new SkatePad(input, noop, noop, noop);
+  const sample = new PadSample();
+  for (let at = 0; at < 900 && !input.trick; at += poll) {
+    const time = Math.floor(at / 16) * 16;
+    const t = Math.min(1, Math.max(0, (time - 320) / duration));
+    sample.at = at;
+    sample.rx = -.707 * t;
+    sample.ry = time < 160 ? time / 160 : 1 - 1.707 * t;
+    if (time > 370 + duration) sample.rx = sample.ry = 0;
+    pad.apply(sample, false);
+  }
+  assert.equal(input.trace.phase, "released");
+  assert.equal(input.trace.label, "Kickflip");
+  return input.trace.points.at(-1)!.energy!;
+}
+
+for (const poll of [4, 8, 16]) {
+  assert(stickMotion(368, poll) < .1);
+  assert(Math.abs(stickMotion(160, poll) - .575) < .015);
+  assert(stickMotion(96, poll) > .95);
+}
+
 const canvas = {
   save: noop, restore: noop, clearRect: noop, fill: noop, arc: noop, beginPath: noop, closePath: noop, moveTo: noop, stroke: noop,
   translate(x: number, y: number) { shifts.push([x, y]); },
@@ -47,7 +114,7 @@ for (const source of ["mouse", "pad"] as const) {
   trace.advance(2.8);
   paint();
   assert.equal(traceFrame(trace), 1);
-  assert.deepEqual(stroke.slice(8, 8 + path.length), live);
+  assert.deepEqual(stroke.slice(-path.length - 3, -3), live);
   assert.deepEqual(shifts.at(-1), live.at(-1));
   assert(Math.abs(turns[0] - Math.atan2(-1.83, -.38)) < .001);
   trace.advance(.3);
@@ -122,4 +189,4 @@ for (const span of [5, 120, 400, 1800, 3400]) {
     assert(point.y - y >= padding && y + h - point.y >= padding);
   }
 }
-console.log("PASS: live and released CRT paths, stick bounds, stroke direction, replacement and expiry.");
+console.log("PASS: speed-sensitive live and CRT trails, batched mouse events, repeated stick samples, direction and expiry.");
