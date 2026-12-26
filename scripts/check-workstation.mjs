@@ -111,8 +111,17 @@ keyboard.rotation.y = THREE.MathUtils.degToRad(C.KEYBOARD_ROTATION.y);
 turntable.position.set(C.CABINET_POSITION.x + C.TURNTABLE_POSITION.x, frame.supportY + C.CABINET_POSITION.y + C.TURNTABLE_POSITION.y, C.CABINET_POSITION.z + C.TURNTABLE_POSITION.z);
 turntable.rotation.y = THREE.MathUtils.degToRad(C.TURNTABLE_ROTATION.y);
 const bounds = model => new THREE.Box3().setFromObject(model);
-const db = bounds(desk), kb = bounds(keyboard), tb = bounds(turntable), mb = new THREE.Box3();
-for (const name of ["CRT_Housing", "CRT_RearCasing", "CRT_RearPowerInlet", "CRT_Handles", "CRT_Stand"]) mb.union(bounds(crt.getObjectByName(name)));
+const db = bounds(desk), kb = bounds(keyboard), tb = bounds(turntable);
+const wallFront = C.WINDOW_POSITION.z - .07 + C.WALL_SIZE.z / 2;
+function monitorBounds(model) {
+  const box = new THREE.Box3();
+  for (const name of ["CRT_Housing", "CRT_RearCasing", "CRT_RearServicePanel", "CRT_RearPowerInlet", "CRT_Handles", "CRT_Stand"]) {
+    box.union(new THREE.Box3().setFromObject(model.getObjectByName(name), true));
+  }
+  assert(box.min.z > wallFront, "Rear of the CRT clears the wall");
+  return box;
+}
+const mb = monitorBounds(crt);
 assert(Math.abs(kb.min.y - db.max.y) < 1e-6, "Keyboard rests on desk");
 assert(Math.abs(bounds(crt.getObjectByName("CRT_Stand")).min.y - db.max.y) < 1e-6, "Rotated monitor rests on desk");
 assert(Math.abs(tb.min.y - frame.supportY - C.CABINET_POSITION.y) < 1e-6, "Turntable rests on cabinet");
@@ -167,6 +176,19 @@ mobileCRT.rotation.y = 0;
 mobileCRT.position.copy(point(C.MONITOR_POSITION));
 mobileCRT.updateMatrixWorld(true);
 const mobileStand = bounds(mobileCRT.getObjectByName("CRT_Stand"));
+const mobileScreen = monitorBounds(mobileCRT);
+skateboard.position.copy(point(mobileDesk.BOARD));
+skateboard.position.y += db.max.y;
+skateboard.rotation.z = THREE.MathUtils.degToRad(C.PROXY_YAW.skateboard);
+const mobileBoard = new THREE.Box3().setFromObject(skateboard, true);
+assert(mobileBoard.min.z > wallFront && mobileBoard.min.y > mobileScreen.max.y, "Full-size portrait board clears the wall and CRT");
+assert(mobileBoard.min.x > C.WINDOW_POSITION.x + C.WINDOW_SIZE.x / 2, "Portrait board clears the window");
+assert(mobileBoard.max.x < mobileDesk.PORTRAIT_FRAME.x - C.ARTWORK_PORTRAIT_SIZE.x / 2, "Board clears the portrait frame");
+assert(mobileBoard.max.x < mobileDesk.RONALDO_FRAME.x - C.ARTWORK_RONALDO_SIZE.x / 2, "Board clears the lower frame");
+for (const photo of mobileDesk.POLAROIDS) {
+  const half = mobileDesk.PRINT_WIDTH * 96 / 140 * (Math.cos(photo.tilt) + Math.abs(Math.sin(photo.tilt)));
+  assert(Math.min(photo.y, photo.tabletY) + db.max.y - half > mobileBoard.max.y, "Portrait photo strip clears the board");
+}
 assert(mobilePad.min.x - mobileKeyboard.max.x > .01, "Portrait keyboard clears the full-size pad");
 assert(!mobilePad.intersectsBox(mobileStand), "Portrait pad clears the monitor stand");
 for (const axis of ["x", "z"]) {

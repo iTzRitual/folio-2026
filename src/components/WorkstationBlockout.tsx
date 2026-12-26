@@ -157,7 +157,7 @@ export function WallProxies({ supportY, portrait }: { supportY: number; portrait
       rotation={CONFIG.workstation.ARTWORK_ROTATION.ronaldo}
       texture={ronaldoArtwork}
     />
-    <group name="WallSkateboard" position={xyz(portrait ? desk.BOARD : w.skateboardPosition, supportY)} scale={portrait ? desk.BOARD.scale : 1} rotation={[0, 0, MathUtils.degToRad(CONFIG.workstation.PROXY_YAW.skateboard)]}>
+    <group name="WallSkateboard" position={xyz(portrait ? desk.BOARD : w.skateboardPosition, supportY)} rotation={[0, 0, MathUtils.degToRad(CONFIG.workstation.PROXY_YAW.skateboard)]}>
       <WorkstationAsset url={CONFIG.workstation.SKATEBOARD_MODEL_URL} />
     </group>
     <SillPlant position={xyz(w.plantPosition, supportY)} />
