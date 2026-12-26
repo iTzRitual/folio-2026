@@ -16,7 +16,9 @@ const photos = {
 };
 const ignore = () => null;
 
-function Print({ photo, index, tablet }: { photo: typeof desk.POLAROIDS[number]; index: number; tablet: number }) {
+type Photo = typeof desk.POLAROIDS[number] | typeof CONFIG.workstation.WALL_PRINTS[number];
+
+export function Print({ photo, index, tablet = 0 }: { photo: Photo; index: number; tablet?: number }) {
   const texture = useMemo(() => {
     const paper = document.createElement("canvas");
     paper.width = paper.height = 192;

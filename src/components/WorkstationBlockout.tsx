@@ -14,7 +14,8 @@ import { LevitatingLamp } from "./LevitatingLamp";
 import { WorkstationAsset } from "./WorkstationAsset";
 import { DeskCollectionProps } from "./WorkstationDeskProps";
 import { WorkstationController } from "./WorkstationController";
-import { Block, Ellipsoid } from "./WorkstationPrimitives";
+import { SillPlant } from "./Workstation/SillPlant";
+import { Block } from "./WorkstationPrimitives";
 import { WindowLandscape } from "./WindowLandscape";
 export { Block } from "./WorkstationPrimitives";
 
@@ -156,14 +157,6 @@ export function WallProxies({ supportY, portrait }: { supportY: number; portrait
     <group name="WallSkateboard" position={xyz(portrait ? desk.BOARD : w.skateboardPosition, supportY)} scale={portrait ? desk.BOARD.scale : 1} rotation={[0, 0, MathUtils.degToRad(CONFIG.workstation.PROXY_YAW.skateboard)]}>
       <WorkstationAsset url={CONFIG.workstation.SKATEBOARD_MODEL_URL} intensity={CONFIG.workstation.SKATEBOARD_ENV_INTENSITY} />
     </group>
-    <group name="WindowsillPlant" position={xyz(w.plantPosition, supportY)}>
-      <mesh position={[0, 0.047, 0]} raycast={noRaycast}>
-        <cylinderGeometry args={[0.056, 0.042, 0.094, 16]} />
-        <meshStandardMaterial color="#9c7864" roughness={0.9} envMapIntensity={0.15} />
-      </mesh>
-      {Array.from({ length: 7 }, (_, i) => <group key={i} rotation={[0, i * 2.4, 0]}>
-        <Ellipsoid size={[0.019, 0.095, 0.009]} position={[0.035, 0.16 + (i % 2) * 0.025, 0]} rotation={[0, 0, -0.5]} color={i % 2 ? "#52634b" : "#728064"} />
-      </group>)}
-    </group>
+    <SillPlant position={xyz(w.plantPosition, supportY)} />
   </group>;
 }
