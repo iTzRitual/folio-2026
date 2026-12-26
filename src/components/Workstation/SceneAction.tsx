@@ -96,7 +96,7 @@ export function SceneTooltip() {
     }, options);
     document.addEventListener("pointerover", point, options);
     document.addEventListener("pointermove", event => {
-      if (active && !(active instanceof HTMLCanvasElement)) point(event);
+      if (event.target instanceof HTMLButtonElement || (active && !(active instanceof HTMLCanvasElement))) point(event);
     }, options);
     document.addEventListener("pointerout", event => {
       if (active && !(event.relatedTarget instanceof Node && active.contains(event.relatedTarget))) clear();
