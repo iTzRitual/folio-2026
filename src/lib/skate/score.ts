@@ -82,6 +82,7 @@ export class SkateScore {
       case "land":
         if (this.status === "active" && this.points) {
           this.status = "landing";
+          this.grace += event.rollout ?? 0;
           this.remaining = this.grace;
         }
         break;

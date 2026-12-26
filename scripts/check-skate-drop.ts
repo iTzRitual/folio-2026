@@ -132,4 +132,64 @@ for (const fps of [10, 30, 60, 120]) {
   assert(board.vy > cruise * .9);
 }
 
-console.log("PASS: drop-ins on all quarters, coping contact, gravity, release, cancellation, resets and unassisted airs.");
+for (const device of ["mouse", "pad"]) {
+  for (const delay of [0, 86]) {
+    const run = new SkateSession(false, undefined);
+    const { input, board } = run.game;
+    const mouse = new FlickPointer(input);
+    const stick = new PadSample();
+    function advance(ticks: number) {
+      for (let i = 0; i < ticks; i++) {
+        run.score.update(tick);
+        run.game.update(tick);
+        stick.at += tick * 1000;
+      }
+    }
+    function grip(held: boolean) {
+      if (device === "mouse") mouse.sample(held ? 2 : 0, 200, 200);
+      else {
+        stick.mask = held ? 1 << 7 : 0;
+        run.pad.apply(stick, false);
+      }
+    }
+    input.set("up", true);
+    grip(true);
+    advance(420);
+    assert(input.onLip());
+    input.set("up", false);
+    grip(false);
+    advance(delay);
+    if (device === "mouse") {
+      mouse.sample(1, 200, 200);
+      advance(12);
+      mouse.sample(0, 90, 60);
+    } else {
+      stick.ry = 1;
+      run.pad.apply(stick, false);
+      advance(12);
+      stick.rx = -.72;
+      stick.ry = -.69;
+      run.pad.apply(stick, false);
+      stick.rx = stick.ry = 0;
+      run.pad.apply(stick, false);
+    }
+    if (!delay) {
+      assert.equal(board.mode, "dropIn");
+      assert.equal(run.score.count, 0);
+    }
+    for (let i = 0; i < 90 && run.score.count < 2; i++) advance(1);
+    assert.deepEqual(run.score.tricks, ["Drop In", "Kickflip"]);
+    assert.equal(run.score.multiplier, 2);
+    assert.equal(run.score.points, 720);
+    assert.equal(run.score.grace, SKATE.presentation.comboGrace);
+    for (let i = 0; i < 90 && run.score.status === "active"; i++) advance(1);
+    if (delay) {
+      assert.deepEqual(run.score.tricks, ["Drop In", "Kickflip", "50-50 Grind"]);
+      assert.equal(run.score.multiplier, 3);
+      assert(run.score.points >= 1560);
+    }
+    assert.equal(run.score.status, "landing");
+  }
+}
+
+console.log("PASS: drop-ins, coping contact, gravity, cancellation, unassisted airs and early or delayed combo flicks.");

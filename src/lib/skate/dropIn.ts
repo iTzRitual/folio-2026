@@ -38,6 +38,7 @@ export class DropIn {
   private readonly targetReach: number;
   private readonly targetLift: number;
   readonly stance: number;
+  readonly rollout: number;
 
   constructor(private readonly ramp: Ramp, b: SkateBoard, park: Park) {
     const { axis, profile } = ramp;
@@ -50,6 +51,8 @@ export class DropIn {
     this.target = entryPoint(ramp, inside);
     const entry = { x: b.x, z: b.z, [axis]: this.target, ground: 0, y: 0 };
     entry.ground = entry.y = rampHeight(ramp, entry.x, entry.z);
+    const foot = inside > 0 ? profile.at(-1)! : profile[0];
+    this.rollout = Math.sqrt(2 * (entry.y - foot[1]) / ride.gravity);
     const pose = supportPose(park, entry, b.heading + this.stance);
     const angle = this.targetAngle = pose.pitch * Math.cos(this.stance);
     const x = (pose[axis] - this.lip) * inside, y = pose.y - this.top;

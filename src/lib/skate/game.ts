@@ -18,7 +18,7 @@ export type { SkateBoard } from "./ride";
 export type SkateEvent =
   | { type: "trick"; name: string; points: number; stationary?: boolean; route?: boolean }
   | { type: "hold"; points: number }
-  | { type: "land"; speed: number; impact?: number }
+  | { type: "land"; speed: number; impact?: number; rollout?: number }
   | { type: "bail"; offDesk?: boolean }
   | { type: "reset"; fallEnd?: number }
   | { type: "pop" | "grind" | "manual" };
@@ -41,6 +41,7 @@ type Flight = {
   time: number;
   styled: boolean;
   nose: boolean;
+  quarterAir: boolean;
 };
 
 const { clamp, damp, lerp, smootherstep } = MathUtils;
@@ -143,13 +144,19 @@ export class SkateGame {
     b.crouch = crouching ? Math.min(1, b.crouch + dt / ride.crouch.compress)
       : Math.max(0, b.crouch - dt / ride.crouch.release);
     if (this.stall) {
-      if (input.charging || input.trick) input.cancelJump();
-      if (this.stall.advance(b, input)) {
+      const rolling = this.stall.advance(b, input);
+      if (b.mode === "stall") {
+        if (input.charging || input.trick) input.cancelJump();
+        return;
+      }
+      this.readGesture();
+      if (rolling) {
+        const { rollout } = this.stall;
         this.stall = null;
         this.lockout = ride.lockout;
         this.pose();
         this.emit({ type: "trick", name: "Drop In", points: 180 });
-        this.emit({ type: "land", speed: b.speed, impact: 0 });
+        this.emit({ type: "land", speed: b.speed, impact: 0, rollout });
       }
       return;
     }
@@ -160,12 +167,8 @@ export class SkateGame {
     if ((this.transferTime -= dt) <= 0) this.transfer = null;
     if (!input.wants("manual")) this.manualLock = false;
     const free = !underMonitor(this.park, b) && this.park.supported(b.x, b.z);
-    if (!free) this.pending = null;
-    if (free && input.charging && this.canPop()) b.charge = Math.min(1, b.charge + dt / ride.chargeTime);
-    if (free && input.trick) {
-      this.pending = this.flip?.extend(input.trick) ? null : { flick: input.trick, nose: input.nose };
-      this.buffer = this.flight?.kind === "drop" ? ride.dropBuffer : ride.inputBuffer;
-    }
+    if (free) this.readGesture();
+    else this.pending = null;
     if (this.pending) {
       if (!this.flip) this.startMove(this.pending);
       this.buffer -= dt;
@@ -210,6 +213,14 @@ export class SkateGame {
 
   private canPop() {
     return !this.flight || (this.flight.kind !== "pop" && !this.flight.styled && this.flight.time <= ride.coyoteTime);
+  }
+
+  private readGesture() {
+    const { board: b, input } = this;
+    if (input.charging && this.canPop()) b.charge = Math.min(1, b.charge + dt / ride.chargeTime);
+    if (!input.trick) return;
+    this.pending = this.flip?.extend(input.trick) ? null : { flick: input.trick, nose: input.nose };
+    this.buffer = this.flight?.kind === "drop" ? ride.dropBuffer : ride.inputBuffer;
   }
 
   private startMove({ flick: move, nose }: Attempt) {
@@ -260,6 +271,7 @@ export class SkateGame {
     const pitch = Math.atan(slope * along);
     this.flight = {
       kind, face, slope, pitch, rise, nose,
+      quarterAir: face?.kind === "quarter" && Math.abs(pitch) > .65 && b.vy > 0,
       x: b.x, z: b.z, heading: b.heading, speed: b.speed, time: 0, styled: false,
     };
     this.rail = null;
@@ -356,7 +368,7 @@ export class SkateGame {
     if (!touching && !rail) return;
     const stationary = this.stationary(flight);
     if (flight.kind === "pop" && !flight.styled) this.scorePop(flight, stationary);
-    if (flight.face?.kind === "quarter" && Math.abs(flight.pitch) > .65 && (flight.kind === "pop" || flight.styled))
+    if (flight.quarterAir && (flight.kind === "pop" || flight.styled))
       this.emit({ type: "trick", name: "Quarter Air", points: 220 });
     const halfTurns = Math.round(Math.abs(b.heading - flight.heading) / Math.PI);
     if (halfTurns && Math.abs(Math.abs(b.heading - flight.heading) - halfTurns * Math.PI) < .48)
