@@ -56,6 +56,7 @@ import { scheduleWork, warmWorkstation, type WorkstationPreview } from "./Workst
 import { WorkstationTextureLoader } from "./Workstation/WorkstationTextureLoader";
 import { PortfolioCapture } from "./Workstation/PortfolioCapture";
 import type { LoopView } from "./Workstation/LoopView";
+import { StudioRoom } from "./Workstation/StudioRoom";
 import { WorkstationEnvironment } from "./WorkstationEnvironment";
 import {
   CRTDisplay,
@@ -1513,7 +1514,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
         visible={false}
       >
         <Suspense fallback={null}>
-          <group ref={roomRef}>
+          <StudioRoom room={roomRef} portrait={portrait}>
             <CRTMonitor
               width={planeWidth}
               monitorState={monitorState}
@@ -1521,7 +1522,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
               locked={monitorCovered}
             />
             <WorkstationEnvironment width={planeWidth} portrait={portrait} />
-          </group>
+          </StudioRoom>
         </Suspense>
         <CRTDisplay ref={crtScreenRef} loopSignal={loopView.signal} monitorState={monitorState} width={planeWidth} height={planeHeight} geometry={planeGeometry} borderGeometry={borderGeometry}>
         <group ref={desktopSignalGroupRef}>
