@@ -61,6 +61,102 @@ const crt = boundsModel("public/glbs/crt-monitor.glb");
 const keyboard = boundsModel("public/glbs/keyboard.glb");
 const desk = boundsModel("public/glbs/workstation-desk.glb");
 const turntable = boundsModel("public/glbs/turntable.glb");
+const { RecordPlayer } = moduleFromSource("src/lib/recordPlayer.ts", { three: THREE, "@/config/constants": { CONFIG } });
+function checkRecordPlayer(model) {
+  const vinyl = CONFIG.workstation.VINYL;
+  const player = new RecordPlayer();
+  const arm = model.getObjectByName("Tonearm_Pivot");
+  const vertices = name => {
+    const mesh = model.getObjectByName(name).getObjectByProperty("isMesh", true);
+    const positions = mesh.geometry.attributes.position;
+    return Array.from({ length: positions.count }, (_, i) =>
+      new THREE.Vector3().fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld));
+  };
+  const bounds = name => new THREE.Box3().setFromPoints(vertices(name));
+  const near = (a, b) => assert(Math.abs(a - b) < 1e-6, `Expected ${b}, measured ${a}`);
+  model.updateMatrixWorld(true);
+  const mat = bounds("Platter_FeltMat");
+  const spindle = bounds("Platter_CenterSpindle").getCenter(new THREE.Vector3());
+  near(mat.max.y, .0628);
+  near(mat.max.x - spindle.x, .149);
+  near(mat.max.z - spindle.z, .149);
+  near(spindle.x, vinyl.CENTER.x);
+  near(spindle.z, vinyl.CENTER.z);
+  near(vinyl.CENTER.y, .064);
+  assert(vinyl.GROOVE_RADIUS >= .096 && vinyl.GROOVE_RADIUS <= .144);
+  const rest = ["Tonearm_RestPost", "Tonearm_RestCradle", "Tonearm_RestClip"].flatMap(vertices);
+  const restBox = new THREE.Box3().setFromPoints(rest);
+
+  function checkPose(lift) {
+    arm.rotation.set(player.pitch, player.yaw, 0, "YXZ");
+    model.updateMatrixWorld(true);
+    const tip = vertices("Tonearm_StylusTip").reduce((a, b) => a.y < b.y ? a : b);
+    const radius = Math.hypot(tip.x - spindle.x, tip.z - spindle.z);
+    near(tip.y, .064 + lift);
+    if (!lift) near(radius, vinyl.GROOVE_RADIUS);
+    const housing = bounds("Tonearm_StylusHousing");
+    const cartridge = bounds("Tonearm_Cartridge_AT3600L");
+    assert(housing.min.y > tip.y + .002 && housing.min.y < cartridge.min.y);
+    assert(cartridge.min.y < housing.max.y && housing.max.y < cartridge.max.y);
+    assert(bounds("Tonearm_StylusCantilever").min.y > tip.y);
+    const lateral = p => p.x * Math.cos(player.yaw) - p.z * Math.sin(player.yaw);
+    const gap = Math.min(...rest.map(lateral)) - Math.max(...vertices("Tonearm_SilverTube").map(lateral));
+    assert(gap > 0, "Arm tube clears rest");
+    for (const part of arm.children) {
+      const box = new THREE.Box3().setFromObject(part, true);
+      if (part.name !== "Tonearm_StylusTip") assert(box.min.y > .064, part.name);
+      if (part.name !== "Tonearm_SilverTube") assert(!box.intersectsBox(restBox), part.name);
+    }
+    return { radius, tipY: tip.y, housingBottom: housing.min.y, housingTop: housing.max.y, tubeRestGap: gap };
+  }
+
+  const attrs = new Map();
+  player.attach({ setAttribute: (name, value) => attrs.set(name, value) });
+  assert.equal(attrs.get("aria-pressed"), "true");
+  const down = checkPose(0);
+  const contactPitch = player.pitch;
+  player.advance(15 / vinyl.RPM, false);
+  near(player.rotation, -Math.PI / 2);
+  player.toggle();
+  assert.equal(attrs.get("aria-pressed"), "false");
+  player.advance(vinyl.CUE_SECONDS / 2, false);
+  const halfway = player.pitch;
+  player.advance(vinyl.CUE_SECONDS, false);
+  assert(player.pitch < halfway && halfway < contactPitch);
+  checkPose(vinyl.LIFT_HEIGHT);
+  const paused = player.rotation;
+  player.advance(10, false);
+  assert.equal(player.rotation, paused);
+  player.toggle();
+  player.advance(vinyl.CUE_SECONDS / 2, false);
+  near(player.pitch, halfway);
+  player.advance(vinyl.CUE_SECONDS / 2, false);
+  assert.deepEqual(checkPose(0), down);
+  const still = player.rotation;
+  player.advance(1, true);
+  player.advance(3, true);
+  assert.equal(player.rotation, still);
+  assert.equal(attrs.get("aria-pressed"), "false");
+  assert.deepEqual(checkPose(0), down);
+  player.toggle();
+  player.advance(15 / vinyl.RPM, true);
+  near(player.rotation, (still - Math.PI / 2) % (2 * Math.PI));
+  player.attach(null);
+
+  function interrupted(fps) {
+    const motor = new RecordPlayer();
+    for (const duration of [0.2, 0.1, 0.7, 0.8]) {
+      motor.toggle();
+      for (let i = 0; i < fps * duration; i++) motor.advance(1 / fps, false);
+    }
+    near(motor.pitch, contactPitch);
+    return motor.rotation;
+  }
+  near(interrupted(30), interrupted(120));
+  console.log("PASS: stylus contact, groove placement, deck clearance, cue lift and silent rotation.");
+}
+checkRecordPlayer(turntable.clone());
+
 const frame = getCRTReferenceFrame(crt);
 const C = CONFIG.workstation;
 const skateboard = boundsModel(`public${C.SKATEBOARD_MODEL_URL}`);

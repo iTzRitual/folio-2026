@@ -2,7 +2,7 @@
 
 import { useFrame, useLoader } from "@react-three/fiber";
 import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
-import { MathUtils, Matrix4, type Mesh, type Group, type Object3D } from "three";
+import { MathUtils, Matrix4, TextureLoader, type Mesh, type Group, type Object3D } from "three";
 import type { Journey } from "@/context/SceneJourneyContext";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { CONFIG } from "@/config/constants";
@@ -16,8 +16,10 @@ import { LetterHand } from "./LetterHand";
 import { createLetterPose, createReadingGrip, paperLift, paperProgress, sheetWidth, sheetHeight, paperWidth as width, paperHeight as height } from "./letterPose";
 import { createPaperSurface } from "./paper";
 import { createActionMotion } from "./actions";
-import { pressVinyl, paperTexture, printLabel } from "./print";
+import { paperTexture } from "./print";
+import { createVinyl } from "./vinyl";
 
+const record = CONFIG.workstation.VINYL;
 const flat = -Math.PI / 2;
 const ContactPhone = lazy(() => import("./ContactPhone"));
 
@@ -31,10 +33,10 @@ function pixelPlane(w: number, h: number, px: number, py: number) {
 }
 
 const paperPlane = pixelPlane(width, height, sheetWidth, sheetHeight);
-const vinylPlane = pixelPlane(.298, .298, 400, 400);
+const vinylPlane = pixelPlane(record.RADIUS * 2, record.RADIUS * 2, 400, 400);
 
 export function Sleeve({ contact, model }: { contact: NonNullable<Journey["contact"]>; model: Object3D }) {
-  const { loopProgressRef, loopVariant } = useHeroTransition();
+  const { loopProgressRef, loopVariant, revealProgressRef } = useHeroTransition();
   const pose = useMemo(() => createLetterPose(), []);
   const grip = useMemo(() => createReadingGrip(), []);
   const letter = useRef<Group>(null);
@@ -43,13 +45,16 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const putDown = useRef(0);
   const page = useRef<Mesh>(null);
   const shadow = useRef<Mesh>(null);
-  const disc = useRef<Mesh>(null);
-  const label = useRef<Mesh>(null);
+  const disc = useRef<Group>(null);
+  const platter = useRef<Mesh>(null);
   const { workstation: w } = useDebugSettings();
   const { x, y, z } = w.turntablePosition;
   const arm = useMemo(() => model.getObjectByName("Tonearm_Pivot"), [model]);
   const ink = useLoader(WorkstationTextureLoader, contactSheet.pages[0]);
-  const [stock, vinyl, print] = useMemo(() => [paperTexture(), pressVinyl(), printLabel()], []);
+  const label = useLoader(WorkstationTextureLoader, record.LABEL);
+  const grooves = useLoader(TextureLoader, record.GROOVES);
+  const vinyl = useMemo(() => createVinyl(label, grooves), [label, grooves]);
+  const stock = useMemo(() => paperTexture(), []);
   const surface = useMemo(() => createPaperSurface(stock, ink), [stock, ink]);
   const lastFlat = useRef(-1);
   const actions = useMemo(() => createActionMotion(), []);
@@ -62,11 +67,11 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const previousFrame = useRef(contact.getFraming());
   const screen = useMemo(() => new Matrix4(), []);
   const { player } = contact;
+  useEffect(() => () => stock.dispose(), [stock]);
   useEffect(() => () => {
-    stock.dispose();
-    vinyl.dispose();
-    print.dispose();
-  }, [stock, vinyl, print]);
+    vinyl.geometry.dispose();
+    vinyl.material.dispose();
+  }, [vinyl]);
   useEffect(() => () => { arm?.rotation.set(0,0,0); }, [arm]);
   useEffect(() => () => surface.dispose(), [surface]);
 
@@ -79,7 +84,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     const lower = contact.reduced || drift ? 0 : MathUtils.smootherstep(exit, 0, CONFIG.scrollLoop.LETTER_EXIT);
     const links = contact.links.current;
     const button = player.button;
-    if (!links || !button || !page.current || !letter.current || !hand.current || !shadow.current || !disc.current || !label.current) return;
+    if (!links || !button || !page.current || !letter.current || !hand.current || !shadow.current || !disc.current || !platter.current) return;
     const t = paperProgress(contact.progress, putDown.current);
     letter.current.visible = lower < 1;
     const hidden = lower >= 1 || t < .17 || isCaseStudyActive();
@@ -96,10 +101,11 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
       button.toggleAttribute("hidden", disabled);
     }
     if (links.inert !== disabled) links.toggleAttribute("inert", disabled);
-    if (exit > 0 || t < .72 || hidden) player.stop();
-    player.advance(Math.min(dt,.1), contact.reduced);
-    label.current.rotation.z = player.rotation;
-    arm?.rotation.set(player.pitch, player.yaw, 0, "YXZ");
+    if (arm && (view || revealProgressRef.current >= CONFIG.workstation.BROWSER_REVEAL_START)) {
+      player.advance(dt, contact.reduced);
+      arm.rotation.set(player.pitch, player.yaw, 0, "YXZ");
+      vinyl.pose(platter.current, arm, player.rotation);
+    }
     if (t === 0 && last.current === 0) return;
     const lift = paperLift(t);
     handProgress.current = t;
@@ -126,7 +132,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     if (hidden) return;
     previous.copy(projection);
     previousRoom.copy(room.matrixWorld);
-    const align = (node: HTMLElement, mesh: Mesh, plane: Matrix4) => {
+    const align = (node: HTMLElement, mesh: Object3D, plane: Matrix4) => {
       mesh.updateWorldMatrix(true,false);
       screen.multiplyMatrices(projection,mesh.matrixWorld).multiply(plane);
       const e = screen.elements;
@@ -170,15 +176,10 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
         <Suspense fallback={null}><LetterHand progress={handProgress} projectHand={surface.projectHand} /></Suspense>
       </group>
     </group>
-    <group position={[x,y,z]} scale={w.turntableScale} rotation-y={w.turntableRotation.y*Math.PI/180}>
-      <mesh ref={disc} position={[-.015,.064,-.009]} rotation-x={flat}>
-        <circleGeometry args={[.149,80]} />
-        <meshBasicMaterial map={vinyl} toneMapped={false} />
-        <mesh ref={label} position-z={.0004}>
-          <circleGeometry args={[.049,56]} />
-          <meshBasicMaterial map={print} toneMapped={false} />
-        </mesh>
-      </mesh>
+    <group position={[x, y, z]} scale={w.turntableScale} rotation-y={MathUtils.degToRad(w.turntableRotation.y)}>
+      <group ref={disc} position={[record.CENTER.x, record.CENTER.y, record.CENTER.z]} rotation-x={flat}>
+        <mesh ref={platter} name="VinylRecord" geometry={vinyl.geometry} material={vinyl.material} raycast={() => null} />
+      </group>
     </group>
   </>;
 }

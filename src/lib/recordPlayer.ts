@@ -1,93 +1,66 @@
 import { MathUtils } from "three";
+import { CONFIG } from "@/config/constants";
+
+const vinyl = CONFIG.workstation.VINYL;
+const turn = 2 * Math.PI;
+const radiansPerSecond = turn * vinyl.RPM / 60;
+
+const { CENTER: center, PIVOT: pivot, TIP_OFFSET: tip } = vinyl;
+const dx = center.x - pivot.x;
+const dy = center.y - pivot.y;
+const dz = center.z - pivot.z;
+const arcRadius = Math.hypot(tip.y, tip.z);
+const pitchAt = (lift: number) => Math.atan2(tip.y, tip.z) - Math.asin((dy + lift) / arcRadius);
+const down = pitchAt(0);
+const raised = pitchAt(vinyl.LIFT_HEIGHT);
+const reachZ = Math.sqrt(arcRadius ** 2 - dy ** 2);
+const reach = Math.hypot(tip.x, reachZ);
+const toSpindle = Math.hypot(dx, dz);
+const swing = Math.acos((reach ** 2 + toSpindle ** 2 - vinyl.GROOVE_RADIUS ** 2) / (2 * reach * toSpindle));
+const grooveYaw = Math.atan2(dx, dz) + swing - Math.atan2(tip.x, reachZ);
 
 export class RecordPlayer {
   button: HTMLButtonElement | null = null;
-  attach = (node: HTMLButtonElement | null) => { this.button = node; };
-  private context?: AudioContext;
-  private buffer?: AudioBuffer;
-  private source?: AudioBufferSourceNode;
-  private volume?: GainNode;
-  private loading?: Promise<AudioBuffer>;
-  private playing = false;
-  private travel = 0;
-  private spin = 0;
-  private elapsed = 0;
   rotation = 0;
-  pitch = 0;
-  yaw = 0;
+  pitch = down;
+  readonly yaw = grooveYaw;
+  private playing = true;
+  private speed = 1;
+  private reduced = false;
 
-  private setPlaying(next: boolean) {
-    this.playing = next;
-    this.button?.setAttribute("aria-pressed", String(next));
-    this.button?.setAttribute("aria-label", next ? "Stop Afterglow" : "Play Afterglow");
+  private syncButton() {
+    this.button?.setAttribute("aria-pressed", String(this.playing));
   }
 
-  toggle = async () => {
-    if (this.playing) return this.stop();
-    this.setPlaying(true);
-    try {
-      const ctx = this.context ??= new AudioContext();
-      await ctx.resume();
-      if (!this.playing || ctx !== this.context) return;
-      this.loading ??= fetch("/media/workstation/afterglow.mp3")
-        .then(response => {
-          if (!response.ok) throw new Error("Track unavailable");
-          return response.arrayBuffer();
-        })
-        .then(bytes => ctx.decodeAudioData(bytes));
-      const buffer = await this.loading;
-      if (ctx === this.context) this.buffer = buffer;
-    } catch {
-      this.loading = undefined;
-      this.stop();
-      this.button?.setAttribute("aria-label", "Try playing Afterglow again");
-    }
-  };
+  attach(node: HTMLButtonElement | null) {
+    this.button = node;
+    this.syncButton();
+  }
 
-  stop = () => {
-    if (!this.playing) return;
-    this.setPlaying(false);
-    const ctx = this.context;
-    if (ctx && this.source && this.volume) {
-      this.volume.gain.setTargetAtTime(0, ctx.currentTime, .036);
-      this.source.stop(ctx.currentTime + .18);
-    }
-    this.source = undefined;
-    this.volume = undefined;
-    this.elapsed = 0;
-  };
+  toggle() {
+    this.playing = !this.playing;
+    if (this.reduced) this.speed = Number(this.playing);
+    this.syncButton();
+  }
 
-  dispose = () => {
-    this.stop();
-    void this.context?.close();
-    this.context = undefined;
-    this.loading = undefined;
-    this.buffer = undefined;
-  };
-
-  advance(dt: number, reduced: boolean) {
-    if (!this.playing && !this.travel && !this.spin) return;
-    const target = this.playing ? this.buffer ? 1 : .68 : 0;
-    this.travel = reduced ? target : this.travel + MathUtils.clamp(target-this.travel, -dt/1.26, dt/1.62);
-    this.spin = MathUtils.damp(this.spin, this.playing ? 1 : 0, this.playing ? 5 : 2.8, dt);
-    if (this.spin < .0001 && !this.playing) this.spin = 0;
-    if (!reduced) this.rotation = (this.rotation - this.spin * dt * Math.PI * 10 / 9) % (2*Math.PI);
-    const lift = MathUtils.smootherstep(this.travel, 0, .23);
-    const swing = MathUtils.smootherstep(this.travel, .19, .72);
-    const drop = MathUtils.smootherstep(this.travel, .70, 1);
-    this.pitch = -.156 * lift + .097 * drop;
-    this.yaw = -swing * (.158 + (reduced ? 0 : .235 * Math.min(this.elapsed / 110,1)));
-    const ctx = this.context;
-    if (this.travel === 1 && ctx && this.buffer && !this.source) {
-      this.source = ctx.createBufferSource();
-      this.source.buffer = this.buffer;
-      this.source.loop = true;
-      this.volume = ctx.createGain();
-      this.volume.gain.setValueAtTime(0,ctx.currentTime);
-      this.volume.gain.linearRampToValueAtTime(.72,ctx.currentTime+.12);
-      this.source.connect(this.volume).connect(ctx.destination);
-      this.source.start();
+  advance(delta: number, reduced: boolean) {
+    if (this.reduced !== reduced) {
+      this.reduced = reduced;
+      this.playing = !reduced;
+      this.speed = Number(this.playing);
+      this.pitch = down;
+      this.syncButton();
     }
-    if (this.source) this.elapsed += dt;
+
+    const target = Number(this.playing);
+    let seconds = delta * this.speed;
+    if (this.speed !== target) {
+      const ramp = Math.min(delta, Math.abs(target - this.speed) * vinyl.CUE_SECONDS);
+      const next = MathUtils.clamp(this.speed + (this.playing ? delta : -delta) / vinyl.CUE_SECONDS, 0, 1);
+      seconds = (this.speed + next) * ramp / 2 + next * (delta - ramp);
+      this.speed = next;
+      this.pitch = MathUtils.lerp(raised, down, MathUtils.smootherstep(next, 0, 1));
+    }
+    if (seconds) this.rotation = (this.rotation - radiansPerSecond * seconds) % turn;
   }
 }

@@ -1,8 +1,5 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
 
-const ink = "#161619";
-const vermilion = "#ff4926";
-
 function surface(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void) {
   const page = document.createElement("canvas");
   page.width = w;
@@ -38,39 +35,5 @@ export function paperTexture() {
     shadow.addColorStop(1, "#33333300");
     c.fillStyle = shadow;
     c.fillRect(0, 500, 90, 180);
-  });
-}
-
-export function pressVinyl() {
-  return surface(768,768,c => {
-    c.translate(384,384);
-    const reflection = c.createConicGradient(.22,0,0);
-    for (let i=0;i<2;i++) {
-      for (const [t,color] of [[0,"#111117"],[.33,"#272632"],[.46,"#5b5860"],[.59,"#25242e"],[.89,"#111115"]] as const) {
-        reflection.addColorStop((i+t)/2,color);
-      }
-    }
-    c.fillStyle = reflection;
-    c.fillRect(-384,-384,768,768);
-    for (let r=128;r<381;r+=2) {
-      c.strokeStyle = r%48<4 ? "#050508ad" : "#b9b8cb35";
-      c.beginPath(); c.arc(0,0,r,0,2*Math.PI); c.stroke();
-    }
-  });
-}
-
-export function printLabel() {
-  return surface(256,256,c => {
-    c.translate(128,128);
-    c.fillStyle = vermilion;
-    c.fillRect(-128,-128,256,256);
-    c.fillStyle = ink;
-    c.beginPath();
-    c.moveTo(-26,-98); c.lineTo(35,-62); c.lineTo(-26,-26); c.fill();
-    c.font = "bold 26px Arial";
-    c.textAlign="center";
-    c.fillText("AFTERGLOW",0,55);
-    c.font = "15px monospace";
-    c.fillText("33 ⅓ RPM",0,82);
   });
 }

@@ -24,14 +24,6 @@ export function ContactLinks({ contact, phoneLock }: {
   phoneLock?: RefObject<RootScrollLockLease | null>;
 }) {
   const { player, links, messages } = contact;
-  useLayoutEffect(() => {
-    const onVisibility = () => { if (document.hidden) player.stop(); };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      player.dispose();
-    };
-  }, [player]);
   return <>
     <div ref={links} className={styles.actions} style={{ width: sheetWidth, height: sheetHeight }}
       data-messages={messages ? "" : undefined} role="group" aria-label="Contact" hidden>
@@ -40,7 +32,7 @@ export function ContactLinks({ contact, phoneLock }: {
         : undefined} />
     </div>
     <button ref={element => player.attach(element)} type="button" className={styles.record}
-      aria-label="Play Afterglow" aria-pressed="false" onClick={() => player.toggle()} hidden />
+      aria-label="Spin record" aria-pressed={!contact.reduced} onClick={() => player.toggle()} hidden />
   </>;
 }
 

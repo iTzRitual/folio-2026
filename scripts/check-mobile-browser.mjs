@@ -112,7 +112,7 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
     const download = paper.querySelector('a[download]');
     const page = paper.querySelector('img');
     const actions = [download, ${copy}];
-    const record = document.querySelector('button[aria-label="Play Afterglow"]');
+    const record = document.querySelector('button[aria-label="Spin record"]');
     const controls = [...paper.querySelectorAll('a, button'), record];
     return !paper.querySelector('form') && page.naturalWidth / page.naturalHeight === 595 / 842
       && page.closest('a').href === download.href && download.pathname === '/cv/natan-mokrzycki.pdf'
@@ -126,6 +126,12 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
           && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
       });
   })()`), "The full page, printed links, record and floating actions are reachable on mobile");
+  const spin = `document.querySelector('button[aria-label="Spin record"]')`;
+  assert.equal(await evaluate(`${spin}.getAttribute('aria-pressed')`), "true");
+  for (const pressed of ["false", "true"]) {
+    await tap(spin);
+    await wait(`${spin}.getAttribute('aria-pressed') === '${pressed}'`);
+  }
   await evaluate(`Object.defineProperty(navigator, "clipboard", {
     configurable: true, value: { writeText: async value => { window.copiedEmail = value; } }
   }); true`);
@@ -256,5 +262,5 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await send("Emulation.setEmulatedMedia", { features: [{name:"prefers-reduced-motion",value:"reduce"}] });
   await send("Page.navigate", { url: new URL(path, base).href });
   await wait(`${status} && !!document.querySelector('[data-study-scroll]')`);
-  return `PASS: mobile WebGL, eight viewports, theme, CV download, pagination, email copy, phone handoff, chat draft and mailto review, ${titles.length} scroll previews, touch entry, history, CRT login, editor launch, touch scroll, logout, reverse scroll and reduced-motion direct entry.`;
+  return `PASS: mobile WebGL, eight viewports, theme, record playback controls, CV download, pagination, email copy, phone handoff, chat draft and mailto review, ${titles.length} scroll previews, touch entry, history, CRT login, editor launch, touch scroll, logout, reverse scroll and reduced-motion direct entry.`;
 }
