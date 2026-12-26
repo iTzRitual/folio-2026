@@ -2,6 +2,8 @@ import "./check-skate-transition";
 import "./check-skate-grind";
 import "./check-skate-slide";
 import "./check-skate-spin";
+import "./check-skate-trick-input";
+import "./check-skate-flips";
 import "./check-skate-view";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
@@ -273,9 +275,37 @@ for (const [name, path] of [
   session.togglePause();
   zoom();
   assert(session.focused);
+  keyboard.dispatchEvent(Object.assign(new Event("keydown"), { code: "ArrowLeft" }));
+  assert.equal(session.guide, 3);
+  buttons[11].pressed = false;
+  session.pad.poll([device], 60, true);
+  buttons[5].pressed = true;
+  session.pad.poll([device], 80, true);
+  session.pad.poll([device], 100, true);
+  assert.equal(session.guide, 0);
+  assert(!session.game.input.held("boost"));
+  session.togglePause();
+  keyboard.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyH" }));
+  assert(!session.paused && session.game.input.trick === "frontShove");
   session.leave();
   assert(!session.focused);
   unbind();
+}
+
+{
+  const { book, score } = new SkateSession(false, undefined);
+  const trick = { type: "trick", name: "Nollie Double Kickflip", points: 510 } as const;
+  score.accept(trick);
+  score.accept({ type: "bail" });
+  score.update(2);
+  assert(!book.landed.has(trick.name));
+  score.accept(trick);
+  score.accept({ type: "land", speed: .3 });
+  assert(!book.landed.has(trick.name));
+  score.finish();
+  const reloaded = new SkateSession(false, undefined).book;
+  assert(reloaded.landed.has(trick.name));
+  assert(!reloaded.landed.has("Double Kickflip"));
 }
 
 console.log("PASS: gamepad flicks, CRT zoom on C and R3, steering, rail, disconnect, combo grace, bail and persistent best.");

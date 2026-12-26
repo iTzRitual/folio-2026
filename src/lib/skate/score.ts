@@ -31,7 +31,7 @@ export class SkateScore {
   tricks: string[] = [];
   private readonly repeats = new Map<string, number>();
 
-  constructor(public best: RecordScore, private onBank: (record: boolean) => void) {}
+  constructor(public best: RecordScore, private onBank: (record: boolean, tricks: Iterable<string>) => void) {}
 
   get points() { return this.base * this.multiplier; }
 
@@ -52,7 +52,7 @@ export class SkateScore {
     }
     this.status = record ? "record" : "banked";
     this.remaining = receiptDuration;
-    this.onBank(record);
+    this.onBank(record, this.repeats.keys());
   }
 
   finish() {

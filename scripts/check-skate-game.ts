@@ -191,7 +191,7 @@ for (const [code, flick, name] of moves) {
   tap("KeyK");
   tap("KeyJ");
   run(.9, 10);
-  assert.deepEqual(tricks(), ["Pop Shove-it", "Kickflip"]);
+  assert.deepEqual(tricks(), ["Varial Kickflip"]);
   dispose();
 }
 
@@ -350,7 +350,7 @@ for (const portrait of [false, true]) {
   tap("KeyK");
   key("KeyM", true);
   until(() => board.mode === "manual", "manual catch", 1);
-  assert.deepEqual(tricks(), ["Ollie", "50-50 Grind", "Kickflip", "Pop Shove-it", "Manual"]);
+  assert.deepEqual(tricks(), ["Ollie", "50-50 Grind", "Kickflip", "Late Shove-it", "Manual"]);
   assert(!events.some(e => e.type === "land"));
   key("KeyM", false);
   until(() => board.mode === "ride", "manual release", 1);

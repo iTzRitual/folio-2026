@@ -193,6 +193,8 @@ function createMixer(ctx: AudioContext) {
           break;
         case "trick": {
           if (/flip|shove/i.test(event.name)) play(samples.wood, .28, pitch * .78);
+          if (/Late |Double |Triple |Nightmare|Daydream/.test(event.name))
+            play(samples.axle, .21, pitch * 1.48, .026);
           const delay = Math.min(.09, Math.max(0, nextChirp - ctx.currentTime));
           nextChirp = ctx.currentTime + delay + .033;
           play(samples.score, .108, .88 + Math.log2(multiplier + 1) * .23, delay, master);

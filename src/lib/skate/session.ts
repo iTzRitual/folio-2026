@@ -1,5 +1,6 @@
 import { SKATE } from "@/config/skate";
 import type { SkateAudio } from "./audio";
+import { TrickBook } from "./book";
 import { SkateGame } from "./game";
 import { SkatePad } from "./pad";
 import { PARK_LANDINGS } from "./park";
@@ -13,6 +14,8 @@ export class SkateSession {
   readonly score: SkateScore;
   readonly pad: SkatePad;
   readonly signal = new SkateSignal();
+  readonly book = new TrickBook();
+  guide = 0;
   readonly time = { current: 0 };
   readonly rebuild = { remaining: 0, end: SKATE.fall.end as number };
   pointer: SVGSVGElement | null = null;
@@ -32,7 +35,10 @@ export class SkateSession {
   private canPoll = true;
 
   constructor(portrait: boolean, readonly audio: SkateAudio | undefined) {
-    this.score = new SkateScore(readRecord(), record => audio?.bank(record));
+    this.score = new SkateScore(readRecord(), (record, tricks) => {
+      this.book.bank(tricks);
+      audio?.bank(record);
+    });
     this.game = new SkateGame(portrait, event => {
       if (event.type === "reset") {
         this.resets++;
@@ -54,7 +60,7 @@ export class SkateSession {
       if (this.usingPad) return;
       this.usingPad = true;
       this.notify();
-    }, this.toggleFocus, this.toggleMarker);
+    }, this.toggleFocus, this.toggleMarker, delta => this.showGuide(this.guide + delta));
   }
 
   subscribe = (fn: () => void) => {
@@ -102,6 +108,11 @@ export class SkateSession {
     this.notify();
   };
 
+  showGuide(index: number) {
+    this.guide = (index + 4) % 4;
+    this.notify();
+  }
+
   togglePause = () => {
     if (this.leaving) return;
     this.paused = !this.paused;
@@ -134,7 +145,9 @@ export class SkateSession {
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing) return;
       this.preferKeyboard();
       if (event.code === "Escape") this.leave();
-      else if (event.code === "KeyP" || event.code === "KeyH") this.togglePause();
+      else if (event.code === "KeyP") this.togglePause();
+      else if (this.paused && (event.code === "ArrowRight" || event.code === "ArrowLeft"))
+        this.showGuide(this.guide + (event.code === "ArrowRight" ? 1 : -1));
       else if (event.code === "KeyC") this.toggleFocus();
       else if (event.code === "KeyF") this.toggleMarker();
       else return;

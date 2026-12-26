@@ -6,8 +6,8 @@ type PadState = Pick<Gamepad, "connected" | "mapping" | "axes" | "buttons"> & Pa
 type Controls = {
   set(action: SkateAction, pressed: boolean): void;
   stick(x: number, z: number): void;
-  flick(trick: SkateFlick): void;
-  cancelJump(): void;
+  flick(trick: SkateFlick, nose?: boolean): void;
+  cancelJump(keepKeyboard?: boolean): void;
 };
 
 const keys = {
@@ -15,14 +15,15 @@ const keys = {
   brake: 1 << 4, boost: 1 << 5, manual: 1 << 6, marker: 1 << 10, camera: 1 << 11, reset: 1 << 8, menu: 1 << 9,
   up: 1 << 12, down: 1 << 13, left: 1 << 14, right: 1 << 15,
 };
-const held = ["jump", "flip", "shove", "swap", "grind", "manual", "boost", "brake", "reset"] as const;
+const held = ["jump", "swap", "grind", "manual", "boost", "brake", "reset"] as const;
 const { deadZone, pull, release, side, diagonal, scoop, windowMs } = SKATE.pad;
 
 export class SkatePad {
   private buttons = 0;
   private motor?: GamepadHapticActuator;
   private analog = false;
-  private armed = false;
+  private preload = 0;
+  private centering = false;
   private sweep = 0;
   private pullX = 0;
   private lastPull = 0;
@@ -30,7 +31,8 @@ export class SkatePad {
   private waitForNeutral = false;
 
   constructor(private input: Controls, private change: (connected: boolean) => void,
-    private pause: () => void, private leave: () => void, private active?: () => void, private camera?: () => void, private marker?: () => void) {}
+    private pause: () => void, private leave: () => void, private active?: () => void, private camera?: () => void,
+    private marker?: () => void, private page?: (delta: number) => void) {}
 
   pulse(duration: number, strength: number) {
     if (!this.motor?.playEffect) return;
@@ -45,8 +47,8 @@ export class SkatePad {
     this.input.cancelJump();
     this.input.stick(0, 0);
     for (const action of held) this.input.set(action, false);
-    this.armed = this.analog = false;
-    this.sweep = 0;
+    this.centering = this.analog = false;
+    this.preload = this.sweep = 0;
     this.buttons = 0;
     this.waitForNeutral = true;
   }
@@ -77,8 +79,9 @@ export class SkatePad {
     let mask = 0;
     for (let i = 0; i < 16; i++) if (pad.buttons[i]?.pressed) mask |= 1 << i;
     const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0;
+    const centered = Math.hypot(rx, ry) < deadZone;
     if (this.waitForNeutral) {
-      if (!mask && Math.hypot(rx, ry) < deadZone) this.waitForNeutral = false;
+      if (!mask && centered) this.waitForNeutral = false;
       return;
     }
     const pressed = mask & ~this.buttons;
@@ -89,7 +92,12 @@ export class SkatePad {
       else this.pause();
       return;
     }
-    if (paused) return;
+    if (paused) {
+      if (pressed & (keys.left | keys.brake)) this.page?.(-1);
+      if (pressed & (keys.right | keys.boost)) this.page?.(1);
+      this.buttons = mask;
+      return;
+    }
     if (pressed & keys.camera) this.camera?.();
     if (pressed & keys.marker) this.marker?.();
     const x = (mask & (keys.left | keys.right)) ? Number(!!(mask & keys.right)) - Number(!!(mask & keys.left)) : pad.axes[0] || 0;
@@ -100,48 +108,68 @@ export class SkatePad {
     const steer = Math.sign(x) * Math.max(0, Math.abs(x) - center) / (1 - center);
     if (gain || this.analog) this.input.stick(steer * gain, z * gain);
     this.analog = gain > 0;
+    if (pressed & keys.jump) this.cancelFlick();
     for (const action of held) {
       const bits = keys[action];
       if (!!(mask & bits) !== !!(this.buttons & bits)) this.input.set(action, !!(mask & bits));
     }
     this.buttons = mask;
-    if (pressed & keys.reset) {
+    if (mask & keys.reset) {
       this.cancelFlick();
+      this.centering = !centered;
       return;
     }
-    if (mask & keys.jump) {
-      this.armed = false;
-      return;
+    if (centered) this.centering = false;
+    if (mask & keys.jump) this.centering = !centered;
+    const tap = pressed & (keys.flip | keys.shove);
+    if (!this.centering && !(mask & keys.jump)) {
+      const trick = this.readFlick(rx, ry, now);
+      if (trick && !(tap && trick === "ollie")) {
+        this.input.flick(trick, this.preload < 0);
+        this.preload = 0;
+        this.centering = !centered;
+      }
     }
-    if (!this.armed && ry >= pull) {
-      this.armed = true;
+    if (tap) {
+      const nose = this.preload ? this.preload < 0 : undefined;
+      if (tap & keys.shove) this.input.flick(rx >= diagonal ? "frontShove" : "shove", nose);
+      if (tap & keys.flip) this.input.flick(rx >= diagonal ? "heelflip" : "kickflip", nose);
+      this.preload = 0;
+      this.centering = !centered;
+    }
+  }
+
+  private readFlick(rx: number, ry: number, now: number): SkateFlick | undefined {
+    if (!this.preload && Math.abs(ry) >= pull) {
+      this.preload = Math.sign(ry);
       this.sweep = 0;
       this.pullX = rx;
       this.lastPull = now;
-      this.input.set("jump", true);
+      this.input.set(this.preload < 0 ? "nose" : "jump", true);
     }
-    if (!this.armed) return;
-    if (ry > release) this.lastPull = now;
-    if (ry >= 0 && ry < pull && Math.abs(rx - this.pullX) > diagonal && Math.abs(rx) > Math.abs(this.sweep)) this.sweep = rx;
+    if (!this.preload) return;
+    const y = ry * this.preload;
+    if (y > release) this.lastPull = now;
+    if (y >= 0 && y < pull && Math.abs(rx - this.pullX) > diagonal && Math.abs(rx) > Math.abs(this.sweep)) this.sweep = rx;
     const curve = Math.abs(this.sweep) >= scoop;
     const expired = now - this.lastPull >= windowMs;
-    if (expired && !curve && ry > -pull) return this.cancelFlick();
-    if (ry <= -pull || (!curve && ry < 0 && Math.abs(rx) > side) || expired) {
-      let trick: SkateFlick = "ollie";
+    if (expired && !curve && y > -pull) {
+      this.cancelFlick();
+      return;
+    }
+    if (y <= -pull || (!curve && y < 0 && Math.abs(rx) > side) || expired) {
       if (curve) {
-        const crossed = Math.abs(rx) >= diagonal && rx * this.sweep < 0;
-        trick = ry >= -release ? "shove" : crossed ? "varial" : "360";
-      } else if (Math.abs(rx) >= diagonal) {
-        trick = rx < 0 ? "kickflip" : "heelflip";
+        if (y >= -release) return this.sweep < 0 ? "shove" : "frontShove";
+        if (Math.abs(rx) >= diagonal && rx * this.sweep < 0) return "varial";
+        return this.sweep < 0 ? "360" : "front360";
       }
-      this.input.flick(trick);
-      this.armed = false;
+      if (Math.abs(rx) >= diagonal) return rx < 0 ? "kickflip" : "heelflip";
+      return "ollie";
     }
   }
 
   private cancelFlick() {
-    if (this.armed) this.input.cancelJump();
-    this.armed = false;
-    this.sweep = 0;
+    if (this.preload) this.input.cancelJump(true);
+    this.preload = this.sweep = 0;
   }
 }

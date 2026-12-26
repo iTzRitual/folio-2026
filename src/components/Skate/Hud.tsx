@@ -1,20 +1,12 @@
 import { useLayoutEffect, useRef, useSyncExternalStore, type PointerEvent } from "react";
 import type { SkateSession } from "@/lib/skate/session";
-import { moves } from "@/lib/skate/gesture";
+import { Guide } from "./Guide";
 import { FlickPad } from "./FlickPad";
 import styles from "./skate.module.css";
 
 const format = new Intl.NumberFormat("en-US");
 const touchKeys = [
   ["manual", "Manual"], ["grind", "Wallride"], ["boost", "Turbo"], ["jump", "Ollie"],
-] as const;
-const flicks = [
-  ["ollie", "N", "↓ ↑", "M16 26V5m-6 6 6-6 6 6"],
-  ["kickflip", "J", "↓ ↖", "M25 25 7 7h9M7 7v9"],
-  ["heelflip", "U", "↓ ↗", "M7 25 25 7h-9m9 0v9"],
-  ["shove", "K", "↓ ←", "M27 16H5l6-6m-6 6 6 6"],
-  ["360", "O", "↓ ← ↑", "M20 27C1 27 1 5 20 5l-5 5m5-5-5-4"],
-  ["varial", "I", "↓ ← ↗", "M4 6 16 26 28 6l-9 3m9-3-1 9"],
 ] as const;
 
 function Touch({ run }: { run: SkateSession }) {
@@ -50,45 +42,6 @@ function Touch({ run }: { run: SkateSession }) {
   </div>;
 }
 
-function Guide({ run }: { run: SkateSession }) {
-  return <section className={styles.guide}>
-    <div>
-      <h2>Trick list</h2>
-      <p>Hold the left mouse button, draw a stroke and release. On a keyboard, hold N and release near the lip for a higher ollie.</p>
-      <table>
-        <thead><tr><th>Move</th><th>Mouse</th><th>Key</th><th>Stick</th></tr></thead>
-        <tbody>{flicks.map(([move, key, pad, path]) =>
-          <tr key={move}>
-            <th>{moves[move]}</th>
-            <td><svg width="26" height="26" viewBox="0 0 32 32" fill="none" stroke="currentColor"
-              strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg></td>
-            <td>{key}</td><td>{pad}</td>
-          </tr>)}</tbody>
-      </table>
-      <dl>
-        <div><dt>Push / reverse</dt><dd>W / S · LS ↑ ↓</dd></div>
-        <div><dt>Carve</dt><dd>A / D · LS ← →</dd></div>
-        <div><dt>Swap ends</dt><dd>Space · Y / △</dd></div>
-        <div><dt>Grind assist</dt><dd>RMB / L · RT</dd></div>
-        <div><dt>Turbo</dt><dd>Shift · RB</dd></div>
-        <div><dt>Brake / slide</dt><dd>W + S · LB</dd></div>
-        <div><dt>Wallride</dt><dd>RMB / L · RT</dd></div>
-        <div><dt>Manual</dt><dd>M · LT</dd></div>
-        <div><dt>Zoom CRT</dt><dd>C · R3</dd></div>
-        <div><dt>Retry</dt><dd>R · View</dd></div>
-        <div><dt>Set / clear marker</dt><dd>F · L3</dd></div>
-        <div><dt>Spin in air</dt><dd>A / D · LS ← →</dd></div>
-      </dl>
-      <p>Land in line with a rail or ride along a ramp edge to grind. Steer away or pop out. Land sideways to powerslide. Hold M or LT to link a manual.</p>
-      <footer>
-        <button onClick={run.togglePause}>Resume <kbd>{run.usingPad ? "A / ×" : "P"}</kbd></button>
-        <button onClick={() => { run.game.clearCheckpoint(); run.game.reset(); run.togglePause(); }}>Start over</button>
-        <button onClick={run.leave}>Exit <kbd>{run.usingPad ? "B / ○" : "Esc"}</kbd></button>
-      </footer>
-    </div>
-  </section>;
-}
-
 function Hints({ pad, marked }: { pad: boolean; marked: boolean }) {
   return <div className={styles.keys} data-pad={pad || undefined}>
     {pad ? <>
@@ -100,7 +53,7 @@ function Hints({ pad, marked }: { pad: boolean; marked: boolean }) {
       <span><kbd>W S</kbd> Ride</span><span><kbd>A D</kbd> Turn</span>
       <span><kbd>Shift</kbd> Turbo</span><span><kbd>F</kbd> {marked ? "Clear" : "Marker"}</span>
       <span><kbd>R</kbd> Retry</span>
-      <span className={styles.drawHint}>Mouse <kbd>↖ ↑ ↗</kbd> Flick</span>
+      <span className={styles.drawHint}>Mouse <kbd>↖ ↑ ↗ ↓</kbd> Flick</span>
     </>}
   </div>;
 }

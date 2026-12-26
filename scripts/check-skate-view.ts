@@ -7,47 +7,175 @@ import { occludes } from "@/components/Skate/Sightline";
 import { BOARD_LENGTH, contains, rampHeight } from "@/lib/skate/park";
 import { SkateCamera, type SkateShot } from "@/lib/skate/camera";
 import { SkateGame } from "@/lib/skate/game";
-import { FlickStroke, moves, readStroke } from "@/lib/skate/gesture";
+import { FlickDrag, FlickStroke, moves, readStroke } from "@/lib/skate/gesture";
+import { SkateInput } from "@/lib/skate/input";
 import { SkateScore } from "@/lib/skate/score";
 
 const tests = [
-  ["ollie", [[0, 0], [1, -70]]],
-  ["ollie", [[0, 0], [-4, 60], [3, 10], [0, -50]]],
-  ["kickflip", [[0, 0], [-55, -65]]],
-  ["kickflip", [[0, 0], [0, 60], [-60, 0]]],
-  ["heelflip", [[0, 0], [56, -63]]],
-  ["shove", [[0, 0], [55, -10]]],
-  ["shove", [[0, 0], [-45, 10]]],
-  ["shove", [[0, 0], [0, 60], [-60, 60]]],
-  ["shove", [[0, 0], [2, 60], [60, 63]]],
-  ["360", [[0, 0], [-38, -7], [-51, -38], [-35, -63], [0, -74]]],
-  ["360", [[0, 0], [46, 0], [46, -46], [0, -46], [0, 0]]],
-  ["varial", [[0, 0], [32, 54], [60, 2]]],
-  ["varial", [[0, 0], [-34, 54], [-68, 0]]],
+  ["ollie", false, [[0, 0], [1, -70]]],
+  ["ollie", false, [[0, 0], [-4, 60], [3, 10], [0, -50]]],
+  ["ollie", true, [[0, 0], [1, 70]]],
+  ["kickflip", false, [[0, 0], [-55, -65]]],
+  ["kickflip", false, [[0, 0], [0, 60], [-60, 0]]],
+  ["kickflip", true, [[0, 0], [-55, 65]]],
+  ["heelflip", false, [[0, 0], [56, -63]]],
+  ["heelflip", true, [[0, 0], [22, 24], [56, 63]]],
+  ["frontShove", false, [[0, 0], [55, -10]]],
+  ["shove", false, [[0, 0], [-45, 10]]],
+  ["shove", false, [[0, 0], [0, 60], [-60, 60]]],
+  ["frontShove", false, [[0, 0], [2, 60], [60, 63]]],
+  ["360", false, [[0, 0], [-38, -7], [-51, -38], [-35, -63], [0, -74]]],
+  ["front360", false, [[0, 0], [38, -7], [51, -38], [35, -63], [0, -74]]],
+  ["360", false, [[0, 0], [-47, 42], [0, 84]]],
+  ["front360", false, [[0, 0], [47, 42], [0, 84]]],
+  ["360", false, [[0, 0], [46, 0], [46, -46], [0, -46], [0, 0]]],
+  ["front360", false, [[0, 0], [-46, 0], [-46, -46], [0, -46], [0, 0]]],
+  ["varial", false, [[0, 0], [32, 54], [60, 2]]],
+  ["varial", false, [[0, 0], [-34, 54], [-68, 0]]],
 ] as const;
 
-for (const [move, path] of tests) {
+for (const [move, nose, path] of tests) {
   for (const scale of [.6, 1, 3.2]) {
-    const stroke = new FlickStroke();
-    for (const [x, y] of path) stroke.add(240 + x * scale, 188 + y * scale);
-    assert.equal(stroke.move, move, "Recognize " + JSON.stringify(path));
     const score = new SkateScore({ score: 0, line: "" }, () => {});
     const game = new SkateGame(false, event => score.accept(event));
-    game.input.set("jump", true);
+    const stroke = new FlickDrag(game.input);
+    for (const [x, y] of path) {
+      stroke.add(240 + x * scale, 188 + y * scale);
+      stroke.preview();
+      assert.equal(game.input.trick, null, "Reversing the stroke must not pop the board");
+    }
+    const label = nose ? move === "ollie" ? "Nollie" : "Nollie " + moves[move] : moves[move];
+    assert.equal(stroke.move, move, "Recognize " + JSON.stringify(path));
+    assert.equal(readStroke(stroke.points), move);
+    assert.equal(stroke.nose, nose);
+    assert.equal(stroke.preview(), label);
     game.update(.11);
-    game.input.flick(stroke.move);
+    assert(game.board.charge > 0);
+    assert(nose ? game.board.pitch < 0 : game.board.pitch > 0);
+    stroke.finish();
+    assert.equal(game.input.trick, move);
+    assert.equal(game.input.nose, nose);
+    assert(!game.input.charging);
     for (let i = 0; i < 80; i++) game.update(1 / 60);
     assert.equal(score.status, "landing");
-    assert.deepEqual(score.tricks, [moves[move]]);
+    assert.deepEqual(score.tricks, [label]);
   }
 }
 assert.equal(readStroke([]), null);
 assert.equal(readStroke([{ x: 0, y: 1 }, { x: 5, y: 7 }]), null);
-assert.equal(readStroke([{ x: 0, y: 1 }, { x: 5, y: 68 }]), null);
+assert.equal(readStroke([{ x: 0, y: 1 }, { x: 5, y: 68 }]), "ollie");
+assert.equal(readStroke([{ x: 0, y: 0 }, { x: -9, y: -9 }]), "kickflip");
 const long = new FlickStroke();
 for (let i = 0; i < 500; i++) long.add(i * 2, -i * 3);
 assert.equal(long.move, "heelflip");
 assert(long.points.length <= SKATE.gesture.maxSamples);
+
+function drag(input: SkateInput, dx: number, dy: number) {
+  const stroke = new FlickDrag(input);
+  stroke.add(80, 90);
+  stroke.add(80 + dx, 90 + dy, true);
+  stroke.preview();
+  return stroke;
+}
+
+for (const [first, next, name] of [
+  ["kickflip", "kickflip", "Double Kickflip"], ["shove", "kickflip", "Varial Kickflip"],
+  ["frontShove", "kickflip", "Hardflip"], ["shove", "heelflip", "Inward Heelflip"],
+  ["frontShove", "heelflip", "Varial Heelflip"], ["360", "kickflip", "Tre Flip"],
+  ["front360", "heelflip", "Laser Flip"],
+] as const) {
+  for (const delay of [0, .12]) {
+    const score = new SkateScore({ score: 0, line: "" }, () => {});
+    const game = new SkateGame(false, event => score.accept(event));
+    for (const move of [first, next]) {
+      const path = tests.find(([candidate, nose]) => candidate === move && !nose)![2];
+      const stroke = new FlickDrag(game.input);
+      for (const [x, y] of path) {
+        stroke.add(x, y);
+        stroke.preview();
+      }
+      stroke.finish();
+      game.update(delay);
+    }
+    for (let i = 0; i < 80; i++) game.update(1 / 60);
+    assert.deepEqual(score.tricks, [name]);
+  }
+}
+{
+  const score = new SkateScore({ score: 0, line: "" }, () => {});
+  const game = new SkateGame(false, event => score.accept(event));
+  drag(game.input, 0, 40).finish();
+  game.update(.125);
+  drag(game.input, -50, -40).finish();
+  for (let i = 0; i < 80; i++) game.update(1 / 60);
+  assert.deepEqual(score.tricks, ["Nollie", "Late Kickflip"]);
+}
+{
+  const game = new SkateGame(false, () => {});
+  const { input, board } = game;
+  const stroke = drag(input, 0, 62);
+  game.update(.13);
+  assert(board.pitch < 0);
+  const charge = board.charge;
+  stroke.add(-6, 48);
+  assert.equal(stroke.preview(), "Kickflip");
+  game.update(.08);
+  assert(board.pitch > 0 && board.charge > charge);
+  assert.equal(board.mode, "ride");
+  stroke.finish(true);
+  stroke.finish();
+  drag(input, 3, 2).finish();
+  game.update(.07);
+  assert.equal(board.charge, 0);
+  assert.equal(board.mode, "ride");
+  assert(!input.charging);
+  const stale = drag(input, -25, -40);
+  input.clear();
+  stale.finish();
+  assert.equal(input.trick, null);
+}
+{
+  const input = new SkateInput();
+  drag(input, -25, 30).finish();
+  drag(input, 40, 0).finish();
+  drag(input, 25, -30).finish();
+  for (const [trick, nose] of [["kickflip", true], ["frontShove", false], ["heelflip", false]] as const) {
+    assert.equal(input.trick, trick);
+    assert.equal(input.nose, nose);
+    input.finishTick();
+  }
+  assert.equal(input.trick, null);
+}
+{
+  const input = new SkateInput();
+  const keyboard = new EventTarget();
+  const globals = { window: globalThis.window, document: globalThis.document };
+  Object.assign(globalThis, { window: keyboard, document: new EventTarget() });
+  const unbind = input.bind();
+  try {
+    keyboard.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyV" }));
+    for (const [dx, dy] of [[-30, -40], [60, 2]]) {
+      const stroke = drag(input, dx, dy);
+      assert(stroke.preview().startsWith("Nollie "));
+      stroke.finish();
+      assert(input.nose);
+      input.finishTick();
+    }
+    keyboard.dispatchEvent(Object.assign(new Event("keyup"), { code: "KeyV" }));
+    assert(!input.noseKey && !input.charging && !input.trick);
+    const stroke = drag(input, 32, -40);
+    keyboard.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyV" }));
+    assert.equal(stroke.preview(), "Nollie Heelflip");
+    keyboard.dispatchEvent(Object.assign(new Event("keyup"), { code: "KeyV" }));
+    assert.equal(stroke.preview(), "Heelflip");
+    assert(!input.nose && input.charging && !input.trick);
+    stroke.finish(true);
+    assert(!input.charging && !input.trick);
+  } finally {
+    unbind();
+    Object.assign(globalThis, globals);
+  }
+}
 
 const camera = new PerspectiveCamera();
 function project(view: SkateShot, aspect: number, x: number, y: number, z: number) {

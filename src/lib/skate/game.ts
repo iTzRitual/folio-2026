@@ -1,5 +1,7 @@
 import { MathUtils } from "three";
 import { SKATE } from "@/config/skate";
+import { FLIPS, SKATE_TRICKS as tricks } from "@/config/skateTricks";
+import { BoardFlip } from "./flip";
 import { SkateInput, type SkateFlick } from "./input";
 import { BOARD_LENGTH, createPark, type Park, type Ramp } from "./park";
 import { angleTo, axle, grade, ride, spawnBoard, Trucks, underMonitor, type SkateBoard } from "./ride";
@@ -19,7 +21,7 @@ export type SkateEvent =
 
 type Rail = Park["rails"][number];
 type Checkpoint = Readonly<Pick<SkateBoard, "x" | "y" | "z" | "heading">>;
-type Flip = Exclude<SkateFlick, "ollie">;
+type Attempt = { flick: SkateFlick; nose: boolean };
 type Takeoff = "pop" | "coast" | "drop";
 type Flight = {
   kind: Takeoff;
@@ -34,19 +36,12 @@ type Flight = {
   overRail?: Rail;
   time: number;
   styled: boolean;
+  nose: boolean;
 };
 
 const { clamp, damp, lerp, smootherstep } = MathUtils;
 const tau = 2 * Math.PI;
 const dt = ride.tick;
-const moves = {
-  kickflip: { name: "Kickflip", points: 180, roll: -tau, spin: 0, duration: ride.flipTime },
-  heelflip: { name: "Heelflip", points: 200, roll: tau, spin: 0, duration: ride.flipTime },
-  shove: { name: "Pop Shove-it", points: 140, roll: 0, spin: Math.PI, duration: ride.shoveTime },
-  "360": { name: "360 Shove-it", points: 320, roll: 0, spin: tau, duration: ride.shoveTime * 1.4 },
-  varial: { name: "Varial Kickflip", points: 380, roll: -tau, spin: Math.PI, duration: ride.flipTime * 1.28 },
-} as const;
-
 export class SkateGame {
   readonly input = new SkateInput();
   readonly park: Park;
@@ -56,11 +51,10 @@ export class SkateGame {
   private saved: Checkpoint | null = null;
   private landing: number | null = null;
   private remainder = 0;
-  private pending: SkateFlick | null = null;
+  private pending: Attempt | null = null;
   private buffer = 0;
   private flight: Flight | null = null;
-  private flip: Flip | null = null;
-  private rotationTime = 0;
+  private flip: BoardFlip | null = null;
   private stance = 0;
   private switchRequest: "pending" | "coasting" | null = null;
   private crosswise = false;
@@ -108,7 +102,7 @@ export class SkateGame {
     this.switchRequest = null;
     this.skid = this.slideImpact = this.transferTime = 0;
     this.lockout = this.holdTicks = this.buffer = this.bailTime = 0;
-    this.stance = this.bank = this.carve = this.slideAngle = this.rotationTime = 0;
+    this.stance = this.bank = this.carve = this.slideAngle = 0;
     this.crosswise = this.manualLock = false;
     if (this.saved) {
       const { y, heading } = this.saved;
@@ -139,17 +133,17 @@ export class SkateGame {
     if (!input.wants("manual")) this.manualLock = false;
     const free = !underMonitor(this.park, b) && this.park.supported(b.x, b.z);
     if (!free) this.pending = null;
-    if (free && input.held("jump") && this.canPop()) b.charge = Math.min(1, b.charge + dt / ride.chargeTime);
+    if (free && input.charging && this.canPop()) b.charge = Math.min(1, b.charge + dt / ride.chargeTime);
     if (free && input.trick) {
-      this.pending = input.trick;
+      this.pending = this.flip?.extend(input.trick) ? null : { flick: input.trick, nose: input.nose };
       this.buffer = this.flight?.kind === "drop" ? ride.dropBuffer : ride.inputBuffer;
     }
-    if (!this.flip && this.pending) {
-      this.startMove(this.pending);
+    if (this.pending) {
+      if (!this.flip) this.startMove(this.pending);
       this.buffer -= dt;
       if (this.buffer <= 0) this.pending = null;
     }
-    if (!free || !input.held("jump") || !this.canPop()) b.charge = 0;
+    if (!free || !input.charging || !this.canPop()) b.charge = 0;
     if (this.flight) this.fly(this.flight);
     else if (this.rail) this.grind(this.rail);
     else if (b.wallRide) this.wall();
@@ -176,12 +170,19 @@ export class SkateGame {
     return !this.flight || (this.flight.kind !== "pop" && !this.flight.styled && this.flight.time <= ride.coyoteTime);
   }
 
-  private startMove(move: SkateFlick) {
+  private startMove({ flick: move, nose }: Attempt) {
     const b = this.board;
+    let late = false;
     if (this.flight && !this.canPop()) {
-      const duration = this.flight.kind !== "pop" && move !== "ollie" ? moves[move].duration * .8 : ride.inputBuffer;
-      const fall = -b.vy * duration + .5 * ride.gravity * duration ** 2;
-      if (move === "ollie" || (b.vy < 0 && b.y - b.ground < fall)) return;
+      if (move === "ollie") return;
+      const drop = this.flight.kind === "drop" && !this.flight.styled;
+      const required = drop ? FLIPS[move].duration * tricks.catchFraction : tricks.minCommit;
+      const fall = -b.vy * required + .5 * ride.gravity * required ** 2;
+      if (b.vy < 0 && b.y - b.ground < fall) {
+        if (!drop) this.pending = null;
+        return;
+      }
+      late = this.flight.styled || this.flight.time >= tricks.lateAfter;
       if (this.flight.kind !== "pop" && !this.flight.styled) this.emit({ type: "pop" });
     } else {
       const coast = this.flight?.kind === "coast" ? this.flight : null;
@@ -195,16 +196,13 @@ export class SkateGame {
         const axis = face.axis === "x" ? "vx" : "vz";
         b[axis] -= Math.sin(incline) ** 5 * impulse * ride.rampKick;
       }
-      this.launch("pop", impulse + Math.max(-impulse * .5, velocity), face, coast?.slope);
+      this.launch("pop", impulse + Math.max(-impulse * .5, velocity), face, coast?.slope, nose);
     }
     this.pending = null;
-    if (move !== "ollie") {
-      this.flip = move;
-      this.rotationTime = 0;
-    }
+    if (move !== "ollie") this.flip = new BoardFlip(move, late);
   }
 
-  private launch(kind: Takeoff, rise: number, face?: Ramp, slope = slopeAt(face, this.board)) {
+  private launch(kind: Takeoff, rise: number, face?: Ramp, slope = slopeAt(face, this.board), nose = false) {
     const b = this.board;
     if (this.rail) {
       this.transfer = "rail";
@@ -219,7 +217,7 @@ export class SkateGame {
     const along = (this.rail?.line.axis ?? face?.axis) === "z" ? -Math.sin(b.heading) : Math.cos(b.heading);
     const pitch = Math.atan(slope * along);
     this.flight = {
-      kind, face, slope, pitch, rise,
+      kind, face, slope, pitch, rise, nose,
       x: b.x, z: b.z, heading: b.heading, speed: b.speed, time: 0, styled: false,
     };
     this.rail = null;
@@ -296,20 +294,14 @@ export class SkateGame {
     }
 
     if (this.flip) {
-      const move = moves[this.flip];
-      this.rotationTime += dt;
-      if (this.rotationTime >= move.duration || (touching && this.rotationTime >= move.duration * .8)) {
-        this.stance = (this.stance + move.spin) % tau;
-        this.crosswise = move.spin !== 0;
-        this.flip = null;
-        flight.styled = true;
-        this.emit({ type: "trick", name: move.name, points: move.points, stationary: this.stationary(flight) });
-      } else if (touching) return this.bail();
+      this.flip.time += dt;
+      if (this.flip.complete || (touching && this.flip.catchable)) this.catchFlip(flight, this.flip);
+      else if (touching) return this.bail();
     }
     const rail = !this.flip && this.targetRail();
     if (!touching && !rail) return;
     const stationary = this.stationary(flight);
-    if (flight.kind === "pop" && !flight.styled) this.emit({ type: "trick", name: "Ollie", points: 60, stationary });
+    if (flight.kind === "pop" && !flight.styled) this.scorePop(flight, stationary);
     if (flight.face?.kind === "quarter" && Math.abs(flight.pitch) > .65 && (flight.kind === "pop" || flight.styled))
       this.emit({ type: "trick", name: "Quarter Air", points: 220 });
     const halfTurns = Math.round(Math.abs(b.heading - flight.heading) / Math.PI);
@@ -343,6 +335,22 @@ export class SkateGame {
     }
     this.followMomentum(reverse);
     this.touchDown(impact);
+  }
+
+  private scorePop(flight: Flight, stationary: boolean) {
+    this.emit({ type: "trick", name: flight.nose ? "Nollie" : "Ollie", points: flight.nose ? 100 : 60, stationary });
+  }
+
+  private catchFlip(flight: Flight, { move, late }: BoardFlip) {
+    this.flip = null;
+    this.stance = (this.stance + move.spin * Math.PI) % tau;
+    this.crosswise = move.spin !== 0;
+    const stationary = this.stationary(flight);
+    if (late && !flight.styled && flight.kind === "pop") this.scorePop(flight, stationary);
+    const name = late ? "Late " + move.name.replace("Pop ", "") : (flight.nose ? "Nollie " : "") + move.name;
+    const points = move.points + (late ? tricks.lateBonus : flight.nose ? tricks.noseBonus : 0);
+    this.emit({ type: "trick", name, points, stationary });
+    flight.styled = true;
   }
 
   private swapEnds() {
@@ -472,12 +480,12 @@ export class SkateGame {
       pitch = Math.atan2(b.vy, Math.abs(b.vx));
       roll = Math.sign(b.vx) * Math.PI / 2;
     } else if (this.flight) {
-      const { pitch: angle, heading, kind, rise, time } = this.flight;
-      const pop = kind === "pop" ? .33 * Math.sin(Math.min(1, time * ride.gravity / rise) * Math.PI) : 0;
+      const { pitch: angle, heading, kind, rise, time, nose } = this.flight;
+      const pop = kind === "pop" ? (nose ? -1 : 1) * tricks.tilt * Math.sin(Math.min(1, time * ride.gravity / rise) * Math.PI) : 0;
       const orientation = Math.cos(b.heading - heading);
       const descent = b.vy < 0 ? 1 - smootherstep(b.y - b.ground, 0, axle * 2) : 0;
       const exit = angle * orientation + pop * Math.cos(angle);
-      pitch = lerp(exit, Math.atan(grade(park, b, b.heading)), descent);
+      pitch = lerp(exit + (nose ? -1 : 1) * (this.flip?.tuck ?? 0), Math.atan(grade(park, b, b.heading)), descent);
       roll = -Math.atan(grade(park, b, b.heading - Math.PI / 2)) * descent;
     } else if (this.rail) {
       const angle = grindPitch(this.rail, b);
@@ -491,17 +499,15 @@ export class SkateGame {
       if (b.mode === "manual") pitch += ride.manualAngle;
     }
     b.yaw = b.heading + this.stance + this.slideAngle;
-    const load = b.charge * ride.chargeAngle * Math.cos(pitch);
+    const load = (this.input.nose ? -1 : 1) * b.charge * ride.chargeAngle * Math.cos(pitch);
     const rolling = !this.flight && !this.rail && !b.wallRide;
     const target = (pitch + load) * forward;
     b.pitch = rolling ? target : damp(b.pitch, target, 33, dt);
     this.bank = rolling ? roll * forward : damp(this.bank, roll * forward, 29, dt);
     b.roll = this.bank;
     if (this.flip) {
-      const move = moves[this.flip];
-      const progress = smootherstep(this.rotationTime, 0, move.duration);
-      b.yaw += move.spin * progress;
-      b.roll = move.roll * progress;
+      b.yaw += this.flip.yaw;
+      b.roll += this.flip.roll * forward;
     }
   }
 
