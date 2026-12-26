@@ -151,7 +151,7 @@ export function coping(ramp: Ramp) {
   const part = hardware();
   const { axis, start, end, cross, length, heightAt } = copingLine(ramp);
   const mid = (start + end) / 2;
-  const radius = .0035, overhang = .0008;
+  const radius = SKATE_PARK.copingRadius, overhang = .0008;
   part.rod(axis === "x" ? mid : cross, heightAt(mid) - radius, axis === "z" ? mid : cross,
     radius, length + 2 * overhang, axis, colors.steel);
   return part.assemble();

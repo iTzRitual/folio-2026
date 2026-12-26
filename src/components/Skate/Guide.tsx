@@ -160,6 +160,7 @@ function TimingInput({ move, pad, touch }: { move: TimingMove } & DeviceMode) {
       return <>{slide ? "Across" : "Along"} · {pad ? "Hold RS" : touch ? "Swipe & hold" : "Drag & hold LMB"} {up ? "↑" : "↓"} before landing</>;
     }
     case "wall": return <>Hold {pad ? "RT" : touch ? "Wallride" : "RMB"} up the back ramp</>;
+    case "dropIn": return <>Ride straight up a quarter. Hold {pad ? "RT" : touch ? "Wallride" : "RMB"} at the lip, then release.</>;
     case "quarter": return <><Flick move="ollie" pad={pad} />Pop at the lip</>;
     default: return <>
       <Flick move="ollie" pad={pad} />
@@ -194,7 +195,8 @@ function Controls({ pad, touch }: DeviceMode) {
     <dl>{[
       ["Ride / reverse", "Stick up / down"], ["Turn / spin", "Stick left / right"],
       ["Pop / flip", "Swipe"], ["Grind assist", "Hold Wallride"],
-      ["Wallride", "Hold Wallride"], ["Manual", "Hold Manual"], ["Crouch", "Hold Crouch"],
+      ["Drop in", "Release Wallride at lip"],
+      ["Wallride", "Hold Wallride"], ["Manual", "Hold Manual"], ["Crouch / pump", "Hold / release Crouch"],
     ].map(([action, key]) => <div key={action}><dt>{action}</dt><dd>{key}</dd></div>)}</dl>
     <p>Use Swap ends to change the leading truck. Tap Zoom CRT to follow the board closely.</p>
   </>;
@@ -208,6 +210,7 @@ function Controls({ pad, touch }: DeviceMode) {
     ["Pop / flip", "Drag LMB", "Right stick"],
     ["Grind assist", "Hold RMB", "Hold RT"],
     ["Wallride", "Hold RMB", "Hold RT"],
+    ["Drop in", "Hold RMB at lip, release", "Hold RT at lip, release"],
     ["Manual", "Drag RMB down", "Hold LT"],
     ["Zoom CRT", "C", "R3"],
     ["Set / clear marker", "F", "L3"],

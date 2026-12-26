@@ -32,6 +32,7 @@ export class SkateInput {
   private nextPush = 0;
   private impulse = 0;
   private weight = 0;
+  private letGo = false;
   private tick = 0;
   private chargeEpoch = 0;
   private readonly until = new Map<SkateAction, number>();
@@ -43,6 +44,8 @@ export class SkateInput {
   private readonly active = new Set<SkateAction>();
   private readonly taps = new Set<SkateAction>();
   private release?: Flick;
+
+  constructor(readonly onLip: () => boolean = () => false) {}
 
   get x() { return Number(this.wants("right")) - Number(this.wants("left")) || this.steer; }
   get spinX() {
@@ -57,6 +60,7 @@ export class SkateInput {
   get chargeId() { return this.chargeEpoch; }
   get nose() { return this.queue[0]?.nose ?? this.held("nose"); }
   get railWeight() { return this.charging ? this.weight : 0; }
+  get grindReleased() { return this.letGo; }
 
   aimRail(x: number, y: number, threshold: number) {
     this.weight = Math.abs(y) >= threshold && Math.abs(x) <= Math.abs(y) * SKATE_GRIND.weightCone ? -Math.sign(y) : 0;
@@ -124,6 +128,7 @@ export class SkateInput {
 
   cancelHold(action: "manual" | "grind") {
     this.set(action, false);
+    if (action === "grind") this.letGo = false;
     this.until.delete(action);
     this.taps.delete(action);
   }
@@ -152,6 +157,7 @@ export class SkateInput {
     }
     const held = this.buttons.has(action) || [...this.keyboard.values()].includes(action);
     if (held === this.active.has(action)) return;
+    if (action === "grind") this.letGo = !held;
     if (!held) {
       this.active.delete(action);
       if (action === "up" || action === "down" || action === "brake") this.pedal();
@@ -181,6 +187,7 @@ export class SkateInput {
 
   finishTick() {
     this.tick++;
+    this.letGo = false;
     this.impulse = 0;
     this.trace.advance(SKATE.ride.tick);
     this.taps.clear();
@@ -189,6 +196,7 @@ export class SkateInput {
   }
 
   clear(keepDrive = false, keepReplay = false) {
+    this.letGo = false;
     if (!keepReplay || this.trace.phase !== "released") this.trace.clear();
     if (keepDrive) {
       for (const [code, action] of this.keyboard) if (!driveActions.has(action)) this.keyboard.delete(code);

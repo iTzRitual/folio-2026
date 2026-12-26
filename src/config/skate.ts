@@ -51,6 +51,10 @@ export const SKATE = {
       short: .09, long: .19, recovery: .15, rhythm: .4, engage: .72, release: .28,
     },
     crouch: { compress: .18, release: .14, extraPop: .03 },
+    dropIn: {
+      alignment: .88, mount: .27, commit: .21, angle: .56, pivot: .0305,
+      tailRise: .00156, noseRise: .00193, rollOff: -.6, seat: .18,
+    },
     steerWindow: .026,
     holdWindow: .17,
     chargeTime: .37,

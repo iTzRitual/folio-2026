@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import { barClearance, matrix, points, wheels } from "./skate-mesh";
+import { barClearance, rampClearance, matrix, points, wheels } from "./skate-mesh";
 import { Box3, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
 import { SKATE_PARK } from "@/config/skatePark";
 import { SKATE_SOLIDS } from "@/config/skateSolids";
 import { makeGrindLines } from "@/lib/skate/edges";
-import { createPark, profileSegment, rampHeight, rampSlope, type Ramp } from "@/lib/skate/park";
-import { BOARD_SHAPE as shape, supportPose, surfacePose, type SupportPose } from "@/lib/skate/support";
+import { createPark, rampHeight, rampSlope } from "@/lib/skate/park";
+import { BOARD_SHAPE as shape, supportPose, surfacePose } from "@/lib/skate/support";
 
 const near = (a: number, b: number, tolerance = 1e-6) =>
   assert(Math.abs(a - b) < tolerance, `Expected ${b} ± ${tolerance}, received ${a}`);
@@ -30,21 +30,6 @@ const near = (a: number, b: number, tolerance = 1e-6) =>
     near(bounds.max.z - bounds.min.z, shape.wheelWidth);
     near(bounds.max.x - center.x, shape.radius);
   }
-}
-
-function clearance(ramp: Ramp, pose: SupportPose) {
-  const { profile, axis } = ramp;
-  const m = matrix(pose).elements, u = axis === "x" ? 0 : 2;
-  let gap = Infinity;
-  for (const v of points) {
-    const t = pose[axis] + m[u] * v.x + m[u + 4] * v.y + m[u + 8] * v.z;
-    if (t < profile[0][0] || t > profile[profile.length - 1][0]) continue;
-    const i = profileSegment(profile, t), [a, h] = profile[i], [b, k] = profile[i + 1];
-    const grade = (k - h) / (b - a);
-    const y = pose.y + m[1] * v.x + m[5] * v.y + m[9] * v.z;
-    gap = Math.min(gap, (y - h - grade * (t - a)) / Math.sqrt(1 + grade * grade));
-  }
-  return gap;
 }
 
 for (const portrait of [false, true]) {
@@ -121,7 +106,7 @@ for (const portrait of [false, true]) {
       for (const [heading, tilt, lean] of [[angle, 0, 0], [angle + Math.PI / 4, 0, 0],
         [angle + Math.PI / 2, 0, 0], [angle + Math.PI, SKATE.ride.manualAngle, .18]]) {
         const pose = supportPose(park, board, heading, tilt, lean);
-        const gap = clearance(part, pose);
+        const gap = rampClearance(part, pose);
         assert(gap > -.00004, `${part.kind} clips the deck by ${-gap * 1000} mm at ${u}, heading ${heading}`);
         if (i === Math.floor(center) && !tilt && part.kind !== "bank") assert(gap < .00014);
       }
@@ -143,7 +128,7 @@ for (const portrait of [false, true]) {
     const pose = supportPose(park, board, axis, 0, 0, line);
     if (line.kind === "edge") {
       assert(line.ramp);
-      assert(clearance(line.ramp, pose) > -.00004);
+      assert(rampClearance(line.ramp, pose) > -.00004);
     } else {
       const slide = supportPose(park, board, axis + Math.PI / 2, 0, 0, line);
       if (line.rail) near(barClearance(pose, "z", line.cross, y, SKATE_SOLIDS.rail.radius), 0, .00002);

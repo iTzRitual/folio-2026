@@ -20,6 +20,25 @@ const wheelEdges = [-tread, -inset, inset, tread];
 const reach = Math.hypot(front, tread) + radius;
 const { foot, bridge, roof } = SKATE_PARK;
 
+export function clearCoping({ axis, profile }: Ramp, pose: SupportPose) {
+  const inside = profile[0][1] > profile.at(-1)![1] ? 1 : -1;
+  const [lip, height] = inside > 0 ? profile[0] : profile.at(-1)!;
+  if (height - pose.y > BOARD_SHAPE.halfLength) return;
+  const direction = inside * (axis === "x" ? Math.cos(pose.yaw) : -Math.sin(pose.yaw));
+  if (Math.abs(direction) < Math.SQRT1_2) return;
+  const c = Math.cos(pose.pitch), s = Math.sin(pose.pitch);
+  const across = (pose[axis] - lip) * inside;
+  const vertical = pose.y - height + SKATE_PARK.copingRadius;
+  function clearance(x: number, y: number, span: number) {
+    const rise = vertical + x * s + y * c;
+    if (Math.abs(rise) >= span) return 0;
+    return Math.sqrt(span * span - rise * rise) - across - direction * (x * c - y * s);
+  }
+  const wheel = clearance(direction < 0 ? front : rear, direction < 0 ? frontY : rearY, radius + SKATE_PARK.copingRadius);
+  const end = vertical < 0 ? clearance(direction < 0 ? tip.x : -tip.x, tip.y, SKATE_PARK.copingRadius) : 0;
+  pose[axis] += inside * Math.max(0, wheel, end);
+}
+
 function railLift(line: GrindLine, b: Contact, heading: number, pitch: number) {
   const bar = SKATE_SOLIDS.rail.radius;
   const offset = b[line.axis === "x" ? "z" : "x"] - line.cross;
@@ -133,7 +152,7 @@ class SupportFrame {
       const span = halfBase * along + tread * Math.sqrt(Math.max(0, 1 - along * along));
       const delta = this.section(span) - this.section(-span);
       this.align(angle + Math.atan2(delta, 2 * span));
-      return;
+      return part;
     }
     this.dx = 1;
     this.dz = this.sin = 0;
@@ -219,7 +238,7 @@ class SupportFrame {
 
   solve(park: Park, b: Contact, heading: number, tilt: number, lean: number, line: GrindLine | undefined,
     surface: boolean, out: SupportPose) {
-    this.setup(park, b, heading, line);
+    const part = this.setup(park, b, heading, line);
     const { dx, dz, sin, cos } = this;
     const ch = Math.cos(heading), sh = Math.sin(heading);
     const along = ch * dx - sh * dz, cross = -ch * dz - sh * dx;
@@ -255,6 +274,7 @@ class SupportFrame {
     out.x = b.x - dx * sin * lift;
     out.z = b.z - dz * sin * lift;
     out.y = this.height + cos * lift;
+    if (!line && !surface && part?.kind === "quarter") clearCoping(part, out);
     return out;
   }
 }

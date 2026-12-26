@@ -11,7 +11,7 @@ export const ride = SKATE.ride;
 export const axle = BOARD_LENGTH * ride.axleOffset;
 const { clamp, damp, lerp } = MathUtils;
 const dt = ride.tick;
-type Mode = "ride" | "air" | "grind" | "manual" | "slide" | "bail" | "fall";
+type Mode = "ride" | "air" | "grind" | "manual" | "slide" | "bail" | "fall" | "stall" | "dropIn";
 type AirTurn = { kind: "pop" | "coast" | "drop"; time: number; heading: number };
 
 export function spawnBoard({ spawn }: Park) {

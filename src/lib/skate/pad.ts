@@ -70,7 +70,10 @@ export class SkatePad {
   reset() {
     this.input.cancelJump();
     this.input.stick(0, 0);
-    for (const action of held) this.input.set(action, false);
+    for (const action of held) {
+      if (action === "grind" || action === "manual") this.input.cancelHold(action);
+      else this.input.set(action, false);
+    }
     this.centering = this.analog = false;
     this.cancelFlick();
     this.buttons = 0;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
-import { BOARD_LENGTH } from "@/lib/skate/park";
+import { BOARD_LENGTH, profileSegment, type Ramp } from "@/lib/skate/park";
 import type { SupportPose } from "@/lib/skate/support";
 
 export const points: Vector3[] = [];
@@ -11,16 +11,30 @@ const rotation = new Euler(0, 0, 0, "YZX");
 export const matrix = (pose: SupportPose) =>
   new Matrix4().makeRotationFromEuler(rotation.set(pose.roll, pose.yaw, pose.pitch)).setPosition(pose.x, pose.y, pose.z);
 
+export function rampClearance(ramp: Ramp, pose: SupportPose) {
+  const { profile, axis } = ramp;
+  const m = matrix(pose).elements, u = axis === "x" ? 0 : 2;
+  let gap = Infinity;
+  for (const v of points) {
+    const t = pose[axis] + m[u] * v.x + m[u + 4] * v.y + m[u + 8] * v.z;
+    if (t < profile[0][0] || t > profile[profile.length - 1][0]) continue;
+    const i = profileSegment(profile, t), [a, h] = profile[i], [b, k] = profile[i + 1];
+    const grade = (k - h) / (b - a);
+    const y = pose.y + m[1] * v.x + m[5] * v.y + m[9] * v.z;
+    gap = Math.min(gap, (y - h - grade * (t - a)) / Math.sqrt(1 + grade * grade));
+  }
+  return gap;
+}
+
 export function barClearance(pose: SupportPose, cross: "x" | "z", center: number, top: number, radius: number) {
   const m = matrix(pose).elements, axis = cross === "x" ? 0 : 2;
   let gap = Infinity;
   for (const v of points) {
     const d = pose[cross] + m[axis] * v.x + m[axis + 4] * v.y + m[axis + 8] * v.z - center;
-    if (Math.abs(d) >= radius) continue;
-    const height = pose.y + m[1] * v.x + m[5] * v.y + m[9] * v.z;
-    gap = Math.min(gap, height - top + radius - Math.sqrt(radius * radius - d * d));
+    const h = pose.y + m[1] * v.x + m[5] * v.y + m[9] * v.z - top + radius;
+    gap = Math.min(gap, d * d + h * h);
   }
-  return gap;
+  return Math.sqrt(gap) - radius;
 }
 
 {

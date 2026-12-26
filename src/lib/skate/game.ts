@@ -3,6 +3,7 @@ import { SKATE_COLLISION } from "@/config/skateCollision";
 import { SKATE } from "@/config/skate";
 import { FLIPS, SKATE_TRICKS as tricks } from "@/config/skateTricks";
 import { DeckContacts } from "./collision";
+import { canStall, DropIn } from "./dropIn";
 import { BoardFlip } from "./flip";
 import { SkateInput, type SkateFlick } from "./input";
 import { BOARD_LENGTH, createPark, type Park, type Ramp } from "./park";
@@ -46,7 +47,7 @@ const { clamp, damp, lerp, smootherstep } = MathUtils;
 const tau = 2 * Math.PI;
 const dt = ride.tick;
 export class SkateGame {
-  readonly input = new SkateInput();
+  readonly input = new SkateInput(() => this.stall !== null);
   readonly park: Park;
   readonly board: SkateBoard;
   private readonly routes: SkateRoutes;
@@ -58,6 +59,7 @@ export class SkateGame {
   private pending: Attempt | null = null;
   private buffer = 0;
   private flight: Flight | null = null;
+  private stall: DropIn | null = null;
   private flip: BoardFlip | null = null;
   private stance = 0;
   private switchRequest: "pending" | "coasting" | null = null;
@@ -103,6 +105,7 @@ export class SkateGame {
     this.contacts.reset();
     Object.assign(this.board, spawnBoard(this.park));
     this.landing = null;
+    this.stall = null;
     this.pending = this.flip = this.rail = this.flight = this.transfer = null;
     this.switchRequest = null;
     this.skid = this.slideImpact = this.transferTime = 0;
@@ -135,13 +138,24 @@ export class SkateGame {
     if (input.pressed("reset")) return this.reset();
     if (b.mode === "fall") return this.fall();
     if (b.mode === "bail") return this.recover();
-    this.contacts.begin(b);
-    this.selectFront();
-    b.pumpTime = Math.max(0, b.pumpTime - dt);
     const compressed = b.crouch;
     const crouching = input.held("crouch") && !b.wallRide && !b.sliding && this.canPop();
     b.crouch = crouching ? Math.min(1, b.crouch + dt / ride.crouch.compress)
       : Math.max(0, b.crouch - dt / ride.crouch.release);
+    if (this.stall) {
+      if (input.charging || input.trick) input.cancelJump();
+      if (this.stall.advance(b, input)) {
+        this.stall = null;
+        this.lockout = ride.lockout;
+        this.pose();
+        this.emit({ type: "trick", name: "Drop In", points: 180 });
+        this.emit({ type: "land", speed: b.speed, impact: 0 });
+      }
+      return;
+    }
+    this.contacts.begin(b);
+    this.selectFront();
+    b.pumpTime = Math.max(0, b.pumpTime - dt);
     this.lockout = Math.max(0, this.lockout - dt);
     if ((this.transferTime -= dt) <= 0) this.transfer = null;
     if (!input.wants("manual")) this.manualLock = false;
@@ -162,6 +176,7 @@ export class SkateGame {
     else if (this.rail) this.grind(this.rail);
     else if (b.wallRide) this.wall();
     else this.roll(input.held("crouch") ? 0 : compressed ** 2 - b.crouch ** 2);
+    if (this.stall) return;
     if (!this.park.supported(b.x, b.z) && b.y <= 0) return this.leaveDesk();
     this.pose();
     if (this.contacts.resolve(this.park, b)) return this.bail();
@@ -268,6 +283,15 @@ export class SkateGame {
       return this.launch("drop", rise);
     b.y = b.ground;
     const { vy, vx } = b;
+    if (release && canStall(release.ramp, b, input)) {
+      this.trucks.reset();
+      this.pending = this.transfer = this.switchRequest = null;
+      this.slideAngle = this.carve = this.bank = 0;
+      this.stall = new DropIn(release.ramp, b, park);
+      this.stance = this.stall.stance;
+      this.stall.advance(b, input);
+      return;
+    }
     if (release?.ramp.kind === "wall" && vy > ride.wallSpeed && input.wants("grind")) {
       b.wallRide = true;
       b.mode = "ride";

@@ -215,6 +215,7 @@ export class BalanceDrag {
   }
 
   add(x: number, y: number, at?: number) {
+    if (this.input.onLip()) return;
     const dx = x - this.x, dy = y - this.y;
     const energy = this.motion.sample(x, y, at);
     const { trace } = this.input;

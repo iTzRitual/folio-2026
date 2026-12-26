@@ -7,6 +7,7 @@ import { PadSampler } from "./padSampler";
 import { PARK_LANDINGS } from "./park";
 import { readRecord, SkateScore } from "./score";
 import { SkateSignal } from "./signal";
+import { contact } from "./surface";
 
 const { dropDuration, exitDuration, markerDuration } = SKATE.presentation;
 
@@ -33,6 +34,7 @@ export class SkateSession {
   private readonly listeners = new Set<() => void>();
   private version = 0;
   private lastDisplay = "";
+  private gripButton = "RMB";
   private readonly sampler: PadSampler;
 
   constructor(portrait: boolean, readonly audio: SkateAudio | undefined) {
@@ -81,10 +83,15 @@ export class SkateSession {
 
   get rideState() {
     const b = this.game.board;
+    const grip = this.usingPad ? "RT" : this.gripButton;
+    if (b.mode === "stall") return this.game.input.held("grind") ? `Release ${grip} to drop in` : `Tap ${grip} to drop in`;
+    if (b.mode === "dropIn") return "Drop In";
     if (b.wallRide) return "Wallride";
     if (b.sliding) return "Slide";
     if (b.braking) return "Brake";
     if (b.pumpTime > 0) return "Pump";
+    if (b.mode === "ride" && b.vy > 0 && !this.game.input.charging && !this.game.input.held("grind") &&
+      contact(this.game.park, b)?.kind === "quarter") return `Hold ${grip} for drop in`;
     return b.boost > .25 ? "Boost" : "";
   }
 
@@ -155,6 +162,7 @@ export class SkateSession {
   };
 
   bind() {
+    this.gripButton = window.matchMedia?.("(pointer: coarse)").matches ? "Wallride" : "RMB";
     const key = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing) return;
       this.preferKeyboard();

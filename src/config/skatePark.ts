@@ -18,6 +18,7 @@ export const SKATE_PARK = {
   },
   bridge: { back: -.484, westFront: -.218, front: -.192, thickness: .009, landing: .4864, lip: .001 },
   foot: .0012,
+  copingRadius: .0035,
   wallLeft: .949,
   wallStart: -.535,
   wallRise: .17,
