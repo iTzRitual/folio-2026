@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Group, Matrix4, Mesh, PerspectiveCamera, Vector3, type Object3D } from "three";
+import { Group, MathUtils, Matrix4, Mesh, PerspectiveCamera, Vector3, type Object3D } from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { createPaper, createPhone } from "@/components/Hands/grip";
@@ -150,6 +150,41 @@ function testPaper(rig: ReturnType<typeof createPaper>, aspect: number) {
   }
 }
 
+function testCuff(rig: ReturnType<typeof createPaper>) {
+  const mesh = rig.model;
+  const colors = mesh.geometry.getAttribute("color");
+  const sleeve: Vector3[] = [];
+  const wrist: Vector3[] = [];
+  const points = Array.from({ length: colors.count }, (_, i) => {
+    const point = new Vector3();
+    (colors.getW(i) < .25 ? sleeve : wrist).push(point);
+    return point;
+  });
+  const ringSize = 160;
+  const center = (vertices: Vector3[]) => vertices.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(vertices.length);
+  const local = new Vector3();
+  for (let frame = 0; frame <= 48; frame++) {
+    const t = MathUtils.lerp(paper.PINCH_START, paper.SETTLE_AT, frame / 48);
+    rig.pose(t, 16 / 9);
+    points.forEach((point, index) => mesh.getVertexPosition(index, point));
+    const middle = center(sleeve);
+    sleeve.sort((a, b) => b.distanceToSquared(middle) - a.distanceToSquared(middle));
+    const axis = middle.sub(center(sleeve.slice(0, ringSize))).normalize();
+    sleeve.sort((a, b) => b.dot(axis) - a.dot(axis));
+    const rim = sleeve.slice(0, ringSize);
+    const origin = center(rim);
+    const edge = rim.map(p => p.clone().sub(origin));
+    for (const point of wrist) {
+      local.subVectors(point, origin);
+      const depth = -local.dot(axis);
+      if (depth < 0 || depth > 30) continue;
+      local.addScaledVector(axis, depth);
+      const limit = local.lengthSq() / MathUtils.lerp(.98, 1.075, Math.min(1, depth / 8));
+      assert.ok(edge.some(p => p.dot(local) > limit), `Wrist protrudes through the cuff at ${t}`);
+    }
+  }
+}
+
 function testSleeve(rig: ReturnType<typeof createPaper>) {
   const hem: Array<{ mesh: Mesh; index: number }> = [];
   const point = new Vector3();
@@ -240,6 +275,7 @@ async function check() {
     });
     assert.equal(right.model.morphTargetInfluences?.length, 1);
     for (const aspect of [390 / 844, 1, 16 / 9]) testPaper(left, aspect);
+    testCuff(left);
     testSleeve(left);
     testPhone(right);
     console.log("PASS: the hands clear the cabinet, keep the sleeve continuous, grip both objects and reverse.");
