@@ -16,7 +16,6 @@ export function createPointerCameraRuntime() {
     entryElapsed: CONFIG.pointerCamera.REENTRY_DURATION as number,
     returning: false,
     inside: false,
-    pressed: false,
     mouse: true,
     right: new Vector3(),
     focus: new Vector3(),
@@ -60,41 +59,26 @@ export function bindPointerCameraInput(
     runtime.inside = true;
     runtime.targetX = (event.clientX - bounds.left) / bounds.width * 2 - 1;
     runtime.targetY = 1 - (event.clientY - bounds.top) / bounds.height * 2;
-    runtime.pressed = event.buttons !== 0;
-  };
-  const down = (event: PointerEvent) => {
-    move(event);
-    if (runtime.inside) runtime.pressed = true;
-  };
-  const up = (event: PointerEvent) => {
-    move(event);
-    runtime.pressed = event.buttons !== 0;
-  };
-  const cancel = () => {
-    runtime.pressed = false;
-    neutral();
   };
   const leaveWindow = (event: PointerEvent) => {
     if (event.relatedTarget === null) neutral();
   };
   window.addEventListener("pointermove", move, true);
-  window.addEventListener("pointerdown", down, true);
-  window.addEventListener("pointerup", up, true);
-  window.addEventListener("pointercancel", cancel, true);
-  window.addEventListener("lostpointercapture", up, true);
+  window.addEventListener("pointerdown", move, true);
+  window.addEventListener("pointerup", move, true);
+  window.addEventListener("pointercancel", neutral, true);
   window.addEventListener("pointerout", leaveWindow, true);
-  window.addEventListener("blur", cancel);
+  window.addEventListener("blur", neutral);
   surface.addEventListener("pointerleave", neutral);
   return () => {
     window.removeEventListener("pointermove", move, true);
-    window.removeEventListener("pointerdown", down, true);
-    window.removeEventListener("pointerup", up, true);
-    window.removeEventListener("pointercancel", cancel, true);
-    window.removeEventListener("lostpointercapture", up, true);
+    window.removeEventListener("pointerdown", move, true);
+    window.removeEventListener("pointerup", move, true);
+    window.removeEventListener("pointercancel", neutral, true);
     window.removeEventListener("pointerout", leaveWindow, true);
-    window.removeEventListener("blur", cancel);
+    window.removeEventListener("blur", neutral);
     surface.removeEventListener("pointerleave", neutral);
-    cancel();
+    neutral();
   };
 }
 
@@ -143,25 +127,20 @@ export function applyPointerCamera(
     return;
   }
 
-  if (!runtime.pressed) {
-    const scrollInfluence = 1 - settings.scrollAttenuation * MathUtils.smoothstep(
-      Math.abs(scrollSpeed), 0, CONFIG.pointerCamera.SCROLL_FULL_SPEED,
-    );
-    runtime.leaveElapsed = Math.min(runtime.leaveElapsed + delta, settings.returnDuration);
-    runtime.entryElapsed = Math.min(runtime.entryElapsed + delta, CONFIG.pointerCamera.REENTRY_DURATION);
-    const returnProgress = runtime.leaveElapsed / settings.returnDuration;
-    const returnAmount = returnProgress >= 1 ? 0 : Math.cos(returnProgress * Math.PI / 2);
-    const x = pointerAxis(runtime.inside ? runtime.targetX : runtime.leaveX * returnAmount, settings.deadzone) * scrollInfluence;
-    const y = pointerAxis(runtime.inside ? runtime.targetY : runtime.leaveY * returnAmount, settings.deadzone) * scrollInfluence;
-    const entryProgress = runtime.entryElapsed / CONFIG.pointerCamera.REENTRY_DURATION;
-    const entrySpeed = 1 - (1 - CONFIG.pointerCamera.REENTRY_SPEED) * Math.cos(entryProgress * Math.PI / 2);
-    const omega = 2 / settings.smoothTime;
-    dampAxis(runtime, "x", x, omega, delta * entrySpeed);
-    dampAxis(runtime, "y", y, omega, delta * entrySpeed);
-  } else {
-    runtime.velocityX = 0;
-    runtime.velocityY = 0;
-  }
+  const scrollInfluence = 1 - settings.scrollAttenuation * MathUtils.smoothstep(
+    Math.abs(scrollSpeed), 0, CONFIG.pointerCamera.SCROLL_FULL_SPEED,
+  );
+  runtime.leaveElapsed = Math.min(runtime.leaveElapsed + delta, settings.returnDuration);
+  runtime.entryElapsed = Math.min(runtime.entryElapsed + delta, CONFIG.pointerCamera.REENTRY_DURATION);
+  const returnProgress = runtime.leaveElapsed / settings.returnDuration;
+  const returnAmount = returnProgress >= 1 ? 0 : Math.cos(returnProgress * Math.PI / 2);
+  const x = pointerAxis(runtime.inside ? runtime.targetX : runtime.leaveX * returnAmount, settings.deadzone) * scrollInfluence;
+  const y = pointerAxis(runtime.inside ? runtime.targetY : runtime.leaveY * returnAmount, settings.deadzone) * scrollInfluence;
+  const entryProgress = runtime.entryElapsed / CONFIG.pointerCamera.REENTRY_DURATION;
+  const entrySpeed = 1 - (1 - CONFIG.pointerCamera.REENTRY_SPEED) * Math.cos(entryProgress * Math.PI / 2);
+  const omega = 2 / settings.smoothTime;
+  dampAxis(runtime, "x", x, omega, delta * entrySpeed);
+  dampAxis(runtime, "y", y, omega, delta * entrySpeed);
 
   const influence = MathUtils.smoothstep(reveal, settings.revealStart,
     Math.max(settings.revealStart, settings.revealFull));

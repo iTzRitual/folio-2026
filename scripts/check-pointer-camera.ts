@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { MathUtils, PerspectiveCamera, Raycaster, Vector2, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { DEBUG_DEFAULTS } from "@/config/debugSettings";
-import { applyPointerCamera, createPointerCameraRuntime } from "@/lib/pointerCamera";
+import { applyPointerCamera, bindPointerCameraInput, createPointerCameraRuntime } from "@/lib/pointerCamera";
 
 const settings = DEBUG_DEFAULTS.pointerCamera;
 const focus = new Vector3(0.2, 0.4, -1);
@@ -91,15 +91,38 @@ const clamped = run(60, 100);
 clamped.advance(15);
 assert.deepEqual(pose(clamped.camera), pose(edge.camera), "Pointer uses the entire canvas and clamps outside it");
 
-const heldPose = pose(edge.camera);
-edge.runtime.pressed = true;
-edge.runtime.targetX = -1;
-edge.runtime.targetY = 1;
-edge.advance(2, 1, 10);
-assert.deepEqual(pose(edge.camera), heldPose, "Press freezes pointer response and pending inertia");
-edge.runtime.pressed = false;
-edge.step();
-assert(edge.runtime.x < 1 && edge.runtime.x > 0.998, "Release eases back into follow from rest");
+const input = new EventTarget();
+const canvas = Object.assign(new EventTarget(), {
+  getBoundingClientRect: () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 }),
+});
+const pointer = (type: string, buttons: number, clientX: number, clientY: number) =>
+  input.dispatchEvent(Object.assign(new Event(type), { pointerType: "mouse", buttons, clientX, clientY }));
+const drag = run(60, 0, 0);
+const hover = run(60, 0, 0);
+Object.defineProperty(globalThis, "window", { value: input, configurable: true });
+const detach = bindPointerCameraInput(drag.runtime, canvas as HTMLCanvasElement);
+try {
+  for (const [type, buttons, x, y, frames] of [
+    ["pointermove", 0, 750, 150, 7],
+    ["pointerdown", 1, 750, 150, 16],
+    ["pointermove", 1, 50, 450, 52],
+    ["pointerup", 0, 50, 450, 9],
+    ["pointerdown", 1, 660, 120, 1],
+    ["pointerup", 0, 660, 120, 15],
+  ] as const) {
+    pointer(type, buttons, x, y);
+    hover.runtime.targetX = x / 400 - 1;
+    hover.runtime.targetY = 1 - y / 300;
+    for (let frame = 0; frame < frames; frame++) {
+      drag.step();
+      hover.step();
+      assert.deepEqual(pose(drag.camera), pose(hover.camera), type + " preserves the unpressed camera trajectory");
+    }
+  }
+} finally {
+  detach();
+  Reflect.deleteProperty(globalThis, "window");
+}
 edge.leave();
 edge.advance(15);
 assert.deepEqual(pose(edge.camera), pose(base), "Leave settles exactly at center");
@@ -118,7 +141,6 @@ scrolling.advance(15);
 assert.equal(scrolling.runtime.x, 1, "Stationary scroll restores full strength");
 const reveal = run();
 reveal.advance(15);
-reveal.runtime.pressed = true;
 const progressValues = [0.71, 0.8, 0.95, 1];
 const forward = progressValues.map(progress => {
   reveal.step(progress);
@@ -148,7 +170,9 @@ referenceCamera.lookAt(referenceFocus);
 const referenceRuntime = createPointerCameraRuntime();
 referenceRuntime.x = 1;
 referenceRuntime.y = 1;
-referenceRuntime.pressed = true;
+referenceRuntime.inside = true;
+referenceRuntime.targetX = 1;
+referenceRuntime.targetY = 1;
 const referenceSettings = {
   ...settings,
   horizontalStrength: 0.25,
@@ -166,4 +190,4 @@ const projected = control.clone().project(clamped.camera);
 raycaster.setFromCamera(new Vector2(projected.x, projected.y), clamped.camera);
 assert(raycaster.ray.distanceToPoint(control) < 1e-10, "Final camera matrices preserve control raycasting");
 assert.equal(CONFIG.pointerCamera.SMOOTH_TIME, 1);
-console.log("PASS: Shopify response samples, direction, translation, lens adaptation, inertia, recentering, reversible reveal, press stability, input gates, and raycasting.");
+console.log("PASS: Shopify response samples, direction, translation, lens adaptation, inertia, recentering, reversible reveal, continuous motion through clicks and drags, input gates, and raycasting.");
