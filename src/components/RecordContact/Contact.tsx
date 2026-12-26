@@ -88,12 +88,13 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
       if (scene.inert !== away) scene.inert = away;
     };
     const measure = () => {
+      const atDesk = start > 0 && Math.abs(window.scrollY - start) <= 1;
       const atEnd = scroll.current >= .998 && window.scrollY <= start + distance + 1;
       start = spacer.offsetTop - window.innerHeight;
       distance = Math.max(1, spacer.offsetHeight);
-      if (atEnd || phoneLock.current) {
+      if (atDesk || atEnd || phoneLock.current) {
         phoneLock.current?.update(start + distance);
-        window.scrollTo(0, start + distance);
+        window.scrollTo(0, atDesk && !phoneLock.current ? start : start + distance);
         lenisRef.current?.lenis?.resize();
       }
       if (active) stop.measure(start, start + distance);

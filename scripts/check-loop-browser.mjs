@@ -92,6 +92,12 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     };
     await wheel(limit);
     await at(desk);
+    await wheel(-Math.round((contact - desk) * .23));
+    await wait(`scrollY < ${desk - 20}`);
+    await at(desk);
+    await wheel(Math.round((contact - desk) * .17));
+    await wait(`scrollY > ${desk + 20}`);
+    await at(desk);
     await wheel(contact - desk);
     await new Promise(resolve => setTimeout(resolve, 165));
     await wheel(middle - contact);

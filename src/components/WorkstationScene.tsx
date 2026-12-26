@@ -15,10 +15,6 @@ import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
-import {
-  acquireRootScrollLock,
-  type RootScrollLockLease,
-} from "@/lib/rootScrollLock";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { useSceneMotion } from "@/context/SceneMotionContext";
@@ -90,19 +86,6 @@ import {
   updateToolbarRenderer,
   type GenieUniforms,
 } from "@/lib/virtualDesktop";
-
-
-type ReturnBridgeAutoScroll = {
-  elapsed: number;
-  startY: number;
-  targetY: number;
-};
-
-type ReturnBridge = DesktopReturn & {
-  idleElapsed: number;
-  lastScrollY: number;
-  autoScroll: ReturnBridgeAutoScroll | null;
-};
 
 export function WorkstationScene({ children, readyRef, previewRef, loopView, redraw, onProgress, onFailure }: {
   children: ReactNode;
@@ -178,7 +161,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const capturePendingRef = useRef(false);
   const htmlOverlayHiddenRef = useRef(false);
   const desktopController = useMemo(() => new WorkstationDesktop(), []);
-  const returnBridgeRef = useRef<ReturnBridge | null>(null);
+  const returnBridgeRef = useRef<DesktopReturn | null>(null);
   const previousRevealRef = useRef<number | null>(null);
   const sourceLoadStartedRef = useRef(false);
   const sourceRefreshPendingRef = useRef(false);
@@ -200,7 +183,6 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       desktopController.runtimes.vscode.state !== "open"
     ) scrollbarController.cancel();
   });
-  const returnScrollLeaseRef = useRef<RootScrollLockLease | null>(null);
   const currentMouseRef = useRef(new THREE.Vector2(0.5, 0.5));
   const targetMouseRef = useRef(new THREE.Vector2(0.5, 0.5));
   const prevMouseRef = useRef(new THREE.Vector2(0.5, 0.5));
@@ -215,16 +197,6 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
         : null,
     [],
   );
-
-  const lockReturnScroll = (y: number) => {
-    returnScrollLeaseRef.current ??= acquireRootScrollLock(y);
-    returnScrollLeaseRef.current.update(y);
-  };
-
-  const releaseReturnScroll = () => {
-    returnScrollLeaseRef.current?.release();
-    returnScrollLeaseRef.current = null;
-  };
 
   const taps = Math.min(
     scroll.taps,
@@ -503,7 +475,6 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
 
   useEffect(() => {
     return () => {
-      releaseReturnScroll();
       setHtmlOverlayVisibility(
         events.connected instanceof HTMLElement ? events.connected : null,
         gl.domElement,
@@ -551,14 +522,6 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     const pointer = new THREE.Vector2();
     const contentUv = new THREE.Vector2();
     const intersections: THREE.Intersection[] = [];
-    const cancelAutoScroll = () => {
-      const bridge = returnBridgeRef.current;
-      if (!bridge?.autoScroll) return;
-      bridge.autoScroll = null;
-      bridge.idleElapsed = 0;
-      releaseReturnScroll();
-    };
-
     const editorPoint = (event: Pick<MouseEvent, "clientX" | "clientY">) => {
       if (!surfaceGroupRef.current?.visible || monitorCovered() || !monitorHasSignal(monitorState) || gl.domElement.closest("[inert]")) return;
       const renderer = capture.desktop?.vscode;
@@ -601,7 +564,6 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       return { renderer, x, y, scale };
     };
     const onWheel = (event: WheelEvent) => {
-      cancelAutoScroll();
       const point = editorPoint(event);
       if (!point) return;
       const { renderer, x, y } = point;
@@ -612,7 +574,6 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     let pan: (NonNullable<ReturnType<typeof editorPoint>> & { lastY: number }) | undefined;
     const touchStart = (event: TouchEvent) => {
       pan = undefined;
-      cancelAutoScroll();
       if (!portrait || event.touches.length !== 1) return;
       const touch = event.touches[0];
       const point = editorPoint(touch);
@@ -640,20 +601,12 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       window.addEventListener("touchend", touchEnd, true);
       window.addEventListener("touchcancel", touchEnd, true);
     }
-    window.addEventListener("pointerdown", cancelAutoScroll, { capture: true });
-    window.addEventListener("keydown", cancelAutoScroll, { capture: true });
     return () => {
       window.removeEventListener("wheel", onWheel, { capture: true });
       window.removeEventListener("touchstart", touchStart, true);
       window.removeEventListener("touchmove", touchMove, true);
       window.removeEventListener("touchend", touchEnd, true);
       window.removeEventListener("touchcancel", touchEnd, true);
-      window.removeEventListener("pointerdown", cancelAutoScroll, {
-        capture: true,
-      });
-      window.removeEventListener("keydown", cancelAutoScroll, {
-        capture: true,
-      });
     };
   }, [camera, capture, monitorCovered, desktopController, gl, mapContentUv, monitorState, portrait, surfaceGroupRef]);
 
@@ -687,12 +640,6 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       });
   };
 
-  const getReturnBridgeTargetY = (scrollReveal: number) =>
-    window.scrollY -
-    scrollReveal *
-      size.height *
-      CONFIG.workstation.REVEAL_VIEWPORTS;
-
   const desktopPresentation: DesktopPresentation = {
     canPresent: (appId) => Boolean(
       capture.desktop?.layout && capture.desktop?.dock && getWindowGroup(appId),
@@ -718,7 +665,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     },
   };
 
-  const beginReturnBridge = (): ReturnBridge | null => {
+  const beginReturnBridge = (): DesktopReturn | null => {
     const logicalBridge = desktopController.beginReturn(prefersReducedMotion, desktopPresentation);
     if (!logicalBridge) return null;
     const layout = capture.desktop?.layout;
@@ -728,18 +675,13 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       desktopPresentation.prepareAnimation("safari");
       desktopPresentation.prepareAnimation("vscode");
     }
-    return {
-      ...logicalBridge,
-      idleElapsed: 0,
-      lastScrollY: window.scrollY,
-      autoScroll: null,
-    };
+    return logicalBridge;
   };
 
-  const restoreReturnBridge = (bridge: ReturnBridge) =>
+  const restoreReturnBridge = (bridge: DesktopReturn) =>
     desktopController.restore(bridge.snapshot, prefersReducedMotion, desktopPresentation);
 
-  const commitReturnBridge = (bridge: ReturnBridge) =>
+  const commitReturnBridge = (bridge: DesktopReturn) =>
     desktopController.commitReturn(bridge.sourceApp, prefersReducedMotion, desktopPresentation);
 
   const animateWindowTo = (appId: WindowAppId, target: 0 | 1) =>
@@ -809,7 +751,6 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     let bridge = returnBridgeRef.current;
     if (bridge && (scrollReveal > breakpoint || switchedLayout || prefersReducedMotion)) {
       restoreReturnBridge(bridge);
-      releaseReturnScroll();
       returnBridgeRef.current = null;
       bridge = null;
     }
@@ -844,49 +785,6 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
         0,
         1,
       );
-      const currentScrollY = window.scrollY;
-
-      if (bridge.autoScroll) {
-        bridge.autoScroll.elapsed += delta;
-        const progress = THREE.MathUtils.clamp(
-          bridge.autoScroll.elapsed / CONFIG.workstation.RETURN_BRIDGE_AUTO_SCROLL_DURATION,
-          0,
-          1,
-        );
-        const scrollY = THREE.MathUtils.lerp(
-          bridge.autoScroll.startY,
-          bridge.autoScroll.targetY,
-          easeInOutQuint(progress),
-        );
-        bridge.lastScrollY = scrollY;
-        lockReturnScroll(scrollY);
-        window.scrollTo(0, scrollY);
-
-        if (progress >= 1) {
-          bridge.autoScroll = null;
-          bridge.idleElapsed = 0;
-          releaseReturnScroll();
-        }
-      } else if (returnProgress < 1) {
-        const scrollSpeed = Math.abs(currentScrollY - bridge.lastScrollY) / delta;
-        bridge.lastScrollY = currentScrollY;
-        bridge.idleElapsed =
-          scrollSpeed < CONFIG.workstation.RETURN_BRIDGE_AUTO_SCROLL_MIN_SPEED
-            ? bridge.idleElapsed + delta
-            : 0;
-
-        if (
-          bridge.idleElapsed >= CONFIG.workstation.RETURN_BRIDGE_AUTO_SCROLL_DELAY
-        ) {
-          bridge.autoScroll = {
-            elapsed: 0,
-            startY: currentScrollY,
-            targetY: getReturnBridgeTargetY(scrollReveal),
-          };
-          lockReturnScroll(currentScrollY);
-        }
-      }
-
       const appSpan = bridge.sourceApp
         ? CONFIG.workstation.RETURN_BRIDGE_APP_SCROLL_SPAN
         : 0;
@@ -917,9 +815,8 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
 
       desktopPresentation.present("safari", safariAmount, safariAmount < 1, prefersReducedMotion);
 
-      if (returnProgress >= 1 || (scrollReveal < start && !bridge.autoScroll)) {
+      if (returnProgress >= 1 || scrollReveal < start) {
         commitReturnBridge(bridge);
-        releaseReturnScroll();
         returnBridgeRef.current = null;
         bridge = null;
       }

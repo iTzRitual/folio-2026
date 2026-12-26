@@ -6,6 +6,7 @@ import { LoopView } from "@/components/Workstation/LoopView";
 import { DRIFT_VARIANTS, LOOP_VARIANTS, LOOP_VIEWPORTS, PickupGate, loopFamily, loopFromId, loopProgress, loopScrollDelta, scrollTimeline, wrapScroll } from "@/lib/scrollLoop";
 import { driftInkMask, driftPhase, setDriftFront } from "@/components/RecordContact/drift";
 import { createRecordJourney } from "@/components/RecordContact/camera";
+import { restingScroll } from "@/components/RecordContact/settleScroll";
 import { createLetterPose, paperLift, paperEdgeX, paperWidth } from "@/components/RecordContact/letterPose";
 import { DEFAULT_RECORD_FRAME } from "@/config/recordFrame";
 import { frameMobileMonitor, workstationToScreen } from "@/lib/workstationFrame";
@@ -88,8 +89,18 @@ for (const height of [375, 722, 844, 1440]) {
     close(contact, desk + height * CONFIG.workstation.CONTACT_VH / 100);
     close(limit, Math.round(contact + height * LOOP_VIEWPORTS));
     assert.ok(desk < contact && contact < loopStart && loopStart < limit);
+    for (const [a, b] of [[revealStart, desk], [desk, contact]]) {
+      const rest = (t: number, direction: number) => restingScroll(a + (b - a) * t, direction, revealStart, desk, contact);
+      assert.equal(rest(.12, 1), a);
+      assert.equal(rest(.4, 1), b);
+      assert.equal(rest(.6, -1), a);
+      assert.equal(rest(.83, -1), b);
+      assert.equal(rest(.49, 0), a);
+      assert.equal(rest(.51, 0), b);
+    }
     for (const y of [0, revealStart, desk, contact, loopStart, limit]) {
       assert.equal(loopProgress(y, loopStart, limit), 0);
+      assert.equal(restingScroll(y, 1, revealStart, desk, contact), undefined);
     }
     for (let i = 1; i < 100; i++) {
       const t = i / 100;
