@@ -70,7 +70,7 @@ function cameraRig(run: SkateSession, near: number, zoom: number) {
         camera.updateProjectionMatrix();
       }
       interval += dt;
-      const moving = !run.started || b.mode !== "ride" || b.charge || b.speed || b.boost > .005 ||
+      const moving = !run.started || run.rebuild.remaining > 0 || b.mode !== "ride" || b.charge || b.speed || b.boost > .005 ||
         b.heading !== last.x || b.pitch !== last.y || b.roll !== last.z;
       idle = moving ? 0 : idle + dt;
       last.set(b.heading, b.pitch, b.roll);
@@ -83,7 +83,8 @@ function cameraRig(run: SkateSession, near: number, zoom: number) {
       }
       if (!pointer || chasing || !run.started) return;
       localEye.copy(camera.position).applyMatrix4(matrix.copy(world).invert());
-      const concealed = b.mode === "fall" || run.game.park.walls.some(p => occludes(p, b, localEye)) ||
+      const concealed = b.mode === "fall" || run.rebuild.remaining > SKATE.fall.rebuild / 2 ||
+        run.game.park.walls.some(p => occludes(p, b, localEye)) ||
         run.game.park.ramps.some(p => p.kind === "bridge" && occludes(p, b, localEye));
       pointer.style.visibility = concealed ? "hidden" : "visible";
       if (concealed) return;
@@ -140,7 +141,7 @@ export function Session({ portrait, audio, close }: {
       <meshBasicMaterial color={CONFIG.workstation.STUDIO_VOID.color} side={BackSide} depthWrite={false} fog={false} toneMapped={false} />
     </mesh>
     <SkatePark park={run.game.park} time={run.time} />
-    <Board run={run} reduced={reduced} />
+    <Board run={run} reduced={reduced} feed={rig.feed} />
     {!reduced && <Sparks run={run} />}
     <Html calculatePosition={origin} onOcclude={() => {}} wrapperClass="workstation-control-overlay" zIndexRange={[6, 6]}>
       <SkateHud run={run} />

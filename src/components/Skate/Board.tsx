@@ -1,4 +1,4 @@
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { Group, MathUtils, Matrix4, Mesh, MeshStandardMaterial, Vector3, type PlaneGeometry, type ShaderMaterial } from "three";
 import { CONFIG } from "@/config/constants";
@@ -7,6 +7,7 @@ import { BOARD_LENGTH } from "@/lib/skate/park";
 import { axle, grade } from "@/lib/skate/ride";
 import { contact as contactRamp, wheelLift } from "@/lib/skate/surface";
 import type { SkateSession } from "@/lib/skate/session";
+import type { CameraFeed } from "../CRTDisplay";
 import { WorkstationAsset } from "../WorkstationAsset";
 import { deckDissolve } from "./Dissolve";
 
@@ -45,14 +46,28 @@ function groundFrame() {
   };
 }
 
-export function Board({ run, reduced }: { run: SkateSession; reduced: boolean }) {
+export function Board({ run, reduced, feed }: { run: SkateSession; reduced: boolean; feed: CameraFeed }) {
+  const gl = useThree(state => state.gl);
+  const scene = useThree(state => state.scene);
   const deck = useRef<Group>(null);
   const shadow = useRef<Mesh<PlaneGeometry, ShaderMaterial>>(null);
+  const primed = useRef(false);
   const surface = useMemo(() => groundFrame(), []);
   const dust = useMemo(() => reduced ? null : deckDissolve(), [reduced]);
   useLayoutEffect(() => {
-    if (deck.current) return dust?.bind(deck.current);
-  }, [dust]);
+    if (!deck.current || !dust) return;
+    primed.current = false;
+    const target = gl.getRenderTarget();
+    const face = gl.getActiveCubeFace();
+    const mip = gl.getActiveMipmapLevel();
+    try {
+      gl.setRenderTarget(feed.target);
+      gl.compile(dust.points, feed.camera, scene);
+    } finally {
+      gl.setRenderTarget(target, face, mip);
+    }
+    return dust.bind(deck.current);
+  }, [dust, feed, gl, scene]);
   const uniforms = useMemo(() => ({ strength: { value: 0 } }), []);
   useLayoutEffect(() => {
     deck.current?.traverse(object => {
@@ -99,7 +114,11 @@ export function Board({ run, reduced }: { run: SkateSession; reduced: boolean })
     const park = run.game.park;
     if (!park.portrait && park.wallRide(b.x, b.z))
       body.position.z += SKATE.camera.artwork.depth * MathUtils.smoothstep(b.y, SKATE.camera.artwork.from, SKATE.camera.artwork.to);
-    dust?.update(body, b);
+    const coverage = dust?.update(body, b, run.rebuild) ?? 1;
+    if (dust && !primed.current && feed.dirty && t > 0 && !run.started && !run.leaving) {
+      dust.points.visible = true;
+      primed.current = true;
+    }
     const distance = Math.max(0, b.y - b.ground + fall);
     const shade = shadow.current;
     shade.visible = body.visible && !b.wallRide && park.supported(b.x, b.z);
@@ -107,7 +126,7 @@ export function Board({ run, reduced }: { run: SkateSession; reduced: boolean })
     shade.position.set(b.x, b.ground + .0007, b.z);
     shade.quaternion.setFromRotationMatrix(surface(run));
     shade.scale.setScalar(1 + Math.min(.85, distance * 10));
-    shade.material.uniforms.strength.value = .88 / (1 + distance * 34);
+    shade.material.uniforms.strength.value = .88 * coverage / (1 + distance * 34);
   }, .62);
 
   return <>

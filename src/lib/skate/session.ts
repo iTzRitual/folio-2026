@@ -12,6 +12,7 @@ export class SkateSession {
   readonly score: SkateScore;
   readonly pad: SkatePad;
   readonly time = { current: 0 };
+  readonly rebuild = { remaining: 0, end: SKATE.fall.end as number };
   pointer: SVGSVGElement | null = null;
   attachPointer = (node: SVGSVGElement | null) => { this.pointer = node; };
   paused = false;
@@ -35,6 +36,8 @@ export class SkateSession {
       if (event.type === "reset") {
         this.resets++;
         this.message = "";
+        this.rebuild.remaining = event.fallEnd === undefined ? 0 : SKATE.fall.rebuild;
+        this.rebuild.end = event.fallEnd ?? SKATE.fall.end;
       }
       this.score.accept(event);
       audio?.event(event, this.score.multiplier);
@@ -181,7 +184,9 @@ export class SkateSession {
       }
     }
     score.update(dt);
+    this.rebuild.remaining = Math.max(0, this.rebuild.remaining - dt);
     game.update(dt);
+    if (reduced || game.board.mode !== "ride" || game.board.wallRide) this.rebuild.remaining = 0;
     this.audio?.ride(game.board, game.park);
     const { mode, boost, wallRide, braking, sliding, z } = game.board;
     this.topCombo = !this.chasing && z > (this.topCombo ? .04 : .082);

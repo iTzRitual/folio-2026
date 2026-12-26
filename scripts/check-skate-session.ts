@@ -5,12 +5,49 @@ import { SKATE } from "@/config/skate";
 import { SkateGame } from "@/lib/skate/game";
 import { SkatePad } from "@/lib/skate/pad";
 import { readRecord, SkateScore } from "@/lib/skate/score";
+import { SkateSession } from "@/lib/skate/session";
 
 const saved = new Map<string, string>();
 Object.assign(globalThis, { localStorage: {
   getItem(key: string) { return saved.get(key); },
   setItem(key: string, value: string) { saved.set(key, value); },
 } });
+
+for (const action of ["ride", "kickflip", "reset", "reduced"]) {
+  const session = new SkateSession(false, undefined);
+  const { game, rebuild } = session;
+  const { board, input } = game;
+  const step = () => session.update(SKATE.ride.tick, action === "reduced");
+  session.time.current = SKATE.presentation.dropDuration;
+  assert(game.saveCheckpoint());
+  Object.assign(board, { x: 0, z: .28, heading: -Math.PI / 2, speed: SKATE.ride.cruise, vz: SKATE.ride.cruise });
+  input.flick("ollie");
+  for (let i = 0; i < 180 && board.mode !== "fall"; i++) step();
+  assert(board.mode === "fall" && board.fallEnd < SKATE.fall.end);
+  const end = board.fallEnd;
+  input.set("up", true);
+  for (let i = 0; i < 120 && !session.resets; i++) step();
+  assert.equal(session.resets, 1);
+  assert.equal(board.x, game.checkpoint!.x);
+  assert.equal(rebuild.end, end);
+  assert.equal(rebuild.remaining, action === "reduced" ? 0 : SKATE.fall.rebuild);
+  session.paused = true;
+  const remaining = rebuild.remaining;
+  step();
+  assert.equal(rebuild.remaining, remaining);
+  session.paused = false;
+  step();
+  assert(board.speed > 0);
+  if (action === "kickflip") input.flick("kickflip");
+  if (action === "reset") input.set("reset", true);
+  step();
+  if (action === "ride") {
+    assert(rebuild.remaining > 0 && rebuild.remaining < remaining);
+    for (let i = 0; i < SKATE.fall.rebuild / SKATE.ride.tick; i++) step();
+  }
+  if (action === "kickflip") assert.equal(board.mode, "air");
+  assert.equal(rebuild.remaining, 0);
+}
 
 function run() {
   const calls: string[] = [];

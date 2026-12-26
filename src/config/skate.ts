@@ -3,7 +3,7 @@ export const SKATE = {
   sparks: { count: 18, life: .145, rate: 104 },
   fall: {
     duration: .93, start: .065, end: .45, flakes: 1050, pitch: 3.8, roll: 1.65,
-    drift: .14, life: .47, depth: .43,
+    drift: .14, life: .47, depth: .43, rebuild: .52, gatherSpeed: .18, maxFlakePixels: 7,
   },
   presentation: {
     dropDuration: 1.35,

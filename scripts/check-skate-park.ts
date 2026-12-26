@@ -80,22 +80,46 @@ const deskMesh = new Mesh(tabletop, new MeshBasicMaterial());
   const release = dissolve.bind(body);
   const b = spawnBoard(createPark(false));
   const { points } = dissolve;
+  const rebuild = { remaining: 0, end: b.fallEnd };
+  const update = () => {
+    body.visible = true;
+    return dissolve.update(body, b, rebuild);
+  };
+  const buffers = Object.entries(points.geometry.attributes);
+  assert.equal(buffers.reduce((bytes, [, a]) => bytes + a.array.byteLength, 0), 19 * SKATE.fall.flakes);
   const sampled = points.geometry.getAttribute("position");
   assert.equal(sampled.count, SKATE.fall.flakes);
   const size = new Vector3();
   points.geometry.computeBoundingBox();
   points.geometry.boundingBox!.getSize(size);
   assert(size.x > BOARD_LENGTH * .85 && size.x <= BOARD_LENGTH * 1.01 && size.z < .02);
-  assert(!points.visible);
+  assert(update() === 1 && !points.visible);
   Object.assign(b, { mode: "fall", fallTime: SKATE.fall.start + .1 });
-  dissolve.update(body, b);
+  update();
   assert(body.visible && points.visible && points.position.equals(body.position));
   b.fallTime = SKATE.fall.end;
-  dissolve.update(body, b);
+  update();
   assert(!body.visible && points.visible && SKATE.fall.duration >= SKATE.fall.end + SKATE.fall.life);
-  b.fallTime = 0;
-  dissolve.update(body, b);
-  assert(!points.visible);
+  Object.assign(b, { mode: "ride", fallTime: 0 });
+  body.position.set(-.3, .04, .2);
+  const { fallTime, fallEnd } = points.material.uniforms;
+  for (const end of [SKATE.fall.end, .26]) {
+    rebuild.end = end;
+    let time = Infinity, coverage = 0;
+    for (let frame = 30; frame >= 0; frame--) {
+      rebuild.remaining = SKATE.fall.rebuild * frame / 30;
+      const shade = update();
+      assert(shade >= coverage && shade <= 1);
+      assert(fallTime.value < time);
+      if (frame) near(fallEnd.value, end);
+      if (frame > 0 && frame < 30) assert(points.visible && points.position.equals(body.position));
+      if (frame === 30) assert(!body.visible && !points.visible && shade === 0);
+      coverage = shade;
+      time = fallTime.value;
+    }
+    assert(body.visible && !points.visible && coverage === 1);
+    for (const [name, attribute] of buffers) assert.equal(points.geometry.getAttribute(name), attribute);
+  }
   release();
   assert.equal(deck.material.onBeforeCompile, original);
 }

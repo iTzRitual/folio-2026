@@ -12,7 +12,8 @@ export type SkateEvent =
   | { type: "hold"; points: number }
   | { type: "land"; speed: number; impact?: number }
   | { type: "bail"; offDesk?: boolean }
-  | { type: "pop" | "reset" | "grind" | "manual" };
+  | { type: "reset"; fallEnd?: number }
+  | { type: "pop" | "grind" | "manual" };
 
 type Rail = Park["rails"][number];
 type Checkpoint = Readonly<Pick<SkateBoard, "x" | "y" | "z" | "heading">>;
@@ -91,7 +92,7 @@ export class SkateGame {
     this.saved = null;
   }
 
-  reset() {
+  reset(fallEnd?: number) {
     this.input.clear(true);
     this.trucks.reset();
     this.routes.reset();
@@ -108,7 +109,7 @@ export class SkateGame {
       this.board.pitch = Math.atan(grade(this.park, this.board, heading));
       this.bank = this.board.roll = -Math.atan(grade(this.park, this.board, heading - Math.PI / 2, axle / 2));
     }
-    this.emit({ type: "reset" });
+    this.emit(fallEnd === undefined ? { type: "reset" } : { type: "reset", fallEnd });
   }
 
   update(seconds: number) {
@@ -483,7 +484,7 @@ export class SkateGame {
   private fall() {
     const b = this.board;
     b.fallTime += dt;
-    if (b.fallTime >= b.fallEnd + SKATE.fall.duration - SKATE.fall.end) return this.reset();
+    if (b.fallTime >= b.fallEnd + SKATE.fall.duration - SKATE.fall.end) return this.reset(b.fallEnd);
     b.x += b.vx * dt;
     b.z += b.vz * dt;
     b.y += b.vy * dt - .5 * ride.gravity * dt ** 2;
