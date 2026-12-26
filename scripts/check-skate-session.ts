@@ -5,6 +5,7 @@ import "./check-skate-spin";
 import "./check-skate-trick-input";
 import "./check-skate-flips";
 import "./check-skate-view";
+import "./check-skate-support";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
 import { SkateGame } from "@/lib/skate/game";

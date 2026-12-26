@@ -1,0 +1,218 @@
+import { CONFIG } from "@/config/constants";
+import { SKATE_PARK } from "@/config/skatePark";
+import { BOARD_SHAPE } from "@/config/skateSupport";
+import type { GrindLine } from "./edges";
+import { contains, profileSegment, rampHeight, type Park, type Ramp } from "./park";
+
+export { BOARD_SHAPE };
+export type SupportPose = { x: number; y: number; z: number; yaw: number; pitch: number; roll: number };
+type Contact = { x: number; z: number; ground: number; y: number };
+
+const { front, rear, frontY, rearY, radius, track, wheelWidth, shoulder, truck, maple } = BOARD_SHAPE;
+const { casting, tip, shoulderTip } = BOARD_SHAPE;
+const rake = Math.atan2(rearY - frontY, front - rear);
+const halfBase = (front - rear) / 2;
+const tread = track + wheelWidth / 2 - shoulder;
+const inset = track - wheelWidth / 2 + shoulder;
+const reach = Math.hypot(front, tread) + radius;
+const { foot } = SKATE_PARK;
+
+function approach(park: Park, b: Contact) {
+  let entry: Ramp | undefined;
+  for (const part of park.ramps) {
+    if (contains(part, b.x, b.z)) {
+      if (Math.abs(b.ground - rampHeight(part, b.x, b.z)) < 1e-6) return part;
+    } else if (b.ground === 0) {
+      const alongX = part.axis === "x";
+      if (alongX ? b.z < part.back || b.z > part.front : b.x < part.left || b.x > part.right) continue;
+      const end = part.profile[b[part.axis] < part.profile[0][0] ? 0 : part.profile.length - 1];
+      if (end[1] <= foot + 1e-7 && Math.abs(b[part.axis] - end[0]) <= reach) entry = part;
+    }
+  }
+  return entry;
+}
+
+function derivative(low: number, height: number, high: number) {
+  return ((high || height) - (low || height)) / (halfBase * (low && high ? 2 : 1));
+}
+
+class SupportFrame {
+  private profile?: Ramp["profile"];
+  private at = 0;
+  private u = 0;
+  private height = 0;
+  private dx = 1;
+  private dz = 0;
+  private cos = 1;
+  private sin = 0;
+  private slope = 0;
+  private tx = 0;
+  private ty = 0;
+  private tz = 0;
+  private nx = 0;
+  private ny = 0;
+  private nz = 0;
+
+  private align(pitch: number) {
+    this.cos = Math.cos(pitch);
+    this.sin = Math.sin(pitch);
+  }
+
+  private section(t: number, margin = 0) {
+    const p = this.profile!;
+    const { cos, sin, u, height } = this;
+    let i = this.at;
+    while (i > 0 && (p[i][0] - u) * cos + (p[i][1] - height) * sin > t) i--;
+    while (i < p.length - 2 && (p[i + 1][0] - u) * cos + (p[i + 1][1] - height) * sin < t) i++;
+    const [a, h] = p[i], [b, k] = p[i + 1];
+    const start = cos * (a - u) + sin * (h - height);
+    const span = cos * (b - a) + sin * (k - h);
+    const n = cos * (h - height) - sin * (a - u);
+    const rise = cos * (k - h) - sin * (b - a);
+    if (t < start || t > start + span || span <= 0) {
+      const before = t < start;
+      if ((before ? h : k) <= foot + 1e-7 && cos > .8) {
+        const distance = Math.max(0, (before ? start - t : t - start - span) - margin);
+        const curb = Math.max(0, foot - radius + Math.sqrt(Math.max(0, radius * radius - distance * distance)));
+        this.slope = -sin / cos;
+        return (curb - height - sin * t) / cos;
+      }
+      this.slope = 0;
+      return before ? n : n + rise;
+    }
+    this.slope = rise / span;
+    return n + this.slope * (t - start);
+  }
+
+  private setup(park: Park, b: Contact, heading: number, line?: GrindLine) {
+    this.height = line ? b.y : b.ground;
+    const part = line ? line.kind === "edge" ? line.ramp : undefined : approach(park, b);
+    this.profile = part?.profile;
+    if (part) {
+      this.dx = Number(part.axis === "x");
+      this.dz = 1 - this.dx;
+      this.u = b[part.axis];
+      const p = part.profile;
+      const i = this.at = profileSegment(p, this.u);
+      const angle = Math.atan2(p[i + 1][1] - p[i][1], p[i + 1][0] - p[i][0]);
+      this.align(angle);
+      const along = Math.abs(this.dx * Math.cos(heading) - this.dz * Math.sin(heading));
+      const span = halfBase * along + tread * Math.sqrt(Math.max(0, 1 - along * along));
+      const delta = this.section(span) - this.section(-span);
+      this.align(angle + Math.atan2(delta, 2 * span));
+      return;
+    }
+    this.dx = 1;
+    this.dz = this.sin = 0;
+    this.cos = 1;
+    if (line || !b.ground) return;
+    const { x, z, ground } = b;
+    const keys = park.keyboardHeight(x, z);
+    const roof = park.isRoof(x, z) && Math.abs(park.roofSurface(x, z) - ground) < 1e-6;
+    if (!roof && keys !== ground) {
+      if (ground <= CONFIG.workstation.MOUSE_PAD_THICKNESS)
+        this.height = CONFIG.workstation.MOUSE_PAD_THICKNESS;
+      return;
+    }
+    const surface = roof ? park.roofSurface : park.keyboardHeight;
+    const dx = derivative(surface(x - halfBase, z), ground, surface(x + halfBase, z));
+    const dz = derivative(surface(x, z - halfBase), ground, surface(x, z + halfBase));
+    const grade = Math.hypot(dx, dz);
+    if (!grade) return;
+    this.dx = dx / grade;
+    this.dz = dz / grade;
+    this.align(Math.atan(grade));
+  }
+
+  private wheel(x: number, y: number, z: number) {
+    const { tx, ty, tz, nx, ny, nz } = this;
+    const t = tx * x + ty * y + tz * z;
+    const floor = this.section(t, 2 * shoulder * Math.abs(tz));
+    const g = this.slope;
+    const ax = nx - g * tx, ay = ny - g * ty;
+    const radial = Math.hypot(ax, ay), normal = Math.hypot(1, g);
+    const rim = (radius - shoulder) * radial + shoulder * normal;
+    const lift = floor - (nx * x + ny * y + nz * z) + rim;
+    const shift = shoulder * g / normal - (radius - shoulder) * (ax * tx + ay * ty) / (radial || 1);
+    if (Math.abs(shift) < 1e-5) return lift;
+    return lift + Math.max(0, this.section(t + shift) - floor - shift * g);
+  }
+
+  private hull(x: number, y: number, z: number) {
+    const t = this.tx * x + this.ty * y, n = this.nx * x + this.ny * y;
+    return Math.max(this.section(t + z * this.tz) - z * this.nz, this.section(t - z * this.tz) + z * this.nz) - n;
+  }
+
+  private lift() {
+    const { nx, ny, nz } = this;
+    if (!this.profile) {
+      return (radius - shoulder) * Math.hypot(nx, ny) + shoulder + tread * Math.abs(nz)
+        - Math.min(nx * front + ny * frontY, nx * rear + ny * rearY);
+    }
+    let lift = Math.max(this.wheel(front, frontY, tread), this.wheel(front, frontY, -tread),
+      this.wheel(rear, rearY, tread), this.wheel(rear, rearY, -tread));
+    if (Math.abs(this.tz) > 1e-6) {
+      lift = Math.max(lift, this.wheel(front, frontY, inset), this.wheel(front, frontY, -inset),
+        this.wheel(rear, rearY, inset), this.wheel(rear, rearY, -inset));
+    }
+    if (lift < truck + radius) {
+      lift = Math.max(lift, maple, this.hull(front, -truck, 0), this.hull(rear, -truck, 0),
+        this.hull(casting.front, -casting.height, 0), this.hull(casting.rear, -casting.height, 0));
+    }
+    if (Math.abs(nx) > .1 && lift > truck + 2 * radius) {
+      const end = nx > 0 ? -1 : 1;
+      lift = Math.max(lift, this.hull(end * tip.x, tip.y, tip.z),
+        this.hull(end * shoulderTip.x, shoulderTip.y, shoulderTip.z));
+    }
+    return lift;
+  }
+
+  solve(park: Park, b: Contact, heading: number, tilt: number, lean: number, line: GrindLine | undefined,
+    surface: boolean, out: SupportPose) {
+    this.setup(park, b, heading, line);
+    const { dx, dz, sin, cos } = this;
+    const ch = Math.cos(heading), sh = Math.sin(heading);
+    const along = ch * dx - sh * dz, cross = -ch * dz - sh * dx;
+    const bank = Math.cos(lean), turn = Math.sin(lean);
+    const pitch = surface ? 0 : rake + tilt;
+    const ct = Math.cos(pitch), st = Math.sin(pitch);
+    this.tx = along * ct;
+    this.ty = -along * st * bank - cross * turn;
+    this.tz = along * st * turn - cross * bank;
+    this.nx = st;
+    this.ny = ct * bank;
+    this.nz = -ct * turn;
+    const forward = this.tx * cos - this.nx * sin;
+    const horizontal = along * forward + cross * cross * ct;
+    const side = cross * (forward - along * ct);
+    const sign = horizontal < 0 ? -1 : 1;
+    out.yaw = heading + Math.atan2(sign * side, sign * horizontal);
+    out.pitch = Math.atan2(this.tx * sin + this.nx * cos, sign * Math.hypot(horizontal, side));
+    out.roll = Math.atan2(-sign * (this.tz * sin + this.nz * cos), sign * (this.ty * sin + this.ny * cos));
+    let lift = 0;
+    if (!surface) {
+      if (line && line.kind !== "edge") {
+        const parallel = Math.abs(line.axis === "x" ? ch : sh);
+        lift = maple + (truck - maple) * Math.min(1, parallel * 2) + halfBase * Math.abs(st);
+      } else lift = this.lift();
+    }
+    out.x = b.x - dx * sin * lift;
+    out.z = b.z - dz * sin * lift;
+    out.y = this.height + cos * lift;
+    return out;
+  }
+}
+
+const frame = new SupportFrame();
+
+function empty(): SupportPose {
+  return { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
+}
+
+export function supportPose(park: Park, b: Contact, heading: number, tilt = 0, lean = 0, line?: GrindLine, out = empty()) {
+  return frame.solve(park, b, heading, tilt, lean, line, false, out);
+}
+
+export function surfacePose(park: Park, b: Contact, heading: number, out = empty()) {
+  return frame.solve(park, b, heading, 0, 0, undefined, true, out);
+}

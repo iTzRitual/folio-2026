@@ -77,11 +77,6 @@ export function engageGrind(grind: Grind, b: SkateBoard, park: Park) {
   return sideways;
 }
 
-export function grindPitch({ line }: Grind, b: SkateBoard) {
-  const along = line.axis === "x" ? Math.cos(b.heading) : -Math.sin(b.heading);
-  return Math.atan(line.slopeAt(b[line.axis]) * along);
-}
-
 export function steerOff({ line }: Grind, b: SkateBoard, steering: number, pop: boolean) {
   let turn = -steering * (pop ? tuning.popSteer : tuning.exitSteer);
   if (line.kind === "coping" && line.ramp?.kind !== "kicker" && line.inside) {

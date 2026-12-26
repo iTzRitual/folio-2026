@@ -52,30 +52,6 @@ export function slopeAt(ramp: Ramp | undefined, b: Position) {
   return ramp ? rampSlope(ramp, b.x, b.z) : 0;
 }
 
-export function wheelLift(ramp: Ramp, b: Position & { yaw: number }, axle: number) {
-  const x = ramp.axis === "x";
-  const along = x ? Math.cos(b.yaw) : -Math.sin(b.yaw);
-  const reach = axle * (Math.abs(along) + Math.sqrt(Math.max(0, 1 - along * along)) * .34);
-  const slope = slopeAt(ramp, b);
-  const cos = 1 / Math.hypot(1, slope), sin = slope * cos;
-  let lift = 0;
-  for (let side = -1; side <= 1; side += 2) {
-    const center = b[ramp.axis] + reach * side * cos;
-    const height = b.ground + reach * side * sin;
-    for (let i = 0; i < 3; i++) {
-      const u = center - lift * sin;
-      const px = x ? u : b.x, pz = x ? b.z : u;
-      if (!contains(ramp, px, pz)) break;
-      const depth = rampHeight(ramp, px, pz) - height - lift * cos;
-      if (depth < .00001) break;
-      const normal = cos + sin * rampSlope(ramp, px, pz);
-      if (normal <= 0) break;
-      lift += depth / normal;
-    }
-  }
-  return Math.min(lift, axle / 3);
-}
-
 function limitSpeed(speed: number) {
   const { cruise, turbo, boostGain } = SKATE.ride;
   const band = turbo - cruise;

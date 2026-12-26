@@ -4,11 +4,12 @@ import { FLIPS, SKATE_TRICKS as tricks } from "@/config/skateTricks";
 import { BoardFlip } from "./flip";
 import { SkateInput, type SkateFlick } from "./input";
 import { BOARD_LENGTH, createPark, type Park, type Ramp } from "./park";
-import { angleTo, axle, grade, ride, spawnBoard, Trucks, underMonitor, type SkateBoard } from "./ride";
+import { angleTo, axle, ride, spawnBoard, Trucks, underMonitor, type SkateBoard } from "./ride";
 import { contact, landing, slopeAt } from "./surface";
+import { BOARD_SHAPE, supportPose, surfacePose } from "./support";
 import { SkateRoutes } from "./routes";
 import { makeGrindLines, type GrindLine } from "./edges";
-import { advanceGrind, catchGrind, engageGrind, grindPitch, steerOff, type Grind } from "./grind";
+import { advanceGrind, catchGrind, engageGrind, steerOff, type Grind } from "./grind";
 
 export type { SkateBoard } from "./ride";
 export type SkateEvent =
@@ -107,8 +108,7 @@ export class SkateGame {
     if (this.saved) {
       const { y, heading } = this.saved;
       Object.assign(this.board, this.saved, { yaw: heading, ground: y });
-      this.board.pitch = Math.atan(grade(this.park, this.board, heading));
-      this.bank = this.board.roll = -Math.atan(grade(this.park, this.board, heading - Math.PI / 2, axle / 2));
+      this.pose();
     }
     this.emit(fallEnd === undefined ? { type: "reset" } : { type: "reset", fallEnd });
   }
@@ -476,6 +476,8 @@ export class SkateGame {
     const sideways = b.sliding ? -Math.sign(this.input.x) * ride.slideAngle
       : this.rail && this.crosswise ? Math.sign(this.slideAngle || 1) * Math.PI / 2 : 0;
     this.slideAngle = this.trucks.landingAngle ?? damp(this.slideAngle, sideways, 24, dt);
+    b.yaw = b.heading + this.stance + this.slideAngle;
+    const support = b.support;
     if (b.wallRide) {
       pitch = Math.atan2(b.vy, Math.abs(b.vx));
       roll = Math.sign(b.vx) * Math.PI / 2;
@@ -485,30 +487,33 @@ export class SkateGame {
       const orientation = Math.cos(b.heading - heading);
       const descent = b.vy < 0 ? 1 - smootherstep(b.y - b.ground, 0, axle * 2) : 0;
       const exit = angle * orientation + pop * Math.cos(angle);
-      pitch = lerp(exit + (nose ? -1 : 1) * (this.flip?.tuck ?? 0), Math.atan(grade(park, b, b.heading)), descent);
-      roll = -Math.atan(grade(park, b, b.heading - Math.PI / 2)) * descent;
-    } else if (this.rail) {
-      const angle = grindPitch(this.rail, b);
-      pitch = angle * Math.cos(this.slideAngle);
-      roll = -angle * Math.sin(this.slideAngle);
+      const ground = surfacePose(park, b, b.heading, support);
+      pitch = lerp(exit + (nose ? -1 : 1) * (this.flip?.tuck ?? 0), ground.pitch, descent);
+      roll = ground.roll * descent;
     } else {
-      const axis = b.heading + this.slideAngle;
-      pitch = Math.atan(grade(park, b, axis));
-      roll = -Math.atan(grade(park, b, axis - Math.PI / 2, axle / 2));
-      roll += this.carve * Math.cos(this.slideAngle);
-      if (b.mode === "manual") pitch += ride.manualAngle;
+      const manual = b.mode === "manual" ? ride.manualAngle : 0;
+      const load = (this.input.nose ? -1 : 1) * b.charge * ride.chargeAngle;
+      const lean = this.rail ? 0 : this.carve * Math.cos(this.slideAngle);
+      supportPose(park, b, b.yaw, (manual + load) * forward, lean * forward, this.rail?.line, support);
+      b.pitch = support.pitch;
+      b.yaw = support.yaw;
+      this.bank = b.roll = support.roll;
+      return;
     }
-    b.yaw = b.heading + this.stance + this.slideAngle;
-    const load = (this.input.nose ? -1 : 1) * b.charge * ride.chargeAngle * Math.cos(pitch);
-    const rolling = !this.flight && !this.rail && !b.wallRide;
-    const target = (pitch + load) * forward;
-    b.pitch = rolling ? target : damp(b.pitch, target, 33, dt);
-    this.bank = rolling ? roll * forward : damp(this.bank, roll * forward, 29, dt);
+    b.pitch = damp(b.pitch, pitch * forward, 33, dt);
+    this.bank = damp(this.bank, roll * forward, 29, dt);
     b.roll = this.bank;
     if (this.flip) {
       b.yaw += this.flip.yaw;
       b.roll += this.flip.roll * forward;
     }
+    const offset = Math.sin(b.pitch) * BOARD_SHAPE.clearance;
+    support.x = b.x - Math.cos(b.yaw) * offset;
+    support.z = b.z + Math.sin(b.yaw) * offset;
+    support.y = b.y + Math.cos(b.pitch) * BOARD_SHAPE.clearance;
+    support.yaw = b.yaw;
+    support.pitch = b.pitch;
+    support.roll = b.roll;
   }
 
   private leaveDesk() {
@@ -559,6 +564,7 @@ export class SkateGame {
     if (t === 1) {
       b.mode = "ride";
       b.roll = b.pitch = 0;
+      this.pose();
     }
   }
 }

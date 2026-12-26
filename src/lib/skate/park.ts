@@ -229,7 +229,7 @@ export function createPark(portrait: boolean) {
   function supported(x: number, z: number) {
     return contains(bounds, x, z) || contains(cabinet, x, z);
   }
-  return { portrait, keyX, bounds, spawn, walls, rails, ramps, gaps, boosts, roof, tunnel, cabinet, isRoof, supported, groundHeight, keyboardHeight, wallRide };
+  return { portrait, keyX, bounds, spawn, walls, rails, ramps, gaps, boosts, roof, tunnel, cabinet, isRoof, roofSurface, supported, groundHeight, keyboardHeight, wallRide };
 }
 
 export type Park = ReturnType<typeof createPark>;

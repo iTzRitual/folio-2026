@@ -1,18 +1,17 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { Group, MathUtils, Matrix4, Mesh, MeshStandardMaterial, Vector3, type PlaneGeometry, type ShaderMaterial } from "three";
+import { Group, MathUtils, Mesh, MeshStandardMaterial, type PlaneGeometry, type ShaderMaterial } from "three";
 import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
 import { BOARD_LENGTH } from "@/lib/skate/park";
-import { axle, grade } from "@/lib/skate/ride";
-import { contact as contactRamp, wheelLift } from "@/lib/skate/surface";
+import { BOARD_SHAPE, surfacePose } from "@/lib/skate/support";
 import type { SkateSession } from "@/lib/skate/session";
 import type { CameraFeed } from "../CRTDisplay";
 import { WorkstationAsset } from "../WorkstationAsset";
 import { deckDissolve } from "./Dissolve";
 
 const scale = BOARD_LENGTH / CONFIG.workstation.SKATEBOARD_SIZE.length;
-const clearance = .083 * scale;
+const { clearance } = BOARD_SHAPE;
 const contact = {
   vertexShader: `
     varying vec2 vUv;
@@ -30,29 +29,13 @@ const contact = {
     }`,
 };
 
-function groundFrame() {
-  const along = new Vector3(), across = new Vector3(), normal = new Vector3();
-  const matrix = new Matrix4();
-  return (run: SkateSession) => {
-    const { board, park } = run.game;
-    const angle = board.heading;
-    const slope = grade(park, board, angle);
-    const camber = grade(park, board, angle + Math.PI / 2);
-    along.set(Math.cos(angle), slope, -Math.sin(angle)).normalize();
-    across.set(-Math.sin(angle), camber, -Math.cos(angle));
-    normal.crossVectors(along, across).normalize();
-    across.crossVectors(normal, along);
-    return matrix.makeBasis(along, across, normal);
-  };
-}
-
 export function Board({ run, reduced, feed }: { run: SkateSession; reduced: boolean; feed: CameraFeed }) {
   const gl = useThree(state => state.gl);
   const scene = useThree(state => state.scene);
   const deck = useRef<Group>(null);
   const shadow = useRef<Mesh<PlaneGeometry, ShaderMaterial>>(null);
   const primed = useRef(false);
-  const surface = useMemo(() => groundFrame(), []);
+  const ground = useMemo(() => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 }), []);
   const dust = useMemo(() => reduced ? null : deckDissolve(), [reduced]);
   useLayoutEffect(() => {
     if (!deck.current || !dust) return;
@@ -95,21 +78,13 @@ export function Board({ run, reduced, feed }: { run: SkateSession; reduced: bool
     const body = deck.current;
     body.visible = t > 0;
     body.rotation.set(b.roll + (1 - t) * Math.PI * 2, b.yaw, b.pitch + (1 - t) * .44, "YZX");
-    body.position.set(b.x, b.y + fall + b.charge * axle * Math.sin(SKATE.ride.chargeAngle), b.z);
+    body.position.set(b.x, b.y + fall, b.z);
     if (b.mode === "fall") {
       body.position.y += clearance;
       if (!dust && b.fallTime >= b.fallEnd) body.visible = false;
     } else if (b.wallRide) body.position.z += clearance;
-    else if (b.mode === "air") {
-      const offset = Math.sin(b.pitch) * clearance;
-      body.position.x -= Math.cos(b.yaw) * offset;
-      body.position.z += Math.sin(b.yaw) * offset;
-      body.position.y += Math.cos(b.pitch) * clearance;
-    } else if (b.mode === "bail" || t < 1) body.position.y += clearance;
-    else {
-      const ramp = b.mode === "grind" ? undefined : contactRamp(run.game.park, b);
-      body.translateY(clearance + (ramp ? wheelLift(ramp, b, axle) : 0));
-    }
+    else if (b.mode === "bail" || t < 1) body.position.y += clearance;
+    else body.position.copy(b.support);
 
     const park = run.game.park;
     if (!park.portrait && park.wallRide(b.x, b.z))
@@ -124,7 +99,8 @@ export function Board({ run, reduced, feed }: { run: SkateSession; reduced: bool
     shade.visible = body.visible && !b.wallRide && park.supported(b.x, b.z);
     if (!shade.visible) return;
     shade.position.set(b.x, b.ground + .0007, b.z);
-    shade.quaternion.setFromRotationMatrix(surface(run));
+    surfacePose(park, b, b.heading, ground);
+    shade.rotation.set(ground.roll - Math.PI / 2, ground.yaw, ground.pitch, "YZX");
     shade.scale.setScalar(1 + Math.min(.85, distance * 10));
     shade.material.uniforms.strength.value = .88 * coverage / (1 + distance * 34);
   }, .62);

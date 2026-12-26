@@ -4,6 +4,7 @@ import { SKATE_SLIDE } from "@/config/skateSlide";
 import type { SkateInput } from "./input";
 import { BOARD_LENGTH, contains, type Park } from "./park";
 import { contact, slopeAt, travel } from "./surface";
+import { BOARD_SHAPE } from "./support";
 
 export const ride = SKATE.ride;
 export const axle = BOARD_LENGTH * ride.axleOffset;
@@ -14,6 +15,7 @@ type AirTurn = { kind: "pop" | "coast" | "drop"; time: number; heading: number }
 
 export function spawnBoard({ spawn }: Park) {
   return {
+    support: { ...spawn, y: BOARD_SHAPE.clearance as number, pitch: 0, roll: 0 },
     ...spawn, heading: spawn.yaw, pitch: 0, roll: 0, ground: 0, y: 0,
     vx: 0, vy: 0, vz: 0, speed: 0, charge: 0, boost: 0, braking: false,
     mode: "ride" as Mode, wallRide: false, sliding: false, fallTime: 0, fallEnd: SKATE.fall.end as number,
@@ -33,19 +35,6 @@ function approach(value: number, target: number, distance: number) {
 export function angleTo(from: number, to: number) {
   const turn = to - from;
   return Math.atan2(Math.sin(turn), Math.cos(turn));
-}
-
-export function grade(park: Park, board: SkateBoard, angle: number, probe = axle) {
-  const ramp = contact(park, board);
-  if (ramp) return slopeAt(ramp, board) * (ramp.axis === "x" ? Math.cos(angle) : -Math.sin(angle));
-  const { x, z, ground } = board;
-  const dx = Math.cos(angle) * probe;
-  const dz = -Math.sin(angle) * probe;
-  const step = 2.2 * probe;
-  const front = park.groundHeight(x + dx, z + dz, ground + step);
-  const rear = park.groundHeight(x - dx, z - dz, ground + step);
-  return ((Math.abs(front - ground) <= step ? front : ground)
-    - (Math.abs(rear - ground) <= step ? rear : ground)) / (2 * probe);
 }
 
 export class Trucks {
