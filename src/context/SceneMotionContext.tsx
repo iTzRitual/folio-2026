@@ -43,6 +43,7 @@ export function SceneMotionProvider({ children }: { children: ReactNode }) {
   const { revealProgressRef, loopProgressRef } = useHeroTransition();
   const lenis = useLenis();
   const { size } = useThree();
+  const hasPointerRef = useRef(false);
   const pointerRef = useRef(new Vector2(0.5, 0.5));
   const targetPointerRef = useRef(new Vector2(0.5, 0.5));
   const previousPointerRef = useRef(new Vector2(0.5, 0.5));
@@ -74,7 +75,12 @@ export function SceneMotionProvider({ children }: { children: ReactNode }) {
       (Math.abs(mappedX - targetPointer.x) > 0.0001 ||
         Math.abs(mappedY - targetPointer.y) > 0.0001)
     ) {
-      pointerIntensityRef.current = 1;
+      if (hasPointerRef.current) {
+        pointerIntensityRef.current = 1;
+      } else {
+        hasPointerRef.current = true;
+        pointerRef.current.set(mappedX, mappedY);
+      }
     }
 
     targetPointer.set(mappedX, mappedY);

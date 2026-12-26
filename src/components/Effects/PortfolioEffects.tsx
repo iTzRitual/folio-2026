@@ -33,7 +33,7 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
   const { gl, scene, camera, size, viewport } = useThree();
   const { headerExclusion, scrollBlur } = useDebugSettings();
   const { inputMode, qualityTier } = useSceneCapabilities();
-  const { revealProgressRef, loopProgressRef, loopVariant } = useHeroTransition();
+  const { progressRef, revealProgressRef, loopProgressRef, loopVariant } = useHeroTransition();
   const motion = useSceneMotion();
   const reducedMotion = usePrefersReducedMotion();
 
@@ -68,17 +68,21 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
     effect.setTaps(Math.min(scrollBlur.taps, affordableTaps(size.width, size.height), inputMode === "coarse" ? CONFIG.customAberration.SCROLL_TAPS_COARSE : CONFIG.customAberration.SCROLL_TAPS));
     const aspect = size.width / size.height;
     effect.setGrid(CONFIG.customAberration.COLUMNS, CONFIG.customAberration.COLUMNS / aspect, aspect);
+    const reading = MathUtils.smoothstep(progressRef.current, 0, 1);
+    const { x, y } = motion.pointerVelocityRef.current;
+    const limit = CONFIG.customAberration.READING_POINTER_LIMIT_PX;
+    const gain = MathUtils.lerp(1, limit / Math.hypot(limit, x * size.width, y * size.height), reading);
     effect.setPointer(
       motion.pointerRef.current,
       !workstationSurfaceActive && inputMode === "fine" ? motion.pointerIntensityRef.current : 0,
-      workstationSurfaceActive ? 0 : motion.pointerVelocityRef.current.x,
-      workstationSurfaceActive ? 0 : motion.pointerVelocityRef.current.y,
+      workstationSurfaceActive ? 0 : x * gain,
+      workstationSurfaceActive ? 0 : y * gain,
     );
     const intensity = inputMode === "coarse" ? CONFIG.customAberration.SCROLL_INTENSITY_COARSE : 1;
     effect.setScroll(
       workstationSurfaceActive ? 0 : motion.scrollVelocityRef.current,
       scrollBlur.blur * intensity,
-      scrollBlur.split * intensity,
+      scrollBlur.split * intensity * MathUtils.lerp(1, CONFIG.customAberration.READING_SPLIT_MULT, reading),
       scrollBlur.vignetteXWeight,
       scrollBlur.vignetteInner,
       scrollBlur.vignetteOuter,
