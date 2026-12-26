@@ -44,7 +44,7 @@ for (const turn of ["left", "right"] as const) {
       const stroke = readStroke([{ x: 80, y: 120 }, { x: 30, y: 45 }]);
       assert.equal(stroke, "kickflip");
       input.flick(stroke);
-    } else input.set("shove", true);
+    } else input.flick("shove");
     input.set(turn, true);
     run(sidewaysTicks);
     input.set(turn, false);

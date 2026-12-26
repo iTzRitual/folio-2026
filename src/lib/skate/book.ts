@@ -3,18 +3,18 @@ import { FLIPS } from "@/config/skateTricks";
 const bookKey = "folio.skate.landed.v1";
 
 export const lines = [
-  ["180 Spin", "Hold A / D through an ollie", "Hold LS ← / →"],
-  ["360 Spin", "Hold A / D off a quarter", "Hold LS off a quarter"],
-  ["Late Kickflip", "N … J", "A … X"],
-  ["Late Heelflip", "N … U", "A … RS → + X"],
-  ["Late Shove-it", "N … K", "A … B"],
-  ["Late FS Shove-it", "N … H", "A … RS → + B"],
-  ["Manual", "Hold M", "Hold LT"],
-  ["Powerslide", "Tap A / D in air", "Tap LS ← / → in air"],
-  ["50-50 Grind", "Land parallel to a rail or lip"],
-  ["Boardslide", "Land across a rail"],
-  ["Wallride", "Hold L on the back ramp", "Hold RT"],
-  ["Quarter Air", "Pop off the quarter pipe"],
+  ["180 Spin", "spin"],
+  ["360 Spin", "fullSpin"],
+  ["Late Kickflip", "kickflip"],
+  ["Late Heelflip", "heelflip"],
+  ["Late Shove-it", "shove"],
+  ["Late FS Shove-it", "frontShove"],
+  ["Manual", "manual"],
+  ["Powerslide", "slide"],
+  ["50-50 Grind", "grind"],
+  ["Boardslide", "boardslide"],
+  ["Wallride", "wall"],
+  ["Quarter Air", "quarter"],
 ] as const;
 
 export const noseName = (name: string) => name === "Ollie" ? "Nollie" : "Nollie " + name;

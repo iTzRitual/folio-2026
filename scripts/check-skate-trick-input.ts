@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
+import { FLIPS } from "@/config/skateTricks";
+import { BalanceDrag, FlickDrag, moveLabel } from "@/lib/skate/gesture";
 import { SkateGame } from "@/lib/skate/game";
 import { SkateInput, type SkateFlick } from "@/lib/skate/input";
 import { SkatePad } from "@/lib/skate/pad";
@@ -25,57 +27,32 @@ function drain(input: SkateInput) {
   function key(code: string, down: boolean, repeat = false) {
     const event = Object.assign(new Event(down ? "keydown" : "keyup", { cancelable: true }), { code, repeat });
     keyboard.dispatchEvent(event);
-    assert(event.defaultPrevented);
-  }
-  function tap(code: string) {
-    key(code, true);
-    key(code, false);
+    return event.defaultPrevented;
   }
   try {
-    for (const [code, trick] of [
-      ["KeyJ", "kickflip"], ["KeyU", "heelflip"], ["KeyK", "shove"], ["KeyH", "frontShove"],
-      ["KeyO", "360"], ["KeyY", "front360"], ["KeyI", "varial"],
-    ] as const) {
-      key("KeyV", true);
-      assert(input.charging && input.nose && input.noseKey);
-      input.finishTick();
-      key(code, true);
-      key(code, true, true);
-      key(code, false);
-      assert(!input.charging && input.noseKey);
-      assert.deepEqual(drain(input), [[trick, true]]);
-      key("KeyV", true, true);
-      assert(!input.charging);
-      input.flick("kickflip");
-      key("KeyV", false);
-      assert.deepEqual(drain(input), [["kickflip", true]], "A consumed V never produces an extra nollie");
-      assert(!input.noseKey && !input.nose);
-      tap(code);
-      assert.deepEqual(drain(input), [[trick, false]]);
+    for (const code of ["KeyN", "KeyV", "KeyJ", "KeyU", "KeyK", "KeyH", "KeyO", "KeyY", "KeyI", "KeyL", "KeyM", "KeyQ", "KeyE"]) {
+      assert(!key(code, true) && !key(code, true, true) && !key(code, false));
+      assert(!input.charging && !input.wants("manual") && !input.wants("grind"));
+      assert.deepEqual(drain(input), []);
     }
-
-    tap("KeyV");
-    assert.deepEqual(drain(input), [["ollie", true]]);
-    tap("KeyN");
-    assert.deepEqual(drain(input), [["ollie", false]]);
-    tap("KeyV");
-    tap("KeyJ");
-    assert.deepEqual(drain(input), [["kickflip", true]]);
-    for (const code of ["KeyK", "KeyK", "KeyJ", "KeyH"]) tap(code);
-    assert.deepEqual(drain(input), [["shove", false], ["shove", false], ["kickflip", false]]);
-
-    key("KeyV", true);
-    input.set("jump", true);
-    input.cancelJump(true);
-    assert(input.charging && input.noseKey);
-    input.cancelJump();
-    key("KeyV", false);
-    assert(!input.charging && !input.trick);
+    for (const [code, action] of [
+      ["KeyW", "up"], ["KeyA", "left"], ["KeyS", "down"], ["KeyD", "right"],
+      ["ShiftLeft", "boost"], ["ShiftRight", "boost"], ["Space", "swap"], ["KeyR", "reset"],
+    ] as const) {
+      assert(key(code, true));
+      assert(input.pressed(action) && input.held(action));
+      input.finishTick();
+      assert(key(code, true, true) && !input.pressed(action));
+      assert(key(code, false) && !input.held(action));
+      assert.deepEqual(drain(input), []);
+    }
     key("KeyW", true);
-    key("KeyV", true);
-    input.flick("frontShove");
+    const stale = new FlickDrag(input);
+    stale.add(40, 120);
+    stale.add(40, 20);
     input.clear(true);
-    assert(input.z === -1 && !input.charging && !input.noseKey && !input.trick);
+    stale.finish();
+    assert(input.z === -1 && !input.charging && !input.trick);
     keyboard.dispatchEvent(new Event("blur"));
     assert.equal(input.z, 0);
   } finally {
@@ -118,7 +95,7 @@ function controller(input = new SkateInput(), advance?: (seconds: number) => voi
     if (advance) advance(elapsed / 1000);
     else input.finishTick();
   }
-  return { input, events, calls, device, frame };
+  return { input, events, calls, device, frame, pad };
 }
 
 const timeout = SKATE.pad.windowMs + 1;
@@ -126,118 +103,333 @@ const A = 0, B = 1, X = 2;
 
 for (const nose of [false, true]) {
   const pull = nose ? -1 : 1;
-  for (const [trick, path] of [
-    ["ollie", [[0, 0], [0, -1]]],
-    ["kickflip", [[-.72, -.69]]],
-    ["heelflip", [[.71, -.71]]],
-    ["shove", [[-.8, .6], [-1, 0]]],
-    ["frontShove", [[.8, .6], [1, 0]]],
-    ["360", [[-.8, .6], [-1, 0], [0, -1]]],
-    ["front360", [[.8, .6], [1, 0], [0, -1]]],
-    ["varial", [[-.8, .6], [-1, 0], [0, 0], [.65, -.75]]],
-  ] as const) {
-    const { frame, input, events } = controller();
-    frame(0, pull);
-    assert(input.charging && input.nose === nose);
-    for (const [x, y] of path) frame(x, y * pull);
-    frame(0, 0, [], timeout);
-    assert.deepEqual(events, [[trick, nose]]);
-    assert(!input.charging);
-  }
-  for (const [button, trick] of [[X, "kickflip"], [B, "shove"]] as const) {
-    const { frame, input, events } = controller();
-    frame(0, pull);
+  const { frame, input, events } = controller();
+  frame(0, pull);
+  assert(input.charging && input.nose === nose);
+  for (const button of [X, B, A]) {
     frame(0, pull, [button]);
-    frame(0, pull, [button], timeout);
-    frame(0, -pull);
-    assert(!input.charging, "No new preload before the stick centers");
-    frame();
-    frame(0, -pull);
-    frame(0, pull);
     frame(0, pull, [], timeout);
-    assert.deepEqual(events, [[trick, nose], ["ollie", !nose]]);
-    assert(!input.charging);
+    assert(input.charging && input.nose === nose);
   }
-  const { frame, events, input } = controller();
+  frame(0, -pull);
+  frame(0, -pull, [A, X, B], timeout);
+  assert(!input.charging, "No new preload before the stick centers");
+  frame();
+  frame(0, -pull);
+  frame(0, pull);
+  frame();
+  assert.deepEqual(events, [["ollie", nose], ["ollie", !nose]]);
   frame(.7, .69 * pull);
   frame(0, 0, [], timeout);
-  assert(!input.charging && !events.length);
-}
-
-{
-  const { frame, events } = controller();
-  for (const button of [X, X, B, X, B, B, X]) {
-    frame(0, 0, [button]);
-    frame(0, 0, [button]);
-    frame();
-  }
-  frame(.8, 0, [X]);
-  frame(.8, 0, [B]);
-  frame();
-  frame(0, 0, [B, X]);
-  frame();
-  assert.deepEqual(events.map(([move]) => move), [
-    "kickflip", "kickflip", "shove", "kickflip", "shove", "shove", "kickflip",
-    "heelflip", "frontShove", "shove", "kickflip",
-  ]);
-}
-
-for (const simultaneous of [false, true]) {
-  const { frame, events, input } = controller();
-  frame(0, 1);
-  frame(-1, 0);
-  frame(0, -1, simultaneous ? [X] : []);
-  frame(0, -1, [X]);
-  frame(0, -1, [], timeout);
-  assert.deepEqual(events, [["360", false], ["kickflip", false]]);
-  assert(!input.charging);
+  assert(!input.charging && input.trace.phase === "idle");
+  assert.equal(events.length, 2);
 }
 
 {
   const { frame, events, input, calls, device } = controller();
+  for (const button of [X, A, B]) {
+    frame(0, 0, [button]);
+    frame(.8, 0, [button]);
+    frame();
+    assert(!input.charging);
+  }
+  frame(0, 0, [6]);
+  assert(input.held("manual"));
+  frame(0, 0, [7]);
+  assert(input.held("grind") && !input.wants("manual"));
   frame(0, -1);
   frame(0, -1, [8]);
   frame(0, 1);
   assert(!input.charging && !events.length);
   frame();
-  frame(0, 0, [A]);
-  frame(0, 0, [A, X]);
-  frame();
   frame(0, -1);
   frame(0, -1, [9]);
+  frame(0, 0, [], 16, true);
+  frame(0, 0, [A], 16, true);
   frame(0, 0, [], 16, true);
   frame(0, 0, [B], 16, true);
   device.connected = false;
   frame();
-  assert.deepEqual(events, [["kickflip", false]]);
-  assert.deepEqual(calls, ["on", "pause", "leave", "off", "pause"]);
+  assert.deepEqual(events, []);
+  assert.deepEqual(calls, ["on", "pause", "pause", "leave", "off", "pause"]);
 }
 
-for (const nose of [false, true]) {
-  for (const [sequence, name] of [
-    [[X, X], "Double Kickflip"], [[B, X], "Varial Kickflip"], [[B, B, X], "Tre Flip"],
-  ] as const) {
-    let banks = 0;
-    const score = new SkateScore({ score: 0, line: "" }, () => banks++);
-    const events: string[] = [];
-    const game = new SkateGame(false, event => {
-      events.push(event.type === "trick" ? event.name : event.type);
-      score.accept(event);
-    });
-    const { frame, device } = controller(game.input, dt => {
-      score.update(dt);
-      game.update(dt);
-    });
-    device.axes[1] = -1;
-    const y = nose ? -1 : 0;
-    for (let i = 0; i < 12; i++) frame(0, y);
-    for (const button of sequence) {
-      for (let i = 0; i < 7; i++) frame(0, y, i < 3 ? [button] : []);
+{
+  const input = new SkateInput();
+  const { trace } = input;
+  const stroke = new FlickDrag(input);
+  stroke.add(120, 120);
+  stroke.add(100, 160);
+  stroke.add(40, 220);
+  stroke.preview();
+  assert.equal(trace.phase, "drawing");
+  assert.equal(trace.source, "mouse");
+  assert.equal(trace.label, "Nollie Kickflip");
+  assert.deepEqual(trace.points[0], { x: 0, y: 0 });
+  assert(Math.abs(trace.points[1].x + .2) < 1e-8 && Math.abs(trace.points[1].y - .4) < 1e-8);
+  assert.deepEqual(trace.points.at(-1), { x: -.8, y: 1 });
+  input.finishTick();
+  assert.equal(trace.age, SKATE.ride.tick);
+  stroke.finish();
+  assert.equal(trace.phase, "released");
+  assert.equal(trace.age, 0);
+  assert.equal(trace.duration, 3.2);
+  for (let i = 0; i < 3.1 / SKATE.ride.tick; i++) input.finishTick();
+  assert.equal(trace.phase, "released");
+  for (let i = 0; i < .12 / SKATE.ride.tick; i++) input.finishTick();
+  assert.equal(trace.phase, "idle");
+  assert.equal(trace.points.length, 0);
+}
+
+{
+  const { input, events, frame } = controller();
+  const { trace } = input;
+  frame(.02, .35);
+  frame(0, .98);
+  frame(-.8, .53);
+  frame(-1, 0, [], 450);
+  assert.equal(trace.phase, "drawing");
+  assert.equal(trace.source, "pad");
+  assert.deepEqual(trace.points.map(p => [p.x, p.y]), [[0, 0], [.02, .35], [0, .98], [-.8, .53], [-1, 0]]);
+  assert(input.charging && !events.length);
+  frame(-.66, -.75);
+  frame(-.23, -.96);
+  assert.equal(trace.label, "360 Shove-it");
+  assert.equal(trace.phase, "released");
+  frame();
+  const id = trace.id;
+  frame(0, .8);
+  assert(trace.id > id && trace.points.length === 2);
+  frame();
+  frame(0, 0, [], timeout);
+  assert.deepEqual(events, [["360", false]]);
+  assert.equal(trace.phase, "idle");
+}
+
+{
+  const events: string[] = [];
+  const game = new SkateGame(false, event => events.push(event.type === "trick" ? event.name : event.type));
+  const { input, board } = game;
+  input.set("up", true);
+  for (let i = 0; i < 20; i++) game.update(1 / 60);
+  const drag = new BalanceDrag(input, 120, 60);
+  assert(input.held("grind") && !input.held("manual"));
+  drag.add(126, 67);
+  drag.add(176, 85);
+  assert(input.held("grind"));
+  drag.add(122, 94);
+  assert(input.held("manual") && !input.wants("grind"));
+  drag.add(120, 52);
+  for (let i = 0; i < 20; i++) game.update(1 / 60);
+  assert.equal(board.mode, "manual");
+  assert.equal(input.trace.label, "Manual");
+  drag.finish();
+  game.update(1 / 60);
+  assert.equal(board.mode, "ride");
+  assert(!input.charging && !input.held("grind"));
+  assert(events.includes("Manual") && !events.includes("pop"));
+}
+
+{
+  const { pad, input, device, frame, events } = controller();
+  const scroll: number[] = [];
+  pad.scroll = direction => scroll.push(direction);
+  device.axes[1] = -.12;
+  frame(0, 0, [], 16, true);
+  device.axes[1] = -.7;
+  frame(0, 0, [], 16, true);
+  frame(0, 0, [13], 16, true);
+  frame(0, 0, [12], 16, true);
+  assert.deepEqual(scroll, [-.7, 1, -1]);
+  assert(!input.z && !events.length);
+}
+
+for (const sign of [-1, 1]) {
+  const { frame, input, events } = controller();
+  frame(0, sign);
+  frame(-1, 0);
+  for (let i = 1; i <= 18; i++) {
+    const angle = i * Math.PI / 36;
+    frame(-Math.cos(angle), -sign * Math.sin(angle));
+  }
+  frame();
+  assert.deepEqual(events, [["360", sign < 0]], "Rolling around the rim must not fire an early varial");
+  frame(0, sign);
+  frame(1, 0);
+  frame(.62, .05);
+  frame(.19, .02);
+  frame();
+  frame(0, 0, [], 80);
+  assert.deepEqual(events.at(-1), ["frontShove", sign < 0]);
+  assert.deepEqual(input.trace.points.at(-1), { x: 1, y: 0 });
+  frame(0, sign);
+  frame(-.96, .05);
+  for (let i = 1; i <= 11; i++) frame(-.96 + 1.92 * i / 11, 0, [], 1000 / 30);
+  frame(-.71, -.7 * sign);
+  frame();
+  assert.deepEqual(events.at(-1), ["doubleKick", sign < 0]);
+  assert.deepEqual(input.trace.points.at(-1), { x: -.71, y: -.7 * sign });
+}
+
+{
+  const { frame, input, events } = controller();
+  frame(0, 1);
+  const stroke = new FlickDrag(input);
+  stroke.add(30, 60);
+  frame(0, -1);
+  stroke.add(-20, 10);
+  assert.equal(stroke.preview(), "Kickflip");
+  stroke.finish();
+  frame();
+  assert.deepEqual(events, [["kickflip", false]]);
+  assert.equal(input.trace.source, "mouse");
+  const assist = new BalanceDrag(input, 0, 0);
+  assist.finish();
+  assert.equal(input.trace.label, "Kickflip");
+}
+
+const recipes = {
+  ollie: "DU", kickflip: "DK", heelflip: "DH",
+  shove: "DL", frontShove: "DR", "360": "DLU", front360: "DRU",
+  varial: "DLK", inward: "DLH", hard: "DRK", varialHeel: "DRH",
+  tre: "DLDLK", inward360: "DLDLH", hard360: "DRDRK", laser: "DRDRH",
+  doubleKick: "DLRK", doubleHeel: "DLRH", nightmare: "DLDLRK", daydream: "DRDRLH",
+  tripleKick: "DLRLK", tripleHeel: "DLRLH",
+} as const satisfies Record<SkateFlick, string>;
+
+type Point = [number, number];
+const padTargets: Record<string, Point> = {
+  D: [0, 1], U: [0, -1], L: [-1, 0], R: [1, 0], K: [-.71, -.7], H: [.71, -.7],
+};
+const mouseTargets: Record<string, Point> = {
+  D: [0, 62], U: [0, -64], L: [-72, 60], R: [72, 60], K: [-68, -53], H: [68, -53],
+};
+
+function play(device: "mouse" | "pad", fps: number) {
+  const events: string[] = [];
+  let banks = 0;
+  const score = new SkateScore({ score: 0, line: "" }, () => banks++);
+  const game = new SkateGame(false, event => {
+    events.push(event.type === "trick" ? event.name : event.type);
+    score.accept(event);
+  });
+  const { input } = game;
+  const dt = 1 / fps;
+  function tick() {
+    score.update(dt);
+    game.update(dt);
+  }
+  const pad = controller(input, tick);
+  let balance: BalanceDrag | undefined;
+  let buttons: number[] = [];
+  function drive(on: boolean) {
+    if (device === "pad") pad.device.axes[1] = on ? -1 : 0;
+    else input.set("up", on);
+  }
+  function manual(on: boolean) {
+    if (device === "pad") buttons = on ? [6] : [];
+    else if (on) {
+      balance = new BalanceDrag(input, 220, 100);
+      balance.add(216, 145);
+    } else balance?.finish();
+  }
+  function idle(seconds: number) {
+    for (let i = 0; i < Math.round(seconds * fps); i++) {
+      if (device === "mouse") tick();
+      else pad.frame(0, 0, buttons, dt * 1000);
     }
-    for (let i = 0; i < 65; i++) frame();
-    assert.deepEqual(events, ["pop", (nose ? "Nollie " : "") + name, "land"]);
-    assert.equal(banks, 1);
+  }
+  function draw(move: SkateFlick, nose: boolean, speed = .1, charge = 0) {
+    const sign = nose ? -1 : 1;
+    const mouse = device === "mouse" ? new FlickDrag(input) : null;
+    const targets = mouse ? mouseTargets : padTargets;
+    const sample = (x: number, y: number) => {
+      if (!mouse) return pad.frame(x, y * sign, buttons, dt * 1000);
+      mouse.add(420 + x, 280 + y * sign);
+      mouse.preview();
+      tick();
+    };
+    mouse?.add(420, 280);
+    let [x, y] = [0, 0];
+    const count = Math.max(2, Math.round(speed * fps));
+    for (const step of recipes[move]) {
+      const [tx, ty] = targets[step];
+      const rim = !mouse && Math.abs(x) === 1 && step === "U";
+      for (let frame = 1; frame <= count; frame++) {
+        const f = frame / count;
+        if (rim) sample(x * Math.cos(f * Math.PI / 2), -Math.sin(f * Math.PI / 2));
+        else sample(x + (tx - x) * f, y + (ty - y) * f);
+      }
+      if (!x && !y) for (let frame = 0; frame < Math.round(charge * fps); frame++) sample(tx, ty);
+      x = tx;
+      y = ty;
+    }
+    if (mouse) {
+      mouse.finish();
+      tick();
+    } else {
+      idle(move === "shove" || move === "frontShove" ? .07 : dt);
+    }
+  }
+  return { draw, drive, manual, idle, input, events, score, banks: () => banks };
+}
+
+for (const device of ["mouse", "pad"] as const) {
+  for (const fps of [30, 60]) {
+    for (const nose of [false, true]) {
+      for (const move of Object.keys(recipes) as SkateFlick[]) {
+        const run = play(device, fps);
+        run.draw(move, nose, .1, move === "tripleKick" || move === "tripleHeel" ? .2 : 0);
+        const name = moveLabel(move, nose);
+        const label = JSON.stringify({ device, fps, nose, move, events: run.events });
+        assert.equal(run.input.trace.label, name, label);
+        assert.equal(run.input.trace.phase, "released", label);
+        assert(!run.input.charging);
+        run.idle(1.2);
+        assert.deepEqual(run.events, ["pop", name, "land"], label);
+        assert.equal(run.banks(), 1);
+        assert.equal(run.score.total, move === "ollie" ? nose ? 100 : 60 : FLIPS[move].points + (nose ? 70 : 0));
+      }
+    }
+  }
+  {
+    const run = play(device, 60);
+    run.drive(true);
+    run.draw("kickflip", false);
+    run.idle(.26);
+    run.manual(true);
+    run.idle(.25);
+    run.draw("heelflip", false);
+    run.manual(false);
+    run.drive(false);
+    run.idle(1.2);
+    assert.deepEqual(run.score.tricks, ["Kickflip", "Manual", "Heelflip"]);
+    assert.equal(run.score.multiplier, 3);
+    assert.equal(run.banks(), 1);
+    assert(run.score.total > 0);
+  }
+  for (const move of ["kickflip", "heelflip", "shove", "frontShove"] as const) {
+    const run = play(device, 60);
+    run.draw("ollie", false, .09, .3);
+    run.idle(.05);
+    run.draw(move, false, .065);
+    run.idle(1.2);
+    assert.deepEqual(run.events, ["pop", "Ollie", "Late " + FLIPS[move].name.replace("Pop ", ""), "land"]);
+    assert.equal(run.banks(), 1);
+  }
+  for (const [first, second, result] of [
+    ["kickflip", "kickflip", "Double Kickflip"],
+    ["shove", "kickflip", "Varial Kickflip"],
+    ["frontShove", "heelflip", "Varial Heelflip"],
+    ["360", "kickflip", "Tre Flip"],
+  ] as const) {
+    const run = play(device, 60);
+    run.draw(first, true, .1, .2);
+    run.draw(second, false, .065);
+    run.idle(1.2);
+    assert.deepEqual(run.events, ["pop", "Nollie " + result, "land"]);
+    assert.equal(run.banks(), 1);
   }
 }
 
-console.log("PASS: keyboard and stick nollies, frontside scoops, three-tap sequences and stick rearming.");
+console.log("PASS: 42 mouse and stick gestures at 30/60 FPS, linked and late flips, live traces, balance and control boundaries.");

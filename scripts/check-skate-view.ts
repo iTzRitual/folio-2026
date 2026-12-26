@@ -26,11 +26,11 @@ const tests = [
   ["frontShove", false, [[0, 0], [2, 60], [60, 63]]],
   ["360", false, [[0, 0], [-38, -7], [-51, -38], [-35, -63], [0, -74]]],
   ["front360", false, [[0, 0], [38, -7], [51, -38], [35, -63], [0, -74]]],
-  ["360", false, [[0, 0], [-47, 42], [0, 84]]],
-  ["front360", false, [[0, 0], [47, 42], [0, 84]]],
+  ["360", true, [[0, 0], [-47, 42], [0, 84]]],
+  ["front360", true, [[0, 0], [47, 42], [0, 84]]],
   ["360", false, [[0, 0], [46, 0], [46, -46], [0, -46], [0, 0]]],
   ["front360", false, [[0, 0], [-46, 0], [-46, -46], [0, -46], [0, 0]]],
-  ["varial", false, [[0, 0], [32, 54], [60, 2]]],
+  ["varialHeel", false, [[0, 0], [32, 54], [60, 2]]],
   ["varial", false, [[0, 0], [-34, 54], [-68, 0]]],
 ] as const;
 
@@ -153,24 +153,16 @@ for (const [first, next, name] of [
   Object.assign(globalThis, { window: keyboard, document: new EventTarget() });
   const unbind = input.bind();
   try {
-    keyboard.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyV" }));
-    for (const [dx, dy] of [[-30, -40], [60, 2]]) {
-      const stroke = drag(input, dx, dy);
-      assert(stroke.preview().startsWith("Nollie "));
-      stroke.finish();
-      assert(input.nose);
-      input.finishTick();
-    }
-    keyboard.dispatchEvent(Object.assign(new Event("keyup"), { code: "KeyV" }));
-    assert(!input.noseKey && !input.charging && !input.trick);
     const stroke = drag(input, 32, -40);
     keyboard.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyV" }));
-    assert.equal(stroke.preview(), "Nollie Heelflip");
+    assert.equal(stroke.preview(), "Heelflip");
     keyboard.dispatchEvent(Object.assign(new Event("keyup"), { code: "KeyV" }));
     assert.equal(stroke.preview(), "Heelflip");
     assert(!input.nose && input.charging && !input.trick);
-    stroke.finish(true);
+    keyboard.dispatchEvent(new Event("blur"));
+    stroke.finish();
     assert(!input.charging && !input.trick);
+    assert.equal(input.trace.phase, "idle");
   } finally {
     unbind();
     Object.assign(globalThis, globals);

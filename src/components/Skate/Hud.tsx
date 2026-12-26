@@ -6,7 +6,7 @@ import styles from "./skate.module.css";
 
 const format = new Intl.NumberFormat("en-US");
 const touchKeys = [
-  ["manual", "Manual"], ["grind", "Wallride"], ["boost", "Turbo"], ["jump", "Ollie"],
+  ["manual", "Manual"], ["grind", "Wallride"], ["boost", "Turbo"],
 ] as const;
 
 function Touch({ run }: { run: SkateSession }) {
@@ -38,22 +38,32 @@ function Touch({ run }: { run: SkateSession }) {
       <button key={action} onPointerDown={e => {
         e.currentTarget.setPointerCapture(e.pointerId);
         input.set(action, true);
-      }} onLostPointerCapture={() => input.set(action, false)}>{name}</button>)}</div>
+      }} onLostPointerCapture={() => input.set(action, false)}>{name}</button>)}
+      <span className={styles.swipe}>Swipe <FlickIcon /></span>
+    </div>
   </div>;
+}
+
+function FlickIcon() {
+  return <svg viewBox="0 0 30 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round"
+    width="30" height="24" strokeWidth="2" aria-hidden="true">
+    <path d="M15 18V4m-4 4 4-4 4 4M8 15 3 10m0 4v-4h4m15 5 5-5m0 4v-4h-4"/>
+    <circle cx="15" cy="19" r="2" fill="currentColor"/>
+  </svg>;
 }
 
 function Hints({ pad, marked }: { pad: boolean; marked: boolean }) {
   return <div className={styles.keys} data-pad={pad || undefined}>
     {pad ? <>
-      <span><kbd>LS</kbd> Ride</span><span><kbd>RS</kbd> ↓ Flick ↑</span>
+      <span><kbd>LS</kbd> Ride</span><span className={styles.drawHint}>RS <FlickIcon /> Flick</span>
       <span><kbd>RT</kbd> Wallride</span><span><kbd>LT</kbd> Manual</span>
       <span><kbd>RB</kbd> Turbo</span><span><kbd>LB</kbd> Brake</span>
       <span><kbd>L3</kbd> {marked ? "Clear" : "Marker"}</span><span><kbd>View</kbd> Retry</span>
     </> : <>
-      <span><kbd>W S</kbd> Ride</span><span><kbd>A D</kbd> Turn</span>
+      <span><kbd>W S</kbd> Ride</span><span><kbd>A D</kbd> Turn / spin</span>
       <span><kbd>Shift</kbd> Turbo</span><span><kbd>F</kbd> {marked ? "Clear" : "Marker"}</span>
       <span><kbd>R</kbd> Retry</span>
-      <span className={styles.drawHint}>Mouse <kbd>↖ ↑ ↗ ↓</kbd> Flick</span>
+      <span className={styles.drawHint}>LMB <FlickIcon /> Flick</span>
     </>}
   </div>;
 }

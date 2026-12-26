@@ -7,18 +7,15 @@ import { SkateScore } from "@/lib/skate/score";
 import { angleTo } from "@/lib/skate/ride";
 
 const { tick } = SKATE.ride;
-const bindings: Record<string, SkateFlick> = {
-  N: "ollie", J: "kickflip", U: "heelflip", K: "shove", H: "frontShove", O: "360", Y: "front360", I: "varial",
-};
 const sequences = {
-  kickflip: "J", heelflip: "U", shove: "K", frontShove: "H", "360": "O", front360: "Y",
-  varial: "KJ", varialHeel: "HU", inward: "KU", hard: "HJ",
-  tre: "OJ", laser: "YU", hard360: "YJ", inward360: "OU",
-  doubleKick: "JJ", doubleHeel: "UU", tripleKick: "JJJ", tripleHeel: "UUU",
-  nightmare: "IJ", daydream: "HUU",
-} satisfies Record<keyof typeof FLIPS, string>;
+  kickflip: ["kickflip"], heelflip: ["heelflip"], shove: ["shove"], frontShove: ["frontShove"], "360": ["360"], front360: ["front360"],
+  varial: ["shove", "kickflip"], varialHeel: ["frontShove", "heelflip"], inward: ["shove", "heelflip"], hard: ["frontShove", "kickflip"],
+  tre: ["360", "kickflip"], laser: ["front360", "heelflip"], hard360: ["front360", "kickflip"], inward360: ["360", "heelflip"],
+  doubleKick: ["kickflip", "kickflip"], doubleHeel: ["heelflip", "heelflip"], tripleKick: ["kickflip", "kickflip", "kickflip"], tripleHeel: ["heelflip", "heelflip", "heelflip"],
+  nightmare: ["varial", "kickflip"], daydream: ["frontShove", "heelflip", "heelflip"],
+} satisfies Record<keyof typeof FLIPS, SkateFlick[]>;
 
-function ride(keys: string, spacing: number, nose = false, charge = false, spin = false, frame = 1) {
+function ride(flicks: readonly SkateFlick[], spacing: number, nose = false, charge = false, spin = false, frame = 1) {
   const events: SkateEvent[] = [];
   let banks = 0;
   const score = new SkateScore({ score: 0, line: "" }, () => banks++);
@@ -40,12 +37,12 @@ function ride(keys: string, spacing: number, nose = false, charge = false, spin 
   let time = 0, index = 0;
   input.set("left", spin);
   while (time < 100) {
-    while (index < keys.length && time >= index * spacing) {
-      input.flick(bindings[keys[index]], nose && index === 0);
+    while (index < flicks.length && time >= index * spacing) {
+      input.flick(flicks[index], nose && index === 0);
       index++;
     }
     const previous = { ...board };
-    const delta = index < keys.length ? Math.min(frame, index * spacing - time) : frame;
+    const delta = index < flicks.length ? Math.min(frame, index * spacing - time) : frame;
     step(delta);
     time += delta;
     high = Math.max(high, board.y);
@@ -62,13 +59,13 @@ function ride(keys: string, spacing: number, nose = false, charge = false, spin 
   return { names, score, board, roll, yaw, high, altitudes, banks, events };
 }
 
-for (const [id, keys] of Object.entries(sequences)) {
+for (const [id, flicks] of Object.entries(sequences)) {
   const move = FLIPS[id as keyof typeof FLIPS];
   const charge = Math.abs(move.roll) === 3;
   for (const nose of [false, true]) {
     const name = (nose ? "Nollie " : "") + move.name;
-    for (const interval of keys.length === 1 ? [0] : [0, 7, 13]) {
-      const trial = ride(keys, interval, nose, charge);
+    for (const interval of flicks.length === 1 ? [0] : [0, 7, 13]) {
+      const trial = ride(flicks, interval, nose, charge);
       assert.deepEqual(trial.names, [name], name + " at " + interval);
       assert.equal(trial.board.mode, "ride");
       assert.equal(trial.banks, 1);
@@ -78,43 +75,43 @@ for (const [id, keys] of Object.entries(sequences)) {
       assert(Math.abs(trial.roll - Math.PI * 2 * move.roll) < .02, name);
     }
     for (const frame of [2, 4, 12]) {
-      const result = ride(keys, 12, nose, charge, false, frame);
+      const result = ride(flicks, 12, nose, charge, false, frame);
       assert.deepEqual(result.names, [name], name + " at " + 120 / frame + " fps");
       assert.equal(result.banks, 1);
     }
   }
 }
 
-for (const [keys, spacing, names] of [
-  ["NJ", 20, ["Ollie", "Late Kickflip"]],
-  ["NU", 20, ["Ollie", "Late Heelflip"]],
-  ["NK", 22, ["Ollie", "Late Shove-it"]],
-  ["NH", 22, ["Ollie", "Late FS Shove-it"]],
-  ["JK", 28, ["Kickflip", "Late Shove-it"]],
-  ["JJ", 32, ["Kickflip", "Late Kickflip"]],
-  ["KU", 26, ["Pop Shove-it", "Late Heelflip"]],
-  ["UJ", 30, ["Heelflip", "Late Kickflip"]],
+for (const [flicks, spacing, names] of [
+  [["ollie", "kickflip"], 20, ["Ollie", "Late Kickflip"]],
+  [["ollie", "heelflip"], 20, ["Ollie", "Late Heelflip"]],
+  [["ollie", "shove"], 22, ["Ollie", "Late Shove-it"]],
+  [["ollie", "frontShove"], 22, ["Ollie", "Late FS Shove-it"]],
+  [["kickflip", "shove"], 28, ["Kickflip", "Late Shove-it"]],
+  [["kickflip", "kickflip"], 32, ["Kickflip", "Late Kickflip"]],
+  [["shove", "heelflip"], 26, ["Pop Shove-it", "Late Heelflip"]],
+  [["heelflip", "kickflip"], 30, ["Heelflip", "Late Kickflip"]],
 ] as const) {
   for (const frame of [1, 2, 4, 12]) {
-    const trial = ride(keys, spacing, false, false, false, frame);
+    const trial = ride(flicks, spacing, false, false, false, frame);
     assert.deepEqual(trial.names, names);
     assert.equal(trial.banks, 1);
     assert.equal(trial.score.multiplier, 2);
     assert.equal(trial.score.total, trial.score.base * 2);
     assert.equal(trial.board.mode, "ride");
   }
-  const nose = ride(keys, spacing, true);
-  assert.deepEqual(nose.names, [keys[0] === "N" ? "Nollie" : "Nollie " + names[0], names[1]]);
-  assert.deepEqual(nose.altitudes, ride(keys[0], 0, true).altitudes, "A late flip cannot add airtime");
+  const nose = ride(flicks, spacing, true);
+  assert.deepEqual(nose.names, [flicks[0] === "ollie" ? "Nollie" : "Nollie " + names[0], names[1]]);
+  assert.deepEqual(nose.altitudes, ride([flicks[0]], 0, true).altitudes, "A late flip cannot add airtime");
 }
 
-assert.deepEqual(ride("NJ", 5).names, ["Kickflip"]);
-assert.deepEqual(ride("NJ", 39).names, ["Ollie"]);
-assert.deepEqual(ride("JJ", 14, true, false, true).names, ["Nollie Double Kickflip", "180 Spin"]);
-assert.deepEqual(ride("NJ", 28, true, true, true).names, ["Nollie", "Late Kickflip", "180 Spin"]);
-for (const [keys, delay] of [["JJJ", 12], ["NJ", 27], ["JI", 29]] as const) {
-  const bail = ride(keys, delay);
-  assert.equal(bail.board.mode, "bail", keys);
+assert.deepEqual(ride(["ollie", "kickflip"], 5).names, ["Kickflip"]);
+assert.deepEqual(ride(["ollie", "kickflip"], 39).names, ["Ollie"]);
+assert.deepEqual(ride(["kickflip", "kickflip"], 14, true, false, true).names, ["Nollie Double Kickflip", "180 Spin"]);
+assert.deepEqual(ride(["ollie", "kickflip"], 28, true, true, true).names, ["Nollie", "Late Kickflip", "180 Spin"]);
+for (const [flicks, delay] of [[["kickflip", "kickflip", "kickflip"], 12], [["ollie", "kickflip"], 27], [["kickflip", "varial"], 29]] as const) {
+  const bail = ride(flicks, delay);
+  assert.equal(bail.board.mode, "bail", flicks.join(" + "));
   assert.equal(bail.score.total, 0);
   assert.equal(bail.banks, 0);
 }

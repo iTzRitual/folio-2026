@@ -1,59 +1,118 @@
 import { SKATE } from "@/config/skate";
+import { SKATE_GESTURE } from "@/config/skateGesture";
 import { FLIPS } from "@/config/skateTricks";
 import type { SkateFlick, SkateInput } from "./input";
+import type { StrokePoint } from "./trace";
 
-export type StrokePoint = { x: number; y: number };
+export type { StrokePoint } from "./trace";
 type Stroke = { move: SkateFlick; nose: boolean };
 
 const { slop, sample, sweep, side, diagonal, maxSamples } = SKATE.gesture;
-export const moves: Record<SkateFlick, string> = {
-  ollie: "Ollie", kickflip: FLIPS.kickflip.name, heelflip: FLIPS.heelflip.name, varial: FLIPS.varial.name,
-  shove: FLIPS.shove.name, frontShove: FLIPS.frontShove.name,
-  "360": FLIPS["360"].name, front360: FLIPS.front360.name,
-};
+const { pullBand, sideGate, center, minLift, scoopLift, manual, manualSlope } = SKATE_GESTURE.mouse;
+export const moves = Object.fromEntries([
+  ["ollie", "Ollie"],
+  ...Object.entries(FLIPS).map(([id, flip]) => [id, flip.name]),
+]) as Record<SkateFlick, string>;
+
+export function moveLabel(move: SkateFlick, nose: boolean) {
+  if (!nose) return moves[move];
+  return move === "ollie" ? "Nollie" : "Nollie " + moves[move];
+}
+
+export class Scoops {
+  private pattern = "";
+  private side = 0;
+
+  get active() { return !!this.pattern; }
+
+  sample(x: number, threshold: number) {
+    if (Math.abs(x) < center) this.side = 0;
+    if (Math.abs(x) < threshold || this.side === Math.sign(x)) return;
+    this.side = Math.sign(x);
+    this.pattern = (this.pattern + (x < 0 ? "L" : "R")).slice(-3);
+  }
+
+  get shove(): SkateFlick {
+    return this.pattern.endsWith("L") ? "shove" : "frontShove";
+  }
+
+  finish(direction: number): SkateFlick {
+    if (!direction) {
+      if (!this.active) return "ollie";
+      return this.shove === "shove" ? "360" : "front360";
+    }
+    const kick = direction < 0;
+    switch (this.pattern) {
+      case "L": return kick ? "varial" : "inward";
+      case "R": return kick ? "hard" : "varialHeel";
+      case "LL": return kick ? "tre" : "inward360";
+      case "RR": return kick ? "hard360" : "laser";
+      case "LR": case "RL": return kick ? "doubleKick" : "doubleHeel";
+      case "LRL": case "RLR": return kick ? "tripleKick" : "tripleHeel";
+      case "LLR": case "RRL": return kick ? "nightmare" : "daydream";
+      default: return kick ? "kickflip" : "heelflip";
+    }
+  }
+}
 
 function classify(points: readonly StrokePoint[]): Stroke | null {
   if (points.length < 2) return null;
   const first = points[0], end = points[points.length - 1];
-  let bottom = first;
-  let left = first.x, right = first.x, top = first.y, distance = 0, area = 0;
-  let prior = first;
+  let bottom = first, top = first;
+  let left = first.x, right = first.x, distance = 0, area = 0;
+  let prior = first, initial = 0;
   for (const point of points) {
     distance += Math.hypot(point.x - prior.x, point.y - prior.y);
     area += (prior.x - first.x) * (point.y - first.y) - (prior.y - first.y) * (point.x - first.x);
     left = Math.min(left, point.x);
     right = Math.max(right, point.x);
-    top = Math.min(top, point.y);
+    if (point.y < top.y) top = point;
     if (point.y > bottom.y) bottom = point;
+    if (!initial && Math.abs(point.y - first.y) >= slop) initial = Math.sign(point.y - first.y);
     prior = point;
   }
-  const width = right - left, height = bottom.y - top;
+  const width = right - left, height = bottom.y - top.y;
   if (Math.hypot(width, height) < slop) return null;
   const dx = end.x - first.x, dy = end.y - first.y;
-  const pull = bottom.y - first.y, lift = bottom.y - end.y;
-  const preloaded = pull >= slop && lift >= Math.max(slop, pull * .24);
+  const span = Math.max(right - first.x, first.x - left);
+  if (initial) {
+    const apex = initial > 0 ? bottom : top;
+    const pull = Math.abs(apex.y - first.y), lift = (apex.y - end.y) * initial;
+    const nose = initial < 0;
+    const loading = points.findIndex(p => (p.y - first.y) * initial >= pull * pullBand);
+    const centered = Math.abs(points[loading].x - first.x) <= Math.max(slop / 2, span * center);
+    if (centered) {
+      const scoops = new Scoops();
+      if (span >= Math.max(slop, pull * sweep)) {
+        for (let i = loading; i < points.length; i++) {
+          const point = points[i];
+          if ((point.y - first.y) * initial >= pull * pullBand) scoops.sample((point.x - first.x) / span, sideGate);
+        }
+      }
+      if (lift >= Math.max(slop * .8, pull * (scoops.active ? scoopLift : minLift))) {
+        const angled = Math.abs(dx) >= Math.max(slop / 2, scoops.active ? span * diagonal : lift * diagonal);
+        return { move: scoops.finish(angled ? Math.sign(dx) : 0), nose };
+      }
+      if (scoops.active && Math.abs(dx) >= pull * .55) return { move: scoops.shove, nose };
+    }
+    if (pull > height * .59 && lift > height * .59 && Math.abs(dx) > height * .66 &&
+      (apex.x - first.x) / dx > .2 && (end.x - apex.x) / dx > .2)
+      return { move: dx < 0 ? "varial" : "varialHeel", nose };
+  }
   if (width >= slop && height >= slop) {
     const loop = Math.min(width, height) > Math.max(width, height) * sweep &&
       Math.hypot(dx, dy) < Math.min(width, height) * .67 && distance > (width + height) * 1.14 &&
       Math.abs(area) > width * height * .65;
     if (loop) return { move: area < 0 ? "360" : "front360", nose: false };
     const west = Math.min(first.x, end.x) - left, east = right - Math.max(first.x, end.x);
-    if (Math.max(west, east) > Math.max(slop * .75, height * sweep) && (preloaded ? lift : Math.abs(dy)) > height * .63)
-      return { move: west > east ? "360" : "front360", nose: false };
-    if (pull >= slop && lift <= Math.max(slop, height * .28) && Math.abs(dx) >= .55 * height &&
-      points.some(p => p.y > top + height * .73 && Math.abs(p.x - first.x) < width * .31))
-      return { move: dx < 0 ? "shove" : "frontShove", nose: false };
-    if (pull > height * .59 && lift > height * .59 && Math.abs(dx) > height * .66 &&
-      (bottom.x - first.x) / dx > .2 && (end.x - bottom.x) / dx > .2) return { move: "varial", nose: false };
+    if (Math.max(west, east) > Math.max(slop * .75, height * sweep) && Math.abs(dy) > height * .63)
+      return { move: west > east ? "360" : "front360", nose: dy > 0 };
   }
-  const travel = preloaded ? end.x - bottom.x : dx;
-  const rise = preloaded ? lift : Math.abs(dy);
-  if (Math.hypot(travel, rise) < slop) return null;
-  if (Math.abs(travel) * side > rise) return { move: travel < 0 ? "shove" : "frontShove", nose: false };
-  const nose = !preloaded && dy > 0;
-  if (Math.abs(travel) > Math.max(slop / 2, rise * diagonal))
-    return { move: travel < 0 ? "kickflip" : "heelflip", nose };
-  return { move: "ollie", nose };
+  if (Math.hypot(dx, dy) < slop) return null;
+  if (Math.abs(dx) * side > Math.abs(dy)) return { move: dx < 0 ? "shove" : "frontShove", nose: false };
+  if (Math.abs(dx) > Math.max(slop / 2, Math.abs(dy) * diagonal))
+    return { move: dx < 0 ? "kickflip" : "heelflip", nose: dy > 0 };
+  return { move: "ollie", nose: dy > 0 };
 }
 
 export function readStroke(points: readonly StrokePoint[]): SkateFlick | null {
@@ -89,33 +148,70 @@ export class FlickStroke {
 }
 
 export class FlickDrag extends FlickStroke {
-  private charge: "jump" | "nose" | null = "jump";
+  private charge: "jump" | "nose" = "jump";
+  private readonly id: number;
 
   constructor(private readonly input: SkateInput) {
     super();
+    if (input.charging) input.cancelJump();
+    this.id = input.trace.begin("mouse");
     input.set("jump", true);
   }
 
+  override add(x: number, y: number, final = false) {
+    super.add(x, y, final);
+    this.input.trace.point(this.id, x - this.points[0].x, y - this.points[0].y);
+  }
+
   preview() {
-    const nose = this.nose || this.input.noseKey;
-    const next = nose ? "nose" : "jump";
-    if (this.charge && this.input.charging && this.charge !== next) {
+    const { trace } = this.input;
+    const next = this.nose ? "nose" : "jump";
+    if (!trace.drawing(this.id)) return "";
+    if (this.input.charging && this.charge !== next) {
       this.input.set(next, true);
       this.input.set(this.charge, false);
       this.charge = next;
     }
-    const move = this.move;
-    if (!move) return nose ? "Nollie ↓" : "Flick ↑ ↓";
-    if (!nose) return moves[move];
-    return move === "ollie" ? "Nollie" : "Nollie " + moves[move];
+    trace.label = this.move ? moveLabel(this.move, this.nose) : "Flick ↑ ↓";
+    return trace.label;
   }
 
   finish(cancel = false) {
-    if (!this.charge) return;
-    this.charge = null;
-    if (!this.input.charging) return;
-    const move = this.move;
-    if (move && !cancel) this.input.flick(move, this.nose || this.input.noseKey);
-    else this.input.cancelJump(true);
+    const { trace } = this.input;
+    if (!trace.drawing(this.id)) return;
+    if (cancel || !this.move || !this.input.charging) return this.input.cancelJump();
+    trace.end(this.id, moveLabel(this.move, this.nose));
+    this.input.flick(this.move, this.nose);
+  }
+}
+
+export class BalanceDrag {
+  private mode: "grind" | "manual" = "grind";
+  private id = 0;
+
+  constructor(private readonly input: SkateInput, private readonly x: number, private readonly y: number) {
+    input.set("grind", true);
+  }
+
+  add(x: number, y: number) {
+    const dx = x - this.x, dy = y - this.y;
+    const { trace } = this.input;
+    if (!this.input.held(this.mode)) return;
+    if (!this.id && !this.input.charging && dy >= slop && dy >= Math.abs(dx) * manualSlope)
+      this.id = trace.begin("mouse");
+    trace.point(this.id, dx, dy);
+    if (this.mode === "manual" || dy < manual || dy < Math.abs(dx) * manualSlope) return;
+    this.input.set("grind", false);
+    this.mode = "manual";
+    this.input.set("manual", true);
+    if (trace.drawing(this.id)) trace.label = "Manual";
+  }
+
+  finish(cancel = false) {
+    const { trace } = this.input;
+    this.input.set(this.mode, false);
+    if (!trace.drawing(this.id)) return;
+    if (cancel || this.mode === "grind") trace.clear();
+    else trace.end(this.id, trace.label);
   }
 }

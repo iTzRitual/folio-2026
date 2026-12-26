@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
+import { FlickDrag } from "@/lib/skate/gesture";
 import { SkatePad } from "@/lib/skate/pad";
 import { angleTo, ride } from "@/lib/skate/ride";
 
@@ -33,13 +34,15 @@ function keyboardSpin(turn: "KeyA" | "KeyD", move: "ollie" | "charged" | "kickfl
   const dispose = input.bind();
   if (backwards) board.x = .55;
   key(backwards ? "KeyS" : "KeyW", true);
-  const pop = move === "kickflip" ? "KeyJ" : "KeyN";
-  if (move === "charged") key(pop, true);
-  advance(80);
+  if (move !== "charged") advance(80);
+  const stroke = new FlickDrag(input);
+  stroke.add(70, 120);
+  stroke.add(move === "kickflip" ? 22 : 70, 60);
+  stroke.preview();
+  if (move === "charged") advance(80);
   const initial = { ...board };
   if (move === "charged") assert.equal(board.charge, 1);
-  else key(pop, true);
-  key(pop, false);
+  stroke.finish();
   advance(delay);
   key(turn, true);
   until(() => events.some(event => event.type === "land"), fps);

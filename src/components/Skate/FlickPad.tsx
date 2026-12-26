@@ -1,10 +1,10 @@
 import { useCallback, useLayoutEffect, useRef, type PointerEvent } from "react";
-import { FlickDrag } from "@/lib/skate/gesture";
+import { BalanceDrag, FlickDrag } from "@/lib/skate/gesture";
 import type { SkateSession } from "@/lib/skate/session";
 import styles from "./skate.module.css";
 
 type Drag = PointerEvent<HTMLDivElement>;
-type Motion = { id: number; target: HTMLDivElement; stroke?: FlickDrag; grinding: boolean };
+type Motion = { id: number; target: HTMLDivElement; stroke?: FlickDrag; balance?: BalanceDrag };
 
 export function FlickPad({ run }: { run: SkateSession }) {
   const { input } = run.game;
@@ -21,24 +21,16 @@ export function FlickPad({ run }: { run: SkateSession }) {
       trail.current?.removeAttribute("d");
       if (label.current) label.current.textContent = "";
     }
-    if (finger.grinding) input.set("grind", false);
+    finger.balance?.finish(true);
     delete finger.target.dataset.drawing;
     if (finger.target.hasPointerCapture(finger.id)) finger.target.releasePointerCapture(finger.id);
-  }, [input]);
+  }, []);
 
   useLayoutEffect(() => {
     const stop = () => cancel();
-    const syncNose = (e: KeyboardEvent) => {
-      const stroke = motion.current?.stroke;
-      if (e.code === "KeyV" && !e.repeat && stroke && label.current) label.current.textContent = stroke.preview();
-    };
     window.addEventListener("blur", stop);
-    window.addEventListener("keydown", syncNose, true);
-    window.addEventListener("keyup", syncNose, true);
     return () => {
       window.removeEventListener("blur", stop);
-      window.removeEventListener("keydown", syncNose, true);
-      window.removeEventListener("keyup", syncNose, true);
       stop();
     };
   }, [cancel, run.resets]);
@@ -60,12 +52,14 @@ export function FlickPad({ run }: { run: SkateSession }) {
     if (!finger || e.pointerId !== finger.id) return;
     if (run.paused || run.leaving || (e.type === "pointermove" && !e.buttons)) return cancel(e);
     const buttons = e.type === "pointerup" ? 0 : e.buttons;
-    const grind = Boolean(buttons & 2);
-    if (finger.grinding !== grind) {
-      input.set("grind", grind);
-      finger.grinding = grind;
-    }
     const drawing = Boolean(buttons & 1);
+    if (buttons & 2) {
+      finger.balance ??= new BalanceDrag(input, e.clientX, e.clientY);
+      if (!drawing && !finger.stroke) finger.balance.add(e.clientX, e.clientY);
+    } else if (finger.balance) {
+      finger.balance.finish();
+      finger.balance = undefined;
+    }
     if (drawing && !finger.stroke) finger.stroke = new FlickDrag(input);
     if (!finger.stroke) return;
     const path = finger.stroke;
@@ -88,7 +82,7 @@ export function FlickPad({ run }: { run: SkateSession }) {
       e.preventDefault();
       run.preferKeyboard();
       e.currentTarget.setPointerCapture(e.pointerId);
-      motion.current = { id: e.pointerId, target: e.currentTarget, grinding: false };
+      motion.current = { id: e.pointerId, target: e.currentTarget };
       sample(e);
     }}
     onPointerMove={sample}

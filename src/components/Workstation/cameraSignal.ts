@@ -8,9 +8,9 @@ vec3 cameraOverlay(vec3 color, vec2 uv) {
   if (edge < .2) {
     vec2 sampleUv = vec2(uv.x, 2.5 * edge);
     if (uv.y > .5) sampleUv.y = 1. - sampleUv.y;
-    else if (cameraStamp > 0.) {
+    else if (cameraStamp > 0. && uv.x < .836) {
       vec2 center = vec2(.5, .25);
-      sampleUv = center + (sampleUv - center) * (1. - .09 * cameraStamp);
+      sampleUv = center + (sampleUv - center) * (1. - vec2(.03, .09) * cameraStamp);
       sampleUv.y = min(sampleUv.y, .5);
     }
     vec4 hud = texture2D(cameraHud, sampleUv);

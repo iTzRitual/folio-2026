@@ -120,40 +120,90 @@
 .keys span { color: #ddd; background: var(--panel); padding: 0 10px; height: 32px; display: inline-flex; align-items: center; white-space: nowrap; border-radius: 2px }
 .keys kbd { margin-right: 4px; color: white; font-weight: 900 }
 .keys .drawHint { background: var(--acid); color: var(--ink) }
-.drawHint kbd { margin-inline: 5px; color: inherit; font-size: 1.15em; line-height: .8 }
+.drawHint, .swipe { gap: 5px }
 .guide {
   position: absolute;
   inset: 0;
   display: grid;
-  justify-items: center;
-  align-items: safe center;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   background: #010308a8;
-  overflow: auto;
   touch-action: pan-y;
-  padding: 16px;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  -webkit-font-smoothing: antialiased;
 }
-.guide > div { background: #111317; padding: clamp(14px, 2.35vw, 28px); width: min(100%, 570px); border-top: 4px solid var(--acid) }
+.guide > div {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 660px);
+  max-height: 100%;
+  background: #111317;
+  border-top: 4px solid var(--acid);
+  padding: clamp(12px, 2.2vw, 24px);
+}
 .guide header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px }
-.guide header span { font-size: 11px; color: var(--acid) }
+.guide header span { font-size: 11px; color: var(--acid); white-space: nowrap }
 .guide small { display: block; color: #a7adbc; text-align: center; margin-top: 12px }
+.guide button { min-height: 40px }
+.guide button:focus-visible { outline-color: white }
 .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin-top: 17px }
 .tabs button { padding: 0 }
 .tabs button[aria-pressed=true] { border-color: var(--acid); color: var(--acid); background: #292e1b }
-.guide p { margin: 13px 0; text-transform: none; line-height: 1.32; font-size: 14px; color: #c4c9d4; font-weight: 500 }
-.guide table { border-collapse: collapse; width: 100%; text-align: left; font-size: clamp(10px, 1.1vw, 13px) }
-.guide th, .guide td { border-bottom: 1px solid #ffffff24; padding: 5px 2px }
-.guide td[data-landed] { color: var(--acid); font-weight: 900 }
-.guide .stroke { font-size: 17px; line-height: 1; font-family: system-ui, sans-serif }
-.guide td, .guide th:not(:first-child) { text-align: center }
-.guide td svg { margin: auto }
-.guide thead, .guide td:nth-child(2) { color: var(--acid) }
-.guide dl { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 24px; font-size: 11px; margin-top: 17px }
-.guide dl div { display: flex; justify-content: space-between; gap: 5px }
-.guide dt { color: #fff9 }
-.guide dd { margin: 0; white-space: nowrap }
+.devices { display: flex; gap: 18px; border-bottom: 1px solid #ffffff24; margin-top: 4px }
+.devices button {
+  padding: 0 2px;
+  min-height: 38px;
+  border: 0;
+  border-radius: 0;
+  gap: 6px;
+  color: #b6bdc9;
+  background: transparent;
+}
+.devices button[aria-pressed=true] { color: white; box-shadow: inset 0 -2px var(--acid) }
+.devices button[aria-pressed=true] svg { color: var(--acid) }
+.guideBody {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  min-height: 0;
+  scrollbar-color: #68707d #111317;
+  scrollbar-width: thin;
+}
+.guideBody:focus-visible { outline: 1px solid #fff9; outline-offset: -1px }
+.guide p { margin: 12px 0; text-transform: none; line-height: 1.4; font-size: 14px; color: #c4c9d4; font-weight: 500; text-wrap: pretty }
+.guide p:last-child { margin-bottom: 0 }
+.guide table { border-collapse: collapse; table-layout: fixed; width: 100%; text-align: left; font-size: clamp(11px, 1vw, 13px) }
+.guide th, .guide td { border-bottom: 1px solid #ffffff20; padding: 4px 2px; line-height: 1.24 }
+.guide thead { color: #acb3c0; font-size: 10px; letter-spacing: .05em }
+.guide thead th { position: sticky; top: 0; padding-block: 7px; background: #111317 }
+.guide th:not(:first-child) { text-align: center }
+.flickList th:first-child { width: 42% }
+.comboList th:first-child { width: 31% }
+.guide td svg { display: block; pointer-events: none; flex: none }
+.diagram, .timing td div { display: flex; align-items: center; gap: 9px }
+.diagram { justify-content: center; color: var(--acid) }
+.diagram span { display: none }
+.rim { fill: #20232a; stroke: #505663; stroke-width: 1.5 }
+.mark { color: #606776 }
+.mark[data-landed] { color: var(--acid) }
+.flick, .sequence { color: var(--acid) }
+.sequence { max-width: calc(100% - 23px); height: auto }
+.comboList .diagram { justify-content: space-between; padding-inline: 5px }
+.comboList td { padding-block: 5px }
+.timing th:first-child { width: 38% }
+.timing th:last-child { width: 24px }
+.timing th:nth-child(2) { text-align: left }
+.timing td div { color: #d3d8e2; font-weight: 500; text-transform: none; font-size: 13px; min-height: 25px }
+.timing .flick { width: 29px; height: 29px }
+.wait { color: #b3bac8 }
+.guide dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; font-size: 11px }
+.guide dl div { display: flex; justify-content: space-between; gap: 5px; border-bottom: 1px solid #ffffff20; padding: 10px 0 }
+.guide dt { color: #c4c9d4 }
+.guide dd { margin: 0; white-space: nowrap; color: var(--acid) }
 .guide footer { margin-top: 17px }
 .guide footer button { flex: 1; padding-inline: 4px }
-.guide footer button:first-child, .touch div button:last-child { color: var(--ink); background: var(--acid) }
+.guide footer button:first-child { color: var(--ink); background: var(--acid) }
 .guide footer button:first-child kbd { color: inherit }
 .touch { display: none }
 @media (max-width: 1150px) {
@@ -186,17 +236,48 @@
     background: var(--acid);
   }
   .touch div { display: grid; grid-template-columns: repeat(2, min(22vw, 95px)); gap: 4px }
+  .swipe { color: var(--acid); display: flex; justify-content: center; align-items: center; font-size: 10px; text-shadow: 0 1px 3px #000 }
+  .guide small, .guide footer kbd { display: none }
+}
+@media (max-width: 610px) {
+  .guide dl { grid-template-columns: 1fr }
+  .comboList thead { display: none }
+  .comboList tbody, .comboList { display: block }
+  .comboList tr { display: grid; grid-template-columns: minmax(0, 1fr) min(63%, 244px); align-items: center; border-bottom: 1px solid #ffffff24; padding-block: 3px }
+  .comboList tr th, .comboList tr td { border: 0; padding: 3px 0 }
+  .comboList tr th:first-child { width: auto; grid-row: span 2; padding-right: 10px; text-align: left }
+  .comboList .diagram { padding-inline: 0; gap: 5px }
+  .comboList .diagram span { display: block; color: #acb3c0; font-size: 9px; width: 26px; flex: none }
+  .comboList .sequence { max-width: calc(100% - 50px) }
 }
 @media (max-width: 540px) {
   .guide h2 { font-size: 28px }
   .guide header span, .tabs button { font-size: 10px }
   .guide p { font-size: 13px }
   .guide th { overflow-wrap: anywhere }
-  .guide dl { grid-template-columns: 1fr; gap: 5px }
+  .guide footer button { font-size: 10px; gap: 5px }
+  .timing td div { font-size: 12px; gap: 4px }
+  .diagram { gap: 5px }
   .hud nav kbd { display: none }
 }
 @media (max-width: 360px) {
   .hud nav button { padding: 0 5px }
+}
+@media (max-height: 820px) {
+  .guide > div { padding-block: 15px }
+  .guide h2 { font-size: 29px }
+  .tabs, .guide footer { margin-top: 10px }
+  .guide small { margin-top: 8px }
+  .guide p { margin-block: 8px }
+  .guide .comboList td { padding-block: 3px }
+}
+@media (max-height: 575px) {
+  .guide { padding-block: 4px }
+  .guide > div { padding-block: 9px }
+  .guide h2 { font-size: 23px }
+  .tabs, .guide footer { margin-top: 6px }
+  .devices { margin: 0 }
+  .guide small { display: none }
 }
 @media (max-height: 500px) {
   .touch div { grid-template-columns: repeat(2, 70px) }

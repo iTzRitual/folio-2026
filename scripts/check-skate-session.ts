@@ -9,6 +9,7 @@ import "./check-skate-support";
 import "./check-skate-solids";
 import "./check-skate-obstacles";
 import "./check-skate-collisions";
+import "./check-skate-replay";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
 import { SkateGame } from "@/lib/skate/game";
@@ -166,7 +167,8 @@ for (const [name, path] of [
   ["Heelflip", [[.71, -.71]]],
   ["Pop Shove-it", [[-.8, .6], [-1, 0]]],
   ["360 Shove-it", [[-.8, .6], [-1, 0], [-.95, -.2], [0, -1]]],
-  ["Varial Kickflip", [[-.8, .6], [-1, 0], [0, 0], [.65, -.75]]],
+  ["Inward Heelflip", [[-.8, .6], [-1, 0], [0, 0], [.65, -.75]]],
+  ["Varial Kickflip", [[-.8, .6], [-1, 0], [-.65, -.75]]],
 ] as const) {
   const { score, stick, step, calls } = run();
   stick(0, 1, 12);
@@ -199,6 +201,10 @@ for (const [name, path] of [
   assert.equal(game.board.mode, "grind");
   buttons[2].pressed = true;
   step();
+  assert.equal(game.board.mode, "grind");
+  buttons[2].pressed = false;
+  stick(0, 1, 2);
+  stick(-.7, -.7);
   assert.equal(game.board.mode, "air");
   axes.fill(0);
   buttons.forEach(button => { button.pressed = false; });
@@ -290,7 +296,7 @@ for (const [name, path] of [
   assert(!session.game.input.held("boost"));
   session.togglePause();
   keyboard.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyH" }));
-  assert(!session.paused && session.game.input.trick === "frontShove");
+  assert(!session.paused && session.game.input.trick === null);
   session.leave();
   assert(!session.focused);
   unbind();

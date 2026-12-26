@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
-import type { SkateFlick } from "@/lib/skate/input";
+import { BalanceDrag, FlickDrag } from "@/lib/skate/gesture";
+import type { SkateInput } from "@/lib/skate/input";
 import { BOARD_LENGTH } from "@/lib/skate/park";
 
 const { ride } = SKATE;
@@ -20,6 +21,18 @@ function key(code: string, down: boolean, ctrlKey = false) {
 function tap(code: string) {
   assert(key(code, true));
   assert(key(code, false));
+}
+
+const motions = {
+  ollie: [[0, -72]], kickflip: [[-55, -70]], heelflip: [[55, -70]], shove: [[-60, 0]],
+  varial: [[0, 56], [-60, 56], [-60, -36]], "360": [[0, 56], [-60, 56], [0, -36]],
+} as const;
+
+function draw(input: SkateInput, move: keyof typeof motions, drag = new FlickDrag(input)) {
+  drag.add(0, 0);
+  for (const [x, y] of motions[move]) drag.add(x, y);
+  assert.equal(drag.move, move);
+  drag.finish();
 }
 
 function testRun(portrait = false) {
@@ -65,7 +78,7 @@ function testRun(portrait = false) {
     const time = (ride.ollie + Math.sqrt(ride.ollie ** 2 - 2 * ride.gravity * rail.y)) / ride.gravity;
     until(() => board.x >= rail.x1 + BOARD_LENGTH / 2 - speed * time, "ollie before low rail");
     assert.equal(board.mode, "ride");
-    tap("KeyN");
+    draw(input, "ollie");
     until(() => board.mode === "grind", "landing on low rail", 1);
     assert.deepEqual(tricks(), ["Ollie", "50-50 Grind"]);
     return rail;
@@ -76,7 +89,7 @@ function testRun(portrait = false) {
 {
   const { input, events, run } = testRun();
   const dispose = input.bind();
-  for (const code of ["KeyE", "KeyQ", "KeyB"]) {
+  for (const code of ["KeyE", "KeyQ", "KeyB", "KeyN", "KeyV", "KeyJ", "KeyU", "KeyK", "KeyH", "KeyM", "KeyL", "KeyI", "KeyY", "KeyO"]) {
     assert(!key(code, true));
     assert(!key(code, false));
   }
@@ -141,7 +154,7 @@ for (const portrait of [false, true]) {
   const dispose = input.bind();
   key("KeyW", true);
   run(.42);
-  tap("KeyJ");
+  draw(input, "kickflip");
   run(.1);
   tap("Space");
   until(() => board.mode === "ride", "landing before changing the leading truck");
@@ -154,19 +167,19 @@ for (const portrait of [false, true]) {
   dispose();
 }
 
-const moves: [string, SkateFlick, string][] = [
-  ["KeyN", "ollie", "Ollie"],
-  ["KeyJ", "kickflip", "Kickflip"],
-  ["KeyK", "shove", "Pop Shove-it"],
-  ["KeyU", "heelflip", "Heelflip"],
-  ["KeyI", "varial", "Varial Kickflip"],
-  ["KeyO", "360", "360 Shove-it"],
+const moves: [keyof typeof motions, string][] = [
+  ["ollie", "Ollie"],
+  ["kickflip", "Kickflip"],
+  ["shove", "Pop Shove-it"],
+  ["heelflip", "Heelflip"],
+  ["varial", "Varial Kickflip"],
+  ["360", "360 Shove-it"],
 ];
 
-for (const [code, flick, name] of moves) {
+for (const [flick, name] of moves) {
   const { board, input, events, run, tricks, until } = testRun();
   const dispose = input.bind();
-  tap(code);
+  draw(input, flick);
   run(.8);
   assert.deepEqual(tricks(), [name]);
   assert(events.some(e => e.type === "trick" && e.stationary));
@@ -188,8 +201,8 @@ for (const [code, flick, name] of moves) {
 {
   const { input, tricks, run } = testRun();
   const dispose = input.bind();
-  tap("KeyK");
-  tap("KeyJ");
+  draw(input, "shove");
+  draw(input, "kickflip");
   run(.9, 10);
   assert.deepEqual(tricks(), ["Varial Kickflip"]);
   dispose();
@@ -248,9 +261,11 @@ for (const [code, sign] of [["KeyA", 1], ["KeyD", -1]] as const) {
   key("KeyA", true);
   key("ArrowLeft", false);
   assert.equal(input.x, -1);
-  key("KeyN", true);
+  const drag = new FlickDrag(input);
+  drag.add(0, 0);
   run(.2);
   keyboard.dispatchEvent(new Event("blur"));
+  draw(input, "ollie", drag);
   run(.8);
   assert.equal(input.x, 0);
   assert.equal(events.length, 0);
@@ -345,14 +360,15 @@ for (const portrait of [false, true]) {
   const dispose = input.bind();
   grindLowRail();
   until(() => events.some(e => e.type === "hold" && e.points > 0), "grind hold", 1);
-  tap("KeyJ");
+  draw(input, "kickflip");
   until(() => tricks().includes("Kickflip"), "kickflip out of the grind", 1);
-  tap("KeyK");
-  key("KeyM", true);
+  draw(input, "shove");
+  const manual = new BalanceDrag(input, 0, 0);
+  manual.add(0, 54);
   until(() => board.mode === "manual", "manual catch", 1);
   assert.deepEqual(tricks(), ["Ollie", "50-50 Grind", "Kickflip", "Late Shove-it", "Manual"]);
   assert(!events.some(e => e.type === "land"));
-  key("KeyM", false);
+  manual.finish();
   until(() => board.mode === "ride", "manual release", 1);
   assert.equal(events.at(-1)?.type, "land");
   tap("KeyR");
@@ -368,7 +384,7 @@ for (const portrait of [false, true]) {
 
 for (const boost of [false, true]) {
   for (const delay of [-tick, 0, ride.coyoteTime / 2, ride.coyoteTime - tick, ride.coyoteTime + tick]) {
-    for (const [code, , name] of moves) {
+    for (const [flick, name] of moves) {
       const { input, board, events, tricks, until, run, grindLowRail } = testRun();
       const dispose = input.bind();
       const bar = grindLowRail(boost);
@@ -377,7 +393,7 @@ for (const boost of [false, true]) {
         until(() => board.mode !== "grind", "rail exit");
         run(delay);
       }
-      tap(code);
+      draw(input, flick);
       until(() => tricks().length >= 3, name + " off low rail", 1);
       until(() => board.mode === "ride", "catch on the desk", 1);
       assert.deepEqual(tricks().slice(0, 3), ["Ollie", "50-50 Grind", name]);
@@ -408,10 +424,10 @@ for (const boost of [false, true]) {
   const { board, input, run, until, grindLowRail } = testRun();
   const dispose = input.bind();
   grindLowRail();
-  key("KeyN", true);
+  const drag = new FlickDrag(input);
   until(() => board.mode === "air", "leaving the rail while charging", 1);
   assert.equal(board.charge, 1);
-  key("KeyN", false);
+  draw(input, "ollie", drag);
   run(tick);
   assert(board.vy > ride.charged - .03);
   dispose();
@@ -430,10 +446,10 @@ for (const boost of [false, true]) {
   key("KeyW", true);
   key("KeyD", true);
   key("ShiftLeft", true);
-  key("KeyN", true);
+  const drag = new FlickDrag(input);
   run(.13);
   assert(board.charge > 0 && board.speed > 0);
-  tap("KeyI");
+  draw(input, "varial", drag);
   tap("KeyR");
   run(SKATE.ride.tick);
   assert.deepEqual(events, [{ type: "reset" }]);
@@ -444,7 +460,7 @@ for (const boost of [false, true]) {
   assert.equal(input.x, 1);
   assert.equal(input.z, -1);
   assert(input.held("boost"));
-  key("KeyN", false);
+  drag.finish();
   run(.1);
   assert(board.boost > .5 && board.speed > 0 && board.heading < saved.heading);
   assert(!events.some(e => e.type === "pop"));
@@ -583,13 +599,14 @@ for (const portrait of [false, true]) {
     }, `crossing the tunnel at x=${x}`);
   }
   crossTo(tunnel.right - BOARD_LENGTH);
-  tap("KeyN");
+  draw(input, "ollie");
   crossTo(tunnel.right - BOARD_LENGTH * 2);
-  tap("KeyJ");
+  draw(input, "kickflip");
   crossTo((tunnel.left + tunnel.right) / 2);
-  key("KeyM", true);
+  const manual = new BalanceDrag(input, 0, 0);
+  manual.add(0, 54);
   crossTo(tunnel.left + BOARD_LENGTH * 2);
-  key("KeyM", false);
+  manual.finish();
   crossTo(tunnel.left - BOARD_LENGTH);
   assert.deepEqual(tricks(), ["Backstage"]);
   assert.deepEqual(events.map(e => e.type), ["trick", "land"]);

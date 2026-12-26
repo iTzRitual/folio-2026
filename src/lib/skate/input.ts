@@ -1,22 +1,17 @@
 import { SKATE } from "@/config/skate";
+import type { FLIPS } from "@/config/skateTricks";
+import { SkateTrace } from "./trace";
 
 const keys = {
   ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
   ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
-  ShiftLeft: "boost", ShiftRight: "boost", KeyN: "jump", KeyV: "nose", Space: "swap",
-  KeyJ: "flip", KeyK: "shove", KeyU: "heel", KeyI: "varial", KeyO: "360",
-  KeyH: "frontShove", KeyY: "front360",
-  KeyL: "grind", KeyM: "manual", KeyR: "reset",
+  ShiftLeft: "boost", ShiftRight: "boost", Space: "swap", KeyR: "reset",
 } as const;
 
-export type SkateAction = (typeof keys)[keyof typeof keys] | "brake";
-export type SkateFlick = "ollie" | "kickflip" | "heelflip" | "shove" | "360" | "varial" | "frontShove" | "front360";
+export type SkateAction = (typeof keys)[keyof typeof keys] | "brake" | "jump" | "nose" | "grind" | "manual";
+export type SkateFlick = "ollie" | keyof typeof FLIPS;
 type Flick = { trick: SkateFlick; nose: boolean };
 
-const shortcuts: Partial<Record<SkateAction, SkateFlick>> = {
-  flip: "kickflip", heel: "heelflip", shove: "shove", "360": "360", varial: "varial",
-  frontShove: "frontShove", front360: "front360",
-};
 const opposite: Partial<Record<SkateAction, SkateAction>> = {
   left: "right", right: "left", up: "down", down: "up",
 };
@@ -26,13 +21,14 @@ const hold = Math.round(SKATE.ride.holdWindow / SKATE.ride.tick);
 const driveActions = new Set<SkateAction>(["left", "right", "up", "down", "boost"]);
 
 export class SkateInput {
+  readonly trace = new SkateTrace();
   private steer = 0;
   private drive = 0;
   private tick = 0;
   private readonly until = new Map<SkateAction, number>();
   private readonly queue: Flick[] = [];
   private readonly buttons = new Set<SkateAction>();
-  private readonly keyboard = new Map<string, SkateAction | null>();
+  private readonly keyboard = new Map<string, SkateAction>();
   private readonly active = new Set<SkateAction>();
   private readonly taps = new Set<SkateAction>();
   private release?: Flick;
@@ -40,9 +36,8 @@ export class SkateInput {
   get x() { return Number(this.wants("right")) - Number(this.wants("left")) || this.steer; }
   get z() { return Number(this.wants("down")) - Number(this.wants("up")) || this.drive; }
   get trick() { return this.queue[0]?.trick ?? null; }
-  get noseKey() { return this.keyboard.has("KeyV"); }
   get charging() { return this.held("jump") || this.held("nose"); }
-  get nose() { return this.queue[0]?.nose ?? (this.held("nose") || (this.charging && this.noseKey)); }
+  get nose() { return this.queue[0]?.nose ?? this.held("nose"); }
 
   stick(x: number, z: number) {
     this.steer = Math.min(1, Math.max(-1, x));
@@ -56,20 +51,15 @@ export class SkateInput {
     return entry;
   }
 
-  flick(trick: SkateFlick, nose = this.held("nose") || this.noseKey || !!this.release?.nose) {
+  flick(trick: SkateFlick, nose = this.held("nose") || !!this.release?.nose) {
     this.cancelJump();
     this.enqueue(trick, nose);
   }
 
-  cancelJump(keepKeyboard = false) {
-    if (!keepKeyboard) {
-      for (const [code, action] of this.keyboard) {
-        if (action === "jump" || action === "nose") this.keyboard.set(code, null);
-      }
-    }
+  cancelJump() {
+    if (this.trace.phase === "drawing") this.trace.clear();
     for (const action of ["jump", "nose"] as const) {
       this.buttons.delete(action);
-      if (keepKeyboard && [...this.keyboard.values()].includes(action)) continue;
       this.active.delete(action);
       this.taps.delete(action);
     }
@@ -89,14 +79,12 @@ export class SkateInput {
     if (!held) {
       this.active.delete(action);
       if ((action === "jump" || action === "nose") && !this.charging)
-        this.release = this.enqueue("ollie", action === "nose" || this.noseKey);
+        this.release = this.enqueue("ollie", action === "nose");
       return;
     }
     this.active.add(action);
     this.taps.add(action);
     if (action === "jump" || action === "nose") this.release = undefined;
-    const trick = shortcuts[action];
-    if (trick) this.flick(trick);
     const reverse = opposite[action];
     if (reverse) {
       this.until.delete(reverse);
@@ -108,6 +96,8 @@ export class SkateInput {
       const start = Math.max(this.tick, this.until.get(action) ?? 0);
       this.until.set(action, Math.min(this.tick + 2 * duration, start + duration));
     }
+    if (action === "manual") this.until.delete("grind");
+    if (action === "grind") this.until.delete("manual");
     if (action === "grind" || action === "manual" || action === "boost" || action === "brake") {
       this.until.set(action, this.tick + hold);
     }
@@ -119,14 +109,16 @@ export class SkateInput {
 
   finishTick() {
     this.tick++;
+    this.trace.advance(SKATE.ride.tick);
     this.taps.clear();
     this.release = undefined;
     if (this.queue.length) this.queue.shift();
   }
 
   clear(keepDrive = false) {
+    this.trace.clear();
     if (keepDrive) {
-      for (const [code, action] of this.keyboard) if (!action || !driveActions.has(action)) this.keyboard.delete(code);
+      for (const [code, action] of this.keyboard) if (!driveActions.has(action)) this.keyboard.delete(code);
       for (const action of this.buttons) if (!driveActions.has(action)) this.buttons.delete(action);
       for (const action of this.active) if (!driveActions.has(action)) this.active.delete(action);
     } else {

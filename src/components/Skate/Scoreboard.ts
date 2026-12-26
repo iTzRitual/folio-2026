@@ -1,10 +1,12 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
 import { SKATE } from "@/config/skate";
 import type { SkateSession } from "@/lib/skate/session";
+import type { SkateTrace, StrokePoint } from "@/lib/skate/trace";
+import { drawTrace, traceFrame } from "./StrokeReplay";
 
 const format = new Intl.NumberFormat("en-US");
 const ink = "#100e14", white = "#fffdf1", yellow = "#ffda50", blue = "#5cdafb", red = "#ff553f";
-const width = 960, strip = 144, middle = width / 2;
+const width = 960, strip = 144, middle = width / 2, comboWidth = 612;
 const letters = '"Deck Wide", "Arial Black", sans-serif';
 const digits = '"Deck Stencil", Impact, sans-serif';
 let typefaces: Promise<unknown> | undefined;
@@ -28,7 +30,9 @@ export function createScoreboard() {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   ctx.lineJoin = "round";
-  let revision = -1;
+  let revision = -1, opacity = 0;
+  let phase: SkateTrace["phase"] = "idle";
+  let tip: StrokePoint | undefined;
   let count = 0, stamp = 0;
   let previous: SkateSession["score"]["status"] = "idle";
   void loadType().then(() => { revision = -1; });
@@ -88,7 +92,7 @@ export function createScoreboard() {
     const length = ctx.measureText(text).width;
     ctx.save();
     ctx.translate(middle, y);
-    ctx.scale(Math.min(1, (width - 125) / length), 1);
+    ctx.scale(Math.min(1, comboWidth / length), 1);
     let cursor = -length / 2;
     for (const [i, name] of parts.entries()) {
       if (i) {
@@ -113,7 +117,7 @@ export function createScoreboard() {
     const last = tricks.slice(-5);
     const rows = [(count > last.length ? "… + " : "") + last.join(" + ")];
     let span = ctx.measureText(rows[0]).width;
-    if (span > width - 128) {
+    if (span > comboWidth) {
       for (let split = 1; split < last.length; split++) {
         const top = (count > last.length ? "… + " : "") + last.slice(0, split).join(" + ") + " +";
         const bottom = last.slice(split).join(" + ");
@@ -136,7 +140,12 @@ export function createScoreboard() {
 
   function update(run: SkateSession, dt: number) {
     stamp = Math.max(0, stamp - dt / SKATE.presentation.stampDuration);
-    if (revision === run.snapshot()) return;
+    const { trace } = run.game.input;
+    const alpha = traceFrame(trace), end = trace.points.at(-1);
+    if (revision === run.snapshot() && phase === trace.phase && tip === end && opacity === alpha) return;
+    phase = trace.phase;
+    tip = end;
+    opacity = alpha;
     const { score: current } = run;
     const receipt = current.status === "record" || current.status === "banked" || current.status === "bail";
     if (current.count > count || (receipt && current.status !== previous)) stamp = 1;
@@ -146,6 +155,7 @@ export function createScoreboard() {
     ctx.clearRect(0, 0, width, strip * 2);
     score(run);
     combo(current);
+    drawTrace(ctx, trace, opacity);
     texture.needsUpdate = true;
   }
 

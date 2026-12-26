@@ -1,106 +1,247 @@
+import { useEffect, useRef, useState } from "react";
 import { FLIPS } from "@/config/skateTricks";
+import { useInputMode } from "@/hooks/useInputMode";
 import { lines, noseName } from "@/lib/skate/book";
-import { moves } from "@/lib/skate/gesture";
 import type { SkateSession } from "@/lib/skate/session";
 import styles from "./skate.module.css";
 
-const flicks = [
-  ["ollie", "N", "↑", "↓ ↑"],
-  ["kickflip", "J", "↖", "↓ ↖"],
-  ["heelflip", "U", "↗", "↓ ↗"],
-  ["shove", "K", "←", "↓ ←"],
-  ["frontShove", "H", "→", "↓ →"],
-  ["360", "O", "↶", "↓ ← ↑"],
-  ["front360", "Y", "↷", "↓ → ↑"],
-  ["varial", "I", "↙ ↖", "↓ ← ↗"],
-] as const;
-
+const flicks = ["ollie", "kickflip", "heelflip", "shove", "frontShove", "360", "front360"] as const;
+type Flick = typeof flicks[number];
+type Step = "down" | "left" | "right" | "kick" | "heel";
 const combos = [
-  ["doubleKick", "J J", "X X"],
-  ["doubleHeel", "U U", "RS → + X X"],
-  ["hard", "H J", "FS Shove + X"],
-  ["varialHeel", "H U", "RS → + B X"],
-  ["inward", "K U", "B then RS → + X"],
-  ["tre", "O J", "B B X"],
-  ["laser", "Y U", "RS → + B B X"],
-  ["hard360", "Y J", "FS 360 + X"],
-  ["inward360", "O U", "360 then RS → + X"],
-  ["nightmare", "I J", "B X X"],
-  ["daydream", "H U U", "RS → + B X X"],
-  ["tripleKick", "J J J", "X X X"],
-  ["tripleHeel", "U U U", "RS → + X X X"],
-] as const;
-
+  ["varial", "left", "kick"],
+  ["varialHeel", "right", "heel"],
+  ["inward", "left", "heel"],
+  ["hard", "right", "kick"],
+  ["doubleKick", "left", "right", "kick"],
+  ["doubleHeel", "left", "right", "heel"],
+  ["tre", "left", "down", "left", "kick"],
+  ["laser", "right", "down", "right", "heel"],
+  ["hard360", "right", "down", "right", "kick"],
+  ["inward360", "left", "down", "left", "heel"],
+  ["nightmare", "left", "down", "left", "right", "kick"],
+  ["daydream", "right", "down", "right", "left", "heel"],
+  ["tripleKick", "left", "right", "left", "kick"],
+  ["tripleHeel", "left", "right", "left", "heel"],
+] as const satisfies readonly [keyof typeof FLIPS, ...Step[]][];
 const pages = ["Flips", "Combos", "Timing", "Controls"];
+
+type DeviceMode = { pad: boolean; touch: boolean };
+type Page = { run: SkateSession } & DeviceMode;
+type Diagram = { move: Flick; pad: boolean; nose?: boolean };
+const shapes = {
+  pop: [20, 33, "M20 33V6", 20, 6, -90],
+  diagonal: [31, 31, "M31 31 8 8", 8, 8, -135],
+  stickDiagonal: [20, 34, "M20 34Q18 19 10 10", 10, 10, -129],
+  sweep: [32, 20, "M32 20H6", 6, 20, 180],
+  hook: [29, 8, "M29 8V24Q29 30 23 30H6", 6, 30, 180],
+  stickSweep: [20, 34, "M20 34A14 14 0 0 1 6 20", 6, 20, -90],
+  arc: [23, 34, "M23 34C2 34 2 6 23 6", 23, 6, 0],
+  stickArc: [20, 34, "M20 34A14 14 0 0 1 20 6", 20, 6, 0],
+} as const;
+
+function Flick({ move, pad, nose = false }: Diagram) {
+  const right = move === "heelflip" || move === "frontShove" || move === "front360";
+  const vertical = nose ? "down" : "up", horizontal = right ? "right" : "left";
+  const shove = move === "shove" || move === "frontShove";
+  const spin = move === "360" || move === "front360";
+  const [x, y, d, endX, endY, angle] = move === "ollie" ? shapes.pop
+    : spin ? pad ? shapes.stickArc : shapes.arc
+    : shove ? pad ? shapes.stickSweep : nose ? shapes.hook : shapes.sweep
+    : pad ? shapes.stickDiagonal : shapes.diagonal;
+  const start = pad ? (nose ? "From the top, " : "From the bottom, ") : "";
+  const direction = move === "ollie" ? vertical : spin ? "sweep " + horizontal + " and " + vertical
+    : shove ? !pad && nose ? "up then " + horizontal : horizontal : vertical + " and " + horizontal;
+  return <svg className={styles.flick} viewBox="0 0 40 40" width="36" height="36" role="img" aria-label={start + direction}>
+    {pad && <circle cx="20" cy="20" r="14" className={styles.rim} />}
+    <g transform={`translate(${right ? 40 : 0} ${nose ? 40 : 0}) scale(${right ? -1 : 1} ${nose ? -1 : 1})`}>
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M-8 -5 1 0-8 5-6 0Z" fill="currentColor" stroke="currentColor" strokeLinejoin="round"
+        transform={`translate(${endX} ${endY}) rotate(${angle})`} />
+      <circle cx={x} cy={y} r="3.8" fill="white" stroke="#111317" strokeWidth="1.5" />
+    </g>
+  </svg>;
+}
+
+const angles = { down: 90, left: 180, right: 0, kick: -135, heel: -45 };
+function Sequence({ steps, nose }: { steps: readonly Step[]; nose: boolean }) {
+  const route: Step[] = ["down", ...steps];
+  const finish = nose ? "down" : "up";
+  const labels = { down: nose ? "up" : "down", left: "left", right: "right", kick: finish + " left", heel: finish + " right" };
+  const width = 30 * route.length - 4;
+  return <svg className={styles.sequence} viewBox={`0 0 ${width} 26`} width={width} height="26" role="img"
+    aria-label={route.map(s => labels[s]).join(", then ")}>
+    <path d={`M13 13H${width - 13}`} stroke="#777e86" strokeWidth="1.5" />
+    {route.map((step, i) => {
+      const last = i === route.length - 1;
+      return <g key={i} transform={`translate(${13 + i * 30} 13) rotate(${angles[step] * (nose ? -1 : 1)})`}>
+        <circle r="12" fill={last ? "currentColor" : "#1f2329"} stroke={last ? "currentColor" : "#515661"} />
+        <path d="M-6 0H6M1 -5 6 0 1 5" fill="none" stroke={last ? "#111317" : "white"} strokeWidth="2.4"
+          strokeLinecap="round" strokeLinejoin="round" />
+        {!i && <circle cx="-6" r="2.3" fill="white" />}
+      </g>;
+    })}
+  </svg>;
+}
 
 function Mark({ run, name }: { run: SkateSession; name: string }) {
   const done = run.book.landed.has(name);
-  return <td data-landed={done || undefined} aria-label={name + (done ? " landed" : " to learn")}>{done ? "✓" : "·"}</td>;
+  return <svg className={styles.mark} data-landed={done || undefined} width="14" height="14" viewBox="0 0 16 16"
+    role="img" aria-label={name + (done ? " landed" : " to learn")}>
+    <rect x="1.5" y="1.5" width="13" height="13" rx="3" stroke="currentColor" fill={done ? "currentColor" : "none"} />
+    {done && <path d="m4.5 8 2.4 2.5 4.8-5" fill="none" stroke="#111317" strokeWidth="2" strokeLinejoin="round" />}
+  </svg>;
 }
 
-function Flips({ run, advanced }: { run: SkateSession; advanced: boolean }) {
+function Flips({ run, pad, touch, advanced }: Page & { advanced: boolean }) {
+  const basics = pad ? "Start the right stick at the white dot. Hold to charge, then sweep to the arrow and release."
+    : touch ? "Touch an open spot and swipe from the white dot to the arrow. Hold before the swipe to jump higher."
+      : "Hold the left mouse button, draw from the white dot to the arrow and release. Hold longer to jump higher.";
+  const linking = pad ? "Move the right stick through the directions in one motion. Release at the green step."
+    : "Draw one continuous stroke. Keep the side moves below the start for tail tricks, above it for nose tricks.";
   return <>
-    <p>{advanced
-      ? "Tap in quick succession or draw separate flicks. Charge N or V before triples, or find a big drop."
-      : "Release N to pop the tail or V for a nollie. Hold either to charge, then tap a trick. For a nose flick, mirror ↑ to ↓ on the mouse or reverse the vertical stick motion."}</p>
-    <table>
-      <thead><tr><th>Move</th><th>Keys</th>{!advanced && <th>Flick</th>}<th>{advanced ? "Pad" : "RS"}</th><th>Tail</th><th>Nose</th></tr></thead>
-      <tbody>{advanced ? combos.map(([move, key, pad]) => {
+    <p>{advanced ? linking : basics}</p>
+    <table className={advanced ? styles.comboList : styles.flickList}>
+      <thead><tr><th>Move</th><th>Tail</th><th>Nose</th></tr></thead>
+      <tbody>{advanced ? combos.map(([move, ...steps]) => {
         const { name } = FLIPS[move];
         return <tr key={move}>
-          <th>{name}</th><td>{key}</td><td>{pad}</td>
-          <Mark run={run} name={name} /><Mark run={run} name={noseName(name)} />
+          <th scope="row">{name}</th>
+          {[false, true].map(nose => <td key={String(nose)}>
+            <div className={styles.diagram}>
+              <span>{nose ? "Nose" : "Tail"}</span>
+              <Sequence steps={steps} nose={nose} />
+              <Mark run={run} name={nose ? noseName(name) : name} />
+            </div>
+          </td>)}
         </tr>;
-      }) : flicks.map(([move, key, mouse, pad]) =>
-        <tr key={move}>
-          <th>{moves[move]}</th><td>{key}</td><td className={styles.stroke}>{mouse}</td><td>{pad}</td>
-          <Mark run={run} name={moves[move]} /><Mark run={run} name={noseName(moves[move])} />
-        </tr>)}</tbody>
+      }) : flicks.map(move => {
+        const name = move === "ollie" ? "Ollie" : FLIPS[move].name;
+        return <tr key={move}>
+          <th scope="row">{name}</th>
+          {[false, true].map(nose => <td key={String(nose)}>
+            <div className={styles.diagram}>
+              <Flick move={move} nose={nose} pad={pad} />
+              <Mark run={run} name={nose ? noseName(name) : name} />
+            </div>
+          </td>)}
+        </tr>;
+      })}</tbody>
     </table>
     <p>{advanced
-      ? "On a pad, hold the right stick up before the first button for nollie. Keep it tilted right for heel and frontside taps."
-      : "Hold the left mouse button, draw and release. Hold V to pop a scoop from the nose. Tap X for a kickflip or B for a shove-it on a pad."}</p>
+      ? "For triples, hold the starting direction to charge or launch from a ramp."
+      : "Popping off the nose gives you a nollie. Both versions count separately when you land the combo."}</p>
   </>;
 }
 
-function Timing({ run }: { run: SkateSession }) {
+type TimingMove = typeof lines[number][1];
+function TimingInput({ move, pad, touch }: { move: TimingMove } & DeviceMode) {
+  const turn = pad ? "LS left or right" : touch ? "the stick sideways" : "A or D";
+  switch (move) {
+    case "spin": return <><Flick move="ollie" pad={pad} />Hold {turn} in air</>;
+    case "fullSpin": return <>Hold {turn} off a quarter</>;
+    case "manual": return touch ? "Hold Manual while rolling" : pad ? "Hold LT while rolling"
+      : <>RMB <Flick move="ollie" nose pad={false} />Drag and hold</>;
+    case "slide": return <>Tap {turn} to land sideways</>;
+    case "grind": return "Land along a rail or ramp edge";
+    case "boardslide": return "Land across a rail";
+    case "wall": return <>Hold {pad ? "RT" : touch ? "Wallride" : "RMB"} up the back ramp</>;
+    case "quarter": return <><Flick move="ollie" pad={pad} />Pop at the lip</>;
+    default: return <>
+      <Flick move="ollie" pad={pad} />
+      <svg className={styles.wait} width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+        role="img" aria-label="Wait for the peak" strokeWidth="1.8" strokeLinecap="round">
+        <circle cx="10" cy="10" r="8" /><path d="M10 5v5l3 2" />
+      </svg>
+      <Flick move={move} pad={pad} />
+    </>;
+  }
+}
+
+function Timing({ run, pad, touch }: Page) {
   return <>
-    <p>For a late flip, let go of N or V first. Flick near the top of the jump or after catching a flip. Allow time to get the wheels back under you.</p>
-    <table>
-      <thead><tr><th>Move</th><th>Keys</th><th>Pad</th><th>Done</th></tr></thead>
-      <tbody>{lines.map(([name, keys, pad]) =>
+    <p>To land a late trick, pop first. Wait until the top of the jump, then flick again.</p>
+    <table className={styles.timing}>
+      <thead><tr><th>Move</th><th>How to land it</th><th aria-label="Landed" /></tr></thead>
+      <tbody>{lines.map(([name, move]) =>
         <tr key={name}>
-          <th>{name}</th><td colSpan={pad ? 1 : 2}>{keys}</td>{pad && <td>{pad}</td>}
-          <Mark run={run} name={name} />
+          <th scope="row">{name}</th>
+          <td><div><TimingInput move={move} pad={pad} touch={touch} /></div></td>
+          <td><Mark run={run} name={name} /></td>
         </tr>)}</tbody>
     </table>
-    <p>Try J, wait for the catch, then tap K. Land in a manual to link the next trick.</p>
+    <p>Land in a manual to link tricks. Steer away from a grind or flick to pop out.</p>
   </>;
 }
 
-function Controls() {
-  return <>
-    <dl>
-      <div><dt>Push / reverse</dt><dd>W / S · LS ↑ ↓</dd></div>
-      <div><dt>Carve</dt><dd>A / D · LS ← →</dd></div>
-      <div><dt>Swap ends</dt><dd>Space · Y / △</dd></div>
-      <div><dt>Grind assist</dt><dd>RMB / L · RT</dd></div>
-      <div><dt>Turbo</dt><dd>Shift · RB</dd></div>
-      <div><dt>Brake / slide</dt><dd>W + S · LB</dd></div>
-      <div><dt>Wallride</dt><dd>RMB / L · RT</dd></div>
-      <div><dt>Manual</dt><dd>M · LT</dd></div>
-      <div><dt>Zoom CRT</dt><dd>C · R3</dd></div>
-      <div><dt>Retry</dt><dd>R · View</dd></div>
-      <div><dt>Set / clear marker</dt><dd>F · L3</dd></div>
-      <div><dt>Spin in air</dt><dd>A / D · LS ← →</dd></div>
-    </dl>
-    <p>Set a marker before an obstacle and retry the same line. Land in line with a rail or ride along a ramp edge to grind. Steer away or pop out.</p>
+function Controls({ pad, touch }: DeviceMode) {
+  if (touch) return <>
+    <p>Ride with your left thumb. Use your other hand to draw tricks anywhere on the desk.</p>
+    <dl>{[
+      ["Ride / reverse", "Stick up / down"], ["Turn / spin", "Stick left / right"],
+      ["Pop / flip", "Swipe"], ["Grind assist", "Hold Wallride"],
+      ["Wallride", "Hold Wallride"], ["Manual", "Hold Manual"], ["Boost", "Hold Turbo"],
+    ].map(([action, key]) => <div key={action}><dt>{action}</dt><dd>{key}</dd></div>)}</dl>
+    <p>Use Swap ends to change the leading truck. Tap Zoom CRT to follow the board closely.</p>
   </>;
+  const rows = [
+    ["Ride / reverse", "W / S", "LS up / down"],
+    ["Turn / spin", "A / D", "LS left / right"],
+    ["Swap ends", "Space", "Y / △"],
+    ["Turbo", "Shift", "RB"],
+    ["Brake / slide", "W + S", "LB"],
+    ["Pop / flip", "Drag LMB", "Right stick"],
+    ["Grind assist", "Hold RMB", "Hold RT"],
+    ["Wallride", "Hold RMB", "Hold RT"],
+    ["Manual", "Drag RMB down", "Hold LT"],
+    ["Zoom CRT", "C", "R3"],
+    ["Set / clear marker", "F", "L3"],
+    ["Retry", "R", "View"],
+    ["Trick list", "P", "Menu"],
+    ["Exit", "Esc", "Menu then B / ○"],
+  ];
+  return <>
+    <p>{pad ? "Steer with the left stick and use the right stick for tricks."
+      : "Use the left mouse button (LMB) for tricks. Hold the right button (RMB) to catch a rail or ride a wall. Drag it down and hold for a manual."}</p>
+    <dl>{rows.map(([action, key, button]) => <div key={action}>
+      <dt>{action}</dt><dd>{pad ? button : key}</dd>
+    </div>)}</dl>
+    <p>Set a marker before an obstacle. Retry to start from that spot until you clear it.</p>
+  </>;
+}
+
+function Device({ pad, touch = false }: { pad: boolean; touch?: boolean }) {
+  return <svg viewBox="0 0 22 22" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+    {pad ? <>
+      <circle cx="11" cy="11" r="9" />
+      <circle cx="11" cy="11" r="5.3" />
+      <path d="M9 10V8h2.5a1.8 1.8 0 0 1 0 3.6H9v2.5m2-2.5 2 2.5" />
+    </> : touch ? <path d="M7 12V5a1.8 1.8 0 0 1 3.6 0v5l5 1a4 4 0 0 1 3 4v1a4 4 0 0 1-4 4h-4a6 6 0 0 1-4-2l-4-5a1.7 1.7 0 0 1 2.4-2.4L7 12Z" /> : <>
+      <rect x="4" y="1.5" width="14" height="19" rx="6.5" />
+      <path d="M11 1.5V10H4m7 0h7" />
+      <path d="M10 3V9H5Q5 3 10 3" fill="currentColor" stroke="none" />
+    </>}
+  </svg>;
+}
+
+function bindScroll(pad: SkateSession["pad"], body: HTMLDivElement) {
+  let last = 0;
+  pad.scroll = (direction, now) => {
+    body.scrollBy(0, direction * Math.min(40, now - last) * .46);
+    last = now;
+  };
+  return () => { pad.scroll = undefined; };
 }
 
 export function Guide({ run }: { run: SkateSession }) {
   const page = run.guide;
-  return <section className={styles.guide}>
+  const [choice, setChoice] = useState<boolean>();
+  const body = useRef<HTMLDivElement>(null);
+  const pad = choice ?? run.usingPad;
+  const coarse = useInputMode() === "coarse";
+  const touch = coarse && !pad;
+  useEffect(() => bindScroll(run.pad, body.current!), [run, page]);
+  return <section className={styles.guide} aria-label="Trick list">
     <div>
       <header>
         <h2>Trick list</h2>
@@ -110,13 +251,20 @@ export function Guide({ run }: { run: SkateSession }) {
         {pages.map((title, index) => <button key={title} aria-pressed={page === index}
           onClick={() => run.showGuide(index)}>{title}</button>)}
       </div>
-      {page < 2 ? <Flips run={run} advanced={page === 1} /> : page === 2 ? <Timing run={run}/> : <Controls/>}
+      <div className={styles.devices} role="group" aria-label="Show controls for">
+        <button aria-pressed={!pad} onClick={() => setChoice(false)}><Device pad={false} touch={coarse} />{coarse ? "Touch" : "Mouse"}</button>
+        <button aria-pressed={pad} onClick={() => setChoice(true)}><Device pad />Right stick</button>
+      </div>
+      <div key={page} ref={body} className={styles.guideBody} role="region" aria-label={pages[page]} tabIndex={0}>
+        {page < 2 ? <Flips run={run} pad={pad} touch={touch} advanced={page === 1} />
+          : page === 2 ? <Timing run={run} pad={pad} touch={touch} /> : <Controls pad={pad} touch={touch} />}
+      </div>
       <footer>
         <button onClick={run.togglePause}>Resume <kbd>{run.usingPad ? "A / ×" : "P"}</kbd></button>
         <button onClick={() => { run.game.clearCheckpoint(); run.game.reset(); run.togglePause(); }}>Start over</button>
         <button onClick={run.leave}>Exit <kbd>{run.usingPad ? "B / ○" : "Esc"}</kbd></button>
       </footer>
-      <small>{run.usingPad ? "LB / RB" : "← / →"} to change page</small>
+      <small>{run.usingPad ? "LB / RB to change page · LS to scroll" : "← / → to change page"}</small>
     </div>
   </section>;
 }
