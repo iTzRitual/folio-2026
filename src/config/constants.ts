@@ -901,7 +901,12 @@ export const CONFIG = {
     BODY_TOP_OFFSET_MULT: 0.38,
     HEADING_LINE_HEIGHT_MULT: 1.1,
     BODY_LINE_HEIGHT_MULT: 1.5,
-    PROJECT_ROW_PITCH_MULT: 2.25,
+    PROJECT_ROW_PITCH_MULT: 2.3,
+    PROJECT_ROW_MIN_PX: 48,
+    PROJECT_ROW_GAP_EM: 2.25,
+    PROJECT_SCROLL_STEP: .155,
+    PROJECT_ROW_EASE: 16,
+    PROJECT_CHANGE_MARGIN: .055,
     LETTER_SPACING: -0.03,
     // Pixels the sheet has to travel before the pointer intersection is
     // re-run, so hover follows the content under a stationary cursor.
@@ -945,73 +950,43 @@ export const CONFIG = {
     // The screenshots are 1600x1000.
     ASPECT: 1.6,
     // Plate width as a fraction of the viewport's.
-    WIDTH_FRACTION: 0.28,
+    WIDTH_FRACTION: 0.35,
     CORNER_RADIUS_MULT: 0.05,
-    // Crossing a row boundary fires leave before enter. Waiting this long
-    // before dropping the hover keeps the list one continuous region, so
-    // sweeping down it swaps the screenshot instead of replaying the
-    // entrance.
-    HOVER_GRACE_MS: 90,
-    // Damping the plate chases the pointer with. High enough that it reads
-    // as sitting on the cursor; the lag it does keep is what the bend is
-    // measured from.
-    FOLLOW_SMOOTHING: 22,
+    PLAY_DELAY_MS: 135,
+    SCROLL_BEND_WEIGHT: .14,
     // Grid the two-axis trailing-centre bend is sampled over.
     BEND_SEGMENTS_X: 32,
     // Also what the fold is rolled over, so the plate needs rows the way
     // the details sheet does.
     BEND_SEGMENTS_Y: 28,
     // Peak lag of the plate's centre, as a fraction of its own span.
-    BEND_MULT: 0.275,
+    BEND_MULT: 0.035,
     // Peak per-channel UV split, in texture units.
-    ABERRATION_MULT: 0.06,
+    ABERRATION_MULT: 0.004,
     // Pointer speed (in normalised units per second) that saturates both.
     VELOCITY_FULL_SCALE: 2.6,
     VELOCITY_SMOOTHING: 11,
     // Horizontal bands the glitch slices the plate into, and reveals it in.
     GLITCH_BANDS: 18,
     // Peak horizontal slice offset, in texture units.
-    GLITCH_SLICE: 0.07,
+    GLITCH_SLICE: 0.018,
     // Spare plate past each edge, as a fraction of the plate's own span. A
     // sliced band carries the plate's edge with it and the channel split
     // carries it further, and this is the room they have to land outside
     // the frame in. Wider than tall: only the slice travels sideways.
-    GLITCH_BLEED: [0.22, 0.09] as [number, number],
+    GLITCH_BLEED: [0.09, 0.055] as [number, number],
     // How far into that room a torn band stays solid before it dissolves,
     // so nothing is ever cut square at the mesh's own edge.
     GLITCH_BLEED_SOLID: 0.25,
     // Peak channel split the glitch adds on top of the travel's own.
-    GLITCH_SPLIT: 0.018,
+    GLITCH_SPLIT: 0.005,
     // Times a second the slice pattern reshuffles.
     GLITCH_HZ: 12,
-    ENTER_REVEAL_DURATION: 0.26,
-    ENTER_GLITCH_DURATION: 0.42,
-    ENTER_SCALE_FROM: 0.94,
-    ENTER_SCALE_DURATION: 0.3,
-    EXIT_REVEAL_DURATION: 0.16,
-    EXIT_GLITCH_DURATION: 0.12,
-    EXIT_SCALE_TO: 0.97,
-    SWAP_GLITCH_DURATION: 0.22,
-    // Over the details content, so the plate covers the buttons, but under
-    // the edge fade, which is what darkens it at both ends.
+    ENTER_REVEAL_DURATION: 0.2,
+    ENTER_SCALE_FROM: 0.975,
+    EXIT_REVEAL_DURATION: 0.14,
+    SWAP_GLITCH_DURATION: 0.165,
     RENDER_ORDER: 15,
-    REST_GLITCH: 0.38,
-    REST_ABERRATION: 0.012,
-    TUNE_SATURATION: [0.3, 1.15] as [number, number],
-    TUNE_CONTRAST: [0.82, 1.1] as [number, number],
-    TUNE_BRIGHTNESS: [0.82, 1.12] as [number, number],
-    CHARGE_SCALE_GAIN: 0.02,
-    // The caption is its own mesh, sharing the plate's geometry so it bends
-    // and curls identically, but skipping the glitch so it stays readable.
-    // Fractions of the plate, which keeps it resolution-independent.
-    CAPTION_TEXTURE_WIDTH: 1024,
-    CAPTION_FONT_FRACTION: 13 / 360,
-    CAPTION_PAD_X_FRACTION: 16 / 360,
-    CAPTION_BASELINE_FRACTION: 0.09,
-    CAPTION_BAR_FRACTION: 2 / 225,
-    CAPTION_BAR_GAP_FRACTION: 6 / 225,
-    CAPTION_LEAD: "Click for case study",
-    CAPTION_TRAIL: "Hold to open link",
   },
   caseStudy: {
     ACTIVE_EPSILON: 1e-4,
@@ -1092,9 +1067,6 @@ export const CONFIG = {
   projectGesture: {
     PRESS_SCALE: 0.97,
     PRESS_DURATION: 0.12,
-    CHARGE_DELAY: 0.15,
-    CHARGE_DURATION: 0.5,
-    REWIND_DURATION: 0.18,
   },
   detailsLink: {
     ARROW_SIZE_MULT: 0.4,

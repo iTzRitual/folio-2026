@@ -12,6 +12,7 @@ export default async function ProjectPage({
     params: Promise<{ slug: string }>;
 }) {
     const { slug } = await params;
+    if (slug === "galactic-reborn-litepaper") redirect("/projects/galactic-reborn");
     if (!projectsData.some((project) => project.slug === slug)) redirect("/");
     return <Home />;
 }

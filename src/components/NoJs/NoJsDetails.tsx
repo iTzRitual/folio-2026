@@ -50,6 +50,16 @@ export function NoJsDetails() {
                             >
                                 {item.name}
                             </a>
+                            {"litepaper" in item && (
+                                <a
+                                    href={item.litepaper}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="ml-4 underline decoration-(--text-hint) underline-offset-4 hover:text-(--text-primary)"
+                                >
+                                    Litepaper
+                                </a>
+                            )}
                         </li>
                     ))}
                 </ul>

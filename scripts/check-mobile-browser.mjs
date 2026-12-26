@@ -59,38 +59,54 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
     const y = text => Array.from(document.querySelectorAll('.js-only-app p')).find(el => el.textContent === text).getBoundingClientRect().top;
     return scrollY + (y("Featured Projects") - y("Experience")) * 1.01;
   })()`);
-  const buttons = `[...document.querySelectorAll('button[aria-label^="Open case study:"]')]`;
-  const titles = await evaluate(`${buttons}.map(b => b.getAttribute('aria-label').split(': ')[1])`);
+  const links = `[...document.querySelectorAll('[data-featured-project]')]`;
+  const projects = await evaluate(`${links}.map(link => ({
+    slug: link.dataset.featuredProject, title: link.textContent.trim(), href: link.getAttribute('href'),
+  }))`);
   const fallbackProjects = await evaluate(`(() => {
     const heading = [...document.querySelectorAll('.no-js-fallback h3')].find(el => el.textContent === "Featured Projects");
-    return [...heading.nextElementSibling.querySelectorAll('a')].map(link => ({
-      title: link.textContent.split(' - ')[0], href: link.getAttribute('href')
+    return [...heading.nextElementSibling.querySelectorAll('li > a:first-of-type')].map(link => ({
+      title: link.textContent.trim(), href: link.getAttribute('href')
     }));
   })()`);
-  assert.deepEqual(titles, fallbackProjects.map(project => project.title));
-  const preview = "document.querySelector('button[data-project]:not([hidden])')";
-  let path;
-  for (const [i, title] of titles.entries()) {
-    console.log(`Checking ${title}`);
-    await evaluate(`window.scrollTo(0, ${Math.round(projectY + i * 219)})`);
-    await wait(`${preview}?.dataset.project === ${JSON.stringify(title)}`);
-    await wait(`!${buttons}[${i}].closest('[inert]')`);
-    await frames();
+  assert.equal(projects.length, 5);
+  assert.deepEqual(projects.map(({title, href}) => ({title, href})), fallbackProjects);
+  const preview = "document.querySelector('[data-project-preview]:not([hidden])')";
+  const checkLink = async expression => {
+    const href = await evaluate(`(${expression}).getAttribute("href")`);
+    await evaluate(`window.checkedProject = null;
+      document.addEventListener("click", event => {
+        event.preventDefault();
+        const link = event.target.closest("a");
+        window.checkedProject = [link?.getAttribute("href"), link?.target];
+      }, {capture: true, once: true})`);
     const y = await evaluate("scrollY");
-    await tap(i % 2 ? preview : `${buttons}[${i}]`);
-    await wait("location.pathname.startsWith('/projects/') && !!document.querySelector('[data-study-scroll]') && getComputedStyle(document.querySelector('[data-study-scroll]')).opacity === '1'");
-    path = await evaluate("location.pathname");
-    assert.equal(await evaluate("document.querySelector('[data-study-scroll] a').getAttribute('href')"), fallbackProjects[i].href);
-    await evaluate("document.querySelector('[data-study-scroll]').scrollTo(0, 500)");
-    await frames();
-    assert.equal(await evaluate("scrollY"), y);
-    await tap("document.querySelector('[data-study-scroll] button')");
-    await wait("location.pathname === '/' && document.body.style.overflow !== 'hidden'");
+    await tap(expression);
+    await wait("!!window.checkedProject");
+    assert.deepEqual(await evaluate("window.checkedProject"), [href, "_blank"]);
+    assert.equal(await evaluate("location.pathname"), "/");
     assert.ok(Math.abs((await evaluate("scrollY")) - y) < 2);
+  };
+  for (const [i, project] of projects.entries()) {
+    console.log(`Checking ${project.title}`);
+    await evaluate(`window.scrollTo(0, ${Math.round(projectY + i * 219)})`);
+    await wait(`${preview}?.dataset.projectPreview === ${JSON.stringify(project.slug)}`);
+    await wait(`!${links}[${i}].closest('[inert]')`);
+    await frames();
+    await checkLink(`${links}[${i}]`);
+    await checkLink(preview);
+    if (i === 1) await checkLink(`${links}[${i}].nextElementSibling`);
   }
+  const path = "/projects/controller-configurator";
+  await evaluate(`history.pushState(null, "", "${path}");
+    dispatchEvent(new PopStateEvent("popstate"))`);
+  await wait("!!document.querySelector('[data-study-scroll]')");
+  assert.equal(await evaluate("document.querySelector('[data-study-scroll] a').getAttribute('href')"), projects[4].href);
+  await evaluate("history.back()");
+  await wait("!document.querySelector('[data-study-scroll]') && document.body.style.overflow !== 'hidden'");
   await evaluate("history.forward()");
   await wait("!!document.querySelector('[data-study-scroll]')");
-  await evaluate("history.back()");
+  await tap("document.querySelector('[data-study-scroll] button')");
   await wait("!document.querySelector('[data-study-scroll]') && document.body.style.overflow !== 'hidden'");
   const paper = "document.querySelector('[role=group][aria-label=Contact]')";
   const toolbar = `document.querySelector('[aria-controls="contact-messages"]').parentElement`;
@@ -262,5 +278,5 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await send("Emulation.setEmulatedMedia", { features: [{name:"prefers-reduced-motion",value:"reduce"}] });
   await send("Page.navigate", { url: new URL(path, base).href });
   await wait(`${status} && !!document.querySelector('[data-study-scroll]')`);
-  return `PASS: mobile WebGL, eight viewports, theme, record playback controls, CV download, pagination, email copy, phone handoff, chat draft and mailto review, ${titles.length} scroll previews, touch entry, history, CRT login, editor launch, touch scroll, logout, reverse scroll and reduced-motion direct entry.`;
+  return `PASS: mobile WebGL, eight viewports, theme, record playback controls, CV download, pagination, email copy, phone handoff, chat draft and mailto review, ${projects.length} scroll previews, touch entry, history, CRT login, editor launch, touch scroll, logout, reverse scroll and reduced-motion direct entry.`;
 }

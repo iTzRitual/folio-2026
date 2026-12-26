@@ -1,3 +1,4 @@
+import { projectScroll } from "../src/lib/projectScroll";
 import { achievementsData, bioVariants, projectsData, type BioVariant } from "../src/data/content";
 import {
   DETAILS_SECTION_CONTENT,
@@ -44,6 +45,28 @@ export function checkDetailsLayout(fontsReady = false) {
       assert(layout.contentHeight <= layout.overflow + layout.usableHeight + 1e-6, "The scroll extent includes all content");
       assert(layout.overflow >= 0 && Number.isFinite(layout.overflow), "Overflow is finite and nonnegative");
       assert(layout.sectionLines.projects.length === projectsData.length, "All project rows are present");
+      const stage = layout.projectStage;
+      if (stage) {
+        const last = projectsData.length - 1;
+        const { projects, skills, achievements } = layout.sections;
+        const pitch = layout.projectLineHeight;
+        assert(projects.headingY > skills.bottomY, "Skills clear the project preview");
+        assert(projects.headingY + pitch * projectsData.length + stage.travel < achievements.headingY,
+          "The last preview clears achievements");
+        assert(stage.rowWidth + stage.previewWidth < layout.bodyMaxWidth, "Rows and film occupy separate columns");
+        assert(pitch >= 44 && stage.fontSize >= 12, "Every project has a readable target");
+        if (stage.travel) {
+          for (let index = 0; index <= last; index++) {
+            const distance = stage.step * index;
+            for (const previous of [index - 1, index + 1]) {
+              const frame = projectScroll(distance, stage, pitch, last, previous);
+              assert(frame.index === index && frame.offset === distance, "Every project activates in both directions");
+            }
+          }
+          assert(projectScroll(stage.step * .51, stage, pitch, last, 0).index === 0, "Threshold jitter keeps the current project");
+          assert(projectScroll(stage.travel * 4, stage, pitch, last, 0).index === last, "A jump reaches the last preview");
+        }
+      }
       for (const achievement of achievementsData) {
         const rows = layout.achievementRows.filter(row => row.href === achievement.link);
         assert(rows.map(row => row.text).join(" ") === achievement.name, "Wrapped achievement links retain the complete copy");

@@ -4,7 +4,6 @@ import { Html, Text } from "@react-three/drei";
 import gsap from "gsap";
 import {
   useCallback,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -26,11 +25,8 @@ import {
 import { CurlRevealBlock } from "./CurlRevealBlock";
 import { LinkButtonPlate } from "./LinkButtonPlate";
 import { useCurlFade } from "./useCurlFade";
-import { useProjectHoverActions } from "@/context/ProjectHoverContext";
-import { useCaseStudyActions } from "@/context/CaseStudyContext";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 import { mixHex } from "@/lib/oklab";
-import { projectLinkContent } from "@/data/content";
 
 // Built once instead of on every hover enter and leave.
 const FINE_POINTER_QUERY =
@@ -60,12 +56,8 @@ function loadArrowTexture() {
 }
 
 interface DetailsLinkProps {
-  direct?: boolean;
   text: string;
   href: string;
-  previewImage?: string;
-  /** Index into projectsData of the case study a plain click opens. */
-  caseStudyIndex?: number;
   position: [number, number, number];
   anchorX: "left" | "center" | "right";
   anchorY: "top" | "middle" | "bottom";
@@ -89,9 +81,6 @@ interface DetailsLinkProps {
 export function DetailsLink({
   text,
   href,
-  direct = false,
-  previewImage,
-  caseStudyIndex,
   position,
   anchorX,
   anchorY,
@@ -111,7 +100,6 @@ export function DetailsLink({
   onSync,
 }: DetailsLinkProps) {
   const { inputMode } = useSceneCapabilities();
-  const opensCaseStudyDirectly = direct || inputMode === "coarse";
   const materialRef = useRef<THREE.MeshBasicMaterial>(null);
   const arrowRef = useRef<THREE.MeshBasicMaterial>(null);
   const plateRef = useRef<THREE.MeshBasicMaterial>(null);
@@ -119,21 +107,8 @@ export function DetailsLink({
 
   const blockMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
 
-  const { setHoveredPreview, clearHoveredPreview, chargeRef, holdOwnerRef } =
-    useProjectHoverActions();
-  const { open: openCaseStudy } = useCaseStudyActions();
-  const holdId = useId();
   const pressGroupRef = useRef<Group>(null);
-  const pressRef = useRef({
-    startedAt: null as number | null,
-    charge: 0,
-    rewindFrom: 0,
-    rewindAt: null as number | null,
-    opened: false,
-  });
-  // A link stays in the scene well past both folds, curled and faded out.
-  // Anything still legible stays clickable, and carries its preview with it —
-  // the plate curls around the same fold, so it survives up there too.
+  const pressed = useRef(false);
   const interactiveRef = useRef(false);
   const hitCurlRef = useRef<Group>(null);
   const hitMeshRef = useRef<Mesh>(null);
@@ -182,7 +157,6 @@ export function DetailsLink({
   // under the glyphs, and keeps consecutive rows tiling: a rigid rotation about
   // each centre opened a crack on every boundary, and the hover fell through it.
   const gesture = CONFIG.projectGesture;
-  const now = () => performance.now() / 1000;
 
   const setPressScale = (to: number) => {
     const group = pressGroupRef.current;
@@ -208,22 +182,10 @@ export function DetailsLink({
   };
 
   const endPress = () => {
-    const press = pressRef.current;
-    if (press.startedAt === null) return;
-    press.startedAt = null;
+    if (!pressed.current) return;
+    pressed.current = false;
     setPressScale(1);
     detachPressWatchers();
-
-    if (press.opened) {
-      press.opened = false;
-      press.charge = 0;
-      chargeRef.current = 0;
-      if (holdOwnerRef.current === holdId) holdOwnerRef.current = null;
-      return;
-    }
-
-    press.rewindFrom = press.charge;
-    press.rewindAt = now();
   };
 
   const attachPressWatchers = () => {
@@ -245,83 +207,23 @@ export function DetailsLink({
   };
 
   const startPress = (event: ThreeEvent<PointerEvent>) => {
-    if (direct || !interactiveRef.current || !FINE_POINTER_QUERY?.matches) return;
+    if (!interactiveRef.current || !FINE_POINTER_QUERY?.matches) return;
     // The rows are still in the scene behind an open case study, and the camera
     // now looks at them from a hand's width away — a press landing on one is
     // the pointer's, never the reader's.
     if (caseStudyStage.open) return;
-    if (event.button !== 0 || pressRef.current.startedAt !== null) return;
+    if (event.button !== 0 || pressed.current) return;
     event.stopPropagation();
-
-    holdOwnerRef.current = holdId;
-    pressRef.current.startedAt = now();
-    pressRef.current.charge = 0;
-    pressRef.current.rewindAt = null;
-    pressRef.current.opened = false;
-    chargeRef.current = 0;
+    pressed.current = true;
     setPressScale(gesture.PRESS_SCALE);
     attachPressWatchers();
   };
 
-  // The caption promises the split: a click reads the case study, a hold opens
-  // the live site. A press that never charged all the way is the click half —
-  // and a press that left the row was already ended by the leave, so reaching
-  // here at all means the pointer stayed.
   const finishPress = (event: ThreeEvent<PointerEvent>) => {
-    const press = pressRef.current;
-    if (press.startedAt === null || press.opened) return;
-    if (event.button !== 0) return;
+    if (!pressed.current || event.button !== 0) return;
     event.stopPropagation();
-    if (caseStudyIndex === undefined) {
-      actionRef.current?.click();
-      return;
-    }
-    openCaseStudy(caseStudyIndex);
-  };
-
-  const stepHold = () => {
-    const press = pressRef.current;
-    const owned = holdOwnerRef.current === holdId;
-
-    if (press.startedAt !== null) {
-      if (!owned) {
-        press.startedAt = null;
-        press.rewindAt = null;
-        setPressScale(1);
-        detachPressWatchers();
-        return;
-      }
-      press.charge = THREE.MathUtils.clamp(
-        (now() - press.startedAt - gesture.CHARGE_DELAY) /
-          gesture.CHARGE_DURATION,
-        0,
-        1,
-      );
-      chargeRef.current = press.charge;
-      if (press.charge >= 1 && !press.opened) {
-        press.opened = true;
-        window.open(href, "_blank", "noopener,noreferrer");
-      }
-      return;
-    }
-
-    if (press.rewindAt === null) return;
-    if (!owned) {
-      press.rewindAt = null;
-      return;
-    }
-
-    const t = THREE.MathUtils.clamp(
-      (now() - press.rewindAt) / gesture.REWIND_DURATION,
-      0,
-      1,
-    );
-    chargeRef.current = press.rewindFrom * (1 - t) ** 3;
-    if (t < 1) return;
-    press.rewindAt = null;
-    press.charge = 0;
-    chargeRef.current = 0;
-    if (holdOwnerRef.current === holdId) holdOwnerRef.current = null;
+    endPress();
+    actionRef.current?.click();
   };
 
   useEffect(() => detachPressWatchers, []);
@@ -343,8 +245,6 @@ export function DetailsLink({
   );
 
   useFrame((_, delta) => {
-    stepHold();
-
     const wanted = focusedRef.current ? 1 : 0;
     const step = delta / CONFIG.header.HOVER_DURATION;
     activeCursorRef.current =
@@ -486,7 +386,6 @@ export function DetailsLink({
 
   const handleEnter = () => {
     if (pointerInsideRef.current) document.body.style.cursor = "pointer";
-    if (previewImage) setHoveredPreview(previewImage);
     if (reducedMotion()) return;
 
     if (arrowMeshRef.current) {
@@ -504,7 +403,6 @@ export function DetailsLink({
   const handleLeave = () => {
     document.body.style.cursor = "auto";
     endPress();
-    if (previewImage) clearHoveredPreview(previewImage);
     if (arrowMeshRef.current) {
       gsap.to(arrowMeshRef.current.position, {
         x: arrowX,
@@ -682,50 +580,21 @@ export function DetailsLink({
       <Html as="div" className={`${xAlignClass} ${yAlignClass}`}>
         <div ref={twinRef}>
           <div ref={actionContainerRef}>
-            {caseStudyIndex !== undefined ? (
-              <button
-                ref={attachActionRef}
-                type="button"
-                onClick={(event) => {
-                  if (opensCaseStudyDirectly || event.detail === 0) openCaseStudy(caseStudyIndex);
-                }}
-                onFocus={focus}
-                onBlur={blur}
-                aria-label={`${projectLinkContent.caseStudy}: ${text}`}
-                className={`${twinClass} ${opensCaseStudyDirectly ? "min-h-11" : ""} flex flex-col items-start justify-start border-0 bg-transparent text-left`}
-                style={twinStyle}
-              >
-                {twinContent}
-              </button>
-            ) : (
-              <a
-                ref={attachActionRef}
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                onFocus={focus}
-                onBlur={blur}
-                onClick={(event) => {
-                  if (!opensCaseStudyDirectly && event.detail > 0) event.preventDefault();
-                }}
-                className={twinClass}
-                style={twinStyle}
-              >
-                {twinContent}
-              </a>
-            )}
-            {caseStudyIndex !== undefined && (
-              <a
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="scene-focus scene-live-link pointer-events-auto font-karla font-light"
-                aria-label={`${projectLinkContent.openLink}: ${text}`}
-                style={{ fontSize: `${pixelFontSize}px` }}
-              >
-                {projectLinkContent.openLink}
-              </a>
-            )}
+            <a
+              ref={attachActionRef}
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              onFocus={focus}
+              onBlur={blur}
+              onClick={(event) => {
+                if (inputMode === "fine" && event.detail > 0) event.preventDefault();
+              }}
+              className={twinClass}
+              style={twinStyle}
+            >
+              {twinContent}
+            </a>
           </div>
         </div>
       </Html>

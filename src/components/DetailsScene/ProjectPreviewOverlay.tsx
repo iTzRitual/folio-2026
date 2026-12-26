@@ -8,6 +8,7 @@ import {
     useRef,
     useState,
 } from "react";
+import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -19,10 +20,7 @@ import {
 } from "@/data/content";
 import { caseStudyStage } from "@/lib/caseStudyStage";
 import { applyCurlShader } from "@/lib/detailsCurl";
-import { drawCaptionTexture } from "@/lib/projectCaption";
 import { projectGlitchShader } from "@/lib/projectGlitch";
-import { useFontsReady } from "@/hooks/useFontsReady";
-import { getFontFamily } from "@/lib/textMetrics";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useOpenCaseStudy } from "@/context/CaseStudyContext";
@@ -34,7 +32,6 @@ import {
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { projectReel } from "@/lib/mobileComposition";
 import { CONFIG } from "@/config/constants";
-import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 /**
  * Written every frame from the plate's own travel. Module scope because there
  * is exactly one preview plate, matching how the details curl shares its
@@ -52,7 +49,6 @@ const previewUniforms = {
     uPreviewTime: { value: 0 },
     /** Bands, peak slice offset, peak glitch split and reshuffle rate. */
     uPreviewGlitchParams: { value: new THREE.Vector4() },
-    uPreviewTune: { value: new THREE.Vector3(1, 1, 1) },
     /** Tear room past each edge, in plate spans. */
     uPreviewBleed: {
         value: new THREE.Vector2(...CONFIG.projectPreview.GLITCH_BLEED),
@@ -61,19 +57,6 @@ const previewUniforms = {
     uPreviewBg: { value: new THREE.Color() },
 };
 
-/** Module scope for the same reason, and it shares the plate's bend. */
-const captionUniforms = {
-    uCaptionMap: { value: null as THREE.Texture | null },
-    /** Trail label extent in plate UV: x0, x1, y0, y1. */
-    uCaptionBar: { value: new THREE.Vector4() },
-    uCaptionCharge: { value: 0 },
-    uCaptionOpacity: { value: 0 },
-    uPreviewBend: previewUniforms.uPreviewBend,
-    uPreviewBleed: { value: new THREE.Vector2() },
-};
-
-// The plate is larger than the frame it draws, so everything is expressed in
-// the frame's own 0→1, which the caption's mesh already is.
 const PREVIEW_WIN = /* glsl */ `
 uniform vec2 uPreviewBleed;
 
@@ -109,7 +92,6 @@ uniform float uPreviewGlitch;
 uniform float uPreviewReveal;
 uniform float uPreviewTime;
 uniform vec4 uPreviewGlitchParams;
-uniform vec3 uPreviewTune;
 uniform vec3 uPreviewBg;
 varying vec2 vPreviewWin;
 
@@ -185,11 +167,6 @@ const FRAGMENT_MAP = /* glsl */ `
 // snaps in and out strip by strip instead of fading.
 const FRAGMENT_ALPHA = /* glsl */ `
 {
-  float previewLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-  diffuseColor.rgb = mix(vec3(previewLum), diffuseColor.rgb, uPreviewTune.x);
-  diffuseColor.rgb = (diffuseColor.rgb - 0.5) * uPreviewTune.y + 0.5;
-  diffuseColor.rgb = max(diffuseColor.rgb * uPreviewTune.z, 0.0);
-
   diffuseColor.rgb = mix(
     uPreviewBg,
     diffuseColor.rgb,
@@ -224,7 +201,6 @@ function previewShader(radiusUv: { value: THREE.Vector2 }) {
         shader.uniforms.uPreviewTime = previewUniforms.uPreviewTime;
         shader.uniforms.uPreviewGlitchParams =
             previewUniforms.uPreviewGlitchParams;
-        shader.uniforms.uPreviewTune = previewUniforms.uPreviewTune;
         shader.uniforms.uPreviewBleed = previewUniforms.uPreviewBleed;
         shader.uniforms.uPreviewBg = previewUniforms.uPreviewBg;
 
@@ -338,7 +314,7 @@ function useProjectLoopTexture(src: string | undefined) {
             if (video.src !== url) video.src = url;
             document.addEventListener("visibilitychange", updatePlayback);
             updatePlayback();
-        }, video.src === url ? 0 : CONFIG.projectPreview.SWAP_GLITCH_DURATION * 1000);
+        }, video.src === url ? 0 : CONFIG.projectPreview.PLAY_DELAY_MS);
 
         return () => {
             window.clearTimeout(timer);
@@ -353,107 +329,20 @@ function useProjectLoopTexture(src: string | undefined) {
     return request && loaded === request ? loopVideoTexture : null;
 }
 
-// Deliberately goes through begin_vertex: the curl replaces that include, and
-// the bend is injected back inside it, so the caption lands on exactly the same
-// surface as the plate.
-const CAPTION_VERTEX =
-    /* glsl */ `
-uniform vec2 uPreviewBend;
-varying vec2 vCaptionUv;
-` +
-    PREVIEW_WIN +
-    /* glsl */ `
-void main() {
-  vCaptionUv = uv;
-  #include <begin_vertex>
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);
-}
-`;
-
-function captionShader(shader: THREE.WebGLProgramParametersWithUniforms) {
-    applyCurlShader(shader, false);
-    shader.vertexShader = shader.vertexShader.replace(
-        "#include <begin_vertex>",
-        VERTEX_BEND,
-    );
-}
-
-const CAPTION_FRAGMENT = /* glsl */ `
-uniform sampler2D uCaptionMap;
-uniform vec4 uCaptionBar;
-uniform float uCaptionCharge;
-uniform float uCaptionOpacity;
-varying vec2 vCaptionUv;
-
-void main() {
-  float mask = texture2D(uCaptionMap, vCaptionUv).r;
-
-  float bar =
-    step(uCaptionBar.x, vCaptionUv.x) *
-    step(vCaptionUv.x, mix(uCaptionBar.x, uCaptionBar.y, uCaptionCharge)) *
-    step(uCaptionBar.z, vCaptionUv.y) *
-    step(vCaptionUv.y, uCaptionBar.w);
-
-  float ink = clamp(mask + bar, 0.0, 1.0) * uCaptionOpacity;
-  gl_FragColor = vec4(vec3(ink), 1.0);
-}
-`;
-
 export function ProjectPreviewOverlay() {
     const { viewport, size } = useThree();
     const reel = projectReel(size.width, size.height);
-    const { inputMode } = useSceneCapabilities();
-    const { progressRef } = useHeroTransition();
+    const { progressRef, revealProgressRef } = useHeroTransition();
     const prefersReducedMotion = usePrefersReducedMotion();
     const debug = useDebugSettings();
-    const fontsReady = useFontsReady();
-    // Resolved only once the webfont has landed: getFontFamily caches its first
-    // answer, so asking early would pin the fallback for the whole session.
-    const fontFamily = useMemo(
-        () => (fontsReady ? getFontFamily() : "sans-serif"),
-        [fontsReady],
-    );
-
+    const linkRef = useRef<HTMLAnchorElement>(null);
     const textures = useProjectPreviewTextures();
     const hoveredPreview = useHoveredPreview();
     const openIndex = useOpenCaseStudy();
-    const { resetHoveredPreview, chargeRef, reelRef } = useProjectHoverActions();
-    // An open case study outranks the hover on both counts: the plate is its
-    // opening image whatever the pointer wanders over behind it, and it has to
-    // stay on screen once the pointer has left the row it was opened from.
-    const openPreview =
-        openIndex !== null ? projectsData[openIndex].preview : null;
-
-    // A study hands the plate back to the pointer as it closes. If the pointer
-    // is still on the row it was opened from, the return flight puts the plate
-    // where it belongs and there is nothing to cover. If it has moved to
-    // another row, riding the flight back and then cutting across to the new
-    // one reads as a jump, so the plate is released instead: it finishes the
-    // study's exit where it is, and the row under the pointer is picked up as a
-    // fresh hover once the camera is home.
-    const [openedFrom, setOpenedFrom] = useState<string | null>(null);
-    const [released, setReleased] = useState(false);
-    // Answered again here rather than read back off the state alone: the state
-    // set below only lands on the next render, and the swap this has to head
-    // off happens in this one.
-    const releasing =
-        openPreview === null &&
-        openedFrom !== null &&
-        hoveredPreview !== null &&
-        hoveredPreview !== openedFrom;
-    if (openPreview !== openedFrom) {
-        setOpenedFrom(openPreview);
-        if (openPreview === null) setReleased(releasing);
-    }
-
-    // Keep the last hovered preview around so the plate can glitch back out
-    // with the right screenshot still on it.
+    const { reelRef } = useProjectHoverActions();
     const [shownPreview, setShownPreview] = useState<string | null>(null);
-    // A released plate deliberately ignores the hover: adopting the new row now
-    // would swap the screenshot out from under an exit that belongs to the one
-    // being left, and spend the entrance the re-acquire is going to want.
-    const wantedPreview =
-        openPreview ?? (released || releasing ? null : hoveredPreview);
+    const wantedPreview = openIndex === null ? hoveredPreview : projectsData[openIndex].preview;
+    const project = projectsData.find(item => item.preview === wantedPreview);
     if (wantedPreview && wantedPreview !== shownPreview) {
         setShownPreview(wantedPreview);
     }
@@ -496,46 +385,6 @@ export function ProjectPreviewOverlay() {
         );
     }, [radiusUv, radius, width, height]);
 
-    const caption = useMemo(
-        () =>
-            inputMode === "fine"
-                ? drawCaptionTexture({
-                width: cfg.CAPTION_TEXTURE_WIDTH,
-                aspect: cfg.ASPECT,
-                lead: cfg.CAPTION_LEAD,
-                trail: cfg.CAPTION_TRAIL,
-                fontFraction: cfg.CAPTION_FONT_FRACTION,
-                padXFraction: cfg.CAPTION_PAD_X_FRACTION,
-                baselineFraction: cfg.CAPTION_BASELINE_FRACTION,
-                barFraction: cfg.CAPTION_BAR_FRACTION,
-                barGapFraction: cfg.CAPTION_BAR_GAP_FRACTION,
-                fontFamily,
-                  })
-                : null,
-        [cfg, fontFamily, inputMode],
-    );
-
-
-    useLayoutEffect(() => {
-        if (!caption) return;
-
-        const texture = new THREE.CanvasTexture(caption.canvas);
-        texture.minFilter = THREE.LinearFilter;
-        texture.magFilter = THREE.LinearFilter;
-        texture.generateMipmaps = false;
-        captionUniforms.uCaptionMap.value = texture;
-        captionUniforms.uCaptionBar.value.set(
-            caption.barX[0],
-            caption.barX[1],
-            caption.barY[0],
-            caption.barY[1],
-        );
-
-        return () => {
-            texture.dispose();
-        };
-    }, [caption]);
-
     useLayoutEffect(() => {
         previewUniforms.uPreviewGlitchParams.value.set(
             cfg.GLITCH_BANDS,
@@ -564,181 +413,70 @@ export function ProjectPreviewOverlay() {
     );
 
     const proxy = useRef({ reveal: 0, glitch: 0, opacity: 0, scale: 1 });
-    const plateDepth = useRef(
-        new THREE.Vector3(0, 0, CONFIG.scene.DETAILS_GROUP_Z),
-    );
     const motion = useRef({
         pointer: new THREE.Vector2(),
         velocity: new THREE.Vector2(),
         scrollY: 0,
-        seeded: false,
     });
 
-    useGSAP(
-        () => {
-            const state = proxy.current;
-            gsap.killTweensOf(state);
+    useGSAP(() => {
+        const state = proxy.current;
+        gsap.killTweensOf(state);
+        state.reveal = prefersReducedMotion ? 1 : state.reveal;
+        state.glitch = 0;
+        if (active && state.opacity === 0 && !prefersReducedMotion) state.scale = cfg.ENTER_SCALE_FROM;
+        gsap.to(state, {
+            reveal: active || prefersReducedMotion ? 1 : 0,
+            scale: 1,
+            opacity: active ? 1 : 0,
+            duration: active ? cfg.ENTER_REVEAL_DURATION : cfg.EXIT_REVEAL_DURATION,
+            ease: "power2.out",
+        });
+    }, { dependencies: [active, prefersReducedMotion] });
 
-            if (prefersReducedMotion) {
-                state.reveal = active ? 1 : 0;
-                state.glitch = 0;
-                state.scale = 1;
-                gsap.to(state, { opacity: active ? 1 : 0, duration: 0.2 });
-                return;
-            }
-
-            if (active) {
-                state.opacity = 1;
-                gsap.to(state, {
-                    reveal: 1,
-                    duration: cfg.ENTER_REVEAL_DURATION,
-                    ease: "steps(5)",
-                });
-                gsap.fromTo(
-                    state,
-                    { glitch: 1 },
-                    {
-                        glitch: 0,
-                        duration: cfg.ENTER_GLITCH_DURATION,
-                        ease: "power2.out",
-                    },
-                );
-                gsap.fromTo(
-                    state,
-                    { scale: cfg.ENTER_SCALE_FROM },
-                    {
-                        scale: 1,
-                        duration: cfg.ENTER_SCALE_DURATION,
-                        ease: "back.out(2)",
-                    },
-                );
-                return;
-            }
-
-            gsap
-                .timeline()
-                .to(state, {
-                    glitch: 1,
-                    duration: cfg.EXIT_GLITCH_DURATION,
-                    ease: "power2.in",
-                })
-                .to(
-                    state,
-                    {
-                        reveal: 0,
-                        duration: cfg.EXIT_REVEAL_DURATION,
-                        ease: "steps(4)",
-                    },
-                    0,
-                )
-                .to(
-                    state,
-                    {
-                        scale: cfg.EXIT_SCALE_TO,
-                        duration: cfg.EXIT_REVEAL_DURATION,
-                        ease: "power2.in",
-                    },
-                    0,
-                )
-                .set(state, { opacity: 0, glitch: 0 }, cfg.EXIT_REVEAL_DURATION);
-        },
-        // Keyed on whether *any* project is hovered, not on which one — sweeping
-        // down the list swaps the screenshot without replaying the entrance.
-        { dependencies: [active, prefersReducedMotion] },
-    );
-
-    // The image changing under a plate that is already up gets its own short
-    // burst, so the swap happens inside the noise rather than as a cut. The
-    // loop taking over from its own still is exactly that kind of swap.
-    useGSAP(
-        () => {
-            if (!active || prefersReducedMotion) return;
-            const state = proxy.current;
-            gsap.fromTo(
-                state,
-                { glitch: 1 },
-                {
-                    glitch: 0,
-                    duration: cfg.SWAP_GLITCH_DURATION,
-                    ease: "power2.out",
-                },
-            );
-        },
-        { dependencies: [shownPreview, loopTexture] },
-    );
+    useGSAP(() => {
+        if (!active || prefersReducedMotion) return;
+        gsap.fromTo(proxy.current, { glitch: 1 }, {
+            glitch: 0,
+            overwrite: "auto",
+            duration: cfg.SWAP_GLITCH_DURATION,
+            ease: "power2.out",
+        });
+    }, { dependencies: [shownPreview] });
 
     useFrame((state, delta) => {
         const group = groupRef.current;
         if (!group) return;
-
         const dt = Math.min(delta, 1 / 30);
         const values = proxy.current;
         const control = caseStudyStage.plate;
+        const cursor = reelRef.current;
         const placed = control.mode === "placed";
-
-        // The study lets go of the plate the frame its camera reaches rest,
-        // which is the frame the pointer is allowed to have it back.
-        if (released && !placed) setReleased(false);
-
-        // The rows are transform-positioned, so one sliding out from under a
-        // stationary cursor can leave the hover held past the list. Nothing
-        // outside the details stage may keep the plate on screen.
-        if (active && progressRef.current < CONFIG.model.DETAILS_POPUP_START) {
-            resetHoveredPreview();
-        }
-
-        // The plate sits on the details sheet's own plane, so the curl treats
-        // it as part of the sheet rather than as something lifted off it.
-        const plateViewport = state.viewport.getCurrentViewport(
-            state.camera,
-            plateDepth.current,
-        );
-        const targetX = reel.compact ? reelRef.current.x : (state.pointer.x * plateViewport.width) / 2;
-        const targetY = reel.compact ? reelRef.current.y : (state.pointer.y * plateViewport.height) / 2;
-
         const move = motion.current;
         const scrollY = window.scrollY;
-        if (!move.seeded) {
-            group.position.set(targetX, targetY, CONFIG.scene.DETAILS_GROUP_Z);
-            move.pointer.set(state.pointer.x, state.pointer.y);
-            move.scrollY = scrollY;
-            move.seeded = true;
-        }
+        const targetWidth = cursor.width || width;
+        const previewWidth = Math.round(targetWidth * size.width / viewport.width);
 
-        // A placed plate is driven by the case study's own tween, so it takes
-        // whatever that wrote; only the hover follow is damped.
-        if (placed) {
-            group.position.set(control.x, control.y, control.z);
-        } else if (reel.compact) {
-            group.position.set(targetX, targetY, CONFIG.scene.DETAILS_GROUP_Z);
-        } else {
-            group.position.x = THREE.MathUtils.damp(
-                group.position.x,
-                targetX,
-                cfg.FOLLOW_SMOOTHING,
-                dt,
-            );
-            group.position.y = THREE.MathUtils.damp(
-                group.position.y,
-                targetY,
-                cfg.FOLLOW_SMOOTHING,
-                dt,
-            );
-        }
+        if (placed) group.position.set(control.x, control.y, control.z);
+        else group.position.set(cursor.x, cursor.y, CONFIG.scene.DETAILS_GROUP_Z);
         caseStudyStage.pose.copy(group.position);
+        group.scale.setScalar(control.width > 0
+            ? control.width / width
+            : values.scale * (placed ? 1 : targetWidth / width));
 
-        const charge = chargeRef.current;
-        const gain =
-            prefersReducedMotion
-                ? 0
-                : cfg.CHARGE_SCALE_GAIN * charge * control.follow;
-        group.scale.setScalar(
-            control.width > 0
-                ? control.width / width
-                : values.scale * (1 + gain),
-        );
+        const link = linkRef.current;
+        if (link) {
+            const hidden = placed || !active || values.opacity < .1 || progressRef.current < .99 ||
+                revealProgressRef.current > .001 || caseStudyStage.progress > .001;
+            if (link.inert !== hidden) link.inert = hidden;
+            if (link.hidden !== hidden) link.hidden = hidden;
+            if (link.style.width !== `${previewWidth}px`) {
+                link.style.width = `${previewWidth}px`;
+                link.style.height = `${previewWidth / cfg.ASPECT}px`;
+            }
+        }
 
-        const sheetTravel = (2 * (scrollY - move.scrollY)) / state.size.height;
+        const sheetTravel = cfg.SCROLL_BEND_WEIGHT * (scrollY - move.scrollY) / state.size.height;
         const rawX = (state.pointer.x - move.pointer.x) / Math.max(dt, 1e-4);
         const rawY =
             (state.pointer.y - move.pointer.y + sheetTravel) /
@@ -785,49 +523,16 @@ export function ProjectPreviewOverlay() {
             -travelX * tuning.bendMult * width,
             -travelY * tuning.bendMult * height,
         );
-        // Both resting terms belong to the plate only while it rides the
-        // cursor. Placed, it is being read.
-        const rest = loopSource || prefersReducedMotion ? 0 : (1 - charge) * control.follow;
-        const restGlitch = rest * cfg.REST_GLITCH;
         previewUniforms.uPreviewSplit.value.set(
-            travelX * tuning.aberrationMult + rest * cfg.REST_ABERRATION,
+            travelX * tuning.aberrationMult,
             travelY * tuning.aberrationMult,
-        );
-        // A hovered plate is a dimmed thumbnail and a charged one is on its way
-        // to the live site; a placed one is the case study's opening frame, so
-        // it comes up to the same full grade over the flight.
-        const graded = loopSource ? 1 : Math.max(charge, 1 - control.follow);
-        previewUniforms.uPreviewTune.value.set(
-            THREE.MathUtils.lerp(
-                cfg.TUNE_SATURATION[0],
-                cfg.TUNE_SATURATION[1],
-                graded,
-            ),
-            THREE.MathUtils.lerp(
-                cfg.TUNE_CONTRAST[0],
-                cfg.TUNE_CONTRAST[1],
-                graded,
-            ),
-            THREE.MathUtils.lerp(
-                cfg.TUNE_BRIGHTNESS[0],
-                cfg.TUNE_BRIGHTNESS[1],
-                graded,
-            ),
         );
         previewUniforms.uPreviewReveal.value = values.reveal;
         previewUniforms.uPreviewGlitch.value = tuning.pinGlitch
             ? tuning.pinnedGlitch
-            : Math.max(values.glitch, restGlitch);
+            : values.glitch;
         previewUniforms.uPreviewTime.value = state.clock.elapsedTime;
 
-        captionUniforms.uCaptionCharge.value = prefersReducedMotion
-            ? Math.round(charge * 5) / 5
-            : charge;
-        // The caption promises what a click and a hold do. Once the click has
-        // been taken it is answered, and it would otherwise be baked into the
-        // opening image at full size.
-        captionUniforms.uCaptionOpacity.value =
-            !reel.compact && inputMode === "fine" ? values.opacity * control.follow : 0;
         group.visible = values.opacity > 1e-3 && plateTexture !== null;
         if (materialRef.current) materialRef.current.opacity = values.opacity;
     });
@@ -859,40 +564,12 @@ export function ProjectPreviewOverlay() {
                 />
             </mesh>
 
-            {/*
-              Its own mesh so the glitch never reaches it, on the frame's own
-              plane so the bend and the curl still do. The blend factors
-              make every glyph the exact inverse of the pixels beneath it,
-              while the black around them leaves the plate untouched.
-            */}
-            {inputMode === "fine" && (
-            <mesh renderOrder={cfg.RENDER_ORDER + 1} raycast={() => null}>
-                <planeGeometry
-                    args={[
-                        width,
-                        height,
-                        cfg.BEND_SEGMENTS_X,
-                        cfg.BEND_SEGMENTS_Y,
-                    ]}
-                />
-                <shaderMaterial
-                    vertexShader={CAPTION_VERTEX}
-                    fragmentShader={CAPTION_FRAGMENT}
-                    uniforms={captionUniforms}
-                    onBeforeCompile={captionShader}
-                    transparent
-                    blending={THREE.CustomBlending}
-                    blendEquation={THREE.AddEquation}
-                    blendSrc={THREE.OneMinusDstColorFactor}
-                    blendDst={THREE.OneMinusSrcColorFactor}
-                    blendEquationAlpha={THREE.AddEquation}
-                    blendSrcAlpha={THREE.ZeroFactor}
-                    blendDstAlpha={THREE.OneFactor}
-                    depthTest={false}
-                    depthWrite={false}
-                    toneMapped={false}
-                />
-            </mesh>
+            {project && openIndex === null && (
+                <Html center>
+                    <a ref={linkRef} data-project-preview={project.slug} className="scene-focus pointer-events-auto cursor-pointer block"
+                        aria-label={`Play ${project.title} preview`} href={project.loop} target="_blank"
+                        rel="noopener noreferrer" />
+                </Html>
             )}
         </group>
     );

@@ -15,19 +15,25 @@ import { pageScrollEasing } from "@/lib/pageScrollMotion";
 const orbitSignal = JSON.parse(readFileSync("src/config/orbitSignal.json", "utf8"));
 assert.equal(orbitProjects.length, orbitSignal.count);
 assert.equal(PROJECT_ORBIT_MEDIA.columns * PROJECT_ORBIT_MEDIA.rows, orbitProjects.length);
-assert.equal(new Set(projectsData.map(project => project.slug)).size, projectsData.length);
+assert.deepEqual(projectsData.map(project => project.slug), [
+  "magscan", "galactic-reborn", "folio-2026", "sparkball", "controller-configurator",
+]);
+assert.equal(projectsData[0].name, "MagScan - Warehouse Mobile App");
+assert.ok(projectsData[1].litepaper.startsWith("https://"));
+assert.equal(projectsData.filter(project => "litepaper" in project).length, 1);
+assert.ok(projectsData.every(project => !/github|youtube|slides/i.test(project.name)));
 for (const field of ["title", "preview", "loop"] as const) {
   assert.equal(new Set(orbitProjects.map(project => project[field])).size, orbitProjects.length, `Unique orbit ${field}`);
 }
-for (const project of orbitProjects) {
-  assert(projectsData.includes(project));
+for (const project of projectsData) {
+  assert(orbitProjects.includes(project));
   assert.equal(PROJECT_LOOP_SOURCES[project.preview], project.loop);
 }
 for (const { preview, loop } of [...orbitProjects, PROJECT_ORBIT_MEDIA]) {
   assert(statSync(`public${preview}`).size > 0);
   assert(statSync(`public${loop}`).size > 0);
 }
-console.log("PASS: every orbit card has its own featured project, poster and video.");
+console.log("PASS: five featured projects share the hero with the Galactic Reborn litepaper.");
 
 const intro = CONFIG.projectOrbit;
 const direction = Math.sign(intro.SPEED);

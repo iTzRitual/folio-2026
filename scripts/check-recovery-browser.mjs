@@ -58,16 +58,8 @@ export async function checkRecoveryBrowser(devtools, sessionId, base, artifactRo
   await send("Network.setBlockedURLs", { urls: [] });
   await navigate("/lab/regression?fixture=portfolio");
   await wait("document.querySelector('[data-portfolio-fixture]')?.dataset.rendererStatus === 'ready'", "complete scene readiness");
-  await evaluate("window.scrollTo(0, innerHeight * 0.875)");
-  await wait(`(() => {
-    const button = [...document.querySelectorAll('button[aria-label^="Open case study:"]')].find(button => {
-      const rect = button.getBoundingClientRect();
-      return rect.y > 250 && rect.y < 650 && getComputedStyle(button).visibility !== 'hidden' && !button.closest('[inert]');
-    });
-    if (!button) return false;
-    button.click();
-    return true;
-  })()`, "active study");
+  await evaluate(`history.pushState(null, "", "/projects/magscan");
+    dispatchEvent(new PopStateEvent("popstate"))`);
   await wait("document.documentElement.style.overflow === 'hidden'", "owned study scroll lock");
   await evaluate("document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()");
   await wait("document.querySelector('[data-portfolio-fixture]')?.dataset.rendererStatus === 'failed'", "native context loss recovery");

@@ -56,10 +56,6 @@ export async function profilePortfolioBrowser(devtools, sessionId, base, artifac
     await writeFile(path.join(artifactRoot, `${name}.png`), Buffer.from(data, "base64"));
   };
   const mouse = (type, x, y, pressed = false) => send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", buttons: pressed ? 1 : 0, clickCount: type === "mouseMoved" ? 0 : 1 });
-  const key = async (key, code, windowsVirtualKeyCode) => {
-    await send("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode, text: key === "Enter" ? "\r" : undefined });
-    await send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode });
-  };
   const scroll = async y => {
     await evaluate(`window.scrollTo(0, ${y})`);
     await delay(200);
@@ -112,17 +108,21 @@ export async function profilePortfolioBrowser(devtools, sessionId, base, artifac
     });
     const details = await measure("details-idle");
     assert.equal(details.summary.computeDraws, 0, "Details at rest must not spend fragment simulation passes");
-    const project = await wait(`(() => {
-      return [...document.querySelectorAll('button[aria-label^="Open case study:"]')].find(button => { const r = button.getBoundingClientRect(); return r.y > 100 && r.y < 780 && getComputedStyle(button).visibility !== 'hidden' && !button.closest('[inert]'); })?.getAttribute('aria-label');
-    })()`, "project action in details");
-    await measure("case-study", async () => {
-      await evaluate(`document.querySelector('button[aria-label=${JSON.stringify(project)}]').focus({preventScroll:true})`);
-      await key("Enter", "Enter", 13);
-      await wait("document.querySelector('[data-case-study-copy] p') && document.activeElement?.getAttribute('aria-label') === 'Natan Mokrzycki, back to projects'", "case-study entry");
+    await measure("project-previews", async () => {
+      await scroll(900 * 1.06);
+      await wait("!!document.querySelector('[data-project-preview]')", "scroll-activated preview");
+      const targets = await evaluate(`[...document.querySelectorAll('[data-featured-project]')].map(link => {
+        const r = link.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2, slug: link.dataset.featuredProject };
+      })`);
+      assert.equal(targets.length, 5);
+      for (const { x, y, slug } of targets) {
+        await mouse("mouseMoved", x, y);
+        await wait(`document.querySelector('[data-project-preview]')?.dataset.projectPreview === ${JSON.stringify(slug)}`, "pointer preview");
+        await delay(350);
+      }
     });
-    await screenshot("profile-study");
-    await key("Escape", "Escape", 27);
-    await wait(`document.activeElement?.getAttribute('aria-label') === ${JSON.stringify(project)} && getComputedStyle(document.documentElement).overflow !== 'hidden'`, "case-study return");
+    await screenshot("profile-projects");
     const maximum = await evaluate("document.querySelector('[data-record-distance]').offsetTop - innerHeight");
     await measure("workstation-reveal", async () => {
       const start = await evaluate("scrollY");

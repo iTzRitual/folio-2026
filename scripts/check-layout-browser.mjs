@@ -19,10 +19,10 @@ export async function checkLayoutBrowser(devtools, sessionId, base) {
   const contract = () => evaluate("JSON.parse(document.querySelector('[data-layout-contract]').dataset.layoutContract)");
   const findLine = line => `(() => {
     const line = ${JSON.stringify(line)};
-    const element = [...document.querySelectorAll('[data-portfolio-fixture] p')].find(p => !p.closest('.no-js-fallback') && p.textContent.replaceAll('\\u200b','').trim() === line.trim());
+    const element = [...document.querySelectorAll('[data-portfolio-fixture] p, [data-featured-project]')].find(p => !p.closest('.no-js-fallback') && p.textContent.replaceAll('\\u200b','').trim() === line.trim());
     if (!element) return null;
     const r = element.getBoundingClientRect();
-    return {x:r.x,y:r.y,width:r.width,height:r.height,visibility:getComputedStyle(element).visibility};
+    return {x:r.x,y:r.y + (element.hasAttribute("data-featured-project") ? r.height / 2 : 0),width:r.width,height:r.height,visibility:getComputedStyle(element).visibility};
   })()`;
   const frame = () => send("Page.captureScreenshot", { format: "png" });
   const scroll = async y => {

@@ -37,7 +37,7 @@ export function StudyControls({ project, height, scale, scrollTargetRef }: {
         <nav>
           <button type="button" ref={back} onClick={close}>‹ Projects</button>
           <a href={project.link} target="_blank" rel="noopener noreferrer">
-            {"linkLabel" in project ? project.linkLabel : "GitHub"} ↗
+            {"linkLabel" in project ? project.linkLabel : "Open project"} ↗
           </a>
         </nav>
         <div style={{ height }} />

@@ -1,6 +1,7 @@
 "use client";
 
 import { mobileComposition } from "@/lib/mobileComposition";
+import { FeaturedProjects } from "./DetailsScene/FeaturedProjects";
 import { ProjectReel } from "./Mobile/ProjectReel";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -17,7 +18,6 @@ import {
 } from "./DetailsScene/DetailsSection";
 import { BioSection } from "./DetailsScene/BioSection";
 import {
-  projectsData,
   achievementsData,
   DEFAULT_BIO_VARIANT,
   type BioVariant,
@@ -78,7 +78,6 @@ export function Details({
     Partial<Record<DetailsSectionKey, boolean>>
   >({});
   const experienceHeadingRef = useRef<Group>(null);
-  const projectsHeadingRef = useRef<Group>(null);
   const achievementsHeadingRef = useRef<Group>(null);
   const educationHeadingRef = useRef<Group>(null);
   const coursesHeadingRef = useRef<Group>(null);
@@ -196,11 +195,9 @@ export function Details({
     };
 
     stickHeading(experienceHeadingRef.current, "experience");
-    stickHeading(projectsHeadingRef.current, "projects");
     stickHeading(achievementsHeadingRef.current, "achievements");
     stickHeading(educationHeadingRef.current, "education");
     stickHeading(coursesHeadingRef.current, "courses");
-    const gapX = layout.modelGapCenterPx / size.width - 0.5;
     const gapY =
       (groupY + sectionTop - layout.modelAnchorY * pxTo3DHeight) /
       viewport.height;
@@ -221,10 +218,10 @@ export function Details({
     );
 
     const anchor = modelAnchorRef.current;
-    anchor.xFraction = gapX;
+    anchor.xFraction = 0;
     anchor.yFraction = gapY;
     anchor.scale =
-      (mobile.compact ? .59 : CONFIG.model.DETAILS_POPUP_SCALE) * foldFade * (1 - modelExit);
+      (mobile.compact ? .59 : 0) * foldFade * (1 - modelExit);
 
     const revealEdge =
       -viewport.height / 2 +
@@ -249,17 +246,6 @@ export function Details({
   const experienceItems: DetailsSectionItem[] = useMemo(
     () => layout.sectionLines.experience.map((text) => ({ text })),
     [layout.sectionLines.experience],
-  );
-
-  const projectItems: DetailsSectionItem[] = useMemo(
-    () =>
-      projectsData.map((project, index) => ({
-        text: layout.sectionLines.projects[index],
-        href: project.link,
-        previewImage: project.preview,
-        caseStudyIndex: index,
-      })),
-    [layout.sectionLines.projects],
   );
 
   const awardItems = useMemo(() => mobile.compact
@@ -330,21 +316,8 @@ export function Details({
         <ProjectReel top={sectionY("projects").headingY} offset={layout.sections.projects.headingY}
           startTrigger={startTrigger && !!revealed.projects} />
       ) : (
-        <DetailsSection
-          heading={DETAILS_SECTION_HEADINGS.projects}
-          items={projectItems}
-          headingX={leftX}
-          headingY={sectionY("projects").headingY}
-          bodyX={bodyColumnX}
-          bodyY={sectionY("projects").bodyY}
-          bodyAnchorX="left"
-          direction="leftToRight"
-          startTrigger={startTrigger && !!revealed.projects}
-          headingGroupRef={projectsHeadingRef}
-          staggerStep={CONFIG.detailsTimings.BODY_STAGGER_STEP}
-          {...shared}
-          bodyLineHeight={layout.projectLineHeight * pxTo3DHeight}
-        />
+        <FeaturedProjects layout={layout} top={sectionY("projects").headingY}
+          startTrigger={startTrigger && !!revealed.projects} />
       )}
 
       <DetailsSection

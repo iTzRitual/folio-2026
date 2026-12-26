@@ -30,6 +30,14 @@ export interface DetailsLayout {
     bodyFontSize: number;
     bodyLineHeight: number;
     projectLineHeight: number;
+    projectStage: {
+        topInset: number;
+        step: number;
+        travel: number;
+        previewWidth: number;
+        rowWidth: number;
+        fontSize: number;
+    } | null;
     bodyTopOffset: number;
     bodyColumnOffset: number;
     bodyMaxWidth: number;
@@ -40,7 +48,6 @@ export interface DetailsLayout {
     bioImageY: number;
     bioTextOffset: number;
     bioTextMaxWidth: number;
-    modelGapCenterPx: number;
     modelAnchorY: number;
     sectionLines: Record<DetailsListSectionKey, string[]>;
     achievementRows: { text: string; href: string }[];
@@ -127,7 +134,7 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
         projectLineHeight: reel.pitch, bodyTopOffset: heading * 1.65, bodyColumnOffset: 0,
         bodyMaxWidth: content, bioLines, bioImageWidth, bioImageHeight,
         bioImageXOffset: content - bioImageWidth, bioImageY, bioTextOffset: 0, bioTextMaxWidth: content,
-        modelGapCenterPx: width / 2, modelAnchorY, sectionLines, achievementRows, sections,
+        projectStage: null, modelAnchorY, sectionLines, achievementRows, sections,
         contentHeight, usableHeight, overflow: Math.max(bioY, contentHeight - usableHeight),
     };
 }
@@ -155,7 +162,6 @@ export function calculateDetailsLayout({
     );
     const bodyFontSize = headingFontSize * L.BODY_SIZE_MULT;
     const bodyLineHeight = bodyFontSize * L.BODY_LINE_HEIGHT_MULT;
-    const projectLineHeight = bodyLineHeight * L.PROJECT_ROW_PITCH_MULT;
     const bodyTopOffset = headingFontSize * L.BODY_TOP_OFFSET_MULT;
     const sectionGap = headingFontSize * L.SECTION_GAP_MULT;
 
@@ -193,36 +199,33 @@ export function calculateDetailsLayout({
         fontsReady,
     );
 
-    const widestProject = projectsData.reduce(
-        (max, project) =>
-            Math.max(
-                max,
-                measureTextWidth(
-                    project.name,
-                    bodyFontSize,
-                    L.LETTER_SPACING,
-                    fontsReady,
-                ),
-            ),
-        0,
+    const topInset =
+        viewportHeight * -L.TARGET_BASE_Y_MULT + marginY * L.SECTION_TOP_OFF_MULT;
+    const bottomInset = marginY * L.SECTION_TOP_OFF_MULT;
+    const usableHeight = Math.max(0, viewportHeight - topInset - bottomInset);
+    const projectLineHeight = Math.max(
+        L.PROJECT_ROW_MIN_PX,
+        Math.min(bodyLineHeight * L.PROJECT_ROW_PITCH_MULT, usableHeight / projectsData.length),
     );
-
-    const widestSkill = skillsData.reduce(
-        (max, skill) =>
-            Math.max(
-                max,
-                measureTextWidth(skill, bodyFontSize, L.LETTER_SPACING, fontsReady),
-            ),
-        0,
+    const projectHeight = projectLineHeight * projectsData.length;
+    const previewWidth = Math.min(
+        viewportWidth * CONFIG.projectPreview.WIDTH_FRACTION,
+        projectHeight * CONFIG.projectPreview.ASPECT,
+        bodyMaxWidth * .52,
     );
-
-    const linkArrowWidth =
-        bodyFontSize * (CONFIG.detailsLink.ARROW_GAP_MULT + CONFIG.detailsLink.ARROW_SIZE_MULT);
-    const buttonPadWidth = bodyFontSize * CONFIG.detailsLink.BUTTON_PAD_X_EM * 2;
-    const projectsRightEdge =
-        marginX + bodyColumnOffset + widestProject + linkArrowWidth + buttonPadWidth;
-    const skillsLeftEdge = viewportWidth - marginX - widestSkill;
-    const modelGapCenterPx = (projectsRightEdge + skillsLeftEdge) / 2;
+    const rowWidth = bodyMaxWidth - previewWidth - bodyFontSize * L.PROJECT_ROW_GAP_EM;
+    const widest = Math.max(...projectsData.map(item =>
+        measureTextWidth(item.name, bodyFontSize, L.LETTER_SPACING, fontsReady),
+    ));
+    const step = Math.round(viewportHeight * L.PROJECT_SCROLL_STEP);
+    const projectStage = {
+        topInset,
+        step,
+        travel: projectHeight <= usableHeight + 1 ? step * (projectsData.length - 1) : 0,
+        previewWidth,
+        rowWidth,
+        fontSize: Math.min(bodyFontSize * 1.1, rowWidth / (widest / bodyFontSize + 4.6)),
+    };
 
     const sectionLines: Record<DetailsListSectionKey, string[]> = {
         experience: [...DETAILS_SECTION_CONTENT.experience.wideLines],
@@ -271,13 +274,17 @@ export function calculateDetailsLayout({
         cursors[column] = top + height + sectionGap;
     };
 
-    for (const key of WIDE_STACKED_SECTION_KEYS) place(key, "left");
     place("skills", "right");
-
-    const topInset =
-        viewportHeight * -L.TARGET_BASE_Y_MULT + marginY * L.SECTION_TOP_OFF_MULT;
-    const bottomInset = marginY * L.SECTION_TOP_OFF_MULT;
-    const usableHeight = Math.max(0, viewportHeight - topInset - bottomInset);
+    for (const key of WIDE_STACKED_SECTION_KEYS) {
+        if (key !== "projects") {
+            place(key, "left");
+            continue;
+        }
+        const top = Math.max(cursors.left, offsets.skills.bottomY + sectionGap);
+        const bottomY = top + projectHeight + projectStage.travel;
+        offsets.projects = { headingY: top, bodyY: top + projectLineHeight / 2, bottomY };
+        cursors.left = bottomY + sectionGap;
+    }
 
     const detailsHeight = Math.max(
         0,
@@ -317,10 +324,8 @@ export function calculateDetailsLayout({
         bioImageY: bioTopY,
         bioTextOffset,
         bioTextMaxWidth,
-        modelGapCenterPx,
-        modelAnchorY:
-            offsets.projects.bodyY +
-            (projectsData.length * projectLineHeight) / 2,
+        projectStage,
+        modelAnchorY: offsets.projects.bodyY + projectHeight / 2,
         sectionLines,
         achievementRows,
         sections: offsets,

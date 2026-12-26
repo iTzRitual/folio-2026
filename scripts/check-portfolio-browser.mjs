@@ -64,28 +64,59 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: scenario.reduced ? "reduce" : "no-preference" }] });
     const url = new URL(`/lab/regression?fixture=portfolio&input=${scenario.input}`, base).href;
     await send("Page.navigate", { url });
-    await waitFor("document.querySelector('[data-portfolio-fixture]')?.dataset.fontsReady === 'true' && !!document.querySelector('button[aria-label^=\"Open case study:\"]')", "loaded production scene and fonts");
-    await evaluate(`window.scrollTo(0, ${scenario.height * 0.875})`);
-    await frames();
-    const project = await waitFor(`(() => {
-      return [...document.querySelectorAll('button[aria-label^="Open case study:"]')].find(button => {
-        const rect = button.getBoundingClientRect();
-        return rect.y > innerHeight * 0.25 && rect.y < innerHeight * 0.75 && getComputedStyle(button).visibility !== 'hidden' && !button.closest('[inert]');
-      })?.getAttribute('aria-label');
-    })()`, "visible project action");
-    const selector = `button[aria-label=${JSON.stringify(project)}]`;
-    const offset = await evaluate(`(() => {
-      const button = document.querySelector(${JSON.stringify(selector)});
-      return button.querySelector('p').getBoundingClientRect().y - button.getBoundingClientRect().y;
+    await waitFor("document.querySelector('[data-portfolio-fixture]')?.dataset.fontsReady === 'true' && document.querySelectorAll('[data-featured-project]').length === 5", "five featured projects");
+    const { layout, transitionDistance } = await evaluate("JSON.parse(document.querySelector('[data-layout-contract]').dataset.layoutContract)");
+    const baseY = transitionDistance + layout.sections.projects.headingY;
+    const slugs = await evaluate("[...document.querySelectorAll('[data-featured-project]')].map(link => link.dataset.featuredProject)");
+    assert.deepEqual(slugs, ["magscan", "galactic-reborn", "folio-2026", "sparkball", "controller-configurator"]);
+    const preview = "document.querySelector('[data-project-preview]:not([hidden])')";
+    for (const index of [0, 1, 2, 3, 4, 3, 2, 1, 0]) {
+      await evaluate(`scrollTo(0, ${Math.round(baseY + layout.projectStage.step * index)})`);
+      await waitFor(`${preview}?.dataset.projectPreview === ${JSON.stringify(slugs[index])}`, "automatic preview " + index);
+      await frames();
+      const bounds = await evaluate(`(() => {
+        const card = ${preview}.getBoundingClientRect();
+        const active = document.querySelector('[data-featured-project][data-active=true]');
+        const row = active.parentElement.getBoundingClientRect();
+        return [active.dataset.featuredProject, row.right, card.left, row.height, card.width];
+      })()`);
+      assert.equal(bounds[0], slugs[index]);
+      assert.ok(bounds[1] < bounds[2] && bounds[3] >= 44 && bounds[4] > 300);
+    }
+    const selector = '[data-featured-project="galactic-reborn"]';
+    const link = `document.querySelector(${JSON.stringify(selector)})`;
+    const point = await evaluate(`(() => {
+      const row = ${link}.getBoundingClientRect();
+      return { x: row.x + row.width / 2, y: row.y + row.height / 2 };
     })()`);
-    assert.ok(Math.abs(offset) < 0.5, `${scenario.name}: DOM text shifted ${offset}px inside the button`);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+    await waitFor(`${preview}?.dataset.projectPreview === 'galactic-reborn'`, "pointer takes priority");
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: scenario.width * .78, y: scenario.height * .5 });
+    await frames();
+    assert.equal(await evaluate(`${preview}?.dataset.projectPreview`), "galactic-reborn");
+    await screenshot(scenario.name + "-projects");
+    await evaluate(`document.addEventListener("click", event => {
+      const item = event.target.closest("a");
+      if (!item) return;
+      event.preventDefault();
+      window.checkedLink = [item.getAttribute("href"), item.target];
+    }, { capture: true })`);
     await key("Tab", "Tab", 9);
-    await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus({preventScroll:true})`);
+    await evaluate(`${link}.focus({preventScroll:true})`);
     assert.equal(await evaluate("getComputedStyle(document.activeElement).outlineStyle"), "solid");
     await key("Enter", "Enter", 13);
-    await waitFor(returnVisible, "case study return control");
-    await waitFor("document.activeElement?.getAttribute('aria-label') === 'Natan Mokrzycki, back to projects'", "entry focus");
+    assert.deepEqual(await evaluate("window.checkedLink"), [await evaluate(`${link}.href`), "_blank"]);
+    await key("Tab", "Tab", 9);
+    assert.equal(await evaluate("document.activeElement?.getAttribute('aria-label')"), "Galactic Reborn Litepaper");
+    await key("Enter", "Enter", 13);
+    assert.deepEqual(await evaluate("window.checkedLink"), [await evaluate(`${link}.nextElementSibling.href`), "_blank"]);
+    assert.equal(await evaluate("location.href"), url);
+    await evaluate(`document.activeElement.blur();
+      history.pushState(null, "", "/projects/galactic-reborn");
+      dispatchEvent(new PopStateEvent("popstate"))`);
+    await waitFor(returnVisible, "existing project URL");
     const start = await settleCopy();
+    const initialCopy = await evaluate("(() => { const rect = document.querySelector('[data-case-study-copy] p').getBoundingClientRect(); return {x:rect.x,y:rect.y,width:rect.width}; })()");
     await screenshot(`${scenario.name}-start`);
     await key("PageDown", "PageDown", 34);
     await frames();
@@ -109,28 +140,8 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
       await waitFor(`getComputedStyle(document.querySelector('[data-case-study-copy] p')).fontSize !== ${JSON.stringify(wideFont)}`, "original study reflow");
       await settleCopy();
     }
-    await key("Escape", "Escape", 27);
-    await waitFor(`document.activeElement?.getAttribute('aria-label') === ${JSON.stringify(project)}`, "return focus");
-    await key("Tab", "Tab", 9);
-    const external = await evaluate(`(() => {
-      const link = document.activeElement;
-      return { tag: link.tagName, label: link.getAttribute('aria-label'), href: link.getAttribute('href'), clip: getComputedStyle(link).clipPath, outline: getComputedStyle(link).outlineStyle };
-    })()`);
-    assert.equal(external.tag, "A");
-    assert.ok(external.label.startsWith("Open project link:"));
-    assert.match(external.href, /^(https:\/\/|\/media\/projects\/)/);
-    assert.equal(external.clip, "none");
-    assert.equal(external.outline, "solid");
-    await key("Tab", "Tab", 9);
-    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers: 8 });
-    await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers: 8 });
-    assert.equal(await evaluate("document.activeElement?.getAttribute('aria-label')"), external.label);
-    await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus({preventScroll:true})`);
-    await key(" ", "Space", 32);
-    await waitFor(returnVisible, "Space activation");
-    const initialCopy = await evaluate("(() => { const rect = document.querySelector('[data-case-study-copy] p').getBoundingClientRect(); return {x:rect.x,y:rect.y,width:rect.width}; })()");
-    await key("Escape", "Escape", 27);
-    await waitFor(`document.activeElement?.getAttribute('aria-label') === ${JSON.stringify(project)}`, "Space return focus");
+    await evaluate("history.back()");
+    await waitFor(`!${returnVisible} && document.querySelector('[data-case-study-copy]')?.style.visibility === "hidden" && document.documentElement.style.overflow !== "hidden"`, "return to the projects list");
     if (scenario.name === "wide-fine") {
       const deskY = await evaluate("JSON.parse(document.querySelector('[data-layout-contract]').dataset.layoutContract).scrollHeight - innerHeight");
       await evaluate(`window.scrollTo(0, ${deskY})`);
