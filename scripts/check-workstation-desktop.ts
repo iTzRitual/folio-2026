@@ -135,72 +135,119 @@ for (const reduced of [false, true]) {
   assert.deepEqual(f.prepared, []);
 }
 
+const {
+  GENIE_MINIMIZE_AT: minimize,
+  GENIE_RESTORE_AT: restore,
+  GENIE_DURATION: duration,
+  GENIE_RESTORE_DURATION: restoreDuration,
+  RETURN_BRIDGE_REVEAL_BREAKPOINT: bridge,
+} = CONFIG.workstation;
+assert.ok(bridge < restore && restore < minimize && minimize < 1);
+
+function revealFixture() {
+  const f = fixture();
+  const reveal = (progress: number, reduced = false) =>
+    f.desktop.syncSafariReveal(workstationReveal(progress, reduced), reduced, f.presentation);
+  return { ...f, reveal };
+}
+
+for (const fps of [30, 60, 120]) {
+  const held = revealFixture();
+  const moving = revealFixture();
+  for (const f of [held, moving]) {
+    f.reveal(minimize - 0.001);
+    f.advance(1, fps);
+    assert.deepEqual(f.prepared, []);
+    assert.equal(f.amounts.safari, 0);
+    f.reveal(minimize);
+    assert.equal(f.desktop.runtimes.safari.animation?.duration, duration);
+  }
+  for (let frame = 0; frame < Math.ceil(duration * fps); frame++) {
+    held.reveal(minimize);
+    moving.reveal(frame % 2 ? 1 : restore + 0.001);
+    held.desktop.update(1 / fps, false, held.presentation);
+    moving.desktop.update(1 / fps, false, moving.presentation);
+    assert.equal(held.amounts.safari, moving.amounts.safari);
+  }
+  for (const f of [held, moving]) {
+    assert.deepEqual(f.prepared, ["safari"]);
+    assert.equal(f.desktop.activeApp, null);
+    assert.deepEqual(f.visible, { safari: false, vscode: false });
+    f.reveal(restore + 0.001);
+    assert.equal(f.desktop.runtimes.safari.state, "minimized");
+    f.reveal(restore);
+    assert.equal(f.desktop.runtimes.safari.animation?.duration, restoreDuration);
+    f.advance(restoreDuration, fps);
+    assert.equal(f.desktop.activeApp, "safari");
+    assert.equal(f.amounts.safari, 0);
+    assert.deepEqual(f.visible, { safari: true, vscode: false });
+  }
+}
+
 {
-  const { desktop, visible, amounts, presentation, advance } = fixture();
-  const {
-    GENIE_REVEAL_START: start,
-    GENIE_REVEAL_END: end,
-    RETURN_BRIDGE_REVEAL_BREAKPOINT: bridge,
-  } = CONFIG.workstation;
-  const seek = (progress: number, reduced = false) =>
-    desktop.seekSafariReveal(workstationReveal(progress, reduced), presentation);
-  assert.ok(bridge < start && start < end && end < 1);
+  const { desktop, amounts, reveal, presentation, advance } = revealFixture();
+  reveal(1);
+  advance(0.3);
+  const mid = amounts.safari;
+  assert.ok(mid > 0 && mid < 1);
+  reveal(restore);
+  assert.equal(desktop.runtimes.safari.animation?.from, mid);
+  advance(0.05);
+  assert.ok(amounts.safari < mid);
+  reveal(minimize);
+  assert.equal(desktop.runtimes.safari.animation?.from, amounts.safari);
+  advance();
+  reveal(bridge);
+  assert.equal(desktop.beginReturn(false, presentation), null);
+  reveal(0);
+  assert.equal(amounts.safari, 0);
+  assert.equal(desktop.runtimes.safari.animation, null);
+}
 
-  const samples = Array.from({ length: 101 }, (_, i) => i / 100);
-  for (const expected of [...samples, ...samples.slice().reverse()]) {
-    seek(start + (end - start) * expected);
-    assert.ok(Math.abs(amounts.safari - expected) < 1e-12);
-    assert.equal(visible.safari, expected < 1);
-  }
-
-  for (const target of [bridge, 0]) {
-    seek(1);
-    seek(target);
-    assert.equal(desktop.beginReturn(false, presentation), null);
-    assert.equal(amounts.safari, 0);
-    assert.equal(visible.safari, true);
-  }
-
-  for (const progress of [(start + end) / 2, 1]) {
-    seek(progress);
+{
+  const { desktop, visible, amounts, presentation, advance, reveal } = revealFixture();
+  for (const seconds of [0.3, 1]) {
+    reveal(1);
+    advance(seconds);
     const amount = amounts.safari;
     desktop.switchTo("safari", false, presentation);
     assert.equal(desktop.runtimes.safari.animation?.from, amount);
     advance();
-    for (const position of [1, bridge, end, 1]) seek(position);
+    for (const position of [1, bridge, minimize, 1]) reveal(position);
     assert.equal(desktop.runtimes.safari.state, "open");
     assert.equal(visible.safari, true);
-    seek(0);
+    reveal(0);
   }
 
-  seek((start + end) / 2);
+  reveal(minimize);
+  advance(0.3);
   desktop.switchTo("vscode", false, presentation);
-  seek(1);
+  reveal(1);
   advance();
   assert.equal(desktop.activeApp, "vscode");
   assert.deepEqual(visible, { safari: false, vscode: true });
   desktop.close("vscode", presentation);
-  seek(start);
+  reveal(restore);
   assert.deepEqual(visible, { safari: false, vscode: false });
-  seek(0);
+  reveal(0);
   assert.deepEqual(visible, { safari: true, vscode: false });
 
-  seek(1);
-  assert.equal(desktop.activeApp, null);
-  assert.equal(desktop.runtimes.safari.state, "minimized");
-  assert.deepEqual(visible, { safari: false, vscode: false });
+  reveal(1);
+  advance();
   desktop.switchTo("vscode", false, presentation);
   const returning = desktop.beginReturn(false, presentation);
   assert.ok(returning && returning.sourceApp === "vscode");
   desktop.restore(returning.snapshot, false, presentation);
-  seek(1);
+  reveal(1);
   assert.deepEqual(visible, { safari: false, vscode: true });
-  seek(0);
+  reveal(0);
   assert.deepEqual(visible, { safari: true, vscode: false });
-  seek(bridge, true);
+  reveal(bridge, true);
   assert.deepEqual(visible, { safari: false, vscode: false });
-  seek(0, true);
+  assert.equal(desktop.runtimes.safari.animation, null);
+  reveal(0, true);
   assert.equal(desktop.beginReturn(false, presentation), null);
+  assert.equal(visible.safari, true);
 }
 
-console.log("PASS: the Safari reveal reverses, yields to Dock commands and resets on return. Desktop commands and return snapshots work at 30/60/120 FPS and in both motion modes.");
+console.log("PASS: Genie follows its clock after crossing the camera threshold, reverses in place and respects Dock commands at 30/60/120 FPS and reduced motion.");

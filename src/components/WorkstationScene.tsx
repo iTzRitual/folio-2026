@@ -821,7 +821,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
     }
 
     if (!phoneReveal && !bridge) {
-      desktopController.seekSafariReveal(reveal, desktopPresentation);
+      desktopController.syncSafariReveal(reveal, prefersReducedMotion, desktopPresentation);
     }
 
     if (
@@ -1123,7 +1123,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
         delta,
       );
       const safari = desktopController.runtimes.safari;
-      if (!phoneReveal && !prefersReducedMotion && (safari.state === "scrubbing" || safari.animation)) {
+      if (!phoneReveal && !prefersReducedMotion && safari.animation) {
         desktopPresentation.prepareAnimation("safari");
       }
     }
@@ -1402,7 +1402,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
       }
     }
 
-    if (desktopController.runtimes.safari.state === "scrubbing") return;
+    if (desktopController.runtimes.safari.animation) return;
 
     const activeApp = desktopController.activeApp;
     const browserLayout = activeApp === "vscode" ? capture.desktop?.editorLayout : capture.desktop?.layout;

@@ -1,5 +1,4 @@
 import { CONFIG } from "@/config/constants";
-import { easeInOutQuint } from "@/lib/virtualDesktop";
 
 export type WindowAppId = "safari" | "vscode";
 
@@ -11,7 +10,7 @@ type WindowAnimation = {
 };
 
 type WindowRuntime = {
-  state: "open" | "closed" | "minimized" | "animating" | "scrubbing";
+  state: "open" | "closed" | "minimized" | "animating";
   amount: number;
   animation: WindowAnimation | null;
 };
@@ -69,24 +68,32 @@ export class WorkstationDesktop {
     return this.pending;
   }
 
-  seekSafariReveal(reveal: number, presentation: DesktopPresentation) {
-    const { BROWSER_REVEAL_START, GENIE_REVEAL_START, GENIE_REVEAL_END } = CONFIG.workstation;
+  syncSafariReveal(reveal: number, reducedMotion: boolean, presentation: DesktopPresentation) {
+    const { BROWSER_REVEAL_START, GENIE_MINIMIZE_AT, GENIE_RESTORE_AT } = CONFIG.workstation;
     const safari = this.windows.safari;
-    if (this.userControlled) {
-      if (reveal >= BROWSER_REVEAL_START) return;
-      const source = this.windows.vscode.state === "closed" ? null : "vscode";
-      this.commitReturn(source, false, presentation);
+    if (reveal < BROWSER_REVEAL_START) {
+      if (this.userControlled || safari.state !== "open") {
+        const source = this.windows.vscode.state === "closed" ? null : "vscode";
+        this.commitReturn(source, reducedMotion, presentation);
+      }
+      return;
+    }
+    if (this.userControlled || !presentation.canPresent("safari")) return;
+    if (reducedMotion) {
+      if (safari.state !== "minimized") {
+        this.windows.safari = { state: "minimized", amount: 1, animation: null };
+        this.active = null;
+        presentation.present("safari", 1, false, true);
+      }
       return;
     }
 
-    const fraction = (reveal - GENIE_REVEAL_START) / (GENIE_REVEAL_END - GENIE_REVEAL_START);
-    const amount = Math.min(1, Math.max(0, fraction));
-    if (safari.amount === amount) return;
-
-    safari.amount = amount;
-    safari.state = amount === 0 ? "open" : amount === 1 ? "minimized" : "scrubbing";
-    this.active = amount === 1 ? null : "safari";
-    presentation.present("safari", amount, amount < 1, false);
+    const minimizing = safari.animation ? safari.animation.to === 1 : safari.state === "minimized";
+    if (!minimizing && reveal >= GENIE_MINIMIZE_AT) {
+      this.startAnimation("safari", 1, false, presentation);
+    } else if (minimizing && reveal <= GENIE_RESTORE_AT) {
+      this.startAnimation("safari", 0, false, presentation);
+    }
   }
 
   private show(app: WindowAppId, reducedMotion: boolean, presentation: DesktopPresentation) {
@@ -106,7 +113,13 @@ export class WorkstationDesktop {
   animateTo(app: WindowAppId, target: 0 | 1, reducedMotion: boolean, presentation: DesktopPresentation) {
     if (!presentation.canPresent(app)) return;
     this.userControlled = true;
+    this.startAnimation(app, target, reducedMotion, presentation);
+  }
+
+  private startAnimation(app: WindowAppId, target: 0 | 1, reducedMotion: boolean, presentation: DesktopPresentation) {
     const runtime = this.windows[app];
+    if (runtime.animation?.to === target) return;
+    if (target === 0) this.active = app;
     presentation.prepareAnimation(app);
     const baseDuration = reducedMotion
       ? CONFIG.workstation.GENIE_REDUCED_DURATION
@@ -127,7 +140,7 @@ export class WorkstationDesktop {
     if (!presentation.canPresent(app)) return;
     this.userControlled = true;
     if (this.active === app) {
-      if (this.windows[app].state === "scrubbing" || this.windows[app].animation?.to === 1) {
+      if (this.windows[app].animation?.to === 1) {
         this.pending = null;
         this.animateTo(app, 0, reducedMotion, presentation);
       }
@@ -160,7 +173,7 @@ export class WorkstationDesktop {
       if (!animation) continue;
       animation.elapsed += delta;
       const time = Math.min(1, Math.max(0, animation.elapsed / animation.duration));
-      runtime.amount = animation.from + (animation.to - animation.from) * easeInOutQuint(time);
+      runtime.amount = animation.from + (animation.to - animation.from) * time;
       presentation.present(app, runtime.amount, true, reducedMotion);
       if (time < 1) continue;
       runtime.animation = null;
@@ -189,6 +202,7 @@ export class WorkstationDesktop {
   }
 
   beginReturn(reducedMotion: boolean, presentation: DesktopPresentation): DesktopReturn | null {
+    if (!this.userControlled) return null;
     const safari = this.windows.safari;
     const vscode = this.windows.vscode;
     const vscodeVisible = presentation.isVisible("vscode") && vscode.state !== "closed" && vscode.state !== "minimized";
