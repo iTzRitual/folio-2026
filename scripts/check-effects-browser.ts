@@ -1,6 +1,8 @@
 import { Color, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Texture, Vector2, WebGLRenderer, type WebGLRenderTarget } from "three";
 import { PortfolioEffectPipeline, selectAntialiasingSamples } from "@/components/Effects/PortfolioEffectPipeline";
 import { WorkstationRedraw } from "@/components/Workstation/WorkstationRedraw";
+import { LoopView } from "@/components/Workstation/LoopView";
+import { driftPhase, setDriftFront } from "@/components/RecordContact/drift";
 import { createMonitorState } from "@/lib/monitorState";
 
 async function waitForAntialiasing(pipeline: PortfolioEffectPipeline) {
@@ -153,6 +155,39 @@ export async function checkEffects(renderer: WebGLRenderer) {
           }
         }
       }
+      const view = new LoopView();
+      const page = view.page.current = new Group();
+      const surface = view.surface.current = new Group();
+      page.add(mesh);
+      scene.add(page, surface);
+      view.camera.copy(camera);
+      pipeline.setAberrationEnabled(false);
+      pipeline.setAntialiasingMode("msaa");
+      renderer.setPixelRatio(1);
+      pipeline.resize(128, 128);
+      const readLoop = () => {
+        pipeline.composer.render(1 / 60);
+        const pixels = new Uint8Array(128 * 128 * 4);
+        context.readPixels(0, 0, 128, 128, context.RGBA, context.UNSIGNED_BYTE, pixels);
+        return pixels;
+      };
+      const hero = readLoop();
+      pipeline.setLoopEnabled(true);
+      const sample = (progress: number) => {
+        setDriftFront(view.driftFront, "drift", driftPhase(progress), 1, 0, 0);
+        pipeline.loop.configure(view, "drift", progress, false, false);
+        return readLoop();
+      };
+      const room = sample(0);
+      assert(room.every((value, i) => i % 4 === 3 || value === 0), "No signal artifacts at the start of the loop");
+      const middle = sample(.5);
+      assert(middle.some((value, i) => i % 4 === 0 && Math.abs(value - middle[i + 2]) > 10), "Moving bands separate color channels");
+      assert(sample(1).every((value, i) => Math.abs(value - hero[i]) <= 1), "The loop resolves to an undistorted hero");
+      assert(sample(.5).every((value, i) => value === middle[i]), "Reverse scroll restores the same signal at the same progress");
+      pipeline.setLoopEnabled(false);
+      pipeline.loop.prepare();
+      scene.add(mesh);
+      scene.remove(page, surface);
       if (workstationSamples > 1) {
         pipeline.setAntialiasingMode("workstation");
         pipeline.setAberrationEnabled(false);

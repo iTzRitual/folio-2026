@@ -23,15 +23,12 @@ vec3 splitLight(sampler2D source, vec2 uv, vec2 offset) {
   return vec3(texture2D(source, uv + offset).r, texture2D(source, uv).g, texture2D(source, uv - offset).b);
 }
 
-float motes(vec2 coord, float seed, float strength) {
-  vec2 cell = floor(coord);
-  float rnd = hashCell(cell + seed);
-  vec2 delta = fract(coord) - 0.16 - 0.68 * vec2(rnd, hashCell(cell + 1.0));
-  float radius = length(delta);
-  float glint = min(abs(delta.x), abs(delta.y));
-  float core = 1.0 - smoothstep(0.0, 0.05 + strength * 0.05, radius);
-  float rays = exp(-65.0 * glint - radius * 9.0) * step(0.94, rnd);
-  return (core + rays) * smoothstep(0.52, 1.0, rnd);
+float trackShift(float row, float tick) {
+  vec2 id = vec2(row, floor(tick));
+  float a = hashCell(id) * 2.0 - 1.0;
+  float b = hashCell(id + vec2(0.0, 1.0)) * 2.0 - 1.0;
+  float offset = mix(a, b, smoothstep(0.68, 1.0, fract(tick)));
+  return offset * smoothstep(0.45, 0.9, abs(offset));
 }
 
 vec3 drift(vec2 uv, float t, vec2 ratio) {
@@ -50,20 +47,31 @@ vec3 drift(vec2 uv, float t, vec2 ratio) {
   float edge = distanceToFront + swell * ((fog - 0.5) * 0.22 + 0.039 * crest);
   float band = swell * exp(-abs(edge) * 8.0);
   vec2 bend = vec2((fog - 0.5) * 0.13, (fog - 0.4) * 0.22) * band;
-  vec2 rgb = (0.008 * normal + vec2(0.002, 0.0)) * band;
+  float row = floor(uv.y * ${CONFIG.scrollLoop.DRIFT_ROWS.toFixed(1)});
+  float tick = t * ${CONFIG.scrollLoop.DRIFT_TRACKS.toFixed(1)};
+  float tear = trackShift(row, tick);
+  float scanRow = floor(uv.y * ${(CONFIG.scrollLoop.DRIFT_ROWS * 4).toFixed(1)});
+  float fine = trackShift(scanRow, tick + 9.0);
+  float fault = band * band;
+  float scaleX = 1.0 / max(1.0, ratio.x);
+  float slip = (tear + fine * 0.18) * fault;
+  vec2 shift = vec2(slip * scaleX * ${CONFIG.scrollLoop.DRIFT_TEAR}, 0.0);
+  vec2 rgb = normal * (0.008 * band);
+  rgb.x += (0.002 * band + ${CONFIG.scrollLoop.DRIFT_FRINGE} * (fault + abs(slip))) * scaleX;
   float soften = smoothstep(-0.12, 0.04, distanceToFront);
-  vec2 outUv = uv + bend * soften;
+  vec2 outUv = uv + (bend + shift) * soften;
   vec2 origin = vec2(axis.x / ratio.x, 1.0 - axis.y);
   vec2 entry = circular ? 0.5 + (uv - origin) * 0.68 : uv + normal * vec2(0.49, 0.61);
-  vec2 inUv = mix(entry, uv, wave) - bend;
+  vec2 inUv = mix(entry, uv, wave) - bend - shift;
   vec3 room = splitLight(uRoom, outUv, rgb * soften);
   vec3 hero = splitLight(inputBuffer, inUv, -rgb);
   vec3 color = mix(room, hero, smoothstep(-0.17, 0.17, edge));
-  vec2 stream = q + vec2(0.025 * sin(q.y * 8.0 + t * 3.0), 0.0) - normal * (t * 0.95);
-  float stars = motes(stream * 42.0, 2.0, 0.8) + motes(flow * 91.0, 9.0, 1.0) * 0.65;
-  vec3 ice = mix(vec3(0.32, 0.65, 1.0), vec3(1.0, 0.74, 0.56), fog);
-  color = mix(color, ice * 0.4, band * (0.25 + 0.45 * fog));
-  return color + ice * (stars * (band * 2.8 + swell * 0.12) + 0.025 * band);
+  float scan = sin(uv.y * min(resolution.y, 1080.0) * 1.57 + t * 24.0);
+  float packet = hashCell(vec2(floor(uv.x * 6.0 + fine * 2.0), scanRow));
+  float line = fault * smoothstep(0.45, 0.95, abs(fine)) * smoothstep(0.18, 0.87, packet);
+  vec3 phosphor = mix(vec3(0.12, 0.79, 0.87), vec3(1.0, 0.085, 0.16), step(0.0, fine));
+  color *= 1.0 + band * (0.11 * scan - 0.08) - 0.3 * line;
+  return color + phosphor * (line * 0.14 + 0.011 * abs(slip));
 }
 `;
 
