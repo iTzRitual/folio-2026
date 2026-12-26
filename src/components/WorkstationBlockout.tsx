@@ -53,7 +53,7 @@ export function DesktopProxies({ supportY, worldScale, portrait }: { supportY: n
     <DeskCollectionProps supportY={supportY} portrait={portrait} />
     {!portrait && <group name="StudioHeadphones" position={xyz(CONFIG.workstation.HEADPHONES_POSITION, supportY)}
       rotation={[0, MathUtils.degToRad(CONFIG.workstation.HEADPHONES_YAW), 0]}>
-      <WorkstationAsset url={CONFIG.workstation.HEADPHONES_MODEL_URL} intensity={CONFIG.workstation.MOUSE_ENV_INTENSITY} />
+      <WorkstationAsset url={CONFIG.workstation.HEADPHONES_MODEL_URL} />
     </group>}
     <group name="MousePad" position={[pad.x, supportY, pad.z]} scale={portrait ? [desk.PAD_SCALE.x, 1, desk.PAD_SCALE.z] : 1}>
       <WorkstationAsset url={CONFIG.workstation.MOUSE_PAD_MODEL_URL} intensity={CONFIG.workstation.MOUSE_ENV_INTENSITY} />

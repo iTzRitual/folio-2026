@@ -6,13 +6,13 @@ import { useThree } from "@react-three/fiber";
 import { Mesh, MeshStandardMaterial, PMREMGenerator, type Material, type WebGLRenderer, type WebGLRenderTarget, type Texture } from "three";
 import { CONFIG } from "@/config/constants";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
+import { applyDeskFinish } from "./Workstation/deskFinishes";
 
 const environments = new WeakMap<WebGLRenderer, Map<Texture, { target: WebGLRenderTarget; users: number }>>();
 
 type WorkstationAssetProps = {
   url: string;
-  intensity: Record<"day" | "night", number>;
-  envRotation?: readonly [number, number, number];
+  intensity?: Record<"day" | "night", number>;
   filterDetailMaps?: boolean;
 };
 
@@ -39,7 +39,7 @@ function acquireEnvironment(gl: WebGLRenderer, texture: Texture) {
   };
 }
 
-function applyEnvironment(materials: Material[], texture: Texture, anisotropy: number, filterDetailMaps: boolean) {
+function applyEnvironment(materials: Material[], texture: Texture | null, anisotropy: number, filterDetailMaps: boolean) {
   for (const material of materials) {
     if (!(material instanceof MeshStandardMaterial)) continue;
     material.setValues({ envMap: texture });
@@ -55,7 +55,7 @@ function applyEnvironment(materials: Material[], texture: Texture, anisotropy: n
   }
 }
 
-export function WorkstationAsset({ url, intensity, envRotation, filterDetailMaps = false }: WorkstationAssetProps) {
+export function WorkstationAsset({ url, intensity, filterDetailMaps = false }: WorkstationAssetProps) {
   const { scene } = useGLTF(url);
   const { lighting } = useDebugSettings();
   const gl = useThree(state => state.gl);
@@ -66,7 +66,7 @@ export function WorkstationAsset({ url, intensity, envRotation, filterDetailMaps
     const materials: Material[] = [];
     const copy = (material: Material) => {
       const clone = material.clone();
-      if (envRotation && clone instanceof MeshStandardMaterial) clone.envMapRotation.set(...envRotation);
+      applyDeskFinish(clone);
       materials.push(clone);
       return clone;
     };
@@ -76,13 +76,14 @@ export function WorkstationAsset({ url, intensity, envRotation, filterDetailMaps
       object.material = Array.isArray(object.material) ? object.material.map(copy) : copy(object.material);
     });
     return { model, materials };
-  }, [scene, envRotation]);
+  }, [scene]);
   useLayoutEffect(() => {
-    const map = acquireEnvironment(gl, environment);
-    applyEnvironment(materials, map.texture, anisotropy, filterDetailMaps);
-    return map.release;
-  }, [materials, gl, environment, anisotropy, filterDetailMaps]);
+    const map = intensity && acquireEnvironment(gl, environment);
+    applyEnvironment(materials, map?.texture ?? null, anisotropy, filterDetailMaps);
+    return map?.release;
+  }, [materials, gl, environment, intensity, anisotropy, filterDetailMaps]);
   useLayoutEffect(() => {
+    if (!intensity) return;
     for (const material of materials) {
       if (material instanceof MeshStandardMaterial) material.setValues({ envMapIntensity: intensity[lighting.mode] });
     }

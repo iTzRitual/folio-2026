@@ -1,13 +1,37 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
-  Camera, DataTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, Vector3, Vector4,
+  Camera, DataTexture, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, RepeatWrapping, Vector3, Vector4,
   ShaderLib, ShaderMaterial, Texture, type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from "three";
 import { crtBounce } from "@/components/Workstation/crtLight";
+import { applyDeskFinish } from "@/components/Workstation/deskFinishes";
 import { createSunshaft, sunlightProjection } from "@/components/Workstation/sunshaft";
 import { CONFIG } from "@/config/constants";
 import { DEBUG_DEFAULTS } from "@/config/debugSettings";
 import { finishStudio } from "@/components/Workstation/studioSurfaces";
+
+function assetFinish(file: string, name: string) {
+  const glb = readFileSync(`public${file}`);
+  const { materials } = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12)));
+  const source = materials.find((m: { name: string }) => m.name === name);
+  assert.ok(source, `${file} contains ${name}`);
+  const material = new MeshPhysicalMaterial({ name, roughness: source.pbrMetallicRoughness.roughnessFactor });
+  material.clearcoat = source.extensions?.KHR_materials_clearcoat?.clearcoatFactor ?? 0;
+  material.sheen = source.extensions?.KHR_materials_sheen ? 1 : 0;
+  applyDeskFinish(material);
+  return material;
+}
+
+for (const file of [CONFIG.workstation.HEADPHONES_MODEL_URL, CONFIG.mobile.DESK.HEADPHONES_URL]) {
+  const band = assetFinish(file, "Soft black headband wrap");
+  const pad = assetFinish(file, "Anthracite velour");
+  assert.ok(0 < band.sheen && band.sheen < pad.sheen && pad.sheen < 1);
+  assert.ok(band.sheenRoughness < pad.sheenRoughness);
+  assert.ok(assetFinish(file, "Graphite anodized aluminium").roughness > .5);
+}
+const print = assetFinish(CONFIG.workstation.ENERGY_CAN_MODEL_URL, "Mango Loco | printed aluminium");
+assert.ok(print.clearcoat > 0 && print.clearcoat < .7 && print.clearcoatRoughness > .21);
 
 const room = new Group();
 const windowFrame = new Group();

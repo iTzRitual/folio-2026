@@ -26,7 +26,7 @@ export function DeskFloor({ surfaceY, frontZ, centerX }: {
     <group name="PortraitDesk">
       {lighting.mode === "day" && <StudioFloor surfaceY={surfaceY} />}
       <group name="HeadphoneHook" position={[centerX + desk.HOOK_X, surfaceY, frontZ]}>
-        <WorkstationAsset url={desk.HEADPHONES_URL} intensity={CONFIG.workstation.MOUSE_ENV_INTENSITY} />
+        <WorkstationAsset url={desk.HEADPHONES_URL} />
       </group>
     </group>
   );

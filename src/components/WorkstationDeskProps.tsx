@@ -34,12 +34,7 @@ export function DeskCollectionProps({ supportY, portrait }: { supportY: number; 
     </group>
     <EdifierSpeakers supportY={supportY} portrait={portrait} />
     <group name="MonsterEnergyCan" position={position(w.energyCanPosition)} rotation={[0, CONFIG.workstation.ENERGY_CAN_YAW, 0]}>
-      <WorkstationAsset
-        url={CONFIG.workstation.ENERGY_CAN_MODEL_URL}
-        intensity={CONFIG.workstation.ENERGY_CAN_ENV_INTENSITY}
-        envRotation={CONFIG.workstation.ENERGY_CAN_ENV_ROTATION}
-        filterDetailMaps
-      />
+      <WorkstationAsset url={CONFIG.workstation.ENERGY_CAN_MODEL_URL} filterDetailMaps />
     </group>
   </group>;
 }
