@@ -50,20 +50,22 @@ export class DeckContacts {
     const { vx, vy, vz } = b;
     if (b.mode === "bail" || b.wallRide) return false;
     hull.update(b.support);
-    const { x, z } = b;
-    if (this.obstacles.resolve(park, b, hull, this.previous)) return true;
-    for (const ramp of park.ramps) {
-      const pose = b.support;
-      if (pose.x + hull.maxX < ramp.left || pose.x + hull.minX > ramp.right ||
-        pose.z + hull.maxZ < ramp.back || pose.z + hull.minZ > ramp.front) continue;
-      if (this.ramp(b, ramp)) return true;
+    for (let pass = 0; pass < tuning.passes; pass++) {
+      const { x, z } = b;
+      if (this.obstacles.resolve(park, b, hull, this.previous)) return true;
+      for (const ramp of park.ramps) {
+        const pose = b.support;
+        if (pose.x + hull.maxX < ramp.left || pose.x + hull.minX > ramp.right ||
+          pose.z + hull.maxZ < ramp.back || pose.z + hull.minZ > ramp.front) continue;
+        if (this.ramp(b, ramp, pass === 0 && b.x === x && b.z === z)) return true;
+      }
+      if (b.x === x && b.z === z) break;
     }
-    if ((x !== b.x || z !== b.z) && this.obstacles.resolve(park, b, hull, this.previous)) return true;
     if (vx !== b.vx || vy !== b.vy || vz !== b.vz) b.speed = Math.hypot(b.vx, b.vy, b.vz);
     return false;
   }
 
-  private ramp(b: SkateBoard, ramp: Ramp, pass = 0): boolean {
+  private ramp(b: SkateBoard, ramp: Ramp, seated: boolean, pass = 0): boolean {
     const { previous: p, hull } = this;
     const { points } = hull;
     const { axis, profile, kind } = ramp;
@@ -78,12 +80,15 @@ export class DeckContacts {
     const side = p[cross] < min ? -1 : p[cross] > max ? 1 : 0;
     const underneath = kind === "bridge" && p.y + step < top && p.y < underside(ramp, center, i);
     const movingOut = (b[cross] - p[cross]) * side > 0 && p.y + tuning.overhang >= top;
+    const above = side && b.mode === "air" && p.y + step >= top && p.y > step;
     const onFace = !side && p[axis] >= start && p[axis] <= end && p.y + step >= top;
     const riding = contains(ramp, b.x, b.z) && Math.abs(b.ground - rampHeight(ramp, b.x, b.z)) < 1e-6;
-    if (riding && b.mode !== "air" && !side && b.mode !== "grind") return false;
+    if (seated && riding && b.mode !== "air" && !side && b.mode !== "grind") return false;
     const low = pose.y + hull.low, high = pose.y + hull.high;
     const from = Math.max(start, pose[axis] + (horizontal ? hull.minX : hull.minZ));
     const to = Math.min(end, pose[axis] + (horizontal ? hull.maxX : hull.maxZ));
+    const spine = (kind === "bank" || kind === "kicker") &&
+      ((from === start && profile[0][1] > step) || (to === end && profile[profile.length - 1][1] > step));
     const a = profileSegment(profile, from), d = profileSegment(profile, to);
     let tallest = 0, lowest = Infinity;
     for (let k = a; k <= d + 1; k++) {
@@ -91,11 +96,12 @@ export class DeckContacts {
       lowest = Math.min(lowest, ramp.base[k]);
     }
     if (low >= tallest || high <= lowest) return false;
-    let push = 0, barrier = 0, ceiling = 0, lift = 0, normal = 0;
+    let push = 0, barrier = 0, edge = 0, ceiling = 0, ceilingSlope = 0, lift = 0, normal = 0;
     const along = horizontal ? 0 : 2;
     for (let j = 0; j < points.length; j += 3) {
       const u = pose[axis] + points[j + along];
-      if (u < start || u > end) continue;
+      if (u < start && !(kind === "wall" || (kind === "quarter" && profile[0][1] > step))) continue;
+      if (u > end && !(kind === "quarter" && profile.at(-1)![1] > step)) continue;
       const v = pose[cross] + points[j + 2 - along];
       if (v < min - skin || v > max + skin) continue;
       const y = pose.y + points[j + 1];
@@ -106,44 +112,76 @@ export class DeckContacts {
       const bottom = kind === "bridge" ? underside(ramp, u, k) : 0;
       if (underneath && !side) {
         if (y <= bottom - clearance) continue;
-        if (b.mode === "air") ceiling = Math.max(ceiling, y - bottom + clearance);
-        else {
+        if (b.mode === "air") {
+          const grade = (ramp.base[k + 1] - ramp.base[k]) / (x1 - x0);
+          const depth = (y - bottom + clearance) / Math.hypot(1, grade);
+          if (depth > ceiling) {
+            ceiling = depth;
+            ceilingSlope = grade;
+          }
+        } else {
           const delta = headroom(ramp, k, y + clearance) - u;
           if (Math.abs(delta) > Math.abs(push)) push = delta;
         }
         continue;
       }
       if (y >= height || (underneath && !movingOut && y < bottom - clearance)) continue;
-      if (side && !movingOut && !riding && b.mode !== "grind" && Math.max(top, height) > p.y + step) {
+      if (side && !above && !movingOut && !riding && b.mode !== "grind" && (top > p.y + step || height > y + step)) {
         barrier = Math.max(barrier, (side < 0 ? v - min : max - v) + skin);
+        if (underneath && b.mode === "air") ceiling = Math.max(ceiling, y - bottom + clearance);
+        else if (underneath) {
+          const delta = headroom(ramp, k, y + clearance) - u;
+          if (Math.abs(delta) > Math.abs(push)) push = delta;
+        }
         continue;
       }
       if (!onFace && !riding && underneath && !movingOut && b.mode !== "air") continue;
-      const gap = (height - y) / Math.hypot(1, slope);
+      if (side) edge = Math.max(edge, (side < 0 ? v - min : max - v) + skin);
+      const gap = spine ? height - y : (height - y) / Math.hypot(1, slope);
       if (gap > lift) {
         lift = gap;
-        normal = slope;
+        normal = spine ? 0 : slope;
       }
     }
+    if (!barrier && edge && edge < lift && b.mode === "air" && !riding) barrier = edge;
     if (barrier) {
       const extent = horizontal ? side < 0 ? hull.maxZ : hull.minZ : side < 0 ? hull.maxX : hull.minX;
       const full = ((side < 0 ? min : max) - pose[cross] - extent) * side + skin;
-      translate(b, cross, side * Math.min(full, Math.max(tuning.overhang, barrier + tuning.seam)));
-      return false;
+      const distance = Math.min(full, barrier + tuning.seam);
+      if (!ceiling || ceiling > step || ceiling >= distance || b.y - ceiling < b.ground - skin) {
+        if (push && Math.abs(push) < distance) translate(b, axis, push);
+        else translate(b, cross, side * distance);
+        return false;
+      }
     }
     if (push) translate(b, axis, push);
     if (ceiling) {
-      if (b.y - ceiling < b.ground - skin) return true;
-      b.y -= ceiling;
-      pose.y -= ceiling;
+      const shift = ceiling / Math.hypot(1, ceilingSlope);
+      if (b.y - shift < b.ground - skin) return true;
+      b.y -= shift;
+      pose.y -= shift;
+      if (ceilingSlope) translate(b, axis, shift * ceilingSlope);
       b.vy = Math.min(0, b.vy);
     } else if (lift) {
       const shift = (lift + clearance) / Math.hypot(1, normal);
       pose.y += shift;
       pose[axis] -= normal * shift;
+      const tolerance = side && (above || movingOut) && !riding ? step
+        : !side && (kind === "quarter" || kind === "wall") ? tuning.overhang : Infinity;
+      if (b.mode === "air" && lift > tolerance) {
+        const distance = (lift - tolerance) / Math.hypot(1, normal);
+        b.y += distance;
+        b[axis] -= normal * distance;
+        const velocity = horizontal ? "vx" : "vz";
+        const into = (b.vy - normal * b[velocity]) / (1 + normal * normal);
+        if (into < 0) {
+          b[velocity] += normal * into;
+          b.vy = Math.min(Math.max(0, b.vy), b.vy - into);
+        }
+      }
       if (pass < 7 && lift > clearance && pose.x + hull.maxX >= ramp.left && pose.x + hull.minX <= ramp.right &&
         pose.z + hull.maxZ >= ramp.back && pose.z + hull.minZ <= ramp.front)
-        return this.ramp(b, ramp, pass + 1);
+        return this.ramp(b, ramp, false, pass + 1);
     }
     return false;
   }

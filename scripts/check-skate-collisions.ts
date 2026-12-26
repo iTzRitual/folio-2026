@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { DeckContacts } from "@/lib/skate/collision";
 import { SkateGame } from "@/lib/skate/game";
 import type { SkateFlick } from "@/lib/skate/input";
-import { profileSegment, type Ramp } from "@/lib/skate/park";
-import { ride } from "@/lib/skate/ride";
+import { createPark, profileSegment, type Ramp } from "@/lib/skate/park";
+import { ride, spawnBoard } from "@/lib/skate/ride";
 import type { SupportPose } from "@/lib/skate/support";
 import { matrix, points } from "./skate-mesh";
 
@@ -96,4 +97,36 @@ for (const portrait of [false, true]) {
   }
 }
 
-console.log("PASS: " + trials + " ramp impacts, jumps and low clearances checked against the board model.");
+{
+  const park = createPark(false);
+  const contacts = new DeckContacts();
+  const b = spawnBoard(park);
+  Object.assign(b, { x: -.59157, y: .00197, z: -.42551, ground: .00197 });
+  contacts.begin(b);
+  Object.assign(b, { x: -.59751, y: 0, z: -.42314, ground: 0, vx: -.73043, vz: .28355 });
+  Object.assign(b.support, { x: -.59774, y: .00799, z: -.42314, yaw: 3.5596, pitch: -.03107, roll: .00632 });
+  assert(!contacts.resolve(park, b));
+  assert(b.z < -.425 && Math.abs(b.vz) < 1e-8, "The record sleeve stops the outside wheels");
+  assert(interference(park.ramps[4], b.support) < .001, "A stop at the record sleeve keeps the wheels above the quarter");
+}
+
+for (const portrait of [false, true]) {
+  const park = createPark(portrait);
+  const contacts = new DeckContacts();
+  const b = spawnBoard(park);
+  Object.assign(b, { x: 1.0158, y: .02747, z: -.5099, mode: "air" });
+  contacts.begin(b);
+  Object.assign(b, { x: 1.01141, y: .02737, z: -.50516, vx: -.52674, vy: -.02167, vz: .56842 });
+  Object.assign(b.support, { x: 1.01078, y: .03453, z: -.50378, yaw: 7.42417, pitch: .20931, roll: .01079 });
+  assert(!contacts.resolve(park, b));
+  assert(b.z === -.50516 && b.y < .02737, "A truck grazing the underside of a rail can keep moving forward");
+  Object.assign(b, { x: .69097, y: .05922, z: .16315, ground: .05922 });
+  contacts.begin(b);
+  Object.assign(b, { x: .68421, y: .06029, z: .1662, ground: .0531, vx: -.81216, vy: .117, vz: .3656 });
+  Object.assign(b.support, { x: .68032, y: .06632, z: .1676, yaw: 3.48672, pitch: -.60061, roll: 4.36014 });
+  assert(!contacts.resolve(park, b));
+  assert(Math.abs(b.support.x - b.x) < .008, "The two faces of a spine cannot shift a flipping deck to opposite sides");
+  for (const ramp of park.ramps.slice(10)) assert(interference(ramp, b.support) < .001);
+}
+
+console.log("PASS: " + trials + " ramp impacts, jumps and low clearances plus overlapping contacts checked against the board model.");

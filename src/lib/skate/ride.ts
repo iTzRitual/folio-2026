@@ -154,7 +154,8 @@ export class Trucks {
       longitudinal -= gravity * along * (1 - assist) * dt;
       longitudinal *= 1 - Math.abs(turn) * ride.carveDrag;
     }
-    const slip = (lateral + longitudinal * Math.sin(turn) * .32 - gravity * side * dt) * Math.exp(-ride.grip * dt);
+    let slip = (lateral + longitudinal * Math.sin(turn) * .32 - gravity * side * dt) * Math.exp(-ride.grip * dt);
+    if (!longitudinal && Math.abs(slip) < 1e-6) slip = 0;
     const limit = Math.max(ride.turbo, Math.abs(target));
     longitudinal = clamp(longitudinal, -limit, limit);
     b.vx = longitudinal * Math.cos(b.heading) + slip * Math.sin(b.heading);

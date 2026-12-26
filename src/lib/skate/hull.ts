@@ -36,6 +36,7 @@ function silhouette() {
       }
     }
     shape.push(axle, -board.truck, 0);
+    shape.push(sign > 0 ? board.casting.front : board.casting.rear, -board.casting.height, 0);
   }
   return new Float64Array(shape);
 }

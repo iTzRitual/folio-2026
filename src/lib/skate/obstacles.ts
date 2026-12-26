@@ -181,13 +181,15 @@ export class Obstacles {
         if (fromAbove || (!air && b.ground + step >= top && rise <= step)) {
           if (depth <= skin + clearance || !this.sample) continue;
           this.contacts.set(s, this.frame);
-          if (!s.rail && air && Math.cos(pose.roll) > 0 && b.vy <= 0 && b.y < top && b.ground < top - seam) {
+          const support = !s.rail || (carried && rise > step && Math.abs(b.x - s.x) <= Math.max(s.halfX, BOARD_SHAPE.track) &&
+            Math.abs(b.z - s.z) <= Math.max(s.halfZ, BOARD_SHAPE.track));
+          if (support && air && Math.cos(pose.roll) > 0 && b.vy <= 0 && b.y < top && b.ground < top - seam) {
             const drop = Math.min(rise, top - b.y);
             pose.y += drop;
             b.y += drop;
             b.vy = 0;
             const outward = b.vx * nx + b.vz * nz;
-            if (outward >= 0 && outward < tuning.slip) {
+            if (outward >= 0 && Math.hypot(b.vx, b.vz) < tuning.slip) {
               b.vx += nx * (tuning.slip - outward);
               b.vz += nz * (tuning.slip - outward);
             }
@@ -208,7 +210,8 @@ export class Obstacles {
           pose.y += this.top - this.low;
           continue;
         }
-        if (s.bottom > previous.ground && previous.y + flatHeight <= s.bottom + seam
+        if (s.bottom > previous.ground && (previous.y + flatHeight <= s.bottom + seam ||
+          (previous.y + BOARD_SHAPE.clearance < s.bottom && high - s.bottom < depth))
           && (insideSolid(s, previous.x, previous.z) || high - s.bottom < depth)) {
           const down = high - s.bottom + clearance;
           if (pose.y + hull.low - down >= b.ground - skin) {
