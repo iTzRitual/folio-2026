@@ -3,13 +3,13 @@
 import { SheetHtml } from "./ReadingPath";
 import { Text, useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useCallback, useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
 import { Color, MathUtils, Vector3, type Group, type MeshBasicMaterial } from "three";
 import { CONFIG, FONTS } from "@/config/constants";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useProjectHoverActions } from "@/context/ProjectHoverContext";
-import { useSweptColor } from "@/context/ThemeContext";
+import { useSweptColor, type ThemeRole } from "@/context/ThemeContext";
 import { projectsData } from "@/data/content";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { caseStudyStage } from "@/lib/caseStudyStage";
@@ -25,6 +25,15 @@ interface ProjectRowProps {
   startTrigger: boolean;
 }
 
+function useRowColor(role: ThemeRole, group: RefObject<Group | null>) {
+  const tone = useRef(new Color());
+  const color = useSweptColor(role, group, useCallback((hex: string) => {
+    tone.current.set(hex);
+  }, []));
+  useLayoutEffect(() => { tone.current.set(color); }, [color]);
+  return tone;
+}
+
 export function ProjectRow({ index, width, pitch, fontSize, compact, startTrigger }: ProjectRowProps) {
   const item = projectsData[index];
   const { pxTo3DWidth: unit } = useHeroLayout();
@@ -38,19 +47,17 @@ export function ProjectRow({ index, width, pitch, fontSize, compact, startTrigge
   const ink = useRef<MeshBasicMaterial>(null);
   const number = useRef<MeshBasicMaterial>(null);
   const marker = useRef<MeshBasicMaterial>(null);
-  const paper = useRef(new Color());
+  const paper = useRowColor("bg", group);
+  const title = useRowColor("textBody", group);
+  const detail = useRowColor("textSecondary", group);
   const secondary = useRef<MeshBasicMaterial>(null);
   const arrowInk = useRef<MeshBasicMaterial>(null);
   const rule = useRef<MeshBasicMaterial>(null);
   const strength = useRef(0);
-  const background = useSweptColor("bg", group, useCallback((hex: string) => {
-    paper.current.set(hex);
-  }, []));
   const color = useSweptColor("textPrimary", group, useCallback((hex: string) => {
-    for (const material of [ink, marker, secondary, arrowInk, rule]) material.current?.color.set(hex);
+    marker.current?.color.set(hex);
+    rule.current?.color.set(hex);
   }, []));
-
-  useLayoutEffect(() => { paper.current.set(background); }, [background]);
 
   const split = compact && item.slug === "magscan" && width < fontSize * 18;
   const annotation = "litepaper" in item ? "Litepaper" : item.slug === "folio-2026" ? "You’re here" : "";
@@ -84,14 +91,14 @@ export function ProjectRow({ index, width, pitch, fontSize, compact, startTrigge
     if (!visible) return;
     const amount = strength.current = reduced ? Number(active) :
       MathUtils.damp(strength.current, Number(active), CONFIG.detailsLayout.PROJECT_ROW_EASE, dt);
-    if (ink.current) ink.current.opacity = .78 + amount * .22;
-    if (marker.current && number.current) {
+    if (marker.current) {
+      const primary = marker.current.color;
       marker.current.opacity = amount;
-      number.current.color.copy(marker.current.color).lerp(paper.current, amount);
-      number.current.opacity = .68 + amount * .32;
+      ink.current?.color.lerpColors(title.current, primary, amount);
+      secondary.current?.color.lerpColors(detail.current, primary, amount);
+      arrowInk.current?.color.lerpColors(detail.current, primary, amount);
+      number.current?.color.lerpColors(detail.current, paper.current, amount);
     }
-    if (secondary.current) secondary.current.opacity = .72 + amount * .28;
-    if (arrowInk.current) arrowInk.current.opacity = .65 + amount * .35;
     if (rule.current) rule.current.opacity = .17 + amount * .78;
   });
 
@@ -99,7 +106,7 @@ export function ProjectRow({ index, width, pitch, fontSize, compact, startTrigge
     <group ref={group}>
       <LinkButtonPlate color={color} materialRef={marker} cornerRadius={size * .18}
         bounds={{ minX: 0, minY: -size * .52, maxX: size * 1.32, maxY: size * .52 }} />
-      <Text {...text} anchorX="center" position={[size * .66, 0, 0]} fontSize={size * .72}>
+      <Text {...text} anchorX="center" position={[size * .66, 0, 0]} fontSize={size * .8}>
         {String(index + 1).padStart(2, "0")}
         <meshBasicMaterial ref={number} {...material} />
       </Text>
