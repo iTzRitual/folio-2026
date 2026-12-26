@@ -47,8 +47,8 @@ export function Details({
     size,
     viewport,
     marginY,
-    leftX,
-    rightX,
+    leftX: heroLeft,
+    rightX: heroRight,
     pxTo3DWidth,
     pxTo3DHeight,
     titleSettledBottomY,
@@ -139,10 +139,10 @@ export function Details({
     prefersReducedMotion,
   ]);
 
+  const leftX = heroLeft - layout.sideOutset * pxTo3DWidth;
+  const rightX = heroRight + layout.sideOutset * pxTo3DWidth;
   const bodyColumnX = leftX + layout.bodyColumnOffset * pxTo3DWidth;
-
-  const rightTitleX =
-    rightX - viewport.width * CONFIG.detailsLayout.RIGHT_TITLE_OFFSET_MULT;
+  const rightTitleX = rightX - layout.skillsInset * pxTo3DWidth;
 
   useFrame((state) => {
     const baseY =
@@ -318,7 +318,7 @@ export function Details({
         <ProjectReel top={sectionY("projects").headingY} offset={layout.sections.projects.headingY}
           startTrigger={startTrigger && !!revealed.projects} />
       ) : (
-        <FeaturedProjects layout={layout} top={sectionY("projects").headingY}
+        <FeaturedProjects layout={layout} leftX={leftX} rightX={rightX} top={sectionY("projects").headingY}
           startTrigger={startTrigger && !!revealed.projects} />
       )}
 

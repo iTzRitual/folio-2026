@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-const viewports = [[960, 720], [1024, 768], [1440, 900], [1920, 1080]];
+const viewports = [[1024, 420], [901, 780], [960, 720], [1024, 768], [1440, 900], [1920, 1080]];
 
 export async function checkLayoutBrowser(devtools, sessionId, base) {
   const send = (method, params) => devtools.send(method, params, sessionId);
@@ -53,6 +53,15 @@ export async function checkLayoutBrowser(devtools, sessionId, base) {
             const row = await evaluate(findLine(line));
             assert.ok(row, `${label}/${section}: every measured line is rendered (${line})`);
             assert.ok(row.x >= -2 && row.x + row.width <= width + 2, `${label}/${section}: row leaves the viewport (${row.x}, ${row.width})`);
+          }
+          if (section === "experience") {
+            const skills = await evaluate(findLine("Skills"));
+            assert.ok(skills, `${label}: Skills heading is present`);
+            for (const line of lines) {
+              const row = await evaluate(findLine(line));
+              assert.ok(row.x + row.width + layout.bodyFontSize < skills.x,
+                `${label}: Experience crowds the Skills heading`);
+            }
           }
           const rect = await evaluate(findLine(first));
           assert.ok(Object.values(rect).slice(0, 4).every(Number.isFinite), `${label}/${section}: finite DOM geometry`);

@@ -18,11 +18,13 @@ import { ProjectRow } from "./ProjectRow";
 interface FeaturedProjectsProps {
   layout: DetailsLayout;
   top: number;
+  leftX: number;
+  rightX: number;
   startTrigger: boolean;
 }
 
-export function FeaturedProjects({ layout, top, startTrigger }: FeaturedProjectsProps) {
-  const { leftX, rightX, viewport, pxTo3DWidth: unit } = useHeroLayout();
+export function FeaturedProjects({ layout, leftX, rightX, top, startTrigger }: FeaturedProjectsProps) {
+  const { viewport, pxTo3DWidth: unit } = useHeroLayout();
   const { detailsScrollRef, progressRef, revealProgressRef } = useHeroTransition();
   const { reelRef, selectProject, resetHoveredPreview } = useProjectHoverActions();
   const group = useRef<Group>(null);

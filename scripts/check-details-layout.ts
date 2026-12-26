@@ -15,7 +15,7 @@ for (const [width, height] of [...detailsLayoutViewports, [2560, 1080]]) {
   const size = { viewportWidth: width, viewportHeight: height };
   const layout = calculateDetailsLayout(size);
   const mobile = mobileComposition(width, height);
-  const margin = mobile.compact ? mobile.edge : calculateHeroSafeZone(size).marginX;
+  const margin = mobile.compact ? mobile.edge : calculateHeroSafeZone(size).marginX - layout.sideOutset;
   const camera = new PerspectiveCamera(CONFIG.scene.CAMERA_FOV, width / height);
   camera.position.z = CONFIG.scene.CAMERA_REST_Z;
   camera.updateMatrixWorld();

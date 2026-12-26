@@ -41,6 +41,8 @@ export interface DetailsLayout {
     bodyTopOffset: number;
     bodyColumnOffset: number;
     bodyMaxWidth: number;
+    sideOutset: number;
+    skillsInset: number;
     bioLines: string[];
     bioImageWidth: number;
     bioImageHeight: number;
@@ -132,7 +134,7 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
     return {
         headingFontSize: heading, bodyFontSize: body, bodyLineHeight: pitch,
         projectLineHeight: reel.pitch, bodyTopOffset: heading * 1.65, bodyColumnOffset: 0,
-        bodyMaxWidth: content, bioLines, bioImageWidth, bioImageHeight,
+        bodyMaxWidth: content, sideOutset: 0, skillsInset: 0, bioLines, bioImageWidth, bioImageHeight,
         bioImageXOffset: content - bioImageWidth, bioImageY, bioTextOffset: 0, bioTextMaxWidth: content,
         projectStage: null, modelAnchorY, sectionLines, achievementRows, sections,
         contentHeight, usableHeight, overflow: Math.max(bioY, contentHeight - usableHeight),
@@ -154,13 +156,17 @@ export function calculateDetailsLayout({
     });
 
     const L = CONFIG.detailsLayout;
-    const contentWidth = viewportWidth - marginX * 2;
+    const safeWidth = viewportWidth - marginX * 2;
+    const contentWidth = Math.max(safeWidth, L.SHEET_MIN_WIDTH);
+    const sideOutset = (contentWidth - safeWidth) / 2;
+    const columnSpan = Math.min(viewportWidth, contentWidth * L.COLUMN_SPAN_LIMIT);
+    const skillsInset = columnSpan * L.RIGHT_TITLE_OFFSET_MULT;
 
     const headingFontSize = Math.min(
         Math.max(contentWidth * L.HEADING_SIZE_MULT, L.HEADING_MIN_PX),
         L.HEADING_MAX_PX,
     );
-    const bodyFontSize = headingFontSize * L.BODY_SIZE_MULT;
+    const bodyFontSize = Math.max(L.BODY_MIN_PX, headingFontSize * L.BODY_SIZE_MULT);
     const bodyLineHeight = bodyFontSize * L.BODY_LINE_HEIGHT_MULT;
     const bodyTopOffset = headingFontSize * L.BODY_TOP_OFFSET_MULT;
     const sectionGap = headingFontSize * L.SECTION_GAP_MULT;
@@ -183,12 +189,12 @@ export function calculateDetailsLayout({
         0,
     );
 
-    const bodyColumnOffset = widestHeading + viewportWidth * L.GAP_MULT;
+    const bodyColumnOffset = widestHeading + columnSpan * L.GAP_MULT;
     const bodyMaxWidth = contentWidth - bodyColumnOffset;
 
     const bioImageWidth = contentWidth * L.BIO_IMAGE_WIDTH_MULT;
     const bioImageHeight = bioImageWidth * L.BIO_IMAGE_ASPECT;
-    const bioTextOffset = bioImageWidth + viewportWidth * L.BIO_COLUMN_GAP_MULT;
+    const bioTextOffset = bioImageWidth + columnSpan * L.BIO_COLUMN_GAP_MULT;
     const bioTextMaxWidth = contentWidth - bioTextOffset;
 
     const bioLines = wrapParagraphs(
@@ -208,15 +214,18 @@ export function calculateDetailsLayout({
         Math.min(bodyLineHeight * L.PROJECT_ROW_PITCH_MULT, usableHeight / projectsData.length),
     );
     const projectHeight = projectLineHeight * projectsData.length;
+    const widest = Math.max(...projectsData.map(item =>
+        measureTextWidth(item.name, bodyFontSize, L.LETTER_SPACING, fontsReady),
+    ));
+    const rowEm = widest / bodyFontSize + 4.6;
+    const rowSpace = bodyMaxWidth - bodyFontSize * L.PROJECT_ROW_GAP_EM;
     const previewWidth = Math.min(
         viewportWidth * CONFIG.projectPreview.WIDTH_FRACTION,
         projectHeight * CONFIG.projectPreview.ASPECT,
         bodyMaxWidth * .52,
+        Math.max(bodyMaxWidth * .4, rowSpace - rowEm * L.BODY_MIN_PX),
     );
-    const rowWidth = bodyMaxWidth - previewWidth - bodyFontSize * L.PROJECT_ROW_GAP_EM;
-    const widest = Math.max(...projectsData.map(item =>
-        measureTextWidth(item.name, bodyFontSize, L.LETTER_SPACING, fontsReady),
-    ));
+    const rowWidth = rowSpace - previewWidth;
     const step = Math.round(viewportHeight * L.PROJECT_SCROLL_STEP);
     const projectStage = {
         topInset,
@@ -224,7 +233,7 @@ export function calculateDetailsLayout({
         travel: projectHeight <= usableHeight + 1 ? step * (projectsData.length - 1) : 0,
         previewWidth,
         rowWidth,
-        fontSize: Math.min(bodyFontSize * 1.1, rowWidth / (widest / bodyFontSize + 4.6)),
+        fontSize: Math.min(bodyFontSize * 1.1, rowWidth / rowEm),
     };
 
     const sectionLines: Record<DetailsListSectionKey, string[]> = {
@@ -317,6 +326,8 @@ export function calculateDetailsLayout({
         bodyTopOffset,
         bodyColumnOffset,
         bodyMaxWidth,
+        sideOutset,
+        skillsInset,
         bioLines,
         bioImageWidth,
         bioImageHeight,

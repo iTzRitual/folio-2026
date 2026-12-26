@@ -12,7 +12,7 @@ import { calculateDetailsLayout } from "../src/lib/detailsLayout";
 export const detailsLayoutViewports = [
   [320, 568], [390, 844], [430, 932], [600, 900], [768, 1024],
   [568, 320], [844, 390], [820, 1180],
-  [960, 720], [1024, 768],
+  [901, 780], [932, 430], [960, 720], [1024, 420], [1024, 768], [1440, 480],
   [1440, 900], [1920, 1080],
 ] as const;
 
@@ -54,7 +54,8 @@ export function checkDetailsLayout(fontsReady = false) {
         assert(projects.headingY + pitch * projectsData.length + stage.travel < achievements.headingY,
           "The last preview clears achievements");
         assert(stage.rowWidth + stage.previewWidth < layout.bodyMaxWidth, "Rows and film occupy separate columns");
-        assert(pitch >= 44 && stage.fontSize >= 12, "Every project has a readable target");
+        assert(pitch >= 44 && stage.fontSize > 14.99 && layout.bodyFontSize >= 15, "Body and project type stay readable");
+        assert(stage.previewWidth >= 240, "The preview stays legible beside the list");
         if (stage.travel) {
           for (let index = 0; index <= last; index++) {
             const distance = stage.step * index;
