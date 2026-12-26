@@ -217,6 +217,32 @@ for (const height of [375, 722, 844, 1440]) {
 console.log("PASS: the pickup holds fast forward motion, resumes once and cancels on interruption.");
 
 const frame = { screenCenter: new Vector3(0, 0.17, 0.15), screenWidth: 0.18, screenFront: 0.16, supportY: 0 };
+for (const fps of [30, 60, 120]) {
+  const dt = 1 / fps;
+  const journey = createRecordJourney(false);
+  const contact = journey.contact!;
+  const view = new PerspectiveCamera(CONFIG.scene.CAMERA_FOV, 16 / 9);
+  const tick = (to: number) => {
+    const previous = contact.progress;
+    contact.seek(to);
+    view.position.set(0, 0, 5);
+    view.quaternion.identity();
+    journey.frame(view, frame, DEBUG_DEFAULTS, frame.screenWidth, false, dt);
+    assert.ok(Math.abs(contact.progress - previous) <= paper.MAX_SPEED * dt + 1e-6,
+      `Camera velocity jumped at ${previous} on the way to ${to} at ${fps} FPS`);
+  };
+  for (let i = 1; i <= fps; i++) {
+    const target = .25 * i / fps;
+    const expected = target + (contact.progress - target) * Math.exp(-12 * dt);
+    tick(target);
+    close(contact.progress, expected);
+  }
+  for (const to of [1, 0, 1]) {
+    for (let i = 0; i < fps * 2; i++) tick(to);
+    close(contact.progress, to);
+  }
+}
+
 for (const aspect of [360 / 915, 390 / 844, 320 / 568, 768 / 1024]) {
   const view = new PerspectiveCamera(CONFIG.scene.CAMERA_FOV, aspect);
   const journey = createRecordJourney(false);

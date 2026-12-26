@@ -46,8 +46,7 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
       const step = dt * paper.MAX_SPEED;
       const u = contact.exitView ? 1 : reduced ? Number(requested > .5) :
         MathUtils.clamp(MathUtils.damp(contact.progress, requested, 12, dt),
-          contact.progress > paper.REACH_START ? contact.progress - step : 0,
-          Math.max(paper.REACH_START, contact.progress) + step);
+          contact.progress - step, contact.progress + step);
       contact.progress = Math.abs(u - requested) < .0001 ? requested : u;
       const uCamera = Math.min(1, contact.progress / .94);
       const t = uCamera + uCamera * uCamera * (1 - uCamera);
