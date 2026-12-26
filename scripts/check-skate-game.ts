@@ -78,9 +78,9 @@ function testRun(portrait = false) {
       run(.17);
     }
     key("KeyW", true);
-    const speed = boost ? ride.turbo : ride.cruise;
     const time = (ride.ollie + Math.sqrt(ride.ollie ** 2 - 2 * ride.gravity * rail.y)) / ride.gravity;
-    until(() => board.x >= rail.x1 + BOARD_LENGTH / 2 - speed * time, "ollie before low rail");
+    until(() => board.x >= rail.x1 + BOARD_LENGTH / 2 - board.speed * time, "ollie before low rail");
+    if (boost) assert(board.speed > ride.cruise);
     assert.equal(board.mode, "ride");
     draw(input, "ollie");
     until(() => board.mode === "grind", "landing on low rail", 1);
@@ -515,7 +515,7 @@ for (const boost of [false, true]) {
     tap("KeyW");
     run(.18);
   }
-  assert(board.boost === 0 && board.speed >= ride.turbo * .95 && board.speed <= ride.turbo);
+  assert(board.boost === 0 && board.speed > ride.cruise && board.speed < .6);
   key("KeyS", true);
   run(tick);
   assert(board.braking && board.vx > ride.cruise);
@@ -736,7 +736,7 @@ for (const portrait of [false, true]) {
     until(() => board.mode === "grind", "kickflip onto the rear rail", 1);
     input.set("left", true);
     if (pop) input.flick("ollie");
-    until(() => board.heading > (pop ? .8 : 1.3), "steering towards the rear wall", .61);
+    until(() => board.heading > (pop ? .9 : 1.3), "steering towards the rear wall", .61);
     input.set("left", false);
     until(() => board.wallRide, "transfer from rear rail to wall", 1.5);
     assert.deepEqual(tricks(), ["Kickflip", "50-50 Grind", ...(pop ? ["Ollie"] : []), "Wallride", "Rail to Wall"]);

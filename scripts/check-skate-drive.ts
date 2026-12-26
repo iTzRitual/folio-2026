@@ -14,7 +14,7 @@ for (const control of ["key", "stick", "dpad"]) {
     const { board, input } = game;
     const pad = new SkatePad(input, noop, noop, noop);
     const sample = new PadSample();
-    for (let i = 0; i < 96; i++) {
+    for (let i = 0; i < 160; i++) {
       const forward = !tap || i % 24 < 10;
       if (control === "key") {
         input.set("up", forward);
@@ -28,13 +28,33 @@ for (const control of ["key", "stick", "dpad"]) {
       const speed = board.speed;
       game.update(tick);
       assert.equal(board.mode, "ride");
-      assert(board.speed - speed < .032);
-      assert(board.speed <= (tap ? ride.turbo : ride.cruise));
+      assert(board.speed - speed < .016);
+      assert(board.speed <= (tap ? ride.push.maxSpeed : ride.cruise));
+      if (tap && i === 83) assert(board.speed > ride.cruise && board.speed < .57);
+      if (tap && i === 119) assert(board.speed > .6 && board.speed < .69);
     }
     assert.equal(board.crouch, 1);
-    assert.equal(board.speed, tap ? ride.turbo : ride.cruise);
+    assert.equal(board.speed, tap ? ride.push.maxSpeed : ride.cruise);
     assert.equal(board.boost, 0);
   }
+}
+
+{
+  const game = new SkateGame(false, noop);
+  const { board, input } = game;
+  for (let i = 0; i < 32; i++) {
+    input.set("up", i < 9);
+    game.update(tick);
+  }
+  assert(board.speed > .07 && board.speed < .12);
+  board.speed = board.vx = ride.turbo;
+  for (let i = 0; i < 18; i++) {
+    input.set("up", i % 12 < 6);
+    const speed = board.speed;
+    game.update(tick);
+    assert(board.speed <= speed && board.speed > speed - .004);
+  }
+  assert(board.speed > ride.push.maxSpeed);
 }
 
 for (const first of ["up", "down"] as const) {
@@ -96,7 +116,7 @@ for (const brake of [false, true]) {
   let fastest = 0;
   for (let i = 0; i < 110; i++) {
     input.set("up", i < 8 || i >= 18);
-    input.set("down", brake && i >= 55);
+    input.set("down", brake && fastest > ride.turbo);
     const speed = board.speed;
     game.update(tick);
     assert(speed - board.speed <= ride.braking * tick + 1e-6);

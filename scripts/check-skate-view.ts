@@ -395,9 +395,9 @@ for (const portrait of [false, true]) {
     const game = new SkateGame(portrait, event => score.accept(event));
     const { board, park, input } = game;
     const rig = new SkateCamera(park);
-    const z = -.515;
-    const y = park.groundHeight(board.x, z);
-    Object.assign(board, { y, ground: y, z, heading: Math.PI });
+    const x = park.roof.right - .025, z = -.515;
+    const y = park.groundHeight(x, z);
+    Object.assign(board, { x, y, ground: y, z, heading: Math.PI });
     input.set("up", true);
     input.set("crouch", true);
     const push = pushCadence(input);

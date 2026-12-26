@@ -107,7 +107,7 @@ export class Trucks {
     this.pushTime = Math.min(1, t + dt / ride.push.duration);
     const impulse = this.strength * .5 * (Math.cos(Math.PI * t) - Math.cos(Math.PI * this.pushTime));
     if (this.pushTime === 1) this.strength = 0;
-    return speed + Math.min(impulse, Math.max(0, ride.turbo - speed));
+    return speed + Math.min(impulse, Math.max(0, ride.push.maxSpeed - speed));
   }
 
   private drive(b: SkateBoard, throttle: number, park: Park) {
@@ -173,7 +173,7 @@ export class Trucks {
       const rollingUp = longitudinal * target > 0;
       const pump = rollingUp ? Math.abs(throttle) * MathUtils.smoothstep(speed, .03, .17) : 0;
       const effort = pushing ? power * Math.min(1, 2 / scale) : drag;
-      if (pushing || !this.carry || speed > ride.turbo) longitudinal = approach(longitudinal, target, dt * effort);
+      if (pushing || !this.carry || speed > ride.push.maxSpeed) longitudinal = approach(longitudinal, target, dt * effort);
       const uphill = gravity * along * target > 0;
       const assist = uphill ? (ramp?.kind === "bridge" ? Math.abs(throttle) : ride.pump * pump) : 0;
       longitudinal -= gravity * along * (1 - assist) * dt;

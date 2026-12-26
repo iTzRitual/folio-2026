@@ -47,8 +47,8 @@ export const SKATE = {
     boostCone: .96,
     pushWindow: .1,
     push: {
-      tap: .072, stride: .2, duration: .115, carry: .31,
-      short: .09, long: .19, recovery: .135, rhythm: .4, engage: .72, release: .28,
+      tap: .04, stride: .085, duration: .15, carry: .28, maxSpeed: .73,
+      short: .09, long: .19, recovery: .15, rhythm: .4, engage: .72, release: .28,
     },
     crouch: { compress: .18, release: .14, extraPop: .03 },
     steerWindow: .026,
