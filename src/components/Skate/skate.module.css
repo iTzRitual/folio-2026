@@ -162,6 +162,33 @@
 }
 .devices button[aria-pressed=true] { color: white; box-shadow: inset 0 -2px var(--acid) }
 .devices button[aria-pressed=true] svg { color: var(--acid) }
+.guide p { margin: 12px 0; text-transform: none; line-height: 1.4; font-size: 14px; color: #c4c9d4; font-weight: 500; text-wrap: pretty }
+.guide p:last-child { margin-bottom: 0 }
+.preview {
+  --dial: 108px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--dial) minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  flex: none;
+  padding: 6px 0;
+  border-bottom: 1px solid #ffffff24;
+}
+.preview > div { min-width: 0 }
+.preview span { color: #ffda50; font-size: 10px; letter-spacing: .06em }
+.preview h3 { font: 900 20px/1.1 var(--font-karla, "Arial Black"), sans-serif; letter-spacing: -.025em; margin-top: 4px }
+.preview p { font-size: 13px; margin: 4px 0 0; min-height: 2.8em }
+.replay { display: block; width: 100%; height: auto; pointer-events: none }
+.preview .repeat { padding: 0; width: 44px; height: 44px; color: #ffda50; border-radius: 50% }
+.playhead { stroke-dasharray: .0001 3; stroke-dashoffset: 1; --initial: 0 }
+@keyframes replayStroke {
+  from { stroke-dashoffset: var(--initial, 1) }
+  to { stroke-dashoffset: calc(var(--initial, 1) - 1) }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .trail, .playhead { animation: replayStroke var(--duration) linear .15s backwards }
+}
 .guideBody {
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -171,8 +198,6 @@
   scrollbar-width: thin;
 }
 .guideBody:focus-visible { outline: 1px solid #fff9; outline-offset: -1px }
-.guide p { margin: 12px 0; text-transform: none; line-height: 1.4; font-size: 14px; color: #c4c9d4; font-weight: 500; text-wrap: pretty }
-.guide p:last-child { margin-bottom: 0 }
 .guide table { border-collapse: collapse; table-layout: fixed; width: 100%; text-align: left; font-size: clamp(11px, 1vw, 13px) }
 .guide th, .guide td { border-bottom: 1px solid #ffffff20; padding: 4px 2px; line-height: 1.24 }
 .guide thead { color: #acb3c0; font-size: 10px; letter-spacing: .05em }
@@ -187,10 +212,22 @@
 .rim { fill: #20232a; stroke: #505663; stroke-width: 1.5 }
 .mark { color: #606776 }
 .mark[data-landed] { color: var(--acid) }
-.flick, .sequence { color: var(--acid) }
+.flick { color: var(--acid) }
 .sequence { max-width: calc(100% - 23px); height: auto }
-.comboList .diagram { justify-content: space-between; padding-inline: 5px }
-.comboList td { padding-block: 5px }
+.comboList .diagram {
+  width: 100%;
+  min-height: 36px;
+  justify-content: space-between;
+  padding: 3px 5px;
+  background: transparent;
+  color: var(--acid);
+  border-color: transparent;
+  touch-action: pan-y;
+  scroll-margin-top: 30px;
+}
+.comboList .diagram[aria-pressed=true] { border-color: #ffda5099; background: #ffda5010; color: #ffda50 }
+.comboList .diagram:focus-visible { outline-offset: -2px }
+.comboList td { padding-block: 1px }
 .timing th:first-child { width: 38% }
 .timing th:last-child { width: 24px }
 .timing th:nth-child(2) { text-align: left }
@@ -244,21 +281,42 @@
   .comboList thead { display: none }
   .comboList tbody, .comboList { display: block }
   .comboList tr { display: grid; grid-template-columns: minmax(0, 1fr) min(63%, 244px); align-items: center; border-bottom: 1px solid #ffffff24; padding-block: 3px }
-  .comboList tr th, .comboList tr td { border: 0; padding: 3px 0 }
+  .comboList tr th, .comboList tr td { border: 0; padding: 0 }
   .comboList tr th:first-child { width: auto; grid-row: span 2; padding-right: 10px; text-align: left }
-  .comboList .diagram { padding-inline: 0; gap: 5px }
+  .comboList .diagram { padding-inline: 3px; gap: 5px; scroll-margin-top: 2px }
   .comboList .diagram span { display: block; color: #acb3c0; font-size: 9px; width: 26px; flex: none }
   .comboList .sequence { max-width: calc(100% - 50px) }
+  .preview { --dial: 94px; gap: 9px }
+  .preview h3 { font-size: 17px }
+  .preview p { font-size: 12px }
 }
 @media (max-width: 540px) {
   .guide h2 { font-size: 28px }
   .guide header span, .tabs button { font-size: 10px }
-  .guide p { font-size: 13px }
+  .guideBody p { font-size: 13px }
   .guide th { overflow-wrap: anywhere }
   .guide footer button { font-size: 10px; gap: 5px }
   .timing td div { font-size: 12px; gap: 4px }
   .diagram { gap: 5px }
   .hud nav kbd { display: none }
+}
+@media (max-width: 430px) {
+  .preview { --dial: 84px; grid-template-columns: var(--dial) minmax(0, 1fr); min-height: 110px; gap: 10px }
+  .preview span { font-size: 9px }
+  .preview h3 { font-size: 15px }
+  .preview p { line-height: 1.3; min-height: 3.9em }
+  .preview .repeat {
+    position: absolute;
+    top: calc(50% - var(--dial) / 2);
+    left: 0;
+    width: var(--dial);
+    height: var(--dial);
+    align-items: flex-end;
+    justify-content: flex-end;
+    background: transparent;
+    border: 0;
+  }
+  .repeat svg { background: #111317; border-radius: 50%; padding: 2px; outline: 1px solid #ffda5080 }
 }
 @media (max-width: 360px) {
   .hud nav button { padding: 0 5px }
@@ -268,8 +326,7 @@
   .guide h2 { font-size: 29px }
   .tabs, .guide footer { margin-top: 10px }
   .guide small { margin-top: 8px }
-  .guide p { margin-block: 8px }
-  .guide .comboList td { padding-block: 3px }
+  .guideBody p { margin-block: 8px }
 }
 @media (max-height: 575px) {
   .guide { padding-block: 4px }
@@ -278,10 +335,24 @@
   .tabs, .guide footer { margin-top: 6px }
   .devices { margin: 0 }
   .guide small { display: none }
+  .preview { --dial: 66px; min-height: 0; padding-block: 3px }
+  .preview h3 { font-size: 15px; margin: 0; display: inline }
+  .preview p { min-height: 0; font-size: 12px; margin: 2px 0 0; line-height: 1.25 }
+  .preview span { margin-right: 8px }
+}
+@media (max-height: 400px) and (min-width: 500px) {
+  .guide > div { position: relative; padding-block: 4px }
+  .guide header { min-height: 44px; align-items: center; justify-content: flex-start; gap: 16px }
+  .devices { position: absolute; top: 4px; right: clamp(12px, 2.2vw, 24px); border-bottom: 0 }
+  .tabs { margin-top: 0 }
+  .guide thead th { padding-block: 3px }
 }
 @media (max-height: 500px) {
   .touch div { grid-template-columns: repeat(2, 70px) }
 }
 @media (prefers-reduced-motion: reduce) {
   .hud button, .draw:not([data-drawing]) > * { transition: none }
+  .preview { grid-template-columns: var(--dial) minmax(0, 1fr) }
+  .preview .repeat { display: none }
+  .comboList .diagram:active { transform: none }
 }

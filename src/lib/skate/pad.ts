@@ -17,6 +17,7 @@ const { rest, shoulder, lift, diagonalHold, drift, centerHold, retreat, reach: m
 
 export class SkatePad {
   scroll?: (direction: number, now: number) => void;
+  choose?: (x: number, y: number) => void;
   private buttons = 0;
   private motor?: GamepadHapticActuator;
   private analog = false;
@@ -100,11 +101,15 @@ export class SkatePad {
       return;
     }
     if (paused) {
-      const direction = mask & (keys.up | keys.down)
+      const direction = !this.choose && mask & (keys.up | keys.down)
         ? Number(!!(mask & keys.down)) - Number(!!(mask & keys.up)) : pad.axes[1] || 0;
       if (Math.abs(direction) > deadZone) this.scroll?.(direction, now);
-      if (pressed & (keys.left | keys.brake)) this.page?.(-1);
-      if (pressed & (keys.right | keys.boost)) this.page?.(1);
+      const x = Number(!!(pressed & keys.right)) - Number(!!(pressed & keys.left));
+      const y = Number(!!(pressed & keys.down)) - Number(!!(pressed & keys.up));
+      if (pressed & keys.brake) this.page?.(-1);
+      else if (pressed & keys.boost) this.page?.(1);
+      else if (this.choose && (x || y)) this.choose(x, y);
+      else if (x) this.page?.(x);
       this.buttons = mask;
       return;
     }

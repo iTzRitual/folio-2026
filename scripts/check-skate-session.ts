@@ -3,6 +3,7 @@ import "./check-skate-grind";
 import "./check-skate-slide";
 import "./check-skate-spin";
 import "./check-skate-trick-input";
+import "./check-skate-guide";
 import "./check-skate-flips";
 import "./check-skate-view";
 import "./check-skate-support";
