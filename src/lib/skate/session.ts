@@ -79,7 +79,8 @@ export class SkateSession {
 
   get meter() {
     if (this.score.status === "landing") return this.score.remaining / this.score.grace;
-    return this.game.board.charge;
+    if (this.score.status === "active" && this.score.count) return 1;
+    return Math.max(this.game.board.charge, this.game.board.boost);
   }
 
   preferKeyboard = () => {

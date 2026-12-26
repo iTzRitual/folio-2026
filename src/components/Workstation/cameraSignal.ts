@@ -10,14 +10,20 @@ vec3 cameraOverlay(vec3 color, vec2 uv) {
     if (uv.y > .5) sampleUv.y = 1. - sampleUv.y;
     else if (cameraStamp > 0.) {
       vec2 center = vec2(.5, .25);
-      sampleUv = center + (sampleUv - center) * (1. + .15 * cameraStamp);
+      sampleUv = center + (sampleUv - center) * (1. - .09 * cameraStamp);
       sampleUv.y = min(sampleUv.y, .5);
     }
     vec4 hud = texture2D(cameraHud, sampleUv);
     color = mix(color, hud.rgb, hud.a);
   }
-  if (cameraMeter > 0. && abs(uv.x - .5) < .16 && abs(uv.y - .031) < .006)
-    color = uv.x < .34 + cameraMeter * .32 ? vec3(.72, 1., .07) : vec3(.014);
+  vec2 bar = (vec2(uv.x, 1. - uv.y) * vec2(960., 720.) - vec2(93., 66.)) / vec2(207., 16.);
+  if (bar.x > 0. && bar.x < 1. && bar.y > 0. && bar.y < 1.) {
+    float fill = step(bar.x, cameraMeter);
+    float rib = smoothstep(.08, .19, fract(bar.x * 14. + bar.y * .21));
+    vec3 cyan = mix(vec3(.01, .09, .16), vec3(.03, .38, .68), rib);
+    vec3 heat = mix(vec3(.93, .018, .035), vec3(1., .74, .04), bar.x * bar.x);
+    color = mix(cyan, heat * (.58 + .42 * rib), fill) * (1.1 - .35 * bar.y);
+  }
   return color;
 }
 float fpvNoise(vec2 cell) {

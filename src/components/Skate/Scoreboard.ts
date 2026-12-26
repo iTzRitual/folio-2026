@@ -3,12 +3,22 @@ import { SKATE } from "@/config/skate";
 import type { SkateSession } from "@/lib/skate/session";
 
 const format = new Intl.NumberFormat("en-US");
-const acid = "#dcff4b";
-const ink = "#080b13";
-const white = "#fbfcff";
-const red = "#ff7468";
-const width = 960, strip = 144;
-const middle = width / 2;
+const ink = "#100e14", white = "#fffdf1", yellow = "#ffda50", blue = "#5cdafb", red = "#ff553f";
+const width = 960, strip = 144, middle = width / 2;
+const letters = '"Deck Wide", "Arial Black", sans-serif';
+const digits = '"Deck Stencil", Impact, sans-serif';
+let typefaces: Promise<unknown> | undefined;
+
+function loadType() {
+  if (!typefaces) {
+    const faces = [
+      new FontFace("Deck Wide", "url(/fonts/skate/russo-one.woff2)"),
+      new FontFace("Deck Stencil", "url(/fonts/skate/stardos-stencil.woff2)", { weight: "700" }),
+    ];
+    typefaces = Promise.allSettled(faces.map(async face => document.fonts.add(await face.load())));
+  }
+  return typefaces;
+}
 
 export function createScoreboard() {
   const canvas = document.createElement("canvas");
@@ -17,73 +27,111 @@ export function createScoreboard() {
   const ctx = canvas.getContext("2d")!;
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
-  const family = getComputedStyle(document.body).getPropertyValue("--font-karla").trim() || "Arial";
   ctx.lineJoin = "round";
-  ctx.textBaseline = "alphabetic";
   let revision = -1;
   let count = 0, stamp = 0;
   let previous: SkateSession["score"]["status"] = "idle";
+  void loadType().then(() => { revision = -1; });
 
-  function type(size: number) {
-    ctx.font = "800 " + size + "px " + family + ", Arial, sans-serif";
+  function type(size: number, numeric = false) {
+    ctx.font = (numeric ? "700 " : "400 ") + size + "px " + (numeric ? digits : letters);
   }
 
-  function label(text: string, x: number, y: number, color: string, maxWidth: number) {
-    ctx.lineWidth = 6;
+  function label(text: string, x: number, y: number, color: string, maxWidth: number, outline = 5) {
     ctx.strokeStyle = ink;
+    ctx.lineWidth = outline;
+    ctx.strokeText(text, x + 1.5, y + 3, maxWidth);
     ctx.strokeText(text, x, y, maxWidth);
     ctx.fillStyle = color;
     ctx.fillText(text, x, y, maxWidth);
   }
 
-  function score(title: string, value: number, right: boolean) {
+  function score(run: SkateSession) {
     ctx.save();
-    ctx.translate(right ? width - 46 : 46, 0);
-    ctx.transform(1, 0, -.12, 1, 6, 0);
-    ctx.textAlign = right ? "right" : "left";
-    type(29);
-    label(title, 0, 49, white, 260);
-    type(66);
-    label(format.format(value), 0, 104, right ? acid : white, 254);
+    const plaque = new Path2D("M43 40L68 49L78 25L88 43L105 33L235 31L225 62L315 61L306 87L292 87L286 99L284 87L110 89L104 103L101 90L82 89L61 104L60 83L28 84L52 69L32 60L53 57Z");
+    ctx.strokeStyle = yellow;
+    ctx.fillStyle = ink;
+    ctx.lineWidth = 3;
+    ctx.shadowColor = "#ffc010af";
+    ctx.shadowBlur = 10;
+    ctx.stroke(plaque);
+    ctx.shadowBlur = 0;
+    ctx.fill(plaque);
+    ctx.fillStyle = yellow;
+    ctx.fill(new Path2D("M72 47L91 45L70 65L86 62L56 92L66 71L54 74Z"));
+    ctx.save();
+    ctx.transform(1, -.02, -.22, 1, 100, 60);
+    type(34);
+    label("SCORE", 0, 0, yellow, 122, 3);
+    ctx.restore();
+    type(45, true);
+    label(format.format(run.score.total), 245, 61, white, 219);
+    ctx.fillStyle = "#132b38";
+    ctx.fillRect(93, 66, 207, 16);
+    type(21);
+    label("BEST  " + format.format(run.score.best.score), 116, 113, white, 217, 4);
+    if (run.score.status === "record") label("NEW BEST!", 116, 136, yellow, 160, 4);
+    const b = run.game.board;
+    const state = run.message || (b.wallRide ? "Wallride" : b.sliding ? "Slide" : b.braking ? "Brake" : b.boost > .25 ? "Turbo" : "");
+    if (state) {
+      ctx.textAlign = "right";
+      type(27);
+      label(state, width - 49, 60, yellow, 390);
+    }
     ctx.restore();
   }
 
-  function tag(text: string, y: number, size: number, maxWidth: number, highlight: boolean) {
-    ctx.save();
+  function line(text: string, y: number, size: number, bail: boolean) {
     type(size);
-    const length = Math.min(maxWidth, ctx.measureText(text).width);
+    const parts = text.split(" + ");
+    const gap = ctx.measureText(" + ").width;
+    const length = ctx.measureText(text).width;
+    ctx.save();
     ctx.translate(middle, y);
-    ctx.transform(1, 0, -.13, 1, -2, 0);
-    ctx.fillStyle = highlight ? acid : "rgba(6,9,16,.91)";
-    ctx.fillRect(-length / 2 - 14, -size, length + 28, size + 8);
-    ctx.textAlign = "center";
-    ctx.fillStyle = highlight ? ink : white;
-    ctx.fillText(text, 0, -2, maxWidth);
+    ctx.scale(Math.min(1, (width - 125) / length), 1);
+    let cursor = -length / 2;
+    for (const [i, name] of parts.entries()) {
+      if (i) {
+        label(" + ", cursor, 0, bail ? red : white, gap);
+        cursor += gap;
+      }
+      const size = ctx.measureText(name).width;
+      const color = /Gap|Transfer|Rail to Wall|Wall to Rail|Rail Hop/.test(name) ? blue : white;
+      label(name, cursor, 0, bail ? red : color, size);
+      cursor += size;
+    }
     ctx.restore();
   }
 
   function combo({ status, points, count, base, multiplier, tricks }: SkateSession["score"]) {
     const bail = status === "bail";
     if (!points && !bail) return;
-    const record = status === "record";
-    const banked = status === "banked" || record;
-    const title = bail ? "BAIL" : record ? "NEW BEST" : banked ? "LANDED" : format.format(base);
-    const amount = bail ? points ? "−" + format.format(points) : "×" : banked ? "+" + format.format(points) : "×" + multiplier;
-    ctx.save();
-    type(54);
-    const left = ctx.measureText(title).width, right = ctx.measureText(amount).width;
-    ctx.translate(middle, strip + (tricks.length ? 60 : 89));
-    ctx.transform(1, 0, -.14, 1, 0, 0);
-    ctx.scale(Math.min(1, (width - 100) / (left + 14 + right)), 1);
-    ctx.textAlign = "left";
-    const start = -(left + 14 + right) / 2;
-    label(title, start, 0, white, left);
-    label(amount, start + left + 14, 0, bail ? red : acid, right);
-    ctx.restore();
-    if (tricks.length) {
-      const line = (count > 3 ? "… + " : "") + tricks.slice(-3).join(" + ").toUpperCase();
-      tag(line, strip + 101, 34, width - 122, record);
+    const banked = status === "banked" || status === "record";
+    const text = bail ? points ? "−" + format.format(points) : "BAIL!" : banked
+      ? format.format(points) : format.format(base) + "  X  " + multiplier;
+    type(32);
+    const last = tricks.slice(-5);
+    const rows = [(count > last.length ? "… + " : "") + last.join(" + ")];
+    let span = ctx.measureText(rows[0]).width;
+    if (span > width - 128) {
+      for (let split = 1; split < last.length; split++) {
+        const top = (count > last.length ? "… + " : "") + last.slice(0, split).join(" + ") + " +";
+        const bottom = last.slice(split).join(" + ");
+        const extent = Math.max(ctx.measureText(top).width, ctx.measureText(bottom).width);
+        if (extent >= span) continue;
+        span = extent;
+        rows[0] = top;
+        rows[1] = bottom;
+      }
     }
+    ctx.save();
+    type(54, true);
+    ctx.translate(middle, strip + (tricks.length ? rows.length === 2 ? 44 : 60 : 78));
+    ctx.scale(.77, 1);
+    ctx.textAlign = "center";
+    label(text, 0, 0, bail ? red : banked ? blue : yellow, 730, 5);
+    ctx.restore();
+    if (tricks.length) rows.forEach((row, i) => line(row, strip + (rows.length === 2 ? 77 + i * 31 : 98), rows.length === 2 ? 28 : 33, bail));
   }
 
   function update(run: SkateSession, dt: number) {
@@ -96,12 +144,8 @@ export function createScoreboard() {
     previous = current.status;
     revision = run.snapshot();
     ctx.clearRect(0, 0, width, strip * 2);
-    score("SCORE", run.score.total, false);
-    score("BEST COMBO", run.score.best.score, true);
-    const { sliding, wallRide, braking, boost } = run.game.board;
-    const state = run.message || (wallRide ? "Wallride" : sliding ? "Slide" : braking ? "Brake" : boost > .25 ? "Turbo" : "");
-    if (state) tag(state.toUpperCase(), 72, 28, 330, true);
-    combo(run.score);
+    score(run);
+    combo(current);
     texture.needsUpdate = true;
   }
 
