@@ -34,7 +34,9 @@ function observeLoop(record) {
       mask: getComputedStyle(paper.firstElementChild).maskImage,
     };
   };
+  const advance = () => { time += 1000 / 30; };
   window.loopTest = {
+    advance,
     async select(index) {
       const buttons = controls.querySelectorAll("button[aria-label^='" + index + ".']");
       if (buttons.length !== 1) throw Error("Missing variant " + index);
@@ -46,7 +48,7 @@ function observeLoop(record) {
       return buttons[0].getAttribute("aria-pressed") === "true";
     },
     async sample(p, withInk = false) {
-      time += 1000 / 30;
+      advance();
       change.call(range, Math.round(p * 1000));
       range.dispatchEvent(new Event("input", { bubbles: true }));
       await next();
@@ -95,7 +97,7 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     await at(desk);
     const tv = `document.querySelector('[data-scene-action="Use TV"]:not([hidden])')`;
     const leave = `document.querySelector('button[aria-label="Back to desk"]:not([hidden])')`;
-    await wait(`!!${tv}`);
+    await wait(`!!${tv} && !document.documentElement.classList.contains("lenis-scrolling")`);
     const center = await evaluate(`(() => {
       const { x, y, width, height } = ${tv}.getBoundingClientRect();
       return { x: x + width / 2, y: y + height / 2 };
@@ -236,7 +238,8 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     const desk = travel.offsetTop - innerHeight;
     return { desk, contact: desk + travel.offsetHeight };
   })()`);
-  await wait(activeCV);
+  const waitForControls = () => wait(`(window.loopTest.advance(), ${activeCV})`);
+  await waitForControls();
   if (!process.env.LOOP_FRAMES) {
     const compare = "document.querySelector('[aria-label=\"Porównaj trzy wersje Dryfu\"]')";
     await evaluate(`${compare}.click()`);
@@ -250,7 +253,7 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
   const variants = process.env.LOOP_DRIFTS ? drifts : [...drifts, 2, 3, 4, 5, 6, 7];
   for (const index of variants) {
     assert(await evaluate(`window.loopTest.select(${JSON.stringify(index)})`));
-    await wait(activeCV);
+    await waitForControls();
     const start = Date.now();
     let previous = 0;
     let initialTop = 0;
