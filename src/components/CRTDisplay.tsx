@@ -22,6 +22,7 @@ import {
 import type { MonitorState } from "@/lib/monitorState";
 import { crtMorph } from "@/lib/crtScreen";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
+import { createCRTLight } from "./Workstation/crtLight";
 import type { LoopView } from "./Workstation/LoopView";
 
 const vertexShader = `
@@ -134,6 +135,7 @@ void main() {
 
 export type CRTDisplayHandle = {
   desktopScene: THREE.Scene;
+  light: THREE.Texture;
   prepareFrame(onRendered: () => void): void;
   mapContentUv(source: THREE.Vector2, target: THREE.Vector2): boolean;
 };
@@ -195,13 +197,14 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
       defines: { BLACK_GLASS_MARGIN: 1 },
       uniforms: material.uniforms,
     });
-    return { scene, camera, material, marginMaterial, target };
+    return { scene, camera, material, marginMaterial, target, light: createCRTLight(material.uniforms) };
   }, [monitorUniforms, loopSignal]);
 
   useImperativeHandle(
     ref,
     () => ({
       desktopScene: resources.scene,
+      light: resources.light.texture,
       prepareFrame: onRendered => { warmFrame.current = onRendered; },
       mapContentUv: (source, target) =>
         mapMonitorScreenUv(source, target, monitorUniforms),
@@ -210,6 +213,7 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
   );
 
   useEffect(() => () => {
+    resources.light.dispose();
     resources.target.dispose();
     resources.material.dispose();
     resources.marginMaterial.dispose();
@@ -278,6 +282,7 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
       gl.autoClear = true;
       gl.setRenderTarget(target);
       gl.render(scene, screenCamera);
+      resources.light.render(gl, screenCamera, delta);
     } finally {
       gl.setRenderTarget(previousTarget);
       gl.autoClear = autoClear;

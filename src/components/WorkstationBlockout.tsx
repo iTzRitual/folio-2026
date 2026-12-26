@@ -65,9 +65,9 @@ export function DesktopProxies({ supportY, worldScale, portrait }: { supportY: n
       <WorkstationAsset url={CONFIG.workstation.MOUSE_MODEL_URL} intensity={CONFIG.workstation.MOUSE_ENV_INTENSITY} />
     </group>
     {!portrait && <WorkstationController supportY={supportY} />}
-    <group position={[portrait ? desk.LAMP_X : 0, 0, portrait ? desk.LAMP_Z : 0]}>
+    {CONFIG.workstation.LEVITATING_LAMP.VISIBLE && <group position={[portrait ? desk.LAMP_X : 0, 0, portrait ? desk.LAMP_Z : 0]}>
       <LevitatingLamp supportY={supportY} worldScale={worldScale} disabled={portrait} />
-    </group>
+    </group>}
   </group>;
 }
 

@@ -319,6 +319,15 @@ export const CONFIG = {
     SETTLE_EPSILON: 0.00001,
   },
   workstation: {
+    CRT_LIGHT: {
+      halfWidth: .176,
+      gain: { night: 7.5, day: 2.4 },
+      tint: [.34, .68, 1.28],
+      reach: .31,
+      reflection: .27,
+      bezel: .104,
+      response: 13,
+    },
     SURFACES: {
       tileSize: 256,
       exposure: 1.14,
@@ -468,6 +477,7 @@ export const CONFIG = {
     LAMP_SCALE: 0.78,
     LAMP_POSITION: { x: -0.34, y: 0, z: -0.23 },
     LEVITATING_LAMP: {
+      VISIBLE: false,
       WOOD_URL: "/textures/music-cabinet/lamp-walnut.webp",
       BASE_RADIUS: 0.105,
       BASE_HEIGHT: 0.03,

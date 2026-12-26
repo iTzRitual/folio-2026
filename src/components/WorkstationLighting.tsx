@@ -145,8 +145,7 @@ export function WorkstationLighting({ scale, power, portrait, supportY, deskWidt
       room.parent?.updateWorldMatrix(true, true);
       const surfaces = shadowSurfaces(room, workstation, { supportY, deskWidth, deskDepth, models });
       const base = room.getObjectByName("DeskLamp");
-      if (!base) return;
-      const lamp = room.worldToLocal(base.localToWorld(new Vector3(0, w.LEVITATING_LAMP.BULB_HEIGHT + w.LEVITATING_LAMP.LIGHT_HEIGHT, 0)));
+      const lamp = base && room.worldToLocal(base.localToWorld(new Vector3(0, w.LEVITATING_LAMP.BULB_HEIGHT + w.LEVITATING_LAMP.LIGHT_HEIGHT, 0)));
       shadows = bakeWorkstationShadows(gl, room, surfaces, { window: windowPosition, lamp, sky, power });
       target.add(shadows.group);
       invalidate();

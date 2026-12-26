@@ -67,8 +67,7 @@ export async function checkLoadingBrowser(devtools, sessionId, base) {
     assert.equal(values.at(-1), 100, `Loader finishes at 100 (reduced motion: ${reduced})`);
     assert(values.length > 1 && values.every((value, i) => !i || value > values[i - 1]), `Counter reversed: ${values}`);
     await evaluate("window.scrollTo(0, document.querySelector('[data-record-distance]').offsetTop - innerHeight)");
-    const lampVisible = `document.querySelector('button[aria-label="Desk lamp"]')?.hidden === false`;
-    await wait(lampVisible);
+    await wait("!!document.querySelector('.workstation-html-overlay-hidden') && scrollY >= document.querySelector('[data-record-distance]').offsetTop - innerHeight - 1");
     const assets = await evaluate(`performance.getEntriesByType("resource").filter(r => new URL(r.name).pathname.startsWith("/glbs/")).map(r => ({name: r.name, end: r.responseEnd}))`);
     assert(assets.some(r => r.name.includes("/qck-hard.glb")), "Room accessories loaded");
     assert(assets.every(r => r.end <= exit), "Every visit prepares all models before exit");

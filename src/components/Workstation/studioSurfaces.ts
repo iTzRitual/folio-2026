@@ -70,7 +70,9 @@ function backlight(leaf: boolean) {
   `;
 }
 
-function shade(room: Group, mesh: Mesh, material: MeshStandardMaterial, map: Texture) {
+type Lighting = (shader: WebGLProgramParametersWithUniforms) => void;
+
+function shade(room: Group, mesh: Mesh, material: MeshStandardMaterial, map: Texture, light?: Lighting) {
   const type = finish(mesh, material);
   const reflection = type === "laminate" || type === "walnut" ? windowReflection(room, mesh) : null;
   const acrylic = mesh.name === "DustCover_AcrylicShell";
@@ -79,7 +81,7 @@ function shade(room: Group, mesh: Mesh, material: MeshStandardMaterial, map: Tex
   const original = material.onBeforeCompile;
   const normalMap = material.normalMap;
   const previousKey = material.customProgramCacheKey;
-  const key = [material.customProgramCacheKey(), "studio", type, rim, leaf, acrylic, !!reflection].join(":");
+  const key = [material.customProgramCacheKey(), "studio", type, rim, leaf, acrylic, !!reflection, !!light].join(":");
   if (type) material.normalMap = map;
   material.customProgramCacheKey = () => key;
   material.onBeforeCompile = function (shader, renderer) {
@@ -91,6 +93,7 @@ function shade(room: Group, mesh: Mesh, material: MeshStandardMaterial, map: Tex
     if (acrylic) acrylicCover(shader, mesh);
     else shader.fragmentShader = shader.fragmentShader.replace("#include <tonemapping_fragment>", film);
     reflection?.(shader);
+    light?.(shader);
     if (rim) shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>",
       `${backlight(leaf)}\n#include <opaque_fragment>`);
     if (!type) return;
@@ -115,7 +118,7 @@ function shade(room: Group, mesh: Mesh, material: MeshStandardMaterial, map: Tex
   };
 }
 
-export function finishStudio(room: Group) {
+export function finishStudio(room: Group, light?: Lighting) {
   const map = studioGrain();
   const materials = new Map<MeshStandardMaterial, () => void>();
   room.updateWorldMatrix(true, true);
@@ -124,7 +127,7 @@ export function finishStudio(room: Group) {
     for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
       if (!(material instanceof MeshStandardMaterial) || !material.toneMapped || materials.has(material)) continue;
       if (material.transparent && material.name !== "AT | clear gray acrylic") continue;
-      materials.set(material, shade(room, object, material, map));
+      materials.set(material, shade(room, object, material, map, light));
     }
   });
   return () => {

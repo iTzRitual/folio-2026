@@ -17,7 +17,7 @@ export type ShadowSurface = {
 };
 
 export type ShadowLights = {
-  lamp: Vector3;
+  lamp?: Vector3;
   window: Vector3;
   power: Uniform<number>;
   sky: Uniform<number>;
@@ -195,7 +195,7 @@ export function bakeWorkstationShadows(gl: WebGLRenderer, room: Object3D, surfac
       texel.set(1 / width, 1 / height);
       const rear = surface.name === "wall";
       const penumbra = rear ? settings.wallPenumbra : 1;
-      lampWeight.value = rear ? settings.wallLamp : surface.name === "desk" ? 1 : 0;
+      lampWeight.value = !lights.lamp ? 0 : rear ? settings.wallLamp : surface.name === "desk" ? 1 : 0;
       filter.uniforms.edges.value = surface.edges ?? new Vector4(0, 0, 0, 0);
       filter.uniforms.opening.value = surface.opening ?? new Vector4(0, 0, 0, 0);
       const mesh = new Mesh(new PlaneGeometry(extent.x, extent.y), new ShaderMaterial({
@@ -214,7 +214,7 @@ export function bakeWorkstationShadows(gl: WebGLRenderer, room: Object3D, surfac
       mesh.updateMatrix();
       group.add(mesh);
       toPlane.copy(mesh.matrix).invert();
-      lamp.copy(lights.lamp).applyMatrix4(toPlane);
+      if (lights.lamp) lamp.copy(lights.lamp).applyMatrix4(toPlane);
       const window = lights.window.clone().applyMatrix4(toPlane);
       toPlane.multiply(room.matrixWorld.clone().invert());
       const scene = collectCasters(surface.casters, capture);
