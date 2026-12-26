@@ -1,12 +1,27 @@
 {
   "passed": true,
-  "triangles": 63878,
+  "triangles": 62342,
   "mesh_objects": 31,
   "materials": 4,
-  "bytes": 2027708,
+  "bytes": 1950904,
   "identity_transforms": true,
   "screen_faces_positive_z": true,
   "screen_4_3": true,
   "textures": 0,
-  "draw_primitives": 31
+  "draw_primitives": 31,
+  "badge": {
+    "vertices": 9572,
+    "triangles": 9140,
+    "min": [
+      -0.03399999812245369,
+      -0.18148273229599,
+      0.04435000196099281
+    ],
+    "max": [
+      0.03400000184774399,
+      -0.16951726377010345,
+      0.04565000161528587
+    ],
+    "open_o": true
+  }
 }

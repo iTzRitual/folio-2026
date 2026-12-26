@@ -3,7 +3,7 @@
 Photo-inspired broadcast monitor with a recessed lower control bay, ivory pushbuttons, knurled dark knobs, bias/gain wells, panel legends, and a raised Sony wordmark. Front details receive the geometry budget; the top and rear remain simple. Dimensions preserve the portfolio integration and are not a measured factory replica.
 
 - `crt-monitor.blend`: editable scene with applied modifiers and a separate studio collection.
-- `crt-monitor.glb`: 63,878 triangles, 31 mesh objects, four shared PBR materials, approximately 2.03 MB. No baked screen content or image textures.
+- `crt-monitor.glb`: 62,342 triangles, 31 mesh objects, four shared PBR materials, approximately 1.95 MB. No baked screen content or image textures.
 - `preview.png` and `front.png`: inspection renders.
 - `build_crt.py` and `refine_bvm.py`: reproducible base model and reference refinement.
 - `verify_glb.py`, `asset-report.json`, and `validation.json`: export checks.
@@ -24,4 +24,6 @@ The wordmark is generated from the [Sony logo SVG on Wikimedia Commons](https://
 
 The rear section is extended by 35% behind Z=-0.03 m, preserving the screen and front controls. The TALLY diffuser sits roughly 9 mm behind the fascia in an open, sloped recess.
 
-The Sony badge uses high-resolution vector contours, a closed quad-ring O, flat front normals and smooth side normals. The problematic serif bevel is removed. badge-detail.png is a close-up inspection render.
+The 68 mm Sony badge (9,140 triangles) uses the SVG contours for all four letters, including the outer and inner contours of the O. The front is flat with smooth sides and no serif bevel. `verify_glb.py` checks the indexed geometry, its bounds and the opening in the O. `badge-detail.png` is a close-up inspection render.
+
+The archived Blender scene was not regenerated with this correction. Rebuild from the scripts before exporting a new GLB to avoid reintroducing the oversized duplicate ring.

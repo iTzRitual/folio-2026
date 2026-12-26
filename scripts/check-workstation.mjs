@@ -114,10 +114,7 @@ const bounds = model => new THREE.Box3().setFromObject(model);
 const db = bounds(desk), kb = bounds(keyboard), tb = bounds(turntable);
 const wallFront = C.WINDOW_POSITION.z - .07 + C.WALL_SIZE.z / 2;
 function monitorBounds(model) {
-  const box = new THREE.Box3();
-  for (const name of ["CRT_Housing", "CRT_RearCasing", "CRT_RearServicePanel", "CRT_RearPowerInlet", "CRT_Handles", "CRT_Stand"]) {
-    box.union(new THREE.Box3().setFromObject(model.getObjectByName(name), true));
-  }
+  const box = new THREE.Box3().setFromObject(model, true);
   assert(box.min.z > wallFront, "Rear of the CRT clears the wall");
   return box;
 }

@@ -152,19 +152,7 @@ high=Vector(tuple(max(p[i] for p in points) for i in range(3)))
 factor=.068/(high.x-low.x);center=(low+high)/2
 for v,p in zip(logo.data.vertices,points):v.co=Vector(((p.x-center.x)*factor,(p.y-center.y)*factor-.163,.045))
 logo.matrix_world=Matrix.Identity(4);logo.data.materials.clear();logo.data.materials.append(accent)
-bm=bmesh.new();bm.from_mesh(logo.data)
-xcenter=(456.0129-640)*factor
-removed=[v for v in bm.verts if (305-640)*factor<v.co.x<(607-640)*factor]
-bmesh.ops.delete(bm,geom=removed,context='VERTS')
-outer=[];inner=[]
-for i in range(192):
-    a=2*math.pi*i/192
-    outer.append(bm.verts.new((xcenter+150.15*factor*math.cos(a),-.163+112.64*factor*math.sin(a),.045)))
-    inner.append(bm.verts.new((xcenter+86.55*factor*math.cos(a),-.163+83*factor*math.sin(a),.045)))
-for i in range(192):
-    j=(i+1)%192
-    bm.faces.new((outer[i],outer[j],inner[j],inner[i]))
-bm.to_mesh(logo.data);bm.free()
+logo.data.update()
 
 solid=logo.modifiers.new('Raised badge','SOLIDIFY');solid.thickness=.00065
 bpy.ops.object.modifier_apply(modifier=solid.name)

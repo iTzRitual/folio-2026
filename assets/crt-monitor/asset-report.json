@@ -1,5 +1,5 @@
 {
-  "triangles": 63878,
+  "triangles": 62342,
   "objects": 31,
   "materials": 4,
   "screen": {
@@ -40,6 +40,6 @@
     "CRT_Legends": 3408,
     "CRT_PowerLegend": 24,
     "CRT_Vents": 840,
-    "CRT_SonyBadge": 10676
+    "CRT_SonyBadge": 9140
   }
 }
