@@ -277,7 +277,7 @@ const DESKTOP_SCHEMA = {
 
 const WORKSTATION_SCHEMA = {
     polaroidsPosition: { value: D.workstation.polaroidsPosition, step: 0.01 },
-    energyCanPosition: { value: D.workstation.energyCanPosition, step: 0.01 },
+    energyCanPosition: { value: D.workstation.energyCanPosition, step: 0.01, render: () => CONFIG.workstation.ENERGY_CAN_VISIBLE },
     leftSpeakerPosition: { value: D.workstation.leftSpeakerPosition, step: 0.01 },
     rightSpeakerPosition: { value: D.workstation.rightSpeakerPosition, step: 0.01 },
     featuredRecordPosition: { value: D.workstation.featuredRecordPosition, step: 0.01 },

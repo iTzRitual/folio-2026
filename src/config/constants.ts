@@ -471,6 +471,7 @@ export const CONFIG = {
     REVEAL_CATCH_UP_SECONDS: 0.45,
     CRT_MODEL_URL: "/glbs/crt-monitor.glb?v=bvm-8044qd-closed-badge",
     KEYBOARD_MODEL_URL: "/glbs/keyboard.glb",
+    ENERGY_CAN_VISIBLE: false,
     ENERGY_CAN_MODEL_URL: "/glbs/monster-mango-loco.glb",
     ENERGY_CAN_YAW: -0.55,
     DESK_FINISHES: {

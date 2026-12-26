@@ -41,7 +41,7 @@ import { portraitDesk } from "@/lib/mobileComposition";
 const W = CONFIG.workstation;
 const roomModels = [
   W.KEYBOARD_MODEL_URL, W.DESK_MODEL_URL, W.TURNTABLE_MODEL_URL, W.SPEAKER_MODEL_URL,
-  W.CABINET_MODEL_URL, W.ENERGY_CAN_MODEL_URL, W.CONTROLLER_MODEL_URL, W.SKATEBOARD_MODEL_URL,
+  W.CABINET_MODEL_URL, W.CONTROLLER_MODEL_URL, W.SKATEBOARD_MODEL_URL,
   W.MOUSE_MODEL_URL, W.MOUSE_PAD_MODEL_URL, W.WINDOW_MODEL_URL,
 ];
 
@@ -59,6 +59,7 @@ if (typeof window !== "undefined") {
   }
   if (W.LIGHTING_MODE === "day") useLoader.preload(WorkstationTextureLoader, CONFIG.mobile.DESK.FLOOR_URL);
   for (const url of roomModels) useGLTF.preload(url);
+  if (W.ENERGY_CAN_VISIBLE) useGLTF.preload(W.ENERGY_CAN_MODEL_URL);
   useLoader.preload(WorkstationTextureLoader, [W.ARTWORK_PORTRAIT_URL, W.ARTWORK_RONALDO_URL]);
   useLoader.preload(WorkstationTextureLoader, W.RECORD_COVER_URL);
   if (W.LEVITATING_LAMP.VISIBLE) useLoader.preload(WorkstationTextureLoader, W.LEVITATING_LAMP.WOOD_URL);
