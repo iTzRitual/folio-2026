@@ -1398,20 +1398,6 @@ export function createPageMask(
   return texture;
 }
 
-export function setHtmlOverlayVisibility(
-  container: HTMLElement | null,
-  canvas: HTMLCanvasElement,
-  hidden: boolean,
-) {
-  if (!container) return;
-
-  for (const child of container.children) {
-    if (child instanceof HTMLElement && !child.contains(canvas) && !child.classList.contains("workstation-control-overlay")) {
-      child.classList.toggle("workstation-html-overlay-hidden", hidden);
-    }
-  }
-}
-
 export function affordableAberrationTaps(width: number, height: number) {
   const devicePixels =
     width *

@@ -260,7 +260,7 @@ export default function Scene({
       style={{ touchAction: inputMode === "coarse" ? "pan-y pinch-zoom" : "auto" }}
     >
       <Canvas
-        className="bg-transparent"
+        className="bg-transparent workstation-canvas"
         key="main-canvas"
         frameloop={startAnimation && sceneVisible ? "always" : "demand"}
         eventSource={eventWrapperRef}

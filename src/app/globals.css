@@ -113,7 +113,7 @@ p .block-line-wrapper {
     display: none !important;
 }
 
-.workstation-html-overlay-hidden {
+.workstation-html-overlay-hidden > :not(.workstation-canvas):not(.workstation-control-overlay) {
     display: none !important;
 }
 

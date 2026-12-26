@@ -413,6 +413,7 @@ export function Title({
           <div className="flex -translate-x-1/2">
             <div
               ref={htmlDivRef}
+              data-hero-title=""
               className="whitespace-nowrap text-red-500/0 font-karla font-extrabold leading-none origin-top"
               style={{
                 fontSize: `${pixelFontSize}px`,

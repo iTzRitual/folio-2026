@@ -83,7 +83,6 @@ import {
   isThemeToggleHit,
   setDockAppRunning,
   setGeniePresentation,
-  setHtmlOverlayVisibility,
   updateDockRenderer,
   updateToolbarRenderer,
   type GenieUniforms,
@@ -110,7 +109,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   } = useHeroLayout();
   const { revealProgressRef, loopProgressRef, loopVariant } = useHeroTransition();
   const { scrollVelocityRef, scrollSpeedRef } = useSceneMotion();
-  const { camera, events, gl, scene, size, invalidate } = useThree();
+  const { camera, gl, scene, size, invalidate } = useThree();
   if (!(camera instanceof THREE.PerspectiveCamera)) {
     throw new Error("The workstation scene requires a perspective camera");
   }
@@ -173,7 +172,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     }
   });
   const capturePendingRef = useRef(false);
-  const htmlOverlayHiddenRef = useRef(false);
+  const hiddenOverlayRoot = useRef<HTMLElement | null>(null);
   const desktopController = useMemo(() => new WorkstationDesktop(), []);
   const returnBridgeRef = useRef<DesktopReturn | null>(null);
   const previousRevealRef = useRef<number | null>(null);
@@ -492,15 +491,14 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     };
   }, [capture, gl, camera, scene, readyRef, previewRef, pageGroupRef, surfaceGroupRef, cameraPath, cameraTarget, settings.sceneFraming.maxZoomOut, size.height, size.width, desktop, onProgress, onFailure, invalidate]);
 
-  useEffect(() => {
-    return () => {
-      setHtmlOverlayVisibility(
-        events.connected instanceof HTMLElement ? events.connected : null,
-        gl.domElement,
-        false,
-      );
-    };
-  }, [events, gl]);
+  const syncOverlayRoot = useCallback((root: HTMLElement | null) => {
+    if (hiddenOverlayRoot.current === root) return;
+    hiddenOverlayRoot.current?.classList.remove("workstation-html-overlay-hidden");
+    root?.classList.add("workstation-html-overlay-hidden");
+    hiddenOverlayRoot.current = root;
+  }, []);
+
+  useLayoutEffect(() => () => syncOverlayRoot(null), [syncOverlayRoot]);
 
   useEffect(() => {
     if (process.env.NODE_ENV !== "development") return;
@@ -734,20 +732,11 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     desktopController.update(delta, prefersReducedMotion, desktopPresentation);
   });
 
-  useFrame((_, delta) => {
+  useFrame(({ events }, delta) => {
     if (isCaseStudyActive()) {
       if (pageGroupRef.current) pageGroupRef.current.visible = true;
       if (surfaceGroupRef.current) surfaceGroupRef.current.visible = false;
-      if (htmlOverlayHiddenRef.current) {
-        setHtmlOverlayVisibility(
-          events.connected instanceof HTMLElement
-            ? events.connected
-            : gl.domElement.parentElement,
-          gl.domElement,
-          false,
-        );
-        htmlOverlayHiddenRef.current = false;
-      }
+      syncOverlayRoot(null);
       return;
     }
     const returning = loopProgressRef.current;
@@ -846,16 +835,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     updateSurface(handheld ? 1 : crtMorph(reveal, prefersReducedMotion));
     const hideHtmlOverlays = reveal >= CONFIG.workstation.BROWSER_REVEAL_START;
 
-    if (htmlOverlayHiddenRef.current !== hideHtmlOverlays) {
-      setHtmlOverlayVisibility(
-        events.connected instanceof HTMLElement
-          ? events.connected
-          : gl.domElement.parentElement,
-        gl.domElement,
-        hideHtmlOverlays,
-      );
-      htmlOverlayHiddenRef.current = hideHtmlOverlays;
-    }
+    syncOverlayRoot(hideHtmlOverlays && events.connected instanceof HTMLElement ? events.connected : null);
     const lens = framing.current;
     const focus = CONFIG.workstation.TV_FOCUS;
     const atDesk = reveal >= (portrait ? CONFIG.mobile.DESK.INTERACTION_START : focus.READY)

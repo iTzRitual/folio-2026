@@ -106,6 +106,18 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
       }
     };
     const hint = "document.querySelector('[role=tooltip][data-open]')";
+    assert.ok(await evaluate(`(() => {
+      const host = ${tv}.closest(".workstation-control-overlay").parentElement;
+      const title = host.querySelector("[data-hero-title]");
+      if (!title || title.getClientRects().length) return false;
+      const late = title.cloneNode(true);
+      late.style.cssText = "position:fixed;inset:0;pointer-events:auto;z-index:16777210";
+      host.append(late);
+      const hidden = getComputedStyle(late).display === "none";
+      const hit = document.elementFromPoint(${center.x}, ${center.y});
+      late.remove();
+      return hidden && hit === ${tv};
+    })()`), "Text mirrors mounted after the reveal cannot intercept desk clicks");
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...center });
     await wait(`${hint}?.innerText === '[ USE TV ]'`);
     await capture("use-tv");
@@ -195,6 +207,7 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     await capture("wave");
     await wheel(limit - middle + 75);
     await at(75);
+    await wait("document.querySelector('[data-hero-title]')?.getClientRects().length > 0");
     await wait(`${paper}.hidden`);
     await wheel(middle - limit - 75);
     await at(middle);
