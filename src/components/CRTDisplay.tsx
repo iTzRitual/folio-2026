@@ -146,6 +146,7 @@ export type CameraFeed = {
   dirty: boolean;
   signal: { field: number; loss: number; burst: number };
   hud: THREE.Texture;
+  replay: { texture: THREE.Texture; alpha: number; energy: number };
   readonly meter: number;
   readonly stamp: number;
   readonly focused: boolean;
@@ -205,6 +206,8 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
         desktopScale: { value: new THREE.Vector2(1, 1) },
         cameraSignal: { value: new THREE.Vector3() },
         cameraHud: { value: null },
+        cameraTrace: { value: null },
+        cameraInk: { value: new THREE.Vector2() },
         cameraMeter: { value: -1 },
         cameraStamp: { value: 0 },
         texel: { value: new THREE.Vector2(1 / target.width, 1 / target.height) },
@@ -256,6 +259,8 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
     const uniforms = material.uniforms;
     const live = warmFrame.current ? null : feed;
     uniforms.cameraHud.value = live?.hud ?? null;
+    uniforms.cameraTrace.value = live?.replay.texture ?? null;
+    uniforms.cameraInk.value.set(live?.replay.alpha ?? 0, live?.replay.energy ?? 0);
     uniforms.cameraMeter.value = live?.meter ?? -1;
     uniforms.cameraStamp.value = reducedMotion ? 0 : live?.stamp ?? 0;
     const signal = !reducedMotion && live?.signal;

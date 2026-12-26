@@ -1,15 +1,15 @@
 import { useCallback, useLayoutEffect, useRef, type PointerEvent } from "react";
 import { FlickPointer } from "@/lib/skate/gesture";
 import type { SkateSession } from "@/lib/skate/session";
+import type { PointerTrail } from "./PointerTrail";
 import styles from "./skate.module.css";
 
 type Drag = PointerEvent<HTMLDivElement>;
 type Motion = { id: number; target: HTMLDivElement; pointer: FlickPointer };
 
-export function FlickPad({ run }: { run: SkateSession }) {
+export function FlickPad({ run, trail }: { run: SkateSession; trail: PointerTrail }) {
   const { input } = run.game;
   const motion = useRef<Motion>(undefined);
-  const trail = useRef<SVGPathElement>(null);
   const label = useRef<HTMLDivElement>(null);
 
   const cancel = useCallback((e?: Drag) => {
@@ -17,32 +17,34 @@ export function FlickPad({ run }: { run: SkateSession }) {
     if (!finger || (e && finger.id !== e.pointerId)) return;
     motion.current = undefined;
     if (finger.pointer.drawing) {
-      trail.current?.removeAttribute("d");
+      trail.clear();
       if (label.current) label.current.textContent = "";
     }
     finger.pointer.cancel();
     delete finger.target.dataset.drawing;
     if (finger.target.hasPointerCapture(finger.id)) finger.target.releasePointerCapture(finger.id);
-  }, []);
+  }, [trail]);
 
   useLayoutEffect(() => {
-    const stop = () => cancel();
+    const stop = () => {
+      cancel();
+      trail.clear();
+    };
     window.addEventListener("blur", stop);
     return () => {
       window.removeEventListener("blur", stop);
       stop();
     };
-  }, [cancel, run.resets]);
+  }, [cancel, run.resets, trail]);
 
-  function paint(e: Drag, stroke: { label: string; path: string }) {
+  function paint(e: Drag, text: string) {
     const tag = label.current!;
-    tag.textContent = stroke.label;
+    tag.textContent = text;
     const y = Math.max(0, Math.min(window.innerHeight, e.clientY));
     const offset = e.pointerType === "touch" ? 36 : 10;
     const dx = "clamp(8px, " + (e.clientX + 11) + "px, 100vw - 100% - 8px)";
     const dy = y > offset + 32 ? "calc(" + (y - offset) + "px - 100%)" : (y + offset) + "px";
     tag.style.transform = "translate(" + dx + ", " + dy + ")";
-    trail.current!.setAttribute("d", stroke.path);
     e.currentTarget.dataset.drawing = "";
   }
 
@@ -54,7 +56,8 @@ export function FlickPad({ run }: { run: SkateSession }) {
     const points = finger.pointer.drawing && e.type === "pointermove" ? e.nativeEvent.getCoalescedEvents?.() : undefined;
     const stroke = finger.pointer.sample(buttons, e.clientX, e.clientY, points);
     if (!stroke) return;
-    paint(e, stroke);
+    paint(e, stroke.label);
+    trail.draw(stroke.points, finger.pointer.drawing);
     if (!finger.pointer.drawing) delete e.currentTarget.dataset.drawing;
   }
 
@@ -72,9 +75,6 @@ export function FlickPad({ run }: { run: SkateSession }) {
     onPointerUp={e => { sample(e); cancel(e); }}
     onPointerCancel={cancel}
     onLostPointerCapture={cancel}>
-    <svg width="100%" height="100%" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="4">
-      <path ref={trail} />
-    </svg>
     <div ref={label} style={{ left: 0, top: 0 }} />
   </div>;
 }

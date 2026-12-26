@@ -141,10 +141,6 @@ export class FlickStroke {
 
   get move() { return this.stroke?.move ?? null; }
   get nose() { return this.stroke?.nose ?? false; }
-
-  get path() {
-    return this.points.map(({ x, y }, i) => (i ? "L" : "M") + Math.round(x) + " " + Math.round(y)).join("");
-  }
 }
 
 export class FlickDrag extends FlickStroke {
@@ -260,7 +256,7 @@ export class FlickPointer {
     if (drawing) this.stroke ??= new FlickDrag(this.input);
     if (!this.stroke) return;
     this.stroke.add(x, y, !drawing);
-    const result = { label: this.stroke.preview(), path: this.stroke.path };
+    const result = { label: this.stroke.preview(), points: this.stroke.points };
     if (!drawing) {
       this.stroke.finish();
       this.balance?.resume(x, y);

@@ -14,6 +14,7 @@ import { useStudioScreen } from "../Workstation/StudioRoom";
 import { SkateHud } from "./Hud";
 import { createScoreboard } from "./Scoreboard";
 import { Board } from "./Board";
+import { createPointerTrail } from "./PointerTrail";
 import { Sparks } from "./Sparks";
 import { SkatePark } from "./Park";
 import { occludes } from "./Sightline";
@@ -32,7 +33,7 @@ function cameraRig(run: SkateSession) {
   const hud = createScoreboard();
   const feed = {
     target, camera: new PerspectiveCamera(55, aspect, .012, 500), dirty: true, signal: run.signal,
-    hud: hud.texture,
+    hud: hud.texture, replay: hud.replay,
     get meter() { return run.meter; },
     get stamp() { return hud.stamp; },
     get focused() { return run.focused; },
@@ -112,15 +113,25 @@ export function Session({ portrait, audio, close }: {
 }) {
   const root = useRef<Group>(null);
   const camera = useThree(state => state.camera);
+  const renderer = useThree(state => state.gl);
   const screen = useStudioScreen();
   const reduced = usePrefersReducedMotion();
   const run = useMemo(() => new SkateSession(portrait, audio), [portrait, audio]);
   const rig = useMemo(() => cameraRig(run), [run]);
+  const trail = useMemo(() => createPointerTrail(), []);
   const tablet = useThree(state => portrait ? tabletFactor(state.size.width / state.size.height) : 0);
 
   useLayoutEffect(() => {
     run.game.park.setTablet(tablet);
   }, [run, tablet]);
+
+  useLayoutEffect(() => {
+    trail.prepare(renderer, camera);
+    return trail.dispose;
+  }, [trail, renderer, camera]);
+  useFrame(({ gl, camera, size, clock }) => {
+    if (!run.paused && !run.leaving) trail.render(gl, camera, size, run.signal.field, reduced, clock.elapsedTime * 1000);
+  }, 2);
 
   useLayoutEffect(() => {
     const display = screen?.current;
@@ -129,6 +140,7 @@ export function Session({ portrait, audio, close }: {
       unbind();
       display?.setCameraFeed(null);
       rig.feed.hud.dispose();
+      rig.feed.replay.texture.dispose();
       rig.feed.target.dispose();
     };
   }, [run, rig, screen]);
@@ -152,7 +164,7 @@ export function Session({ portrait, audio, close }: {
     <Board run={run} reduced={reduced} feed={rig.feed} />
     {!reduced && <Sparks run={run} />}
     <Html calculatePosition={origin} onOcclude={() => {}} wrapperClass="workstation-control-overlay" zIndexRange={[6, 6]}>
-      <SkateHud run={run} />
+      <SkateHud run={run} trail={trail} />
     </Html>
   </group>;
 }

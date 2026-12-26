@@ -1,12 +1,16 @@
+import { CanvasTexture, MathUtils, SRGBColorSpace } from "three";
+import { SKATE_GESTURE } from "@/config/skateGesture";
 import type { SkateTrace, StrokePoint } from "@/lib/skate/trace";
+import { trailMask } from "./TrailMask";
 
-const ink = "#100e14", white = "#fffdf1", yellow = "#ffda50";
+const { replay: { tile, radius, fade, settle }, width } = SKATE_GESTURE.trail;
+const ink = "#100e14", white = "#f4feff";
 const tau = Math.PI * 2;
 
 export function traceFrame(trace: SkateTrace) {
   if (trace.phase === "idle") return 0;
   if (trace.phase === "drawing") return 1;
-  return Math.min(1, Math.ceil(12 * (trace.duration - trace.age) / .32) / 12);
+  return MathUtils.smoothstep(trace.duration - trace.age, 0, fade);
 }
 
 export function traceScale(points: readonly StrokePoint[], stick: boolean) {
@@ -23,23 +27,22 @@ export function traceScale(points: readonly StrokePoint[], stick: boolean) {
   return { x, y, scale: 36 / Math.sqrt(square) };
 }
 
-export function drawTrace(ctx: CanvasRenderingContext2D, trace: SkateTrace, alpha: number) {
+export function drawTrace(ctx: CanvasRenderingContext2D, trace: SkateTrace) {
   const { points } = trace;
-  if (!alpha || !points.length) return;
+  if (!points.length) return;
   const { x, y, scale } = traceScale(points, trace.source === "pad");
   ctx.save();
-  ctx.translate(862, 207);
+  ctx.translate(tile * 1.5, tile / 2);
   ctx.lineCap = "round";
-  ctx.globalAlpha = alpha;
   ctx.beginPath();
-  ctx.arc(0, 0, 52, 0, tau);
-  ctx.fillStyle = "#0e101bd4";
+  ctx.arc(0, 0, radius, 0, tau);
+  ctx.fillStyle = "#080d1aeb";
   ctx.fill();
   ctx.strokeStyle = ink;
   ctx.lineWidth = 6;
   ctx.stroke();
   ctx.lineWidth = 2.5;
-  ctx.strokeStyle = trace.phase === "drawing" ? yellow : "#fffdf1bd";
+  ctx.strokeStyle = trace.phase === "drawing" ? "#81f9ff" : "#c8edffbd";
   ctx.stroke();
   ctx.beginPath();
   for (let i = 0; i < 8; i++) {
@@ -51,14 +54,10 @@ export function drawTrace(ctx: CanvasRenderingContext2D, trace: SkateTrace, alph
   }
   ctx.stroke();
   const first = points[0], end = points[points.length - 1];
-  ctx.beginPath();
-  for (const p of points) ctx.lineTo((p.x - x) * scale, (p.y - y) * scale);
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 10;
-  ctx.stroke();
-  ctx.strokeStyle = yellow;
-  ctx.lineWidth = 5.5;
-  ctx.stroke();
+  ctx.save();
+  ctx.translate(-tile, 0);
+  trailMask(ctx, points, x, y, scale, width);
+  ctx.restore();
   ctx.beginPath();
   ctx.arc((first.x - x) * scale, (first.y - y) * scale, 5, 0, tau);
   ctx.fillStyle = ink;
@@ -84,4 +83,30 @@ export function drawTrace(ctx: CanvasRenderingContext2D, trace: SkateTrace, alph
   ctx.fillStyle = white;
   ctx.fill();
   ctx.restore();
+}
+
+export function createReplay() {
+  const canvas = document.createElement("canvas");
+  canvas.width = tile * 2;
+  canvas.height = tile;
+  const ctx = canvas.getContext("2d")!;
+  ctx.lineJoin = "round";
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  let tip: StrokePoint | undefined;
+  let phase: SkateTrace["phase"] = "idle";
+  return {
+    texture, alpha: 0, energy: 0,
+    update(trace: SkateTrace) {
+      this.alpha = traceFrame(trace);
+      this.energy = trace.phase === "released" ? 1 - MathUtils.smoothstep(trace.age, 0, settle) : this.alpha;
+      const end = trace.points.at(-1);
+      if (!this.alpha || (tip === end && phase === trace.phase)) return;
+      tip = end;
+      phase = trace.phase;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawTrace(ctx, trace);
+      texture.needsUpdate = true;
+    },
+  };
 }

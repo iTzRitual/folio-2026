@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useSyncExternalStore, type PointerEvent } from
 import type { SkateSession } from "@/lib/skate/session";
 import { Guide } from "./Guide";
 import { FlickPad } from "./FlickPad";
+import type { PointerTrail } from "./PointerTrail";
 import styles from "./skate.module.css";
 
 const format = new Intl.NumberFormat("en-US");
@@ -68,7 +69,7 @@ function Hints({ pad, marked }: { pad: boolean; marked: boolean }) {
   </div>;
 }
 
-export function SkateHud({ run }: { run: SkateSession }) {
+export function SkateHud({ run, trail }: { run: SkateSession; trail: PointerTrail }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useSyncExternalStore(run.subscribe, run.snapshot, run.snapshot);
   useLayoutEffect(() => {
@@ -81,7 +82,7 @@ export function SkateHud({ run }: { run: SkateSession }) {
   const riding = started && !paused && !leaving;
   return <dialog ref={dialog} className={styles.hud} aria-label="Fingerboard" data-lenis-prevent=""
     onCancel={e => { e.preventDefault(); run.leave(); }} data-leaving={leaving || undefined}>
-    {riding && <FlickPad run={run} />}
+    {riding && <FlickPad run={run} trail={trail} />}
     <div className={styles.announcer} role="status">
       Session {format.format(score.total)} · Best combo {format.format(score.best.score)}
       {paused && score.best.line && <> · {score.best.line}</>}
