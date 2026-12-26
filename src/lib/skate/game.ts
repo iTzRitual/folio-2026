@@ -62,6 +62,7 @@ export class SkateGame {
   private flip: Flip | null = null;
   private rotationTime = 0;
   private stance = 0;
+  private switchRequest: "pending" | "coasting" | null = null;
   private crosswise = false;
   private bank = 0;
   private carve = 0;
@@ -104,6 +105,7 @@ export class SkateGame {
     Object.assign(this.board, spawnBoard(this.park));
     this.landing = null;
     this.pending = this.flip = this.rail = this.flight = this.transfer = null;
+    this.switchRequest = null;
     this.skid = this.slideImpact = this.transferTime = 0;
     this.lockout = this.holdTicks = this.buffer = this.bailTime = 0;
     this.stance = this.bank = this.carve = this.slideAngle = this.rotationTime = 0;
@@ -131,6 +133,7 @@ export class SkateGame {
     if (input.pressed("reset")) return this.reset();
     if (b.mode === "fall") return this.fall();
     if (b.mode === "bail") return this.recover();
+    this.selectFront();
     this.lockout = Math.max(0, this.lockout - dt);
     if ((this.transferTime -= dt) <= 0) this.transfer = null;
     if (!input.wants("manual")) this.manualLock = false;
@@ -342,17 +345,33 @@ export class SkateGame {
     this.touchDown(impact);
   }
 
+  private swapEnds() {
+    this.board.heading += Math.PI;
+    this.stance = (this.stance - Math.PI) % tau;
+  }
+
+  private selectFront() {
+    const b = this.board;
+    if (this.input.pressed("swap")) this.switchRequest = this.switchRequest === "pending" ? null : "pending";
+    if (!this.switchRequest || this.flight || b.wallRide || b.sliding) return;
+    if (this.switchRequest === "pending") {
+      this.swapEnds();
+      this.switchRequest = "coasting";
+    }
+    if (b.speed < ride.switchSpeed || b.vx * Math.cos(b.heading) - b.vz * Math.sin(b.heading) >= 0)
+      this.switchRequest = null;
+  }
+
   private followMomentum() {
     const { board: b, input } = this;
-    if (input.z > 0 || b.speed < ride.switchSpeed || b.sliding) return;
+    if (this.switchRequest || input.z > 0 || b.speed < ride.switchSpeed || b.sliding) return;
     const ramp = contact(this.park, b);
     const scale = Math.hypot(1, slopeAt(ramp, b));
     const vx = b.vx * (ramp?.axis === "x" ? scale : 1);
     const vz = b.vz * (ramp?.axis === "z" ? scale : 1);
     const forward = vx * Math.cos(b.heading) - vz * Math.sin(b.heading);
     if (forward > -.55 * b.speed) return;
-    b.heading += Math.PI;
-    this.stance = (this.stance - Math.PI) % tau;
+    this.swapEnds();
     b.braking = false;
   }
 
@@ -516,6 +535,7 @@ export class SkateGame {
     const b = this.board;
     this.trucks.reset();
     this.flight = this.pending = this.flip = this.transfer = null;
+    this.switchRequest = null;
     this.bailTime = this.bank = this.slideAngle = 0;
     b.mode = "bail";
     b.y = b.ground;

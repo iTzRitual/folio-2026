@@ -133,10 +133,6 @@ export function Board({ run, reduced, feed }: { run: SkateSession; reduced: bool
     <group ref={deck} name="FingerboardDeck">
       <group rotation={[Math.PI / 2, Math.PI / 2, 0, "YXZ"]} scale={scale}>
         <WorkstationAsset url={CONFIG.workstation.SKATEBOARD_MODEL_URL} />
-        {[-.18, -.14, .2].map(y => <mesh key={y} position={[0, y, -.007]}>
-          <boxGeometry args={[.188, y > 0 ? .058 : .019, .002]} />
-          <meshBasicMaterial color={y > 0 ? "#daff48" : "#f4f4eb"} toneMapped={false} />
-        </mesh>)}
       </group>
     </group>
     {dust && <primitive object={dust.points} />}

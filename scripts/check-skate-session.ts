@@ -115,6 +115,24 @@ function run() {
   return { score, calls, game, axes, buttons, step, stick, device };
 }
 
+{
+  const { buttons, step, axes, game, score } = run();
+  const { board, input } = game;
+  buttons[3].pressed = true;
+  step(15);
+  assert(Math.cos(board.heading) < -.999);
+  assert(!input.held("grind"));
+  buttons[3].pressed = false;
+  axes[1] = -1;
+  step(20);
+  assert(board.vx < -.2);
+  buttons[3].pressed = true;
+  step(1);
+  assert(Math.cos(board.heading) > .999 && board.vx < -.2);
+  step(30);
+  assert(board.vx > .2 && score.status === "idle");
+}
+
 for (const reset of [false, true]) {
   const { game, stick, step, score, buttons } = run();
   stick(0, 1, 18);

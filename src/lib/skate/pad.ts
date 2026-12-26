@@ -11,11 +11,11 @@ type Controls = {
 };
 
 const keys = {
-  jump: 1 << 0, shove: 1 << 1, flip: 1 << 2, grind: (1 << 3) | (1 << 7),
+  jump: 1 << 0, shove: 1 << 1, flip: 1 << 2, swap: 1 << 3, grind: 1 << 7,
   brake: 1 << 4, boost: 1 << 5, manual: 1 << 6, marker: 1 << 10, camera: 1 << 11, reset: 1 << 8, menu: 1 << 9,
   up: 1 << 12, down: 1 << 13, left: 1 << 14, right: 1 << 15,
 };
-const held = ["jump", "flip", "shove", "grind", "manual", "boost", "brake", "reset"] as const;
+const held = ["jump", "flip", "shove", "swap", "grind", "manual", "boost", "brake", "reset"] as const;
 const { deadZone, pull, release, side, diagonal, scoop, windowMs } = SKATE.pad;
 
 export class SkatePad {

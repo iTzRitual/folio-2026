@@ -68,6 +68,8 @@ function Guide({ run }: { run: SkateSession }) {
       <dl>
         <div><dt>Push / reverse</dt><dd>W / S · LS ↑ ↓</dd></div>
         <div><dt>Carve</dt><dd>A / D · LS ← →</dd></div>
+        <div><dt>Swap ends</dt><dd>Space · Y / △</dd></div>
+        <div><dt>Grind assist</dt><dd>RMB / L · RT</dd></div>
         <div><dt>Turbo</dt><dd>Shift · RB</dd></div>
         <div><dt>Brake / slide</dt><dd>W + S · LB</dd></div>
         <div><dt>Wallride</dt><dd>RMB / L · RT</dd></div>
@@ -128,6 +130,10 @@ export function SkateHud({ run }: { run: SkateSession }) {
     {!paused && <div className={styles.controls}>
       {riding && <Hints pad={pad} marked={!!run.game.checkpoint} />}
       <nav>
+        <button disabled={!started} onClick={() => {
+          run.game.input.set("swap", true);
+          run.game.input.set("swap", false);
+        }}>Swap ends <kbd>{pad ? "Y / △" : "Space"}</kbd></button>
         <button onClick={run.toggleFocus} disabled={!started} aria-pressed={focused}>{focused ? "Desk view" : "Zoom CRT"} <kbd>{pad ? "R3" : "C"}</kbd></button>
         <button onClick={run.togglePause}>Tricks <kbd>{pad ? "Menu" : "P"}</kbd></button>
         {run.audio && <button aria-label={run.muted ? "Enable sound" : "Mute sound"} onClick={run.toggleMute}>

@@ -76,12 +76,81 @@ function testRun(portrait = false) {
 {
   const { input, events, run } = testRun();
   const dispose = input.bind();
-  for (const code of ["Space", "KeyE", "KeyQ", "KeyB"]) {
+  for (const code of ["KeyE", "KeyQ", "KeyB"]) {
     assert(!key(code, true));
     assert(!key(code, false));
   }
   run(1);
   assert.deepEqual(events, []);
+  dispose();
+}
+
+for (const portrait of [false, true]) {
+  const { input, events, board, run } = testRun(portrait);
+  const dispose = input.bind();
+  const start = board.x;
+  const yaw = board.yaw;
+  key("Space", true);
+  run(.5);
+  keyboard.dispatchEvent(Object.assign(new Event("keydown"), { code: "Space", repeat: true }));
+  run(tick);
+  assert(Math.cos(board.heading) < -.999);
+  assert.equal(board.x, start);
+  assert.equal(board.yaw, yaw);
+  assert.equal(board.charge, 0);
+  key("Space", false);
+  key("KeyW", true);
+  run(.35);
+  assert(board.x < start && board.vx < -.2);
+  const speed = board.speed;
+  tap("Space");
+  run(tick);
+  assert(Math.cos(board.heading) > .999);
+  assert(board.vx < 0 && board.speed > speed - .02, "Switching ends preserves momentum");
+  run(.55);
+  assert(board.vx > .2 && !board.braking);
+  assert.deepEqual(events, []);
+  dispose();
+}
+
+{
+  const { input, events, board, run, game } = testRun();
+  const dispose = input.bind();
+  key("KeyS", true);
+  run(.5);
+  const speed = board.speed;
+  assert(board.vx < -.2);
+  key("KeyS", false);
+  tap("Space");
+  key("KeyW", true);
+  run(.05);
+  assert(board.speed > speed && board.vx < -speed && !board.braking);
+  assert(game.saveCheckpoint());
+  key("KeyW", false);
+  tap("Space");
+  run(tick);
+  tap("KeyR");
+  run(tick);
+  assert(Math.cos(board.heading) < -.999);
+  assert.deepEqual(events.map(event => event.type), ["reset"]);
+  dispose();
+}
+
+{
+  const { input, board, tricks, run, until } = testRun();
+  const dispose = input.bind();
+  key("KeyW", true);
+  run(.42);
+  tap("KeyJ");
+  run(.1);
+  tap("Space");
+  until(() => board.mode === "ride", "landing before changing the leading truck");
+  run(tick);
+  assert(Math.cos(board.heading) < -.99);
+  assert.deepEqual(tricks(), ["Kickflip"]);
+  tap("Space");
+  run(tick);
+  assert(Math.cos(board.heading) > .99);
   dispose();
 }
 

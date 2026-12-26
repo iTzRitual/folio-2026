@@ -3,7 +3,7 @@ import { SKATE } from "@/config/skate";
 const keys = {
   ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
   ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
-  ShiftLeft: "boost", ShiftRight: "boost", KeyN: "jump",
+  ShiftLeft: "boost", ShiftRight: "boost", KeyN: "jump", Space: "swap",
   KeyJ: "flip", KeyK: "shove", KeyU: "heel", KeyI: "varial", KeyO: "360",
   KeyL: "grind", KeyM: "manual", KeyR: "reset",
 } as const;
