@@ -818,7 +818,7 @@ export function ProjectPreviewOverlay() {
         previewUniforms.uPreviewGlitch.value = tuning.pinGlitch
             ? tuning.pinnedGlitch
             : Math.max(values.glitch, restGlitch);
-        previewUniforms.uPreviewTime.value = state.clock.getElapsedTime();
+        previewUniforms.uPreviewTime.value = state.clock.elapsedTime;
 
         captionUniforms.uCaptionCharge.value = prefersReducedMotion
             ? Math.round(charge * 5) / 5

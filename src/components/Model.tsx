@@ -230,7 +230,7 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
     }
 
     if (mesh.current) {
-      const t = state.clock.getElapsedTime() * CONFIG.model.IDLE_ROTATION_SPEED;
+      const t = state.clock.elapsedTime * CONFIG.model.IDLE_ROTATION_SPEED;
       const idle = prefersReducedMotion ? 0 : CONFIG.model.IDLE_MAX_ANGLE;
       const pointer = !prefersReducedMotion && inputMode === "fine" && !inDetails
         ? CONFIG.model.CURSOR_MAX_ANGLE
