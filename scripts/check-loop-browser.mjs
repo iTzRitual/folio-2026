@@ -82,7 +82,8 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     assert.equal(await evaluate("scrollY"), 0);
     const mask = `getComputedStyle(${paper}.firstElementChild).maskImage`;
     const limit = await evaluate("document.documentElement.scrollHeight - innerHeight");
-    const desk = await evaluate("document.querySelector('[data-record-distance]').offsetTop - innerHeight");
+    const deskPosition = "(document.querySelector('[data-record-distance]').offsetTop - innerHeight)";
+    const desk = await evaluate(deskPosition);
     const contact = await evaluate("document.querySelector('[data-loop-distance]').offsetTop - innerHeight");
     const middle = Math.round(contact + (limit - contact) * .6);
     const at = y => wait(`Math.abs(scrollY - ${y}) <= 1`);
@@ -132,6 +133,10 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     await at(desk);
     await wait(`!!${tv}`);
     await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await send("Emulation.setDeviceMetricsOverride", { width: 844, height: 720, mobile: false, deviceScaleFactor: 1 });
+    await wait(`${deskPosition} > ${limit} && Math.abs(scrollY - ${deskPosition}) <= 1 && !!${tv}`);
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, mobile: false, deviceScaleFactor: 1 });
+    await wait(`${deskPosition} === ${desk} && Math.abs(scrollY - ${desk}) <= 1 && !!${tv}`);
     await wheel(-Math.round((contact - desk) * .23));
     await wait(`scrollY < ${desk - 20}`);
     await at(desk);

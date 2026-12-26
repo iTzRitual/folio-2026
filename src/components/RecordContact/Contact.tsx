@@ -92,9 +92,12 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
       if (journey.contact) journey.contact.arrival = 0;
     };
     let stops = sceneStops(spacer);
+    let anchor: "desk" | "cv" | undefined;
     const update = () => {
+      if (anchor && Math.abs(window.scrollY - stops[anchor]) > 1 && sceneStops(spacer)[anchor] !== stops[anchor]) return;
       const y = active ? stop.read(arrive, lenisRef.current?.lenis) : window.scrollY;
       const { desk, cv } = stops;
+      anchor = Math.abs(y - desk) <= 1 ? "desk" : Math.abs(y - cv) <= 1 ? "cv" : undefined;
       const progress = y <= desk + 1 ? 0 : y >= cv - 1 ? 1 : (y - desk) / (cv - desk);
       journey.contact?.seek(progress);
       if (preview && progress === 1 && journey.contact) journey.contact.progress = 1;
@@ -108,13 +111,12 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
       if (previous.desk !== stops.desk || previous.cv !== stops.cv || previous.bio !== stops.bio) {
         const lenis = lenisRef.current?.lenis;
         const resize = activeTravel(lenis);
-        const atDesk = Math.abs(window.scrollY - previous.desk) <= 1;
-        const atEnd = Math.abs(window.scrollY - previous.cv) <= 1;
+        const destination = phoneLock.current ? "cv" : anchor;
         if (resize && !rootScrollLock.active) {
           resize(stops);
-        } else if (atDesk || atEnd || phoneLock.current) {
+        } else if (destination) {
           phoneLock.current?.update(stops.cv);
-          window.scrollTo(0, atDesk && !phoneLock.current ? stops.desk : stops.cv);
+          window.scrollTo({ top: stops[destination], behavior: "instant" });
           lenis?.resize();
         }
       }
