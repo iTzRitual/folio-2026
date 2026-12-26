@@ -78,6 +78,7 @@ uniform sampler2D positions;
 uniform sampler2D velocities;
 uniform float pointRadius;
 uniform float viewportHeight;
+uniform float skullBackground;
 attribute vec2 particleUv;
 varying float vHeat;
 varying float vLight;
@@ -91,6 +92,7 @@ void main() {
   float worldScale = length(modelMatrix[0].xyz);
   gl_PointSize = max(1.0, pointRadius * worldScale * viewportHeight * projectionMatrix[1][1] / max(0.01, -mvPosition.z));
   gl_Position = projectionMatrix * mvPosition;
+  gl_Position.z = mix(gl_Position.z, gl_Position.w, skullBackground * ${CONFIG.heroAssembly.BACKGROUND_DEPTH});
   #include <clipping_planes_vertex>
 }`;
 
@@ -240,6 +242,7 @@ export function createSkullParticles(
         value: config.PARTICLE_RADIUS,
       },
       viewportHeight: { value: 1 },
+      skullBackground: { value: 0 },
       color: { value: new THREE.Color(config.PARTICLE_COLOR) },
       hotColor: { value: new THREE.Color(config.PARTICLE_HOT_COLOR) },
     },

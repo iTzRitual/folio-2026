@@ -49,6 +49,14 @@ export async function checkModelBrowser(devtools, sessionId, base) {
   await click("start");
   const active = await wait(value => value.fragment?.rest && value.computePasses > 20 && value.orbit?.video, "active entrance and loaded media");
   const topology = active.fragment;
+  const hero = await wait(value => value.collisions, "resting orbit collision");
+  for (const phase of ["scatter", "ribbon", "scatter", "hero"]) {
+    await click(phase);
+    const start = await state();
+    const moved = await wait(value => value.frame >= start.frame + 3, phase);
+    assert.equal(moved.collisions, phase === "hero", "Only the resting orbit can push shards");
+    assert.ok(moved.fragment.scale[0] >= hero.fragment.scale[0] - 1e-6, "The model keeps its opening size while scattering");
+  }
   let previousMedia = active.orbit.map;
   let previousQuality = active.quality;
   for (const phase of ["hero", "scatter", "hero"]) {

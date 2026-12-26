@@ -1,4 +1,5 @@
 import { Matrix4, Uniform, Vector4, type Material } from "three";
+import { SWEEP_GLSL, sweepUniforms } from "@/lib/themeSweep";
 import { CONFIG } from "@/config/constants";
 import { PROJECT_ORBIT_ASPECT } from "@/lib/projectOrbit";
 import { projectOrbitCollisionShape } from "@/lib/projectOrbitCollision";
@@ -6,6 +7,7 @@ import { projectOrbitCollisionShape } from "@/lib/projectOrbitCollision";
 const C = CONFIG.projectOrbit;
 export function createSkullOrbitLightingUniforms() {
   return {
+    skullBackground: new Uniform(0),
     skullOrbitFromLocal: new Uniform(new Matrix4()),
     skullOrbitFromView: new Uniform(new Matrix4()),
     skullOrbitLight: new Uniform(new Vector4()),
@@ -22,15 +24,22 @@ export function applySkullOrbitLighting(material: Material, uniforms: ReturnType
   const cacheKey = material.customProgramCacheKey;
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer);
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, sweepUniforms);
     shader.vertexShader = `
+      varying vec4 vSkullClip;
+      uniform float skullBackground;
       uniform mat4 skullOrbitFromLocal;
       varying vec3 vSkullOrbitPosition;
     ` + shader.vertexShader.replace("#include <project_vertex>", `
       vSkullOrbitPosition = (skullOrbitFromLocal * vec4(transformed, 1.0)).xyz;
       #include <project_vertex>
+      vSkullClip = gl_Position;
+      gl_Position.z = mix(gl_Position.z, gl_Position.w, skullBackground * ${CONFIG.heroAssembly.BACKGROUND_DEPTH});
     `);
     shader.fragmentShader = `
+      ${SWEEP_GLSL}
+      varying vec4 vSkullClip;
+      uniform float skullBackground;
       uniform mat4 skullOrbitFromView;
       uniform vec4 skullOrbitLight;
       uniform vec4 skullOrbitShape;
@@ -83,10 +92,17 @@ export function applySkullOrbitLighting(material: Material, uniforms: ReturnType
         outgoingLight *= 1.0 - orbitOcclusion * skullOrbitLight.z * skullOrbitLight.x;
         outgoingLight += orbitEmission / 6.0 * skullOrbitLight.y * skullOrbitLight.x;
       }
+      if (skullBackground > 0.0) {
+        vec3 backdrop = themeSweptColor(vSkullClip.xy / vSkullClip.w * 0.5 + 0.5);
+        vec3 detail = min(outgoingLight, vec3(1.0));
+        float contrast = mix(${CONFIG.heroAssembly.BACKGROUND_CONTRAST}, ${CONFIG.heroAssembly.LIGHT_BACKGROUND_CONTRAST}, backdrop.g);
+        vec3 muted = mix(backdrop, detail, contrast);
+        outgoingLight = mix(outgoingLight, muted, skullBackground);
+      }
       #include <opaque_fragment>
     `);
   };
-  material.customProgramCacheKey = () => `${cacheKey.call(material)}:skull-orbit-light-v5`;
+  material.customProgramCacheKey = () => `${cacheKey.call(material)}:skull-orbit-light-v7`;
   material.needsUpdate = true;
   return () => {
     material.onBeforeCompile = compile;

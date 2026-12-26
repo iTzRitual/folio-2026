@@ -18,7 +18,7 @@ import { SkullParticles } from "@/components/SkullParticles";
 import { SkullGlass } from "@/components/SkullGlass";
 import type { ProjectOrbitCollider } from "@/lib/projectOrbitCollision";
 import { heroAssemblyAt } from "@/lib/heroAssembly";
-import { fitHeroModelSlot, heroModelSlot } from "@/lib/heroModelPlacement";
+import { heroModelPlacement } from "@/lib/heroModelPlacement";
 
 // Nothing of the model may show above the details gradient. Cutting it there
 // rather than fading it keeps the model's own opacity out of it: the cut edge
@@ -109,31 +109,23 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
 
   const responsiveScale = heroLayout.responsiveScale * debug.particles.scale;
   const skullRotation = debug.skullRotation;
-  const modelExtent = useMemo(() => {
-    if (!surface) return { height: 0, scatter: 0 };
+  const modelHeight = useMemo(() => {
+    if (!surface) return 0;
     const rotation = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(skullRotation.x, skullRotation.y, skullRotation.z));
     const box = new THREE.Box3();
     const point = new THREE.Vector3();
-    const swirl = new THREE.Vector3();
     const positions = surface.attributes.position;
-    let swirlExtent = 0;
     for (let i = 0; i < positions.count; i++) {
-      point.fromBufferAttribute(positions, i);
-      swirl.set(-point.y, point.x, 0).applyMatrix4(rotation);
-      swirlExtent = Math.max(swirlExtent, Math.abs(swirl.y));
-      box.expandByPoint(point.applyMatrix4(rotation));
+      box.expandByPoint(point.fromBufferAttribute(positions, i).applyMatrix4(rotation));
     }
-    return {
-      height: box.max.y - box.min.y,
-      scatter: 2 * (CONFIG.heroAssembly.SCATTER_DISTANCE + (swirlExtent + CONFIG.heroAssembly.SCATTER_SWIRL_NOISE) * CONFIG.heroAssembly.SCATTER_SWIRL),
-    };
+    return box.max.y - box.min.y;
   }, [surface, skullRotation.x, skullRotation.y, skullRotation.z]);
 
   useFrame((state, delta) => {
     const scrollProgress = THREE.MathUtils.clamp(progressRef.current, 0, 1);
     const workstationRevealed = revealProgressRef.current > 0.001;
     const inDetails = scrollProgress >= CONFIG.model.DETAILS_POPUP_START;
-    const assembly = heroAssemblyAt(scrollProgress, prefersReducedMotion);
+    const assembly = heroAssemblyAt(scrollProgress, prefersReducedMotion, mobile.compact && !mobile.horizontal);
     const returning = loopProgressRef.current;
     const arrival = returning > 0 && !prefersReducedMotion ? 1 - THREE.MathUtils.smootherstep(returning, 0.25, 1) : 0;
     if (skullRotationGroupRef.current) {
@@ -156,16 +148,11 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
       state.camera,
       modelDepth.current,
     );
-    const scatterExtent = debug.skullAppearance.mode === "glass" ? 0 : assembly.scatter * modelExtent.scatter;
     const heroX = mobile.compact && mobile.horizontal ? modelViewport.width * .231 : 0;
-    const heroPlacement = mobile.compact ? {
+    const placement = mobile.compact ? {
       y: (mobile.horizontal ? -.02 : .034) + assembly.rise * .96,
-      scale: assembly.scale,
-    } : fitHeroModelSlot(
-      heroModelSlot(heroLayout, scrollProgress),
-      (modelExtent.height + scatterExtent) * responsiveScale / modelViewport.height,
-      assembly.scale,
-    );
+      scale: 1,
+    } : heroModelPlacement(heroLayout, scrollProgress, modelHeight * responsiveScale / modelViewport.height);
     // The scrim is authored against the details sheet at z≈0; the model hangs a
     // depth closer, so the cut's world Y has to travel through this to land on
     // the same screen height.
@@ -175,7 +162,7 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
       orbitAnchorRef.current.visible = !workstationRevealed && assembly.orbitOpacity > 0;
       orbitAnchorRef.current.position.set(
         heroX,
-        heroPlacement.y * modelViewport.height,
+        (placement.y + assembly.orbitLift) * modelViewport.height,
         CONFIG.model.DEPTH_Z,
       );
       orbitAnchorRef.current.scale.copy(animGroupRef.current.scale);
@@ -188,7 +175,7 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
 
     if (animGroupRef.current) {
       animGroupRef.current.visible = !workstationRevealed && (inDetails || assembly.opacity > 0);
-      const heroYCurrent = heroPlacement.y * modelViewport.height;
+      const heroYCurrent = placement.y * modelViewport.height;
       const detailsTargetY =
         modelAnchorRef.current.yFraction * modelViewport.height;
       const detailsTargetX =
@@ -220,7 +207,7 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
       const currentScale = teleported
         ? 0
         : transitionScaleGroupRef.current.scale.x;
-      const smoothScale = !inDetails ? heroPlacement.scale : THREE.MathUtils.damp(
+      const smoothScale = !inDetails ? placement.scale * assembly.scale : THREE.MathUtils.damp(
         currentScale,
         detailsScale,
         10,

@@ -141,6 +141,7 @@ export function ThemeSweep() {
         <planeGeometry />
         <shaderMaterial
           uniforms={sweepUniforms}
+          depthWrite={false}
           vertexShader={VERTEX}
           fragmentShader={FRAGMENT}
           toneMapped={false}

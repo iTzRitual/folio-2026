@@ -135,7 +135,7 @@ export function SkullParticles({
       particles.setEntranceScale(entranceRef.current?.scale.x ?? 0, delta,
         running && !reducedMotion
         && progressRef.current <= CONFIG.model.INTERACTION_LOCK_EPSILON && revealProgressRef.current === 0);
-      const active = orbitCollider.current.active && settings.scale > 0 && !reducedMotion
+      const active = running && assembly.collisions && returning === 0 && orbitCollider.current.active
         && orbitCollisionTransform(object, orbitCollider.current, orbitTransform) !== null;
       particles.setOrbit(orbitTransform, active, orbitCollider.current.reveal, orbitCollider.current.phase, orbitCollider.current.shape, orbitCollider.current.curvature);
     }
@@ -148,6 +148,7 @@ export function SkullParticles({
       (lowQuality
         ? CONFIG.model.PARTICLE_RADIUS_LOW / CONFIG.model.PARTICLE_RADIUS
         : 1);
+    particles.points.material.uniforms.skullBackground.value = inDetails ? 0 : assembly.background;
     particles.points.material.uniforms.viewportHeight.value =
       size.height * gl.getPixelRatio();
     const state = pointer.current;

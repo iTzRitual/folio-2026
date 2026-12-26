@@ -11,7 +11,9 @@ export function heroTextOffsets(progress: number, height: number) {
   };
 }
 
-export function heroModelSlot(layout: { viewport: { height: number }; marginY: number; titleY: number; size: { height: number } }, progress: number) {
+type HeroSlotLayout = { viewport: { height: number }; marginY: number; titleY: number; size: { height: number } };
+
+export function heroModelSlot(layout: HeroSlotLayout, progress: number) {
   const { height } = layout.viewport;
   const offsets = heroTextOffsets(progress, height);
   return {
@@ -21,10 +23,12 @@ export function heroModelSlot(layout: { viewport: { height: number }; marginY: n
   };
 }
 
-export function fitHeroModelSlot(slot: ReturnType<typeof heroModelSlot>, extent: number, targetScale: number) {
+export function heroModelPlacement(layout: HeroSlotLayout, progress: number, extent: number) {
+  const slot = heroModelSlot(layout, 0);
+  const moving = heroModelSlot(layout, progress);
   const height = Math.max(0, slot.top - slot.bottom - slot.padding * 2);
   const fit = height * CONFIG.heroAssembly.MODEL_GAP_FILL / Math.max(extent, 0.0001);
-  return { y: (slot.top + slot.bottom) / 2, scale: Math.min(targetScale, fit) };
+  return { y: (moving.top + moving.bottom) / 2, scale: Math.min(1, fit) };
 }
 
 export function fitHeroOrbitSlot(slot: ReturnType<typeof heroModelSlot>, cardHeight: number, expansion: number) {

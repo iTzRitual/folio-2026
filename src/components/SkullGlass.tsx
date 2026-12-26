@@ -63,10 +63,12 @@ export function SkullGlass({
     const assembly = heroAssemblyAt(progressRef.current, reducedMotion);
     exitDissolve.current.value = inDetails || reducedMotion ? 0 : assembly.dissolve;
     material.current.opacity = inDetails || (fragments && !reducedMotion) ? 1 : assembly.opacity;
+    orbitLighting.current.skullBackground.value = inDetails ? 0 : assembly.background;
+    mesh.current.renderOrder = inDetails ? 0 : CONFIG.heroAssembly.BACKGROUND_ORDER;
     const collider = orbitCollider.current;
     orbitLighting.current.skullOrbitHud.value = config.style === "cyberpunk" ? 1 : 0;
     orbitLighting.current.skullOrbitLight.value.set(0, config.illumination, config.occlusion, 0);
-    if (collider.active && orbitCollisionTransform(mesh.current, collider, orbitLighting.current.skullOrbitFromLocal.value)) {
+    if (collider.active && (config.illumination > 0 || config.occlusion > 0) && orbitCollisionTransform(mesh.current, collider, orbitLighting.current.skullOrbitFromLocal.value)) {
       orbitCollisionTransform(camera, collider, orbitLighting.current.skullOrbitFromView.value);
       orbitLighting.current.skullOrbitLight.value.x = collider.opacity ?? 1;
       orbitLighting.current.skullOrbitReveal.value = collider.reveal ?? 1;

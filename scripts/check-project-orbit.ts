@@ -9,7 +9,7 @@ import { orbitCollisionTransform, projectCardDistance, projectOrbitCollisionShap
 import { projectOrbitEntranceAt } from "@/lib/projectOrbitEntrance";
 import { orbitIdleSpeed, orbitMomentumStep, orbitReleaseVelocity } from "@/lib/projectOrbitMotion";
 import { heroAssemblyAt, orbitRibbonPoint, orbitRibbonCoordinates } from "@/lib/heroAssembly";
-import { fitHeroModelSlot, fitHeroOrbitSlot, heroModelSlot } from "@/lib/heroModelPlacement";
+import { heroModelPlacement, fitHeroOrbitSlot, heroModelSlot } from "@/lib/heroModelPlacement";
 import { pageScrollEasing } from "@/lib/pageScrollMotion";
 
 const orbitSignal = JSON.parse(readFileSync("src/config/orbitSignal.json", "utf8"));
@@ -229,7 +229,7 @@ assert.equal(heroAssemblyAt(0.65).unfold, 1);
 assert.equal(heroAssemblyAt(0.65).opacity, 1, "The unfolded cards remain visible before the shared exit");
 assert.equal(heroAssemblyAt(0.88).opacity, 0, "The hero exits before the details skull returns");
 assert.equal(heroAssemblyAt(0.9).scatter, 0, "The details skull has an intact rest shape");
-assert.deepEqual(heroAssemblyAt(0.5, true), { ...heroAssemblyAt(0.5), unfold: 0, scatter: 0, spin: 0, rise: 0, orbitExpansion: 0 }, "Reduced motion removes unwrapping, scattering, expansion and scroll spin");
+assert.deepEqual(heroAssemblyAt(0.5, true), { ...heroAssemblyAt(0.5), unfold: 0, scatter: 0, spin: 0, rise: 0, orbitExpansion: 0, scale: 1 }, "Reduced motion removes unwrapping, scattering, expansion and scroll spin");
 assert.equal(heroAssemblyAt(0.82).orbitOpacity, 1, "The large ribbon stays visible through the later scroll phase");
 assert.equal(heroAssemblyAt(0.9).orbitOpacity, 0, "The ribbon exits before the model moves to details");
 const scrollSpeedAt = (p: number) => Math.abs((heroAssemblyAt(p + 0.0001).spin - heroAssemblyAt(p).spin) / 0.0001);
@@ -249,7 +249,7 @@ for (const curvature of [1, 0.75, 0.25, 0.001, 0]) {
       const inverse = orbitRibbonCoordinates(point.x, point.z, curvature);
       assert(Math.abs(inverse.angle - theta) < 1e-8 && Math.abs(inverse.depth) < 1e-8, "Collision coordinates follow the rendered ribbon across its full morph");
       const local = new Vector3(Math.cos(phase) * point.x - Math.sin(phase) * point.z, 0, Math.sin(phase) * point.x + Math.cos(phase) * point.z);
-      assert(projectCardDistance(local, 1, phase, ribbonLayout, curvature) < 0, "Each unfolded card retains its collider");
+      assert(projectCardDistance(local, 1, phase, ribbonLayout, curvature) < 0, "The distance field follows the visual card even while physical response is off");
       local.y = ribbonLayout.height;
       assert(projectCardDistance(local, 1, phase, ribbonLayout, curvature) > 0, "The ribbon does not create an invisible wall above the cards");
     }
@@ -258,19 +258,31 @@ for (const curvature of [1, 0.75, 0.25, 0.001, 0]) {
 assert(Math.abs(heroAssemblyAt(0.5).spin) > Math.PI * 1.5, "Scrolling strongly accelerates the orbit");
 console.log("PASS: scroll exit keeps cards visible, flattens the orbit, and preserves collision geometry and reduced motion.");
 
+assert.equal(heroAssemblyAt(0).collisions, true);
+const flatPortrait = heroAssemblyAt(CONFIG.heroAssembly.UNFOLD_END, false, true);
+assert.ok(flatPortrait.orbitOpacity > .75 && flatPortrait.orbitLift > 0);
+assert.equal(heroAssemblyAt(.72, false, true).orbitOpacity, 0);
+assert.equal(heroAssemblyAt(.6, true, true).orbitLift, 0);
+assert.equal(heroAssemblyAt(0, true).collisions, false);
 for (const screenHeight of [600, 720, 1080]) {
   const layout = { viewport: { width: 12, height: 8 }, marginY: 1.6, titleY: -2.6, size: { width: 1440, height: screenHeight } };
-  for (const progress of [0, 0.1, 0.5, 0.8, 0.3, 0.85, 0]) {
-    const slot = heroModelSlot(layout, progress);
-    const extent = 0.5 + heroAssemblyAt(progress).scatter * 0.4;
-    const placement = fitHeroModelSlot(slot, extent, 1);
-    assert.equal(placement.y, (slot.top + slot.bottom) / 2, "Model position matches the current text midpoint without temporal lag");
-    assert(placement.y + extent * placement.scale / 2 <= slot.top - slot.padding + 1e-10, "Fast scrolling and reversal keep the skull below the subtitle");
-    assert(placement.y - extent * placement.scale / 2 >= slot.bottom + slot.padding - 1e-10, "Fast scrolling and reversal keep the skull above the title");
-    assert(placement.scale >= 0 && Number.isFinite(placement.y), "Placement remains finite across viewport sizes");
+  const extent = 0.7;
+  const start = heroModelPlacement(layout, 0, extent);
+  const slot = heroModelSlot(layout, 0);
+  assert.ok(start.y + extent * start.scale / 2 <= slot.top - slot.padding);
+  assert.ok(start.y - extent * start.scale / 2 >= slot.bottom + slot.padding);
+  for (const p of [0.001, 0.025, 0.3, 0.65, 0.85, 0.45, 0.06, 0.8]) {
+    const assembly = heroAssemblyAt(p);
+    const placement = heroModelPlacement(layout, p, extent);
+    const moving = heroModelSlot(layout, p);
+    assert.equal(placement.y, (moving.top + moving.bottom) / 2);
+    assert.equal(placement.scale, start.scale, "The fit only uses the intact skull and opening text gap");
+    assert.ok(placement.scale * assembly.scale >= start.scale, "The skull never shrinks to fit its debris");
+    assert.equal(assembly.collisions, false, "Scrolling cards cannot impulse fragments in either direction");
+    if (assembly.unfold === 1) assert.equal(assembly.background, 1, "The flat ribbon is entirely in front of the skull");
   }
 }
-console.log("PASS: the hero model stays between text blocks and follows scroll directly without temporal lag.");
+console.log("PASS: the hero holds its opening scale and releases card collisions on scroll.");
 
 const lenisSource = readFileSync("node_modules/lenis/dist/lenis.mjs", "utf8");
 const animateEnd = lenisSource.indexOf("// packages/core/src/debounce.ts");

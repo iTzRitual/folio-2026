@@ -39,7 +39,7 @@ export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, 
   });
   const heroLayout = useHeroLayout();
   const { responsiveScale, size } = heroLayout;
-  const { compact } = mobileComposition(size.width, size.height);
+  const { compact, horizontal } = mobileComposition(size.width, size.height);
   const { qualityTier } = useSceneCapabilities();
   const modelDepth = useMemo(() => new Vector3(0, 0, CONFIG.model.DEPTH_Z), []);
   const { progressRef, revealProgressRef, loopProgressRef } = useHeroTransition();
@@ -182,11 +182,11 @@ export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, 
     const currentMaterial = materialRef.current;
     if (!currentMaterial) return;
     const dt = Math.min(delta, 1 / 30);
-    const assembly = heroAssemblyAt(progressRef.current, reducedMotion);
+    const assembly = heroAssemblyAt(progressRef.current, reducedMotion, compact && !horizontal);
     const exit = 1 - assembly.orbitOpacity;
     const present = startTrigger && revealProgressRef.current === 0 && !caseStudyStage.open;
-    currentMaterial.uniforms.uContentOpacity.value = settings.contentOpacity;
-    currentMaterial.uniforms.uFrontOpacity.value = settings.frontOpacity;
+    currentMaterial.uniforms.uContentOpacity.value = MathUtils.lerp(settings.contentOpacity, 1, assembly.unfold);
+    currentMaterial.uniforms.uFrontOpacity.value = MathUtils.lerp(settings.frontOpacity, 1, assembly.unfold);
     currentMaterial.uniforms.uFadeReach.value = settings.fadeReach;
     currentMaterial.uniforms.uGlow.value = settings.glow;
     currentMaterial.uniforms.uHudStyle.value = settings.style === "cyberpunk" ? 1 : 0;

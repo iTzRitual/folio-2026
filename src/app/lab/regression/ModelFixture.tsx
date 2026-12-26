@@ -14,6 +14,7 @@ import { SceneCapabilitiesProvider } from "@/context/SceneCapabilitiesContext";
 function ModelProbe({ output }: { output: RefObject<HTMLOutputElement | null> }) {
   const { gl, scene } = useThree();
   const computePasses = useRef(0);
+  const collisions = useRef(false);
   const frames = useRef(0);
   const videos = useRef(new Set<HTMLVideoElement>());
   const samples = useRef(new WeakMap<WebGLShader, number | null>());
@@ -21,7 +22,14 @@ function ModelProbe({ output }: { output: RefObject<HTMLOutputElement | null> })
     const render = gl.render;
     gl.render = function(currentScene, camera) {
       const objects = currentScene instanceof Mesh ? [currentScene] : currentScene.children;
-      if (objects.some(child => child instanceof Mesh && child.material instanceof ShaderMaterial && child.material.uniforms.delta && child.material.uniforms.restPosition)) computePasses.current++;
+      for (const child of objects) {
+        if (!(child instanceof Mesh) || !(child.material instanceof ShaderMaterial)) continue;
+        const { delta, restPosition, orbitActive } = child.material.uniforms;
+        if (!delta || !restPosition) continue;
+        computePasses.current++;
+        collisions.current = orbitActive?.value === 1;
+        break;
+      }
       return render.call(this, currentScene, camera);
     };
     return () => { gl.render = render; };
@@ -62,6 +70,7 @@ function ModelProbe({ output }: { output: RefObject<HTMLOutputElement | null> })
       output.current.dataset.modelState = JSON.stringify({
         frame: ++frames.current,
         computePasses: computePasses.current,
+        collisions: collisions.current,
         fragment,
         orbit,
         videos: [...videos.current].map(video => ({ src: video.getAttribute("src"), paused: video.paused, ready: video.readyState, time: video.currentTime })),
@@ -102,6 +111,7 @@ export default function ModelFixture({ initialQuality = "balanced" }: { initialQ
         <button data-command="show" onClick={() => setVisible(true)}>Show</button>
         <button data-command="hero" onClick={() => stage(0, 0)}>Hero</button>
         <button data-command="scatter" onClick={() => stage(0.3, 0)}>Scatter</button>
+        <button data-command="ribbon" onClick={() => stage(CONFIG.heroAssembly.UNFOLD_END, 0)}>Ribbon</button>
         <button data-command="details" onClick={() => stage(0.95, 0)}>Details</button>
         <button data-command="reveal" onClick={() => stage(1, 0.8)}>Reveal</button>
         <output ref={output} data-quality={quality} data-started={started} data-samples={quality === "low" ? CONFIG.model.TRANSMISSION_SAMPLES_LOW : CONFIG.model.TRANSMISSION_SAMPLES} />
