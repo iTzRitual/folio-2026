@@ -1459,7 +1459,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
               onButtonPress={syncPlayStationSignal}
               locked={monitorLocked}
             />
-            <WorkstationEnvironment width={planeWidth} portrait={portrait} />
+            <WorkstationEnvironment width={planeWidth} portrait={portrait} framing={framing} />
             {phoneReveal && !prefersReducedMotion && (
               <Suspense fallback={null}>
                 <PhoneReveal surface={surfaceGroupRef} capture={capture} scale={planeWidth / crtFrame.screenWidth} />

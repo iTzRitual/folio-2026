@@ -9,11 +9,12 @@ import { getCRTReferenceFrame } from "@/lib/crtScreen";
 import { workstationToScreen } from "@/lib/workstationFrame";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { LampPowerContext, WorkstationLighting } from "./WorkstationLighting";
+import { Fingerboard, type SkateFraming } from "./Skate/Fingerboard";
 import { Sleeve } from "./RecordContact/Sleeve";
 import { DeskFloor, StudioFloor } from "./Mobile/DeskFloor";
 import { Block, DesktopProxies, MusicCabinet, WallProxies } from "./WorkstationBlockout";
 
-export function WorkstationEnvironment({ width, portrait }: { width: number; portrait: boolean }) {
+export function WorkstationEnvironment({ width, portrait, framing }: { width: number; portrait: boolean; framing: SkateFraming }) {
   const journey = useContext(SceneJourneyContext);
   const { scene: crt } = useGLTF(CONFIG.workstation.CRT_MODEL_URL);
   const { scene: keyboard } = useGLTF(CONFIG.workstation.KEYBOARD_MODEL_URL);
@@ -73,6 +74,7 @@ export function WorkstationEnvironment({ width, portrait }: { width: number; por
     </MusicCabinet>
     <WallProxies supportY={supportY} portrait={portrait} />
     <Block name="Floor" size={[CONFIG.workstation.WALL_SIZE.x, 0.04, 6]} position={[0, supportY - 0.74, 0]} color="#51554f" />
+    <Fingerboard key={String(portrait)} framing={framing} portrait={portrait} supportY={supportY} />
     <WorkstationLighting power={lamp.power} supportY={supportY} scale={scale} portrait={portrait} deskWidth={deskWidth} deskDepth={deskDepth} models={resources} />
   </group>;
 }
