@@ -1,3 +1,4 @@
+import { testPark } from "./skate-test-park";
 import assert from "node:assert/strict";
 import { SKATE } from "../src/config/skate";
 import { SKATE_PARK } from "../src/config/skatePark";
@@ -6,7 +7,7 @@ import { SkateCamera } from "../src/lib/skate/camera";
 import { SkateGame, type SkateEvent } from "../src/lib/skate/game";
 import { BoardHull } from "../src/lib/skate/hull";
 import { Obstacles } from "../src/lib/skate/obstacles";
-import { createPark, insideSolid } from "../src/lib/skate/park";
+import { insideSolid } from "../src/lib/skate/park";
 import { spawnBoard } from "../src/lib/skate/ride";
 import { BOARD_SHAPE, supportPose } from "../src/lib/skate/support";
 
@@ -15,7 +16,7 @@ const near = (a: number, b: number, tolerance = 1e-7) => assert(Math.abs(a - b) 
 
 function run(portrait: boolean, tablet = 0) {
   const events: SkateEvent[] = [];
-  const game = new SkateGame(portrait, e => events.push(e));
+  const game = new SkateGame(testPark(portrait), e => events.push(e));
   const { board: b, park, input } = game;
   park.setTablet(tablet);
   function start(x: number, z: number, heading: number, speed = 0, y = park.groundHeight(x, z, .0033)) {
@@ -170,7 +171,7 @@ for (const [x, z] of [[.055, -.375], [.51, -.56]]) {
 }
 
 {
-  const park = createPark(false), b = spawnBoard(park);
+  const park = testPark(false), b = spawnBoard(park);
   const hull = new BoardHull(), obstacles = new Obstacles();
   const s = park.solids.find(s => s.name === "RightSpeaker")!;
   const distance = s.halfX + BOARD_SHAPE.halfLength - .001;
@@ -186,7 +187,7 @@ for (const [x, z] of [[.055, -.375], [.51, -.56]]) {
 }
 
 {
-  const park = createPark(false), b = spawnBoard(park);
+  const park = testPark(false), b = spawnBoard(park);
   const hull = new BoardHull(), obstacles = new Obstacles();
   Object.assign(b, { mode: "air", x: .055, z: -.36, y: .007, vy: .25 });
   Object.assign(b.support, { x: b.x, y: b.y + BOARD_SHAPE.clearance, z: b.z });

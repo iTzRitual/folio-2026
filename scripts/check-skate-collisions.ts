@@ -1,8 +1,9 @@
+import { testPark } from "./skate-test-park";
 import assert from "node:assert/strict";
 import { DeckContacts } from "@/lib/skate/collision";
 import { SkateGame } from "@/lib/skate/game";
 import type { SkateFlick } from "@/lib/skate/input";
-import { createPark, profileSegment, type Ramp } from "@/lib/skate/park";
+import { profileSegment, type Ramp } from "@/lib/skate/park";
 import { ride, spawnBoard } from "@/lib/skate/ride";
 import { BOARD_SHAPE, supportPose, type SupportPose } from "@/lib/skate/support";
 import { matrix, points } from "./skate-mesh";
@@ -33,7 +34,7 @@ function interference(ramp: Ramp, pose: SupportPose) {
 
 let trials = 0;
 for (const portrait of [false, true]) {
-  const game = new SkateGame(portrait, () => {});
+  const game = new SkateGame(testPark(portrait), () => {});
   const { park, input, board: b } = game;
   for (const speed of [ride.cruise, ride.turbo]) {
     function start(x: number, z: number, heading: number, move?: SkateFlick) {
@@ -97,7 +98,7 @@ for (const portrait of [false, true]) {
 }
 
 {
-  const park = createPark(false);
+  const park = testPark(false);
   const contacts = new DeckContacts();
   const b = spawnBoard(park);
   Object.assign(b, { x: -.59157, y: .00197, z: -.42551, ground: .00197 });
@@ -110,7 +111,7 @@ for (const portrait of [false, true]) {
 }
 
 for (const portrait of [false, true]) {
-  const park = createPark(portrait);
+  const park = testPark(portrait);
   const contacts = new DeckContacts();
   const b = spawnBoard(park);
   Object.assign(b, { x: 1.0158, y: .02747, z: -.5099, mode: "air" });
@@ -129,7 +130,7 @@ for (const portrait of [false, true]) {
 }
 
 {
-  const park = createPark(false);
+  const park = testPark(false);
   const contacts = new DeckContacts();
   const b = spawnBoard(park);
   Object.assign(b, { x: -.15647, z: -.11517, heading: -7.61691, yaw: -7.61691 });
@@ -142,7 +143,7 @@ for (const portrait of [false, true]) {
 }
 
 {
-  const park = createPark(true);
+  const park = testPark(true);
   const contacts = new DeckContacts();
   const b = spawnBoard(park);
   Object.assign(b, { mode: "air", x: .16292, y: .0208, z: -.01199, vx: -.00717, vy: -.48967, vz: .08194 });
@@ -154,7 +155,7 @@ for (const portrait of [false, true]) {
 }
 
 {
-  const park = createPark(false);
+  const park = testPark(false);
   const contacts = new DeckContacts();
   const b = spawnBoard(park);
   Object.assign(b, { x: -.38903, y: .21881, z: -.49201, mode: "air" });

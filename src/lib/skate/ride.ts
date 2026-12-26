@@ -4,7 +4,7 @@ import { SKATE_COLLISION } from "@/config/skateCollision";
 import { SKATE_SLIDE } from "@/config/skateSlide";
 import type { SkateInput } from "./input";
 import { BOARD_LENGTH, contains, insideSolid, type Park } from "./park";
-import { contact, curvatureAt, slopeAt, travel } from "./surface";
+import { contact, curvatureAt, slopeAt, slopeFrame, tangentVelocity, travel } from "./surface";
 import { BOARD_SHAPE } from "./support";
 
 export const ride = SKATE.ride;
@@ -68,9 +68,7 @@ export class Trucks {
     const yaw = b.heading + offset;
     if (Math.abs(Math.sin(yaw - approach)) < Math.sin(SKATE_SLIDE.entryAngle)) return;
     const ramp = contact(park, b);
-    const scale = Math.hypot(1, slopeAt(ramp, b));
-    const vx = b.vx * (ramp?.axis === "x" ? scale : 1);
-    const vz = b.vz * (ramp?.axis === "z" ? scale : 1);
+    const { vx, vz } = tangentVelocity(ramp, b);
     const line = Math.atan2(-vz, vx) + (reverse ? Math.PI : 0);
     const difference = angleTo(line, yaw);
     const swap = Math.abs(difference) > Math.PI / 2 ? Math.sign(difference) * Math.PI : 0;
@@ -136,10 +134,7 @@ export class Trucks {
 
   roll(b: SkateBoard, input: SkateInput, park: Park, extension: number) {
     const ramp = contact(park, b);
-    const slope = slopeAt(ramp, b);
-    const scale = Math.hypot(1, slope);
-    const vx = b.vx * (ramp?.axis === "x" ? scale : 1);
-    const vz = b.vz * (ramp?.axis === "z" ? scale : 1);
+    const { vx, vz, u, dx, dz, slope, scale } = tangentVelocity(ramp, b);
     const forward = Math.cos(b.heading), across = Math.sin(b.heading);
     let longitudinal = vx * forward - vz * across;
     const lateral = vx * across + vz * forward;
@@ -158,8 +153,8 @@ export class Trucks {
     const turn = this.steer(b, input.x, underMonitor(park, b) ? ride.tunnelTurn : b.sliding ? SKATE_SLIDE.steerRate : steer * stability);
 
     const gravity = ride.gravity * slope / scale;
-    const along = ramp?.axis === "z" ? -across : forward;
-    const side = ramp?.axis === "z" ? forward : across;
+    const along = forward * dx - across * dz;
+    const side = across * dx + forward * dz;
     if (b.braking) {
       const effort = this.skid && !brake ? lerp(ride.rolling, ride.slideDrag, Math.sin(this.skid.angle) ** 2)
         : b.sliding ? ride.slideDrag : ride.braking;
@@ -192,18 +187,23 @@ export class Trucks {
     longitudinal = clamp(longitudinal, -limit, limit);
     b.vx = longitudinal * Math.cos(b.heading) + slip * Math.sin(b.heading);
     b.vz = -longitudinal * Math.sin(b.heading) + slip * Math.cos(b.heading);
-    const path = ramp && travel(ramp, b[ramp.axis], ramp.axis === "x" ? b.vx : b.vz);
-    const x = ramp?.axis === "x" && path ? path.position : b.x + b.vx * dt;
-    const z = ramp?.axis === "z" && path ? path.position : b.z + b.vz * dt;
+    const velocity = b.vx * dx + b.vz * dz;
+    const path = ramp && travel(ramp, u, velocity);
+    const correction = path ? path.position - u - velocity * dt : 0;
+    const x = b.x + b.vx * dt + dx * correction;
+    const z = b.z + b.vz * dt + dz * correction;
     this.translate(b, park, x, z);
     b.ground = park.groundHeight(b.x, b.z, b.y + SKATE_COLLISION.step, ramp);
     const next = contact(park, b);
-    const launch = ramp && path?.release !== undefined && b[ramp.axis] === path.position
+    const launch = ramp && path?.release !== undefined && x === b.x && z === b.z
       ? { ramp, slope: path.release } : undefined;
     const grade = launch?.slope ?? slopeAt(next, b);
-    const axis = (launch?.ramp ?? next)?.axis === "z" ? "vz" : "vx";
-    b[axis] /= Math.hypot(1, grade);
-    b.vy = b[axis] * grade;
+    const frame = slopeFrame(launch?.ramp ?? next, b);
+    const normal = b.vx * frame.dx + b.vz * frame.dz;
+    const horizontal = normal / Math.hypot(1, grade);
+    b.vx += frame.dx * (horizontal - normal);
+    b.vz += frame.dz * (horizontal - normal);
+    b.vy = horizontal * grade;
     b.speed = Math.hypot(b.vx, b.vy, b.vz);
     return launch;
   }

@@ -18,7 +18,7 @@ export const lines = [
   [RAIL_TRICKS.boardslide.name, "boardslide"],
   [RAIL_TRICKS.noseslide.name, "noseslide"],
   [RAIL_TRICKS.tailslide.name, "tailslide"],
-  ["Wallride", "wall"],
+  ["Kłodzko Three", "stairs"],
   ["Drop In", "dropIn"],
   ["Quarter Air", "quarter"],
 ] as const;

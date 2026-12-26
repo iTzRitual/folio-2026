@@ -1,0 +1,103 @@
+import { CanvasTexture } from "three";
+import { KLODZKO as site } from "@/config/skateKlodzko";
+import type { Course, PlanPoint } from "@/lib/skate/course";
+import { east, H, join, rampRows, west, X, Z } from "@/lib/skate/klodzkoPlan";
+import { railSections } from "@/lib/skate/railSections";
+import { groundAt } from "@/lib/skate/terrain";
+
+const { concrete, bounds, plaza, roller, pyramid, dome, end, unit, depth, origin } = site;
+const { left, right, front } = bounds;
+
+export function concreteMap(park: Course) {
+  const panel = document.createElement("canvas");
+  panel.width = site.shadow.resolution;
+  panel.height = Math.round(panel.width * (front - origin.z) / (right - left));
+  const pen = panel.getContext("2d", { alpha: false })!;
+  pen.fillStyle = "#fff";
+  pen.fillRect(0, 0, panel.width, panel.height);
+  const scale = panel.width / (right - left);
+  pen.setTransform(scale, 0, 0, scale, -left * scale, -origin.z * scale);
+  pen.lineCap = "round";
+  pen.lineJoin = "round";
+  pen.lineWidth = H(site.joint);
+  pen.strokeStyle = concrete.joint;
+  function trace(points: readonly PlanPoint[]) {
+    pen.beginPath();
+    for (const [x, z] of points) pen.lineTo(x, z);
+  }
+  function seam(a: number, b: number, c: number, d: number) {
+    trace([[X(a), Z(b)], [X(c), Z(d)]]);
+    pen.stroke();
+  }
+  for (const x of [roller.left, roller.right, pyramid.left, pyramid.right]) seam(x, 0, x, plaza.foot);
+  for (const x of [6.54, plaza.left, plaza.right]) seam(x, x === 6.54 ? 0 : plaza.foot, x, depth);
+  for (const x of [14.2, 18.8]) seam(x, plaza.crest, x, depth);
+  for (const z of [4, plaza.foot]) seam(west.at(0, z), z, end.toe, z);
+  for (const [x, z] of [[pyramid.right, 4], [plaza.right, plaza.foot], [end.toe, join], [end.toe, end.width]]) {
+    seam(dome.x, dome.z, x, z);
+  }
+  pen.beginPath();
+  pen.arc(X(dome.x), Z(dome.z), H(dome.radius), 0, Math.PI * 2);
+  pen.fill();
+  pen.stroke();
+  for (const [corner, run, stop] of [[west, site.hip.run, depth], [east, end.run, join]] as const) {
+    trace(corner.sweep(0, run, null, null, stop).rows(0));
+    pen.stroke();
+  }
+  seam(end.toe, join, end.toe, depth);
+  for (const [i, z] of [join, end.width, ...end.vert].entries()) seam(end.toe, z, i ? site.length : end.toe + end.run, z);
+  for (const point of [west.last(0, site.hip.pocket[0]), west.last(0, site.hip.pocket[1])]) {
+    const z = (point[1] - origin.z) / unit;
+    seam(west.at(0, z), z, 0, z + .68);
+  }
+
+  const { stairs } = plaza;
+  for (let i = 0; i < stairs.count; i++) {
+    const x = X(plaza.start - stairs.tread * i);
+    const fade = H(stairs.tread * .34);
+    const shade = pen.createLinearGradient(x - fade, 0, x + H(site.joint), 0);
+    shade.addColorStop(0, "transparent");
+    shade.addColorStop(.85, "rgba(12,14,24,.4)");
+    shade.addColorStop(1, concrete.steel);
+    pen.fillStyle = shade;
+    pen.fillRect(x - fade, Z(stairs.back), fade + H(site.joint * 2), H(stairs.front - stairs.back));
+  }
+
+  const { x: castX, z: castZ } = site.shadow;
+  for (const r of park.ramps) {
+    if (!r.rim || r.rim === "step") continue;
+    const ring = [r.profile[0], r.profile.at(-1)!].flatMap(([u], i) => {
+      const row = rampRows(r, u);
+      return i ? [row[1], row[0]] : row;
+    });
+    const rise = r.profile[0][1] - groundAt(park.ramps, ring[0][0], ring[0][1], r.profile[0][1] - H(.04));
+    pen.fillStyle = "#383841";
+    pen.shadowColor = "rgba(10,12,24,.75)";
+    pen.shadowBlur = H(.11) * scale;
+    pen.shadowOffsetX = rise * castX * scale;
+    pen.shadowOffsetY = rise * castZ * scale;
+    trace(ring);
+    pen.fill();
+    pen.shadowOffsetX = pen.shadowOffsetY = 0;
+    pen.shadowBlur = H(.18) * scale;
+    pen.fill();
+  }
+  const ground = (x: number, z: number) => groundAt(park.ramps, x, z);
+  pen.shadowColor = "rgba(10,12,24,.5)";
+  pen.shadowBlur = H(.07) * scale;
+  pen.strokeStyle = "rgba(20,25,42,.35)";
+  for (const rail of park.rails) for (const tube of railSections(rail, ground)) {
+    const { x1, x2, y1, y2, width, height, z, post } = tube;
+    const offset = (x: number, y: number): PlanPoint => {
+      const h = Math.max(0, y - ground(x, z));
+      return [x + castX * h, z + castZ * h];
+    };
+    const x = (x1 + x2) / 2;
+    pen.lineWidth = width;
+    trace(post ? [[x, z], offset(x, y1 + height / 2)] : [offset(x1, y1), offset(x2, y2)]);
+    pen.stroke();
+  }
+  const texture = new CanvasTexture(panel);
+  texture.anisotropy = 4;
+  return texture;
+}

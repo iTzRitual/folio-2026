@@ -1,7 +1,7 @@
 import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Shape } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { SKATE_SOLIDS } from "@/config/skateSolids";
-import { SKATE_PARK } from "@/config/skatePark";
+import { SKATE_PARK } from "./skate-test-park";
 import { copingLine, rampEdges, trimWidth } from "@/lib/skate/edges";
 import type { Park, Ramp } from "@/lib/skate/park";
 

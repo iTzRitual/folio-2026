@@ -1,3 +1,4 @@
+import { testPark } from "./skate-test-park";
 import { pushCadence } from "./skate-test-drive";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
@@ -38,7 +39,7 @@ function draw(input: SkateInput, move: keyof typeof motions, drag = new FlickDra
 
 function testRun(portrait = false) {
   const events: SkateEvent[] = [];
-  const game = new SkateGame(portrait, event => events.push(event));
+  const game = new SkateGame(testPark(portrait), event => events.push(event));
   const { board, input } = game;
   function run(seconds: number, fps = 1 / tick) {
     for (let i = 0; i < Math.round(seconds * fps); i++) game.update(1 / fps);

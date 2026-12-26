@@ -1,3 +1,4 @@
+import { railSections } from "./railSections";
 import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
 import { SKATE_COLLISION as tuning } from "@/config/skateCollision";
@@ -11,7 +12,7 @@ import type { SkateBoard as Board } from "./ride";
 import type { Solid } from "./solids";
 
 type Previous = Pick<Board, "x" | "y" | "z" | "ground" | "mode" | "heading" | "yaw">;
-type Obstacle = Solid & { rail?: boolean };
+type Obstacle = Solid & { rail?: boolean; slope?: number };
 const { step, skin, clearance, seam } = tuning;
 const { keyboard } = SKATE_PARK;
 const keysSlope = (keyboard.back - keyboard.front) / keyboard.depth;
@@ -20,7 +21,18 @@ const flatHeight = BOARD_SHAPE.top - BOARD_SHAPE.bottom;
 function railParts(park: Park) {
   const parts: Obstacle[] = [];
   const { radius, inset, backInset, post, collar, lowCollar, lowOffset, footHeight } = shapes.rail;
-  for (const { name, x1, x2, y, z1 } of park.rails) {
+  for (const rail of park.rails) {
+    const { name, x1, x2, y, z1 } = rail;
+    if (rail.profile) {
+      for (const tube of railSections(rail, park.groundHeight)) {
+        const { x1, x2, y1, y2, z, width, height } = tube;
+        const halfZ = width / 2;
+        parts.push({ name, rail: true, x: (x1 + x2) / 2, z, halfX: (x2 - x1) / 2, halfZ,
+          bottom: Math.min(y1, y2) - height / 2, top: Math.max(y1, y2) + height / 2, cos: 1, sin: 0,
+          left: x1, right: x2, back: z - halfZ, front: z + halfZ, slope: (y2 - y1) / (x2 - x1) });
+      }
+      continue;
+    }
     function add(x: number, z: number, halfX: number, halfZ: number, bottom: number, top: number) {
       parts.push({
         name, rail: true, x, z, halfX, halfZ, bottom, top, cos: 1, sin: 0,
@@ -80,7 +92,7 @@ export class Obstacles {
     return true;
   }
 
-  private overlap(s: Solid, b: Board, hull: BoardHull, park: Park) {
+  private overlap(s: Obstacle, b: Board, hull: BoardHull, park: Park) {
     const pose = b.support;
     const dx = pose.x - s.x, dz = pose.z - s.z;
     const u = dx * s.cos - dz * s.sin, v = dx * s.sin + dz * s.cos;
@@ -89,7 +101,9 @@ export class Obstacles {
     let maxU = -Infinity, maxV = -Infinity, maxX = -Infinity, maxZ = -Infinity;
     let low = Infinity, high = -Infinity;
     const keys = s.surface === "keys", roof = s.surface === "roof";
-    const level = keys ? s.top - (s.halfZ + Math.max(-s.halfZ, Math.min(v, s.halfZ))) * keysSlope
+    const grade = s.slope ?? 0;
+    const elevation = s.top - Math.abs(grade) * s.halfX;
+    const level = grade ? elevation + grade * Math.max(-s.halfX, Math.min(u, s.halfX)) : keys ? s.top - (s.halfZ + Math.max(-s.halfZ, Math.min(v, s.halfZ))) * keysSlope
       : roof && park.isRoof(b.x, b.z) ? park.roofSurface(b.x, b.z) : s.top;
     const p = hull.points;
     for (let i = 0; i < p.length; i += 3) {
@@ -105,10 +119,10 @@ export class Obstacles {
       minZ = Math.min(minZ, cross);
       maxZ = Math.max(maxZ, cross);
       if (Math.abs(u + a) > s.halfX || Math.abs(v + c) > s.halfZ) continue;
-      const surface = keys ? s.top - (s.halfZ + v + c) * keysSlope
+      const surface = grade ? elevation + grade * (u + a) : keys ? s.top - (s.halfZ + v + c) * keysSlope
         : roof && park.isRoof(pose.x + x, pose.z + z) ? park.roofSurface(pose.x + x, pose.z + z) : s.top;
       low = Math.min(low, y + level - surface);
-      high = Math.max(high, y);
+      high = Math.max(high, grade ? y + elevation - surface : y);
     }
     const alignment = Math.abs(cos * s.cos + sin * s.sin), across = Math.abs(cos * s.sin - sin * s.cos);
     this.depth = Infinity;
@@ -120,7 +134,7 @@ export class Obstacles {
     this.low = pose.y + (low === Infinity ? hull.low : low);
     this.high = pose.y + (high === -Infinity ? hull.high : high);
     this.top = level;
-    return this.low < level && this.high > s.bottom;
+    return this.low < level && this.high > s.bottom + Math.abs(grade) * s.halfX;
   }
 
   resolve(park: Park, b: Board, hull: BoardHull, previous: Previous): boolean {
@@ -155,15 +169,15 @@ export class Obstacles {
       }
     }
     const back = SKATE_PARK.desk.back + skin - pose.z - hull.minZ;
-    if (back > 0 && b.x < SKATE_PARK.wallLeft) {
+    if (back > 0 && !park.wallRide(b.x, park.bounds.back)) {
       pose.z += back;
       b.z += back;
       b.vz = Math.max(0, b.vz);
       moved = true;
     }
     const right = pose.x + hull.maxX - CONFIG.workstation.RIGHT_WALL_X + skin;
-    if (right > 0 && !park.ramps.some(part => part.right === park.bounds.right && part.axis === "x" &&
-      b.z >= part.back && b.z <= part.front)) {
+    if (right > 0 && (park.terrain || !park.ramps.some(part => part.right === park.bounds.right && part.axis === "x" &&
+      b.z >= part.back && b.z <= part.front))) {
       pose.x -= right;
       b.x -= right;
       b.vx = Math.min(0, b.vx);
@@ -179,7 +193,8 @@ export class Obstacles {
         const { top, low, high, nx, nz, depth } = this;
         const rise = top - low;
         const previousHit = this.contacts.get(s) ?? -2;
-        const carried = previousHit >= this.frame - 1 && Math.max(b.y, low) + tuning.overhang >= top;
+        const carried = previousHit >= this.frame - 1 &&
+          (Math.max(b.y, low) + tuning.overhang >= top || (park.terrain && s.rail && air && b.vy <= 0));
         const fromAbove = previous.y >= top - seam || b.y >= top - seam || carried ||
           (s.rail && air && b.vy <= 0 && previous.y >= top - shapes.rail.radius * 2);
         if (fromAbove || (!air && b.ground + step >= top && rise <= step)) {
@@ -193,7 +208,7 @@ export class Obstacles {
             const drop = start - b.y;
             if (drop > 0) {
               const gap = b.z < s.z ? s.back - skin - pose.z - hull.maxZ : s.front + skin - pose.z - hull.minZ;
-              const shift = gap * drop / Math.max(drop, tuning.overhang + start - top);
+              const shift = gap * drop / Math.max(drop, tuning.overhang + start - top, park.terrain ? Math.abs(gap) : 0);
               b.z += shift;
               pose.z += shift;
               moved = true;
@@ -239,7 +254,7 @@ export class Obstacles {
           (previous.y + BOARD_SHAPE.clearance < s.bottom && high - s.bottom < depth))
           && (insideSolid(s, previous.x, previous.z) || high - s.bottom < depth)) {
           const down = high - s.bottom + clearance;
-          if (pose.y + hull.low - down >= b.ground - skin) {
+          if (pose.y + hull.low - down >= b.ground - skin && (!park.terrain || !s.rail || b.y - down >= b.ground)) {
             pose.y -= down;
             b.y -= down;
             b.vy = Math.min(b.vy, 0);

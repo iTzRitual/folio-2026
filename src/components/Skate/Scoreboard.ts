@@ -97,7 +97,7 @@ export function createScoreboard() {
         cursor += gap;
       }
       const size = ctx.measureText(name).width;
-      const color = /Gap|Transfer|Rail to Wall|Wall to Rail|Rail Hop/.test(name) ? blue : white;
+      const color = /Gap|Transfer|Rail to Wall|Wall to Rail|Rail Hop|Kłodzko Three/.test(name) ? blue : white;
       label(name, cursor, 0, bail ? red : color, size);
       cursor += size;
     }

@@ -150,6 +150,7 @@ export type CameraFeed = {
   readonly meter: number;
   readonly stamp: number;
   readonly focused: boolean;
+  frameDesk(camera: THREE.PerspectiveCamera, handheldFocus: number): void;
 };
 
 export type CRTDisplayHandle = {

@@ -901,6 +901,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     applyPointerCamera(pointerCamera, view, cameraTarget, settings.pointerCamera,
       scrollReveal * (1 - returning), scrollSpeedRef.current, delta,
       inputMode === "fine" && !portrait && !prefersReducedMotion);
+    feed?.frameDesk(view, handheld ? lens.zoom : 0);
     if (desktopFocus && lens.zoom) {
       const target = Number(panelOpen && !feed);
       const travel = Math.min(delta, .08) / focus.PANEL_SECONDS;

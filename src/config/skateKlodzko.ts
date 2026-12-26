@@ -1,0 +1,46 @@
+import { CONFIG } from "./constants";
+import { SKATE_PARK } from "./skatePark";
+
+const { desk } = SKATE_PARK;
+const { CABINET_POSITION, CABINET_SIZE } = CONFIG.workstation;
+const length = 35, depth = 14;
+const left = CABINET_POSITION.x - CABINET_SIZE.x / 2;
+const right = desk.right - desk.sideBevel;
+const unit = (right - left) / (length + 2.6);
+const back = desk.front - desk.endBevel;
+
+export const KLODZKO = {
+  length, depth, unit,
+  origin: { x: right - length * unit, z: back },
+  bounds: { left, right, back: desk.back + desk.endBevel, front: back + depth * unit },
+  overview: { angle: .81, yaw: .28, center: .27, width: .92, height: .78, start: .25, end: .83 },
+  spawn: { x: 6.7, z: 6.65 },
+  hip: {
+    toe: 3.95, entry: .66, exit: .315, radius: 1.65, run: 2.36, height: 1.1,
+    pocket: [8.25, 10.25], inset: .82, pad: [7.28, 11.28], padDepth: .9, padRise: .17,
+  },
+  end: {
+    toe: 31.8, corner: 3.6, skew: .79, radius: .38, run: 1.72, height: 1.5, width: 8.86,
+    bank: 1.14, vert: [10.52, 12.22], vertRun: 1.86, vertHeight: 1.88, platform: .34,
+  },
+  dome: { x: 28.05, z: 6.5, radius: 1.55, height: .34 },
+  roller: { left: 9.25, right: 12.65, z: 2.62, width: .82, height: .34 },
+  pyramid: { left: 17.85, right: 22.9, z: 3.14, width: .82, height: .42, shoulder: .48 },
+  plaza: {
+    left: 9.15, start: 11.1, end: 23.3, right: 25.5, foot: 8.3, crest: 9.32, height: .54,
+    stairs: { back: 9.94, front: 11.78, tread: .53, count: 3 },
+    hubba: { left: 8.8, right: 11.54, width: .25, height: .48 },
+    quarter: { left: 19.2, right: 24.05, lip: 9.71, top: .94, width: .2 },
+    ledge: { left: 15.26, right: 17.32, z: 8.72, width: .5, height: .41 },
+    block: { left: 20.76, right: 23.14, z: 13.15, height: 1.03 },
+  },
+  cap: { thickness: .125, overhang: .044, rim: .049, bevel: .012 },
+  coping: .031,
+  joint: .018,
+  shadow: { resolution: 1536, x: .44, z: .62 },
+  concrete: {
+    flat: "#b1afae", bank: "#cccac9", deck: "#c5c4c5", wall: "#898889",
+    tread: "#c4c2c1", joint: "#88888b", base: "#444445", lip: "#dad9d7",
+    steel: "#25262b", edge: "#4b4d55",
+  },
+} as const;

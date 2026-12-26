@@ -1,3 +1,4 @@
+import type { Park } from "./park";
 import { SKATE } from "@/config/skate";
 import type { SkateAudio } from "./audio";
 import { TrickBook } from "./book";
@@ -37,12 +38,12 @@ export class SkateSession {
   private gripButton = "RMB";
   private readonly sampler: PadSampler;
 
-  constructor(portrait: boolean, readonly audio: SkateAudio | undefined) {
+  constructor(scene: boolean | Park, readonly audio: SkateAudio | undefined) {
     this.score = new SkateScore(readRecord(), (record, tricks) => {
       this.book.bank(tricks);
       audio?.bank(record);
     });
-    this.game = new SkateGame(portrait, event => {
+    this.game = new SkateGame(scene, event => {
       if (event.type === "reset") {
         this.resets++;
         this.message = "";
@@ -162,7 +163,7 @@ export class SkateSession {
   };
 
   bind() {
-    this.gripButton = window.matchMedia?.("(pointer: coarse)").matches ? "Wallride" : "RMB";
+    this.gripButton = window.matchMedia?.("(pointer: coarse)").matches ? "Grind" : "RMB";
     const key = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing) return;
       this.preferKeyboard();

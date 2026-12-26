@@ -1,3 +1,4 @@
+import { testPark } from "./skate-test-park";
 import { pushCadence } from "./skate-test-drive";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
@@ -18,7 +19,7 @@ const { tick, cruise } = ride;
 
 function session(portrait = false) {
   const events: SkateEvent[] = [];
-  const game = new SkateGame(portrait, event => events.push(event));
+  const game = new SkateGame(testPark(portrait), event => events.push(event));
   const { board, input, park } = game;
   const tricks = () => events.flatMap(event => event.type === "trick" ? [event.name] : []);
   const count = (type: SkateEvent["type"]) => events.filter(event => event.type === type).length;
@@ -303,7 +304,7 @@ for (const pad of [false, true]) {
 {
   const book = new TrickBook();
   const score = new SkateScore({ score: 0, line: "" }, (_, tricks) => book.bank(tricks));
-  const game = new SkateGame(false, event => score.accept(event));
+  const game = new SkateGame(testPark(false), event => score.accept(event));
   const { board, input, park } = game;
   input.set("up", true);
   for (let i = 0; i < 250 && board.x < park.rails[0].x1 - BOARD_LENGTH; i++) game.update(tick);

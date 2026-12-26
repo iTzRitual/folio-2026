@@ -1,3 +1,4 @@
+import { testPark } from "./skate-test-park";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
 import { SKATE_PARK } from "@/config/skatePark";
@@ -13,7 +14,7 @@ const { tick, gravity, cruise, dropIn } = SKATE.ride;
 for (const portrait of [false, true]) {
   for (const [index, [start, z]] of [[-.364, .293], [.949, .299], [1.041, -.063], [-.574, -.5]].entries()) {
     const events: string[] = [];
-    const game = new SkateGame(portrait, event => events.push(event.type === "trick" ? event.name : event.type));
+    const game = new SkateGame(testPark(portrait), event => events.push(event.type === "trick" ? event.name : event.type));
     const { park, board: b, input } = game;
     const mode = () => b.mode;
     const quarter = park.ramps.filter(r => r.kind === "quarter")[index];
@@ -81,7 +82,7 @@ for (const portrait of [false, true]) {
 }
 
 for (const fps of [10, 30, 60, 120]) {
-  const run = new SkateSession(false, undefined);
+  const run = new SkateSession(testPark(false), undefined);
   const { board, input } = run.game;
   const mouse = new FlickPointer(input);
   const step = () => run.game.update(1 / fps);
@@ -111,7 +112,7 @@ for (const fps of [10, 30, 60, 120]) {
 }
 
 {
-  const game = new SkateGame(false, event => assert.equal(event.type, "reset"));
+  const game = new SkateGame(testPark(false), event => assert.equal(event.type, "reset"));
   const { input, board } = game;
   input.set("up", true);
   input.set("grind", true);
@@ -134,7 +135,7 @@ for (const fps of [10, 30, 60, 120]) {
 
 for (const device of ["mouse", "pad"]) {
   for (const delay of [0, 86]) {
-    const run = new SkateSession(false, undefined);
+    const run = new SkateSession(testPark(false), undefined);
     const { input, board } = run.game;
     const mouse = new FlickPointer(input);
     const stick = new PadSample();

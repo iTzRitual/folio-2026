@@ -1,3 +1,4 @@
+import { resolveTerrain } from "./terrainCollision";
 import { SKATE_COLLISION as tuning } from "@/config/skateCollision";
 import { BoardHull } from "./hull";
 import { Obstacles } from "./obstacles";
@@ -30,7 +31,8 @@ function headroom({ base, profile }: Ramp, i: number, y: number) {
 export class DeckContacts {
   private readonly hull = new BoardHull();
   private readonly obstacles = new Obstacles();
-  private readonly previous = { x: 0, y: 0, z: 0, ground: 0, deckY: 0, mode: "ride" as SkateBoard["mode"], heading: 0, yaw: 0 };
+  private readonly previous = { x: 0, y: 0, z: 0, ground: 0, deckX: 0, deckY: 0, deckZ: 0,
+    mode: "ride" as SkateBoard["mode"], heading: 0, yaw: 0 };
 
   reset() {
     this.obstacles.reset();
@@ -43,7 +45,9 @@ export class DeckContacts {
     p.y = b.y;
     p.z = b.z;
     p.ground = b.ground;
+    p.deckX = b.support.x;
     p.deckY = b.support.y;
+    p.deckZ = b.support.z;
     p.mode = b.mode;
     p.heading = b.heading;
     p.yaw = b.yaw;
@@ -56,14 +60,37 @@ export class DeckContacts {
     hull.update(b.support);
     for (let pass = 0; pass < tuning.passes; pass++) {
       const { x, z } = b;
+      const { x: px, y: py, z: pz } = b.support;
       if (this.obstacles.resolve(park, b, hull, this.previous)) return true;
-      for (const ramp of park.ramps) {
+      if (park.terrain) {
+        const blocked = b.x !== x || b.z !== z;
+        if (resolveTerrain(park.terrain.surfaces, b, hull, this.previous)) {
+          const prev = this.previous;
+          if (blocked && pass === tuning.passes - 1 && prev.mode === "ride" && b.mode === "ride" &&
+            !prev.ground && !b.ground) {
+            b.x = prev.x;
+            b.z = prev.z;
+            b.support.x = prev.deckX;
+            b.support.z = prev.deckZ;
+            b.heading = prev.heading;
+            b.yaw = b.support.yaw = prev.yaw;
+            break;
+          }
+          const ground = park.groundHeight(b.x, b.z, b.y + step);
+          if (b.mode !== "air" && b.mode !== "grind" && Math.abs(ground - b.y) <= step) {
+            b.support.y += ground - b.y;
+            b.y = ground;
+          }
+          b.ground = ground;
+        }
+      } else for (const ramp of park.ramps) {
         const pose = b.support;
         if (pose.x + hull.maxX < ramp.left || pose.x + hull.minX > ramp.right ||
           pose.z + hull.maxZ < ramp.back || pose.z + hull.minZ > ramp.front) continue;
         if (this.ramp(b, ramp, pass === 0 && b.x === x && b.z === z)) return true;
       }
-      if (b.x === x && b.z === z) break;
+      if (b.x === x && b.z === z && (!park.terrain ||
+        (b.support.x === px && b.support.y === py && b.support.z === pz))) break;
     }
     if (vx !== b.vx || vy !== b.vy || vz !== b.vz) b.speed = Math.hypot(b.vx, b.vy, b.vz);
     return false;

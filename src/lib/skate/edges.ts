@@ -11,6 +11,7 @@ type Line = {
   kind: "rail" | "coping" | "edge";
   axis: "x" | "z";
   cross: number;
+  trace?: Ramp["profile"];
   inside?: 1 | -1;
   ramp?: Ramp;
   rail?: Park["rails"][number];
@@ -34,12 +35,25 @@ function interpolate(points: Ramp["profile"], s: number) {
   return u + (v - u) * ((s - a) / (b - a));
 }
 
+export function lineFrame(line: GrindLine, s: number) {
+  const { trace } = line;
+  if (!trace) return line.axis === "x" ? { dx: 1, dz: 0, cross: line.cross } : { dx: 0, dz: 1, cross: line.cross };
+  const i = profileSegment(trace, s);
+  const [a, u] = trace[i], [b, v] = trace[i + 1];
+  const length = Math.hypot(v - u, b - a);
+  const cross = u + (v - u) * (s - a) / (b - a);
+  return { dx: (v - u) / length, dz: (b - a) / length, cross };
+}
+
 function path(line: Line, points: Ramp["profile"]): GrindLine {
   let length = 0;
   const distance: [number, number][] = [], position: [number, number][] = [];
   for (let i = 0; i < points.length; i++) {
     const [s, y] = points[i];
-    if (i) length += Math.hypot(s - points[i - 1][0], y - points[i - 1][1]);
+    if (i) {
+      const across = line.trace ? line.trace[i][1] - line.trace[i - 1][1] : 0;
+      length += Math.hypot(s - points[i - 1][0], y - points[i - 1][1], across);
+    }
     distance.push([s, length]);
     position.push([length, s]);
   }
@@ -136,8 +150,14 @@ export function rampEdges(park: Park, ramp: Ramp) {
 }
 
 export function makeGrindLines(park: Park): GrindLine[] {
-  const lines = park.rails.map(rail => level({ name: rail.name, kind: "rail", axis: "x", cross: rail.z1, rail },
-    rail.x1, rail.x2, rail.y, park));
+  const lines = park.rails.map(rail => {
+    const source: Line = { name: rail.name, kind: "rail", axis: "x", cross: rail.z1, rail };
+    return rail.profile ? path(source, rail.profile) : level(source, rail.x1, rail.x2, rail.y, park);
+  });
+  if (park.edges) {
+    for (const { profile, ...edge } of park.edges) lines.push(path(edge, profile));
+    return lines;
+  }
   for (const ramp of park.ramps) {
     if (hasCoping(ramp)) lines.push(copingLine(ramp, park));
     lines.push(...rampEdges(park, ramp));

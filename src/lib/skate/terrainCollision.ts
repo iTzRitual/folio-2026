@@ -1,0 +1,140 @@
+import { SKATE_COLLISION as tuning } from "@/config/skateCollision";
+import { contains, profileSegment, rampFrame, rampHeight, type Ramp } from "./course";
+import type { BoardHull } from "./hull";
+import { groundAt, type Surface, type Wall } from "./terrain";
+import type { SkateBoard } from "./ride";
+
+const { skin, step, clearance } = tuning;
+type Position = { x: number; y: number; z: number };
+
+export function sweptLanding(ramps: Ramp[], b: SkateBoard, x: number, y: number, z: number) {
+  const ceiling = Math.max(y, b.y) + step;
+  const floor = groundAt(ramps, b.x, b.z);
+  if (floor <= ceiling) return floor;
+  const dx = b.x - x, dy = b.y - y, dz = b.z - z;
+  let low = 0, high = 1, hit = floor;
+  for (let i = 0; i < 10; i++) {
+    const t = (high + low) / 2;
+    const h = groundAt(ramps, x + dx * t, z + dz * t);
+    if (h < y + dy * t) low = t;
+    else {
+      high = t;
+      hit = h;
+    }
+  }
+  if (hit > y + dy * high + step) return groundAt(ramps, b.x, b.z, ceiling);
+  b.x = x + dx * high;
+  b.z = z + dz * high;
+  b.y = hit;
+  return hit;
+}
+
+function deflect(b: SkateBoard, hull: BoardHull, previous: Position, faces: Wall[]) {
+  const { support: p } = b;
+  let push = Infinity, nx = 0, nz = 0;
+  for (const w of faces) {
+    if (p.x + hull.maxX < w.left - skin || p.x + hull.minX > w.right + skin ||
+        p.z + hull.maxZ < w.back - skin || p.z + hull.minZ > w.front + skin) continue;
+    const { x, z, y, dx, dz, slope, length } = w;
+    const outside = (previous.z - z) * dx - (previous.x - x) * dz;
+    const approach = (b.x - previous.x) * dz - (b.z - previous.z) * dx;
+    if (outside < -skin || approach < -1e-9) continue;
+    const along = (b.x - x) * dx + (b.z - z) * dz;
+    const center = Math.max(0, Math.min(length, along));
+    if (Math.max(previous.y, b.y) + step >= y + slope * center) continue;
+    let penetration = along === center ? approach - outside + skin : 0;
+    for (let i = 0; i < hull.points.length; i += 3) {
+      const sx = p.x + hull.points[i] - x, sz = p.z + hull.points[i + 2] - z;
+      const t = sx * dx + sz * dz;
+      if (t < -skin || t > length + skin || p.y + hull.points[i + 1] + clearance >= y + t * slope) continue;
+      penetration = Math.max(penetration, sx * dz - sz * dx + skin);
+    }
+    if (penetration > 1e-9 && penetration < push) {
+      push = Math.min(penetration, approach + tuning.seam);
+      nx = -dz;
+      nz = dx;
+    }
+  }
+  if (push === Infinity) return false;
+  p.x += push * nx;
+  p.z += push * nz;
+  b.x += push * nx;
+  b.z += push * nz;
+  const into = Math.min(0, b.vx * nx + b.vz * nz);
+  b.vx -= nx * into;
+  b.vz -= nz * into;
+  return true;
+}
+
+function nearestBoundary(ring: Surface["ring"], x: number, z: number, hull: BoardHull) {
+  let distance = Infinity, nx = 0, nz = 0, offset = 0, reach = Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length];
+    const dx = b.x - a.x, dz = b.z - a.z, len = dx * dx + dz * dz;
+    if (len < 1e-14) continue;
+    const u = x - a.x, v = z - a.z;
+    if (v * dx - u * dz < 0) continue;
+    const t = Math.max(0, Math.min(1, (u * dx + v * dz) / len));
+    const squared = (u - t * dx) ** 2 + (v - t * dz) ** 2;
+    if (squared > distance + 1e-12) continue;
+    const height = ((u + (dz > 0 ? hull.maxX : hull.minX)) * dz -
+      (v + (dx > 0 ? hull.minZ : hull.maxZ)) * dx) / Math.sqrt(len);
+    if (height <= 0 || (squared >= distance - 1e-12 && height >= reach)) continue;
+    reach = height;
+    distance = squared;
+    nx = -dz / Math.sqrt(len);
+    nz = dx / Math.sqrt(len);
+    offset = a.x * nx + a.z * nz;
+  }
+  if (distance < Infinity) return { nx, nz, offset };
+}
+
+export function resolveTerrain(surfaces: Surface[], b: SkateBoard, hull: BoardHull, previous: Position) {
+  const { support: p } = b;
+  let moved = false;
+  for (const { ramp, height, faces, ring } of surfaces) {
+    if (p.y + hull.low >= height || p.x + hull.maxX < ramp.left - skin || p.x + hull.minX > ramp.right + skin ||
+        p.z + hull.maxZ < ramp.back - skin || p.z + hull.minZ > ramp.front + skin) continue;
+    const seated = b.mode !== "air" && contains(ramp, b.x, b.z) && Math.abs(rampHeight(ramp, b.x, b.z) - b.y) < 1e-6;
+    if (seated && !ramp.bend && !ramp.rim) continue;
+    if (!seated && b.mode !== "grind" && faces.length && !contains(ramp, previous.x, previous.z) &&
+      deflect(b, hull, previous, faces)) moved = true;
+    const edge = contains(ramp, p.x, p.z) ? undefined : nearestBoundary(ring, p.x, p.z, hull);
+    let lift = 0, nx = 0, nz = 0, ny = 0, side = 0;
+    const { profile } = ramp;
+    for (let i = 0; i < hull.points.length; i += 3) {
+      const x = p.x + hull.points[i], z = p.z + hull.points[i + 2], y = p.y + hull.points[i + 1];
+      if (y >= height || !contains(ramp, x, z)) continue;
+      const { u, dx, dz } = rampFrame(ramp, x, z);
+      const k = profileSegment(profile, u);
+      const [a, h] = profile[k], [c, j] = profile[k + 1];
+      const slope = (j - h) / (c - a), rise = h + (u - a) * slope - y;
+      if (rise <= 0) continue;
+      if (edge) side = Math.max(side, edge.offset - x * edge.nx - z * edge.nz);
+      if (rise <= lift) continue;
+      if (edge && (dx * edge.nx + dz * edge.nz) * slope > 0) {
+        nx = nz = 0;
+        ny = 1;
+        lift = rise;
+        continue;
+      }
+      const cos = 1 / Math.hypot(1, slope);
+      if (rise * cos <= lift) continue;
+      lift = rise * cos;
+      nx = -dx * slope * cos;
+      nz = -dz * slope * cos;
+      ny = cos;
+    }
+    if (lift <= 0) continue;
+    if (edge && side < lift) {
+      nx = edge.nx;
+      nz = edge.nz;
+      ny = 0;
+      lift = side;
+    }
+    p.x += (lift + clearance) * nx;
+    p.y += (lift + clearance) * ny;
+    p.z += (lift + clearance) * nz;
+  }
+  return moved;
+}

@@ -1,3 +1,4 @@
+import { testPark } from "./skate-test-park";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
 import { SkateGame } from "@/lib/skate/game";
@@ -8,7 +9,7 @@ import { pushCadence } from "./skate-test-drive";
 const { cruise, tick } = SKATE.ride;
 
 function quarter(release: number) {
-  const game = new SkateGame(false, event => assert.notEqual(event.type, "pop"));
+  const game = new SkateGame(testPark(false), event => assert.notEqual(event.type, "pop"));
   const { board, input } = game;
   Object.assign(board, { x: .886, z: -.05, speed: cruise, vx: cruise });
   input.set("up", true);
@@ -30,7 +31,7 @@ assert(pumped.feedback && pumped.speed > plain.speed + .07);
 assert(quarter(1.22).speed < pumped.speed);
 
 function bowl(direction: number, pump: boolean) {
-  const game = new SkateGame(false, event => assert.fail(event.type));
+  const game = new SkateGame(testPark(false), event => assert.fail(event.type));
   const { board, input, park } = game;
   const center = .5445, x = center - direction * .0965, z = .3;
   const y = park.groundHeight(x, z, .1);
@@ -57,7 +58,7 @@ for (const direction of [-1, 1]) {
 
 for (const portrait of [false, true]) {
   const tricks: string[] = [];
-  const game = new SkateGame(portrait, event => {
+  const game = new SkateGame(testPark(portrait), event => {
     if (event.type === "trick") tricks.push(event.name);
     assert.notEqual(event.type, "pop");
   });

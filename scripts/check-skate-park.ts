@@ -4,13 +4,13 @@ import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBa
 import { CONFIG } from "../src/config/constants";
 import { SKATE } from "../src/config/skate";
 import { SKATE_GRIND } from "../src/config/skateGrind";
-import { SKATE_PARK } from "../src/config/skatePark";
+import { SKATE_PARK, testPark } from "./skate-test-park";
 import { makeGrindLines } from "../src/lib/skate/edges";
 import { advanceGrind, catchGrind, engageGrind } from "../src/lib/skate/grind";
 import { SkateInput } from "../src/lib/skate/input";
-import { BOARD_LENGTH, contains, createPark, PARK_LANDINGS, profileSegment, rampHeight, rampSlope, type Ramp } from "../src/lib/skate/park";
-import { coping, extensionGeometry, railHardware, rampSurface } from "../src/components/Skate/ParkGeometry";
-import { boostMarks, turnMarks } from "../src/components/Skate/ParkPrint";
+import { BOARD_LENGTH, contains, PARK_LANDINGS, profileSegment, rampHeight, rampSlope, type Ramp } from "../src/lib/skate/park";
+import { coping, extensionGeometry, railHardware, rampSurface } from "./skate-test-geometry";
+import { boostMarks, turnMarks } from "./skate-test-marks";
 import { deckDissolve } from "../src/components/Skate/Dissolve";
 import { spawnBoard } from "../src/lib/skate/ride";
 
@@ -82,7 +82,7 @@ const deskMesh = new Mesh(tabletop, new MeshBasicMaterial());
   const dissolve = deckDissolve();
   const original = deck.material.onBeforeCompile;
   const release = dissolve.bind(body);
-  const b = spawnBoard(createPark(false));
+  const b = spawnBoard(testPark(false));
   const { points } = dissolve;
   const rebuild = { remaining: 0, end: b.fallEnd };
   const update = () => {
@@ -207,7 +207,7 @@ function checkTransition({ kind, profile }: Ramp) {
 }
 
 for (const portrait of [false, true]) {
-  const park = createPark(portrait);
+  const park = testPark(portrait);
   const { spawn, ramps, rails, bounds, walls, groundHeight, roof, tunnel } = park;
   const bridges = ramps.filter(part => part.kind === "bridge");
   const width = halfWidth + .001;

@@ -7,7 +7,7 @@ import styles from "./skate.module.css";
 
 const format = new Intl.NumberFormat("en-US");
 const touchKeys = [
-  ["manual", "Manual"], ["grind", "Wallride"], ["crouch", "Crouch"],
+  ["manual", "Manual"], ["grind", "Grind"], ["crouch", "Crouch"],
 ] as const;
 
 function Touch({ run }: { run: SkateSession }) {
@@ -57,7 +57,7 @@ function Hints({ pad, marked }: { pad: boolean; marked: boolean }) {
   return <div className={styles.keys} data-pad={pad || undefined}>
     {pad ? <>
       <span><kbd>LS</kbd> Ride / push</span><span className={styles.drawHint}>RS <FlickIcon /> Flick</span>
-      <span><kbd>RT</kbd> Wallride</span><span><kbd>LT</kbd> Manual</span>
+      <span><kbd>RT</kbd> Grind</span><span><kbd>LT</kbd> Manual</span>
       <span><kbd>RB</kbd> Crouch / pump</span><span><kbd>LB</kbd> Brake</span>
       <span><kbd>L3</kbd> {marked ? "Clear" : "Marker"}</span><span><kbd>View</kbd> Retry</span>
     </> : <>

@@ -1,3 +1,4 @@
+import { testPark } from "./skate-test-park";
 import { pushCadence } from "./skate-test-drive";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
@@ -13,7 +14,7 @@ const near = (a: number, b: number, tolerance = 1e-6) =>
 
 function session(portrait = false) {
   const events: SkateEvent[] = [];
-  const game = new SkateGame(portrait, event => events.push(event));
+  const game = new SkateGame(testPark(portrait), event => events.push(event));
   function until(done: () => boolean, max = 600) {
     for (let i = 0; i < max; i++) {
       if (done()) return;

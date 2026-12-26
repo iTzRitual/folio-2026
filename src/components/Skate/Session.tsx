@@ -7,6 +7,7 @@ import { SKATE } from "@/config/skate";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { SkateAudio } from "@/lib/skate/audio";
 import { SkateCamera, type SkateShot } from "@/lib/skate/camera";
+import { createOverview } from "@/lib/skate/overview";
 import { BOARD_LENGTH } from "@/lib/skate/park";
 import { tabletFactor } from "@/lib/workstationFrame";
 import { SkateSession } from "@/lib/skate/session";
@@ -31,12 +32,17 @@ function cameraRig(run: SkateSession) {
   const lens = new SkateCamera(run.game.park);
   const target = new WebGLRenderTarget(screenWidth, Math.round(screenWidth / aspect));
   const hud = createScoreboard();
+  const frame = createOverview();
+  const sceneMatrix = new Matrix4();
   const feed = {
     target, camera: new PerspectiveCamera(55, aspect, .012, 500), dirty: true, signal: run.signal,
     hud: hud.texture, replay: hud.replay,
     get meter() { return run.meter; },
     get stamp() { return hud.stamp; },
     get focused() { return run.focused; },
+    frameDesk(view: PerspectiveCamera, handheldFocus: number) {
+      frame(view, sceneMatrix, run.time.current / dropDuration, handheldFocus);
+    },
   };
   const eye = new Vector3(), focus = new Vector3();
   const matrix = new Matrix4();
@@ -77,7 +83,7 @@ function cameraRig(run: SkateSession) {
       }
       lens.update(b, dt);
       root.updateWorldMatrix(true, false);
-      const world = root.matrixWorld;
+      const world = sceneMatrix.copy(root.matrixWorld);
       const period = 1 / (focused ? focusedRate : frameRate);
       interval += dt;
       const moving = !run.started || run.rebuild.remaining > 0 || b.mode !== "ride" || b.charge || b.speed || b.boost > .005 ||

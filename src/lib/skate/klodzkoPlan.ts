@@ -1,0 +1,157 @@
+import { KLODZKO as site } from "@/config/skateKlodzko";
+import { SKATE_PARK } from "@/config/skatePark";
+import type { Bend, Frame, PlanPoint, Profile, Ramp } from "./course";
+
+const { unit, origin, depth, hip, end, length } = site;
+export const X = (x: number) => origin.x + x * unit;
+export const Z = (z: number) => origin.z + z * unit;
+export const H = (y: number) => y * unit;
+export const point = (x: number, z: number): PlanPoint => [X(x), Z(z)];
+const epsilon = 1e-9;
+
+function corner(side: number, x: number, z: number, m1: number, m2: number, radius: number) {
+  const scale1 = Math.hypot(1, m1), scale2 = Math.hypot(1, m2);
+  const a = -Math.atan(m1), b = -Math.atan(m2);
+  const cz = z + side * radius * (scale1 - scale2) / (m1 - m2);
+  const cx = x + m1 * (cz - z) - side * radius * scale1;
+  const az = -side * m1 / scale1, bz = -side * m2 / scale2;
+  const ax = side / scale1, bx = side / scale2;
+  function radial(u: number, t: number): PlanPoint {
+    const angle = a + t * (b - a);
+    return point(cx + side * (radius + u) * Math.cos(angle), cz + side * (radius + u) * Math.sin(angle));
+  }
+  function at(u: number, v: number) {
+    const r = radius + u;
+    if (v <= cz + r * az) return cx + m1 * (v - cz) + side * r * scale1;
+    if (v >= cz + r * bz) return cx + m2 * (v - cz) + side * r * scale2;
+    return cx + side * Math.sqrt(Math.max(0, r * r - (v - cz) ** 2));
+  }
+  function frame(x: number, z: number): Frame {
+    const u = x - X(cx), v = z - Z(cz);
+    if (v + u * m1 < 0) return { u: u * ax + v * az - H(radius), dx: ax, dz: az };
+    if (v + u * m2 > 0) return { u: u * bx + v * bz - H(radius), dx: bx, dz: bz };
+    const r = Math.hypot(u, v);
+    return { u: r - H(radius), dx: r ? u / r : side, dz: r ? v / r : 0 };
+  }
+  function last(u: number, v: number): PlanPoint {
+    const h = cx * bx + cz * bz + radius + u;
+    return point(h * bx + v * bz, h * bz - v * bx);
+  }
+  function sweep(start: number, stop: number, from: number | null, to: number | null, limit: number): Bend {
+    return {
+      frame,
+      includes(x, z) {
+        const d = frame(x, z).u;
+        const v = (x - origin.x) * bz - (z - origin.z) * bx;
+        return d >= H(start) - epsilon && d <= H(stop) + epsilon &&
+          (from === null || v >= H(from) - epsilon) && (to === null || v <= H(to) + epsilon);
+      },
+      rows(distance) {
+        const d = distance / unit;
+        const rows: PlanPoint[] = [];
+        if (from === null) {
+          rows.push(point(at(d, 0), 0));
+          for (let i = 0; i <= 28; i++) rows.push(radial(d, i / 28));
+        } else rows.push(last(d, from));
+        rows.push(to === null ? point(at(d, limit), limit) : last(d, to));
+        return rows;
+      },
+    };
+  }
+  return { radial, at, sweep, last, az, bz, cz };
+}
+
+const intersection = hip.exit * depth / (hip.entry + hip.exit);
+export const west = corner(-1, hip.toe - hip.entry * intersection, intersection, -hip.entry, hip.exit, hip.radius);
+export const east = corner(1, end.toe, end.corner, end.skew, 0, end.radius);
+export const join = east.cz;
+const near = hip.toe / Math.hypot(1, hip.entry);
+const far = hip.toe / Math.hypot(1, hip.exit);
+const perimeterA = west.cz + (hip.radius + near) * west.az;
+const perimeterB = west.cz + (hip.radius + far) * west.bz;
+
+function westBoundary(z: number) {
+  if (z <= perimeterA) return west.at(near, z);
+  if (z >= perimeterB) return west.at(far, z);
+  const t = (z - perimeterA) / (perimeterB - perimeterA);
+  return west.at(near + (far - near) * t * t * (3 - 2 * t), z);
+}
+
+export const westRim: PlanPoint[] = [point(0, 0)];
+for (let i = 0; i <= 48; i++) {
+  const z = perimeterA + (perimeterB - perimeterA) * i / 48;
+  westRim.push(point(westBoundary(z), z));
+}
+westRim.push(point(0, depth));
+
+export function atDepth(path: readonly PlanPoint[], z: number) {
+  let a = 0, b = path.length - 1;
+  while (b > a + 1) {
+    const mid = (a + b) >> 1;
+    if (path[mid][1] > z) b = mid;
+    else a = mid;
+  }
+  const [left, start] = path[a], [right, end] = path[b];
+  return left + (right - left) * ((z - start) / (end - start));
+}
+
+export function outline(x: number, z: number) {
+  const { desk } = SKATE_PARK;
+  if (z < origin.z) return z >= site.bounds.back && x >= desk.left + desk.sideBevel && x <= site.bounds.right;
+  if (z > site.bounds.front || x > site.bounds.right) return false;
+  return x >= origin.x || x >= atDepth(westRim, z) - epsilon;
+}
+
+export function clip(start: (u: number) => number, stop: (u: number) => number, axis: Ramp["axis"]): Bend {
+  const along = axis === "x";
+  return {
+    frame: (x, z) => along ? { u: x, dx: 1, dz: 0 } : { u: z, dx: 0, dz: 1 },
+    includes(x, z) {
+      const u = along ? x : z, v = along ? z : x;
+      return v >= start(u) - epsilon && v <= stop(u) + epsilon;
+    },
+    rows: u => along ? [[u, start(u)], [u, stop(u)]] : [[start(u), u], [stop(u), u]],
+  };
+}
+
+export function radialBump(): Bend {
+  const { x, z, radius } = site.dome;
+  return {
+    frame(px, pz) {
+      const h = px - X(x), v = pz - Z(z);
+      const r = Math.hypot(h, v);
+      return { u: H(radius) - r, dx: r ? -h / r : 1, dz: r ? -v / r : 0 };
+    },
+    includes: (px, pz) => (px - X(x)) ** 2 + (pz - Z(z)) ** 2 <= H(radius) ** 2 + epsilon,
+    rows: d => Array.from({ length: 65 }, (_, i) => {
+      const theta = 2 * Math.PI * i / 64;
+      const r = radius - d / unit;
+      return point(x + r * Math.cos(theta), z + r * Math.sin(theta));
+    }),
+  };
+}
+
+export function rampRows(ramp: Ramp, u: number): readonly PlanPoint[] {
+  return ramp.bend ? ramp.bend.rows(u) : ramp.axis === "x"
+    ? [[u, ramp.back], [u, ramp.front]] : [[ramp.left, u], [ramp.right, u]];
+}
+
+export function stripBox(profile: Profile, bend: Bend) {
+  const rows = profile.flatMap(([u]) => bend.rows(u));
+  const xs = rows.map(([x]) => x), zs = rows.map(([, z]) => z);
+  return { left: Math.min(...xs) - epsilon, right: Math.max(...xs) + epsilon,
+    back: Math.min(...zs) - epsilon, front: Math.max(...zs) + epsilon };
+}
+
+export const boundary = [...westRim, point(length, depth), point(length, 0)];
+
+export function perimeter<T extends { x: number; z: number }>(rows: T[][]) {
+  const first = rows[0], last = rows.at(-1)!;
+  const ring = [...first, ...rows.slice(1, -1).map(row => row.at(-1)!), ...last.slice().reverse(),
+    ...rows.slice(1, -1).reverse().map(row => row[0])];
+  const area = ring.reduce((s, v, i) => {
+    const n = ring[(i + 1) % ring.length];
+    return s + v.x * n.z - n.x * v.z;
+  }, 0);
+  return area > 0 ? ring.reverse() : ring;
+}

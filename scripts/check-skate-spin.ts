@@ -1,3 +1,4 @@
+import { testPark } from "./skate-test-park";
 import { pushCadence } from "./skate-test-drive";
 import assert from "node:assert/strict";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
@@ -10,7 +11,7 @@ const degrees = Math.PI / 180;
 
 function session(portrait = false) {
   const events: SkateEvent[] = [];
-  const game = new SkateGame(portrait, event => events.push(event));
+  const game = new SkateGame(testPark(portrait), event => events.push(event));
   const { board, input } = game;
   const tricks = () => events.flatMap(e => e.type === "trick" ? [e.name] : []);
   function advance(ticks: number) {

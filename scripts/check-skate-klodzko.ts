@@ -1,0 +1,187 @@
+import assert from "node:assert/strict";
+import { Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3 } from "three";
+import { klodzkoGeometry } from "@/components/Skate/KlodzkoGeometry";
+import { SKATE } from "@/config/skate";
+import { SKATE_PARK } from "@/config/skatePark";
+import { lineFrame, makeGrindLines } from "@/lib/skate/edges";
+import { SkateGame, type SkateEvent } from "@/lib/skate/game";
+import { advanceGrind, catchGrind, engageGrind } from "@/lib/skate/grind";
+import { boundary, H, X, Z } from "@/lib/skate/klodzkoPlan";
+import { createOverview } from "@/lib/skate/overview";
+import { createPark } from "@/lib/skate/park";
+import { supportPose } from "@/lib/skate/support";
+
+const near = (a: number, b: number, tolerance = 1e-6) =>
+  assert(Math.abs(a - b) <= tolerance, `Expected ${b}, measured ${a}`);
+const park = createPark(false);
+const { base, stages } = klodzkoGeometry(park);
+const material = new MeshBasicMaterial();
+const pavement = [base, ...stages.slice(0, -1)].map(geometry => new Mesh(geometry, material));
+const ray = new Raycaster(new Vector3(0, 1, 0), new Vector3(0, -1, 0));
+const overview = createOverview();
+
+near(X(35), SKATE_PARK.desk.right - SKATE_PARK.desk.sideBevel);
+near(Z(0), SKATE_PARK.desk.front - SKATE_PARK.desk.endBevel);
+near((X(35) - X(0)) / (Z(14) - Z(0)), 2.5);
+assert.equal(park.boosts.length, 0);
+assert(park.ramps.every(ramp => ramp.back >= Z(0) - 1e-8 && ramp.front <= Z(14) + 1e-8));
+assert.deepEqual(park.rails.map(rail => rail.name), ["Flat Rail", "Pad Rail", "A-Frame Rail", "Down Rail"]);
+assert(!park.supported(X(-1), Z(.2)));
+assert(park.supported(X(-2), Z(5)));
+assert(!park.supported(X(-2), Z(12)));
+assert(!park.supported(X(15), Z(14.01)));
+assert(!park.supported(X(7.8), Z(-.1)));
+
+for (const [x, z, y] of [
+  [7, 6, 0], [10.26, 10.64, .18], [10.81, 10.64, .36], [11.4, 10.64, .54],
+  [10.95, 1, .34], [20.375, 2, .42], [16, 8.87, .41], [21, 13.5, 1.03],
+  [22, 9.8, .94], [28.05, 6.5, .34], [33.8, 11.5, 1.88], [34.5, 5, 1.5], [-2, 5, 1.1],
+]) near(park.groundHeight(X(x), Z(z)), H(y));
+
+for (let x = -2.52; x < 35; x += .893) {
+  for (let z = .127; z < 14; z += .579) {
+    ray.ray.origin.set(X(x), 1, Z(z));
+    const [hit] = ray.intersectObjects(pavement, false);
+    assert.equal(!!hit, park.supported(X(x), Z(z)), `Outline at ${x}, ${z}`);
+    if (hit) near(hit.point.y, park.groundHeight(X(x), Z(z)), H(.002));
+  }
+}
+const metal = new Mesh(stages.at(-1), material);
+for (const rail of park.rails) for (const [u, y] of rail.profile!) {
+  ray.ray.origin.set(Math.max(rail.x1 + 1e-5, Math.min(rail.x2 - 1e-5, u)), 1, rail.z1);
+  near(ray.intersectObject(metal, false)[0].point.y, y, 1e-5);
+}
+for (const aspect of [9 / 16, 4 / 3, 16 / 9, 21 / 9]) {
+  const view = new PerspectiveCamera(50, aspect, .01, 100);
+  const world = new Matrix4().makeRotationY(.2).setPosition(0, -.5, -2);
+  overview(view, world, 0);
+  assert(view.position.length() === 0);
+  overview(view, world, 1, 1);
+  assert(view.position.length() === 0 && view.quaternion.w === 1);
+  overview(view, world, 1);
+  view.updateMatrixWorld();
+  for (const [x, z] of boundary) {
+    const p = new Vector3(x, park.groundHeight(x, z), z).applyMatrix4(world).project(view);
+    assert(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) <= 1, `Park clipped at ${aspect}`);
+  }
+}
+for (const geometry of [base, ...stages]) geometry.dispose();
+material.dispose();
+
+const events: SkateEvent[] = [];
+const game = new SkateGame(false, event => events.push(event));
+const { input, board } = game;
+const lines = makeGrindLines(game.park);
+const trick = (name: string) => events.some(event => event.type === "trick" && event.name === name);
+function start(x: number, z: number, heading: number, speed = .42) {
+  input.clear();
+  game.reset();
+  events.length = 0;
+  const y = game.park.groundHeight(x, z);
+  Object.assign(board, { x, z, y, ground: y, heading, yaw: heading, speed,
+    vx: Math.cos(heading) * speed, vz: -Math.sin(heading) * speed });
+  supportPose(game.park, board, heading, 0, 0, undefined, board.support);
+  input.set("up", true);
+}
+function advance(ticks: number) {
+  for (let i = 0; i < ticks; i++) game.update(SKATE.ride.tick);
+  return board.mode;
+}
+
+assert.equal(lines.length, 18);
+for (const line of lines) for (const sign of [-1, 1]) {
+  const at = sign < 0 ? line.end - .003 : line.start + .003;
+  const { dx, dz, cross } = lineFrame(line, at);
+  const heading = Math.atan2(-sign * dz, sign * dx);
+  start(line.axis === "x" ? at : cross, line.axis === "z" ? at : cross, heading);
+  Object.assign(board, { mode: "air", vy: -.45, y: line.heightAt(at) + .001 });
+  const grind = catchGrind(lines, board, input, false);
+  assert(grind && grind.line === line, `Missed ${line.name} in direction ${sign}`);
+  engageGrind(grind, board, game.park);
+  let exit;
+  for (let i = 0; i < 320 && !exit; i++) {
+    exit = advanceGrind(grind, board, input, game.park);
+    const along = board[line.axis];
+    const frame = lineFrame(line, along);
+    near(board.y, line.heightAt(along));
+    near(board[line.axis === "x" ? "z" : "x"], frame.cross);
+    near(line.positionAt(line.distanceAlong(along)), along);
+  }
+  assert.equal(exit, "end", line.name);
+  near(board[line.axis], sign < 0 ? line.start : line.end);
+}
+
+start(X(7.85), Z(5.29), 0);
+input.flick("ollie");
+assert.equal(advance(58), "grind");
+assert(trick("50-50 Grind"));
+assert.equal(advance(108), "ride");
+assert(board.x > X(14));
+
+start(X(11.45), Z(10.65), Math.PI);
+input.flick("ollie");
+assert.equal(advance(70), "ride");
+assert(trick("Kłodzko Three"));
+assert(board.x < X(9.51));
+start(X(13.18), Z(10.65), Math.PI);
+advance(90);
+assert(!trick("Kłodzko Three"));
+
+for (const [x, z, heading, speed, height] of [
+  [6.7, 6.65, 0, 0, 1.5], [28, 11.3, 0, .7, 1.88], [22, 5.4, -Math.PI / 2, .45, .94],
+]) {
+  start(X(x), Z(z), heading, speed);
+  input.set("grind", true);
+  let i = 0;
+  while (advance(1) !== "stall" && i++ < 700) continue;
+  assert.equal(advance(30), "stall");
+  assert(board.y >= H(height) && board.y < H(height + .15));
+  input.set("grind", false);
+  assert.equal(advance(1), "dropIn");
+  for (let tick = 0; tick < 125 && board.y > 0; tick++) advance(1);
+  assert.equal(board.mode, "ride");
+  assert(trick("Drop In"));
+  assert(board.speed > .4);
+  near(board.y, 0);
+}
+
+for (const portrait of [false, true]) {
+  const ride = new SkateGame(portrait, () => {});
+  ride.input.set("up", true);
+  for (let i = 0; i < 700 && ride.board.mode === "ride"; i++) ride.update(SKATE.ride.tick);
+  assert.equal(ride.board.mode, "air");
+  assert(ride.board.vy > .35);
+  near(ride.board.y, H(1.5));
+}
+
+for (const direction of [1, -1]) {
+  start(X(15), Z(direction * .7), direction * Math.PI / 2);
+  assert.equal(advance(32), "ride");
+  assert((board.z - Z(0)) * direction < -H(.6));
+}
+start(X(24.4), Z(13.2), -Math.PI / 2);
+assert.equal(advance(44), "fall");
+start(X(8.5), Z(10.6), 0, .6);
+assert.equal(advance(90), "ride");
+assert(board.x < X(10.04) && board.speed < .01);
+start(X(11), Z(6.67), Math.PI / 2);
+advance(85);
+assert(board.z > Z(5.29) && board.speed < .01);
+
+for (const [x, z, heading, speed, pop] of [
+  [32.1052, 4.7104, .7283, .5517, 5], [22.8609, 10.4615, -2.0313, .5016, 9],
+  [29, 11.237, .091, .461, -1], [29, 10.4345, -.2863, .5363, -1],
+  [29, 10.4925, .0197, .734, -1], [29, 11.395, -.174, .656, -1],
+]) {
+  start(X(x), Z(z), heading, speed);
+  for (let i = 0; i < 165; i++) {
+    if (i === pop) input.flick("kickflip");
+    const { x, y, z } = board;
+    const mode = advance(1);
+    if (mode === "fall" || mode === "bail" || board.z < Z(0)) break;
+    assert(board.y >= game.park.groundHeight(board.x, board.z) - .0003);
+    assert(Math.hypot(board.x - x, board.y - y, board.z - z) < .013);
+  }
+}
+
+console.log("PASS: Kłodzko slab and riding surfaces, desktop access, camera coverage, grinds, collisions, drop-ins and stair gap.");

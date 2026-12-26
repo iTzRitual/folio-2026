@@ -1,0 +1,192 @@
+import { BufferGeometry, Color, Float32BufferAttribute, ShapeUtils, Vector2, Vector3 } from "three";
+import { KLODZKO as site } from "@/config/skateKlodzko";
+import { SKATE_PARK } from "@/config/skatePark";
+import type { Course, PlanPoint, Ramp } from "@/lib/skate/course";
+import { boundary, H, perimeter, rampRows } from "@/lib/skate/klodzkoPlan";
+import { groundAt } from "@/lib/skate/terrain";
+import { railSections } from "@/lib/skate/railSections";
+
+const { concrete: paint, cap } = site;
+const { desk } = SKATE_PARK;
+const up = new Vector3(0, 1, 0);
+const vertex = ([x, z]: PlanPoint, y: number) => new Vector3(x, y, z);
+
+class Model {
+  private positions: number[] = [];
+  private colors: number[] = [];
+  private indices: number[] = [];
+  private tint = new Color();
+
+  add(v: Vector3, color: string, light = 1) {
+    this.tint.set(color).multiplyScalar(light);
+    this.colors.push(this.tint.r, this.tint.g, this.tint.b);
+    return this.positions.push(v.x, v.y, v.z) / 3 - 1;
+  }
+
+  triangle(a: number, b: number, c: number, top = false) {
+    const p = this.positions;
+    if (top) {
+      const ny = (p[3 * b + 2] - p[3 * a + 2]) * (p[3 * c] - p[3 * a]) -
+        (p[3 * c + 2] - p[3 * a + 2]) * (p[3 * b] - p[3 * a]);
+      if (Math.abs(ny) < 1e-14) return;
+      if (ny < 0) return void this.indices.push(a, c, b);
+    }
+    this.indices.push(a, b, c);
+  }
+
+  quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, paint: string, shade = 1, top = false) {
+    const i = this.add(a, paint);
+    this.add(b, paint);
+    this.add(c, paint, shade);
+    this.add(d, paint, shade);
+    this.triangle(i, i + 1, i + 2, top);
+    this.triangle(i, i + 2, i + 3, top);
+  }
+
+  walls(ring: Vector3[], base: Vector3[], color: string) {
+    for (let i = 0; i < ring.length; i++) {
+      const j = (i + 1) % ring.length;
+      this.quad(ring[j], ring[i], base[i], base[j], color, .64);
+    }
+  }
+
+  box(ring: Vector3[], height: number, top: string, side: string) {
+    const bottom = ring.map(v => v.clone().addScaledVector(up, -height));
+    this.quad(ring[0], ring[1], ring[2], ring[3], top, 1, true);
+    this.walls(ring, bottom, side);
+    this.quad(bottom[0], bottom[3], bottom[2], bottom[1], side);
+  }
+
+  pipe(a: Vector3, b: Vector3, radius: number) {
+    const axis = b.clone().sub(a);
+    if (axis.lengthSq() < 1e-12) return;
+    axis.normalize();
+    const u = new Vector3().crossVectors(up, axis).normalize();
+    const v = new Vector3().crossVectors(axis, u);
+    const count = 10;
+    for (let i = 0; i <= count; i++) {
+      const phase = i / count * Math.PI * 2;
+      const delta = u.clone().multiplyScalar(radius * Math.cos(phase)).addScaledVector(v, radius * Math.sin(phase));
+      const k = this.add(a.clone().add(delta), paint.steel);
+      this.add(b.clone().add(delta), paint.steel);
+      if (i) {
+        this.triangle(k - 2, k, k + 1);
+        this.triangle(k - 2, k + 1, k - 1);
+      }
+    }
+  }
+
+  geometry() {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new Float32BufferAttribute(this.positions, 3));
+    geometry.setAttribute("color", new Float32BufferAttribute(this.colors, 3));
+    geometry.setIndex(this.indices);
+    geometry.computeVertexNormals();
+    const normals = geometry.getAttribute("normal"), colors = geometry.getAttribute("color");
+    const uv = new Float32Array(normals.count * 2);
+    const { bounds, origin } = site;
+    for (let i = 0; i < normals.count; i++) {
+      if (normals.getY(i) > 0) {
+        uv[2 * i] = (this.positions[3 * i] - bounds.left) / (bounds.right - bounds.left);
+        uv[2 * i + 1] = (bounds.front - this.positions[3 * i + 2]) / (bounds.front - origin.z);
+      }
+      const light = 1.06 + normals.getX(i) * -.4 - normals.getZ(i) * .28;
+      colors.setXYZ(i, colors.getX(i) * light, colors.getY(i) * light, colors.getZ(i) * light);
+    }
+    geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+    return geometry;
+  }
+}
+
+function slab(model: Model) {
+  const polygon = boundary.map(([x, z]) => new Vector2(x, z));
+  const top = boundary.map(p => vertex(p, 0));
+  const bottom = top.map(p => p.clone().setY(-desk.thickness));
+  const indices = top.map(v => model.add(v, paint.flat));
+  const under = bottom.map(v => model.add(v, paint.base));
+  for (const [a, b, c] of ShapeUtils.triangulateShape(polygon, [])) {
+    model.triangle(indices[a], indices[b], indices[c], true);
+    model.triangle(under[a], under[b], under[c]);
+  }
+  const seam = top.map(p => p.clone().setY(-H(.093)));
+  model.walls(top, seam, paint.wall);
+  model.walls(seam, bottom, paint.base);
+}
+
+function trimmed(model: Model, ramp: Ramp, ring: Vector3[]) {
+  const hub = ramp.rim === "hubba";
+  function inset(distance: number, dy: number) {
+    return ring.map((v, i) => {
+      const a = ring[(i + 1) % 4].clone().sub(v), b = ring[(i + 3) % 4].clone().sub(v);
+      return v.clone().addScaledVector(a, H(distance) / Math.hypot(a.x, a.z))
+        .addScaledVector(b, H(distance) / Math.hypot(b.x, b.z)).addScaledVector(up, H(dy));
+    });
+  }
+  const inside = inset(cap.rim, 0);
+  model.quad(inside[0], inside[1], inside[2], inside[3], paint.lip, 1, true);
+  model.walls(inside, ring, paint.steel);
+  const bevel = inset(0, -cap.bevel);
+  model.walls(ring, bevel, paint.edge);
+  const seam = inset(0, -cap.thickness);
+  model.walls(bevel, seam, paint.steel);
+  const body = inset(hub ? .005 : cap.overhang, -cap.thickness);
+  model.walls(seam, body, paint.steel);
+  if (ramp.rim === "ledge") {
+    model.quad(body[0], body[3], body[2], body[1], paint.wall);
+    return;
+  }
+  const bottom = body.map(v => v.clone().setY(0));
+  model.walls(body, bottom, paint.wall);
+  if (hub) for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    if (ring[i].distanceTo(ring[j]) > H(.4)) continue;
+    model.quad(seam[j], seam[i], bottom[i].clone().setX(seam[i].x), bottom[j].clone().setX(seam[j].x), paint.steel);
+  }
+}
+
+function surface(model: Model, ramp: Ramp) {
+  const rows = ramp.profile.map(([u, y]) => rampRows(ramp, u).map(p => vertex(p, y)));
+  const ring = perimeter(rows);
+  if (ramp.rim && ramp.rim !== "step") return trimmed(model, ramp, ring);
+  const color = paint[ramp.finish!];
+  const ids = rows.map(row => row.map(v => model.add(v, color)));
+  for (let j = 1; j < ids.length; j++) {
+    for (let i = 1; i < ids[j].length; i++) {
+      const a = ids[j - 1], b = ids[j];
+      model.triangle(a[i - 1], b[i - 1], b[i], true);
+      model.triangle(a[i - 1], b[i], a[i], true);
+    }
+  }
+  model.walls(ring, ring.map(v => v.clone().setY(0)), ramp.rim === "step" ? paint.steel : paint.wall);
+}
+
+function hardware(model: Model, course: Course) {
+  for (const edge of course.edges!) {
+    if (edge.kind !== "coping") continue;
+    const radius = H(site.coping);
+    const rim = edge.profile.map(([s, y], i) => {
+      const cross = edge.trace?.[i][1] ?? edge.cross;
+      return edge.axis === "x" ? new Vector3(s, y - radius * .4, cross) : new Vector3(cross, y - radius * .4, s);
+    });
+    for (let i = 1; i < rim.length; i++) model.pipe(rim[i - 1], rim[i], radius);
+  }
+  const ground = (x: number, z: number) => groundAt(course.ramps, x, z);
+  for (const rail of course.rails) for (const tube of railSections(rail, ground)) {
+    const { x1, x2, y1, y2, z, width, height } = tube;
+    const a = z - width / 2, b = z + width / 2;
+    const left = y1 + height / 2, right = y2 + height / 2;
+    model.box([new Vector3(x1, left, a), new Vector3(x1, left, b),
+      new Vector3(x2, right, b), new Vector3(x2, right, a)], height, paint.edge, paint.steel);
+  }
+}
+
+export function klodzkoGeometry(course: Course) {
+  const base = new Model();
+  slab(base);
+  const stages = SKATE_PARK.landings.map(() => new Model());
+  for (const ramp of course.ramps) surface(stages[ramp.drop], ramp);
+  hardware(stages.at(-1)!, course);
+  return { base: base.geometry(), stages: stages.map(stage => stage.geometry()) };
+}

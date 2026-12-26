@@ -1,3 +1,4 @@
+import { profileHeight } from "./course";
 import { MathUtils } from "three";
 import { SKATE_COLLISION } from "@/config/skateCollision";
 import { SKATE } from "@/config/skate";
@@ -8,10 +9,11 @@ import { BoardFlip } from "./flip";
 import { SkateInput, type SkateFlick } from "./input";
 import { BOARD_LENGTH, createPark, type Park, type Ramp } from "./park";
 import { angleTo, axle, ride, spawnBoard, Trucks, underMonitor, type SkateBoard } from "./ride";
-import { contact, landing, slopeAt } from "./surface";
+import { contact, landing, slopeAt, slopeFrame, tangentVelocity } from "./surface";
 import { BOARD_SHAPE, supportPose, surfacePose } from "./support";
+import { sweptLanding } from "./terrainCollision";
 import { SkateRoutes } from "./routes";
-import { makeGrindLines, type GrindLine } from "./edges";
+import { lineFrame, makeGrindLines, type GrindLine } from "./edges";
 import { advanceGrind, catchGrind, engageGrind, steerOff, type Grind } from "./grind";
 
 export type { SkateBoard } from "./ride";
@@ -79,8 +81,8 @@ export class SkateGame {
   private manualLock = false;
   private bailTime = 0;
 
-  constructor(portrait: boolean, private readonly emit: (event: SkateEvent) => void) {
-    this.park = createPark(portrait);
+  constructor(scene: boolean | Park, private readonly emit: (event: SkateEvent) => void) {
+    this.park = typeof scene === "boolean" ? createPark(scene) : scene;
     this.lines = makeGrindLines(this.park);
     this.board = spawnBoard(this.park);
     this.routes = new SkateRoutes(this.park);
@@ -188,7 +190,8 @@ export class SkateGame {
       const at = b[line.axis];
       if (Math.abs(line.positionAt(distance) - at) > SKATE_COLLISION.skin) {
         this.rail.distance = line.distanceAlong(at);
-        this.rail.speed = (line.axis === "x" ? b.vx : b.vz) * Math.hypot(1, line.slopeAt(at));
+        const { dx, dz } = lineFrame(line, at);
+        this.rail.speed = (dx * b.vx + dz * b.vz) * Math.hypot(1, line.slopeAt(at));
       }
     }
     if (!this.flight && !this.rail && !b.wallRide && b.y - b.ground > ride.curb) {
@@ -246,8 +249,10 @@ export class SkateGame {
       const velocity = this.flight?.kind === "drop" ? 0 : b.vy;
       if (b.wallRide) this.peelOff();
       if (face) {
-        const axis = face.axis === "x" ? "vx" : "vz";
-        b[axis] -= Math.sin(incline) ** 5 * impulse * ride.rampKick;
+        const { dx, dz } = slopeFrame(face, b);
+        const recoil = Math.sin(incline) ** 5 * impulse * ride.rampKick;
+        b.vx -= dx * recoil;
+        b.vz -= dz * recoil;
       }
       this.launch("pop", impulse + Math.max(-impulse * .5, velocity), face, coast?.slope, nose);
     }
@@ -267,7 +272,9 @@ export class SkateGame {
         this.slideAngle = angleTo(b.heading + this.stance, b.yaw);
       }
     }
-    const along = (this.rail?.line.axis ?? face?.axis) === "z" ? -Math.sin(b.heading) : Math.cos(b.heading);
+    const { dx, dz } = slopeFrame(face, b);
+    const along = this.rail ? this.rail.line.axis === "z" ? -Math.sin(b.heading) : Math.cos(b.heading)
+      : Math.cos(b.heading) * dx - Math.sin(b.heading) * dz;
     const pitch = Math.atan(slope * along);
     this.flight = {
       kind, face, slope, pitch, rise, nose,
@@ -288,11 +295,20 @@ export class SkateGame {
 
   private roll(extension: number) {
     const { board: b, park, input } = this;
-    const { ground, vy: rise } = b;
+    const { ground, vy: rise, vx: dx, vz: dz, x, z } = b;
     const release = this.trucks.roll(b, input, park, extension);
     const curb = b.ground ? Math.max(ride.curb, 1.4 * dt * b.speed) : SKATE_COLLISION.step;
-    if (!park.supported(b.x, b.z) || ground - b.ground > curb)
+    if (!park.supported(b.x, b.z) || ground - b.ground > curb) {
+      if (park.terrain && ground > 0 && rise) {
+        const face = contact(park, { x, z, ground });
+        if (face) {
+          b.vx = dx;
+          b.vz = dz;
+          return this.launch("drop", rise, face);
+        }
+      }
       return this.launch("drop", rise);
+    }
     b.y = b.ground;
     const { vy, vx } = b;
     if (release && canStall(release.ramp, b, input)) {
@@ -340,7 +356,8 @@ export class SkateGame {
   private fly(flight: Flight) {
     const { board: b, park } = this;
     flight.time += dt;
-    const surface = contact(park, b);
+    const { x, z } = b;
+    const surface = !park.terrain ? contact(park, b) : undefined;
     this.trucks.fly(b, this.input, park, flight);
     const before = b.y;
     b.y += b.vy * dt - .5 * ride.gravity * dt * dt;
@@ -351,12 +368,14 @@ export class SkateGame {
       && b.x > west.left - axle && b.z >= west.back && b.z <= west.front && b.vy < 0 && b.y <= west.profile[0][1])
       b.x = west.left;
     const supported = park.supported(b.x, b.z);
-    b.ground = supported ? park.groundHeight(b.x, b.z, Math.max(before, b.y) + SKATE_COLLISION.step, surface) : 0;
+    b.ground = !supported ? 0 : park.terrain && b.z >= park.terrain.back
+      ? sweptLanding(park.ramps, b, x, before, z)
+      : park.groundHeight(b.x, b.z, Math.max(before, b.y) + SKATE_COLLISION.step, surface);
     const touching = supported && b.y <= b.ground;
     if (touching) b.y = b.ground;
     if (flight.kind === "pop" && !flight.overRail) {
       flight.overRail = park.rails.find(r => b.x >= r.x1 && b.x <= r.x2
-        && Math.abs(b.z - r.z1) < .012 && b.y > r.y + .004);
+        && Math.abs(b.z - r.z1) < .012 && b.y > (r.profile ? profileHeight(r.profile, b.x) : r.y) + .004);
     }
 
     if (this.flip) {
@@ -440,9 +459,7 @@ export class SkateGame {
     const { board: b, input } = this;
     if (this.switchRequest || (input.z > 0 && !reverse) || b.speed < ride.switchSpeed || b.sliding) return;
     const ramp = contact(this.park, b);
-    const scale = Math.hypot(1, slopeAt(ramp, b));
-    const vx = b.vx * (ramp?.axis === "x" ? scale : 1);
-    const vz = b.vz * (ramp?.axis === "z" ? scale : 1);
+    const { vx, vz } = tangentVelocity(ramp, b);
     const forward = vx * Math.cos(b.heading) - vz * Math.sin(b.heading);
     if ((reverse ? -forward : forward) > -.55 * b.speed) return;
     this.swapEnds();

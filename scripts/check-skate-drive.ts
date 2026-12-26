@@ -1,3 +1,4 @@
+import { testPark } from "./skate-test-park";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
 import { SkateCamera } from "@/lib/skate/camera";
@@ -10,7 +11,7 @@ const noop = () => {};
 
 for (const control of ["key", "stick", "dpad"]) {
   for (const tap of [false, true]) {
-    const game = new SkateGame(false, noop);
+    const game = new SkateGame(testPark(false), noop);
     const { board, input } = game;
     const pad = new SkatePad(input, noop, noop, noop);
     const sample = new PadSample();
@@ -40,7 +41,7 @@ for (const control of ["key", "stick", "dpad"]) {
 }
 
 {
-  const game = new SkateGame(false, noop);
+  const game = new SkateGame(testPark(false), noop);
   const { board, input } = game;
   for (let i = 0; i < 32; i++) {
     input.set("up", i < 9);
@@ -58,7 +59,7 @@ for (const control of ["key", "stick", "dpad"]) {
 }
 
 for (const first of ["up", "down"] as const) {
-  const game = new SkateGame(false, noop);
+  const game = new SkateGame(testPark(false), noop);
   const { board, input } = game;
   input.set("up", true);
   for (let i = 0; i < 65; i++) game.update(tick);
@@ -73,7 +74,7 @@ for (const first of ["up", "down"] as const) {
 }
 
 function ollie(compress: number, charged: boolean) {
-  const game = new SkateGame(false, noop);
+  const game = new SkateGame(testPark(false), noop);
   const { board, input, park } = game;
   const rig = new SkateCamera(park);
   input.set("jump", charged);
@@ -110,7 +111,7 @@ for (const charged of [false, true]) {
 }
 
 for (const brake of [false, true]) {
-  const game = new SkateGame(false, noop);
+  const game = new SkateGame(testPark(false), noop);
   const { board, input } = game;
   Object.assign(board, { x: .861, z: -.678, heading: Math.PI, vx: -ride.cruise, speed: ride.cruise });
   let fastest = 0;

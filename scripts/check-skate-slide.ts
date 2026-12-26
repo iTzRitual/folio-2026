@@ -1,3 +1,4 @@
+import { testPark } from "./skate-test-park";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
@@ -13,7 +14,7 @@ function session() {
   const events: SkateEvent[] = [];
   let banks = 0;
   const score = new SkateScore({ score: 0, line: "" }, () => banks++);
-  const game = new SkateGame(false, event => {
+  const game = new SkateGame(testPark(false), event => {
     events.push(event);
     score.accept(event);
   });

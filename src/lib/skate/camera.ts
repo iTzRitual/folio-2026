@@ -56,16 +56,18 @@ export class SkateCamera {
     for (const ramp of this.park.ramps) {
       if (ramp.kind !== "quarter" && ramp.kind !== "wall") continue;
       const rear = ramp.axis === "z";
-      const east = ramp.right === bounds.right;
+      const first = ramp.profile[0], last = ramp.profile.at(-1)!;
+      const positive = last[1] > first[1];
+      const lip = positive ? last[0] : first[0];
       if (rear ? b.x < ramp.left || b.x > ramp.right : b.z < ramp.back || b.z > ramp.front) continue;
-      const distance = rear ? b.z - bounds.back : east ? bounds.right - b.x : b.x - bounds.left;
+      const distance = Math.abs(lip - b[ramp.axis]);
       const aim = rear ? Math.sin(this.line) : Math.cos(this.line);
       const approach = (1 - MathUtils.smootherstep(distance, .008, gap)) * Math.abs(aim);
       if (approach <= framing) continue;
       framing = approach;
       const a = transition.angle;
-      if (rear) this.profile = Math.PI / 2 + (b.x > (bounds.left + bounds.right) / 2 ? -a : a);
-      else this.profile = east ? a : Math.PI - a;
+      if (rear) this.profile = (positive ? -1 : 1) * (Math.PI / 2 + (b.x > (bounds.left + bounds.right) / 2 ? -a : a));
+      else this.profile = positive ? a : Math.PI - a;
     }
     this.vert = snap ? framing : damp(this.vert, framing, transition.speed, dt);
     return this.line + angleTo(this.line, this.profile) * this.vert;

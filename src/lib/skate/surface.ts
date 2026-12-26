@@ -1,3 +1,4 @@
+import { rampFrame } from "./course";
 import { contains, profileSegment, rampHeight, rampSlope, type Park, type Ramp } from "./park";
 import { SKATE } from "@/config/skate";
 
@@ -52,9 +53,10 @@ export function slopeAt(ramp: Ramp | undefined, b: Position) {
   return ramp ? rampSlope(ramp, b.x, b.z) : 0;
 }
 
-export function curvatureAt({ profile, axis }: Ramp, b: Position) {
+export function curvatureAt(ramp: Ramp, b: Position) {
+  const { profile } = ramp;
   if (profile.length < 3) return 0;
-  const i = Math.max(1, Math.min(profile.length - 2, profileSegment(profile, b[axis])));
+  const i = Math.max(1, Math.min(profile.length - 2, profileSegment(profile, rampFrame(ramp, b.x, b.z).u)));
   const [a, h] = profile[i - 1], [c, j] = profile[i], [d, k] = profile[i + 1];
   const cross = (c - a) * (k - j) - (j - h) * (d - c);
   if (cross <= 0) return 0;
@@ -68,15 +70,30 @@ function limitSpeed(speed: number) {
   return extra ? Math.sign(speed) * (cruise + (band + boostGain) * Math.tanh(extra / (band + boostGain))) : speed;
 }
 
-export function landing(b: Position & Velocity, ramp?: Ramp) {
+export function slopeFrame(ramp: Ramp | undefined, b: Position) {
+  if (!ramp) return { u: b.x, dx: 1, dz: 0 };
+  return rampFrame(ramp, b.x, b.z);
+}
+
+export function tangentVelocity(ramp: Ramp | undefined, b: Position & Velocity) {
+  const { u, dx, dz } = slopeFrame(ramp, b);
   const slope = slopeAt(ramp, b);
   const scale = Math.hypot(1, slope);
-  const velocity = ramp?.axis === "z" ? b.vz : b.vx;
+  const delta = (b.vx * dx + b.vz * dz) * (scale - 1);
+  return { u, dx, dz, slope, scale, vx: b.vx + delta * dx, vz: b.vz + delta * dz };
+}
+
+export function landing(b: Position & Velocity, ramp?: Ramp) {
+  const { dx, dz } = slopeFrame(ramp, b);
+  const slope = slopeAt(ramp, b);
+  const scale = Math.hypot(1, slope);
+  const velocity = b.vx * dx + b.vz * dz;
   const impact = Math.abs(b.vy - velocity * slope) / scale;
   const tangent = (velocity + b.vy * slope) / scale;
   const speed = slope ? limitSpeed(tangent) : tangent;
-  if (ramp?.axis === "z") b.vz = speed / scale;
-  else b.vx = speed / scale;
+  const delta = speed / scale - velocity;
+  b.vx += dx * delta;
+  b.vz += dz * delta;
   b.vy = speed * slope / scale;
   b.speed = Math.hypot(b.vx, b.vy, b.vz);
   return impact;

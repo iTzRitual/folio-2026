@@ -1,9 +1,10 @@
+import { rampFrame } from "./course";
 import { CONFIG } from "@/config/constants";
 import { SKATE_COLLISION } from "@/config/skateCollision";
 import { SKATE_PARK } from "@/config/skatePark";
 import { SKATE_SOLIDS } from "@/config/skateSolids";
 import { BOARD_SHAPE } from "@/config/skateSupport";
-import type { GrindLine } from "./edges";
+import { lineFrame, type GrindLine } from "./edges";
 import { contains, profileSegment, rampHeight, type Park, type Ramp } from "./park";
 
 export { BOARD_SHAPE };
@@ -40,7 +41,7 @@ export function clearCoping({ axis, profile }: Ramp, pose: SupportPose) {
 }
 
 function railLift(line: GrindLine, b: Contact, heading: number, pitch: number) {
-  const bar = SKATE_SOLIDS.rail.radius;
+  const bar = line.rail?.width ? line.rail.width / 2 : SKATE_SOLIDS.rail.radius;
   const offset = b[line.axis === "x" ? "z" : "x"] - line.cross;
   const dx = line.axis === "x" ? -Math.sin(heading) : Math.cos(heading);
   const dz = Math.sqrt(Math.max(0, 1 - dx * dx));
@@ -69,7 +70,7 @@ function approach(park: Park, b: Contact) {
   for (const part of park.ramps) {
     if (contains(part, b.x, b.z)) {
       if (Math.abs(b.ground - rampHeight(part, b.x, b.z)) < 1e-6) return part;
-    } else if (b.ground === 0 || onRoof) {
+    } else if (!part.bend && (b.ground === 0 || onRoof)) {
       const alongX = part.axis === "x";
       if (alongX ? b.z < part.back || b.z > part.front : b.x < part.left || b.x > part.right) continue;
       const end = part.profile[b[part.axis] < part.profile[0][0] ? 0 : part.profile.length - 1];
@@ -141,9 +142,10 @@ class SupportFrame {
     this.profile = part?.profile;
     if (part) {
       this.roof = part.kind === "bridge" ? park.roofSurface(b.x, b.z) : 0;
-      this.dx = Number(part.axis === "x");
-      this.dz = 1 - this.dx;
-      this.u = b[part.axis];
+      const { dx, dz, u } = rampFrame(part, b.x, b.z);
+      this.dx = dx;
+      this.dz = dz;
+      this.u = u;
       const p = part.profile;
       const i = this.at = profileSegment(p, this.u);
       const angle = Math.atan2(p[i + 1][1] - p[i][1], p[i + 1][0] - p[i][0]);
@@ -157,7 +159,13 @@ class SupportFrame {
     this.dx = 1;
     this.dz = this.sin = 0;
     this.cos = 1;
-    if (line || !b.ground) return;
+    if (line) {
+      this.dx = Number(line.axis === "x");
+      this.dz = 1 - this.dx;
+      this.align(Math.atan(line.slopeAt(b[line.axis])));
+      return;
+    }
+    if (!b.ground) return;
     const { x, z, ground } = b;
     const keys = park.keyboardHeight(x, z);
     const onRoof = park.isRoof(x, z) && Math.abs(park.roofSurface(x, z) - ground) < 1e-6;
@@ -263,7 +271,8 @@ class SupportFrame {
       if (line?.rail) {
         lift = railLift(line, b, heading, pitch);
       } else if (line?.kind === "coping") {
-        const parallel = Math.abs(line.axis === "x" ? ch : sh);
+        const tangent = lineFrame(line, b[line.axis]);
+        const parallel = Math.abs(tangent.dx * ch - tangent.dz * sh);
         lift = maple + (truck - maple) * Math.min(1, parallel * 2) + halfBase * Math.abs(st);
       } else {
         lift = this.lift();

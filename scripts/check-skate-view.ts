@@ -1,3 +1,4 @@
+import { testPark } from "./skate-test-park";
 import { pushCadence } from "./skate-test-drive";
 import assert from "node:assert/strict";
 import { Euler, PerspectiveCamera, Vector3 } from "three";
@@ -38,7 +39,7 @@ const tests = [
 for (const [move, nose, path] of tests) {
   for (const scale of [.6, 1, 3.2]) {
     const score = new SkateScore({ score: 0, line: "" }, () => {});
-    const game = new SkateGame(false, event => score.accept(event));
+    const game = new SkateGame(testPark(false), event => score.accept(event));
     const stroke = new FlickDrag(game.input);
     for (const [x, y] of path) {
       stroke.add(240 + x * scale, 188 + y * scale);
@@ -87,7 +88,7 @@ for (const [first, next, name] of [
 ] as const) {
   for (const delay of [0, .12]) {
     const score = new SkateScore({ score: 0, line: "" }, () => {});
-    const game = new SkateGame(false, event => score.accept(event));
+    const game = new SkateGame(testPark(false), event => score.accept(event));
     for (const move of [first, next]) {
       const path = tests.find(([candidate, nose]) => candidate === move && !nose)![2];
       const stroke = new FlickDrag(game.input);
@@ -104,7 +105,7 @@ for (const [first, next, name] of [
 }
 {
   const score = new SkateScore({ score: 0, line: "" }, () => {});
-  const game = new SkateGame(false, event => score.accept(event));
+  const game = new SkateGame(testPark(false), event => score.accept(event));
   drag(game.input, 0, 40).finish();
   game.update(.125);
   drag(game.input, -50, -40).finish();
@@ -112,7 +113,7 @@ for (const [first, next, name] of [
   assert.deepEqual(score.tricks, ["Nollie", "Late Kickflip"]);
 }
 {
-  const game = new SkateGame(false, () => {});
+  const game = new SkateGame(testPark(false), () => {});
   const { input, board } = game;
   const stroke = drag(input, 0, 62);
   game.update(.13);
@@ -203,7 +204,7 @@ for (const aspect of [21 / 9, 16 / 9, 4 / 3, 1, .77, .46]) {
 
 for (const portrait of [false, true]) {
   const score = new SkateScore({ score: 0, line: "" }, () => {});
-  const game = new SkateGame(portrait, event => score.accept(event));
+  const game = new SkateGame(testPark(portrait), event => score.accept(event));
   const { board, input } = game;
   const rig = new SkateCamera(game.park);
   rig.update(board, 1 / 60);
@@ -224,7 +225,7 @@ for (const portrait of [false, true]) {
 }
 
 {
-  const { board, park } = new SkateGame(false, () => {});
+  const { board, park } = new SkateGame(testPark(false), () => {});
   const rig = new SkateCamera(park);
   rig.update(board, .1);
   const initial = rig.chase.position.clone();
@@ -237,7 +238,7 @@ for (const portrait of [false, true]) {
   assert(rig.chase.position.distanceTo(initial) < .08, "A new heading eases into view");
 }
 {
-  const { board, park } = new SkateGame(false, () => {});
+  const { board, park } = new SkateGame(testPark(false), () => {});
   const eye = new Vector3().copy(CONFIG.workstation.CAMERA_END);
   const bridge = park.ramps.find(part => part.kind === "bridge" && part.left > 0)!;
   const crt = park.walls.find(part => part.name === "CRTMonitor")!;
@@ -254,7 +255,7 @@ for (const portrait of [false, true]) {
 
 for (const path of ["rail", "manual", "powerslide", "roof"]) {
   const score = new SkateScore({ score: 0, line: "" }, () => {});
-  const game = new SkateGame(false, event => score.accept(event));
+  const game = new SkateGame(testPark(false), event => score.accept(event));
   const { board, input } = game;
   const lens = new SkateCamera(game.park);
   const rotation = new Euler();
@@ -288,7 +289,7 @@ for (const path of ["rail", "manual", "powerslide", "roof"]) {
 }
 
 for (const boost of [false, true]) {
-  const game = new SkateGame(false, () => {});
+  const game = new SkateGame(testPark(false), () => {});
   const { board, input, park } = game;
   const rig = new SkateCamera(park);
   input.set("up", true);
@@ -317,7 +318,7 @@ for (const boost of [false, true]) {
 
 
 for (const portrait of [false, true]) {
-  const { board, park } = new SkateGame(portrait, () => {});
+  const { board, park } = new SkateGame(testPark(portrait), () => {});
   const rig = new SkateCamera(park);
   for (const heading of [0, Math.PI]) {
     const { left, right, line, height } = park.tunnel;
@@ -336,7 +337,7 @@ for (const portrait of [false, true]) {
 }
 
 for (const front of [true, false]) {
-  const game = new SkateGame(false, () => {});
+  const game = new SkateGame(testPark(false), () => {});
   const { board, park, input } = game;
   const rig = new SkateCamera(park);
   const x = front ? .08 : park.bounds.left + .05;
@@ -366,7 +367,7 @@ for (const front of [true, false]) {
 
 for (const fps of [30, 60, 120]) {
   for (const [turn, straight, charge, release] of [[12, 90, 153, 167], [16, 97, 162, 171]]) {
-    const game = new SkateGame(false, () => {});
+    const game = new SkateGame(testPark(false), () => {});
     const { board, park, input } = game;
     const rig = new SkateCamera(park);
     input.set("up", true);
@@ -392,7 +393,7 @@ for (const fps of [30, 60, 120]) {
 for (const portrait of [false, true]) {
   for (const gap of [false, true]) {
     const score = new SkateScore({ score: 0, line: "" }, () => {});
-    const game = new SkateGame(portrait, event => score.accept(event));
+    const game = new SkateGame(testPark(portrait), event => score.accept(event));
     const { board, park, input } = game;
     const rig = new SkateCamera(park);
     const x = park.roof.right - .025, z = -.515;
@@ -426,7 +427,7 @@ for (const portrait of [false, true]) {
 }
 
 {
-  const game = new SkateGame(false, () => {});
+  const game = new SkateGame(testPark(false), () => {});
   const { board, park, input } = game;
   const rig = new SkateCamera(park);
   const z = -.465;
@@ -445,7 +446,7 @@ for (const portrait of [false, true]) {
 }
 
 {
-  const game = new SkateGame(false, () => {});
+  const game = new SkateGame(testPark(false), () => {});
   const { board, park, input } = game;
   const rig = new SkateCamera(park);
   Object.assign(board, { x: 1.015, heading: Math.PI / 2 });

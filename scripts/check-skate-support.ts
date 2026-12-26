@@ -1,3 +1,4 @@
+import { testPark } from "./skate-test-park";
 import assert from "node:assert/strict";
 import { barClearance, rampClearance, matrix, points, wheels } from "./skate-mesh";
 import { Box3, Vector3 } from "three";
@@ -6,7 +7,7 @@ import { SKATE } from "@/config/skate";
 import { SKATE_PARK } from "@/config/skatePark";
 import { SKATE_SOLIDS } from "@/config/skateSolids";
 import { makeGrindLines } from "@/lib/skate/edges";
-import { createPark, rampHeight, rampSlope } from "@/lib/skate/park";
+import { rampHeight, rampSlope } from "@/lib/skate/park";
 import { BOARD_SHAPE as shape, supportPose, surfacePose } from "@/lib/skate/support";
 
 const near = (a: number, b: number, tolerance = 1e-6) =>
@@ -33,7 +34,7 @@ const near = (a: number, b: number, tolerance = 1e-6) =>
 }
 
 for (const portrait of [false, true]) {
-  const park = createPark(portrait);
+  const park = testPark(portrait);
   const b = { x: 1.09, z: -.109, ground: 0, y: 0 };
   const out = supportPose(park, b, 0);
   for (const z of [-.109, -.176, -.205, -.27, -.38, -.46, -.49]) {

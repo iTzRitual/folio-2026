@@ -1,3 +1,5 @@
+import "./check-skate-klodzko";
+import { testPark } from "./skate-test-park";
 import "./check-skate-drive";
 import "./check-skate-pump";
 import "./check-skate-drop";
@@ -29,7 +31,7 @@ Object.assign(globalThis, { localStorage: {
 } });
 
 for (const portrait of [false, true]) {
-  const session = new SkateSession(portrait, undefined);
+  const session = new SkateSession(testPark(portrait), undefined);
   const { signal, game } = session;
   const { park, board } = game;
   const { base } = SKATE.camera.signal;
@@ -67,7 +69,7 @@ for (const portrait of [false, true]) {
 }
 
 for (const action of ["ride", "kickflip", "reset", "reduced"]) {
-  const session = new SkateSession(false, undefined);
+  const session = new SkateSession(testPark(false), undefined);
   const { game, rebuild } = session;
   const { board, input } = game;
   const step = () => session.update(SKATE.ride.tick, action === "reduced");
@@ -105,7 +107,7 @@ for (const action of ["ride", "kickflip", "reset", "reduced"]) {
 function run() {
   const calls: string[] = [];
   const score = new SkateScore({ score: 0, line: "" }, record => calls.push(record ? "record" : "bank"));
-  const game = new SkateGame(false, event => score.accept(event));
+  const game = new SkateGame(testPark(false), event => score.accept(event));
   const pad = new SkatePad(game.input, active => calls.push(active ? "on" : "off"),
     () => calls.push("pause"), () => calls.push("leave"));
   const axes = [0, 0, 0, 0];
@@ -265,7 +267,7 @@ for (const [name, path] of [
 {
   const keyboard = new EventTarget();
   Object.assign(globalThis, { window: keyboard, document: new EventTarget() });
-  const session = new SkateSession(false, undefined);
+  const session = new SkateSession(testPark(false), undefined);
   const unbind = session.bind();
   const { device, buttons } = run();
   const zoom = (repeat = false) => keyboard.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyC", repeat }));
@@ -308,7 +310,7 @@ for (const [name, path] of [
 }
 
 {
-  const { book, score } = new SkateSession(false, undefined);
+  const { book, score } = new SkateSession(testPark(false), undefined);
   const trick = { type: "trick", name: "Nollie Double Kickflip", points: 510 } as const;
   score.accept(trick);
   score.accept({ type: "bail" });
@@ -318,7 +320,7 @@ for (const [name, path] of [
   score.accept({ type: "land", speed: .3 });
   assert(!book.landed.has(trick.name));
   score.finish();
-  const reloaded = new SkateSession(false, undefined).book;
+  const reloaded = new SkateSession(testPark(false), undefined).book;
   assert(reloaded.landed.has(trick.name));
   assert(!reloaded.landed.has("Double Kickflip"));
 }
