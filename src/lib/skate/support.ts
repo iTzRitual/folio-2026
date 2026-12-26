@@ -14,19 +14,22 @@ const rake = Math.atan2(rearY - frontY, front - rear);
 const halfBase = (front - rear) / 2;
 const tread = track + wheelWidth / 2 - shoulder;
 const inset = track - wheelWidth / 2 + shoulder;
+const wheelEdges = [-tread, -inset, inset, tread];
 const reach = Math.hypot(front, tread) + radius;
-const { foot } = SKATE_PARK;
+const { foot, bridge, roof } = SKATE_PARK;
 
 function approach(park: Park, b: Contact) {
   let entry: Ramp | undefined;
+  const onRoof = b.ground >= roof.height - roof.fall && park.isRoof(b.x, b.z);
   for (const part of park.ramps) {
     if (contains(part, b.x, b.z)) {
       if (Math.abs(b.ground - rampHeight(part, b.x, b.z)) < 1e-6) return part;
-    } else if (b.ground === 0) {
+    } else if (b.ground === 0 || onRoof) {
       const alongX = part.axis === "x";
       if (alongX ? b.z < part.back || b.z > part.front : b.x < part.left || b.x > part.right) continue;
       const end = part.profile[b[part.axis] < part.profile[0][0] ? 0 : part.profile.length - 1];
-      if (end[1] <= foot + 1e-7 && Math.abs(b[part.axis] - end[0]) <= reach) entry = part;
+      if (Math.abs(b[part.axis] - end[0]) <= reach && (onRoof ? end[1] === bridge.landing : end[1] <= foot + 1e-7))
+        entry = part;
     }
   }
   return entry;
@@ -41,6 +44,7 @@ class SupportFrame {
   private at = 0;
   private u = 0;
   private height = 0;
+  private roof = 0;
   private dx = 1;
   private dz = 0;
   private cos = 1;
@@ -71,11 +75,13 @@ class SupportFrame {
     const rise = cos * (k - h) - sin * (b - a);
     if (t < start || t > start + span || span <= 0) {
       const before = t < start;
-      if ((before ? h : k) <= foot + 1e-7 && cos > .8) {
+      const end = before ? h : k;
+      if ((end <= foot + 1e-7 || end === bridge.landing) && cos > .8) {
+        const base = end === bridge.landing ? this.roof : 0;
         const distance = Math.max(0, (before ? start - t : t - start - span) - margin);
-        const curb = Math.max(0, foot - radius + Math.sqrt(Math.max(0, radius * radius - distance * distance)));
+        const curb = distance < radius ? Math.max(0, end - base - radius + Math.sqrt(radius * radius - distance * distance)) : 0;
         this.slope = -sin / cos;
-        return (curb - height - sin * t) / cos;
+        return (base + curb - height - sin * t) / cos;
       }
       this.slope = 0;
       return before ? n : n + rise;
@@ -89,6 +95,7 @@ class SupportFrame {
     const part = line ? line.kind === "edge" ? line.ramp : undefined : approach(park, b);
     this.profile = part?.profile;
     if (part) {
+      this.roof = part.kind === "bridge" ? park.roofSurface(b.x, b.z) : 0;
       this.dx = Number(part.axis === "x");
       this.dz = 1 - this.dx;
       this.u = b[part.axis];
@@ -108,13 +115,13 @@ class SupportFrame {
     if (line || !b.ground) return;
     const { x, z, ground } = b;
     const keys = park.keyboardHeight(x, z);
-    const roof = park.isRoof(x, z) && Math.abs(park.roofSurface(x, z) - ground) < 1e-6;
-    if (!roof && keys !== ground) {
+    const onRoof = park.isRoof(x, z) && Math.abs(park.roofSurface(x, z) - ground) < 1e-6;
+    if (!onRoof && keys !== ground) {
       if (ground <= CONFIG.workstation.MOUSE_PAD_THICKNESS)
         this.height = CONFIG.workstation.MOUSE_PAD_THICKNESS;
       return;
     }
-    const surface = roof ? park.roofSurface : park.keyboardHeight;
+    const surface = onRoof ? park.roofSurface : park.keyboardHeight;
     const dx = derivative(surface(x - halfBase, z), ground, surface(x + halfBase, z));
     const dz = derivative(surface(x, z - halfBase), ground, surface(x, z + halfBase));
     const grade = Math.hypot(dx, dz);
@@ -167,6 +174,23 @@ class SupportFrame {
     return lift;
   }
 
+  private roofLift(park: Park, b: Contact, lift: number, vx: number, vy: number, vz: number) {
+    const { sin, cos, dx, dz } = this;
+    const rim = shoulder + (radius - shoulder) * Math.hypot(this.tx * sin + this.nx * cos, this.ty * sin + this.ny * cos);
+    let support = lift - Math.max(0, Math.min(this.height, park.roofSurface(b.x, b.z)) - roof.height);
+    for (let axle = 0; axle < 2; axle++) {
+      const x = axle ? front : rear, y = axle ? frontY : rearY;
+      for (const z of wheelEdges) {
+        const t = x * this.tx + y * this.ty + z * this.tz;
+        const n = x * this.nx + y * this.ny + z * this.nz;
+        const u = t * cos - (n + lift) * sin, v = x * vx + y * vy + z * vz;
+        const level = park.groundHeight(b.x + dx * u - dz * v, b.z + dz * u + dx * v, bridge.landing);
+        support = Math.max(support, (level - this.height + rim - t * sin) / cos - n);
+      }
+    }
+    return support;
+  }
+
   solve(park: Park, b: Contact, heading: number, tilt: number, lean: number, line: GrindLine | undefined,
     surface: boolean, out: SupportPose) {
     this.setup(park, b, heading, line);
@@ -194,7 +218,11 @@ class SupportFrame {
       if (line && line.kind !== "edge") {
         const parallel = Math.abs(line.axis === "x" ? ch : sh);
         lift = maple + (truck - maple) * Math.min(1, parallel * 2) + halfBase * Math.abs(st);
-      } else lift = this.lift();
+      } else {
+        lift = this.lift();
+        if (this.height >= roof.height - roof.fall && this.height <= bridge.landing && park.isRoof(b.x, b.z))
+          lift = this.roofLift(park, b, lift, cross * ct, along * turn - cross * st * bank, along * bank + cross * st * turn);
+      }
     }
     out.x = b.x - dx * sin * lift;
     out.z = b.z - dz * sin * lift;

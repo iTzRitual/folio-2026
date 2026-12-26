@@ -119,6 +119,25 @@ for (const portrait of [false, true]) {
   near(manual.pitch - neutral.pitch, SKATE.ride.manualAngle);
   near(nose.pitch - neutral.pitch, -SKATE.ride.chargeAngle);
   assert(manual.y > neutral.y && nose.y > neutral.y);
+  for (const end of [park.roof.left, park.roof.right]) {
+    for (const z of [-.29, -.36]) {
+      let prior = 0;
+      for (let i = -7; i <= 7; i++) {
+        const x = end + .004 * i;
+        const y = park.groundHeight(x, z);
+        const pose = supportPose(park, { x, z, y, ground: y }, 0);
+        if (prior) assert(Math.abs(pose.y - prior) < .0015, "The trucks cross the CRT lip separately");
+        prior = pose.y;
+        const frame = matrix(pose);
+        let gap = Infinity;
+        for (const wheel of wheels) for (const p of wheel) {
+          const v = p.clone().applyMatrix4(frame);
+          gap = Math.min(gap, v.y - park.groundHeight(v.x, v.z));
+        }
+        assert(gap > -.00004 && gap < .00015, "Wheels stay in contact across the bridge and roof joint");
+      }
+    }
+  }
   for (const part of park.ramps) {
     const center = (part.profile.length - 1) / 2;
     const samples = new Set([1, Math.floor(center * .55), Math.floor(center), Math.ceil(center),

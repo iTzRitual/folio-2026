@@ -84,7 +84,10 @@ export function Board({ run, reduced, feed }: { run: SkateSession; reduced: bool
       if (!dust && b.fallTime >= b.fallEnd) body.visible = false;
     } else if (b.wallRide) body.position.z += clearance;
     else if (b.mode === "bail" || t < 1) body.position.y += clearance;
-    else body.position.copy(b.support);
+    else {
+      body.position.copy(b.support);
+      body.position.y += fall;
+    }
 
     const park = run.game.park;
     if (!park.portrait && park.wallRide(b.x, b.z))
