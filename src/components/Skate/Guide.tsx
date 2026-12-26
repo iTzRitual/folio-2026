@@ -182,7 +182,7 @@ function Timing({ run, pad, touch }: Page) {
 
 function Controls({ pad, touch }: DeviceMode) {
   if (touch) return <>
-    <p>Tap the stick forward to push. Hold Crouch to lower the camera and get more height on your next flick.</p>
+    <p>Tap the stick forward to push. Hold Crouch for a higher pop. Release it in the bottom curve of a ramp to pump for speed.</p>
     <dl>{[
       ["Ride / reverse", "Stick up / down"], ["Turn / spin", "Stick left / right"],
       ["Pop / flip", "Swipe"], ["Grind assist", "Hold Wallride"],
@@ -195,7 +195,7 @@ function Controls({ pad, touch }: DeviceMode) {
     ["Push for speed", "Tap W in rhythm", "Flick LS forward"],
     ["Turn / spin", "A / D", "LS left / right"],
     ["Swap ends", "Shift", "Y / △"],
-    ["Crouch", "Hold Space", "Hold RB"],
+    ["Crouch / pump", "Hold / release Space", "Hold / release RB"],
     ["Brake / slide", "W + S", "LB"],
     ["Pop / flip", "Drag LMB", "Right stick"],
     ["Grind assist", "Hold RMB", "Hold RT"],
@@ -210,7 +210,7 @@ function Controls({ pad, touch }: DeviceMode) {
   return <>
     <p>{pad ? "Hold the left stick forward to cruise. Tap it forward to build speed. Use the right stick for tricks."
       : "Hold W to cruise. Tap W to build speed. Draw tricks with the left mouse button."}
-      {" "}Crouch to lower the camera and give your next flick a little extra height.</p>
+      {" "}Crouch for a lower camera and a higher pop. Release in the bottom curve of a ramp to pump for speed.</p>
     <dl>{rows.map(([action, key, button]) => <div key={action}>
       <dt>{action}</dt><dd>{pad ? button : key}</dd>
     </div>)}</dl>

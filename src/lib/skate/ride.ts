@@ -4,7 +4,7 @@ import { SKATE_COLLISION } from "@/config/skateCollision";
 import { SKATE_SLIDE } from "@/config/skateSlide";
 import type { SkateInput } from "./input";
 import { BOARD_LENGTH, contains, insideSolid, type Park } from "./park";
-import { contact, slopeAt, travel } from "./surface";
+import { contact, curvatureAt, slopeAt, travel } from "./surface";
 import { BOARD_SHAPE } from "./support";
 
 export const ride = SKATE.ride;
@@ -18,7 +18,7 @@ export function spawnBoard({ spawn }: Park) {
   return {
     support: { ...spawn, y: BOARD_SHAPE.clearance as number, pitch: 0, roll: 0 },
     ...spawn, heading: spawn.yaw, pitch: 0, roll: 0, ground: 0, y: 0,
-    vx: 0, vy: 0, vz: 0, speed: 0, charge: 0, crouch: 0, boost: 0, braking: false,
+    vx: 0, vy: 0, vz: 0, speed: 0, charge: 0, crouch: 0, boost: 0, pumpTime: 0, braking: false,
     mode: "ride" as Mode, wallRide: false, sliding: false, fallTime: 0, fallEnd: SKATE.fall.end as number,
   };
 }
@@ -134,7 +134,7 @@ export class Trucks {
     return turn;
   }
 
-  roll(b: SkateBoard, input: SkateInput, park: Park) {
+  roll(b: SkateBoard, input: SkateInput, park: Park, extension: number) {
     const ramp = contact(park, b);
     const slope = slopeAt(ramp, b);
     const scale = Math.hypot(1, slope);
@@ -171,11 +171,18 @@ export class Trucks {
       const drag = (ride.rolling + ride.resistance * speed ** 2) * (smooth ? ride.rampDrag : 1) / scale;
       const pushing = speed < Math.abs(target);
       const rollingUp = longitudinal * target > 0;
-      const pump = rollingUp ? Math.abs(throttle) * MathUtils.smoothstep(speed, .03, .17) : 0;
+      const effortRatio = rollingUp ? Math.abs(throttle) * MathUtils.smoothstep(speed, .03, .17) : 0;
       const effort = pushing ? power * Math.min(1, 2 / scale) : drag;
       if (pushing || !this.carry || speed > ride.push.maxSpeed) longitudinal = approach(longitudinal, target, dt * effort);
       const uphill = gravity * along * target > 0;
-      const assist = uphill ? (ramp?.kind === "bridge" ? Math.abs(throttle) : ride.pump * pump) : 0;
+      const assist = uphill ? (ramp?.kind === "bridge" ? Math.abs(throttle) : ride.uphillAssist * effortRatio) : 0;
+      if (extension > 0 && ramp && b.mode === "ride" && speed < ride.turbo) {
+        const load = Math.min(ride.pump.maxGain, curvatureAt(ramp, b) * ride.pump.leverage);
+        const gain = load * along ** 2 * extension / scale;
+        const impulse = Math.min(ride.turbo - speed, speed * gain);
+        longitudinal += Math.sign(longitudinal) * impulse;
+        if (impulse > ride.pump.minAcceleration * dt) b.pumpTime = ride.pump.feedback;
+      }
       longitudinal -= gravity * along * (1 - assist) * dt;
       longitudinal *= 1 - Math.abs(turn) * ride.carveDrag;
     }

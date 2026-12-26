@@ -79,6 +79,15 @@ export class SkateSession {
 
   get started() { return this.time.current >= dropDuration; }
 
+  get rideState() {
+    const b = this.game.board;
+    if (b.wallRide) return "Wallride";
+    if (b.sliding) return "Slide";
+    if (b.braking) return "Brake";
+    if (b.pumpTime > 0) return "Pump";
+    return b.boost > .25 ? "Boost" : "";
+  }
+
   get meter() {
     if (this.score.status === "landing") return this.score.remaining / this.score.grace;
     if (this.score.status === "active" && this.score.count) return 1;
@@ -215,8 +224,7 @@ export class SkateSession {
     if (this.paused || this.leaving) return;
     if (reduced || game.board.mode !== "ride" || game.board.wallRide) this.rebuild.remaining = 0;
     this.audio?.ride(game.board, game.park);
-    const { mode, boost, wallRide, braking, sliding } = game.board;
-    const display = [this.resets, score.base, score.count, score.status, score.total, mode, wallRide, braking, sliding, boost > .25].join("/");
+    const display = [this.resets, score.base, score.count, score.status, score.total, game.board.mode, this.rideState].join("/");
     if (display !== this.lastDisplay) {
       this.lastDisplay = display;
       this.notify();

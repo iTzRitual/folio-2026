@@ -96,9 +96,9 @@ export function advanceGrind(grind: Grind, b: SkateBoard, input: SkateInput, par
   const driving = -input.z * (b.vx * Math.cos(b.heading) - b.vz * Math.sin(b.heading));
   const braking = input.wants("brake") || driving < 0 || (input.held("up") && input.held("down"));
   const gravity = ride.gravity * slope / Math.hypot(1, slope);
-  const pump = driving > 0 && speed * gravity > 0
-    ? Math.abs(input.z) * (line.ramp?.kind === "bridge" ? 1 : ride.pump) : 0;
-  const resistance = braking ? direction * ride.braking : (gravity + direction * tuning.drag) * (1 - pump);
+  const assist = driving > 0 && speed * gravity > 0
+    ? Math.abs(input.z) * (line.ramp?.kind === "bridge" ? 1 : ride.uphillAssist) : 0;
+  const resistance = braking ? direction * ride.braking : (gravity + direction * tuning.drag) * (1 - assist);
   const next = speed - resistance * dt;
   grind.speed = direction * clamp(direction * next, 0, ride.turbo + ride.boostGain);
   grind.distance += (speed + grind.speed) * dt / 2;

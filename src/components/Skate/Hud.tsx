@@ -58,11 +58,11 @@ function Hints({ pad, marked }: { pad: boolean; marked: boolean }) {
     {pad ? <>
       <span><kbd>LS</kbd> Ride / push</span><span className={styles.drawHint}>RS <FlickIcon /> Flick</span>
       <span><kbd>RT</kbd> Wallride</span><span><kbd>LT</kbd> Manual</span>
-      <span><kbd>RB</kbd> Crouch</span><span><kbd>LB</kbd> Brake</span>
+      <span><kbd>RB</kbd> Crouch / pump</span><span><kbd>LB</kbd> Brake</span>
       <span><kbd>L3</kbd> {marked ? "Clear" : "Marker"}</span><span><kbd>View</kbd> Retry</span>
     </> : <>
       <span><kbd>W S</kbd> Ride</span><span><kbd>Tap W</kbd> Push</span><span><kbd>A D</kbd> Turn / spin</span>
-      <span><kbd>Space</kbd> Crouch</span><span><kbd>F</kbd> {marked ? "Clear" : "Marker"}</span>
+      <span><kbd>Space</kbd> Crouch / pump</span><span><kbd>F</kbd> {marked ? "Clear" : "Marker"}</span>
       <span><kbd>R</kbd> Retry</span>
       <span className={styles.drawHint}>LMB <FlickIcon /> Flick</span>
     </>}

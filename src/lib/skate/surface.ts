@@ -52,6 +52,15 @@ export function slopeAt(ramp: Ramp | undefined, b: Position) {
   return ramp ? rampSlope(ramp, b.x, b.z) : 0;
 }
 
+export function curvatureAt({ profile, axis }: Ramp, b: Position) {
+  if (profile.length < 3) return 0;
+  const i = Math.max(1, Math.min(profile.length - 2, profileSegment(profile, b[axis])));
+  const [a, h] = profile[i - 1], [c, j] = profile[i], [d, k] = profile[i + 1];
+  const cross = (c - a) * (k - j) - (j - h) * (d - c);
+  if (cross <= 0) return 0;
+  return 2 * cross / (Math.hypot(c - a, j - h) * Math.hypot(d - c, k - j) * Math.hypot(d - a, k - h));
+}
+
 function limitSpeed(speed: number) {
   const { cruise, turbo, boostGain } = SKATE.ride;
   const band = turbo - cruise;

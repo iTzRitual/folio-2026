@@ -137,6 +137,8 @@ export class SkateGame {
     if (b.mode === "bail") return this.recover();
     this.contacts.begin(b);
     this.selectFront();
+    b.pumpTime = Math.max(0, b.pumpTime - dt);
+    const compressed = b.crouch;
     const crouching = input.held("crouch") && !b.wallRide && !b.sliding && this.canPop();
     b.crouch = crouching ? Math.min(1, b.crouch + dt / ride.crouch.compress)
       : Math.max(0, b.crouch - dt / ride.crouch.release);
@@ -159,7 +161,7 @@ export class SkateGame {
     if (this.flight) this.fly(this.flight);
     else if (this.rail) this.grind(this.rail);
     else if (b.wallRide) this.wall();
-    else this.roll();
+    else this.roll(input.held("crouch") ? 0 : compressed ** 2 - b.crouch ** 2);
     if (!this.park.supported(b.x, b.z) && b.y <= 0) return this.leaveDesk();
     this.pose();
     if (this.contacts.resolve(this.park, b)) return this.bail();
@@ -257,10 +259,10 @@ export class SkateGame {
     }
   }
 
-  private roll() {
+  private roll(extension: number) {
     const { board: b, park, input } = this;
     const { ground, vy: rise } = b;
-    const release = this.trucks.roll(b, input, park);
+    const release = this.trucks.roll(b, input, park, extension);
     const curb = b.ground ? Math.max(ride.curb, 1.4 * dt * b.speed) : SKATE_COLLISION.step;
     if (!park.supported(b.x, b.z) || ground - b.ground > curb)
       return this.launch("drop", rise);
@@ -568,7 +570,7 @@ export class SkateGame {
     const time = (Math.sqrt(b.vy ** 2 + 2 * ride.gravity * distance) + b.vy) / ride.gravity;
     b.fallEnd = Math.min(SKATE.fall.end, time);
     b.wallRide = b.sliding = b.braking = false;
-    b.charge = b.boost = b.crouch = 0;
+    b.charge = b.boost = b.crouch = b.pumpTime = 0;
     this.emit({ type: "bail", offDesk: true });
   }
 
@@ -595,7 +597,7 @@ export class SkateGame {
     this.landing = null;
     b.mode = "bail";
     b.y = b.ground;
-    b.vx = b.vy = b.vz = b.speed = b.boost = b.crouch = 0;
+    b.vx = b.vy = b.vz = b.speed = b.boost = b.crouch = b.pumpTime = 0;
     this.emit({ type: "bail" });
   }
 
