@@ -116,6 +116,8 @@ for (const turn of ["left", "right"] as const) {
   run.until(() => b.x > run.park.rails[0].x1 - 3 * BOARD_LENGTH, "rotating approach");
   run.input.set(turn, true);
   run.input.flick("kickflip");
+  for (let i = 0; i < Math.round(.125 / tick); i++) run.step();
+  run.input.set(turn, false);
   let previous = b.yaw;
   run.until(() => {
     assert(Math.abs(angleTo(previous, b.yaw)) < .1, "The board keeps its orientation when the trucks catch");

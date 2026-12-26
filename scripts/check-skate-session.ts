@@ -1,6 +1,7 @@
 import "./check-skate-transition";
 import "./check-skate-grind";
 import "./check-skate-slide";
+import "./check-skate-spin";
 import "./check-skate-view";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";

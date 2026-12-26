@@ -10,6 +10,7 @@ export const axle = BOARD_LENGTH * ride.axleOffset;
 const { clamp, damp, lerp } = MathUtils;
 const dt = ride.tick;
 type Mode = "ride" | "air" | "grind" | "manual" | "slide" | "bail" | "fall";
+type AirTurn = { kind: "pop" | "coast" | "drop"; time: number; heading: number };
 
 export function spawnBoard({ spawn }: Park) {
   return {
@@ -67,6 +68,7 @@ export class Trucks {
   }
 
   catchSlide(b: SkateBoard, park: Park, offset: number, approach: number, reverse: boolean) {
+    this.angular = 0;
     this.skid = null;
     if (b.speed < SKATE_SLIDE.entrySpeed || underMonitor(park, b)) return;
     const yaw = b.heading + offset;
@@ -82,7 +84,6 @@ export class Trucks {
     if (Math.abs(angle) < SKATE_SLIDE.entryAngle) return;
     const duration = SKATE_SLIDE.settleTime + SKATE_SLIDE.turnTime * Math.abs(angle) / (Math.PI / 2);
     this.skid = { start: angle, angle, elapsed: 0, duration };
-    this.angular = 0;
     b.heading += angleTo(b.heading, line);
     b.sliding = b.braking = true;
     return swap;
@@ -184,11 +185,25 @@ export class Trucks {
     return launch;
   }
 
-  fly(b: SkateBoard, input: SkateInput, park: Park) {
+  private spin(b: SkateBoard, control: number, flight: AirTurn) {
+    if (flight.time <= dt) this.angular = 0;
+    const target = -clamp(control / ride.airFullTilt, -1, 1) * ride.airTurn;
+    this.angular = damp(this.angular, target, control ? ride.airResponse : ride.airRelease, dt);
+    const angle = b.heading - flight.heading;
+    const landingSpeed = Math.sqrt(Math.max(0, b.vy ** 2 + 2 * ride.gravity * (b.y - b.ground)));
+    if (angle * this.angular > 0 && b.vy + landingSpeed < ride.gravity * ride.airCatchTime) {
+      const gap = Math.PI - Math.abs(angle) % Math.PI;
+      this.angular = clamp(this.angular, -gap * ride.airBrake, gap * ride.airBrake);
+    }
+    b.heading += this.angular * dt;
+  }
+
+  fly(b: SkateBoard, input: SkateInput, park: Park, flight?: AirTurn) {
     this.settleSlide();
     b.braking = false;
     b.boost = damp(b.boost, 0, 6, dt);
-    this.steer(b, input.x, ride.airTurn);
+    if (flight && flight.kind !== "drop") this.spin(b, input.x, flight);
+    else this.steer(b, input.x, ride.dropTurn);
     const drift = -input.x * dt * ride.airGrip;
     const vx = b.vx;
     b.vx = vx * Math.cos(drift) + b.vz * Math.sin(drift);

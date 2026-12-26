@@ -7,6 +7,7 @@ import { angleTo, ride } from "@/lib/skate/ride";
 import { SkateScore } from "@/lib/skate/score";
 
 const { tick } = ride;
+const sidewaysTicks = Math.round(.125 / tick);
 
 function session() {
   const events: SkateEvent[] = [];
@@ -45,14 +46,14 @@ for (const turn of ["left", "right"] as const) {
       input.flick(stroke);
     } else input.set("shove", true);
     input.set(turn, true);
-    run();
+    run(sidewaysTicks);
+    input.set(turn, false);
     let before = { ...b };
     until(() => {
       if (b.mode !== "air") return true;
       before = { ...b };
       return false;
     });
-    input.set(turn, false);
     assert.equal(b.mode, "slide");
     assert(b.sliding && b.braking && Math.abs(Math.sin(b.yaw - b.heading)) > .9);
     assert(Math.abs(angleTo(before.yaw, b.yaw)) <= ride.airTurn * tick + 1e-6);
@@ -90,7 +91,7 @@ for (const turn of ["left", "right"] as const) {
   }
 }
 
-for (const ticks of [6, 21]) {
+for (const ticks of [4, 8]) {
   const { board, input, run, until, tricks } = session();
   input.set("up", true);
   run(80);
@@ -99,21 +100,22 @@ for (const ticks of [6, 21]) {
   run(ticks);
   input.set("left", false);
   until(() => board.mode !== "air");
-  assert.equal(board.sliding, ticks === 21);
+  assert.equal(board.sliding, ticks === 8);
   until(() => board.mode === "ride");
   assert.deepEqual(tricks(), ["Ollie"], "Small turns and short skids earn no extra trick");
 }
 
 for (const backwards of [false, true]) {
-  const { board: b, input, run, until } = session();
+  const { board: b, game, input, run, until } = session();
   if (backwards) b.x = .9;
   input.set(backwards ? "down" : "up", true);
-  if (backwards) run(80);
+  if (backwards) until(() => b.x < game.park.rails[0].x1, 240);
   else until(() => b.vx < -.29 && b.x < .9, 600);
   input.flick("ollie");
   input.set("left", true);
-  until(() => b.sliding);
+  run(sidewaysTicks);
   input.set("left", false);
+  until(() => b.sliding);
   until(() => b.mode === "ride");
   assert(b.vx < -.1 && !b.braking);
   assert(Math.cos(b.heading) * (backwards ? 1 : -1) > .98);
@@ -127,7 +129,10 @@ for (const brake of ["down", "brake"] as const) {
   run(80);
   input.flick("ollie");
   input.set("left", true);
+  run(sidewaysTicks);
+  input.set("left", false);
   until(() => board.sliding);
+  input.set("left", true);
   input.set(brake, true);
   run(25);
   assert(board.sliding && board.braking && Math.sin(board.yaw - board.heading) > .9);
@@ -173,15 +178,17 @@ for (const brake of ["down", "brake"] as const) {
   run();
   axes.splice(0, 4, -1, 0, -.5, -.8);
   poll();
-  until(() => board.sliding);
+  run(sidewaysTicks);
   axes.splice(0, 4, 0, -1, 0, 0);
   poll();
+  until(() => board.sliding);
   until(() => board.mode === "ride");
   assert.deepEqual(tricks(), ["Kickflip", "Powerslide"]);
   input.flick("ollie");
   input.set("right", true);
-  until(() => board.sliding);
+  run(sidewaysTicks);
   input.set("right", false);
+  until(() => board.sliding);
   game.reset();
   run();
   assert(!board.sliding && !board.braking && board.mode === "ride" && board.yaw === board.heading);

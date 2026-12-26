@@ -700,7 +700,7 @@ for (const portrait of [false, true]) {
     until(() => board.mode === "grind", "kickflip onto the rear rail", 1);
     input.set("left", true);
     if (pop) input.flick("ollie");
-    until(() => board.heading > (pop ? 1 : 1.3), "steering towards the rear wall", .5);
+    until(() => board.heading > (pop ? .8 : 1.3), "steering towards the rear wall", .5);
     input.set("left", false);
     until(() => board.wallRide, "transfer from rear rail to wall", 1.5);
     assert.deepEqual(tricks(), ["Kickflip", "50-50 Grind", ...(pop ? ["Ollie"] : []), "Wallride", "Rail to Wall"]);

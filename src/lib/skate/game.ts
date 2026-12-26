@@ -278,7 +278,7 @@ export class SkateGame {
   private fly(flight: Flight) {
     const { board: b, park } = this;
     flight.time += dt;
-    this.trucks.fly(b, this.input, park);
+    this.trucks.fly(b, this.input, park, flight);
     b.y += b.vy * dt - .5 * ride.gravity * dt * dt;
     b.vy -= ride.gravity * dt;
     b.speed = Math.hypot(b.vx, b.vy, b.vz);
@@ -341,7 +341,7 @@ export class SkateGame {
       this.slideImpact = impact;
       return;
     }
-    this.followMomentum();
+    this.followMomentum(reverse);
     this.touchDown(impact);
   }
 
@@ -362,15 +362,15 @@ export class SkateGame {
       this.switchRequest = null;
   }
 
-  private followMomentum() {
+  private followMomentum(reverse = false) {
     const { board: b, input } = this;
-    if (this.switchRequest || input.z > 0 || b.speed < ride.switchSpeed || b.sliding) return;
+    if (this.switchRequest || (input.z > 0 && !reverse) || b.speed < ride.switchSpeed || b.sliding) return;
     const ramp = contact(this.park, b);
     const scale = Math.hypot(1, slopeAt(ramp, b));
     const vx = b.vx * (ramp?.axis === "x" ? scale : 1);
     const vz = b.vz * (ramp?.axis === "z" ? scale : 1);
     const forward = vx * Math.cos(b.heading) - vz * Math.sin(b.heading);
-    if (forward > -.55 * b.speed) return;
+    if ((reverse ? -forward : forward) > -.55 * b.speed) return;
     this.swapEnds();
     b.braking = false;
   }

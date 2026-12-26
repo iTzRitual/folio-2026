@@ -51,7 +51,7 @@ function quarter(portrait: boolean, turbo: boolean, move?: SkateFlick, spin = fa
   let peak = b.y, peakPitch = b.pitch, duration = 0;
   let previous = b.yaw;
   while (b.mode === "air" && duration < 2) {
-    if (spin) input.set("left", duration < .6);
+    if (spin) input.set("left", duration < .235);
     previous = b.yaw;
     step();
     duration += tick;
