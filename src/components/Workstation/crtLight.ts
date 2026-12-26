@@ -58,7 +58,8 @@ const screenLight = `
   vec2 bounds = vec2(${light.halfWidth}, ${light.halfWidth / CONFIG.workstation.PLANE_ASPECT});
   vec2 delta = max(abs(panel.xy) - bounds, vec2(0.));
   float d2 = dot(delta, delta) + panel.z * panel.z;
-  if (panel.z > -.018 && d2 < .6) {
+  float clearance = smoothstep(crtDeskY - ${light.deskFalloff}, crtDeskY, panel.y);
+  if (panel.z > -.018 && d2 < .6 && clearance > 0.) {
     vec2 uv = clamp(.5 + .31 * panel.xy / bounds, .15, .85);
     vec3 phosphor = mix(texture2D(crtLightMap, uv).rgb, texture2D(crtLightMap, vec2(.5)).rgb, .6);
     vec3 tint = mix(vec3(dot(phosphor, vec3(.213, .715, .072))), phosphor, .45) * vec3(${light.tint.join(", ")});
@@ -68,21 +69,23 @@ const screenLight = `
     float distanceFade = (1. - smoothstep(.18, .6, d2)) / (1. + d2 / ${light.reach ** 2});
     float front = smoothstep(-.018, .065, panel.z);
     float contour = exp(-sqrt(d2) * 55.);
-    vec3 screen = tint * crtGain;
+    vec3 screen = tint * crtGain * clearance;
     outgoingLight += screen * (diffuseColor.rgb * facing * distanceFade * front + contour * ${light.bezel});
-    if (panelNormal.y > .7 && panel.z > .02) {
+    float horizontal = smoothstep(.7, .99, panelNormal.y);
+    if (horizontal > 0. && panel.z > .02) {
       vec3 eye = viewToCRT[3].xyz;
       vec3 ray = panel - eye;
       vec2 reflected = panel.xy + vec2(ray.x, -ray.y) * panel.z / max(.05, -ray.z);
       vec2 gap = max(abs(reflected) - bounds, 0.);
-      float lobe = exp(-dot(gap, gap) * 44.) * distanceFade * front;
+      float lobe = exp(-dot(gap, gap) * 44.) * distanceFade * front * horizontal;
       outgoingLight += screen * (1. - roughnessFactor) * lobe * ${light.reflection};
     }
   }
 `;
 
-export function crtBounce() {
+export function crtBounce(deskY: number) {
   const viewToCRT = new Uniform(new Matrix4());
+  const crtDeskY = new Uniform(deskY);
   const crtLightMap = new Uniform<Texture | null>(null);
   const crtGain = new Uniform(0);
   return {
@@ -93,11 +96,12 @@ export function crtBounce() {
       crtGain.value = light.gain[mode];
     },
     apply(shader: WebGLProgramParametersWithUniforms) {
-      Object.assign(shader.uniforms, { viewToCRT, crtLightMap, crtGain });
+      Object.assign(shader.uniforms, { viewToCRT, crtLightMap, crtGain, crtDeskY });
       shader.fragmentShader = `
         uniform mat4 viewToCRT;
         uniform sampler2D crtLightMap;
         uniform float crtGain;
+        uniform float crtDeskY;
         ${shader.fragmentShader.replace("#include <opaque_fragment>", `${screenLight}\n#include <opaque_fragment>`)}`;
     },
   };

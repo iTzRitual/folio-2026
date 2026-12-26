@@ -12,15 +12,16 @@ type Props = {
   room: RefObject<Group | null>;
   screen: RefObject<CRTDisplayHandle | null>;
   portrait: boolean;
+  deskY: number;
   children: ReactNode;
 };
 
-export function StudioRoom({ room, screen, portrait, children }: Props) {
+export function StudioRoom({ room, screen, portrait, deskY, children }: Props) {
   const { workstation, lighting } = useDebugSettings();
   const journey = useContext(SceneJourneyContext);
   const gl = useThree(state => state.gl);
   const sun = useRef<ReturnType<typeof createSunshaft>>(undefined);
-  const bounce = useMemo(() => crtBounce(), []);
+  const bounce = useMemo(() => crtBounce(deskY), [deskY]);
   useLayoutEffect(() => {
     const root = room.current;
     if (!root) return;

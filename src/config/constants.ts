@@ -356,6 +356,7 @@ export const CONFIG = {
       gain: { night: 7.5, day: 2.4 },
       tint: [.34, .68, 1.28],
       reach: .31,
+      deskFalloff: .012,
       reflection: .27,
       bezel: .104,
       response: 13,

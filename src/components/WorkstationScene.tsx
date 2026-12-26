@@ -1514,7 +1514,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
         visible={false}
       >
         <Suspense fallback={null}>
-          <StudioRoom room={roomRef} screen={crtScreenRef} portrait={portrait}>
+          <StudioRoom room={roomRef} screen={crtScreenRef} portrait={portrait} deskY={crtFrame.supportY - crtFrame.screenCenter.y}>
             <CRTMonitor
               width={planeWidth}
               monitorState={monitorState}
