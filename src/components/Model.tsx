@@ -18,7 +18,7 @@ import { SkullParticles } from "@/components/SkullParticles";
 import { SkullGlass } from "@/components/SkullGlass";
 import type { ProjectOrbitCollider } from "@/lib/projectOrbitCollision";
 import { heroAssemblyAt } from "@/lib/heroAssembly";
-import { heroModelPlacement } from "@/lib/heroModelPlacement";
+import { heroModelPlacement, landscapeOrbitDrop } from "@/lib/heroModelPlacement";
 
 // Nothing of the model may show above the details gradient. Cutting it there
 // rather than fading it keeps the model's own opacity out of it: the cut edge
@@ -160,9 +160,12 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
 
     if (orbitAnchorRef.current && animGroupRef.current) {
       orbitAnchorRef.current.visible = !workstationRevealed && assembly.orbitOpacity > 0;
+      const orbitLift = mobile.compact && mobile.horizontal && !prefersReducedMotion
+        ? -landscapeOrbitDrop(scrollProgress, size.width / size.height)
+        : assembly.orbitLift;
       orbitAnchorRef.current.position.set(
         heroX,
-        (placement.y + assembly.orbitLift) * modelViewport.height,
+        (placement.y + orbitLift) * modelViewport.height,
         CONFIG.model.DEPTH_Z,
       );
       orbitAnchorRef.current.scale.copy(animGroupRef.current.scale);

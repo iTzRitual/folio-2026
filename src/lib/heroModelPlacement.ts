@@ -31,6 +31,13 @@ export function heroModelPlacement(layout: HeroSlotLayout, progress: number, ext
   return { y: (moving.top + moving.bottom) / 2, scale: Math.min(1, fit) };
 }
 
+export function landscapeOrbitDrop(progress: number, aspect: number) {
+  const c = CONFIG.heroAssembly;
+  const phase = MathUtils.smoothstep(progress, c.LANDSCAPE_DROP_START, c.UNFOLD_END);
+  const amount = MathUtils.smoothstep(aspect, c.LANDSCAPE_ASPECT_MIN, c.LANDSCAPE_ASPECT_MAX);
+  return c.LANDSCAPE_DROP * amount * 4 * phase * (1 - phase);
+}
+
 export function fitHeroOrbitSlot(slot: ReturnType<typeof heroModelSlot>, cardHeight: number, expansion: number) {
   const height = Math.max(0, slot.top - slot.bottom - slot.padding * 2);
   const target = MathUtils.clamp(height * CONFIG.heroAssembly.ORBIT_GAP_FILL / Math.max(cardHeight, 0.0001), 1, CONFIG.heroAssembly.ORBIT_MAX_SCALE);

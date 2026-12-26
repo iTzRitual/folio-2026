@@ -9,7 +9,7 @@ import { orbitCollisionTransform, projectCardDistance, projectOrbitCollisionShap
 import { projectOrbitEntranceAt } from "@/lib/projectOrbitEntrance";
 import { orbitIdleSpeed, orbitMomentumStep, orbitReleaseVelocity } from "@/lib/projectOrbitMotion";
 import { heroAssemblyAt, orbitRibbonPoint, orbitRibbonCoordinates } from "@/lib/heroAssembly";
-import { heroModelPlacement, fitHeroOrbitSlot, heroModelSlot } from "@/lib/heroModelPlacement";
+import { heroModelPlacement, fitHeroOrbitSlot, heroModelSlot, landscapeOrbitDrop } from "@/lib/heroModelPlacement";
 import { pageScrollEasing } from "@/lib/pageScrollMotion";
 
 const orbitSignal = JSON.parse(readFileSync("src/config/orbitSignal.json", "utf8"));
@@ -259,6 +259,12 @@ assert(Math.abs(heroAssemblyAt(0.5).spin) > Math.PI * 1.5, "Scrolling strongly a
 console.log("PASS: scroll exit keeps cards visible, flattens the orbit, and preserves collision geometry and reduced motion.");
 
 assert.equal(heroAssemblyAt(0).collisions, true);
+const dropPeak = (CONFIG.heroAssembly.LANDSCAPE_DROP_START + CONFIG.heroAssembly.UNFOLD_END) / 2;
+assert.equal(landscapeOrbitDrop(0, 844 / 390), 0);
+assert.equal(landscapeOrbitDrop(dropPeak, 4 / 3), 0);
+assert.equal(landscapeOrbitDrop(dropPeak, 844 / 390), CONFIG.heroAssembly.LANDSCAPE_DROP);
+assert.ok(landscapeOrbitDrop(dropPeak, 16 / 9) > 0 && landscapeOrbitDrop(dropPeak, 16 / 9) < CONFIG.heroAssembly.LANDSCAPE_DROP);
+assert.equal(landscapeOrbitDrop(CONFIG.heroAssembly.UNFOLD_END, 844 / 390), 0);
 const flatPortrait = heroAssemblyAt(CONFIG.heroAssembly.UNFOLD_END, false, true);
 assert.ok(flatPortrait.orbitOpacity > .75 && flatPortrait.orbitLift > 0);
 assert.equal(heroAssemblyAt(.72, false, true).orbitOpacity, 0);
