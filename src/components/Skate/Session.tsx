@@ -27,7 +27,7 @@ const up = new Vector3(0, 1, 0);
 function cameraRig(run: SkateSession, near: number, zoom: number) {
   const lens = new SkateCamera(run.game.park);
   const target = new WebGLRenderTarget(screenWidth, Math.round(screenWidth / aspect));
-  const feed = { target, camera: new PerspectiveCamera(55, aspect, .012, 500), dirty: true };
+  const feed = { target, camera: new PerspectiveCamera(55, aspect, .012, 500), dirty: true, signal: run.signal };
   const eye = new Vector3(), focus = new Vector3();
   const matrix = new Matrix4();
   const center = new Vector3(), front = new Vector3(), localEye = new Vector3();

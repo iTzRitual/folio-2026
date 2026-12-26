@@ -22,6 +22,7 @@ import {
 import type { MonitorState } from "@/lib/monitorState";
 import { crtMorph } from "@/lib/crtScreen";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
+import { cameraSignalShader } from "./Workstation/cameraSignal";
 import { createCRTLight } from "./Workstation/crtLight";
 import type { LoopView } from "./Workstation/LoopView";
 import type { WorkstationRedraw } from "./Workstation/WorkstationRedraw";
@@ -68,6 +69,7 @@ varying vec2 vScreenUv;
 varying vec3 vNormal;
 varying vec3 vView;
 ${monitorShader}
+${cameraSignalShader}
 void main() {
   vec2 p = vScreenUv * 2.0 - 1.0;
   #ifdef BLACK_GLASS_MARGIN
@@ -87,6 +89,8 @@ void main() {
     raster = fract(raster + vec2(drift + jump, roll));
   }
   vec2 split = p * dot(p,p) * chromatic * amount;
+  vec2 reception = vec2(1., 0.);
+  if (cameraSignal.y > 0.) reception = fpvReception(raster, split);
   vec3 color = monitorSample(raster);
   color.r = monitorSample(clamp(raster + split, 0.0, 1.0)).r;
   color.b = monitorSample(clamp(raster - split, 0.0, 1.0)).b;
@@ -96,6 +100,7 @@ void main() {
   halo += monitorSample(raster - vec2(0.0,texel.y));
   if (monitorInput != 1.0 && monitorAperture != 0.0) color += (color - halo * 0.25) * monitorAperture * ${CONFIG.monitor.APERTURE_STRENGTH.toFixed(8)};
   color += max(halo * 0.25 - 0.65, 0.0) * glow * amount;
+  color = color * reception.x + reception.y * smoothstep(-.018, .08, color.g);
   float scanFootprint = fwidth(vUv.y) * scanlines;
   float scanVisibility = 1.0 - smoothstep(0.35, 0.9, scanFootprint);
   float scan = 0.5 + 0.5 * cos(vUv.y * scanlines * 6.2831853);
@@ -138,6 +143,7 @@ export type CameraFeed = {
   camera: THREE.Camera;
   target: THREE.WebGLRenderTarget;
   dirty: boolean;
+  signal: { field: number; loss: number; burst: number };
 };
 
 export type CRTDisplayHandle = {
@@ -192,6 +198,7 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
         amount: { value: 0 },
         desktop: { value: target.texture },
         desktopScale: { value: new THREE.Vector2(1, 1) },
+        cameraSignal: { value: new THREE.Vector3() },
         texel: { value: new THREE.Vector2(1 / target.width, 1 / target.height) },
         vignette: { value: tuning.CRT_VIGNETTE },
         scanlines: { value: tuning.CRT_SCANLINES },
@@ -239,6 +246,9 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
     const { target, scene, camera: screenCamera, material } = resources;
     const feed = feedRef.current;
     const uniforms = material.uniforms;
+    const signal = !warmFrame.current && !reducedMotion && feed?.signal;
+    if (signal) uniforms.cameraSignal.value.set(signal.field, signal.loss, signal.burst);
+    else uniforms.cameraSignal.value.set(0, 0, 0);
     if (feed && !warmFrame.current) {
       monitorUniforms.monitorPowerLevel.value = 1;
       monitorUniforms.monitorPowerSize.value.set(1, 1);

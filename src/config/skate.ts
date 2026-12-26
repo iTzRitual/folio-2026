@@ -88,6 +88,10 @@ export const SKATE = {
     artwork: { depth: .0165, from: .171, to: .207 },
     tunnel: { height: .0146, distance: .084, focus: .0055, approach: .075, fov: 63 },
     fall: { panTime: .28, anticipation: .165, reach: .21, gap: .065, lift: .05, focus: .024, fov: 9 },
+    signal: {
+      rate: 30, base: .14, travel: .13, boost: .15, grind: .12, behind: .42,
+      response: 13, decay: 9, landing: .62, rail: .31, restart: .34,
+    },
     frameRate: 45,
   },
   gesture: {

@@ -4,6 +4,7 @@ import { SkateGame } from "./game";
 import { SkatePad } from "./pad";
 import { PARK_LANDINGS } from "./park";
 import { readRecord, SkateScore } from "./score";
+import { SkateSignal } from "./signal";
 
 const { dropDuration, exitDuration, markerDuration } = SKATE.presentation;
 
@@ -11,6 +12,7 @@ export class SkateSession {
   readonly game: SkateGame;
   readonly score: SkateScore;
   readonly pad: SkatePad;
+  readonly signal = new SkateSignal();
   readonly time = { current: 0 };
   readonly rebuild = { remaining: 0, end: SKATE.fall.end as number };
   pointer: SVGSVGElement | null = null;
@@ -40,6 +42,7 @@ export class SkateSession {
         this.rebuild.end = event.fallEnd ?? SKATE.fall.end;
       }
       this.score.accept(event);
+      this.signal.accept(event);
       audio?.event(event, this.score.multiplier);
       if (!this.usingPad) return;
       if (event.type === "land") this.pad.pulse(44, Math.min(.5, .15 + (event.impact ?? 0) * .26));
@@ -163,6 +166,7 @@ export class SkateSession {
       catch { this.canPoll = false; }
     }
     if (this.paused || this.leaving) return;
+    if (!reduced) this.signal.update(dt, this.game.board, this.game.park);
     if (!this.started) {
       const was = this.time.current;
       this.time.current = reduced ? dropDuration : Math.min(dropDuration, was + dt);

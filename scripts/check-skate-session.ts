@@ -13,6 +13,44 @@ Object.assign(globalThis, { localStorage: {
   setItem(key: string, value: string) { saved.set(key, value); },
 } });
 
+for (const portrait of [false, true]) {
+  const session = new SkateSession(portrait, undefined);
+  const { signal, game } = session;
+  const { park, board } = game;
+  const { base } = SKATE.camera.signal;
+  session.time.current = SKATE.presentation.dropDuration;
+  session.update(.1, false);
+  assert.equal(signal.loss, base);
+  assert(signal.field > 0);
+  signal.accept({ type: "grind" });
+  assert(signal.burst > 0);
+  session.paused = true;
+  const frozen = { ...signal };
+  session.update(.1, false);
+  assert.deepEqual({ ...signal }, frozen);
+  session.paused = false;
+  session.update(.1, true);
+  assert.deepEqual({ ...signal }, frozen);
+  signal.update(1, board, park);
+  assert.equal(signal.burst, 0);
+  signal.accept({ type: "land", speed: .5, impact: .05 });
+  assert.equal(signal.burst, 0);
+  signal.accept({ type: "land", speed: .5, impact: .65 });
+  const impact = signal.burst;
+  signal.accept({ type: "bail", offDesk: true });
+  assert(impact > 0 && signal.burst > impact);
+  board.speed = SKATE.ride.turbo;
+  board.boost = 1;
+  signal.update(1, board, park);
+  const moving = signal.loss;
+  board.z = park.tunnel.line;
+  signal.update(1, board, park);
+  assert(moving > base && signal.loss > moving && signal.loss <= 1);
+  board.y = park.roof.height;
+  signal.update(1, board, park);
+  assert(Math.abs(signal.loss - moving) < .001);
+}
+
 for (const action of ["ride", "kickflip", "reset", "reduced"]) {
   const session = new SkateSession(false, undefined);
   const { game, rebuild } = session;
