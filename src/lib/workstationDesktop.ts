@@ -69,16 +69,17 @@ export class WorkstationDesktop {
   }
 
   syncSafariReveal(reveal: number, reducedMotion: boolean, presentation: DesktopPresentation) {
-    const { BROWSER_REVEAL_START, GENIE_MINIMIZE_AT, GENIE_RESTORE_AT } = CONFIG.workstation;
+    const { BROWSER_REVEAL_START, GENIE_MINIMIZE_AT, GENIE_RESTORE_AT, RETURN_BRIDGE_REVEAL_BREAKPOINT } = CONFIG.workstation;
     const safari = this.windows.safari;
-    if (reveal < BROWSER_REVEAL_START) {
+    const returningToPage = !this.userControlled && reveal <= RETURN_BRIDGE_REVEAL_BREAKPOINT;
+    if (returningToPage || reveal < BROWSER_REVEAL_START) {
       if (this.userControlled || safari.state !== "open") {
         const source = this.windows.vscode.state === "closed" ? null : "vscode";
         this.commitReturn(source, reducedMotion, presentation);
       }
       return;
     }
-    if (this.userControlled || !presentation.canPresent("safari")) return;
+    if (this.userControlled) return;
     if (reducedMotion) {
       if (safari.state !== "minimized") {
         this.windows.safari = { state: "minimized", amount: 1, animation: null };
@@ -88,6 +89,7 @@ export class WorkstationDesktop {
       return;
     }
 
+    if (!presentation.canPresent("safari")) return;
     const minimizing = safari.animation ? safari.animation.to === 1 : safari.state === "minimized";
     if (!minimizing && reveal >= GENIE_MINIMIZE_AT) {
       this.startAnimation("safari", 1, false, presentation);

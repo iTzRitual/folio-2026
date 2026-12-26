@@ -204,6 +204,37 @@ for (const fps of [30, 60, 120]) {
   assert.equal(desktop.runtimes.safari.animation, null);
 }
 
+for (const destination of [bridge, 0.02, 0]) {
+  const { desktop, visible, amounts, presentation, advance, reveal } = revealFixture();
+  for (const restoring of [false, true]) {
+    reveal(1);
+    advance();
+    if (restoring) {
+      reveal(restore);
+      advance(0.1);
+      assert.ok(amounts.safari > 0 && amounts.safari < 1);
+    }
+    reveal(destination);
+    assert.equal(desktop.runtimes.safari.state, "open");
+    assert.equal(desktop.runtimes.safari.animation, null);
+    assert.equal(desktop.beginReturn(false, presentation), null);
+    assert.equal(amounts.safari, 0);
+    assert.equal(visible.safari, true);
+  }
+}
+
+{
+  const { desktop, visible, prepared, presentation, unavailable, reveal } = revealFixture();
+  unavailable();
+  desktop.commitReturn("vscode", true, presentation);
+  reveal(1, true);
+  assert.deepEqual(visible, { safari: false, vscode: false });
+  assert.equal(desktop.activeApp, null);
+  assert.deepEqual(prepared, []);
+  reveal(0, true);
+  assert.equal(visible.safari, true);
+}
+
 {
   const { desktop, visible, amounts, presentation, advance, reveal } = revealFixture();
   for (const seconds of [0.3, 1]) {
