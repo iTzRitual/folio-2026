@@ -2,6 +2,7 @@ const desk = { left: -.65, right: 1.25, back: -.6995, front: .1195, thickness: .
 
 export const SKATE_PARK = {
   boardLength: .072,
+  spawnOffset: .04,
   landings: [.37, .465, .56, .655, .75, .845],
   drop: { height: .58, duration: .37, rebound: .105, bounce: .008, tilt: .06 },
   bounds: { left: desk.left + desk.sideBevel, right: desk.right - desk.sideBevel, back: desk.back + desk.endBevel, front: .35 },
@@ -15,7 +16,7 @@ export const SKATE_PARK = {
     left: -.121, right: .245, back: -.634, front: -.201, height: .4848662,
     halfWidth: .212, rear: -.4458, nose: .031, seam: -.14475, seamFront: -.14205, fall: .001,
   },
-  bridge: { back: -.484, front: -.192, thickness: .009, landing: .4864, lip: .001 },
+  bridge: { back: -.484, westFront: -.218, front: -.192, thickness: .009, landing: .4864, lip: .001 },
   foot: .0012,
   wallLeft: .949,
   wallStart: -.535,

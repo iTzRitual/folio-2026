@@ -110,11 +110,12 @@ for (const backwards of [false, true]) {
   if (backwards) b.x = .9;
   input.set(backwards ? "down" : "up", true);
   if (backwards) until(() => b.x < game.park.rails[0].x1, 240);
-  else until(() => b.vx < -.29 && b.x < .9, 600);
+  else until(() => b.vx < -.29 && b.x < .98, 600);
   input.flick("ollie");
-  input.set("left", true);
+  const turn = backwards ? "right" : "left";
+  input.set(turn, true);
   run(sidewaysTicks);
-  input.set("left", false);
+  input.set(turn, false);
   until(() => b.sliding);
   until(() => b.mode === "ride");
   assert(b.vx < -.1 && !b.braking);

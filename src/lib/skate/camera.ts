@@ -1,7 +1,7 @@
 import { MathUtils, Vector3 } from "three";
 import { SKATE } from "@/config/skate";
 import type { SkateBoard } from "./game";
-import { contains, rampHeight, type Park } from "./park";
+import { contains, insideSolid, rampHeight, type Park } from "./park";
 import { angleTo } from "./ride";
 
 const { follow, fall } = SKATE.camera;
@@ -11,7 +11,9 @@ export type SkateShot = { position: Vector3; target: Vector3; fov: number };
 
 function blocked(park: Park, x: number, y: number, z: number) {
   if (x > park.bounds.right || z < park.bounds.back) return true;
-  for (const prop of park.walls) if (prop.height > y && contains(prop, x, z)) return true;
+  for (const prop of park.solids) {
+    if (y < prop.top && y > prop.bottom && insideSolid(prop, x, z)) return true;
+  }
   for (const ramp of park.ramps) {
     if (!contains(ramp, x, z)) continue;
     const h = rampHeight(ramp, x, z);
@@ -111,21 +113,41 @@ export class SkateCamera {
     const targetY = lerp(this.lift, b.y, follow.float) + follow.focus - this.vert * altitude * .34;
     chase.target.set(b.x + dx * ahead, targetY, b.z + dz * ahead);
     chase.fov = follow.fov + b.boost * follow.boostFov + this.vert * transition.fov;
-    const slot = park.tunnel;
-    if (b.y < slot.height && b.z <= slot.front) {
-      const tunnel = SKATE.camera.tunnel;
-      const distance = Math.max(slot.left - b.x, b.x - slot.right, 0);
-      const margin = (b.x > slot.right ? dx : -dx) > 0 ? tunnel.distance : 0;
-      const t = 1 - MathUtils.smootherstep(distance - margin, 0, tunnel.approach);
-      const side = dx >= 0 ? 1 : -1;
-      chase.position.x = lerp(chase.position.x, b.x - side * tunnel.distance, t);
-      chase.position.y = lerp(chase.position.y, tunnel.height, t);
-      chase.position.z = lerp(chase.position.z, slot.line, t);
-      chase.target.x = lerp(chase.target.x, b.x, t);
-      chase.target.y = lerp(chase.target.y, tunnel.focus, t);
-      chase.target.z = lerp(chase.target.z, b.z, t);
-      chase.fov = lerp(chase.fov, tunnel.fov, t);
+    if (b.y < park.tunnel.height) this.underpass(b, dx, dz);
+  }
+
+  private underpass(b: SkateBoard, dx: number, dz: number) {
+    const { chase, park } = this;
+    const { monitor: body, tunnel: slot } = park;
+    const tunnel = SKATE.camera.tunnel;
+    let distance = Infinity;
+    for (let i = 0; i <= 2; i++) {
+      const arm = tunnel.distance * i / 2;
+      const x = b.x - dx * arm, z = b.z - dz * arm;
+      const u = x - body.x, v = z - body.z;
+      const wide = Math.abs(u * body.cos - v * body.sin) - body.halfX;
+      const deep = Math.abs(u * body.sin + v * body.cos) - body.halfZ;
+      distance = Math.min(distance, Math.max(wide, deep), Math.max(slot.left - x, x - slot.right, z - slot.front));
     }
+    const t = 1 - MathUtils.smootherstep(distance, 0, tunnel.approach);
+    if (!t) return;
+    let arm = tunnel.distance;
+    for (let i = 1; i <= 16; i++) {
+      const s = i / 16;
+      const x = b.x - dx * s * arm, z = b.z - dz * s * arm;
+      if (blocked(park, x, lerp(tunnel.focus, tunnel.height, s), z)) {
+        arm *= (i - 1) / 16;
+        break;
+      }
+    }
+    const aim = lerp(follow.closeLead, tunnel.focus, arm / tunnel.distance);
+    chase.position.x = lerp(chase.position.x, b.x - dx * arm, t);
+    chase.position.y = lerp(chase.position.y, tunnel.height, t);
+    chase.position.z = lerp(chase.position.z, b.z - dz * arm, t);
+    chase.target.x = lerp(chase.target.x, b.x + dx * aim, t);
+    chase.target.y = lerp(chase.target.y, tunnel.focus, t);
+    chase.target.z = lerp(chase.target.z, b.z + dz * aim, t);
+    chase.fov = lerp(chase.fov, tunnel.fov, t);
   }
 
   private drop(b: SkateBoard, t: number) {

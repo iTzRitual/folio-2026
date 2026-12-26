@@ -1,49 +1,17 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { Box3, Euler, Matrix4, Quaternion, Vector3 } from "three";
+import { matrix, points, wheels } from "./skate-mesh";
+import { Box3, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
 import { SKATE_PARK } from "@/config/skatePark";
 import { makeGrindLines } from "@/lib/skate/edges";
-import { BOARD_LENGTH, createPark, profileSegment, rampHeight, rampSlope, type Ramp } from "@/lib/skate/park";
+import { createPark, profileSegment, rampHeight, rampSlope, type Ramp } from "@/lib/skate/park";
 import { BOARD_SHAPE as shape, supportPose, surfacePose, type SupportPose } from "@/lib/skate/support";
 
 const near = (a: number, b: number, tolerance = 1e-6) =>
   assert(Math.abs(a - b) < tolerance, `Expected ${b} ± ${tolerance}, received ${a}`);
-const points: Vector3[] = [];
-const wheels: Vector3[][] = [];
-const rotation = new Euler(0, 0, 0, "YZX");
-const matrix = (pose: SupportPose) =>
-  new Matrix4().makeRotationFromEuler(rotation.set(pose.roll, pose.yaw, pose.pitch)).setPosition(pose.x, pose.y, pose.z);
 
 {
-  const { SKATEBOARD_MODEL_URL, SKATEBOARD_SIZE } = CONFIG.workstation;
-  const file = readFileSync("public" + SKATEBOARD_MODEL_URL.split("?")[0]);
-  const end = 20 + file.readUInt32LE(12);
-  const model = JSON.parse(file.toString("utf8", 20, end));
-  const scale = BOARD_LENGTH / SKATEBOARD_SIZE.length;
-  const base = new Matrix4().makeRotationFromEuler(new Euler(Math.PI / 2, Math.PI / 2, 0, "YXZ"))
-    .scale(new Vector3(scale, scale, scale));
-  function visit(index: number, parent: Matrix4) {
-    const node = model.nodes[index];
-    const transform = parent.clone().multiply(new Matrix4().compose(
-      new Vector3(...node.translation ?? []), new Quaternion(...node.rotation ?? []), new Vector3(...node.scale ?? [1, 1, 1])));
-    const wheel = node.name.startsWith("Wheel_") ? [] as Vector3[] : undefined;
-    if (wheel) wheels.push(wheel);
-    for (const part of model.meshes[node.mesh]?.primitives ?? []) {
-      const a = model.accessors[part.attributes.POSITION], v = model.bufferViews[a.bufferView];
-      assert.equal(a.componentType, 5126);
-      const offset = end + 8 + (v.byteOffset ?? 0) + (a.byteOffset ?? 0);
-      for (let i = 0; i < a.count; i++) {
-        const p = offset + i * (v.byteStride ?? 12);
-        const point = new Vector3(file.readFloatLE(p), file.readFloatLE(p + 4), file.readFloatLE(p + 8)).applyMatrix4(transform);
-        points.push(point);
-        wheel?.push(point);
-      }
-    }
-    for (const child of node.children ?? []) visit(child, transform);
-  }
-  for (const root of model.scenes[model.scene ?? 0].nodes) visit(root, base);
   const box = new Box3().setFromPoints(points);
   near(box.max.x, shape.halfLength);
   near(box.min.x, -shape.halfLength);

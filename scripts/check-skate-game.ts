@@ -390,7 +390,9 @@ for (const boost of [false, true]) {
 {
   const { game, board, input, run, until, tricks, events } = testRun();
   const bar = game.park.rails.find(r => r.name === "Hubba")!;
-  Object.assign(board, { x: bar.x1, z: bar.z1, y: bar.base, ground: bar.base, vx: ride.cruise, speed: ride.cruise });
+  const x = bar.x1 - BOARD_LENGTH;
+  const y = game.park.groundHeight(x, bar.z1);
+  Object.assign(board, { x, z: bar.z1, y, ground: y, vx: ride.cruise, speed: ride.cruise, charge: 1 });
   input.set("up", true);
   input.set("grind", true);
   input.flick("ollie");
@@ -514,7 +516,7 @@ for (const portrait of [false, true]) {
   const west = game.park.ramps.find(part => part.kind === "bridge" && part.right === game.park.roof.left)!;
   const stoppingPoint = west.left - ride.axleOffset * BOARD_LENGTH;
   rideTo(1.088, board.z);
-  rideTo(1.175, -.3);
+  rideTo(1.195, -.3);
   face(Math.PI);
   input.set("up", true);
   input.set("boost", true);
@@ -610,7 +612,8 @@ for (const portrait of [false, true]) {
     rideTo(passage, -.242);
     rideTo(-.207, -.166);
   }
-  rideTo(portrait ? passage : -.207, spawn.z);
+  if (portrait) rideTo(passage, -.164);
+  rideTo(-.044, -.163);
   rideTo(spawn.x, spawn.z);
   assert.deepEqual(tricks(), ["Backstage", "Backstage", "Backstage"]);
   assert(!events.some(e => e.type === "reset" || e.type === "bail"), "Complete a lap without respawning");
@@ -689,8 +692,9 @@ for (const portrait of [false, true]) {
     const { input, board, game, until, tricks, rideTo, face } = testRun(portrait);
     const bar = game.park.rails.find(r => r.name === "Back Rail")!;
     rideTo(.91, board.z);
-    rideTo(.91, bar.z1);
-    rideTo(bar.x1, bar.z1);
+    const runUp = bar.z1 + .022;
+    rideTo(.91, runUp);
+    rideTo(bar.x1, runUp);
     face(0);
     input.set("up", true);
     input.set("boost", true);
@@ -700,7 +704,7 @@ for (const portrait of [false, true]) {
     until(() => board.mode === "grind", "kickflip onto the rear rail", 1);
     input.set("left", true);
     if (pop) input.flick("ollie");
-    until(() => board.heading > (pop ? .8 : 1.3), "steering towards the rear wall", .5);
+    until(() => board.heading > (pop ? .8 : 1.3), "steering towards the rear wall", .61);
     input.set("left", false);
     until(() => board.wallRide, "transfer from rear rail to wall", 1.5);
     assert.deepEqual(tricks(), ["Kickflip", "50-50 Grind", ...(pop ? ["Ollie"] : []), "Wallride", "Rail to Wall"]);

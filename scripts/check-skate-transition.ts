@@ -194,8 +194,8 @@ for (const portrait of [false, true]) {
     const { bounds, spawn } = game.park;
     input.set(west ? "down" : "up", true);
     for (let i = 0; i < 350 && b.mode !== "fall"; i++) {
-      if (west) input.set("left", i >= 246);
-      else input.set("right", i < 84);
+      if (west) input.set("left", i >= 252);
+      else input.set("right", i >= 16 && i < 97);
       if (west && i === 140) assert(game.saveCheckpoint());
       step();
     }

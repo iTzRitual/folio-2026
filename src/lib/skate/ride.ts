@@ -1,8 +1,9 @@
 import { MathUtils } from "three";
 import { SKATE } from "@/config/skate";
+import { SKATE_COLLISION } from "@/config/skateCollision";
 import { SKATE_SLIDE } from "@/config/skateSlide";
 import type { SkateInput } from "./input";
-import { BOARD_LENGTH, contains, type Park } from "./park";
+import { BOARD_LENGTH, contains, insideSolid, type Park } from "./park";
 import { contact, slopeAt, travel } from "./surface";
 import { BOARD_SHAPE } from "./support";
 
@@ -24,8 +25,8 @@ export function spawnBoard({ spawn }: Park) {
 
 export type SkateBoard = ReturnType<typeof spawnBoard>;
 
-export function underMonitor({ tunnel }: Park, b: SkateBoard) {
-  return b.y < tunnel.height && contains(tunnel, b.x, b.z);
+export function underMonitor({ tunnel, monitor }: Park, b: SkateBoard) {
+  return b.y < tunnel.height && (contains(tunnel, b.x, b.z) || insideSolid(monitor, b.x, b.z));
 }
 
 function approach(value: number, target: number, distance: number) {
@@ -162,7 +163,7 @@ export class Trucks {
     const x = ramp?.axis === "x" && path ? path.position : b.x + b.vx * dt;
     const z = ramp?.axis === "z" && path ? path.position : b.z + b.vz * dt;
     this.translate(b, park, x, z);
-    b.ground = park.groundHeight(b.x, b.z, b.y + ride.clearance);
+    b.ground = park.groundHeight(b.x, b.z, b.y + SKATE_COLLISION.step, ramp);
     const next = contact(park, b);
     const launch = ramp && path?.release !== undefined && b[ramp.axis] === path.position
       ? { ramp, slope: path.release } : undefined;
@@ -201,36 +202,10 @@ export class Trucks {
   }
 
   private translate(b: SkateBoard, park: Park, nextX: number, nextZ: number) {
-    const { bounds, tunnel } = park;
-    const gap = ride.wallClearance;
-    let x = Math.min(nextX, bounds.right);
-    const back = nextZ > b.z || park.wallRide(x, bounds.back) ? bounds.back : bounds.back + gap;
-    let z = Math.max(nextZ, back);
-    if (b.y + ride.curb > tunnel.height && b.y < park.roof.height - ride.curb && contains(tunnel, x, z)) {
-      if (b.x <= tunnel.left || b.x >= tunnel.right) x = b.x <= tunnel.left ? tunnel.left : tunnel.right;
-    }
-    for (const wall of park.walls) {
-      if (b.y + ride.curb >= wall.height) continue;
-      const left = wall.left - gap, right = wall === park.cabinet ? bounds.left : wall.right + gap;
-      const back = wall.back - gap, front = wall.front + gap;
-      if (x <= left || x >= right || z <= back || z >= front) continue;
-      if (wall === park.cabinet && b.x > wall.right && b.z <= front && b.z >= back) x = right;
-      else if (b.x <= left || b.x >= right) x = b.x <= left ? left : right;
-      else if (b.z <= back || b.z >= front) z = b.z <= back ? back : front;
-      else if (wall === park.walls[0] && park.isRoof(x, z)) {
-        x = b.x;
-        z = b.z;
-      }
-    }
-    const ceiling = b.y + ride.clearance;
-    if (park.groundHeight(x, z, ceiling) > ceiling) {
-      if (park.groundHeight(x, b.z, ceiling) <= ceiling) z = b.z;
-      else if (park.groundHeight(b.x, z, ceiling) <= ceiling) x = b.x;
-      else {
-        x = b.x;
-        z = b.z;
-      }
-    }
+    const { bounds } = park;
+    const x = Math.min(nextX, bounds.right);
+    const back = nextZ > b.z || park.wallRide(x, bounds.back) ? bounds.back : bounds.back + ride.wallClearance;
+    const z = Math.max(nextZ, back);
     if (x !== nextX) b.vx = 0;
     if (z !== nextZ) b.vz = 0;
     b.x = x;

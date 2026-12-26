@@ -8,6 +8,7 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { SkateAudio } from "@/lib/skate/audio";
 import { SkateCamera, type SkateShot } from "@/lib/skate/camera";
 import { BOARD_LENGTH } from "@/lib/skate/park";
+import { tabletFactor } from "@/lib/workstationFrame";
 import { SkateSession } from "@/lib/skate/session";
 import { useStudioScreen } from "../Workstation/StudioRoom";
 import { SkateHud } from "./Hud";
@@ -113,6 +114,11 @@ export function Session({ portrait, audio, close }: {
   const reduced = usePrefersReducedMotion();
   const run = useMemo(() => new SkateSession(portrait, audio), [portrait, audio]);
   const rig = useMemo(() => cameraRig(run), [run]);
+  const tablet = useThree(state => portrait ? tabletFactor(state.size.width / state.size.height) : 0);
+
+  useLayoutEffect(() => {
+    run.game.park.setTablet(tablet);
+  }, [run, tablet]);
 
   useLayoutEffect(() => {
     const display = screen?.current;

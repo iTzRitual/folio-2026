@@ -1,0 +1,246 @@
+import { CONFIG } from "@/config/constants";
+import { SKATE_COLLISION as tuning } from "@/config/skateCollision";
+import { SKATE_PARK } from "@/config/skatePark";
+import { SKATE_SOLIDS as shapes } from "@/config/skateSolids";
+import { BOARD_SHAPE } from "@/config/skateSupport";
+import type { BoardHull } from "./hull";
+import { insideSolid, type Park } from "./park";
+import type { SkateBoard as Board } from "./ride";
+import type { Solid } from "./solids";
+
+type Previous = Pick<Board, "x" | "y" | "z" | "ground">;
+type Obstacle = Solid & { rail?: boolean };
+const { step, skin, clearance, seam } = tuning;
+const { keyboard } = SKATE_PARK;
+const keysSlope = (keyboard.back - keyboard.front) / keyboard.depth;
+const flatHeight = BOARD_SHAPE.top - BOARD_SHAPE.bottom;
+
+function railParts(park: Park) {
+  const parts: Obstacle[] = [];
+  const { radius, inset, backInset, post, collar, lowCollar, lowOffset, footHeight } = shapes.rail;
+  for (const { name, x1, x2, y, z1 } of park.rails) {
+    function add(x: number, z: number, halfX: number, halfZ: number, bottom: number, top: number) {
+      parts.push({
+        name, rail: true, x, z, halfX, halfZ, bottom, top, cos: 1, sin: 0,
+        left: x - halfX, right: x + halfX, back: z - halfZ, front: z + halfZ,
+      });
+    }
+    add((x1 + x2) / 2, z1, (x2 - x1) / 2, radius, y - 2 * radius, y);
+    const gap = name === "Back Rail" ? backInset : inset;
+    const foot = name === "Low Rail" ? lowCollar : collar;
+    const z = name === "Low Rail" ? z1 - lowOffset : z1;
+    for (const x of [x1 + gap, x2 - gap]) {
+      const base = park.groundHeight(x, z, y);
+      add(x, z, post, post, base, y - radius);
+      add(x, z, foot, foot, base, base + footHeight);
+      if (z !== z1) add(x, (z + z1) / 2, post, (z1 - z) / 2, y - radius - post, y - radius + post);
+    }
+  }
+  return parts;
+}
+
+export class Obstacles {
+  private objects: Obstacle[] = [];
+  private nx = 0;
+  private nz = 0;
+  private depth = 0;
+  private low = 0;
+  private high = 0;
+  private top = 0;
+  private cos = 0;
+  private sin = 0;
+  private frame = 0;
+  private pivoted = false;
+  private sample = false;
+  private readonly contacts = new Map<Solid, number>();
+
+  begin() {
+    this.frame++;
+    this.pivoted = false;
+  }
+
+  reset() {
+    this.frame = 0;
+    this.pivoted = false;
+    this.contacts.clear();
+  }
+
+  private axis(nx: number, nz: number, center: number, size: number, low: number, high: number) {
+    const toLow = center + high + size, toHigh = size - center - low;
+    const depth = Math.min(toLow, toHigh) + skin;
+    if (depth <= Number.EPSILON) return false;
+    if (depth < this.depth) {
+      const sign = toLow < toHigh ? -1 : 1;
+      this.depth = depth;
+      this.nx = nx * sign;
+      this.nz = nz * sign;
+    }
+    return true;
+  }
+
+  private overlap(s: Solid, b: Board, hull: BoardHull, park: Park) {
+    const pose = b.support;
+    const dx = pose.x - s.x, dz = pose.z - s.z;
+    const u = dx * s.cos - dz * s.sin, v = dx * s.sin + dz * s.cos;
+    const { cos, sin } = this;
+    let minU = Infinity, minV = Infinity, minX = Infinity, minZ = Infinity;
+    let maxU = -Infinity, maxV = -Infinity, maxX = -Infinity, maxZ = -Infinity;
+    let low = Infinity, high = -Infinity;
+    const keys = s.surface === "keys", roof = s.surface === "roof";
+    const level = keys ? s.top - (s.halfZ + Math.max(-s.halfZ, Math.min(v, s.halfZ))) * keysSlope
+      : roof && park.isRoof(b.x, b.z) ? park.roofSurface(b.x, b.z) : s.top;
+    const p = hull.points;
+    for (let i = 0; i < p.length; i += 3) {
+      const x = p[i], y = p[i + 1], z = p[i + 2];
+      const a = x * s.cos - z * s.sin, c = x * s.sin + z * s.cos;
+      const along = x * cos - z * sin, cross = x * sin + z * cos;
+      minU = Math.min(minU, a);
+      maxU = Math.max(maxU, a);
+      minV = Math.min(minV, c);
+      maxV = Math.max(maxV, c);
+      minX = Math.min(minX, along);
+      maxX = Math.max(maxX, along);
+      minZ = Math.min(minZ, cross);
+      maxZ = Math.max(maxZ, cross);
+      if (Math.abs(u + a) > s.halfX || Math.abs(v + c) > s.halfZ) continue;
+      const surface = keys ? s.top - (s.halfZ + v + c) * keysSlope
+        : roof && park.isRoof(pose.x + x, pose.z + z) ? park.roofSurface(pose.x + x, pose.z + z) : s.top;
+      low = Math.min(low, y + level - surface);
+      high = Math.max(high, y);
+    }
+    const alignment = Math.abs(cos * s.cos + sin * s.sin), across = Math.abs(cos * s.sin - sin * s.cos);
+    this.depth = Infinity;
+    if (!this.axis(s.cos, -s.sin, u, s.halfX, minU, maxU)
+      || !this.axis(s.sin, s.cos, v, s.halfZ, minV, maxV)
+      || !this.axis(cos, -sin, dx * cos - dz * sin, s.halfX * alignment + s.halfZ * across, minX, maxX)
+      || !this.axis(sin, cos, dx * sin + dz * cos, s.halfZ * alignment + s.halfX * across, minZ, maxZ)) return false;
+    this.sample = low !== Infinity;
+    this.low = pose.y + (low === Infinity ? hull.low : low);
+    this.high = pose.y + (high === -Infinity ? hull.high : high);
+    this.top = level;
+    return this.low < level && this.high > s.bottom;
+  }
+
+  resolve(park: Park, b: Board, hull: BoardHull, previous: Previous): boolean {
+    if (b.mode === "fall" || b.mode === "bail" || b.wallRide) return false;
+    if (this.objects[0] !== park.solids[0]) {
+      this.objects = [...park.solids, ...railParts(park)];
+      this.contacts.clear();
+    }
+    const pose = b.support;
+    this.cos = Math.cos(pose.yaw);
+    this.sin = Math.sin(pose.yaw);
+    const air = b.mode === "air";
+    let moved = false;
+    const probe = b.z - Math.max(skin, previous.z - b.z);
+    if (b.z < previous.z && previous.ground > flatHeight && previous.y <= previous.ground + step && b.vy <= 0
+      && probe - SKATE_PARK.desk.back < hull.maxZ - hull.minZ + skin
+      && park.groundHeight(b.x, probe, previous.ground + step) < previous.ground - flatHeight) {
+      for (const s of park.solids) {
+        if (Math.abs(s.top - previous.ground) > step || !insideSolid(s, previous.x, previous.z)
+          || insideSolid(s, b.x, probe)) continue;
+        if (!insideSolid(s, b.x, previous.z)) {
+          pose.x += previous.x - b.x;
+          b.x = previous.x;
+          b.vx = 0;
+        }
+        pose.z += previous.z - b.z;
+        b.z = previous.z;
+        b.vz = 0;
+        moved = true;
+        break;
+      }
+    }
+    const back = SKATE_PARK.desk.back + skin - pose.z - hull.minZ;
+    if (back > 0 && b.x < SKATE_PARK.wallLeft) {
+      pose.z += back;
+      b.z += back;
+      b.vz = Math.max(0, b.vz);
+      moved = true;
+    }
+    const right = pose.x + hull.maxX - CONFIG.workstation.RIGHT_WALL_X + skin;
+    if (right > 0 && !park.ramps.some(part => part.right === park.bounds.right && part.axis === "x" &&
+      b.z >= part.back && b.z <= part.front)) {
+      pose.x -= right;
+      b.x -= right;
+      b.vx = Math.min(0, b.vx);
+      moved = true;
+    }
+    for (let pass = 0; pass < shapes.passes; pass++) {
+      let blocked = false;
+      for (const s of this.objects) {
+        if (pose.x + hull.maxX <= s.left - skin || pose.x + hull.minX >= s.right + skin
+          || pose.z + hull.maxZ <= s.back - skin || pose.z + hull.minZ >= s.front + skin
+          || pose.y + hull.high <= s.bottom || pose.y + hull.low >= s.top
+          || (s.rail && b.mode === "grind") || !this.overlap(s, b, hull, park)) continue;
+        const { top, low, high, nx, nz, depth } = this;
+        const rise = top - low;
+        const carried = (this.contacts.get(s) ?? -2) >= this.frame - 1 && Math.max(b.y, low) + tuning.overhang >= top;
+        const fromAbove = previous.y >= top - seam || b.y >= top - seam || carried ||
+          (s.rail && air && b.vy <= 0 && previous.y >= top - shapes.rail.radius * 2);
+        if (fromAbove || (!air && b.ground + step >= top && rise <= step)) {
+          if (depth <= skin + clearance || !this.sample) continue;
+          this.contacts.set(s, this.frame);
+          if (!s.rail && air && Math.cos(pose.roll) > 0 && b.vy <= 0 && b.y < top && b.ground < top - seam) {
+            const drop = Math.min(rise, top - b.y);
+            pose.y += drop;
+            b.y += drop;
+            b.vy = 0;
+            const outward = b.vx * nx + b.vz * nz;
+            if (outward >= 0 && outward < tuning.slip) {
+              b.vx += nx * (tuning.slip - outward);
+              b.vz += nz * (tuning.slip - outward);
+            }
+            if (drop >= rise) continue;
+            this.low += drop;
+          }
+          if (!this.pivoted && !s.rail && b.y < top - seam && !insideSolid(s, b.x, b.z)) {
+            const along = this.cos * nx - this.sin * nz, across = this.sin * nx + this.cos * nz;
+            const span = (BOARD_SHAPE.front - BOARD_SHAPE.rear) * Math.abs(along) + 2 * BOARD_SHAPE.track * Math.abs(across);
+            const angle = Math.atan2(Math.min(rise, BOARD_SHAPE.halfWidth * 2), span);
+            pose.pitch -= angle * along;
+            pose.roll += angle * across;
+            hull.update(pose);
+            pose.y = Math.max(pose.y, b.ground - hull.low);
+            this.pivoted = true;
+            if (!this.overlap(s, b, hull, park) || !this.sample) continue;
+          }
+          pose.y += this.top - this.low;
+          continue;
+        }
+        if (s.bottom > previous.ground && previous.y + flatHeight <= s.bottom + seam
+          && (insideSolid(s, previous.x, previous.z) || high - s.bottom < depth)) {
+          const down = high - s.bottom + clearance;
+          if (pose.y + hull.low - down >= b.ground - skin) {
+            pose.y -= down;
+            b.y -= down;
+            b.vy = Math.min(b.vy, 0);
+            continue;
+          }
+          if (air && insideSolid(s, previous.x, previous.z)) return true;
+        }
+        const dx = nx * depth, dz = nz * depth;
+        b.x += dx;
+        b.z += dz;
+        pose.x += dx;
+        pose.z += dz;
+        const inward = b.vx * nx + b.vz * nz;
+        if (inward < 0) {
+          b.vx -= nx * inward;
+          b.vz -= nz * inward;
+        }
+        blocked = moved = true;
+      }
+      if (!blocked) break;
+    }
+    if (moved) {
+      const ground = park.groundHeight(b.x, b.z, b.y + step);
+      if (!air && b.mode !== "grind" && Math.abs(ground - b.ground) <= step) {
+        pose.y += ground - b.ground;
+        b.y += ground - b.ground;
+      }
+      b.ground = ground;
+    }
+    return false;
+  }
+}

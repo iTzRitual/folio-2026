@@ -371,7 +371,7 @@ for (const front of [true, false]) {
 }
 
 for (const fps of [30, 60, 120]) {
-  for (const [turn, straight, charge, release] of [[0, 84, 77, 125], [30, 100, 90, 138]]) {
+  for (const [turn, straight, charge, release] of [[12, 90, 153, 167], [16, 97, 162, 171]]) {
     const game = new SkateGame(false, () => {});
     const { board, park, input } = game;
     const rig = new SkateCamera(park);
@@ -401,7 +401,7 @@ for (const portrait of [false, true]) {
     const game = new SkateGame(portrait, event => score.accept(event));
     const { board, park, input } = game;
     const rig = new SkateCamera(park);
-    const z = -.575;
+    const z = -.515;
     const y = park.groundHeight(board.x, z);
     Object.assign(board, { y, ground: y, z, heading: Math.PI });
     input.set("up", true);
@@ -409,7 +409,7 @@ for (const portrait of [false, true]) {
     input.set("jump", true);
     let landed = false;
     for (let i = 0; i < (gap ? 380 : 170); i++) {
-      if (board.x < (gap ? -.123 : -.09)) input.set("jump", false);
+      if (board.x < (gap ? -.123 : -.045)) input.set("jump", false);
       game.update(SKATE.ride.tick);
       const { chase } = rig.update(board, SKATE.ride.tick);
       const eye = chase.position;

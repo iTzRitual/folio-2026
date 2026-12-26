@@ -1,5 +1,6 @@
 import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Shape } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { SKATE_SOLIDS } from "@/config/skateSolids";
 import { SKATE_PARK } from "@/config/skatePark";
 import { copingLine, rampEdges, trimWidth } from "@/lib/skate/edges";
 import type { Park, Ramp } from "@/lib/skate/park";
@@ -51,17 +52,7 @@ export function rampSurface(ramp: Ramp, park: Park) {
   const positions: number[] = [], indices: number[] = [], tints: number[] = [];
   const surface: number[] = [];
   const color = new Color();
-  const { bridge, foot } = SKATE_PARK;
-  const last = profile.length - 1;
-  const west = profile[last][1] === bridge.landing;
-  const east = profile[0][1] === bridge.landing;
-  function underside(u: number, y: number) {
-    if (kind !== "bridge") return 0;
-    const setback = west ? profile[last - 1][0] - u : east ? u - profile[1][0] : Infinity;
-    const blend = Math.min(1, Math.max(0, setback / .026));
-    const thickness = bridge.lip + (bridge.thickness - bridge.lip) * blend;
-    return y - thickness < .0005 ? 0 : y - thickness;
-  }
+  const { foot } = SKATE_PARK;
   function vertex(u: number, y: number, v: number) {
     if (axis === "x") positions.push(u, y, v);
     else positions.push(-v, y, u);
@@ -71,9 +62,10 @@ export function rampSurface(ramp: Ramp, park: Park) {
     color.set(paint);
     const start = positions.length / 3;
     if (top && !bottom) surface.push(start);
-    for (const [u, y] of profile) {
+    for (let index = 0; index < profile.length; index++) {
+      const [u, y] = profile[index];
       if (inside) color.copy(lines.some(line => line.inside === inside && u >= line.start && u <= line.end) ? trim : edgeBase);
-      const under = underside(u, y);
+      const under = ramp.base[index];
       const i = positions.length / 3;
       vertex(u, top ? y : under, from);
       vertex(u, bottom ? under : y, to);
@@ -90,7 +82,7 @@ export function rampSurface(ramp: Ramp, park: Park) {
   for (const end of [0, profile.length - 1]) {
     const [u, y] = profile[end];
     if ((kind === "kicker" || kind === "bank") && y > foot + 1e-8) continue;
-    const under = underside(u, y);
+    const under = ramp.base[end];
     const start = positions.length / 3;
     const side = end === 0 ? far : near;
     const other = side === near ? far : near;
@@ -169,23 +161,25 @@ export function railHardware({ name, x1, x2, y, z1: z }: Rail, base: number, gro
   const part = hardware();
   const length = x2 - x1;
   const mid = (x1 + x2) / 2;
-  const radius = .0042;
+  const { radius, lowOffset, lowCollar, collar, post, inset, backInset } = SKATE_SOLIDS.rail;
   const barHeight = y - radius;
   const narrow = name === "Low Rail";
-  const inset = name === "Back Rail" ? .016 : .034;
+  const footZ = narrow ? z - lowOffset : z;
+  const setback = name === "Back Rail" ? backInset : inset;
   part.rod(mid, barHeight, z, radius, length - .03, "x", colors.trim, true);
   for (const side of [-1, 1]) {
-    const footX = mid + side * (length / 2 - inset);
-    const floor = ground?.(footX, z) ?? base;
+    const footX = mid + side * (length / 2 - setback);
+    const floor = ground?.(footX, footZ) ?? base;
     const footHeight = barHeight - floor - .0026;
     const tip = mid + side * (length / 2 - .006);
     part.rod(tip, barHeight, z, radius, .012, "x", colors.steel);
     part.rod(tip - side * .0075, barHeight, z, radius, .003, "x", colors.base, true);
-    part.rod(footX, barHeight - footHeight / 2, z, .0037, footHeight, "y", colors.steel, true);
-    part.rod(footX, floor + .004, z, narrow ? .0045 : .0052, .006, "y", colors.deck);
-    part.foot(footX, floor + .0013, z, narrow ? .042 : .016, .0026, narrow ? .009 : .042, colors.base, ground);
+    if (narrow) part.rod(footX, barHeight, z - lowOffset / 2, post, lowOffset, "z", colors.steel);
+    part.rod(footX, barHeight - footHeight / 2, footZ, post, footHeight, "y", colors.steel, true);
+    part.rod(footX, floor + .004, footZ, narrow ? lowCollar : collar, .006, "y", colors.deck);
+    part.foot(footX, floor + .0013, footZ, narrow ? .042 : .016, .0026, narrow ? .009 : .042, colors.base, ground);
     for (const offset of [-.015, .015]) {
-      part.rod(footX + (narrow ? offset : 0), floor + .0027, z + (narrow ? 0 : offset), .0017, .0012, "y", colors.steel);
+      part.rod(footX + (narrow ? offset : 0), floor + .0027, footZ + (narrow ? 0 : offset), .0017, .0012, "y", colors.steel);
     }
   }
   return part.assemble();

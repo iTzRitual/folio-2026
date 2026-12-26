@@ -1,4 +1,6 @@
 import { CONFIG } from "@/config/constants";
+import { SKATE_COLLISION as collision } from "@/config/skateCollision";
+import { createSolids, type Solid } from "./solids";
 import { SKATE_PARK } from "@/config/skatePark";
 
 export const BOARD_LENGTH = SKATE_PARK.boardLength;
@@ -9,6 +11,7 @@ export type Ramp = ParkBox & {
   kind: "quarter" | "wall" | "bridge" | "bank" | "kicker";
   axis: "x" | "z";
   profile: readonly Point[];
+  base: readonly number[];
   drop: number;
 };
 
@@ -20,7 +23,18 @@ function ramp(kind: Ramp["kind"], drop: number, low: number, high: number, profi
   const start = profile[0][0], end = profile[profile.length - 1][0];
   const box = axis === "x" ? { left: start, right: end, back: low, front: high }
     : { left: low, right: high, back: start, front: end };
-  return { kind, drop, axis, profile, ...box };
+  const { bridge } = SKATE_PARK;
+  const last = profile.length - 1;
+  const west = profile[last][1] === bridge.landing;
+  const east = profile[0][1] === bridge.landing;
+  const base = profile.map(([u, y]) => {
+    if (kind !== "bridge") return 0;
+    const setback = west ? profile[last - 1][0] - u : east ? u - profile[1][0] : Infinity;
+    const blend = Math.min(1, Math.max(0, setback / collision.roofRun));
+    const thickness = bridge.lip + (bridge.thickness - bridge.lip) * blend;
+    return y - thickness < collision.bridgeFloor ? 0 : y - thickness;
+  });
+  return { kind, drop, axis, profile, base, ...box };
 }
 
 function curve(start: number, end: number, bottom: number, top: number, ease: (t: number) => number, handle = 1 / 3) {
@@ -120,7 +134,14 @@ function obstacles(portrait: boolean, monitorBack: number) {
   return { walls, cabinet };
 }
 
-export function createPark(portrait: boolean) {
+export function insideSolid(solid: Solid, x: number, z: number) {
+  if (!contains(solid, x, z)) return false;
+  const dx = x - solid.x, dz = z - solid.z;
+  return Math.abs(dx * solid.cos - dz * solid.sin) <= solid.halfX
+    && Math.abs(dx * solid.sin + dz * solid.cos) <= solid.halfZ;
+}
+
+export function createPark(portrait: boolean, tablet = 0) {
   const { bounds, keyboard, roof, bridge, wallLeft, wallStart, wallRise, lipAngles } = SKATE_PARK;
   const w = CONFIG.workstation;
   const keyX = w.KEYBOARD_POSITION.x + (portrait ? CONFIG.mobile.DESK.KEYBOARD_OFFSET_X : 0);
@@ -129,31 +150,37 @@ export function createPark(portrait: boolean) {
   const monitorYaw = portrait ? 0 : w.MONITOR_YAW * Math.PI / 180;
   const c = Math.cos(monitorYaw), s = Math.sin(monitorYaw);
   const pad = portrait ? CONFIG.mobile.DESK.PAD_CENTER : w.MOUSE_PAD_CENTER;
-  const spawn: { x: number; z: number; yaw: number } = { x: w.MONITOR_POSITION.x, z: portrait ? -.098 : -.086, yaw: 0 };
+  const spawn: { x: number; z: number; yaw: number } = { x: w.MONITOR_POSITION.x + (portrait ? 0 : SKATE_PARK.spawnOffset), z: portrait ? -.098 : -.083, yaw: 0 };
   const railLine = spawn.z - .015;
   const { left, right, back, front } = bounds;
   const { desktop, portrait: mobile, height, line } = SKATE_PARK.tunnel;
   const tunnel = { ...(portrait ? mobile : desktop), back, height, line };
   const { walls, cabinet } = obstacles(portrait, tunnel.front);
-  const monitor = walls[0];
+  const solids = createSolids(portrait, tablet);
+  const monitor = solids.find(s => s.surface === "roof")!;
+  function setTablet(value: number) {
+    if (!portrait || tablet === value) return;
+    tablet = value;
+    solids.splice(0, solids.length, ...createSolids(portrait, tablet));
+  }
   const mini = SKATE_PARK.cabinetQuarter;
   const ramps = [
     ramp("wall", 0, wallLeft, right, transition(wallStart, back, wallRise, lipAngles.quarter), "z"),
     ramp("quarter", 1, .049, front, transition(-.419, left, .126, lipAngles.quarter)),
-    ramp("quarter", 1, .045, front, transition(.968, right, .159, lipAngles.quarter)),
+    ramp("quarter", 1, .101, front, transition(.968, right, .159, lipAngles.quarter)),
     ramp("quarter", 1, railLine - .011, .014, transition(1.121, right, .107, lipAngles.quarter)),
     ramp("quarter", 1, cabinet.back, mini.front, transition(mini.foot, left, mini.height, lipAngles.quarter)),
-    ramp("bridge", 2, portrait ? -.393 : bridge.back, bridge.front, [
+    ramp("bridge", 2, portrait ? -.393 : bridge.back, bridge.westFront, [
       ...curve(-.578, -.181, 0, bridge.landing, smooth), [roof.left, bridge.landing],
     ]),
     ramp("bridge", 2, bridge.back, bridge.front, [
       [roof.right, bridge.landing],
       ...curve(.338, 1.155, bridge.landing, 0, t => t ** 4 * (2 + 2 * t - 3 * t * t)),
     ]),
-    ramp("bridge", 3, -.134, -.049, [
+    ramp("bridge", 3, -.114, -.049, [
       ...curve(-.552, -.422, 0, .075, smooth, .5), ...curve(-.218, -.096, .075, 0, smooth, .5),
     ]),
-    ramp("bank", 4, .124, .252, [
+    ramp("bank", 4, .165, .252, [
       ...transition(-.331, -.211, .054, lipAngles.hubba), ...transition(.18, .079, .054, lipAngles.hubba),
     ]),
     ramp("kicker", 4, .136, front, transition(.26, .433, .079, lipAngles.kicker)),
@@ -206,20 +233,23 @@ export function createPark(portrait: boolean) {
     if (squared <= (corner - bevel) ** 2) return w.MOUSE_PAD_THICKNESS;
     return w.MOUSE_PAD_THICKNESS - bevelHeight * (1 - (corner - Math.sqrt(squared)) / bevel);
   }
-  function groundHeight(x: number, z: number, ceiling = Infinity) {
-    let y = keyboardHeight(x, z) || padHeight(x, z);
+  function groundHeight(x: number, z: number, ceiling = Infinity, riding?: Ramp) {
+    const keys = keyboardHeight(x, z);
+    let y = keys && keys <= ceiling ? keys : padHeight(x, z);
     if (isRoof(x, z)) {
       const top = roofSurface(x, z);
       if (top <= ceiling) y = top;
     }
-    for (const wall of walls) {
-      if (wall === monitor || !contains(wall, x, z)) continue;
-      if (wall.height > y && wall.height <= ceiling) y = wall.height;
+    for (const solid of solids) {
+      if (ceiling === Infinity && solid.bottom > 0 && !solid.surface) continue;
+      if (solid.surface === "keys" || solid.top <= y || solid.top > ceiling || !insideSolid(solid, x, z)) continue;
+      if (solid.surface === "roof" && isRoof(x, z)) continue;
+      y = solid.top;
     }
     for (const part of ramps) {
       if (!contains(part, x, z)) continue;
       const h = rampHeight(part, x, z);
-      if (h > y && (part.kind !== "bridge" || h <= ceiling)) y = h;
+      if (h > y && (part === riding || h <= ceiling)) y = h;
     }
     return y;
   }
@@ -229,7 +259,7 @@ export function createPark(portrait: boolean) {
   function supported(x: number, z: number) {
     return contains(bounds, x, z) || contains(cabinet, x, z);
   }
-  return { portrait, keyX, bounds, spawn, walls, rails, ramps, gaps, boosts, roof, tunnel, cabinet, isRoof, roofSurface, supported, groundHeight, keyboardHeight, wallRide };
+  return { portrait, keyX, bounds, spawn, walls, solids, monitor, setTablet, rails, ramps, gaps, boosts, roof, tunnel, cabinet, isRoof, roofSurface, supported, groundHeight, keyboardHeight, wallRide };
 }
 
 export type Park = ReturnType<typeof createPark>;
