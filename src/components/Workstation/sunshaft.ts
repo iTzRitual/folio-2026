@@ -4,9 +4,11 @@ import {
   type Object3D, type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from "three";
 import { CONFIG } from "@/config/constants";
-import type { DebugSettings } from "@/config/debugSettings";
+import { studioSky, type DebugSettings } from "@/config/debugSettings";
 
 const sun = CONFIG.workstation.SUNSET;
+const blind = CONFIG.workstation.BLIND;
+const falloff = CONFIG.workstation.STUDIO_VOID;
 const [dx, dy] = sun.travel;
 const [w, h] = sun.halfSize;
 
@@ -68,10 +70,17 @@ const declarations = `
   uniform vec3 duskRadiance;
   uniform highp sampler2DShadow duskDepth;
   uniform float duskTexel;
+  uniform vec3 studioVoid;
+  uniform float desktopY;
+  uniform float night;
   const vec2 openingHalf = vec2(${w}, ${h});
   const float beamRange = ${sun.range};
   vec3 beamSpace(vec3 p) {
     return vec3(p.xy - vec2(${dx}, ${dy}) * p.z - vec2(0., ${sun.centerY}), p.z);
+  }
+  float clothTransmission(vec3 p) {
+    float y = p.y + ${sun.centerY + dy * blind.inset};
+    return mix(1., .14, smoothstep(${blind.top - blind.drop - .02}, ${blind.top - blind.drop + .02}, y));
   }
   float sunlight(vec3 p, float cosine) {
     vec2 gap = openingHalf - abs(p.xy);
@@ -84,7 +93,7 @@ const declarations = `
     vec2 s = vec2(-r.y, r.x);
     float visible = texture(duskDepth, vec3(uv + r, z)) + texture(duskDepth, vec3(uv - r, z))
       + texture(duskDepth, vec3(uv + s, z)) + texture(duskDepth, vec3(uv - s, z));
-    return visible * .25 * smoothstep(0., penumbra, edge);
+    return visible * .25 * smoothstep(0., penumbra, edge) * clothTransmission(p);
   }
   float dust(vec3 start, vec3 endPoint, float distanceToEye) {
     vec3 ray = endPoint - start;
@@ -101,7 +110,7 @@ const declarations = `
       vec2 uv = p.xy * .5 / openingHalf + .5;
       float visible = texture(duskDepth, vec3(uv, p.z / beamRange));
       vec2 edge = openingHalf - abs(p.xy);
-      scattered += visible * smoothstep(0., .09, min(edge.x, edge.y)) * exp(-2.3 * p.z);
+      scattered += visible * clothTransmission(p) * smoothstep(0., .09, min(edge.x, edge.y)) * exp(-2.3 * p.z);
     }
     return scattered * (leave - entry) * distanceToEye / 3.;
   }
@@ -124,6 +133,9 @@ const mist = `
   vec3 viewer = viewToWindow[3].xyz;
   float haze = dust(beamSpace(viewer), beam, length(beamPoint - viewer)) * ${sun.density};
   outgoingLight += duskRadiance * haze;
+  float above = smoothstep(${falloff.end}, ${falloff.start}, beamPoint.y - desktopY);
+  float nearWall = 1. - smoothstep(${falloff.sideStart}, ${falloff.sideEnd}, abs(beamPoint.x));
+  outgoingLight = mix(outgoingLight, studioVoid, night * (1. - above * nearWall));
 `;
 
 export function createSunshaft(gl: WebGLRenderer, room: Group, portrait: boolean) {
@@ -137,18 +149,23 @@ export function createSunshaft(gl: WebGLRenderer, room: Group, portrait: boolean
   const duskDirection = new Uniform(new Vector3());
   const duskDepth = new Uniform(shadow.depthTexture);
   const duskTexel = new Uniform(1 / resolution);
+  const desktopY = new Uniform(0);
+  const night = new Uniform(1);
+  const studioVoid = new Uniform(new Color(falloff.color));
   return {
     apply(shader: WebGLProgramParametersWithUniforms) {
-      Object.assign(shader.uniforms, { viewToWindow, duskRadiance, duskDirection, duskDepth, duskTexel });
+      Object.assign(shader.uniforms, { viewToWindow, duskRadiance, duskDirection, duskDepth, duskTexel, desktopY, night, studioVoid });
       shader.fragmentShader = declarations + shader.fragmentShader
         .replace("#include <lights_fragment_begin>", `#include <lights_fragment_begin>\n${direct}`)
         .replace("#include <opaque_fragment>", `${mist}\n#include <opaque_fragment>`);
     },
-    update(camera: Camera, lighting: DebugSettings["lighting"]) {
+    update(camera: Camera, lighting: DebugSettings["lighting"], sillHeight: number) {
       window.updateWorldMatrix(true, false);
       viewToWindow.value.copy(window.matrixWorld).invert().multiply(camera.matrixWorld);
       duskDirection.value.set(-dx, -dy, -1).transformDirection(window.matrixWorld).transformDirection(camera.matrixWorldInverse);
-      const palette = sun[lighting.mode];
+      night.value = Number(lighting.mode === "night");
+      desktopY.value = -sillHeight;
+      const palette = sun[studioSky(lighting)];
       duskRadiance.value.set(palette.color).multiplyScalar(palette.strength * lighting.windowLight / CONFIG.workstation.WINDOW_LIGHT);
     },
     dispose() { shadow.dispose(); },

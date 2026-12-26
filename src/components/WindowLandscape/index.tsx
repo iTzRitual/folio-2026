@@ -1,12 +1,20 @@
 "use client";
 
-import { useLoader } from "@react-three/fiber";
-import { BackSide } from "three";
+import { useFrame, useLoader } from "@react-three/fiber";
+import { useMemo, useRef } from "react";
+import { BackSide, ShaderMaterial } from "three";
+import { CONFIG } from "@/config/constants";
+import { studioSky } from "@/config/debugSettings";
+import { useDebugSettings } from "@/context/DebugSettingsContext";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { WorkstationTextureLoader } from "../Workstation/WorkstationTextureLoader";
 import valley from "./valley.webp";
+import moonlit from "./moonlit.webp";
+import lake from "./lake.png";
 import { panorama } from "./view";
 
 const { left, arc, top, span, radius } = panorama;
+const water = CONFIG.workstation.LAKE;
 const noRaycast = () => null;
 
 const vertexShader = `
@@ -23,17 +31,39 @@ const vertexShader = `
 const fragmentShader = `
   varying vec2 vUv;
   uniform sampler2D valley;
+  uniform sampler2D shoreline;
+  uniform vec3 glint;
+  uniform float time;
   void main() {
-    gl_FragColor = texture2D(valley, vUv);
+    float water = smoothstep(.5, 1., texture2D(shoreline, vUv).r);
+    vec2 cell = floor(vUv * vec2(340., 470.));
+    float phase = cell.x * .72 + 2. * cell.y + time;
+    float swell = sin(phase + sin(time * 1.37 + .31 * cell.y));
+    float wave = cos(.43 * cell.x + cell.y * 1.2 - time * 1.51);
+    float caustic = pow(max(0., .5 * (swell + wave)), 12.);
+    vec2 ripple = water * vec2(wave, swell) * ${water.ripple};
+    vec3 view = texture2D(valley, vUv + ripple).rgb;
+    gl_FragColor = vec4(view + glint * caustic * water * ${water.shimmer}, 1.);
     #include <colorspace_fragment>
   }
 `;
 
 export function WindowLandscape() {
-  const map = useLoader(WorkstationTextureLoader, valley.src);
+  const { lighting } = useDebugSettings();
+  const night = studioSky(lighting) === "moon";
+  const [map, mask] = useLoader(WorkstationTextureLoader, [night ? moonlit.src : valley.src, lake.src]);
+  const material = useRef<ShaderMaterial>(null);
+  const reduced = usePrefersReducedMotion();
+  const uniforms = useMemo(() => ({
+    valley: { value: map }, shoreline: { value: mask },
+    glint: { value: night ? [.38, .72, 1] : [1, .64, .29] }, time: { value: 0 },
+  }), [map, mask, night]);
+  useFrame((_, dt) => {
+    if (!reduced && material.current) material.current.uniforms.time.value += Math.min(.09, dt) * water.speed;
+  });
   return <mesh name="WindowLandscape" raycast={noRaycast} renderOrder={1}>
     <cylinderGeometry args={[radius, radius, span * radius, 64, 1, true, Math.PI - left - arc, arc]} />
-    <shaderMaterial side={BackSide} toneMapped={false} uniforms={{ valley: { value: map } }}
+    <shaderMaterial ref={material} side={BackSide} toneMapped={false} uniforms={uniforms}
       vertexShader={vertexShader} fragmentShader={fragmentShader} />
   </mesh>;
 }

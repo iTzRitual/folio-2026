@@ -57,11 +57,11 @@ if (typeof window !== "undefined") {
   } else {
     useGLTF.preload(W.HEADPHONES_MODEL_URL);
   }
-  useLoader.preload(WorkstationTextureLoader, CONFIG.mobile.DESK.FLOOR_URL);
+  if (W.LIGHTING_MODE === "day") useLoader.preload(WorkstationTextureLoader, CONFIG.mobile.DESK.FLOOR_URL);
   for (const url of roomModels) useGLTF.preload(url);
   useLoader.preload(WorkstationTextureLoader, [W.ARTWORK_PORTRAIT_URL, W.ARTWORK_RONALDO_URL]);
   useLoader.preload(WorkstationTextureLoader, W.RECORD_COVER_URL);
-  useLoader.preload(WorkstationTextureLoader, W.LEVITATING_LAMP.WOOD_URL);
+  if (W.LEVITATING_LAMP.VISIBLE) useLoader.preload(WorkstationTextureLoader, W.LEVITATING_LAMP.WOOD_URL);
 }
 
 function SceneReady({ onReady }: { onReady: () => void }) {

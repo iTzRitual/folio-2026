@@ -33,12 +33,12 @@ export function StudioRoom({ room, screen, portrait, children }: Props) {
       restore();
       beam?.dispose();
     };
-  }, [gl, room, portrait, workstation, bounce]);
+  }, [gl, room, portrait, workstation, lighting.mode, lighting.sky, bounce]);
   useFrame(({ camera }) => {
     const root = room.current;
     const texture = screen.current?.light;
     if (!root?.parent?.visible || !texture) return;
-    sun.current?.update(camera, lighting);
+    sun.current?.update(camera, lighting, workstation.windowPosition.y);
     const monitor = root.getObjectByName("CRTMonitor");
     if (monitor) bounce.update(camera, root, monitor.scale.x, texture, lighting.mode);
   }, .8);

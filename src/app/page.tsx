@@ -70,7 +70,12 @@ export default function Home() {
     const rendererFailed = status === "failed";
 
     const [debugSettings, setDebugSettings] =
-        useState<DebugSettings>(DEBUG_DEFAULTS);
+        useState<DebugSettings>(() => {
+            if (typeof window === "undefined") return DEBUG_DEFAULTS;
+            const sky = new URLSearchParams(window.location.search).get("sky");
+            if (sky !== "moon" && sky !== "sunset") return DEBUG_DEFAULTS;
+            return { ...DEBUG_DEFAULTS, lighting: { ...DEBUG_DEFAULTS.lighting, sky } };
+        });
     const bioVariant = debugSettings.bio.variant;
     const { lenisRef, overflowViewports } = usePageScrollRuntime({
         enabled: !rendererFailed,

@@ -4,6 +4,7 @@ import { paint, pixel, water } from "./lakeside";
 import { canopy, cell, eye, ground, reach, trunk } from "./landforms";
 import { terrain } from "./peaks";
 import { sky } from "./sky";
+import { moonLake, moonSky, moonTerrain } from "./moonlight";
 import { panorama } from "./view";
 
 const resolution = 960;
@@ -11,6 +12,9 @@ const width = Math.round(panorama.arc * resolution);
 const height = Math.round(panorama.span * resolution);
 const horizon = Math.round(panorama.top * resolution);
 const pixels = Buffer.alloc(width * height * 3);
+const moon = Buffer.alloc(pixels.length);
+const lake = Buffer.alloc(width * height);
+const reflection = new Uint32Array(height);
 const view = new Uint32Array(height);
 const mirror = new Uint32Array(height);
 
@@ -89,21 +93,37 @@ function render() {
     column(theta);
     for (let row = 0; row < height; row++) {
       const y = (horizon - row) / resolution;
+      reflection[row] = mirror[row] ? moonTerrain(mirror[row], theta, row / resolution) : moonSky(theta, row / resolution);
       if (!mirror[row]) mirror[row] = sky(theta, row / resolution);
-      if (!view[row] && y >= 0) view[row] = sky(theta, y);
+      if (!view[row] && y >= 0) {
+        view[row] = sky(theta, y);
+        moon.writeUIntBE(moonSky(theta, y), (row * width + i) * 3, 3);
+      } else if (view[row]) {
+        moon.writeUIntBE(moonTerrain(view[row], theta, y), (row * width + i) * 3, 3);
+      }
     }
     for (let row = 0; row < height; row++) {
       const color = view[row] || water(theta, (row - horizon) / resolution, mirror, resolution);
       const pos = (row * width + i) * 3;
+      if (!view[row]) {
+        lake[row * width + i] = 255;
+        moon.writeUIntBE(moonLake(theta, (row - horizon) / resolution, reflection, resolution), pos, 3);
+      }
       pixels[pos] = color >> 16;
       pixels[pos + 1] = color >> 8;
       pixels[pos + 2] = color;
     }
   }
   console.log({ trees, width, height });
-  return sharp(pixels, { raw: { width, height, channels: 3 } })
-    .webp({ quality: 83, effort: 5 })
-    .toFile("src/components/WindowLandscape/valley.webp");
+  const write = (data: Buffer, name: string, quality: number) =>
+    sharp(data, { raw: { width, height, channels: 3 } }).webp({ quality, effort: 5 })
+      .toFile(`src/components/WindowLandscape/${name}.webp`);
+  return Promise.all([
+    write(pixels, "valley", 83),
+    write(moon, "moonlit", 88),
+    sharp(lake, { raw: { width, height, channels: 1 } }).resize(width / 3).greyscale()
+      .png({ palette: true, colours: 8 }).toFile("src/components/WindowLandscape/lake.png"),
+  ]);
 }
 
 render().then(console.log);

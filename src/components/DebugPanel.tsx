@@ -328,6 +328,7 @@ const POINTER_CAMERA_SCHEMA = {
 
 const LIGHTING_SCHEMA = {
     mode: { value: D.lighting.mode, options: ["day", "night"] },
+    sky: { value: D.lighting.sky, options: ["moon", "sunset"] },
     windowLight: { value: D.lighting.windowLight, min: 0, max: 6, step: 0.1 },
     lampLight: { value: D.lighting.lampLight, min: 0, max: 6, step: 0.1 },
     fillLight: { value: D.lighting.fillLight, min: 0, max: 2, step: 0.05 },
@@ -376,7 +377,7 @@ export default function DebugPanel({
             edgeFade,
             scrollBlur,
             desktop,
-            lighting: { ...lighting, mode: lighting.mode as DebugSettings["lighting"]["mode"] },
+            lighting: lighting as DebugSettings["lighting"],
             workstation,
             sceneFraming,
             pointerCamera,

@@ -4,7 +4,7 @@ import { useThree } from "@react-three/fiber";
 import { createContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Box3, Group, MathUtils, Matrix4, Mesh, Uniform, Vector2, Vector3, Vector4, type Object3D } from "three";
 import { CONFIG } from "@/config/constants";
-import type { DebugSettings } from "@/config/debugSettings";
+import { studioSky, type DebugSettings } from "@/config/debugSettings";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { bakeWorkstationShadows, type ShadowSurface } from "@/lib/workstationShadow";
 
@@ -58,7 +58,7 @@ function shadowSurfaces(room: Object3D, placement: DebugSettings["workstation"],
   const plant = find("WindowsillPlant");
   const books = find("SillBooks");
   const pad = find("MousePad");
-  const floor = find("StudioFloor") ?? find("Floor");
+  const floor = find("StudioFloor");
   const wallZ = win.z - .07 + w.WALL_SIZE.z / 2;
   const wallX = w.RIGHT_WALL_X;
   const bottom = floor ? bounds(floor).max.y : supportY - .72;
@@ -105,7 +105,7 @@ export function WorkstationLighting({ scale, power, portrait, supportY, deskWidt
 }) {
   const { workstation, lighting } = useDebugSettings();
   const { mode, windowLight, fillLight } = lighting;
-  const palette = w.LIGHT_ROOM[mode];
+  const palette = w.LIGHT_ROOM[studioSky(lighting)];
   const { gl, scene, invalidate } = useThree();
   const tablet = useThree(state => portrait ? MathUtils.smoothstep(state.size.width / state.size.height, .565, .79) : 0);
   const group = useRef<Group>(null);
@@ -156,7 +156,7 @@ export function WorkstationLighting({ scale, power, portrait, supportY, deskWidt
       target.remove(shadows.group);
       shadows.dispose();
     };
-  }, [gl, workstation, windowPosition, portrait, tablet, supportY, deskWidth, deskDepth, models, sky, power, invalidate]);
+  }, [gl, workstation, windowPosition, mode, portrait, tablet, supportY, deskWidth, deskDepth, models, sky, power, invalidate]);
 
   return <group name="RoomLighting" ref={group}>
     <hemisphereLight color={palette.sky} groundColor={palette.bounce}

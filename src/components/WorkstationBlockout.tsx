@@ -14,6 +14,7 @@ import { LevitatingLamp } from "./LevitatingLamp";
 import { WorkstationAsset } from "./WorkstationAsset";
 import { DeskCollectionProps } from "./WorkstationDeskProps";
 import { WorkstationController } from "./WorkstationController";
+import { LinenBlind } from "./Workstation/LinenBlind";
 import { SillPlant } from "./Workstation/SillPlant";
 import { Block } from "./WorkstationPrimitives";
 import { WindowLandscape } from "./WindowLandscape";
@@ -137,6 +138,7 @@ export function WallProxies({ supportY, portrait }: { supportY: number; portrait
     </group>
     <group name="Window" position={xyz(win, supportY)}>
       <WorkstationAsset url={CONFIG.workstation.WINDOW_MODEL_URL} intensity={CONFIG.workstation.WINDOW_ENV_INTENSITY} />
+      <LinenBlind />
       {journey?.skyline ? <CityView skyline={journey.skyline} /> : <WindowLandscape />}
     </group>
     {portrait ? <Polaroids supportY={supportY} tablet={tablet} /> : <PersonalProps supportY={supportY} />}

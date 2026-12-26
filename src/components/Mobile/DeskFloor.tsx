@@ -1,4 +1,5 @@
 import { useLoader } from "@react-three/fiber";
+import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { CONFIG } from "@/config/constants";
 import { WorkstationAsset } from "../WorkstationAsset";
 import { WorkstationTextureLoader } from "../Workstation/WorkstationTextureLoader";
@@ -20,9 +21,10 @@ export function DeskFloor({ surfaceY, frontZ, centerX }: {
   frontZ: number;
   centerX: number;
 }) {
+  const { lighting } = useDebugSettings();
   return (
     <group name="PortraitDesk">
-      <StudioFloor surfaceY={surfaceY} />
+      {lighting.mode === "day" && <StudioFloor surfaceY={surfaceY} />}
       <group name="HeadphoneHook" position={[centerX + desk.HOOK_X, surfaceY, frontZ]}>
         <WorkstationAsset url={desk.HEADPHONES_URL} intensity={CONFIG.workstation.MOUSE_ENV_INTENSITY} />
       </group>

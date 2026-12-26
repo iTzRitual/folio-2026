@@ -80,7 +80,7 @@ export interface DebugSettings {
     scrollAttenuation: number;
   };
   headerExclusion: { strength: number; threshold: number; softness: number };
-  lighting: { mode: "day" | "night"; windowLight: number; lampLight: number; fillLight: number };
+  lighting: { mode: "day" | "night"; sky: "moon" | "sunset"; windowLight: number; lampLight: number; fillLight: number };
   workstation: {
     monitorPosition: { x: number; y: number; z: number };
     cabinetPosition: { x: number; y: number; z: number };
@@ -181,7 +181,7 @@ export const DEBUG_DEFAULTS: DebugSettings = {
     arcStart: CONFIG.workstation.CAMERA_ARC_START,
     maxZoomOut: CONFIG.workstation.CAMERA_MAX_ZOOM_OUT,
   },
-  lighting: { mode: CONFIG.workstation.LIGHTING_MODE, windowLight: CONFIG.workstation.WINDOW_LIGHT, lampLight: CONFIG.workstation.LAMP_LIGHT, fillLight: CONFIG.workstation.FILL_LIGHT },
+  lighting: { mode: CONFIG.workstation.LIGHTING_MODE, sky: CONFIG.workstation.STUDIO_SKY, windowLight: CONFIG.workstation.WINDOW_LIGHT, lampLight: CONFIG.workstation.LAMP_LIGHT, fillLight: CONFIG.workstation.FILL_LIGHT },
   pointerCamera: {
     enabled: CONFIG.pointerCamera.ENABLED,
     sensitivity: CONFIG.pointerCamera.SENSITIVITY,
@@ -224,3 +224,7 @@ export const DEBUG_DEFAULTS: DebugSettings = {
     deskScale: CONFIG.workstation.DESK_SCALE,
   },
 };
+
+export function studioSky({ mode, sky }: DebugSettings["lighting"]) {
+  return mode === "day" ? "day" : sky;
+}

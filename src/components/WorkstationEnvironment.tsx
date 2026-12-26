@@ -75,7 +75,7 @@ export function WorkstationEnvironment({ width, portrait }: { width: number; por
         <DesktopProxies supportY={supportY} worldScale={scale} portrait={portrait} />
       </LampPowerContext.Provider>
     </group>
-    {!portrait && journey?.contact && <StudioFloor surfaceY={supportY} />}
+    {lighting.mode === "day" && !portrait && journey?.contact && <StudioFloor surfaceY={supportY} />}
     {portrait && <DeskFloor surfaceY={supportY} centerX={w.deskPosition.x} frontZ={w.deskPosition.z + deskDepth / 2} />}
     <MusicCabinet supportY={supportY}>
       {journey?.contact && <Sleeve contact={journey.contact} model={resources.turntableModel} />}
