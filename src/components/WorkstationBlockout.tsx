@@ -8,6 +8,7 @@ import { WorkstationTextureLoader } from "./Workstation/WorkstationTextureLoader
 import { CONFIG } from "@/config/constants";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
+import { tabletFactor } from "@/lib/workstationFrame";
 import { Polaroids } from "./Mobile/Polaroids";
 import { PersonalProps } from "./WorkstationPersonalProps";
 import { LevitatingLamp } from "./LevitatingLamp";
@@ -55,7 +56,7 @@ export function DesktopProxies({ supportY, worldScale, portrait }: { supportY: n
       rotation={[0, MathUtils.degToRad(CONFIG.workstation.HEADPHONES_YAW), 0]}>
       <WorkstationAsset url={CONFIG.workstation.HEADPHONES_MODEL_URL} />
     </group>}
-    <group name="MousePad" position={[pad.x, supportY, pad.z]} scale={portrait ? [desk.PAD_SCALE.x, 1, desk.PAD_SCALE.z] : 1}>
+    <group name="MousePad" position={[pad.x, supportY, pad.z]}>
       <WorkstationAsset url={CONFIG.workstation.MOUSE_PAD_MODEL_URL} />
     </group>
     <group name="Mouse" position={[
@@ -109,7 +110,7 @@ export function WallProxies({ supportY, portrait }: { supportY: number; portrait
   const desk = CONFIG.mobile.DESK;
   const { workstation: w } = useDebugSettings();
   const aspect = useThree(state => state.size.width / state.size.height);
-  const tablet = MathUtils.smoothstep(aspect, .565, .79);
+  const tablet = tabletFactor(aspect);
   const framePosition = (mobile: Point, desktop: Point) => portrait
     ? xyz({ ...mobile, x: mobile.x + tablet * desk.FRAME_OFFSET_TABLET }, supportY)
     : xyz(desktop, supportY);

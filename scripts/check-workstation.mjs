@@ -18,7 +18,7 @@ function moduleFromSource(file, dependencies = {}) {
 const { CONFIG } = moduleFromSource("src/config/constants.ts");
 const { phonePose, workstationReveal } = moduleFromSource("src/lib/phoneReveal.ts", { three: THREE, "@/config/constants": { CONFIG } });
 const { getCRTReferenceFrame } = moduleFromSource("src/lib/crtScreen.ts", { three: THREE, "@/config/constants": { CONFIG } });
-const { workstationToScreen, createWorkstationCameraPath, workstationCameraProgress, frameMobileMonitor, mobileMonitorWidth } = moduleFromSource("src/lib/workstationFrame.ts", { three: THREE, "@/config/constants": { CONFIG } });
+const { workstationToScreen, createWorkstationCameraPath, workstationCameraProgress, frameMobileMonitor, mobileMonitorWidth, mobileSpeakers, tabletFactor } = moduleFromSource("src/lib/workstationFrame.ts", { three: THREE, "@/config/constants": { CONFIG } });
 const { applyCaseStudyCamera } = moduleFromSource("src/lib/caseStudyCamera.ts", { three: THREE, "@/config/constants": { CONFIG } });
 function boundsModel(file) {
   const raw = readFileSync(path.join(root, file));
@@ -156,6 +156,36 @@ for (const axis of ["x", "z"]) {
   assert(mouseBounds.min[axis] > padBounds.min[axis] && mouseBounds.max[axis] < padBounds.max[axis], "Entire mouse fits on the pad");
 }
 assert(!padBounds.intersectsBox(kb) && !padBounds.intersectsBox(bounds(crt.getObjectByName("CRT_Stand"))), "Pad clears the keyboard and monitor stand");
+const mobileDesk = CONFIG.mobile.DESK;
+const mobilePad = padBounds.clone().translate(new THREE.Vector3(
+  mobileDesk.PAD_CENTER.x - C.MOUSE_PAD_CENTER.x, 0, mobileDesk.PAD_CENTER.z - C.MOUSE_PAD_CENTER.z,
+));
+const mobileMouse = mouseBounds.clone().translate(new THREE.Vector3(mobileDesk.MOUSE_OFFSET.x, 0, mobileDesk.MOUSE_OFFSET.z));
+const mobileKeyboard = kb.clone().translate(new THREE.Vector3(mobileDesk.KEYBOARD_OFFSET_X, 0, 0));
+const mobileCRT = crt.clone();
+mobileCRT.rotation.y = 0;
+mobileCRT.position.copy(point(C.MONITOR_POSITION));
+mobileCRT.updateMatrixWorld(true);
+const mobileStand = bounds(mobileCRT.getObjectByName("CRT_Stand"));
+assert(mobilePad.min.x - mobileKeyboard.max.x > .01, "Portrait keyboard clears the full-size pad");
+assert(!mobilePad.intersectsBox(mobileStand), "Portrait pad clears the monitor stand");
+for (const axis of ["x", "z"]) {
+  assert(mobilePad.min[axis] > db.min[axis] && mobilePad.max[axis] < db.max[axis], "Full-size portrait pad fits the desk");
+  assert(mobileMouse.min[axis] - mobilePad.min[axis] > .01 && mobilePad.max[axis] - mobileMouse.max[axis] > .01,
+    "Portrait mouse has room to move on the pad");
+}
+const housing = bounds(mobileCRT.getObjectByName("CRT_Housing"));
+for (const aspect of [390 / 844, 320 / 568, 2 / 3, 3 / 4, .9]) {
+  const positions = mobileSpeakers(C.MONITOR_POSITION.x, tabletFactor(aspect));
+  for (const [i, position] of positions.entries()) {
+    const speaker = speakerAsset.getObjectByName(i ? "Edifier_Active" : "Edifier_Passive");
+    speaker.position.copy(point(position));
+    speaker.position.y += db.max.y;
+    const box = bounds(speaker);
+    assert(!box.intersectsBox(housing) && !box.intersectsBox(mobileStand), "Portrait speakers clear the monitor");
+    assert(!box.intersectsBox(mobilePad) && !box.intersectsBox(mobileKeyboard), "Portrait speakers clear the controls");
+  }
+}
 const can = boundsModel(`public${C.ENERGY_CAN_MODEL_URL}`);
 can.position.copy(point(C.ENERGY_CAN_POSITION));
 can.position.y += db.max.y;

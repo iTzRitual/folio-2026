@@ -2,11 +2,12 @@
 
 import { useThree } from "@react-three/fiber";
 import { createContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { Box3, Group, MathUtils, Matrix4, Mesh, Uniform, Vector2, Vector3, Vector4, type Object3D } from "three";
+import { Box3, Group, Matrix4, Mesh, Uniform, Vector2, Vector3, Vector4, type Object3D } from "three";
 import { CONFIG } from "@/config/constants";
 import { studioSky, type DebugSettings } from "@/config/debugSettings";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { bakeWorkstationShadows, type ShadowSurface } from "@/lib/workstationShadow";
+import { tabletFactor } from "@/lib/workstationFrame";
 
 const w = CONFIG.workstation;
 export const LampPowerContext = createContext<((power: number) => void) | null>(null);
@@ -107,7 +108,7 @@ export function WorkstationLighting({ scale, power, portrait, supportY, deskWidt
   const { mode, windowLight, fillLight } = lighting;
   const palette = w.LIGHT_ROOM[studioSky(lighting)];
   const { gl, scene, invalidate } = useThree();
-  const tablet = useThree(state => portrait ? MathUtils.smoothstep(state.size.width / state.size.height, .565, .79) : 0);
+  const tablet = useThree(state => portrait ? tabletFactor(state.size.width / state.size.height) : 0);
   const group = useRef<Group>(null);
   const sky = useMemo(() => new Uniform(0), []);
   const win = workstation.windowPosition;

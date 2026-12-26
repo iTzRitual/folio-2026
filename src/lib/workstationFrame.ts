@@ -44,6 +44,17 @@ export function createWorkstationCameraPath(frame: CRTFrame, settings: DebugSett
   };
 }
 
+export function tabletFactor(aspect: number) {
+  const [start, end] = CONFIG.mobile.DESK.TABLET_ASPECT;
+  return MathUtils.smoothstep(aspect, start, end);
+}
+
+export function mobileSpeakers(center: number, tablet: number) {
+  const { offset, tabletOffset, z } = CONFIG.mobile.DESK.SPEAKERS;
+  const spread = MathUtils.lerp(offset, tabletOffset, tablet);
+  return [{ x: center - spread, y: 0, z }, { x: center + spread, y: 0, z }];
+}
+
 export function mobileMonitorWidth(aspect: number, focused: boolean) {
   const desk = CONFIG.mobile.DESK;
   const tablet = MathUtils.smoothstep(aspect, .48, .82);
