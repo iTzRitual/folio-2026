@@ -1,14 +1,14 @@
 "use client";
 
-import { Canvas, useFrame, useLoader } from "@react-three/fiber";
-import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { WebGLRenderer, type WebGLRendererParameters } from "three";
+import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
+import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { PMREMGenerator, WebGLRenderer, type WebGLRendererParameters } from "three";
 import Model from "./Model";
 import { HeroText } from "./HeroText";
 import { Header } from "./Header";
 import { HeroLayoutProvider } from "../context/HeroLayoutProvider";
 import { PortfolioEffects } from "./Effects/PortfolioEffects";
-import { Environment, Stats, PerformanceMonitor, useEnvironment, useGLTF } from "@react-three/drei";
+import { Stats, PerformanceMonitor, useEnvironment, useGLTF } from "@react-three/drei";
 import { Details } from "./Details";
 import { CurlEdgeFade } from "./DetailsScene/CurlEdgeFade";
 import { ProjectPreviewOverlay } from "./DetailsScene/ProjectPreviewOverlay";
@@ -65,6 +65,28 @@ if (typeof window !== "undefined") {
   if (W.LEVITATING_LAMP.VISIBLE) useLoader.preload(WorkstationTextureLoader, W.LEVITATING_LAMP.WOOD_URL);
 }
 
+function StudioEnvironment() {
+  const gl = useThree(state => state.gl);
+  const scene = useThree(state => state.scene);
+  const environment = useEnvironment({ files: W.ENVIRONMENT_URL });
+  useLayoutEffect(() => {
+    const generator = new PMREMGenerator(gl);
+    try {
+      const target = generator.fromEquirectangular(environment);
+      const previous = scene.environment;
+      scene.environment = target.texture;
+      return () => {
+        scene.environment = previous;
+        target.dispose();
+      };
+    } finally {
+      generator.dispose();
+    }
+  }, [gl, scene, environment]);
+  useEffect(() => () => environment.dispose(), [environment]);
+  return null;
+}
+
 function SceneReady({ onReady }: { onReady: () => void }) {
   const reported = useRef(false);
   useFrame(() => {
@@ -111,7 +133,7 @@ function SceneContent({
           <ProjectHoverProvider>
             <CaseStudyProvider>
               <ThemeSweep />
-              <Environment files={CONFIG.workstation.ENVIRONMENT_URL} />
+              <StudioEnvironment />
 
               <Suspense fallback={null}>
                 <WorkstationScene readyRef={workstationReady} previewRef={workstationPreview} loopView={loopView} onProgress={onWorkstationProgress} onFailure={onFailure}>

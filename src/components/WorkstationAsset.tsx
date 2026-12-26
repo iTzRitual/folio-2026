@@ -1,73 +1,23 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo } from "react";
-import { useEnvironment, useGLTF } from "@react-three/drei";
+import { useGLTF } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
-import { Mesh, MeshStandardMaterial, PMREMGenerator, type Material, type WebGLRenderer, type WebGLRenderTarget, type Texture } from "three";
-import { CONFIG } from "@/config/constants";
-import { useDebugSettings } from "@/context/DebugSettingsContext";
+import { Mesh, MeshStandardMaterial, type Material } from "three";
 import { applyDeskFinish } from "./Workstation/deskFinishes";
 
-const environments = new WeakMap<WebGLRenderer, Map<Texture, { target: WebGLRenderTarget; users: number }>>();
-
-type WorkstationAssetProps = {
-  url: string;
-  intensity?: Record<"day" | "night", number>;
-  filterDetailMaps?: boolean;
-};
-
-function acquireEnvironment(gl: WebGLRenderer, texture: Texture) {
-  const maps = environments.get(gl) ?? new Map<Texture, { target: WebGLRenderTarget; users: number }>();
-  environments.set(gl, maps);
-  let entry = maps.get(texture);
-  if (!entry) {
-    const generator = new PMREMGenerator(gl);
-    entry = { target: generator.fromEquirectangular(texture), users: 0 };
-    generator.dispose();
-    maps.set(texture, entry);
-  }
-  const shared = entry;
-  shared.users++;
-  return {
-    texture: shared.target.texture,
-    release() {
-      if (--shared.users === 0) {
-        maps.delete(texture);
-        shared.target.dispose();
-      }
-    },
-  };
-}
-
-function applyEnvironment(materials: Material[], texture: Texture | null, anisotropy: number, filterDetailMaps: boolean) {
-  for (const material of materials) {
-    if (!(material instanceof MeshStandardMaterial)) continue;
-    material.setValues({ envMap: texture });
-    const maps = filterDetailMaps
-      ? [material.map, material.normalMap, material.roughnessMap, material.metalnessMap, material.aoMap]
-      : [material.map];
-    for (const map of maps) {
-      if (!map || map.anisotropy === anisotropy) continue;
-      map.anisotropy = anisotropy;
-      map.needsUpdate = true;
-    }
-    material.needsUpdate = true;
-  }
-}
-
-export function WorkstationAsset({ url, intensity, filterDetailMaps = false }: WorkstationAssetProps) {
+export function WorkstationAsset({ url }: { url: string }) {
   const { scene } = useGLTF(url);
-  const { lighting } = useDebugSettings();
-  const gl = useThree(state => state.gl);
-  const environment = useEnvironment({ files: CONFIG.workstation.ENVIRONMENT_URL });
   const anisotropy = useThree(state => Math.min(8, state.gl.capabilities.getMaxAnisotropy()));
   const { model, materials } = useMemo(() => {
     const model = scene.clone(true);
-    const materials: Material[] = [];
+    const materials = new Map<Material, Material>();
     const copy = (material: Material) => {
+      const existing = materials.get(material);
+      if (existing) return existing;
       const clone = material.clone();
       applyDeskFinish(clone);
-      materials.push(clone);
+      materials.set(material, clone);
       return clone;
     };
     model.traverse(object => {
@@ -78,16 +28,15 @@ export function WorkstationAsset({ url, intensity, filterDetailMaps = false }: W
     return { model, materials };
   }, [scene]);
   useLayoutEffect(() => {
-    const map = intensity && acquireEnvironment(gl, environment);
-    applyEnvironment(materials, map?.texture ?? null, anisotropy, filterDetailMaps);
-    return map?.release;
-  }, [materials, gl, environment, intensity, anisotropy, filterDetailMaps]);
-  useLayoutEffect(() => {
-    if (!intensity) return;
-    for (const material of materials) {
-      if (material instanceof MeshStandardMaterial) material.setValues({ envMapIntensity: intensity[lighting.mode] });
+    for (const material of materials.values()) {
+      if (!(material instanceof MeshStandardMaterial)) continue;
+      for (const map of [material.map, material.normalMap, material.roughnessMap, material.metalnessMap, material.aoMap]) {
+        if (!map || map.anisotropy === anisotropy) continue;
+        map.anisotropy = anisotropy;
+        map.needsUpdate = true;
+      }
     }
-  }, [materials, intensity, lighting.mode]);
+  }, [materials, anisotropy]);
   useEffect(() => () => materials.forEach(material => material.dispose()), [materials]);
   return <primitive object={model} />;
 }

@@ -9,14 +9,14 @@ const noRaycast = () => null;
 export function Block({ size, color = wood, ...props }: ThreeElements["mesh"] & { size: [number, number, number]; color?: string }) {
   return <mesh {...props} raycast={noRaycast}>
     <boxGeometry args={size} />
-    <meshStandardMaterial color={color} roughness={0.85} envMapIntensity={0.15} />
+    <meshStandardMaterial color={color} roughness={0.85} />
   </mesh>;
 }
 
 export function Cylinder({ radius, height, color = charcoal, ...props }: ThreeElements["mesh"] & { radius: number; height: number; color?: string }) {
   return <mesh {...props} raycast={noRaycast}>
     <cylinderGeometry args={[radius, radius, height, 16]} />
-    <meshStandardMaterial color={color} roughness={0.7} envMapIntensity={0.15} />
+    <meshStandardMaterial color={color} roughness={0.7} />
   </mesh>;
 }
 

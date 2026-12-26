@@ -52,14 +52,14 @@ export function SillPlant({ position }: { position: [number, number, number] }) 
   return <group name="WindowsillPlant" position={position}>
     <mesh raycast={ignore}>
       <latheGeometry args={[profile, 40]} />
-      <meshStandardMaterial name="Terracotta" color={plant.clay} roughness={.8} envMapIntensity={.2} />
+      <meshStandardMaterial name="Terracotta" color={plant.clay} roughness={.8} />
     </mesh>
     <mesh position={[0, .084, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={ignore}>
       <circleGeometry args={[.049, 40]} />
-      <meshStandardMaterial color="#33241b" roughness={1} envMapIntensity={.05} />
+      <meshStandardMaterial color="#33241b" roughness={1} />
     </mesh>
     <mesh geometry={leaves} raycast={ignore}>
-      <meshStandardMaterial name="Foliage" vertexColors side={DoubleSide} roughness={.536} envMapIntensity={.25} />
+      <meshStandardMaterial name="Foliage" vertexColors side={DoubleSide} roughness={.536} />
     </mesh>
   </group>;
 }

@@ -2,7 +2,7 @@
 
 import { useGLTF } from "@react-three/drei";
 import { useContext, useEffect, useMemo } from "react";
-import { Box3, MathUtils, Mesh, MeshStandardMaterial, Matrix4, Uniform, Vector3 } from "three";
+import { Box3, MathUtils, Mesh, Matrix4, Uniform, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { getCRTReferenceFrame } from "@/lib/crtScreen";
@@ -50,16 +50,6 @@ export function WorkstationEnvironment({ width, portrait }: { width: number; por
       });
     }
   }, [resources]);
-  useEffect(() => {
-    for (const model of [resources.keyboardModel, resources.turntableModel, resources.deskModel]) {
-      model.traverse(object => {
-        if (!(object instanceof Mesh)) return;
-        for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
-          if (material instanceof MeshStandardMaterial) material.envMapIntensity = lighting.mode === "day" ? 0.4 : 0.12;
-        }
-      });
-    }
-  }, [resources, lighting.mode]);
   const scale = width / resources.screenWidth;
   const matrix = useMemo(() => new Matrix4().makeScale(scale, scale, scale).multiply(workstationToScreen(resources, w)), [resources, scale, w]);
   const supportY = resources.supportY + w.deskPosition.y;

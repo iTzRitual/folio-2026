@@ -17,11 +17,21 @@ function assetFinish(file: string, name: string) {
   const source = materials.find((m: { name: string }) => m.name === name);
   assert.ok(source, `${file} contains ${name}`);
   const material = new MeshPhysicalMaterial({ name, roughness: source.pbrMetallicRoughness.roughnessFactor });
+  if (source.pbrMetallicRoughness.baseColorFactor) material.color.fromArray(source.pbrMetallicRoughness.baseColorFactor);
+  material.emissiveIntensity = source.extensions?.KHR_materials_emissive_strength?.emissiveStrength ?? 1;
   material.clearcoat = source.extensions?.KHR_materials_clearcoat?.clearcoatFactor ?? 0;
   material.sheen = source.extensions?.KHR_materials_sheen ? 1 : 0;
   applyDeskFinish(material);
   return material;
 }
+
+const mouse = assetFinish(CONFIG.workstation.MOUSE_MODEL_URL, "Chalk white satin ABS");
+const logo = assetFinish(CONFIG.workstation.MOUSE_MODEL_URL, "LIGHTSYNC blue");
+const surface = assetFinish(CONFIG.workstation.MOUSE_PAD_MODEL_URL, "Hard polyethylene");
+const ink = assetFinish(CONFIG.workstation.MOUSE_PAD_MODEL_URL, "SteelSeries white print");
+assert.ok(.5 < mouse.roughness && mouse.roughness < surface.roughness && surface.roughness <= ink.roughness);
+assert.ok(surface.color.r < ink.color.r && ink.color.r < mouse.color.r && mouse.color.r < .8);
+assert.ok(logo.emissiveIntensity > 0 && logo.emissiveIntensity < 1);
 
 for (const file of [CONFIG.workstation.HEADPHONES_MODEL_URL, CONFIG.mobile.DESK.HEADPHONES_URL]) {
   const band = assetFinish(file, "Soft black headband wrap");

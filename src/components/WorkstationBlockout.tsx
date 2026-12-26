@@ -39,7 +39,7 @@ function FramedArtwork({ name, position, size, rotation, texture }: {
     <Block size={[size.x - border, size.y - border, 0.003]} position={[0, 0, 0.009]} color={bone} />
     <mesh position={[0, 0, 0.012]} raycast={noRaycast}>
       <planeGeometry args={[size.x - border * 2, size.y - border * 2]} />
-      <meshStandardMaterial map={texture} roughness={0.88} envMapIntensity={0.08} />
+      <meshStandardMaterial map={texture} roughness={0.88} />
     </mesh>
   </group>;
 }
@@ -56,14 +56,14 @@ export function DesktopProxies({ supportY, worldScale, portrait }: { supportY: n
       <WorkstationAsset url={CONFIG.workstation.HEADPHONES_MODEL_URL} />
     </group>}
     <group name="MousePad" position={[pad.x, supportY, pad.z]} scale={portrait ? [desk.PAD_SCALE.x, 1, desk.PAD_SCALE.z] : 1}>
-      <WorkstationAsset url={CONFIG.workstation.MOUSE_PAD_MODEL_URL} intensity={CONFIG.workstation.MOUSE_ENV_INTENSITY} />
+      <WorkstationAsset url={CONFIG.workstation.MOUSE_PAD_MODEL_URL} />
     </group>
     <group name="Mouse" position={[
       w.mousePosition.x + mouse.x,
       supportY + CONFIG.workstation.MOUSE_PAD_THICKNESS + w.mousePosition.y,
       w.mousePosition.z + mouse.z,
     ]} rotation={[0, MathUtils.degToRad(CONFIG.workstation.PROXY_YAW.mouse), 0]}>
-      <WorkstationAsset url={CONFIG.workstation.MOUSE_MODEL_URL} intensity={CONFIG.workstation.MOUSE_ENV_INTENSITY} />
+      <WorkstationAsset url={CONFIG.workstation.MOUSE_MODEL_URL} />
     </group>
     {!portrait && <WorkstationController supportY={supportY} />}
     {CONFIG.workstation.LEVITATING_LAMP.VISIBLE && <group position={[portrait ? desk.LAMP_X : 0, 0, portrait ? desk.LAMP_Z : 0]}>
@@ -137,7 +137,7 @@ export function WallProxies({ supportY, portrait }: { supportY: number; portrait
       <Block size={[s.x, 2.5 - win.y - s.y / 2, 0.12]} position={[win.x, (2.5 + win.y + s.y / 2) / 2, wallZ]} color={wall} />
     </group>
     <group name="Window" position={xyz(win, supportY)}>
-      <WorkstationAsset url={CONFIG.workstation.WINDOW_MODEL_URL} intensity={CONFIG.workstation.WINDOW_ENV_INTENSITY} />
+      <WorkstationAsset url={CONFIG.workstation.WINDOW_MODEL_URL} />
       <LinenBlind />
       {journey?.skyline ? <CityView skyline={journey.skyline} /> : <WindowLandscape />}
     </group>
@@ -157,7 +157,7 @@ export function WallProxies({ supportY, portrait }: { supportY: number; portrait
       texture={ronaldoArtwork}
     />
     <group name="WallSkateboard" position={xyz(portrait ? desk.BOARD : w.skateboardPosition, supportY)} scale={portrait ? desk.BOARD.scale : 1} rotation={[0, 0, MathUtils.degToRad(CONFIG.workstation.PROXY_YAW.skateboard)]}>
-      <WorkstationAsset url={CONFIG.workstation.SKATEBOARD_MODEL_URL} intensity={CONFIG.workstation.SKATEBOARD_ENV_INTENSITY} />
+      <WorkstationAsset url={CONFIG.workstation.SKATEBOARD_MODEL_URL} />
     </group>
     <SillPlant position={xyz(w.plantPosition, supportY)} />
   </group>;

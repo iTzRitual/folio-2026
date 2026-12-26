@@ -65,7 +65,7 @@ export function Print({ photo, index, tablet = 0 }: { photo: Photo; index: numbe
   return (
     <mesh position={[photo.x, y, index * .0005]} rotation={[0, 0, photo.tilt]} raycast={ignore} renderOrder={index}>
       <planeGeometry args={[span, span]} />
-      <meshStandardMaterial map={texture} transparent depthWrite={false} roughness={.95} envMapIntensity={.14} />
+      <meshStandardMaterial map={texture} transparent depthWrite={false} roughness={.95} />
     </mesh>
   );
 }

@@ -3,9 +3,8 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { Box3, Mesh, MeshStandardMaterial, Vector2, Vector3, type Intersection, type Object3D } from "three";
+import { Box3, Mesh, Vector2, Vector3, type Intersection, type Object3D } from "three";
 import { portraitDesk } from "@/lib/mobileComposition";
-import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { CONFIG } from "@/config/constants";
 import { createMonitorControls } from "@/lib/monitorControls";
 import { knobNormalized, resetMonitorKnob, setMonitorKnob, toggleMonitorButton, type MonitorButton, type MonitorKnob, type MonitorState } from "@/lib/monitorState";
@@ -21,7 +20,6 @@ export function CRTMonitor({ width, monitorState, onButtonPress, locked }: {
 }) {
   const { scene } = useGLTF(CONFIG.workstation.CRT_MODEL_URL);
   const three = useThree();
-  const { lighting } = useDebugSettings();
   const reducedMotion = usePrefersReducedMotion();
   const resources = useMemo(() => {
     const model = scene.clone(true);
@@ -36,14 +34,6 @@ export function CRTMonitor({ width, monitorState, onButtonPress, locked }: {
     return { model, ...frame };
   }, [scene]);
   const { model, screenCenter, screenWidth, screenFront } = resources;
-  useEffect(() => {
-    model.traverse(object => {
-      if (!(object instanceof Mesh)) return;
-      for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
-        if (material instanceof MeshStandardMaterial) material.envMapIntensity = lighting.mode === "day" ? 0.4 : 0.12;
-      }
-    });
-  }, [model, lighting.mode]);
   useEffect(() => () => {
     model.traverse(object => {
       if (object instanceof Mesh) (Array.isArray(object.material) ? object.material : [object.material]).forEach(m => m.dispose());
