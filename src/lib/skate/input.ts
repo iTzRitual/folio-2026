@@ -25,7 +25,10 @@ export class SkateInput {
   private steer = 0;
   private drive = 0;
   private tick = 0;
+  private chargeEpoch = 0;
   private readonly until = new Map<SkateAction, number>();
+  private readonly spinUntil = new Map<SkateAction, number>();
+  private readonly spinKeys = new Set<SkateAction>();
   private readonly queue: Flick[] = [];
   private readonly buttons = new Set<SkateAction>();
   private readonly keyboard = new Map<string, SkateAction>();
@@ -34,9 +37,15 @@ export class SkateInput {
   private release?: Flick;
 
   get x() { return Number(this.wants("right")) - Number(this.wants("left")) || this.steer; }
+  get spinX() {
+    const right = this.spinKeys.has("right") || (this.spinUntil.get("right") ?? 0) > this.tick;
+    const left = this.spinKeys.has("left") || (this.spinUntil.get("left") ?? 0) > this.tick;
+    return Number(right) - Number(left) || this.steer;
+  }
   get z() { return Number(this.wants("down")) - Number(this.wants("up")) || this.drive; }
   get trick() { return this.queue[0]?.trick ?? null; }
   get charging() { return this.held("jump") || this.held("nose"); }
+  get chargeId() { return this.chargeEpoch; }
   get nose() { return this.queue[0]?.nose ?? this.held("nose"); }
 
   stick(x: number, z: number) {
@@ -73,7 +82,34 @@ export class SkateInput {
     this.sync(action);
   }
 
+  cancelHold(action: "manual" | "grind") {
+    this.set(action, false);
+    this.until.delete(action);
+    this.taps.delete(action);
+  }
+
+  private bufferDirection(action: SkateAction, active: Set<SkateAction>, until: Map<SkateAction, number>) {
+    const reverse = opposite[action];
+    if (!reverse) return;
+    until.delete(reverse);
+    if (active.has(reverse)) {
+      until.delete(action);
+      return;
+    }
+    const duration = action === "left" || action === "right" ? steer : push;
+    const start = Math.max(this.tick, until.get(action) ?? 0);
+    until.set(action, Math.min(this.tick + 2 * duration, start + duration));
+  }
+
   private sync(action: SkateAction) {
+    if (action === "left" || action === "right") {
+      const spin = this.buttons.has(action) || this.keyboard.has(action === "left" ? "KeyA" : "KeyD");
+      if (!spin) this.spinKeys.delete(action);
+      else if (!this.spinKeys.has(action)) {
+        this.spinKeys.add(action);
+        this.bufferDirection(action, this.spinKeys, this.spinUntil);
+      }
+    }
     const held = this.buttons.has(action) || [...this.keyboard.values()].includes(action);
     if (held === this.active.has(action)) return;
     if (!held) {
@@ -82,20 +118,11 @@ export class SkateInput {
         this.release = this.enqueue("ollie", action === "nose");
       return;
     }
+    if ((action === "jump" || action === "nose") && !this.charging) this.chargeEpoch++;
     this.active.add(action);
     this.taps.add(action);
     if (action === "jump" || action === "nose") this.release = undefined;
-    const reverse = opposite[action];
-    if (reverse) {
-      this.until.delete(reverse);
-      if (this.active.has(reverse)) {
-        this.until.delete(action);
-        return;
-      }
-      const duration = action === "left" || action === "right" ? steer : push;
-      const start = Math.max(this.tick, this.until.get(action) ?? 0);
-      this.until.set(action, Math.min(this.tick + 2 * duration, start + duration));
-    }
+    this.bufferDirection(action, this.active, this.until);
     if (action === "manual") this.until.delete("grind");
     if (action === "grind") this.until.delete("manual");
     if (action === "grind" || action === "manual" || action === "boost" || action === "brake") {
@@ -123,11 +150,13 @@ export class SkateInput {
       for (const action of this.active) if (!driveActions.has(action)) this.active.delete(action);
     } else {
       this.keyboard.clear();
+      this.spinKeys.clear();
       this.buttons.clear();
       this.active.clear();
       this.stick(0, 0);
     }
     this.until.clear();
+    this.spinUntil.clear();
     this.queue.length = 0;
     this.finishTick();
   }

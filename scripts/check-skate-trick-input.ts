@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
 import { FLIPS } from "@/config/skateTricks";
-import { BalanceDrag, FlickDrag, moveLabel } from "@/lib/skate/gesture";
+import { BalanceDrag, FlickDrag, FlickPointer, moveLabel } from "@/lib/skate/gesture";
 import { SkateGame } from "@/lib/skate/game";
 import { SkateInput, type SkateFlick } from "@/lib/skate/input";
 import { SkatePad } from "@/lib/skate/pad";
@@ -46,6 +46,35 @@ function drain(input: SkateInput) {
       assert(key(code, false) && !input.held(action));
       assert.deepEqual(drain(input), []);
     }
+    for (const [arrow, letter, sign] of [["ArrowLeft", "KeyA", -1], ["ArrowRight", "KeyD", 1]] as const) {
+      key(arrow, true);
+      assert.equal(input.x, sign);
+      assert.equal(input.spinX, 0);
+      input.stick(-sign * .6, 0);
+      assert.equal(input.spinX, -sign * .6);
+      input.stick(0, 0);
+      key(letter, true);
+      key(letter, false);
+      assert.equal(input.spinX, sign, "An A/D tap survives between frames even with its arrow held");
+      drain(input);
+      assert.equal(input.x, sign);
+      assert.equal(input.spinX, 0);
+      key(letter, true);
+      key(arrow, false);
+      input.clear(true);
+      assert.equal(input.spinX, sign);
+      key(letter, false);
+      assert.equal(input.spinX, 0);
+      key(arrow, true);
+      key(arrow, false);
+      assert.equal(input.x, sign);
+      assert.equal(input.spinX, 0, "A buffered arrow steers on the ground only");
+      drain(input);
+    }
+    input.set("left", true);
+    assert.equal(input.spinX, -1);
+    input.clear();
+    assert.equal(input.spinX, 0);
     key("KeyW", true);
     const stale = new FlickDrag(input);
     stale.add(40, 120);
@@ -100,6 +129,118 @@ function controller(input = new SkateInput(), advance?: (seconds: number) => voi
 
 const timeout = SKATE.pad.windowMs + 1;
 const A = 0, B = 1, X = 2;
+
+{
+  const { frame, input, events, pad, calls } = controller();
+  const { trace } = input;
+  frame(0, 1);
+  frame(-.7, -.7);
+  frame();
+  const id = trace.id, points = trace.points.slice();
+  for (const [x, y] of [[.18, 0], [.13, .13], [0, -.2], [0, 0]]) frame(x, y);
+  for (const noise of [0, 2, 6]) {
+    const click = new FlickDrag(input);
+    click.add(120, 35);
+    click.add(120 + noise, 35 - noise, true);
+    click.preview();
+    frame();
+    click.finish();
+    assert(!input.charging && !input.trick);
+    assert.equal(trace.phase, "released");
+    assert.equal(trace.id, id);
+    assert.equal(trace.label, "Kickflip");
+    assert.deepEqual(trace.points, points);
+  }
+  assert(trace.age >= 8 * SKATE.ride.tick);
+  assert.deepEqual(events, [["kickflip", false]]);
+  const next = new FlickDrag(input);
+  next.add(40, 100);
+  next.add(44, 96);
+  assert.equal(trace.id, id);
+  next.add(65, 75);
+  assert.equal(next.preview(), "Heelflip");
+  assert.equal(trace.phase, "drawing");
+  assert.equal(trace.source, "mouse");
+  assert(trace.id > id && trace.points.length === 3);
+  next.finish(true);
+  pad.reset();
+  frame(.13, .13);
+  frame(.13, .13, [9]);
+  assert.deepEqual(calls, ["on", "pause"]);
+}
+
+for (const scoop of [false, true]) {
+  const { frame, input, events } = controller();
+  frame(0, 1);
+  if (scoop) frame(-1, 0);
+  for (let i = 0; i < 12; i++) frame(i % 2 ? .06 : -.06, 0);
+  assert(!input.charging, "Drift must not extend an abandoned preload or scoop indefinitely");
+  assert.deepEqual(events, scoop ? [["shove", false]] : []);
+  assert.equal(input.trace.phase, scoop ? "released" : "idle");
+}
+
+for (const first of [1, 2]) {
+  const input = new SkateInput();
+  const pointer = new FlickPointer(input);
+  pointer.sample(first, 200, 300);
+  pointer.sample(3, 200, 300);
+  pointer.sample(3, 200, 365);
+  assert.equal(pointer.sample(2, 200, 365)?.label, "Nollie");
+  pointer.sample(2, 200, 364);
+  assert(input.held("grind") && !input.wants("manual"));
+  assert.equal(input.trace.label, "Nollie");
+  pointer.sample(2, 200, 400);
+  assert(input.held("manual") && !input.wants("grind"));
+  pointer.sample(0, 200, 400);
+  pointer.cancel();
+  assert.deepEqual(drain(input), [["ollie", true]]);
+}
+
+for (const remaining of [1, 2]) {
+  const input = new SkateInput();
+  const pointer = new FlickPointer(input);
+  pointer.sample(2, 240, 260);
+  pointer.sample(2, 240, 305);
+  pointer.sample(3, 240, 305, [{ clientX: 310, clientY: 210 }]);
+  assert(input.held("manual") && input.charging);
+  assert.equal(pointer.sample(3, 186, 233)?.label, "Kickflip");
+  pointer.sample(remaining, 186, 233);
+  assert.equal(input.held("manual"), remaining === 2);
+  assert.equal(input.charging, remaining === 1);
+  pointer.sample(0, 186, 233);
+  pointer.cancel();
+  assert.equal(input.trace.label, "Kickflip");
+  assert.deepEqual(drain(input), [["kickflip", false]]);
+}
+
+for (const manual of [true, false]) {
+  const input = new SkateInput();
+  const pointer = new FlickPointer(input);
+  pointer.sample(2, 110, 150);
+  if (manual) pointer.sample(2, 110, 185);
+  pointer.sample(3, 110, 185);
+  pointer.sample(3, 50, 125);
+  pointer.cancel();
+  assert(!input.wants("manual") && !input.wants("grind") && !input.charging);
+  assert.equal(input.trace.phase, "idle");
+  assert.deepEqual(drain(input), []);
+}
+
+{
+  const input = new SkateInput();
+  const stale = new FlickDrag(input);
+  stale.add(100, 100);
+  const next = new FlickDrag(input);
+  next.add(90, 90);
+  stale.add(100, 30);
+  stale.finish();
+  assert(input.charging && !input.trick);
+  next.add(40, 20);
+  next.finish();
+  stale.finish();
+  next.finish();
+  assert.deepEqual(drain(input), [["kickflip", false]]);
+}
 
 for (const nose of [false, true]) {
   const pull = nose ? -1 : 1;

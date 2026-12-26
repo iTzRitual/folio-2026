@@ -12,8 +12,8 @@ const keys = {
   up: 1 << 12, down: 1 << 13, left: 1 << 14, right: 1 << 15,
 };
 const held = ["swap", "grind", "manual", "boost", "brake", "reset"] as const;
-const { deadZone, pull, diagonal, scoop, windowMs } = SKATE.pad;
-const { shoulder, lift, diagonalHold, drift, centerHold, retreat, reach: minReach, rim } = SKATE_GESTURE.pad;
+const { deadZone, pull, release, diagonal, scoop, windowMs } = SKATE.pad;
+const { rest, shoulder, lift, diagonalHold, drift, centerHold, retreat, reach: minReach, rim } = SKATE_GESTURE.pad;
 
 export class SkatePad {
   scroll?: (direction: number, now: number) => void;
@@ -26,7 +26,7 @@ export class SkatePad {
   private scoops = new Scoops();
   private pullX = 0;
   private lastMotion = 0;
-  private neutral?: StrokePoint;
+  private neutral?: StrokePoint & { since: number };
   private edge?: StrokePoint;
   private pending?: { move: SkateFlick; at: number; reach: number; angle: number; tip?: StrokePoint };
   private index = -1;
@@ -81,13 +81,18 @@ export class SkatePad {
     let mask = 0;
     for (let i = 0; i < 16; i++) if (pad.buttons[i]?.pressed) mask |= 1 << i;
     const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0;
-    const centered = Math.hypot(rx, ry) < deadZone;
+    const reach = Math.hypot(rx, ry);
+    const centered = reach < release;
     if (this.waitForNeutral) {
-      if (!mask && centered) this.waitForNeutral = false;
+      if (!mask) {
+        this.waitForNeutral = false;
+        this.centering = !centered;
+      }
       return;
     }
     const pressed = mask & ~this.buttons;
-    if (pressed || pad.axes.some(value => Math.abs(value) > deadZone)) this.active?.();
+    if (pressed || reach >= release || Math.abs(pad.axes[0]) > deadZone || Math.abs(pad.axes[1]) > deadZone)
+      this.active?.();
     if ((pressed & keys.menu) || (paused && (pressed & (keys.resume | keys.leave)))) {
       this.reset();
       if (paused && (pressed & keys.leave)) this.leave();
@@ -138,7 +143,7 @@ export class SkatePad {
       this.traceId = trace.begin("pad");
     }
     trace.point(this.traceId, rx, ry);
-    const trick = this.readFlick(rx, ry, now, centered);
+    const trick = this.readFlick(rx, ry, now, reach);
     if (!trick) return;
     const nose = this.preload < 0;
     const tip = trick === "shove" || trick === "frontShove" ? this.edge
@@ -149,8 +154,9 @@ export class SkatePad {
     this.centering = !centered;
   }
 
-  private readFlick(rx: number, ry: number, now: number, centered: boolean): SkateFlick | undefined {
+  private readFlick(rx: number, ry: number, now: number, reach: number): SkateFlick | undefined {
     const { trace } = this.input;
+    const centered = reach < rest;
     if (!this.preload && Math.abs(ry) >= pull) {
       this.preload = Math.sign(ry);
       this.pullX = rx;
@@ -163,17 +169,19 @@ export class SkatePad {
       return;
     }
     const y = ry * this.preload;
-    const reach = Math.hypot(rx, ry);
     if (this.pending && (reach < this.pending.reach - retreat || centered)) return this.pending.move;
     if (centered) {
-      if (this.neutral && Math.hypot(rx - this.neutral.x, ry - this.neutral.y) > drift) {
+      const settling = !!this.neutral;
+      this.neutral ??= { x: rx, y: ry, since: now };
+      if (Math.hypot(rx - this.neutral.x, ry - this.neutral.y) > drift) {
         this.lastMotion = now;
-        this.neutral = undefined;
+        this.neutral.x = rx;
+        this.neutral.y = ry;
       }
-      this.neutral ??= { x: rx, y: ry };
       const elapsed = now - this.lastMotion;
-      if (this.scoops.active && elapsed >= centerHold) return this.scoops.shove;
-      if (elapsed >= windowMs) this.cancelFlick();
+      const expired = elapsed >= windowMs || now - this.neutral.since >= windowMs;
+      if (this.scoops.active && (expired || (settling && elapsed >= centerHold))) return this.scoops.shove;
+      if (expired) this.cancelFlick();
       return;
     }
     this.lastMotion = now;

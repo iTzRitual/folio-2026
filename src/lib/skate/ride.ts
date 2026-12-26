@@ -193,9 +193,10 @@ export class Trucks {
     this.settleSlide();
     b.braking = false;
     b.boost = damp(b.boost, 0, 6, dt);
-    if (flight && flight.kind !== "drop") this.spin(b, input.x, flight);
-    else this.steer(b, input.x, ride.dropTurn);
-    const drift = -input.x * dt * ride.airGrip;
+    const turn = input.spinX;
+    if (flight && flight.kind !== "drop") this.spin(b, turn, flight);
+    else this.steer(b, turn, ride.dropTurn);
+    const drift = -turn * dt * ride.airGrip;
     const vx = b.vx;
     b.vx = vx * Math.cos(drift) + b.vz * Math.sin(drift);
     b.vz = b.vz * Math.cos(drift) - vx * Math.sin(drift);

@@ -149,37 +149,50 @@ export class FlickStroke {
 
 export class FlickDrag extends FlickStroke {
   private charge: "jump" | "nose" = "jump";
-  private readonly id: number;
+  private readonly chargeId: number;
+  private id = 0;
 
   constructor(private readonly input: SkateInput) {
     super();
-    if (input.charging) input.cancelJump();
-    this.id = input.trace.begin("mouse");
+    if (input.charging || (input.trace.source === "pad" && input.trace.phase === "drawing")) input.cancelJump();
     input.set("jump", true);
+    this.chargeId = input.chargeId;
+  }
+
+  private get active() {
+    return this.input.charging && this.input.chargeId === this.chargeId;
   }
 
   override add(x: number, y: number, final = false) {
     super.add(x, y, final);
-    this.input.trace.point(this.id, x - this.points[0].x, y - this.points[0].y);
+    if (!this.active) return;
+    const { trace } = this.input;
+    const first = this.points[0];
+    if (this.id) trace.point(this.id, x - first.x, y - first.y);
+    else if (this.move) {
+      this.id = trace.begin("mouse");
+      for (const point of this.points) trace.point(this.id, point.x - first.x, point.y - first.y);
+    }
   }
 
   preview() {
+    if (!this.active) return "";
     const { trace } = this.input;
     const next = this.nose ? "nose" : "jump";
-    if (!trace.drawing(this.id)) return "";
-    if (this.input.charging && this.charge !== next) {
+    if (this.charge !== next) {
       this.input.set(next, true);
       this.input.set(this.charge, false);
       this.charge = next;
     }
-    trace.label = this.move ? moveLabel(this.move, this.nose) : "Flick ↑ ↓";
-    return trace.label;
+    const label = this.move ? moveLabel(this.move, this.nose) : "Flick ↑ ↓";
+    if (trace.drawing(this.id)) trace.label = label;
+    return label;
   }
 
   finish(cancel = false) {
+    if (!this.active) return;
     const { trace } = this.input;
-    if (!trace.drawing(this.id)) return;
-    if (cancel || !this.move || !this.input.charging) return this.input.cancelJump();
+    if (cancel || !this.move || !trace.drawing(this.id)) return this.input.cancelJump();
     trace.end(this.id, moveLabel(this.move, this.nose));
     this.input.flick(this.move, this.nose);
   }
@@ -189,15 +202,22 @@ export class BalanceDrag {
   private mode: "grind" | "manual" = "grind";
   private id = 0;
 
-  constructor(private readonly input: SkateInput, private readonly x: number, private readonly y: number) {
+  constructor(private readonly input: SkateInput, private x: number, private y: number) {
     input.set("grind", true);
+  }
+
+  resume(x: number, y: number) {
+    if (this.mode === "manual") return;
+    this.x = x;
+    this.y = y;
+    this.id = 0;
   }
 
   add(x: number, y: number) {
     const dx = x - this.x, dy = y - this.y;
     const { trace } = this.input;
     if (!this.input.held(this.mode)) return;
-    if (!this.id && !this.input.charging && dy >= slop && dy >= Math.abs(dx) * manualSlope)
+    if (!this.id && !this.input.charging && dy >= manual && dy >= Math.abs(dx) * manualSlope)
       this.id = trace.begin("mouse");
     trace.point(this.id, dx, dy);
     if (this.mode === "manual" || dy < manual || dy < Math.abs(dx) * manualSlope) return;
@@ -209,9 +229,49 @@ export class BalanceDrag {
 
   finish(cancel = false) {
     const { trace } = this.input;
-    this.input.set(this.mode, false);
+    if (cancel) this.input.cancelHold(this.mode);
+    else this.input.set(this.mode, false);
     if (!trace.drawing(this.id)) return;
     if (cancel || this.mode === "grind") trace.clear();
     else trace.end(this.id, trace.label);
+  }
+}
+
+export class FlickPointer {
+  private stroke?: FlickDrag;
+  private balance?: BalanceDrag;
+
+  constructor(private readonly input: SkateInput) {}
+
+  get drawing() { return !!this.stroke; }
+
+  sample(buttons: number, x: number, y: number, samples?: readonly { clientX: number; clientY: number }[]) {
+    const drawing = Boolean(buttons & 1);
+    if (buttons & 2) {
+      this.balance ??= new BalanceDrag(this.input, x, y);
+      if (!drawing && !this.stroke) this.balance.add(x, y);
+    } else if (this.balance) {
+      this.balance.finish();
+      this.balance = undefined;
+    }
+    if (this.stroke && samples) {
+      for (const point of samples) this.stroke.add(point.clientX, point.clientY);
+    }
+    if (drawing) this.stroke ??= new FlickDrag(this.input);
+    if (!this.stroke) return;
+    this.stroke.add(x, y, !drawing);
+    const result = { label: this.stroke.preview(), path: this.stroke.path };
+    if (!drawing) {
+      this.stroke.finish();
+      this.balance?.resume(x, y);
+      this.stroke = undefined;
+    }
+    return result;
+  }
+
+  cancel() {
+    this.stroke?.finish(true);
+    this.balance?.finish(true);
+    this.stroke = this.balance = undefined;
   }
 }

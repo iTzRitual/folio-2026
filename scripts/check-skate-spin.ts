@@ -65,6 +65,25 @@ function keyboardSpin(turn: "KeyA" | "KeyD", move: "ollie" | "charged" | "kickfl
 const globals = { window: globalThis.window, document: globalThis.document };
 Object.assign(globalThis, { window: keyboard, document: new EventTarget() });
 try {
+  for (const turn of ["ArrowLeft", "ArrowRight"]) {
+    const { board, input, tricks, advance, until } = session();
+    const dispose = input.bind();
+    key("KeyW", true);
+    advance(80);
+    const stroke = new FlickDrag(input);
+    stroke.add(30, 110);
+    stroke.add(30, 30);
+    stroke.finish();
+    key(turn, true);
+    advance(1);
+    assert.equal(board.mode, "air");
+    until(() => board.mode === "ride");
+    assert.deepEqual(tricks(), ["Ollie"]);
+    assert(Math.abs(board.heading) < .001);
+    advance(16);
+    assert(Math.abs(board.heading) > .05);
+    dispose();
+  }
   for (const turn of ["KeyA", "KeyD"] as const) {
     for (const move of ["ollie", "kickflip", "charged"] as const) {
       for (const fps of [10, 30, 60, 120, 144]) {
