@@ -143,6 +143,7 @@ export function finishStudio(room: Group, light?: Lighting) {
   }
   add(room);
   return {
+    room,
     add,
     dispose() {
       for (const restore of materials.values()) restore();

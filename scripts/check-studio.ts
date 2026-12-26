@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  Camera, DataTexture, Group, MathUtils, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, RepeatWrapping, Vector3, Vector4,
+  Camera, DataTexture, Group, MathUtils, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PointLight, RepeatWrapping, Vector3, Vector4,
   ShaderLib, ShaderMaterial, Texture, type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from "three";
 import { gripMaterial } from "@/components/Hands/material";
 import { createPaperSurface } from "@/components/RecordContact/paper";
 import { crtBounce } from "@/components/Workstation/crtLight";
 import { applyDeskFinish } from "@/components/Workstation/deskFinishes";
+import { subjectRoots } from "@/components/Workstation/prepareWorkstation";
 import { createSunshaft, sunlightProjection } from "@/components/Workstation/sunshaft";
 import { CONFIG } from "@/config/constants";
 import { DEBUG_DEFAULTS } from "@/config/debugSettings";
@@ -131,6 +132,17 @@ const studio = finishStudio(hands, shader => {
 const originalPhoneKey = phoneHand.customProgramCacheKey();
 const phoneModel = new Mesh(undefined, phoneHand);
 hands.add(phoneModel);
+const light = new PointLight();
+const disabled = new Group();
+disabled.visible = false;
+disabled.add(new PointLight());
+const lighting = new Group().add(light, disabled, new Mesh());
+hands.visible = false;
+assert.deepEqual(subjectRoots(lighting, paperModel), [paperModel, light]);
+assert.deepEqual(subjectRoots(lighting, hands), [paperModel, phoneModel, light]);
+assert.equal(hands.visible, false);
+assert.equal(phoneModel.parent, hands);
+assert.equal(light.parent, lighting);
 const releasePhone = studio.add(phoneModel);
 const releaseDuplicate = studio.add(phoneModel);
 releaseDuplicate();

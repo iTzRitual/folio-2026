@@ -12,19 +12,27 @@ export function scheduleWork(callback: () => void) {
 
 export type WorkstationPreview = (draw: () => void) => void;
 
+export function subjectRoots(room: Group, subject: Object3D) {
+  const roots: Object3D[] = subject instanceof Mesh ? [subject] : [...subject.children];
+  room.traverseVisible(object => {
+    if (object instanceof Light) roots.push(object);
+  });
+  return roots;
+}
+
 interface WarmupOptions {
+  subject?: Object3D;
   portfolio?: { page: Group; portrait: Object3D; desktop: Scene };
   gl: WebGLRenderer;
   camera: Camera;
   world: Scene;
   surface: Group | null;
-  progress: (fraction: number) => void;
-  complete: () => void;
-  fail: (error: unknown) => void;
+  progress?: (fraction: number) => void;
+  complete?: () => void;
+  fail?: (error: unknown) => void;
 }
 
-export function warmWorkstation({ gl, camera, world, surface, portfolio, progress, complete, fail }: WarmupOptions) {
-  const target = new WebGLRenderTarget(4, 4);
+export function warmWorkstation({ gl, camera, world, surface, subject, portfolio, progress, complete, fail }: WarmupOptions) {
   const batches: Scene[] = [];
   const collect = (roots: readonly Object3D[], environment: Scene) => {
     const lights: Light[] = [];
@@ -46,7 +54,7 @@ export function warmWorkstation({ gl, camera, world, surface, portfolio, progres
       batches.push(batch);
     }
   };
-  if (surface) collect(surface.children, world);
+  if (surface) collect(subject ? subjectRoots(surface, subject) : surface.children, world);
   if (portfolio) {
     const { page, portrait, desktop } = portfolio;
     const pageLights: Light[] = [];
@@ -56,6 +64,16 @@ export function warmWorkstation({ gl, camera, world, surface, portfolio, progres
     collect([portrait, ...pageLights], world);
     collect(desktop.children, desktop);
   }
+  if (!batches.length) {
+    complete?.();
+    return () => {};
+  }
+  const target = new WebGLRenderTarget(4, 4);
+  const release = () => {
+    if (!batches.length) return;
+    target.dispose();
+    batches.length = 0;
+  };
   let index = 0;
   let primed = false;
   let timer: number;
@@ -78,10 +96,12 @@ export function warmWorkstation({ gl, camera, world, surface, portfolio, progres
           for (const object of culled) object.frustumCulled = true;
         }
         index++;
-        progress(index / batches.length);
+        progress?.(index / batches.length);
         if (index < batches.length) gl.compile(batches[index], camera);
       }
     } catch (error) {
+      release();
+      if (!fail) throw error;
       fail(error);
       return;
     } finally {
@@ -89,11 +109,10 @@ export function warmWorkstation({ gl, camera, world, surface, portfolio, progres
     }
     if (index < batches.length) timer = window.setTimeout(step, 0);
     else {
-      target.dispose();
-      batches.length = 0;
-      complete();
+      release();
+      complete?.();
     }
   };
   timer = window.setTimeout(step, 0);
-  return () => { window.clearTimeout(timer); target.dispose(); };
+  return () => { window.clearTimeout(timer); release(); };
 }

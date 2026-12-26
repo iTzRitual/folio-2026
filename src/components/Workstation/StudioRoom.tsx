@@ -6,6 +6,7 @@ import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import type { CRTDisplayHandle } from "../CRTDisplay";
 import { crtBounce } from "./crtLight";
 import { createSunshaft } from "./sunshaft";
+import { scheduleWork, warmWorkstation } from "./prepareWorkstation";
 import { finishStudio } from "./studioSurfaces";
 
 type Surfaces = ReturnType<typeof finishStudio>;
@@ -13,10 +14,24 @@ const StudioMaterials = createContext<RefObject<Surfaces | null> | null>(null);
 
 export function useStudioSubject(subject: Object3D | RefObject<Object3D | null>) {
   const surfaces = useContext(StudioMaterials);
+  const getScene = useThree(state => state.get);
   useLayoutEffect(() => {
-    const root = "current" in subject ? subject.current : subject;
-    if (root) return surfaces?.current?.add(root);
-  }, [surfaces, subject]);
+    const model = "current" in subject ? subject.current : subject;
+    if (!model || !surfaces) return;
+    const release = surfaces.current?.add(model);
+    let cancel = scheduleWork(() => {
+      const room = surfaces.current?.room;
+      if (!room) return;
+      const { gl, camera, scene } = getScene();
+      const view = camera.clone();
+      view.layers.mask = model.layers.mask;
+      cancel = warmWorkstation({ gl, camera: view, world: scene, surface: room, subject: model });
+    });
+    return () => {
+      cancel();
+      release?.();
+    };
+  }, [surfaces, subject, getScene]);
 }
 
 type Props = {
