@@ -30,7 +30,7 @@ function headroom({ base, profile }: Ramp, i: number, y: number) {
 export class DeckContacts {
   private readonly hull = new BoardHull();
   private readonly obstacles = new Obstacles();
-  private readonly previous = { x: 0, y: 0, z: 0, ground: 0, mode: "ride" as SkateBoard["mode"], heading: 0, yaw: 0 };
+  private readonly previous = { x: 0, y: 0, z: 0, ground: 0, deckY: 0, mode: "ride" as SkateBoard["mode"], heading: 0, yaw: 0 };
 
   reset() {
     this.obstacles.reset();
@@ -43,6 +43,7 @@ export class DeckContacts {
     p.y = b.y;
     p.z = b.z;
     p.ground = b.ground;
+    p.deckY = b.support.y;
     p.mode = b.mode;
     p.heading = b.heading;
     p.yaw = b.yaw;
@@ -83,7 +84,8 @@ export class DeckContacts {
     const side = p[cross] < min ? -1 : p[cross] > max ? 1 : 0;
     const underneath = kind === "bridge" && p.y + step < top && p.y < underside(ramp, center, i);
     const movingOut = (b[cross] - p[cross]) * side > 0 && p.y + tuning.overhang >= top;
-    const above = side && b.mode === "air" && p.y + step >= top && p.y > step;
+    const above = side && b.mode === "air" && p.y > step &&
+      (p.y + step >= top || (kind === "bridge" && !underneath && p.mode === "air" && p.deckY >= top));
     const onFace = !side && p[axis] >= start && p[axis] <= end && p.y + step >= top;
     const riding = contains(ramp, b.x, b.z) && Math.abs(b.ground - rampHeight(ramp, b.x, b.z)) < 1e-6;
     if (seated && riding && b.mode !== "air" && !side && b.mode !== "grind") return false;

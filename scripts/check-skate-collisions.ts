@@ -154,4 +154,18 @@ for (const portrait of [false, true]) {
   assert(b.ground > .02 && Math.abs(b.z + .01145) < .001);
 }
 
+{
+  const park = createPark(false);
+  const contacts = new DeckContacts();
+  const b = spawnBoard(park);
+  Object.assign(b, { x: -.38903, y: .21881, z: -.49201, mode: "air" });
+  Object.assign(b.support, { x: -.39259, y: .22772, z: -.49113, yaw: 1.05372, pitch: .13822, roll: -.36064 });
+  contacts.begin(b);
+  Object.assign(b, { x: -.38836, y: .21926, z: -.49243, vx: .08096, vy: .04288, vz: -.05127 });
+  Object.assign(b.support, { x: -.38872, y: .22653, z: -.49176, yaw: 1.08303, pitch: .10498, roll: -.28322 });
+  assert(!contacts.resolve(park, b));
+  assert(Math.hypot(b.x + .38903, b.z + .49201) < .006, "A speaker grazing the tail must not throw the deck off the bridge");
+  assert(interference(park.ramps[5], b.support) < .001);
+}
+
 console.log("PASS: " + trials + " ramp impacts, jumps and low clearances plus overlapping contacts checked against the board model.");
