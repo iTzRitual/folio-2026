@@ -329,7 +329,9 @@ export const CONFIG = {
     },
     BLIND: {
       width: .807,
-      drop: .224,
+      drop: .406,
+      pull: .52,
+      transmission: .14,
       top: .454,
       inset: .058,
       shade: { moon: "#727693", sunset: "#a58974" },

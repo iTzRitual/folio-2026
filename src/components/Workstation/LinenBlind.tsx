@@ -30,7 +30,7 @@ const fragment = `
     float rim = min(vUv.x, 1. - vUv.x);
     float shade = smoothstep(0., .16, rim) * (1. - smoothstep(.7, 1., vUv.y));
     vec3 linen = dye * (.2 + shade * .36) * (fold + grain - hem * .32 - seam * .17);
-    gl_FragColor = vec4(linen, .86 + .05 * hem + .06 * grain);
+    gl_FragColor = vec4(linen, ${1 - blind.transmission} + .05 * hem + .06 * grain);
     #include <colorspace_fragment>
   }
 `;
@@ -54,11 +54,11 @@ export function LinenBlind() {
       <meshStandardMaterial color={color} roughness={.94} />
     </mesh>
     <group position={[blind.width / 2 + .009, 0, .013]}>
-      <mesh position-y={-.175} raycast={ignore}>
-        <cylinderGeometry args={[.0017, .0017, .35, 7]} />
+      <mesh position-y={-blind.pull / 2} raycast={ignore}>
+        <cylinderGeometry args={[.0017, .0017, blind.pull, 7]} />
         <meshStandardMaterial color="#cdb28a" roughness={.95} />
       </mesh>
-      <mesh position-y={-.356} raycast={ignore}>
+      <mesh position-y={-blind.pull - .006} raycast={ignore}>
         <cylinderGeometry args={[.004, .008, .021, 16]} />
         <meshStandardMaterial color="#b68045" roughness={.34} metalness={.33} />
       </mesh>

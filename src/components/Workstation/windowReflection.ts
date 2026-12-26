@@ -3,7 +3,7 @@ import { CONFIG } from "@/config/constants";
 import { panorama } from "../WindowLandscape/view";
 
 const { left, arc, span, top } = panorama;
-const { WINDOW_SIZE, SURFACES: { reflection } } = CONFIG.workstation;
+const { WINDOW_SIZE, BLIND: blind, SURFACES: { reflection } } = CONFIG.workstation;
 const varyings = `
   varying vec3 vWindowOffset;
   varying vec3 vReflectedRay;
@@ -23,6 +23,8 @@ const reflectionFragment = `
     vec2 boundary = abs(hit) - vec2(${WINDOW_SIZE.x * .5}, ${WINDOW_SIZE.y * .5});
     float width = ${reflection.penumbra} * roughnessFactor;
     float opening = 1. - smoothstep(-width, width, max(boundary.x, boundary.y));
+    float blindY = hit.y + ${blind.inset} * vReflectedRay.y / vReflectedRay.z - ${blind.top - blind.drop};
+    opening *= mix(1., ${blind.transmission}, smoothstep(-width, width, blindY));
     float angle = atan(vReflectedRay.x, -vReflectedRay.z);
     float slope = vReflectedRay.y / length(vReflectedRay.xz);
     vec2 skyUv = (vec2(angle, slope) - vec2(${left}, ${top - span})) / vec2(${arc}, ${span});

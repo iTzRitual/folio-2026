@@ -80,7 +80,7 @@ const declarations = `
   }
   float clothTransmission(vec3 p) {
     float y = p.y + ${sun.centerY + dy * blind.inset};
-    return mix(1., .14, smoothstep(${blind.top - blind.drop - .02}, ${blind.top - blind.drop + .02}, y));
+    return mix(1., ${blind.transmission}, smoothstep(${blind.top - blind.drop - .02}, ${blind.top - blind.drop + .02}, y));
   }
   float sunlight(vec3 p, float cosine) {
     vec2 gap = openingHalf - abs(p.xy);
