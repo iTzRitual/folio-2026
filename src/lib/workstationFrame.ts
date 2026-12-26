@@ -18,7 +18,8 @@ export function focusDesktopMonitor(camera: PerspectiveCamera, screenWidth: numb
   const span = 2 * Math.tan(MathUtils.degToRad(camera.fov) / 2);
   const wide = MathUtils.smootherstep(panel, 0, 1);
   const fit = Math.min(height, camera.aspect * TV_FOCUS.SCREEN_WIDTH / PLANE_ASPECT);
-  const distance = screenWidth / (span * PLANE_ASPECT * MathUtils.lerp(fit, TV_FOCUS.PANEL_HEIGHT, wide));
+  const panelFit = Math.min(TV_FOCUS.PANEL_HEIGHT, camera.aspect * TV_FOCUS.PANEL_WIDTH / PLANE_ASPECT);
+  const distance = screenWidth / (span * PLANE_ASPECT * MathUtils.lerp(fit, panelFit, wide));
   const start = camera.position.z - PLANE_Z;
   const dolly = start * t / MathUtils.lerp(distance, start, t);
   camera.position.x *= 1 - dolly;

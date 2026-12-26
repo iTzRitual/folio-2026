@@ -146,6 +146,10 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
       await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     };
     await send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    await tapScene("Use controls");
+    await wait(`!!${leave} && !${tv} && !!document.querySelector('button[aria-pressed="true"]')`);
+    await escape();
+    await wait(`!!${tv} && !${leave}`);
     await tapScene("View CV");
     await at(contact);
     await wait(activeCV);

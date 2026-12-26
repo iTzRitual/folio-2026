@@ -136,12 +136,15 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     framing.current.height = height;
     setPanelOpen(false);
   }, []);
-  const focusMonitor = useCallback((focused: boolean, code = false) => {
+  const focusMonitor = useCallback((focused: boolean, code = false, controls = false) => {
     if (focused && !framing.current.active) return;
     framing.current.focused = focused;
     framing.current.openCode = focused && code;
-    if (focused) setPanelOpen(false);
-    if (focused && !monitorState.power) monitorState.power = true;
+    if (focused) {
+      if (!framing.current.zoom) framing.current.panel = Number(controls);
+      setPanelOpen(controls);
+    }
+    if (focused && !controls && !monitorState.power) monitorState.power = true;
   }, [monitorState]);
   const { inputMode, qualityTier } = useSceneCapabilities();
   const { theme, setTheme } = useTheme();

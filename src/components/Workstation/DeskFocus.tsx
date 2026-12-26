@@ -14,7 +14,7 @@ const origin = (): [number, number] => [0, 0];
 
 type FocusProps = {
   framing: RefObject<{ active: boolean; focused: boolean; zoom: number; height: number }>;
-  onFocus: (focused: boolean, code?: boolean) => void;
+  onFocus: (focused: boolean, code?: boolean, controls?: boolean) => void;
   panel: boolean;
   onDesktop: () => void;
   onPanel: (open: boolean) => void;
@@ -56,7 +56,7 @@ function FocusTools({ framing, onFocus, panel, onPanel, onResize, onDesktop }: F
 
   return <>
     <button type="button" className={styles.controls} aria-pressed={panel} onClick={() => onPanel(!panel)}>
-      {panel ? "Zoom in" : "Controls"}
+      {panel ? "Use TV" : "Use controls"}
     </button>
     {debug && <div className={styles.tuner} data-lenis-prevent="">
       <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>CRT / {height}% {expanded ? "−" : "+"}</button>
@@ -77,12 +77,14 @@ export function DeskFocus({ room, framing, contact, visit, onFocus, ...tools }: 
   visit: NonNullable<Journey["visit"]>;
 }) {
   const tv = useRef<HTMLButtonElement>(null);
+  const controlsButton = useRef<HTMLButtonElement>(null);
   const keys = useRef<HTMLButtonElement>(null);
   const sleeve = useRef<HTMLButtonElement>(null);
   const turntable = useRef<HTMLButtonElement>(null);
   const leave = useRef<HTMLButtonElement>(null);
   const focusReturn = useRef<HTMLButtonElement | null>(null);
   const targets = useMemo(() => ({
+    controls: actionProjection("CRT_ControlPanel"),
     tv: actionProjection("CRT_Housing"),
     keys: actionProjection("Keyboard_Chassis", "Keyboard_Legends"),
     sleeve: actionProjection("RecordSleeve"),
@@ -118,10 +120,12 @@ export function DeskFocus({ room, framing, contact, visit, onFocus, ...tools }: 
     const focused = !!visible && lens.focused && lens.active;
     if (scene && (desk || reading || focused)) targets.tv.project(scene, camera, size.width, size.height);
     if (scene && desk) {
+      targets.controls.project(scene, camera, size.width, size.height);
       targets.keys.project(scene, camera, size.width, size.height);
       targets.sleeve.project(scene, camera, size.width, size.height);
       targets.turntable.project(scene, camera, size.width, size.height);
     }
+    targets.controls.place(controlsButton.current, desk);
     targets.tv.place(tv.current, desk);
     targets.tv.place(contact.back.current, reading);
     targets.keys.place(keys.current, desk);
@@ -137,14 +141,15 @@ export function DeskFocus({ room, framing, contact, visit, onFocus, ...tools }: 
     }
   }, .65);
 
-  function enter(button: HTMLButtonElement, code = false) {
+  function enter(button: HTMLButtonElement, code = false, controls = false) {
     if (!framing.current.active || framing.current.zoom || rootScrollLock.active) return;
     focusReturn.current = button.matches(":focus-visible") ? button : null;
-    onFocus(true, code);
+    onFocus(true, code, controls);
   }
 
   return <Html calculatePosition={origin} wrapperClass="workstation-control-overlay" zIndexRange={[3, 3]}>
     <SceneAction ref={tv} label="Use TV" hidden onClick={event => enter(event.currentTarget)} />
+    <SceneAction ref={controlsButton} label="Use controls" hidden onClick={event => enter(event.currentTarget, false, true)} />
     <SceneAction ref={keys} label="Open code" hidden onClick={event => enter(event.currentTarget, true)} />
     <SceneAction ref={turntable} label="View CV" hidden tabIndex={-1} onClick={() => visit("cv")} />
     <SceneAction ref={sleeve} label="View CV" hidden onClick={() => visit("cv")} />

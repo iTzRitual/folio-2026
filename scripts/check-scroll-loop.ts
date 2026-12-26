@@ -48,8 +48,12 @@ const close = (x: number, y: number) => assert.ok(Math.abs(x - y) < 1e-8, `${x} 
     assert.ok(corner.x <= TV_FOCUS.SCREEN_WIDTH + 1e-6 && corner.y <= TV_FOCUS.SCREEN_HEIGHT + 1e-6);
     focusDesktopMonitor(camera, 1, 1, TV_FOCUS.SCREEN_HEIGHT, 1);
     camera.updateMatrixWorld();
-    const controls = new Vector3(.51, -.65, z + .12).project(camera);
-    assert.ok(controls.y > -1 && controls.x < 1, "The power switch stays on screen");
+    for (const x of [-.54, .54]) {
+      for (const y of [-.72, -.54]) {
+        const edge = new Vector3(x, y, z + .12).project(camera);
+        assert.ok(Math.abs(edge.y) < .6 && Math.abs(edge.x) < 1, "Both rows of CRT controls stay in reach");
+      }
+    }
     shell.position.z = 5;
     assert.equal(hotspot.project(room, camera, width, height), false);
     assert.equal(hotspot.contains(width / 2, height / 2), false);
