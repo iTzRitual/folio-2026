@@ -14,7 +14,7 @@ import { CONFIG } from "@/config/constants";
 import { useFontsReady } from "@/hooks/useFontsReady";
 import { usePageScrollRuntime } from "@/hooks/usePageScrollRuntime";
 import { pageScrollEasing } from "@/lib/pageScrollMotion";
-import { wrapScroll, type LoopVariant } from "@/lib/scrollLoop";
+import type { LoopVariant } from "@/lib/scrollLoop";
 import { useTheme } from "@/context/ThemeContext";
 import { useSceneRecovery } from "@/hooks/useSceneRecovery";
 import { createDeskStop } from "@/components/RecordContact/deskStop";
@@ -77,25 +77,24 @@ export default function Home() {
             return { ...DEBUG_DEFAULTS, lighting: { ...DEBUG_DEFAULTS.lighting, sky } };
         });
     const bioVariant = debugSettings.bio.variant;
+    const stop = useMemo(() => createDeskStop(), []);
     const { lenisRef, overflowViewports } = usePageScrollRuntime({
         enabled: !rendererFailed,
         loopEnabled,
+        onLoopFrame: stop.afterScroll,
         bioVariant,
         fontsReady,
         removeLoader,
         prefersReducedMotion,
     });
 
-    const stop = useMemo(() => createDeskStop(), []);
     const options = useMemo<LenisOptions>(() => ({
         ...LENIS_OPTIONS,
         infinite: loopEnabled,
         syncTouch: loopEnabled,
         virtualScroll: data => {
-            const lenis = lenisRef.current?.lenis;
             if (data.event.defaultPrevented) return false;
-            const y = lenis?.targetScroll ?? window.scrollY;
-            return stop.virtualScroll(data, loopEnabled ? wrapScroll(y, lenis?.limit) : y);
+            return stop.virtualScroll(data, lenisRef.current?.lenis);
         },
     }), [lenisRef, stop, loopEnabled]);
     const page = (

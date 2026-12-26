@@ -82,6 +82,7 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     assert.equal(await evaluate("scrollY"), 0);
     const mask = `getComputedStyle(${paper}.firstElementChild).maskImage`;
     const limit = await evaluate("document.documentElement.scrollHeight - innerHeight");
+    const desk = await evaluate("document.querySelector('[data-record-distance]').offsetTop - innerHeight");
     const contact = await evaluate("document.querySelector('[data-loop-distance]').offsetTop - innerHeight");
     const middle = Math.round(contact + (limit - contact) * .6);
     const at = y => wait(`Math.abs(scrollY - ${y}) <= 1`);
@@ -90,7 +91,27 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
       await writeFile(path.join(directory, `site-${name}.jpg`), Buffer.from(data, "base64"));
     };
     await wheel(limit);
-    await at(await evaluate("document.querySelector('[data-record-distance]').offsetTop - innerHeight"));
+    await at(desk);
+    await wheel(contact - desk);
+    await new Promise(resolve => setTimeout(resolve, 165));
+    await wheel(middle - contact);
+    const liftFrames = await evaluate(`(async () => {
+      const sheet = ${paper};
+      const end = performance.now() + 15000;
+      let frames = 0;
+      while (scrollY < ${middle - 1} && performance.now() < end) {
+        await new Promise(requestAnimationFrame);
+        if (sheet.hidden) continue;
+        if (sheet.style.getPropertyValue('--projection').startsWith('matrix3d(')) frames++;
+        if (sheet.style.getPropertyValue('--presence') >= .5) return frames;
+      }
+      return 0;
+    })()`);
+    assert.ok(liftFrames >= 5, "A fast second wheel must show the moving sheet and the raised CV before the wave");
+    await at(middle);
+    await wheel(desk - middle);
+    await at(desk);
+    await wait(`${paper}.hidden`);
     await wheel(limit);
     await at(contact);
     await wait(activeCV);
@@ -128,7 +149,7 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await wait(`!document.querySelector('[data-loop-distance]') && ${activeCV}`);
     await checkActions();
-    return "PASS: homepage stops at the workstation and CV, waves to the hero, restores the floating controls in reverse and ends at contact for reduced motion.";
+    return "PASS: fast scrolling completes the lift before the wave, the homepage stops at the workstation and CV, wraps to the hero, restores controls in reverse and ends at contact for reduced motion.";
   }
   await wait("!!document.querySelector('[data-loop-controls]') && scrollY > 0 && document.fonts.status === 'loaded'");
   if (process.env.LOOP_FRAMES) await new Promise(resolve => setTimeout(resolve, 4500));

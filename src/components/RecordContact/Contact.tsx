@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useMemo, useRef, type RefObject, type ReactNode } from "react";
 import { settleScroll } from "./settleScroll";
-import type { LenisRef } from "lenis/react";
+import { useLenis, type LenisRef } from "lenis/react";
 import type { DeskStop } from "./deskStop";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
@@ -53,6 +53,7 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
   const previewMessages = pathname === "/lab/messages" || pathname === "/lab/hands";
   const messages = previewMessages || pathname === "/" || pathname === "/debug";
   const journey = useMemo(() => createRecordJourney(reduced, messages), [reduced, messages]);
+  useLenis(stop.nativeScroll);
 
   useLayoutEffect(() => {
     if (!previewMessages || !ready) return;
@@ -72,7 +73,7 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
     const preview = pathname === "/lab/loops";
     const inRoom = preview || messages;
     const active = inRoom && !reduced;
-    const detach = active ? stop.listen() : undefined;
+    const detach = active ? stop.listen(preview ? undefined : journey.contact) : undefined;
     const release = active ? settleScroll(spacer, () => lenisRef.current?.lenis) : undefined;
     const arrive = () => {
       if (journey.contact) journey.contact.arrival = 0;

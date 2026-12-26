@@ -45,3 +45,54 @@ export function loopProgress(y: number, start: number, limit: number) {
   if (y <= start || y >= limit) return 0;
   return (y - start) / (limit - start);
 }
+
+type PickupFrame = {
+  from: number;
+  current: number;
+  target: number;
+  limit: number;
+  progress: number;
+};
+
+export class PickupGate {
+  private remaining = 0;
+  private edge = Infinity;
+
+  setLoopStart(start: number) {
+    const edge = Math.floor(start) - 1;
+    if (this.edge !== edge) this.cancel();
+    this.edge = edge;
+  }
+
+  cancel() {
+    this.remaining = 0;
+  }
+
+  reverseOffset(scroll: number, ahead: number, progress: number) {
+    if (progress >= CONFIG.workstation.PAPER.LIFT_END || scroll > this.edge + 1) return 0;
+    return scroll + ahead > this.edge ? Math.max(0, ahead) : 0;
+  }
+
+  get waiting() {
+    return this.remaining > 0;
+  }
+
+  advance({ from, current, target, limit, progress }: PickupFrame) {
+    if (target < from || limit <= this.edge) {
+      this.cancel();
+      return;
+    }
+    if (Math.abs(from - this.edge) > 1) this.cancel();
+    if (this.waiting && progress === 1) {
+      const destination = Math.min(limit, target + this.remaining);
+      this.cancel();
+      return { destination, immediate: false };
+    }
+    if (current <= from || (!this.waiting && progress >= CONFIG.workstation.PAPER.LIFT_END)) return;
+    const gap = this.edge - wrapScroll(from, limit);
+    const distance = gap < -1 ? gap + limit : Math.max(0, gap);
+    if (current - from <= distance) return;
+    this.remaining = Math.min(limit - this.edge, this.remaining + target - from - distance);
+    return { destination: this.edge, immediate: true };
+  }
+}

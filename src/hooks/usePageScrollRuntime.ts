@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type Lenis from "lenis";
 import type { LenisRef } from "lenis/react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -21,6 +22,7 @@ const RESIZE_DEBOUNCE_MS = 150;
 interface PageScrollRuntimeOptions {
   enabled?: boolean;
   loopEnabled?: boolean;
+  onLoopFrame?: (lenis: Lenis, from: number, target: number, loopStart: number) => void;
   bioVariant: BioVariant;
   fontsReady: boolean;
   removeLoader: boolean;
@@ -30,6 +32,7 @@ interface PageScrollRuntimeOptions {
 export function usePageScrollRuntime({
   enabled = true,
   loopEnabled = false,
+  onLoopFrame,
   bioVariant,
   fontsReady,
   removeLoader,
@@ -137,6 +140,8 @@ export function usePageScrollRuntime({
     };
     const unsubscribe = subscribeRootScrollLock(syncLock);
     syncLock();
+    let height = 0;
+    let loopStart = 0;
     const update = (time: number) => {
       const instance = getInstance();
       if (!instance) return;
@@ -152,7 +157,16 @@ export function usePageScrollRuntime({
         instance.start();
         wasLocked = false;
       }
+      const from = instance.animatedScroll;
+      const target = instance.targetScroll;
       instance.raf(time * 1000);
+      if (loopEnabled && onLoopFrame) {
+        if (height !== window.innerHeight) {
+          height = window.innerHeight;
+          loopStart = scrollTimeline(height, overflowViewports, true).loopStart;
+        }
+        onLoopFrame(instance, from, target, loopStart);
+      }
     };
     gsap.ticker.add(update);
     gsap.ticker.lagSmoothing(0);
@@ -162,7 +176,7 @@ export function usePageScrollRuntime({
       if (wasLocked) activeInstance?.start();
       gsap.ticker.remove(update);
     };
-  }, [enabled, removeLoader, prefersReducedMotion]);
+  }, [enabled, removeLoader, prefersReducedMotion, loopEnabled, onLoopFrame, overflowViewports]);
 
   useEffect(() => {
     if ("scrollRestoration" in window.history) {

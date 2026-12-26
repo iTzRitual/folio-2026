@@ -3,7 +3,7 @@ import { Group, Matrix4, Mesh, PerspectiveCamera, Vector3, Vector4 } from "three
 import { CONFIG } from "@/config/constants";
 import { DEBUG_DEFAULTS } from "@/config/debugSettings";
 import { LoopView } from "@/components/Workstation/LoopView";
-import { DRIFT_VARIANTS, LOOP_VARIANTS, LOOP_VIEWPORTS, loopFamily, loopFromId, loopProgress, loopScrollDelta, scrollTimeline, wrapScroll } from "@/lib/scrollLoop";
+import { DRIFT_VARIANTS, LOOP_VARIANTS, LOOP_VIEWPORTS, PickupGate, loopFamily, loopFromId, loopProgress, loopScrollDelta, scrollTimeline, wrapScroll } from "@/lib/scrollLoop";
 import { driftInkMask, driftPhase, setDriftFront } from "@/components/RecordContact/drift";
 import { createRecordJourney } from "@/components/RecordContact/camera";
 import { createLetterPose, paperLift, paperEdgeX, paperWidth } from "@/components/RecordContact/letterPose";
@@ -107,6 +107,43 @@ for (const height of [375, 722, 844, 1440]) {
     close(loopScrollDelta(0, desk, 0), desk);
   }
 }
+
+{
+  const { desk, contact, loopStart, limit } = scrollTimeline(901, 1.37, true);
+  const gate = new PickupGate();
+  gate.setLoopStart(loopStart);
+  const step = (progress: number, from: number, current: number, target = current) =>
+    gate.advance({ progress, from, current, target, limit });
+  const middle = Math.round((loopStart + limit) / 2);
+  assert.equal(step(paper.TOUCH, desk, contact, middle), undefined);
+  assert.equal(step(paper.DRAG_END, contact, desk), undefined);
+  assert.equal(step(0, 0, -limit / 4), undefined);
+  assert.equal(step(paper.LIFT_END, contact, middle), undefined);
+  close(gate.reverseOffset(desk, contact - desk, paper.TOUCH), 0);
+  close(gate.reverseOffset(desk, middle - desk, paper.TOUCH), middle - desk);
+  close(gate.reverseOffset(contact, middle - contact, 1), 0);
+
+  const hold = step(paper.TOUCH, contact, loopStart + 10, middle);
+  assert.ok(hold?.immediate && hold.destination >= contact && hold.destination < loopStart);
+  const edge = hold.destination;
+  assert.equal(step(.999, edge + .2, edge + .2), undefined);
+  const resume = step(1, edge + .2, edge + .2);
+  assert.ok(resume && !resume.immediate);
+  assert.equal(Math.round(resume.destination), middle);
+  assert.equal(step(1, edge, middle), undefined, "The continuation runs once");
+  for (const turn of [-1, 0, 3]) {
+    assert.deepEqual(step(paper.TOUCH, turn * limit + desk, (turn + 2) * limit + 50), hold);
+    assert.deepEqual(step(paper.UNDER_EDGE, edge + .2, edge + 20), hold);
+    assert.deepEqual(step(1, edge, edge), { destination: limit, immediate: false });
+  }
+  assert.deepEqual(step(paper.TOUCH, contact, middle), hold);
+  assert.equal(step(paper.DRAG_END, edge, contact), undefined);
+  assert.equal(step(1, edge, edge), undefined, "Reversal clears the previous destination");
+  assert.deepEqual(step(paper.TOUCH, contact, middle), hold);
+  gate.cancel();
+  assert.equal(step(1, edge, edge), undefined, "Interruption leaves no delayed navigation");
+}
+console.log("PASS: the pickup holds fast forward motion, resumes once and cancels on interruption.");
 
 const frame = { screenCenter: new Vector3(0, 0.17, 0.15), screenWidth: 0.18, screenFront: 0.16, supportY: 0 };
 for (const aspect of [360 / 915, 390 / 844, 320 / 568, 768 / 1024]) {
