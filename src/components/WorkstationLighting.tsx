@@ -2,7 +2,7 @@
 
 import { useThree } from "@react-three/fiber";
 import { createContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { Box3, Group, Matrix4, Mesh, Uniform, Vector2, Vector3, Vector4, type Object3D } from "three";
+import { Box3, Group, Light, Matrix4, Mesh, Uniform, Vector2, Vector3, Vector4, type Object3D } from "three";
 import { CONFIG } from "@/config/constants";
 import { studioSky, type DebugSettings } from "@/config/debugSettings";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
@@ -110,6 +110,11 @@ export function WorkstationLighting({ scale, power, portrait, supportY, deskWidt
   const { gl, scene, invalidate } = useThree();
   const tablet = useThree(state => portrait ? tabletFactor(state.size.width / state.size.height) : 0);
   const group = useRef<Group>(null);
+  useLayoutEffect(() => {
+    group.current?.traverse(object => {
+      if (object instanceof Light) object.layers.enable(CONFIG.mobile.PHONE.LAYER);
+    });
+  }, []);
   const sky = useMemo(() => new Uniform(0), []);
   const win = workstation.windowPosition;
   const windowPosition = useMemo(() => new Vector3(win.x, supportY + win.y + w.LIGHT_WINDOW_LIFT,

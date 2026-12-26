@@ -1,13 +1,14 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useContext, useEffect, useMemo, useRef, type RefObject } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { CONFIG } from "@/config/constants";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { portraitDesk } from "@/lib/mobileComposition";
 import { usePhoneGrip } from "../Hands/useGrip";
+import { useStudioSubject } from "../Workstation/StudioRoom";
 import { PhoneDevice } from "./PhoneDevice";
 import { phonePose } from "@/lib/phoneReveal";
 import type { PortfolioCapture } from "../Workstation/PortfolioCapture";
@@ -72,15 +73,22 @@ void main(){
 export function PhoneReveal({
   surface,
   capture,
+  scale,
 }: {
   surface: RefObject<THREE.Group | null>;
   capture: PortfolioCapture;
+  scale: number;
 }) {
   const { revealProgressRef } = useHeroTransition();
   const journey = useContext(SceneJourneyContext);
   const foreground = useRef<THREE.Group>(null);
   const device = useRef<THREE.Group>(null);
+  const mask = useRef(0);
   const grip = usePhoneGrip();
+  useStudioSubject(device);
+  useLayoutEffect(() => {
+    foreground.current?.traverse(object => object.layers.set(phone.LAYER));
+  }, []);
   const resources = useMemo(() => {
     const target = new THREE.WebGLRenderTarget(1, 1);
     target.texture.colorSpace = THREE.SRGBColorSpace;
@@ -149,27 +157,25 @@ export function PhoneReveal({
     display.uniforms.ratio.value = raising ? 1 : phone.DISPLAY_WIDTH / (phone.DISPLAY_HEIGHT * camera.aspect);
     display.uniforms.tilt.value = pose.pitch * 0.5 + pose.roll;
     layer.position.copy(camera.position);
+    layer.parent!.worldToLocal(layer.position);
     layer.quaternion.copy(camera.quaternion);
     phoneGroup.position.set(pose.x, pose.y, -pose.distance);
     phoneGroup.rotation.set(pose.pitch, pose.yaw, pose.roll, "ZXY");
     grip.hold(1 - pose.show * 0.82);
+    mask.current = camera.layers.mask;
+    camera.layers.set(phone.LAYER);
     layer.visible = true;
-    surface.current.visible = false;
   }, 0.85);
-  useFrame(() => {
-    if (!foreground.current?.visible || !surface.current) return;
+  useFrame(({ camera }) => {
+    if (!foreground.current?.visible) return;
     foreground.current.visible = false;
-    surface.current.visible = true;
+    camera.layers.mask = mask.current;
   }, 1.1);
   return (
-    <group ref={foreground} visible={false} scale={phone.SCALE}>
+    <group ref={foreground} visible={false} scale={scale * .001}>
       <mesh frustumCulled={false} material={background} renderOrder={-1000} raycast={ignore}>
         <planeGeometry args={[2, 2]} />
       </mesh>
-      <hemisphereLight intensity={1.04} color="#ffe3d4" groundColor="#a4adc2" />
-      <pointLight position={[-135, 140, -52]} intensity={184} color="#fff4e5" />
-      <pointLight position={[150, 90, -300]} intensity={99} color="#b4d2ff" />
-      <pointLight position={[-125, -90, -260]} intensity={130} color="#ffab61" />
       <group ref={device}>
         <PhoneDevice />
         <primitive object={grip.model} />

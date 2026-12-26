@@ -1501,11 +1501,6 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
   return (
     <group>
       {portrait && <MonitorFocus framing={framing} onFocus={focusMonitor} />}
-      {(portrait || journey?.phone) && !prefersReducedMotion && (
-        <Suspense fallback={null}>
-          <PhoneReveal surface={surfaceGroupRef} capture={capture} />
-        </Suspense>
-      )}
       <group ref={pageGroupRef}><Suspense fallback={null}>{children}</Suspense></group>
 
       <group
@@ -1522,6 +1517,11 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
               locked={monitorCovered}
             />
             <WorkstationEnvironment width={planeWidth} portrait={portrait} />
+            {(portrait || journey?.phone) && !prefersReducedMotion && (
+              <Suspense fallback={null}>
+                <PhoneReveal surface={surfaceGroupRef} capture={capture} scale={planeWidth / crtFrame.screenWidth} />
+              </Suspense>
+            )}
           </StudioRoom>
         </Suspense>
         <CRTDisplay ref={crtScreenRef} loopSignal={loopView.signal} monitorState={monitorState} width={planeWidth} height={planeHeight} geometry={planeGeometry} borderGeometry={borderGeometry}>
