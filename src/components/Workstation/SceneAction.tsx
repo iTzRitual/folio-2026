@@ -3,6 +3,12 @@ import { CONFIG } from "@/config/constants";
 import styles from "./sceneAction.module.css";
 
 type Props = ComponentProps<"button"> & { label: string };
+type SurfaceHint = { action: string; x: number; y: number };
+const hintEvent = "workstation-action";
+
+export function hintSurface(canvas: HTMLCanvasElement, detail: SurfaceHint | null) {
+  canvas.dispatchEvent(new CustomEvent(hintEvent, { bubbles: true, detail }));
+}
 
 export function SceneAction({ label, className = styles.target, onClick, onPointerDown, ...props }: Props) {
   const press = useRef({ x: 0, y: 0 });
@@ -43,14 +49,20 @@ export function SceneTooltip() {
       node.toggleAttribute("data-above", above);
       node.style.transform = "translate3d(" + Math.round(left) + "px," + Math.round(top) + "px,0)";
     }
+    function render(action: string) {
+      const text = "[ " + action + " ]";
+      if (text !== label.textContent) {
+        label.textContent = text;
+        width = node.offsetWidth;
+        height = node.offsetHeight;
+      }
+      position();
+      node.setAttribute("data-open", "");
+    }
     function update() {
       if (!active || active.closest("[hidden],[inert]")) return clear();
       const action = active.getAttribute("aria-pressed") === "true" && active.dataset.sceneOn || active.dataset.sceneAction;
-      label.textContent = "[ " + action + " ]";
-      width = node.offsetWidth;
-      height = node.offsetHeight;
-      position();
-      node.setAttribute("data-open", "");
+      if (action) render(action);
     }
     const observer = new MutationObserver(update);
     function show(target: HTMLElement) {
@@ -69,9 +81,22 @@ export function SceneTooltip() {
       y = event.clientY;
       show(target);
     };
+    document.addEventListener(hintEvent, event => {
+      if (!(event.target instanceof HTMLCanvasElement) || !hover.matches) return;
+      const hint = (event as CustomEvent<SurfaceHint | null>).detail;
+      if (!hint) {
+        if (active === event.target) clear();
+        return;
+      }
+      observer.disconnect();
+      active = event.target;
+      x = hint.x;
+      y = hint.y;
+      render(hint.action);
+    }, options);
     document.addEventListener("pointerover", point, options);
     document.addEventListener("pointermove", event => {
-      if (active) point(event);
+      if (active && !(active instanceof HTMLCanvasElement)) point(event);
     }, options);
     document.addEventListener("pointerout", event => {
       if (active && !(event.relatedTarget instanceof Node && active.contains(event.relatedTarget))) clear();
@@ -84,7 +109,9 @@ export function SceneTooltip() {
       y = Math.min(innerHeight - 60, rect.top + rect.height);
       show(target);
     }, options);
-    document.addEventListener("focusout", clear, options);
+    document.addEventListener("focusout", event => {
+      if (event.target === active) clear();
+    }, options);
     document.addEventListener("keydown", event => {
       if (event.key === "Escape") clear();
     }, options);

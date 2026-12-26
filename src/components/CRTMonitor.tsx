@@ -11,6 +11,17 @@ import { knobNormalized, resetMonitorKnob, setMonitorKnob, toggleMonitorButton, 
 import { acquireRootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { getCRTReferenceFrame } from "@/lib/crtScreen";
+import { hintSurface } from "./Workstation/SceneAction";
+
+const buttonActions: Record<MonitorButton, string> = {
+  power: "Toggle power",
+  inputMode: "Switch input mode",
+  inputSelect: "Switch input",
+  syncExternal: "Toggle external sync",
+  blueOnly: "Toggle blue only",
+  underScan: "Toggle underscan",
+  hvDelay: "Toggle H/V delay",
+};
 
 export function CRTMonitor({ width, monitorState, onButtonPress, locked }: {
   locked: () => boolean;
@@ -40,6 +51,7 @@ export function CRTMonitor({ width, monitorState, onButtonPress, locked }: {
     });
   }, [model]);
   const runtime = useRef<ReturnType<typeof createMonitorControls> | null>(null);
+  const release = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const controls = createMonitorControls(model);
@@ -95,7 +107,11 @@ export function CRTMonitor({ width, monitorState, onButtonPress, locked }: {
         if (!hovered) savedCursor = document.body.style.cursor;
         hovered = true;
         document.body.style.cursor = value;
-      } else if (hovered) { document.body.style.cursor = savedCursor; hovered = false; }
+      } else if (hovered) {
+        document.body.style.cursor = savedCursor;
+        hovered = false;
+        hintSurface(canvas, null);
+      }
     };
     const stop = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
     const finish = (event?: PointerEvent) => {
@@ -133,6 +149,7 @@ export function CRTMonitor({ width, monitorState, onButtonPress, locked }: {
         scrollLease: acquireRootScrollLock(window.scrollY) };
       target.setPointerCapture(event.pointerId);
       if (cameraControls) cameraControls.enabled = false;
+      hintSurface(canvas, null);
       cursor("grabbing");
     };
     const move = (event: PointerEvent) => {
@@ -141,16 +158,24 @@ export function CRTMonitor({ width, monitorState, onButtonPress, locked }: {
         if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > CONFIG.monitor.TAP_SLOP) drag.moved = true;
         setMonitorKnob(monitorState, drag.key, drag.value + (event.clientX - drag.x + drag.y - event.clientY) / CONFIG.monitor.DRAG_PIXELS * 2);
         stop(event);
-      } else {
+      } else if (event.pointerType === "mouse" && !(event.target instanceof Element && event.target.closest("a, button, dialog"))) {
         pendingHover = { x: event.clientX, y: event.clientY };
         if (hoverFrame) return;
         hoverFrame = requestAnimationFrame(() => {
           hoverFrame = 0;
           const point = pendingHover;
           pendingHover = null;
-          const control = point ? pick({ clientX: point.x, clientY: point.y }) : undefined;
+          if (drag || !point) return;
+          const control = pick({ clientX: point.x, clientY: point.y });
           cursor(control ? control.kind === "knob" ? "grab" : "pointer" : null);
+          if (control) {
+            const action = control.kind === "button" ? buttonActions[control.id] : "Drag " + control.id.replace(/([RGB])$/, " $1");
+            hintSurface(canvas, { action, ...point });
+          }
         });
+      } else {
+        pendingHover = null;
+        cursor(null);
       }
     };
     const doubleClick = (event: MouseEvent) => {
@@ -163,7 +188,8 @@ export function CRTMonitor({ width, monitorState, onButtonPress, locked }: {
       if (event.target instanceof Element && event.target.closest("a, button, dialog")) return;
       if (pick(event, "pointerType" in event && event.pointerType === "touch")) stop(event);
     };
-    const blur = () => { finish(); cursor(null); };
+    const blur = () => { pendingHover = null; finish(); cursor(null); };
+    release.current = blur;
     const preventTouchScroll = (event: TouchEvent) => { if (drag) event.preventDefault(); };
     const wheel = (event: WheelEvent) => { if (drag) stop(event); };
     window.addEventListener("pointerdown", down, true);
@@ -178,6 +204,7 @@ export function CRTMonitor({ width, monitorState, onButtonPress, locked }: {
     window.addEventListener("wheel", wheel, { capture: true, passive: false });
     return () => {
       if (hoverFrame) cancelAnimationFrame(hoverFrame);
+      release.current = null;
       finish(); cursor(null);
       window.removeEventListener("pointerdown", down, true);
       window.removeEventListener("pointermove", move, true);
@@ -193,7 +220,10 @@ export function CRTMonitor({ width, monitorState, onButtonPress, locked }: {
     };
   }, [model, monitorState, onButtonPress, locked, runtime, three]);
 
-  useFrame((_, delta) => runtime.current?.syncPhysicalControlsFromState(monitorState, delta, reducedMotion));
+  useFrame((_, delta) => {
+    if (locked()) release.current?.();
+    runtime.current?.syncPhysicalControlsFromState(monitorState, delta, reducedMotion);
+  });
   const scale = width / screenWidth;
   return <group name="CRTMonitor" scale={scale} position={[-screenCenter.x * scale, -screenCenter.y * scale, -(screenFront + CONFIG.workstation.CRT_SCREEN_CLEARANCE) * scale]} dispose={null}>
     <primitive object={model} />
