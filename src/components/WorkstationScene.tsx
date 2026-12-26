@@ -126,6 +126,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     dockMagnification: 0,
   } : settings.desktop, [portrait, settings.desktop]);
   const waitingForMonitor = useRef(false);
+  const blockedPress = useRef(false);
   const previousPortrait = useRef(portrait);
   const framing = useRef({ active: false, focused: false, zoom: 0, time: 0, openCode: false });
   const focusMonitor = useCallback((focused: boolean, code = false) => {
@@ -1218,7 +1219,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const handlePageClick = (event: ThreeEvent<MouseEvent>) => {
     if (!surfaceGroupRef.current?.visible) return;
     if (portrait && (event.delta > CONFIG.monitor.TAP_SLOP || !framing.current.active)) return;
-    if (monitorLocked()) {
+    if (monitorLocked() || (event.nativeEvent.detail > 0 && blockedPress.current)) {
       event.stopPropagation();
       if (portrait && !framing.current.zoom) focusMonitor(true);
       return;
@@ -1412,7 +1413,8 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   };
 
   const handlePagePointerDown = (event: ThreeEvent<PointerEvent>) => {
-    if (!surfaceGroupRef.current?.visible || monitorLocked() || !monitorHasSignal(monitorState) || gl.domElement.closest("[inert]")) return;
+    blockedPress.current = monitorLocked();
+    if (!surfaceGroupRef.current?.visible || blockedPress.current || !monitorHasSignal(monitorState) || gl.domElement.closest("[inert]")) return;
     if (
       returnBridgeRef.current !== null ||
       desktopController.activeApp !== "vscode" ||

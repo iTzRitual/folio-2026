@@ -52,6 +52,27 @@ const close = (x: number, y: number) => assert.ok(Math.abs(x - y) < 1e-8, `${x} 
   shell.geometry.dispose();
 }
 
+{
+  const keyboard = new Group();
+  const base = new Mesh(new BoxGeometry(1, .1, .6));
+  const keycaps = new Mesh(new BoxGeometry(.9, .1, .5));
+  base.name = "Base";
+  keycaps.name = "Keys";
+  keycaps.position.y = .1;
+  keyboard.add(base, keycaps);
+  keyboard.rotation.z = .18;
+  const camera = new PerspectiveCamera(65, 1, .01, 100);
+  camera.position.z = 2;
+  camera.updateMatrixWorld();
+  const keys = actionProjection(base.name, keycaps.name);
+  assert.ok(keys.project(keyboard, camera, 800, 800));
+  const top = keycaps.localToWorld(new Vector3(0, .04, 0)).project(camera);
+  assert.ok(keys.contains((top.x + 1) * 400, (1 - top.y) * 400));
+  close(base.geometry.boundingBox!.max.y, Math.fround(.05));
+  base.geometry.dispose();
+  keycaps.geometry.dispose();
+}
+
 const peaks = [30, 60, 120].map(fps => {
   const flex = createPaperFlex();
   const sample = (progress: number) => ({ ...flex(paperLift(progress), 1 / fps, false) });

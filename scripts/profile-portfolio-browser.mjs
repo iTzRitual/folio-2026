@@ -150,8 +150,14 @@ export async function profilePortfolioBrowser(devtools, sessionId, base, artifac
       await mouse("mousePressed", current.x, current.y, true);
       await mouse("mouseReleased", current.x, current.y);
       await wait("!!document.querySelector('[aria-label=\"Back to desk\"]:not([hidden])')", "monitor close-up");
+      await delay(300);
+      const moving = await projectEditor();
+      await mouse("mousePressed", moving.x, moving.y, true);
+      await delay(950);
+      const arrived = await projectEditor();
+      await mouse("mouseReleased", arrived.x, arrived.y);
     }, 1400);
-    assert.equal(focus.summary.editorDraws, 0, "Entering the TV cannot also open the editor underneath");
+    assert.equal(focus.summary.editorDraws, 0, "Entering the TV or holding a press during the approach cannot open the editor underneath");
     const dock = await projectEditor();
     assert.ok(dock && Number.isFinite(dock.x) && Number.isFinite(dock.y), "CRT raster projects the editor icon");
     assert.ok(dock.y > entry.y, "The dock moves closer as the TV fills the frame");

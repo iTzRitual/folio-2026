@@ -26,7 +26,7 @@ export function DeskFocus({ room, framing, contact, visit, onFocus }: {
   const focusReturn = useRef<HTMLButtonElement | null>(null);
   const targets = useMemo(() => ({
     tv: actionProjection("CRT_Housing"),
-    keys: actionProjection("Keyboard_Chassis"),
+    keys: actionProjection("Keyboard_Chassis", "Keyboard_Legends"),
     sleeve: actionProjection("RecordSleeve"),
     turntable: actionProjection("Chassis_UpperShell"),
   }), []);

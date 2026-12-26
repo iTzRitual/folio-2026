@@ -1,9 +1,10 @@
-import { Matrix4, Mesh, Vector3, type Camera, type Object3D } from "three";
+import { Box3, Matrix4, Mesh, Vector3, type Camera, type Object3D } from "three";
 
 const byX = (a: Vector3, b: Vector3) => a.x - b.x || a.y - b.y;
 const cross = (a: Vector3, b: Vector3, p: Vector3) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
 
-export function actionProjection(name: string) {
+export function actionProjection(name: string, ...parts: string[]) {
+  const bounds = new Box3();
   const projection = new Matrix4();
   const previous = new Matrix4();
   const corners = Array.from({ length: 8 }, () => new Vector3());
@@ -19,9 +20,19 @@ export function actionProjection(name: string) {
       if (!(object instanceof Mesh)) return false;
       mesh = object;
       if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      if (!mesh.geometry.boundingBox) return false;
+      bounds.copy(mesh.geometry.boundingBox);
+      mesh.updateWorldMatrix(true, false);
+      for (const part of parts) {
+        const other = room.getObjectByName(part)?.getObjectByProperty("isMesh", true);
+        if (!(other instanceof Mesh)) continue;
+        if (!other.geometry.boundingBox) other.geometry.computeBoundingBox();
+        if (!other.geometry.boundingBox) continue;
+        other.updateWorldMatrix(true, false);
+        projection.copy(mesh.matrixWorld).invert().multiply(other.matrixWorld);
+        bounds.union(other.geometry.boundingBox.clone().applyMatrix4(projection));
+      }
     }
-    const bounds = mesh.geometry.boundingBox;
-    if (!bounds) return false;
     mesh.updateWorldMatrix(true, false);
     projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld);
     if (previousWidth === width && previousHeight === height && projection.equals(previous)) return visible;
