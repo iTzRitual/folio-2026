@@ -16,14 +16,14 @@ const pivot = base.position.clone().lerp(focus, settings.focusDepth);
 const lensScale = Math.tan(MathUtils.degToRad(base.fov) / 2) /
   (Math.tan(MathUtils.degToRad(26.5) / 2) * Math.max(1, (1920 / 968) / base.aspect));
 
-function run(fps = 60, x = 1, y = 0) {
+function run(fps = 60, x = 1, y = 0, rest = base) {
   const runtime = createPointerCameraRuntime();
-  const camera = base.clone();
+  const camera = rest.clone();
   runtime.inside = true;
   runtime.targetX = x;
   runtime.targetY = y;
   const step = (reveal = 1, speed = 0, allowed = true) => {
-    camera.copy(base);
+    camera.copy(rest);
     applyPointerCamera(runtime, camera, focus, settings, reveal, speed, 1 / fps, allowed);
     camera.updateMatrixWorld();
   };
@@ -62,6 +62,26 @@ for (const fps of [30, 60, 120, 144]) {
   test.advance(1);
   assert(Math.abs(test.runtime.x - (-1 + 6 * Math.exp(-2) - 5 * Math.exp(-4))) < 1e-12,
     "Retargeting preserves velocity independently of frame rate");
+}
+
+const roomCamera = base.clone();
+roomCamera.fov = CONFIG.scene.CAMERA_FOV;
+roomCamera.updateProjectionMatrix();
+for (const fps of [30, 60, 120]) {
+  const settle = run(fps, .325, .325, roomCamera);
+  const previousFrame = settle.camera.clone();
+  for (let frame = 0; frame < 5.4 * fps && settle.runtime.x !== .325; frame++) {
+    previousFrame.copy(settle.camera);
+    settle.step();
+  }
+  assert.equal(settle.runtime.x, .325, "The camera reaches the exact idle pose after a short pointer move");
+  assert.equal(settle.runtime.velocityX, 0);
+  const forward = previousFrame.getWorldDirection(new Vector3());
+  for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const depth of [.25, .5, 1, 2, 10]) {
+    const sample = new Vector3(x, y, 0).unproject(previousFrame).sub(previousFrame.position);
+    sample.multiplyScalar(depth * distance / sample.dot(forward)).add(previousFrame.position).project(settle.camera);
+    assert.ok(Math.hypot((sample.x - x) * 1920, (sample.y - y) * 1080) < .1, "The last step stays below a tenth of a 4K pixel");
+  }
 }
 
 const edge = run();
