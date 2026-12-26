@@ -134,8 +134,16 @@ void main() {
 }
 `;
 
+export type CameraFeed = {
+  camera: THREE.Camera;
+  target: THREE.WebGLRenderTarget;
+  dirty: boolean;
+};
+
 export type CRTDisplayHandle = {
   desktopScene: THREE.Scene;
+  readonly cameraFeed: CameraFeed | null;
+  setCameraFeed(feed: CameraFeed | null): void;
   light: THREE.Texture;
   prepareFrame(onRendered: () => void): void;
   mapContentUv(source: THREE.Vector2, target: THREE.Vector2): boolean;
@@ -166,6 +174,7 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
   );
 
   const warmFrame = useRef<(() => void) | null>(null);
+  const feedRef = useRef<CameraFeed | null>(null);
   const resources = useMemo(() => {
     const tuning = CONFIG.workstation;
     const target = new THREE.WebGLRenderTarget(tuning.CRT_TARGET_MAX_SIZE,
@@ -206,6 +215,8 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
     ref,
     () => ({
       desktopScene: resources.scene,
+      get cameraFeed() { return feedRef.current; },
+      setCameraFeed: feed => { feedRef.current = feed; },
       light: resources.light.texture,
       prepareFrame: onRendered => { warmFrame.current = onRendered; },
       mapContentUv: (source, target) =>
@@ -221,14 +232,42 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
     resources.marginMaterial.dispose();
   }, [resources]);
 
-  useFrame(({ camera: mainCamera, gl, size }, delta) => {
+  useFrame(({ camera: mainCamera, gl, size, scene: world }, delta) => {
     monitorRuntime.update(monitorUniforms, monitorState, delta, reducedMotion);
     if (!meshRef.current) return;
     if (!warmFrame.current && (!meshRef.current.parent?.visible || revealProgressRef.current < CONFIG.workstation.BROWSER_REVEAL_START)) return;
-    if (!warmFrame.current && redraw?.canReuseScreen(mainCamera)) return;
+    const { target, scene, camera: screenCamera, material } = resources;
+    const feed = feedRef.current;
+    const uniforms = material.uniforms;
+    if (feed && !warmFrame.current) {
+      monitorUniforms.monitorPowerLevel.value = 1;
+      monitorUniforms.monitorPowerSize.value.set(1, 1);
+      monitorUniforms.monitorNoSignal.value = 0;
+      if (!feed.dirty && uniforms.desktop.value === feed.target.texture) return;
+      const screen = meshRef.current;
+      const visible = screen.visible;
+      const previous = gl.getRenderTarget();
+      const autoClear = gl.autoClear;
+      try {
+        screen.visible = false;
+        gl.autoClear = true;
+        gl.setRenderTarget(feed.target);
+        gl.render(world, feed.camera);
+        uniforms.desktop.value = feed.target.texture;
+        uniforms.desktopScale.value.set(1, 1);
+        uniforms.texel.value.set(1 / feed.target.width, 1 / feed.target.height);
+        feed.dirty = false;
+      } finally {
+        screen.visible = visible;
+        gl.setRenderTarget(previous);
+        gl.autoClear = autoClear;
+      }
+      return;
+    }
+    const restoring = uniforms.desktop.value !== target.texture;
+    if (!restoring && !warmFrame.current && redraw?.canReuseScreen(mainCamera)) return;
     const onRendered = warmFrame.current;
     warmFrame.current = null;
-    const { target, scene, camera: screenCamera, material } = resources;
     const cameraLeft = -width / 2;
     const cameraRight = width / 2;
     const cameraTop = height / 2;
@@ -271,7 +310,8 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
     if (resized) target.setSize(capacity, Math.round(capacity / aspect));
     const targetWidth = THREE.MathUtils.clamp(desiredWidth, minWidth, capacity);
     const resizeRatio = Math.abs(target.viewport.z - targetWidth) / target.viewport.z;
-    if (resized || resizeRatio >= CONFIG.workstation.TARGET_RESIZE_THRESHOLD) {
+    if (restoring || resized || resizeRatio >= CONFIG.workstation.TARGET_RESIZE_THRESHOLD) {
+      uniforms.desktop.value = target.texture;
       const targetHeight = Math.round(targetWidth / aspect);
       target.viewport.set(0, 0, targetWidth, targetHeight);
       target.scissor.copy(target.viewport);

@@ -1,6 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
-import type { Group, Object3D } from "three";
+import type { Camera, Group, Object3D } from "three";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import type { CRTDisplayHandle } from "../CRTDisplay";
@@ -11,6 +11,11 @@ import { finishStudio } from "./studioSurfaces";
 
 type Surfaces = ReturnType<typeof finishStudio>;
 const StudioMaterials = createContext<RefObject<Surfaces | null> | null>(null);
+const StudioScreen = createContext<RefObject<CRTDisplayHandle | null> | null>(null);
+
+export function useStudioScreen() {
+  return useContext(StudioScreen);
+}
 
 export function useStudioSubject(subject: Object3D | RefObject<Object3D | null>) {
   const surfaces = useContext(StudioMaterials);
@@ -66,15 +71,21 @@ export function StudioRoom({ room, screen, portrait, deskY, children }: Props) {
       beam?.dispose();
     };
   }, [gl, room, portrait, workstation, lighting.mode, lighting.sky, bounce]);
-  useFrame(({ camera: mainCamera }) => {
+  function lightView(camera: Camera) {
     const root = room.current;
     const texture = screen.current?.light;
     const exit = journey?.contact?.exitView;
     if (!root || (!root.parent?.visible && !exit) || !texture) return;
-    const camera = exit?.camera ?? mainCamera;
     sun.current?.update(camera, lighting, workstation.windowPosition.y);
     const monitor = root.getObjectByName("CRTMonitor");
     if (monitor) bounce.update(camera, root, monitor.scale.x, texture, lighting.mode);
-  }, .8);
-  return <StudioMaterials value={surfaces}><group ref={room}>{children}</group></StudioMaterials>;
+  }
+  useFrame(() => {
+    const feed = screen.current?.cameraFeed;
+    if (feed?.dirty) lightView(feed.camera);
+  }, .7);
+  useFrame(({ camera }) => lightView(journey?.contact?.exitView?.camera ?? camera), .8);
+  return <StudioMaterials value={surfaces}>
+    <StudioScreen value={screen}><group ref={room}>{children}</group></StudioScreen>
+  </StudioMaterials>;
 }
