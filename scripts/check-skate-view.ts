@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { PerspectiveCamera, Vector3 } from "three";
+import { Euler, PerspectiveCamera, Vector3 } from "three";
+import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
+import { focusDesktopMonitor } from "@/lib/workstationFrame";
 import { occludes } from "@/components/Skate/Sightline";
-import { contains, rampHeight } from "@/lib/skate/park";
+import { BOARD_LENGTH, contains, rampHeight } from "@/lib/skate/park";
 import { SkateCamera, type SkateShot } from "@/lib/skate/camera";
 import { SkateGame } from "@/lib/skate/game";
 import { FlickStroke, moves, readStroke } from "@/lib/skate/gesture";
@@ -59,35 +61,38 @@ function project(view: SkateShot, aspect: number, x: number, y: number, z: numbe
 }
 
 for (const aspect of [21 / 9, 16 / 9, 4 / 3, 1, .77, .46]) {
+  const { CAMERA_END, PLANE_Z, PLANE_ASPECT, TV_FOCUS } = CONFIG.workstation;
+  const view = new PerspectiveCamera(CONFIG.scene.CAMERA_FOV, aspect);
+  const position = new Vector3().copy(CAMERA_END);
+  position.z += PLANE_Z;
+  const center = new Vector3(0, 0, PLANE_Z);
+  let fill = 0;
+  for (let frame = 0; frame <= 45; frame++) {
+    view.position.copy(position);
+    view.lookAt(center);
+    focusDesktopMonitor(view, .352, frame / 45);
+    view.updateMatrixWorld();
+    const corner = new Vector3(.176, .176 / PLANE_ASPECT, PLANE_Z).project(view);
+    assert(corner.x > fill && corner.x <= TV_FOCUS.SCREEN_WIDTH + 1e-6);
+    assert(corner.y <= TV_FOCUS.SCREEN_HEIGHT + 1e-6);
+    fill = corner.x;
+  }
+  assert(Math.abs(fill - Math.min(TV_FOCUS.SCREEN_WIDTH, TV_FOCUS.SCREEN_HEIGHT * PLANE_ASPECT / aspect)) < 1e-6);
+}
+
+for (const portrait of [false, true]) {
   const score = new SkateScore({ score: 0, line: "" }, () => {});
-  const game = new SkateGame(aspect < 1, event => score.accept(event));
+  const game = new SkateGame(portrait, event => score.accept(event));
   const { board, input } = game;
   const rig = new SkateCamera(game.park);
-  rig.update(board, 1 / 60, aspect, 4 / 3, false);
-  const position = rig.overhead.position.clone();
-  const target = rig.overhead.target.clone();
-  const bounds = game.park.bounds;
-  if (aspect >= 1.24) {
-    for (const x of [bounds.left, bounds.right]) {
-      for (const [y, z] of [[0, bounds.front], [.16, bounds.front], [.25, bounds.back], [0, bounds.back]]) {
-        const p = project(rig.overhead, aspect, x, y, z);
-        assert(Math.abs(p.x) < .99 && Math.abs(p.y) < .96);
-      }
-    }
-  }
+  rig.update(board, 1 / 60);
   input.set("up", true);
   let min = Infinity, max = -Infinity;
   for (let i = 0; i < 540 && score.count < 2; i++) {
     input.set("left", i >= 146 && i < 224);
     score.update(1 / 60);
     game.update(1 / 60);
-    rig.update(board, 1 / 60, aspect, 4 / 3, false);
-    const p = project(rig.overhead, aspect, board.x, board.y, board.z);
-    assert(Math.abs(p.x) < .99 && Math.abs(p.y) < .96, "Track the full roof line at " + aspect);
-    if (aspect >= 1.24) {
-      assert(rig.overhead.position.equals(position));
-      assert(rig.overhead.target.equals(target));
-    }
+    rig.update(board, 1 / 60);
     const chase = project(rig.chase, 4 / 3, board.x, board.y + .007, board.z);
     assert(Math.abs(chase.x) < .6 && Math.abs(chase.y) < .82, "Board visible on CRT at " + i);
     min = Math.min(min, chase.y);
@@ -100,20 +105,19 @@ for (const aspect of [21 / 9, 16 / 9, 4 / 3, 1, .77, .46]) {
 {
   const { board, park } = new SkateGame(false, () => {});
   const rig = new SkateCamera(park);
-  rig.update(board, .1, 16 / 9, 4 / 3, false);
+  rig.update(board, .1);
   const initial = rig.chase.position.clone();
   board.yaw += Math.PI;
   board.roll += Math.PI;
-  rig.update(board, .1, 16 / 9, 4 / 3, false);
+  rig.update(board, .1);
   assert(rig.chase.position.equals(initial), "Deck spin cannot rotate the chase camera");
   board.heading = Math.PI;
-  rig.update(board, 1 / 60, 16 / 9, 4 / 3, false);
+  rig.update(board, 1 / 60);
   assert(rig.chase.position.distanceTo(initial) < .08, "A new heading eases into view");
 }
 {
   const { board, park } = new SkateGame(false, () => {});
-  const rig = new SkateCamera(park);
-  const eye = rig.update(board, 1 / 60, 16 / 9, 4 / 3, false).overhead.position;
+  const eye = new Vector3().copy(CONFIG.workstation.CAMERA_END);
   const bridge = park.ramps.find(part => part.kind === "bridge" && part.left > 0)!;
   const crt = park.walls.find(part => part.name === "CRTMonitor")!;
   assert(!occludes(crt, board, eye));
@@ -121,10 +125,45 @@ for (const aspect of [21 / 9, 16 / 9, 4 / 3, 1, .77, .46]) {
   assert(occludes(crt, board, eye));
   Object.assign(board, { x: -.6, z: -.3 });
   assert(!occludes(crt, board, eye));
-  Object.assign(board, { x: 1.03, z: -.43 });
+  Object.assign(board, { x: 1.1, z: -.334 });
   assert(occludes(bridge, board, eye));
   board.y = board.ground = rampHeight(bridge, board.x, board.z);
   assert(!occludes(bridge, board, eye), "A bridge never cuts out beneath its rider");
+}
+
+for (const path of ["rail", "manual", "powerslide", "roof"]) {
+  const score = new SkateScore({ score: 0, line: "" }, () => {});
+  const game = new SkateGame(false, event => score.accept(event));
+  const { board, input } = game;
+  const lens = new SkateCamera(game.park);
+  const rotation = new Euler();
+  const tip = new Vector3();
+  input.set("up", true);
+  let samples = 0;
+  for (let frame = 0; frame < 480; frame++) {
+    if (path === "rail") {
+      if (frame === 71) input.flick("kickflip");
+      if (frame === 110) input.flick("heelflip");
+    } else if (path === "roof") {
+      input.set("left", frame >= 146 && frame < 224);
+    } else {
+      if (frame === 28) input.flick("kickflip");
+      input.set("left", path === "powerslide" && frame >= 28 && frame < 55);
+      input.set("manual", path === "manual" && frame >= 33 && frame < 115);
+    }
+    score.update(1 / 60);
+    game.update(1 / 60);
+    const { chase } = lens.update(board, 1 / 60);
+    if (!score.points) continue;
+    rotation.set(board.roll, board.yaw, board.pitch, "YZX");
+    for (const end of [-1, 1]) {
+      tip.set(end * BOARD_LENGTH / 2, 0, 0).applyEuler(rotation).add(board);
+      const p = project(chase, 4 / 3, tip.x, tip.y + .007, tip.z);
+      assert(p.y > -.65, path + " stays above the combo on frame " + frame);
+    }
+    samples++;
+  }
+  assert(samples > 75, path + " must score on the tested route");
 }
 
 for (const boost of [false, true]) {
@@ -139,7 +178,7 @@ for (const boost of [false, true]) {
   for (let frame = 0; frame < 300; frame++) {
     if (board.y > .067 && input.held("jump")) input.set("jump", false);
     game.update(1 / 60);
-    rig.update(board, 1 / 60, 16 / 9, 4 / 3, true);
+    rig.update(board, 1 / 60);
     const shot = rig.chase;
     const p = project(shot, 4 / 3, board.x, board.y, board.z);
     assert(Math.abs(p.x) < .7 && Math.abs(p.y) < .85, "The board stays visible through the return");
@@ -164,7 +203,7 @@ for (const portrait of [false, true]) {
     for (let i = 0; i <= 80; i++) {
       const t = heading ? 1 - i / 80 : i / 80;
       Object.assign(board, { x: left + (right - left) * t, z: line, heading });
-      const { chase } = rig.update(board, 1 / 60, 16 / 9, 4 / 3, false);
+      const { chase } = rig.update(board, 1 / 60);
       assert(chase.position.y > .01 && chase.position.y < height);
       assert(Math.abs(chase.position.z - line) < .008);
       assert((board.x - chase.position.x) * Math.cos(heading) > .05);
@@ -186,7 +225,7 @@ for (const front of [true, false]) {
   const previous = new Vector3();
   for (let i = 0; i < 145; i++) {
     game.update(1 / 120);
-    const { chase } = rig.update(board, 1 / 120, 16 / 9, 4 / 3, false);
+    const { chase } = rig.update(board, 1 / 120);
     if (board.mode === "fall") {
       falling = true;
       if (board.fallTime <= SKATE.fall.end) {
@@ -215,7 +254,7 @@ for (const fps of [30, 60, 120]) {
       input.set("jump", i >= charge && i < release);
       game.update(SKATE.ride.tick);
       if (i % (120 / fps)) continue;
-      const { chase } = rig.update(board, 1 / fps, 16 / 9, 4 / 3, false);
+      const { chase } = rig.update(board, 1 / fps);
       if (board.mode !== "fall" || board.fallTime > SKATE.fall.end) continue;
       const eye = chase.position;
       const intersection = eye.y <= 0 ? eye.z : eye.z + (board.z - eye.z) * eye.y / (eye.y - board.y);
@@ -244,7 +283,7 @@ for (const portrait of [false, true]) {
     for (let i = 0; i < (gap ? 380 : 170); i++) {
       if (board.x < (gap ? -.123 : -.09)) input.set("jump", false);
       game.update(SKATE.ride.tick);
-      const { chase } = rig.update(board, SKATE.ride.tick, 16 / 9, 4 / 3, false);
+      const { chase } = rig.update(board, SKATE.ride.tick);
       const eye = chase.position;
       assert(!contains(park.cabinet, eye.x, eye.z) || eye.y >= park.cabinet.height);
       if (board.mode === "ride" && contains(park.cabinet, board.x, board.z)) {
@@ -273,7 +312,7 @@ for (const portrait of [false, true]) {
   let turned = false;
   for (let i = 0; i < 400; i++) {
     game.update(SKATE.ride.tick);
-    const { position: eye } = rig.update(board, SKATE.ride.tick, 16 / 9, 4 / 3, false).chase;
+    const { position: eye } = rig.update(board, SKATE.ride.tick).chase;
     assert(!contains(park.cabinet, eye.x, eye.z));
     assert(!contains(park.cabinet, board.x, board.z));
     if (board.vx > .2 && board.x < -.45) turned = true;
@@ -292,11 +331,11 @@ for (const portrait of [false, true]) {
   let rode = false;
   for (let i = 0; i < 175; i++) {
     game.update(1 / 60);
-    const { position } = rig.update(board, 1 / 60, 16 / 9, 4 / 3, false).chase;
+    const { position } = rig.update(board, 1 / 60).chase;
     assert(position.z >= park.bounds.back && position.x <= park.bounds.right);
     if (board.wallRide) rode = true;
   }
   assert(rode);
 }
 
-console.log("PASS: pointer paths, scored mouse tricks, stable overhead, roof combo, tunnel and falling camera.");
+console.log("PASS: pointer paths, scored mouse tricks, CRT focus, roof combo, tunnel and falling camera.");

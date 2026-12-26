@@ -11,28 +11,35 @@ import { BOARD_LENGTH } from "@/lib/skate/park";
 import { SkateSession } from "@/lib/skate/session";
 import { useStudioScreen } from "../Workstation/StudioRoom";
 import { SkateHud } from "./Hud";
+import { createScoreboard } from "./Scoreboard";
 import { Board } from "./Board";
 import { Sparks } from "./Sparks";
 import { SkatePark } from "./Park";
 import { occludes } from "./Sightline";
 
 const { dropDuration } = SKATE.presentation;
-const { frameRate, screenWidth } = SKATE.camera;
+const { frameRate, focusedRate, screenWidth, focusedWidth } = SKATE.camera;
 const voidSize = CONFIG.workstation.STUDIO_VOID.sideEnd * 4;
 const arrowOffset = BOARD_LENGTH / 2 + .013;
 const aspect = CONFIG.workstation.PLANE_ASPECT;
 const origin = (): [number, number] => [0, 0];
 const up = new Vector3(0, 1, 0);
 
-function cameraRig(run: SkateSession, near: number, zoom: number) {
+function cameraRig(run: SkateSession) {
   const lens = new SkateCamera(run.game.park);
   const target = new WebGLRenderTarget(screenWidth, Math.round(screenWidth / aspect));
-  const feed = { target, camera: new PerspectiveCamera(55, aspect, .012, 500), dirty: true, signal: run.signal };
+  const hud = createScoreboard();
+  const feed = {
+    target, camera: new PerspectiveCamera(55, aspect, .012, 500), dirty: true, signal: run.signal,
+    hud: hud.texture,
+    get meter() { return run.meter; },
+    get stamp() { return hud.stamp; },
+    get focused() { return run.focused; },
+  };
   const eye = new Vector3(), focus = new Vector3();
   const matrix = new Matrix4();
   const center = new Vector3(), front = new Vector3(), localEye = new Vector3();
   let interval = 0;
-  let previous = false;
   let resets = 0;
   let idle = 0;
   const last = new Vector3();
@@ -44,8 +51,7 @@ function cameraRig(run: SkateSession, near: number, zoom: number) {
     camera.quaternion.setFromRotationMatrix(matrix.lookAt(eye, focus, up));
     const zoom = Math.tan(camera.fov * Math.PI / 360) / Math.tan(shot.fov * Math.PI / 360);
     const units = Math.hypot(world.elements[0], world.elements[1], world.elements[2]);
-    const clip = SKATE.camera.clip;
-    camera.near = units * (shot === lens.overhead ? clip.overhead : clip.chase);
+    camera.near = units * SKATE.camera.clip;
     camera.zoom = zoom;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -54,34 +60,34 @@ function cameraRig(run: SkateSession, near: number, zoom: number) {
   return {
     feed,
     update(camera: PerspectiveCamera, root: Group, dt: number) {
-      const { game: { board: b }, chasing, pointer } = run;
+      const { game: { board: b }, focused, pointer } = run;
+      hud.update(run, dt);
+      const width = focused ? focusedWidth : screenWidth;
+      if (target.width !== width) {
+        target.setSize(width, Math.round(width / aspect));
+        feed.dirty = true;
+      }
       if (resets !== run.resets) {
         resets = run.resets;
         lens.reset();
         feed.dirty = true;
       }
-      lens.update(b, dt, camera.aspect, aspect, chasing);
+      lens.update(b, dt);
       root.updateWorldMatrix(true, false);
       const world = root.matrixWorld;
-      if (chasing) pose(camera, lens.chase, world);
-      else if (previous) {
-        camera.zoom = zoom;
-        camera.near = near;
-        camera.updateProjectionMatrix();
-      }
+      const period = 1 / (focused ? focusedRate : frameRate);
       interval += dt;
       const moving = !run.started || run.rebuild.remaining > 0 || b.mode !== "ride" || b.charge || b.speed || b.boost > .005 ||
         b.heading !== last.x || b.pitch !== last.y || b.roll !== last.z;
       idle = moving ? 0 : idle + dt;
       last.set(b.heading, b.pitch, b.roll);
-      if ((interval >= 1 / frameRate && idle < .8) || previous !== chasing || feed.dirty) {
-        interval %= 1 / frameRate;
+      if ((interval >= period && idle < .8) || feed.dirty) {
+        interval %= period;
         feed.camera.layers.mask = camera.layers.mask;
-        pose(feed.camera, chasing ? lens.overhead : lens.chase, world);
+        pose(feed.camera, lens.chase, world);
         feed.dirty = true;
-        previous = chasing;
       }
-      if (!pointer || chasing || !run.started) return;
+      if (!pointer || focused || !run.started) return;
       localEye.copy(camera.position).applyMatrix4(matrix.copy(world).invert());
       const concealed = b.mode === "fall" || run.rebuild.remaining > SKATE.fall.rebuild / 2 ||
         run.game.park.walls.some(p => occludes(p, b, localEye)) ||
@@ -106,24 +112,18 @@ export function Session({ portrait, audio, close }: {
   const screen = useStudioScreen();
   const reduced = usePrefersReducedMotion();
   const run = useMemo(() => new SkateSession(portrait, audio), [portrait, audio]);
-  const rig = useMemo(() => cameraRig(run, camera.near, camera.zoom), [run, camera]);
+  const rig = useMemo(() => cameraRig(run), [run]);
 
   useLayoutEffect(() => {
     const display = screen?.current;
-    const zoom = camera.zoom;
-    const near = camera.near;
     const unbind = run.bind();
     return () => {
       unbind();
-      if (camera.near !== near || camera.zoom !== zoom) {
-        camera.near = near;
-        camera.zoom = zoom;
-        camera.updateProjectionMatrix();
-      }
       display?.setCameraFeed(null);
+      rig.feed.hud.dispose();
       rig.feed.target.dispose();
     };
-  }, [run, camera, rig, screen]);
+  }, [run, rig, screen]);
 
   useFrame((_, dt) => {
     if (!root.current || !(camera instanceof PerspectiveCamera)) return;

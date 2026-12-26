@@ -4,25 +4,10 @@ import type { SkateBoard } from "./game";
 import { contains, rampHeight, type Park } from "./park";
 import { angleTo } from "./ride";
 
-const { overview, follow, fall } = SKATE.camera;
-const { damp, lerp, clamp, degToRad } = MathUtils;
-const tilt = degToRad(overview.tilt);
-const sin = Math.sin(tilt), cos = Math.cos(tilt);
-const tangent = Math.tan(degToRad(overview.fov) / 2);
+const { follow, fall } = SKATE.camera;
+const { damp, lerp, clamp } = MathUtils;
 
-function shot(fov: number) {
-  return { position: new Vector3(), target: new Vector3(), fov };
-}
-
-export type SkateShot = ReturnType<typeof shot>;
-
-function fit(y: number, z: number, halfWidth: number, aspect: number) {
-  const height = y - overview.focusY;
-  const depth = z - overview.focusZ;
-  const vertical = Math.abs(height * cos - depth * sin) / overview.fillY;
-  const horizontal = halfWidth / (overview.fillX * aspect);
-  return height * sin + depth * cos + Math.max(horizontal, vertical) / tangent;
-}
+export type SkateShot = { position: Vector3; target: Vector3; fov: number };
 
 function blocked(park: Park, x: number, y: number, z: number) {
   if (x > park.bounds.right || z < park.bounds.back) return true;
@@ -36,8 +21,7 @@ function blocked(park: Park, x: number, y: number, z: number) {
 }
 
 export class SkateCamera {
-  readonly overhead = shot(overview.fov);
-  readonly chase = shot(follow.fov);
+  readonly chase: SkateShot = { position: new Vector3(), target: new Vector3(), fov: follow.fov };
   private heading = 0;
   private line = 0;
   private vert = 0;
@@ -54,31 +38,12 @@ export class SkateCamera {
     this.initialized = false;
   }
 
-  update(b: SkateBoard, dt: number, aspect: number, screenAspect: number, chasing: boolean) {
+  update(b: SkateBoard, dt: number) {
     const snap = !this.initialized || this.last.distanceToSquared(b) > .25 ** 2;
-    this.frame(b, dt, chasing ? screenAspect : aspect, snap);
     this.track(b, dt, snap);
     this.last.copy(b);
     this.initialized = true;
     return this;
-  }
-
-  private frame(b: SkateBoard, dt: number, aspect: number, snap: boolean) {
-    const { bounds: { left, right, back, front }, roof } = this.park;
-    const wide = Math.max(overview.minAspect, aspect);
-    const half = (right - left) / 2;
-    const distance = Math.max(
-      fit(0, front, half, wide),
-      fit(.17, front, half, wide),
-      fit(.3, back, half, wide),
-      fit(roof.height + .09, roof.back, half, wide),
-    );
-    const side = Math.max(0, half * (1 - aspect / wide));
-    const center = (left + right) / 2;
-    const x = center + clamp(b.x - center, -side, side) + Math.min(0, b.x - left);
-    const { target, position } = this.overhead;
-    target.set(snap ? x : damp(target.x, x, 12, dt), overview.focusY, overview.focusZ);
-    position.set(target.x, target.y + distance * sin, target.z + distance * cos);
   }
 
   private approach(b: SkateBoard, dt: number, snap: boolean) {
@@ -140,9 +105,9 @@ export class SkateCamera {
       }
     }
     this.arm = snap || allowed < this.arm ? allowed : damp(this.arm, allowed, 10, dt);
-    const offset = (1 - this.arm) * .052;
+    const offset = (1 - this.arm) * follow.closeLift;
     chase.position.set(b.x + backX * this.arm, this.lift + rise + offset, b.z + backZ * this.arm);
-    const ahead = follow.lead * (.3 + .7 * this.arm) * (1 - this.vert * .95);
+    const ahead = follow.lead * lerp(follow.closeLead, 1, this.arm ** 3) * (1 - this.vert * .95);
     const targetY = lerp(this.lift, b.y, follow.float) + follow.focus - this.vert * altitude * .34;
     chase.target.set(b.x + dx * ahead, targetY, b.z + dz * ahead);
     chase.fov = follow.fov + b.boost * follow.boostFov + this.vert * transition.fov;
@@ -187,7 +152,7 @@ export class SkateCamera {
     );
     if (y < 0) {
       const clearance = Math.max(0, chase.position.y) / -y;
-      const clip = SKATE.camera.clip.chase;
+      const clip = SKATE.camera.clip;
       if (front) chase.position.z = Math.max(chase.position.z, bounds.front + clip - (z - bounds.front) * clearance);
       else chase.position.x = Math.min(chase.position.x, left - clip + (left - x) * clearance);
     }

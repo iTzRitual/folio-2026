@@ -21,8 +21,7 @@ export class SkateSession {
   muted = false;
   usingPad = false;
   leaving = false;
-  chasing = false;
-  topCombo = false;
+  focused = false;
   message = "";
   private messageTime = 0;
   resets = 0;
@@ -55,7 +54,7 @@ export class SkateSession {
       if (this.usingPad) return;
       this.usingPad = true;
       this.notify();
-    }, this.switchCamera, this.toggleMarker);
+    }, this.toggleFocus, this.toggleMarker);
   }
 
   subscribe = (fn: () => void) => {
@@ -97,9 +96,9 @@ export class SkateSession {
     this.notify();
   };
 
-  switchCamera = () => {
+  toggleFocus = () => {
     if (this.leaving || this.paused || !this.started) return;
-    this.chasing = !this.chasing;
+    this.focused = !this.focused;
     this.notify();
   };
 
@@ -123,7 +122,7 @@ export class SkateSession {
   leave = () => {
     if (this.leaving) return;
     this.leaving = true;
-    this.chasing = false;
+    this.focused = false;
     this.score.finish();
     this.audio?.pause(true);
     this.unbind?.();
@@ -136,7 +135,7 @@ export class SkateSession {
       this.preferKeyboard();
       if (event.code === "Escape") this.leave();
       else if (event.code === "KeyP" || event.code === "KeyH") this.togglePause();
-      else if (event.code === "KeyC") this.switchCamera();
+      else if (event.code === "KeyC") this.toggleFocus();
       else if (event.code === "KeyF") this.toggleMarker();
       else return;
       event.stopPropagation();
@@ -192,9 +191,8 @@ export class SkateSession {
     game.update(dt);
     if (reduced || game.board.mode !== "ride" || game.board.wallRide) this.rebuild.remaining = 0;
     this.audio?.ride(game.board, game.park);
-    const { mode, boost, wallRide, braking, sliding, z } = game.board;
-    this.topCombo = !this.chasing && z > (this.topCombo ? .04 : .082);
-    const display = [this.resets, score.base, score.count, score.status, score.total, mode, wallRide, braking, sliding, this.topCombo, boost > .25, Math.round(this.meter * 40)].join("/");
+    const { mode, boost, wallRide, braking, sliding } = game.board;
+    const display = [this.resets, score.base, score.count, score.status, score.total, mode, wallRide, braking, sliding, boost > .25].join("/");
     if (display !== this.lastDisplay) {
       this.lastDisplay = display;
       this.notify();

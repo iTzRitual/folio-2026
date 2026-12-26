@@ -845,11 +845,13 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       && !returning && !journey?.contact?.progress;
     lens.active = atDesk && (handheld || desktopFocus) && capture.ready && !bridge;
     if (!lens.active && lens.focused) focusMonitor(false);
-    const duration = portrait ? CONFIG.mobile.DESK.FOCUS_DURATION : lens.focused ? focus.ENTER_SECONDS : focus.EXIT_SECONDS;
+    const feed = crtScreenRef.current?.cameraFeed;
+    const zoomed = feed?.focused ?? lens.focused;
+    const duration = portrait ? CONFIG.mobile.DESK.FOCUS_DURATION : zoomed ? focus.ENTER_SECONDS : focus.EXIT_SECONDS;
     const step = Math.min(delta, .08) / duration;
     lens.zoom = (!handheld && !desktopFocus) || prefersReducedMotion || returning || reveal < start
-      ? Number(lens.focused)
-      : THREE.MathUtils.clamp(lens.zoom + (lens.focused ? step : -step), 0, 1);
+      ? Number(zoomed)
+      : THREE.MathUtils.clamp(lens.zoom + (zoomed ? step : -step), 0, 1);
     if (lens.openCode && !monitorLocked()) {
       lens.openCode = false;
       monitorState.syncExternal = false;
@@ -900,7 +902,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       scrollReveal * (1 - returning), scrollSpeedRef.current, delta,
       inputMode === "fine" && !portrait && !prefersReducedMotion);
     if (desktopFocus && lens.zoom) {
-      const target = Number(panelOpen);
+      const target = Number(panelOpen && !feed);
       const travel = Math.min(delta, .08) / focus.PANEL_SECONDS;
       lens.panel = prefersReducedMotion ? target : THREE.MathUtils.clamp(target, lens.panel - travel, lens.panel + travel);
       focusDesktopMonitor(view, planeWidth, lens.zoom * reveal, lens.height, lens.panel);

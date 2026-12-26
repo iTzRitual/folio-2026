@@ -225,4 +225,38 @@ for (const [name, path] of [
   score.accept({ type: "reset" });
   assert.equal(score.total, 820);
 }
-console.log("PASS: gamepad flicks, steering, rail, disconnect, combo grace, bail and persistent best.");
+
+{
+  const keyboard = new EventTarget();
+  Object.assign(globalThis, { window: keyboard, document: new EventTarget() });
+  const session = new SkateSession(false, undefined);
+  const unbind = session.bind();
+  const { device, buttons } = run();
+  const zoom = (repeat = false) => keyboard.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyC", repeat }));
+  zoom();
+  assert(!session.focused);
+  session.time.current = SKATE.presentation.dropDuration;
+  session.game.input.set("up", true);
+  session.update(.1, false);
+  const before = { ...session.game.board };
+  zoom();
+  zoom(true);
+  assert(session.focused);
+  assert.deepEqual({ ...session.game.board }, before);
+  assert.equal(session.signal.burst, 0);
+  assert(session.game.input.held("up"));
+  buttons[11].pressed = true;
+  session.pad.poll([device], 20, false);
+  session.pad.poll([device], 40, false);
+  assert(!session.focused && session.usingPad);
+  zoom();
+  assert(session.focused && !session.usingPad);
+  session.togglePause();
+  zoom();
+  assert(session.focused);
+  session.leave();
+  assert(!session.focused);
+  unbind();
+}
+
+console.log("PASS: gamepad flicks, CRT zoom on C and R3, steering, rail, disconnect, combo grace, bail and persistent best.");

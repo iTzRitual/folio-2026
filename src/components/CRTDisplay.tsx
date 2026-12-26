@@ -101,6 +101,7 @@ void main() {
   if (monitorInput != 1.0 && monitorAperture != 0.0) color += (color - halo * 0.25) * monitorAperture * ${CONFIG.monitor.APERTURE_STRENGTH.toFixed(8)};
   color += max(halo * 0.25 - 0.65, 0.0) * glow * amount;
   color = color * reception.x + reception.y * smoothstep(-.018, .08, color.g);
+  if (cameraMeter >= 0.) color = cameraOverlay(color, vUv);
   float scanFootprint = fwidth(vUv.y) * scanlines;
   float scanVisibility = 1.0 - smoothstep(0.35, 0.9, scanFootprint);
   float scan = 0.5 + 0.5 * cos(vUv.y * scanlines * 6.2831853);
@@ -144,6 +145,10 @@ export type CameraFeed = {
   target: THREE.WebGLRenderTarget;
   dirty: boolean;
   signal: { field: number; loss: number; burst: number };
+  hud: THREE.Texture;
+  readonly meter: number;
+  readonly stamp: number;
+  readonly focused: boolean;
 };
 
 export type CRTDisplayHandle = {
@@ -199,6 +204,9 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
         desktop: { value: target.texture },
         desktopScale: { value: new THREE.Vector2(1, 1) },
         cameraSignal: { value: new THREE.Vector3() },
+        cameraHud: { value: null },
+        cameraMeter: { value: -1 },
+        cameraStamp: { value: 0 },
         texel: { value: new THREE.Vector2(1 / target.width, 1 / target.height) },
         vignette: { value: tuning.CRT_VIGNETTE },
         scanlines: { value: tuning.CRT_SCANLINES },
@@ -246,7 +254,11 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
     const { target, scene, camera: screenCamera, material } = resources;
     const feed = feedRef.current;
     const uniforms = material.uniforms;
-    const signal = !warmFrame.current && !reducedMotion && feed?.signal;
+    const live = warmFrame.current ? null : feed;
+    uniforms.cameraHud.value = live?.hud ?? null;
+    uniforms.cameraMeter.value = live?.meter ?? -1;
+    uniforms.cameraStamp.value = reducedMotion ? 0 : live?.stamp ?? 0;
+    const signal = !reducedMotion && live?.signal;
     if (signal) uniforms.cameraSignal.value.set(signal.field, signal.loss, signal.burst);
     else uniforms.cameraSignal.value.set(0, 0, 0);
     if (feed && !warmFrame.current) {

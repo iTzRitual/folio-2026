@@ -72,13 +72,12 @@ function Guide({ run }: { run: SkateSession }) {
         <div><dt>Brake / slide</dt><dd>W + S · LB</dd></div>
         <div><dt>Wallride</dt><dd>RMB / L · RT</dd></div>
         <div><dt>Manual</dt><dd>M · LT</dd></div>
-        <div><dt>Swap cameras</dt><dd>C · R3</dd></div>
+        <div><dt>Zoom CRT</dt><dd>C · R3</dd></div>
         <div><dt>Retry</dt><dd>R · View</dd></div>
         <div><dt>Set / clear marker</dt><dd>F · L3</dd></div>
         <div><dt>Spin in air</dt><dd>A / D · LS ← →</dd></div>
       </dl>
       <p>Land in line with a rail or ride along a ramp edge to grind. Steer away or pop out. Land sideways to powerslide. Hold M or LT to link a manual.</p>
-      {run.score.best.line && <p className={styles.record}>Best combo · {format.format(run.score.best.score)}<br/>{run.score.best.line}</p>}
       <footer>
         <button onClick={run.togglePause}>Resume <kbd>{run.usingPad ? "A / ×" : "P"}</kbd></button>
         <button onClick={() => { run.game.clearCheckpoint(); run.game.reset(); run.togglePause(); }}>Start over</button>
@@ -86,27 +85,6 @@ function Guide({ run }: { run: SkateSession }) {
       </footer>
     </div>
   </section>;
-}
-
-function Combo({ run }: { run: SkateSession }) {
-  const { status, tricks, points, base, multiplier, count } = run.score;
-  const banked = status === "banked" || status === "record";
-  const failed = status === "bail";
-  return <div className={styles.feedback} data-status={status} data-top={run.topCombo || undefined}>
-    {(points > 0 || failed) && <div key={status + count} className={styles.combo}>
-      <div className={styles.result}>
-        {failed ? <>Bail <b>{points ? "−" + format.format(points) : "×"}</b></> : banked
-          ? <>{status === "record" ? "New best" : "Landed"} <b>+{format.format(points)}</b></>
-          : <>{format.format(base)} <b>×{multiplier}</b></>}
-      </div>
-      {!!tricks.length && <div className={styles.line}>
-        {count > 3 && "… + "}{tricks.slice(-3).join(" + ")}
-      </div>}
-    </div>}
-    {run.meter > 0 && <div className={styles.meter}>
-      <div style={{ transform: "scaleX(" + run.meter + ")" }} />
-    </div>}
-  </div>;
 }
 
 function Hints({ pad, marked }: { pad: boolean; marked: boolean }) {
@@ -134,22 +112,23 @@ export function SkateHud({ run }: { run: SkateSession }) {
     node.focus({ preventScroll: true });
     return () => node.close();
   }, []);
-  const { score, usingPad: pad, paused, leaving, started, chasing } = run;
-  const { boost, braking, sliding, wallRide } = run.game.board;
+  const { score, usingPad: pad, paused, leaving, started, focused } = run;
   const riding = started && !paused && !leaving;
   return <dialog ref={dialog} className={styles.hud} aria-label="Fingerboard" data-lenis-prevent=""
     onCancel={e => { e.preventDefault(); run.leave(); }} data-leaving={leaving || undefined}>
     {riding && <FlickPad run={run} />}
-    {!paused && <header>
-      <div className={styles.score}>
-        <span>Session</span>
-        <strong aria-live="polite">{format.format(score.total)}</strong>
-        <span>Best combo <b>{format.format(score.best.score)}</b></span>
-        {run.message && <em role="status">{run.message}</em>}
-        {(wallRide || braking || boost > .25) && <em>{wallRide ? "Wallride" : sliding ? "Slide" : braking ? "Brake" : "Turbo"}</em>}
-      </div>
+    <div className={styles.announcer} role="status">
+      Session {format.format(score.total)} · Best combo {format.format(score.best.score)}
+      {paused && score.best.line && <> · {score.best.line}</>}
+      {!paused && score.count > 0 && <> · {score.tricks.slice(-3).join(" + ")} · ×{score.multiplier}</>}
+      {!paused && score.status === "bail" && " · Bail"}
+      {!paused && score.status === "record" && " · New best"}
+      {run.message}
+    </div>
+    {!paused && <div className={styles.controls}>
+      {riding && <Hints pad={pad} marked={!!run.game.checkpoint} />}
       <nav>
-        <button onClick={run.switchCamera} disabled={!started}>{chasing ? "Desk view" : "Chase cam"} <kbd>{pad ? "R3" : "C"}</kbd></button>
+        <button onClick={run.toggleFocus} disabled={!started} aria-pressed={focused}>{focused ? "Desk view" : "Zoom CRT"} <kbd>{pad ? "R3" : "C"}</kbd></button>
         <button onClick={run.togglePause}>Tricks <kbd>{pad ? "Menu" : "P"}</kbd></button>
         {run.audio && <button aria-label={run.muted ? "Enable sound" : "Mute sound"} onClick={run.toggleMute}>
           <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
@@ -159,13 +138,11 @@ export function SkateHud({ run }: { run: SkateSession }) {
         </button>}
         <button onClick={run.leave}>Exit {!pad && <kbd>Esc</kbd>}</button>
       </nav>
-    </header>}
+    </div>}
     {riding && <>
-      {!chasing && <svg ref={node => run.attachPointer(node)} className={styles.pointer} viewBox="0 0 20 20" aria-hidden="true">
+      {!focused && <svg ref={node => run.attachPointer(node)} className={styles.pointer} viewBox="0 0 20 20" aria-hidden="true">
         <path d="M5 2 17 10 5 18l3-8Z" />
       </svg>}
-      <Combo run={run} />
-      <Hints pad={pad} marked={!!run.game.checkpoint} />
       {!pad && <Touch run={run} />}
     </>}
     {paused && <Guide run={run} />}

@@ -1,5 +1,25 @@
 export const cameraSignalShader = `
 uniform vec3 cameraSignal;
+uniform sampler2D cameraHud;
+uniform float cameraMeter;
+uniform float cameraStamp;
+vec3 cameraOverlay(vec3 color, vec2 uv) {
+  float edge = min(uv.y, 1. - uv.y);
+  if (edge < .2) {
+    vec2 sampleUv = vec2(uv.x, 2.5 * edge);
+    if (uv.y > .5) sampleUv.y = 1. - sampleUv.y;
+    else if (cameraStamp > 0.) {
+      vec2 center = vec2(.5, .25);
+      sampleUv = center + (sampleUv - center) * (1. + .15 * cameraStamp);
+      sampleUv.y = min(sampleUv.y, .5);
+    }
+    vec4 hud = texture2D(cameraHud, sampleUv);
+    color = mix(color, hud.rgb, hud.a);
+  }
+  if (cameraMeter > 0. && abs(uv.x - .5) < .16 && abs(uv.y - .031) < .006)
+    color = uv.x < .34 + cameraMeter * .32 ? vec3(.72, 1., .07) : vec3(.014);
+  return color;
+}
 float fpvNoise(vec2 cell) {
   vec3 h = fract(cell.xyx * vec3(.1031, .11369, .13787));
   h += dot(h, h.yzx + 19.19);
