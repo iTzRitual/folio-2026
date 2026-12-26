@@ -319,6 +319,7 @@ export const CONFIG = {
     SETTLE_EPSILON: 0.00001,
   },
   workstation: {
+    IDLE_REDRAW: { SETTLE_SECONDS: .69, PADDING_PX: 8 },
     STUDIO_SKY: "moon" as "moon" | "sunset",
     STUDIO_VOID: {
       color: "#060815",

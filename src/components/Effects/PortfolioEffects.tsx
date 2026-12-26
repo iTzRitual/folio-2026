@@ -11,6 +11,7 @@ import { HEADER_LAYER } from "./HeaderExclusionEffect";
 import type { WorkstationPreview } from "../Workstation/prepareWorkstation";
 import { PortfolioEffectPipeline } from "./PortfolioEffectPipeline";
 import type { LoopView } from "../Workstation/LoopView";
+import type { WorkstationRedraw } from "../Workstation/WorkstationRedraw";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
 
 function affordableTaps(width: number, height: number) {
@@ -23,7 +24,11 @@ function affordableTaps(width: number, height: number) {
   );
 }
 
-export function PortfolioEffects({ previewRef, loopView }: { previewRef: RefObject<WorkstationPreview | null>; loopView: LoopView }) {
+export function PortfolioEffects({ previewRef, loopView, redraw }: {
+  previewRef: RefObject<WorkstationPreview | null>;
+  loopView: LoopView;
+  redraw: WorkstationRedraw | null;
+}) {
   const pipelineRef = useRef<PortfolioEffectPipeline | null>(null);
   const { gl, scene, camera, size, viewport } = useThree();
   const { headerExclusion, scrollBlur } = useDebugSettings();
@@ -48,8 +53,9 @@ export function PortfolioEffects({ previewRef, loopView }: { previewRef: RefObje
   }, [gl, scene, camera]);
 
   useLayoutEffect(() => {
+    redraw?.invalidate();
     pipelineRef.current?.resize(size.width, size.height);
-  }, [gl, scene, camera, size.width, size.height, viewport.dpr]);
+  }, [gl, scene, camera, size.width, size.height, viewport.dpr, redraw, qualityTier]);
 
   useFrame((_, delta) => {
     const pipeline = pipelineRef.current;
@@ -98,7 +104,12 @@ export function PortfolioEffects({ previewRef, loopView }: { previewRef: RefObje
       }
       pipeline.setLoopEnabled(looping);
       pipeline.header.setActive(!workstationSurfaceActive);
-      pipeline.composer.render(delta);
+      if (redraw && workstationSurfaceActive && !looping && !preview) {
+        redraw.render(pipeline.composer, camera, delta);
+      } else {
+        redraw?.invalidate();
+        pipeline.composer.render(delta);
+      }
     } finally {
       gl.autoClear = autoClear;
     }

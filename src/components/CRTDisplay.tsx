@@ -24,6 +24,7 @@ import { crtMorph } from "@/lib/crtScreen";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 import { createCRTLight } from "./Workstation/crtLight";
 import type { LoopView } from "./Workstation/LoopView";
+import type { WorkstationRedraw } from "./Workstation/WorkstationRedraw";
 
 const vertexShader = `
 attribute float screenEdge;
@@ -142,6 +143,7 @@ export type CRTDisplayHandle = {
 
 export const CRTDisplay = forwardRef<CRTDisplayHandle, {
   monitorState: MonitorState;
+  redraw: WorkstationRedraw | null;
   loopSignal: LoopView["signal"];
   width: number;
   height: number;
@@ -149,7 +151,7 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
   borderGeometry: THREE.BufferGeometry;
   children: ReactNode;
 }>(function CRTDisplay(
-  { width, height, geometry, borderGeometry, monitorState, loopSignal, children },
+  { width, height, geometry, borderGeometry, monitorState, loopSignal, redraw, children },
   ref,
 ) {
   const { revealProgressRef } = useHeroTransition();
@@ -223,6 +225,7 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
     monitorRuntime.update(monitorUniforms, monitorState, delta, reducedMotion);
     if (!meshRef.current) return;
     if (!warmFrame.current && (!meshRef.current.parent?.visible || revealProgressRef.current < CONFIG.workstation.BROWSER_REVEAL_START)) return;
+    if (!warmFrame.current && redraw?.canReuseScreen(mainCamera)) return;
     const onRendered = warmFrame.current;
     warmFrame.current = null;
     const { target, scene, camera: screenCamera, material } = resources;

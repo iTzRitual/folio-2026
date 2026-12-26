@@ -1,5 +1,7 @@
-import { Color, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Texture, Vector2, WebGLRenderer, type WebGLRenderTarget } from "three";
+import { Color, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Texture, Vector2, WebGLRenderer, type WebGLRenderTarget } from "three";
 import { PortfolioEffectPipeline, selectAntialiasingSamples } from "@/components/Effects/PortfolioEffectPipeline";
+import { WorkstationRedraw } from "@/components/Workstation/WorkstationRedraw";
+import { createMonitorState } from "@/lib/monitorState";
 
 async function waitForAntialiasing(pipeline: PortfolioEffectPipeline) {
   if (pipeline.antialiasing.weightsMaterial.areaTexture) return;
@@ -175,6 +177,52 @@ export async function checkEffects(renderer: WebGLRenderer) {
         const baseline = levels();
         pipeline.composer.render(1 / 60);
         assert(levels() >= baseline + Math.min(workstationSamples - 1, 3), "Workstation AA must smooth low-contrast gray contours that color-edge filters miss");
+
+        const desk = new Group();
+        const opening = new Group();
+        opening.name = "Window";
+        const landscape = new Group();
+        landscape.name = "WindowLandscape";
+        opening.add(landscape);
+        opening.position.set(-.8, 0, -3);
+        const disc = new Mesh(geometry, material);
+        disc.name = "VinylRecord";
+        disc.scale.setScalar(.1);
+        opening.add(disc);
+        mesh.position.x = .7;
+        mesh.scale.setScalar(.32);
+        desk.add(opening, mesh);
+        scene.add(desk);
+        const redraw = new WorkstationRedraw();
+        const monitor = createMonitorState();
+        const texture = new Texture();
+        const draw = () => {
+          let partial = false;
+          camera.updateMatrixWorld();
+          redraw.prepare(desk, texture, texture, monitor);
+          redraw.render({ inputBuffer: pipeline.composer.inputBuffer, render(delta) {
+            partial = pipeline.composer.inputBuffer.scissorTest;
+            pipeline.composer.render(delta);
+          } }, camera, .25);
+          return partial;
+        };
+        for (let frame = 0; frame < 10; frame++) {
+          if (draw()) break;
+        }
+        levels();
+        const initial = pixels.slice();
+        for (const partial of [true, false]) {
+          if (partial) disc.rotation.z = .7;
+          else camera.position.x = .2;
+          assert(draw() === partial, "Use only a settled camera's redraw region");
+          levels();
+          const rendered = pixels.slice();
+          assert(rendered.some((v, i) => v !== initial[i]), "The rotating disc must keep moving in a retained frame");
+          pipeline.composer.render(1 / 60);
+          levels();
+          assert(rendered.every((v, i) => v === pixels[i]), "Stationary and first moving frames must match a fresh MSAA render");
+        }
+        texture.dispose();
       }
     } finally {
       pipeline.dispose();

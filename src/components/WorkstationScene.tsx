@@ -56,6 +56,7 @@ import { scheduleWork, warmWorkstation, type WorkstationPreview } from "./Workst
 import { WorkstationTextureLoader } from "./Workstation/WorkstationTextureLoader";
 import { PortfolioCapture } from "./Workstation/PortfolioCapture";
 import type { LoopView } from "./Workstation/LoopView";
+import type { WorkstationRedraw } from "./Workstation/WorkstationRedraw";
 import { StudioRoom } from "./Workstation/StudioRoom";
 import { WorkstationEnvironment } from "./WorkstationEnvironment";
 import {
@@ -103,9 +104,10 @@ type ReturnBridge = DesktopReturn & {
   autoScroll: ReturnBridgeAutoScroll | null;
 };
 
-export function WorkstationScene({ children, readyRef, previewRef, loopView, onProgress, onFailure }: {
+export function WorkstationScene({ children, readyRef, previewRef, loopView, redraw, onProgress, onFailure }: {
   children: ReactNode;
   loopView: LoopView;
+  redraw: WorkstationRedraw | null;
   readyRef: RefObject<boolean>;
   previewRef: RefObject<WorkstationPreview | null>;
   onProgress?: (progress: number) => void;
@@ -1273,6 +1275,21 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
     surfaceGroupRef.current.visible = revealVisible;
   }, 0.5);
 
+  useFrame(() => {
+    const surface = surfaceGroupRef.current;
+    const contact = journey?.contact;
+    const textures = capture.desktop;
+    if (!redraw || monitorCovered() || inputMode !== "fine" || phoneReveal || prefersReducedMotion || !readyRef.current ||
+        !surface?.visible || !textures || !contact || contact.progress !== 0 || contact.arrival < 1 ||
+        revealProgressRef.current < CONFIG.workstation.GENIE_MINIMIZE_AT || loopProgressRef.current ||
+        isCaseStudyActive() || returnBridgeRef.current || !wallpaperSettled.current ||
+        desktopController.activeApp || desktopController.pendingApp ||
+        windowGroupRef.current?.visible || vscodeWindowGroupRef.current?.visible ||
+        !monitorState.power || monitorState.syncExternal || monitorState.inputMode !== "LINE" ||
+        monitorState.lineInput !== "A") return;
+    redraw.prepare(surface, textures.dock.texture, textures.toolbar.texture, monitorState);
+  }, .7);
+
   const handlePageClick = (event: ThreeEvent<MouseEvent>) => {
     if (!surfaceGroupRef.current?.visible) return;
     if (portrait && (event.delta > CONFIG.monitor.TAP_SLOP || !framing.current.active)) return;
@@ -1516,7 +1533,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
             )}
           </StudioRoom>
         </Suspense>
-        <CRTDisplay ref={crtScreenRef} loopSignal={loopView.signal} monitorState={monitorState} width={planeWidth} height={planeHeight} geometry={planeGeometry} borderGeometry={borderGeometry}>
+        <CRTDisplay ref={crtScreenRef} redraw={redraw} loopSignal={loopView.signal} monitorState={monitorState} width={planeWidth} height={planeHeight} geometry={planeGeometry} borderGeometry={borderGeometry}>
         <group ref={desktopSignalGroupRef}>
         <mesh
           geometry={desktopGeometry}

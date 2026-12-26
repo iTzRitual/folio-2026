@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   Camera, DataTexture, Group, MathUtils, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PointLight, RepeatWrapping, Vector3, Vector4,
-  ShaderLib, ShaderMaterial, Texture, type WebGLProgramParametersWithUniforms, type WebGLRenderer,
+  BoxGeometry, PerspectiveCamera, ShaderLib, ShaderMaterial, Texture, WebGLRenderTarget,
+  type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from "three";
 import { gripMaterial } from "@/components/Hands/material";
 import { createPaperSurface } from "@/components/RecordContact/paper";
@@ -13,6 +14,8 @@ import { createSunshaft, sunlightProjection } from "@/components/Workstation/sun
 import { CONFIG } from "@/config/constants";
 import { DEBUG_DEFAULTS } from "@/config/debugSettings";
 import { finishStudio } from "@/components/Workstation/studioSurfaces";
+import { WorkstationRedraw } from "@/components/Workstation/WorkstationRedraw";
+import { createMonitorState } from "@/lib/monitorState";
 
 function assetFinish(file: string, name: string) {
   const glb = readFileSync(`public${file}`);
@@ -212,3 +215,105 @@ for (const depth of [0, range * .5, range]) {
   assert.ok(Math.hypot(corner.x - 1, corner.y + 1) < 1e-6);
 }
 console.log("Studio sunlight, screen illumination, materials and cleanup passed");
+
+function checkDeskRedraw() {
+  const view = new PerspectiveCamera(50, 16 / 9, .1, 100);
+  view.position.z = 3;
+  const root = new Group();
+  const windowFrame = new Group();
+  windowFrame.name = "Window";
+  windowFrame.position.set(-1.1, .6, 0);
+  const lake = new Group();
+  lake.name = "WindowLandscape";
+  windowFrame.add(lake);
+  const spindle = new Group();
+  spindle.position.set(-1.5, -.6, 0);
+  const vinyl = new Mesh();
+  vinyl.name = "VinylRecord";
+  spindle.add(vinyl);
+  const outside = new Mesh(new BoxGeometry(.1, .1, .1), new MeshBasicMaterial());
+  outside.position.x = 1;
+  const inside = outside.clone();
+  inside.position.copy(windowFrame.position);
+  root.add(windowFrame, spindle, inside, outside);
+  const dock = new Texture();
+  const toolbar = new Texture();
+  const monitor = createMonitorState();
+  const buffer = new WebGLRenderTarget(1280, 720, { samples: 4 });
+  buffer.scissor.set(4, 8, 320, 220);
+  const redraw = new WorkstationRedraw();
+  let partial = false;
+  let reuse = false;
+  function draw() {
+    partial = buffer.scissorTest;
+    assert.ok(inside.visible && vinyl.visible);
+    assert.equal(outside.visible, !partial);
+    if (!partial) return;
+    const { x, y, z, w } = buffer.scissor;
+    assert.ok(x >= 0 && y >= 0 && x + z < buffer.width && y + w <= buffer.height);
+    for (const point of [spindle.position, windowFrame.position]) {
+      const p = point.clone().project(view);
+      const u = (1 + p.x) * buffer.width / 2, v = (1 + p.y) * buffer.height / 2;
+      assert.ok(x < u && u < x + z && y < v && v < y + w);
+    }
+  }
+  const frame = (prepare = true, render = draw, delta = 1 / 60) => {
+    view.updateMatrixWorld();
+    vinyl.rotation.z += .06;
+    const before = buffer.scissor.clone();
+    if (prepare) redraw.prepare(root, dock, toolbar, monitor);
+    reuse = redraw.canReuseScreen(view);
+    try {
+      redraw.render({ inputBuffer: buffer, render }, view, delta);
+    } finally {
+      assert.ok(outside.visible && !buffer.scissorTest && before.equals(buffer.scissor));
+    }
+  };
+  const settle = () => {
+    for (let i = 0; i < 60; i++) frame();
+    assert.ok(partial && reuse, "Vinyl playback keeps the stationary desk and CRT light");
+  };
+  for (const move of [
+    () => { view.position.x += .000001; },
+    () => { view.rotation.y += .005; },
+    () => { view.zoom += .03; view.updateProjectionMatrix(); },
+    () => { dock.needsUpdate = true; },
+    () => { toolbar.needsUpdate = true; },
+    () => { monitor.brightness += .1; },
+  ]) {
+    settle();
+    move();
+    frame();
+    assert.ok(!partial && !reuse, "Camera and desktop changes refresh the CRT, its light and the room together");
+  }
+  for (const move of [
+    () => { buffer.setSize(1440, 810); },
+    () => { outside.position.y += .1; },
+    () => { outside.material.opacity = .5; },
+    () => { root.add(new Group().add(new Mesh())); },
+  ]) {
+    settle();
+    move();
+    frame();
+    assert.equal(partial, false, "The first changed frame must be complete");
+  }
+  settle();
+  assert.ok(redraw.canRaiseQuality(performance.now()), "Full frames already meet the quality threshold");
+  assert.throws(() => frame(true, () => { draw(); throw Error("Render failed"); }), /Render failed/);
+  frame();
+  assert.ok(!partial && !reuse, "An interrupted render must rebuild the room and CRT");
+  settle();
+  frame(false);
+  assert.ok(!partial && !reuse, "Each frame requires a fresh idle signal");
+  for (let i = 0; i < 30; i++) frame(true, draw, 1 / 30);
+  for (let i = 0; i < 240; i++) frame();
+  assert.ok(partial && !redraw.canRaiseQuality(performance.now()), "Cheap idle frames cannot mask a slow full scene");
+  assert.ok(redraw.canRaiseQuality(performance.now() + CONFIG.performanceMonitor.DECLINE_COOLDOWN_MS));
+  buffer.samples = 0;
+  for (let i = 0; i < 60; i++) frame();
+  assert.equal(partial, false, "SMAA keeps its full input");
+  buffer.dispose();
+}
+
+checkDeskRedraw();
+console.log("PASS: stationary desk redraw, immediate camera invalidation, CRT updates and render state restoration.");

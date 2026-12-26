@@ -29,6 +29,7 @@ import type {
 import { WorkstationTextureLoader } from "./Workstation/WorkstationTextureLoader";
 import type { WorkstationPreview } from "./Workstation/prepareWorkstation";
 import { WorkstationScene } from "./WorkstationScene";
+import { WorkstationRedraw } from "./Workstation/WorkstationRedraw";
 import { LoopView } from "./Workstation/LoopView";
 import type { LoopVariant } from "@/lib/scrollLoop";
 import { CONFIG } from "@/config/constants";
@@ -100,6 +101,7 @@ function SceneReady({ onReady }: { onReady: () => void }) {
 
 function SceneContent({
   isDebug,
+  redraw,
   startAnimation,
   onWorkstationProgress,
   bioVariant,
@@ -109,6 +111,7 @@ function SceneContent({
   onFailure,
 }: {
   isDebug: boolean;
+  redraw: WorkstationRedraw | null;
   startAnimation: boolean;
   onWorkstationProgress?: (progress: number) => void;
   bioVariant: BioVariant;
@@ -136,7 +139,7 @@ function SceneContent({
               <StudioEnvironment />
 
               <Suspense fallback={null}>
-                <WorkstationScene readyRef={workstationReady} previewRef={workstationPreview} loopView={loopView} onProgress={onWorkstationProgress} onFailure={onFailure}>
+                <WorkstationScene readyRef={workstationReady} previewRef={workstationPreview} loopView={loopView} redraw={redraw} onProgress={onWorkstationProgress} onFailure={onFailure}>
                   <directionalLight intensity={3} position={[0, 3, 2]} />
                   <Model isDebug={isDebug} />
 
@@ -149,7 +152,7 @@ function SceneContent({
                   <SceneReady onReady={onReady} />
                 </WorkstationScene>
               </Suspense>
-              <PortfolioEffects previewRef={workstationPreview} loopView={loopView} />
+              <PortfolioEffects previewRef={workstationPreview} loopView={loopView} redraw={redraw} />
             </CaseStudyProvider>
           </ProjectHoverProvider>
         </SceneMotionProvider>
@@ -216,6 +219,7 @@ export default function Scene({
   const [qualityTier, setQualityTier] = useState<SceneQualityTier>("balanced");
   const qualityTierRef = useRef<SceneQualityTier>("balanced");
   const lastQualityChangeRef = useRef(0);
+  const redraw = useMemo(() => isDebug ? null : new WorkstationRedraw(), [isDebug]);
 
   const changeQuality = (
     direction: "incline" | "decline",
@@ -223,6 +227,7 @@ export default function Scene({
   ) => {
     const now = performance.now();
     if (now - lastQualityChangeRef.current < cooldown) return;
+    if (direction === "incline" && redraw && !redraw.canRaiseQuality(now)) return;
 
     const current = qualityTierRef.current;
     const next: SceneQualityTier =
@@ -300,6 +305,7 @@ export default function Scene({
               <OrbitSignalContext.Provider value={orbitSignal}>
                 <SceneContent
                   isDebug={isDebug}
+                  redraw={redraw}
                   startAnimation={startAnimation}
                   onWorkstationProgress={onWorkstationProgress}
                   bioVariant={bioVariant}
