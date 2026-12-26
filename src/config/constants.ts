@@ -319,6 +319,19 @@ export const CONFIG = {
     SETTLE_EPSILON: 0.00001,
   },
   workstation: {
+    SUNSET: {
+      day: { color: "#ffe6b4", strength: 1.65 },
+      night: { color: "#ffab5c", strength: 3.8 },
+      resolution: 768,
+      mobileResolution: 512,
+      halfSize: [.397, .412],
+      centerY: .027,
+      travel: [1.12, -.565],
+      range: 1.85,
+      bias: .0038,
+      feather: .072,
+      density: .022,
+    },
     CRT_LIGHT: {
       halfWidth: .176,
       gain: { night: 7.5, day: 2.4 },

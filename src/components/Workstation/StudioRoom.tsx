@@ -1,9 +1,10 @@
-import { useFrame } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, type ReactNode, type RefObject } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import type { Group } from "three";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import type { CRTDisplayHandle } from "../CRTDisplay";
 import { crtBounce } from "./crtLight";
+import { createSunshaft } from "./sunshaft";
 import { finishStudio } from "./studioSurfaces";
 
 type Props = {
@@ -15,14 +16,29 @@ type Props = {
 
 export function StudioRoom({ room, screen, portrait, children }: Props) {
   const { workstation, lighting } = useDebugSettings();
+  const gl = useThree(state => state.gl);
+  const sun = useRef<ReturnType<typeof createSunshaft>>(undefined);
   const bounce = useMemo(() => crtBounce(), []);
   useLayoutEffect(() => {
-    if (room.current) return finishStudio(room.current, bounce.apply);
-  }, [room, portrait, workstation, bounce]);
+    const root = room.current;
+    if (!root) return;
+    const beam = createSunshaft(gl, root, portrait);
+    sun.current = beam;
+    const restore = finishStudio(root, shader => {
+      bounce.apply(shader);
+      beam?.apply(shader);
+    });
+    return () => {
+      sun.current = undefined;
+      restore();
+      beam?.dispose();
+    };
+  }, [gl, room, portrait, workstation, bounce]);
   useFrame(({ camera }) => {
     const root = room.current;
     const texture = screen.current?.light;
     if (!root?.parent?.visible || !texture) return;
+    sun.current?.update(camera, lighting);
     const monitor = root.getObjectByName("CRTMonitor");
     if (monitor) bounce.update(camera, root, monitor.scale.x, texture, lighting.mode);
   }, .8);

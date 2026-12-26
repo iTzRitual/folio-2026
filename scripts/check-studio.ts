@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import {
-  DataTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping,
+  Camera, DataTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, Vector3,
   ShaderLib, ShaderMaterial, Texture, type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from "three";
+import { crtBounce } from "@/components/Workstation/crtLight";
+import { sunlightProjection } from "@/components/Workstation/sunshaft";
+import { CONFIG } from "@/config/constants";
 import { finishStudio } from "@/components/Workstation/studioSurfaces";
 
 const room = new Group();
@@ -53,4 +56,29 @@ const repeat = (desk as MeshStandardMaterial).normalMap;
 assert.ok(repeat instanceof DataTexture);
 assert.deepEqual(repeat.image.data, tile.image.data);
 unmount();
-console.log("Studio finishes, reflection, material isolation and cleanup passed");
+const bounce = crtBounce();
+const desktop = new Texture();
+const camera = new Camera();
+camera.position.set(1, 2, 4);
+camera.updateMatrixWorld();
+room.position.set(1, 2, 0);
+room.scale.setScalar(2);
+const program = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
+bounce.apply(program);
+bounce.update(camera, room, 4, desktop, "night");
+assert.equal(program.uniforms.crtLightMap.value, desktop);
+assert.equal(program.uniforms.crtGain.value, CONFIG.workstation.CRT_LIGHT.gain.night);
+assert.equal(program.uniforms.viewToCRT.value.elements[14], .5);
+bounce.update(camera, room, 4, desktop, "day");
+assert.equal(program.uniforms.crtGain.value, CONFIG.workstation.CRT_LIGHT.gain.day);
+const projection = sunlightProjection();
+const { travel, halfSize, centerY, range } = CONFIG.workstation.SUNSET;
+for (const depth of [0, range * .5, range]) {
+  const x = travel[0] * depth;
+  const y = centerY + travel[1] * depth;
+  const center = new Vector3(x, y, depth).applyMatrix4(projection);
+  const corner = new Vector3(x + halfSize[0], y - halfSize[1], depth).applyMatrix4(projection);
+  assert.ok(Math.hypot(center.x, center.y, center.z - (2 * depth / range - 1)) < 1e-6);
+  assert.ok(Math.hypot(corner.x - 1, corner.y + 1) < 1e-6);
+}
+console.log("Studio sunlight, screen illumination, materials and cleanup passed");
