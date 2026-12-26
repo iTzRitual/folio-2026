@@ -111,6 +111,27 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     }
     await wait(`!!${tv} && !${leave}`);
     assert.ok(Math.abs(await evaluate("scrollY") - desk) <= 1, "TV focus is independent of page scroll");
+    const tapScene = async label => {
+      const target = `[...document.querySelectorAll('button[data-scene-action="${label}"]:not([hidden])')].at(-1)`;
+      await wait(`!!${target}`);
+      const point = await evaluate(`(() => {
+        const el = ${target};
+        const box = el.getBoundingClientRect();
+        const x = box.left + box.width / 2, y = box.top + box.height / 2;
+        if (document.elementFromPoint(x, y) === el) return { x, y };
+      })()`);
+      assert.ok(point, `${label} must be reachable at its projected position`);
+      await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+      await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    await send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    await tapScene("View CV");
+    await at(contact);
+    await wait(activeCV);
+    await tapScene("Back to desk");
+    await at(desk);
+    await wait(`!!${tv}`);
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
     await wheel(-Math.round((contact - desk) * .23));
     await wait(`scrollY < ${desk - 20}`);
     await at(desk);

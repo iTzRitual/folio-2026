@@ -137,6 +137,10 @@ for (const height of [375, 722, 844, 1440]) {
       assert.equal(loopProgress(y, loopStart, limit), 0);
       assert.equal(restingScroll(y, 1, revealStart, desk, contact), undefined);
     }
+    for (const y of [revealStart + .4, desk - .25, desk + .5, contact - .6]) {
+      assert.equal(restingScroll(y, -1, revealStart, desk, contact), undefined);
+      assert.equal(restingScroll(y, 1, revealStart, desk, contact), undefined);
+    }
     for (let i = 1; i < 100; i++) {
       const t = i / 100;
       const y = loopStart + (limit - loopStart) * t;

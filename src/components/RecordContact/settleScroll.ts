@@ -5,8 +5,54 @@ import { rootScrollLock } from "@/lib/rootScrollLock";
 
 const { REST, REVEAL_VIEWPORTS } = CONFIG.workstation;
 
+export function sceneStops(spacer: HTMLElement) {
+  const desk = spacer.offsetTop - innerHeight;
+  return { bio: Math.floor(desk - innerHeight * REVEAL_VIEWPORTS), desk, cv: desk + Math.max(1, spacer.offsetHeight) };
+}
+
+type Stops = ReturnType<typeof sceneStops>;
+
+export function moveScene(lenis: Lenis, stops: Stops, to: keyof Stops, seconds: number = REST.VISIT_SECONDS, slope = 0) {
+  const from = lenis.scroll < stops.desk ? "bio" : "cv";
+  const fraction = (lenis.scroll - stops.desk) / (stops[from] - stops.desk);
+  const ease = (t: number) => t * t * (3 - 2 * t) + slope * t * (1 - t) ** 2;
+  let time = 0;
+
+  function play(target: number) {
+    const start = time;
+    const progress = ease(start);
+    lenis.scrollTo(target, {
+      userData: { resizeScene },
+      duration: seconds * (1 - start),
+      easing: t => {
+        time = start + t * (1 - start);
+        return (ease(time) - progress) / (1 - progress);
+      },
+    });
+  }
+
+  function resizeScene(next: Stops) {
+    const origin = next.desk + fraction * (next[from] - next.desk);
+    const target = next[to];
+    const y = origin + (target - origin) * ease(time);
+    const finished = Math.abs(y - target) <= 1;
+    lenis.stop();
+    window.scrollTo({ top: finished ? target : y, behavior: "instant" });
+    lenis.resize();
+    lenis.start();
+    if (!finished) play(target);
+  }
+
+  play(stops[to]);
+}
+
+export function activeTravel(lenis?: Lenis) {
+  const resize = lenis?.userData.resizeScene;
+  if (lenis?.isScrolling === "smooth" && typeof resize === "function") return (next: Stops) => resize(next);
+}
+
 export function restingScroll(target: number, direction: number, start: number, desk: number, contact: number, step = false) {
-  if (target <= start || target >= contact || target === desk) return;
+  if (target <= start + 1 || target >= contact - 1 || Math.abs(target - desk) <= 1) return;
   const [a, b] = target < desk ? [start, desk] : [desk, contact];
   if (step) return direction > 0 ? b : a;
   const threshold = direction === 0 ? .5 : direction > 0 ? REST.THRESHOLD : 1 - REST.THRESHOLD;
@@ -30,10 +76,9 @@ export function settleScroll(spacer: HTMLElement, getLenis: () => Lenis | undefi
 
   function settle() {
     const lenis = getLenis();
-    if (touching || rootScrollLock.active) return;
-    const desk = spacer.offsetTop - innerHeight;
-    const start = Math.floor(desk - innerHeight * REVEAL_VIEWPORTS);
-    const contact = desk + spacer.offsetHeight;
+    if (touching || rootScrollLock.active || activeTravel(lenis)) return cancel();
+    const stops = sceneStops(spacer);
+    const { bio: start, desk, cv: contact } = stops;
     const smooth = lenis?.isScrolling === "smooth";
     const raw = smooth ? lenis.targetScroll : window.scrollY;
     const target = lenis?.options.infinite ? wrapScroll(raw, lenis.limit) : raw;
@@ -50,10 +95,7 @@ export function settleScroll(spacer: HTMLElement, getLenis: () => Lenis | undefi
     const slope = smooth && end !== y
       ? Math.min(2, Math.max(0, CONFIG.scrollTimeline.LENIS_DECAY * (target - y) * duration / (end - y)))
       : 0;
-    lenis.scrollTo(end, {
-      duration,
-      easing: t => t * t * (3 - 2 * t) + slope * t * (1 - t) ** 2,
-    });
+    moveScene(lenis, stops, end === desk ? "desk" : end === contact ? "cv" : "bio", duration, slope);
   }
 
   function schedule() {
@@ -100,7 +142,7 @@ export function settleScroll(spacer: HTMLElement, getLenis: () => Lenis | undefi
       lenis.start();
     }
   }, options);
-  window.addEventListener("resize", cancel, options);
+  window.addEventListener("resize", schedule, options);
   return () => {
     signal.abort();
     cancel();

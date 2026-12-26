@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useMemo, useRef, type RefObject, type ReactNode } from "react";
-import { settleScroll } from "./settleScroll";
+import { activeTravel, moveScene, sceneStops, settleScroll } from "./settleScroll";
 import { useLenis, type LenisRef } from "lenis/react";
 import type { DeskStop } from "./deskStop";
 import dynamic from "next/dynamic";
@@ -52,7 +52,6 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
   const room = useRef<HTMLDivElement>(null);
   const travel = useRef<HTMLDivElement>(null);
   const phoneLock = useRef<RootScrollLockLease | null>(null);
-  const scroll = useRef(0);
   const pathname = usePathname();
   const reduced = usePrefersReducedMotion();
   const previewMessages = pathname === "/lab/messages" || pathname === "/lab/hands";
@@ -61,13 +60,10 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
   const visit = useCallback((stage: "desk" | "cv") => {
     const spacer = travel.current;
     if (!spacer || rootScrollLock.active) return;
-    const y = spacer.offsetTop - innerHeight + (stage === "cv" ? spacer.offsetHeight : 0);
+    const stops = sceneStops(spacer);
     const lenis = lenisRef.current?.lenis;
-    if (reduced || !lenis) window.scrollTo({ top: y, behavior: "instant" });
-    else lenis.scrollTo(y, {
-      duration: CONFIG.workstation.REST.VISIT_SECONDS,
-      easing: t => t * t * (3 - 2 * t),
-    });
+    if (reduced || !lenis) window.scrollTo({ top: stops[stage], behavior: "instant" });
+    else moveScene(lenis, stops, stage);
   }, [reduced, lenisRef]);
   const value = useMemo(() => ({ ...journey, visit }), [journey, visit]);
   useLenis(stop.nativeScroll);
@@ -95,26 +91,33 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
     const arrive = () => {
       if (journey.contact) journey.contact.arrival = 0;
     };
-    let start = 0, distance = 1;
+    let stops = sceneStops(spacer);
     const update = () => {
       const y = active ? stop.read(arrive, lenisRef.current?.lenis) : window.scrollY;
-      scroll.current = Math.max(0, Math.min(1, (y - start) / distance));
-      journey.contact?.seek(scroll.current);
-      if (preview && scroll.current === 1 && journey.contact) journey.contact.progress = 1;
-      const away = inRoom && scroll.current > .09;
+      const { desk, cv } = stops;
+      const progress = y <= desk + 1 ? 0 : y >= cv - 1 ? 1 : (y - desk) / (cv - desk);
+      journey.contact?.seek(progress);
+      if (preview && progress === 1 && journey.contact) journey.contact.progress = 1;
+      const away = inRoom && progress > .09;
       if (scene.inert !== away) scene.inert = away;
     };
     const measure = () => {
-      const atDesk = start > 0 && Math.abs(window.scrollY - start) <= 1;
-      const atEnd = scroll.current >= .998 && window.scrollY <= start + distance + 1;
-      start = spacer.offsetTop - window.innerHeight;
-      distance = Math.max(1, spacer.offsetHeight);
-      if (atDesk || atEnd || phoneLock.current) {
-        phoneLock.current?.update(start + distance);
-        window.scrollTo(0, atDesk && !phoneLock.current ? start : start + distance);
-        lenisRef.current?.lenis?.resize();
+      const previous = stops;
+      stops = sceneStops(spacer);
+      if (active) stop.measure(stops.desk, stops.cv);
+      if (previous.desk !== stops.desk || previous.cv !== stops.cv || previous.bio !== stops.bio) {
+        const lenis = lenisRef.current?.lenis;
+        const resize = activeTravel(lenis);
+        const atDesk = Math.abs(window.scrollY - previous.desk) <= 1;
+        const atEnd = Math.abs(window.scrollY - previous.cv) <= 1;
+        if (resize && !rootScrollLock.active) {
+          resize(stops);
+        } else if (atDesk || atEnd || phoneLock.current) {
+          phoneLock.current?.update(stops.cv);
+          window.scrollTo(0, atDesk && !phoneLock.current ? stops.desk : stops.cv);
+          lenis?.resize();
+        }
       }
-      if (active) stop.measure(start, start + distance);
       update();
     };
     const observer = new ResizeObserver(measure);
