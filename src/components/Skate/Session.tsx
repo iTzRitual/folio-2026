@@ -135,9 +135,9 @@ export function Session({ portrait, audio, close }: {
   }, .6);
 
   return <group ref={root}>
-    <mesh name="SkateVoid" position-y={voidSize / 2 + CONFIG.workstation.STUDIO_VOID.end} raycast={() => null}>
+    <mesh name="SkateVoid" position-y={voidSize / 2 + CONFIG.workstation.STUDIO_VOID.end} renderOrder={.5} raycast={() => null}>
       <boxGeometry args={[voidSize, voidSize, voidSize]} />
-      <meshBasicMaterial color={CONFIG.workstation.STUDIO_VOID.color} side={BackSide} fog={false} toneMapped={false} />
+      <meshBasicMaterial color={CONFIG.workstation.STUDIO_VOID.color} side={BackSide} depthWrite={false} fog={false} toneMapped={false} />
     </mesh>
     <SkatePark park={run.game.park} time={run.time} />
     <Board run={run} reduced={reduced} />
