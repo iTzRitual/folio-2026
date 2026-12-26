@@ -1,6 +1,7 @@
 "use client";
 
-import { Html, Text } from "@react-three/drei";
+import { SheetHtml } from "./ReadingPath";
+import { Text } from "@react-three/drei";
 import gsap from "gsap";
 import {
   useCallback,
@@ -577,7 +578,7 @@ export function DetailsLink({
         </group>
       )}
 
-      <Html as="div" className={`${xAlignClass} ${yAlignClass}`}>
+      <SheetHtml className={`${xAlignClass} ${yAlignClass}`}>
         <div ref={twinRef}>
           <div ref={actionContainerRef}>
             <a
@@ -597,7 +598,7 @@ export function DetailsLink({
             </a>
           </div>
         </div>
-      </Html>
+      </SheetHtml>
     </group>
   );
 }

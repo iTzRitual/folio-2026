@@ -1,6 +1,7 @@
 "use client";
 
-import { Html, Text, useTexture } from "@react-three/drei";
+import { SheetHtml } from "./ReadingPath";
+import { Text, useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useCallback, useLayoutEffect, useRef } from "react";
 import { Color, MathUtils, Vector3, type Group, type MeshBasicMaterial } from "three";
@@ -120,7 +121,7 @@ export function ProjectRow({ index, width, pitch, fontSize, compact, startTrigge
         <planeGeometry args={[line, unit]} />
         <meshBasicMaterial ref={rule} {...material} />
       </mesh>
-      <Html center position={[line / 2, 0, 0]}>
+      <SheetHtml center position={[line / 2, 0, 0]}>
         <div ref={links} className="flex pointer-events-auto font-karla font-light text-transparent"
           style={{ width, height: pitch, fontSize }}
           onPointerMove={event => {
@@ -143,7 +144,7 @@ export function ProjectRow({ index, width, pitch, fontSize, compact, startTrigge
             </a>
           )}
         </div>
-      </Html>
+      </SheetHtml>
     </group>
   );
 }

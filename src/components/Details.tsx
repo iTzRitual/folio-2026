@@ -2,6 +2,8 @@
 
 import { mobileComposition } from "@/lib/mobileComposition";
 import { FeaturedProjects } from "./DetailsScene/FeaturedProjects";
+import { ReadingPath } from "./DetailsScene/ReadingPath";
+import { ProjectPreviewOverlay } from "./DetailsScene/ProjectPreviewOverlay";
 import { ProjectReel } from "./Mobile/ProjectReel";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -277,7 +279,7 @@ export function Details({
     pxTo3DWidth,
   };
 
-  return (
+  const content = (
     <group
       position={[0, -sectionTravel, CONFIG.scene.DETAILS_GROUP_Z]}
       ref={rootGroupRef}
@@ -384,5 +386,12 @@ export function Details({
         startTrigger={startTrigger && !!revealed.bio}
       />
     </group>
+  );
+
+  return (
+    <ReadingPath layout={layout}>
+      {content}
+      <ProjectPreviewOverlay />
+    </ReadingPath>
   );
 }

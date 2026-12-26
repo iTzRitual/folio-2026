@@ -1,5 +1,6 @@
 "use client";
 
+import { SheetHtml } from "./ReadingPath";
 import {
     useCallback,
     useEffect,
@@ -8,7 +9,6 @@ import {
     useRef,
     useState,
 } from "react";
-import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -565,11 +565,11 @@ export function ProjectPreviewOverlay() {
             </mesh>
 
             {project && openIndex === null && (
-                <Html center>
+                <SheetHtml center>
                     <a ref={linkRef} data-project-preview={project.slug} className="scene-focus pointer-events-auto cursor-pointer block"
                         aria-label={`Play ${project.title} preview`} href={project.loop} target="_blank"
                         rel="noopener noreferrer" />
-                </Html>
+                </SheetHtml>
             )}
         </group>
     );

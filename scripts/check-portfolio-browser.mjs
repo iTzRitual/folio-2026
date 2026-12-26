@@ -57,12 +57,15 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
   await send("Page.enable");
   const results = [];
   for (const scenario of [
-    { name: "wide-reduced", width: 1600, height: 900, input: "fine", reduced: true },
+    { name: "wide-reduced", width: 1600, height: 900, input: "fine", reduced: true, spiral: true },
+    { name: "wide-spiral", width: 1440, height: 900, input: "fine", reduced: false, spiral: true },
     { name: "wide-fine", width: 1440, height: 900, input: "fine", reduced: false },
   ]) {
     await resize(scenario.width, scenario.height);
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: scenario.reduced ? "reduce" : "no-preference" }] });
-    const url = new URL(`/lab/regression?fixture=portfolio&input=${scenario.input}`, base).href;
+    const route = new URL(`/lab/regression?fixture=portfolio&input=${scenario.input}`, base);
+    if (scenario.spiral) route.searchParams.set("motion", "spiral");
+    const url = route.href;
     await send("Page.navigate", { url });
     await waitFor("document.querySelector('[data-portfolio-fixture]')?.dataset.fontsReady === 'true' && document.querySelectorAll('[data-featured-project]').length === 5", "five featured projects");
     const { layout, transitionDistance } = await evaluate("JSON.parse(document.querySelector('[data-layout-contract]').dataset.layoutContract)");
@@ -82,6 +85,24 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
       })()`);
       assert.equal(bounds[0], slugs[index]);
       assert.ok(bounds[1] < bounds[2] && bounds[3] >= 44 && bounds[4] > 300);
+    }
+    if (scenario.spiral) {
+      const probe = `(() => {
+        const link = document.querySelector('[data-featured-project="magscan"]');
+        const rect = link.getBoundingClientRect();
+        return [rect.x, document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.closest("a") === link];
+      })()`;
+      const [rest] = await evaluate(probe);
+      await evaluate(`scrollTo(0, ${Math.round(transitionDistance + layout.sections.projects.headingY * .75)})`);
+      await frames();
+      await frames();
+      const [approach, clickable] = await evaluate(probe);
+      assert.ok(clickable, "The projected row follows the screen position");
+      assert.ok(scenario.reduced ? Math.abs(approach - rest) < 1 : Math.abs(approach - rest) > 24);
+      await screenshot(scenario.name + "-approach");
+      await evaluate(`scrollTo(0, ${Math.round(baseY)})`);
+      await frames();
+      await frames();
     }
     const selector = '[data-featured-project="galactic-reborn"]';
     const link = `document.querySelector(${JSON.stringify(selector)})`;

@@ -1,6 +1,7 @@
 "use client";
 
-import { Html, Text } from "@react-three/drei";
+import { SheetHtml } from "./ReadingPath";
+import { Text } from "@react-three/drei";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { Mesh } from "three";
 import * as THREE from "three";
@@ -144,7 +145,7 @@ export function DetailsText({
         />
       )}
 
-      <Html as="div" className={`${xAlignClass} ${yAlignClass}`}>
+      <SheetHtml className={`${xAlignClass} ${yAlignClass}`}>
         <div
           ref={twinRef}
           className={`whitespace-nowrap m-0 p-0 text-transparent pointer-events-auto font-karla ${fontWeightClass} leading-none`}
@@ -160,7 +161,7 @@ export function DetailsText({
             {text}
           </p>
         </div>
-      </Html>
+      </SheetHtml>
     </group>
   );
 }

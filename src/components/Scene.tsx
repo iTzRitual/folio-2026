@@ -11,7 +11,6 @@ import { PortfolioEffects } from "./Effects/PortfolioEffects";
 import { Stats, PerformanceMonitor, useEnvironment, useGLTF } from "@react-three/drei";
 import { Details } from "./Details";
 import { CurlEdgeFade } from "./DetailsScene/CurlEdgeFade";
-import { ProjectPreviewOverlay } from "./DetailsScene/ProjectPreviewOverlay";
 import { CaseStudyScene } from "./DetailsScene/CaseStudyScene";
 import { HeroTransitionProvider } from "../context/HeroTransitionProvider";
 import { ProjectHoverProvider } from "../context/ProjectHoverContext";
@@ -147,7 +146,6 @@ function SceneContent({
                   <HeroText />
                   <Details bioVariant={bioVariant} />
                   <CurlEdgeFade />
-                  <ProjectPreviewOverlay />
                   <CaseStudyScene />
                   <SceneReady onReady={onReady} />
                 </WorkstationScene>
