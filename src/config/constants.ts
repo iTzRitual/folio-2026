@@ -361,6 +361,12 @@ export const CONFIG = {
       bezel: .104,
       response: 13,
     },
+    GRIP_FINISH: {
+      skin: { roughness: .61, grain: .052, scatter: .23, response: [1.65, 1.76, 1.76] },
+      knit: { roughness: .91, grain: .33, response: 1.5 },
+      screen: { reach: 28, tint: [.17, .28, .5] },
+      crtResponse: 1.35,
+    },
     SURFACES: {
       tileSize: 256,
       exposure: 1.14,

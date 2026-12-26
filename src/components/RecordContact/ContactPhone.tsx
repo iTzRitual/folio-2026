@@ -7,6 +7,7 @@ import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { usePhoneGrip } from "../Hands/useGrip";
 import { PhoneDevice } from "../Mobile/PhoneDevice";
+import { useStudioSubject } from "../Workstation/StudioRoom";
 
 const M = CONFIG.workstation.MESSAGES;
 const { DISPLAY_WIDTH: width, DISPLAY_HEIGHT: height } = CONFIG.mobile.PHONE;
@@ -50,6 +51,7 @@ export default function ContactPhone({ contact, putDown: putDownRef }: {
   const { loopProgressRef } = useHeroTransition();
   const device = useRef<Group>(null);
   const grip = usePhoneGrip();
+  useStudioSubject(device);
   const pose = useMemo(() => createPose(), []);
 
   useFrame(({ camera: mainCamera, size }, dt) => {
@@ -106,7 +108,7 @@ export default function ContactPhone({ contact, putDown: putDownRef }: {
     pose.setDisplay(node, pixels);
   }, .59);
 
-  return <group ref={device} matrixAutoUpdate={false} visible={false}>
+  return <group ref={device} name="ContactPhone" matrixAutoUpdate={false} visible={false}>
     <PhoneDevice />
     <primitive object={grip.model} />
   </group>;

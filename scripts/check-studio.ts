@@ -4,6 +4,7 @@ import {
   Camera, DataTexture, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, RepeatWrapping, Vector3, Vector4,
   ShaderLib, ShaderMaterial, Texture, type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from "three";
+import { gripMaterial } from "@/components/Hands/material";
 import { crtBounce } from "@/components/Workstation/crtLight";
 import { applyDeskFinish } from "@/components/Workstation/deskFinishes";
 import { createSunshaft, sunlightProjection } from "@/components/Workstation/sunshaft";
@@ -58,7 +59,7 @@ const cv = new MeshBasicMaterial();
 const hooks = [desk, timber, mapped, glass, cv].map(m => [m, m.onBeforeCompile, m.customProgramCacheKey] as const);
 room.add(windowFrame, new Mesh(undefined, [desk, timber, desk, mapped, glass, cv]));
 const original = mapped.normalMap;
-const restore = finishStudio(room);
+const surfaces = finishStudio(room);
 const tile = desk.normalMap;
 assert.ok(tile instanceof DataTexture);
 assert.equal(tile, timber.normalMap);
@@ -78,7 +79,7 @@ assert.match(shader.fragmentShader, /texture2D\(normalMap/);
 assert.match(shader.vertexShader, /vNormalMapUv = \(position.xz/);
 let disposals = 0;
 tile.addEventListener("dispose", () => { disposals++; });
-restore();
+surfaces.dispose();
 assert.equal(disposals, 1);
 assert.equal(desk.normalMap, null);
 assert.equal(timber.normalMap, null);
@@ -86,11 +87,11 @@ for (const [material, compile, key] of hooks) {
   assert.equal(material.onBeforeCompile, compile);
   assert.equal(material.customProgramCacheKey, key);
 }
-const unmount = finishStudio(room);
+const second = finishStudio(room);
 const repeat = (desk as MeshStandardMaterial).normalMap;
 assert.ok(repeat instanceof DataTexture);
 assert.deepEqual(repeat.image.data, tile.image.data);
-unmount();
+second.dispose();
 const bounce = crtBounce(-.28);
 const desktop = new Texture();
 const camera = new Camera();
@@ -117,6 +118,43 @@ windowFrame.position.set(-1, .6, -.35);
 const beam = createSunshaft(renderer, room, false);
 assert.ok(beam);
 beam.apply(program);
+const paperHand = gripMaterial("paper");
+const phoneHand = gripMaterial("phone");
+const hands = new Group();
+const paperModel = new Mesh(undefined, paperHand);
+hands.add(paperModel);
+const studio = finishStudio(hands, shader => {
+  bounce.apply(shader);
+  beam.apply(shader);
+});
+const originalPhoneKey = phoneHand.customProgramCacheKey();
+const phoneModel = new Mesh(undefined, phoneHand);
+hands.add(phoneModel);
+const releasePhone = studio.add(phoneModel);
+const releaseDuplicate = studio.add(phoneModel);
+releaseDuplicate();
+assert.notEqual(paperHand.customProgramCacheKey(), phoneHand.customProgramCacheKey());
+for (const material of [paperHand, phoneHand]) {
+  const grip = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
+  material.onBeforeCompile(grip, renderer);
+  assert.equal(grip.uniforms.viewToWindow, program.uniforms.viewToWindow);
+  assert.equal(grip.uniforms.crtLightMap, program.uniforms.crtLightMap);
+  assert.match(grip.fragmentShader, /#define STUDIO_ROOM/);
+  assert.match(grip.fragmentShader, /#define HAND_GRIP/);
+  assert.match(grip.vertexShader, /#include <morphnormal_vertex>/);
+  assert.match(grip.vertexShader, /^[ \t]*#define STANDARD\b/m);
+  assert.match(grip.fragmentShader, /vColor\.a/);
+  assert.equal(grip.fragmentShader.includes("vScreenLight"), material === phoneHand);
+}
+releasePhone();
+assert.equal(phoneHand.customProgramCacheKey(), originalPhoneKey);
+const reveal = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
+phoneHand.onBeforeCompile(reveal, renderer);
+assert.doesNotMatch(reveal.fragmentShader, /#define STUDIO_ROOM|crtLightMap|duskDepth/);
+assert.match(reveal.vertexShader, /vScreenLight/);
+studio.dispose();
+paperHand.dispose();
+phoneHand.dispose();
 const point = new Vector4(.5, .25, -.2, 1);
 const world = point.clone().applyMatrix4(room.matrixWorld);
 const inWindow = world.clone().applyMatrix4(windowFrame.matrixWorld.clone().invert());

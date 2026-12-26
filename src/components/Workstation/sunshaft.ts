@@ -37,7 +37,7 @@ function windowDepth(gl: WebGLRenderer, room: Group, window: Object3D, resolutio
   camera.projectionMatrix.copy(sunlightProjection());
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   room.traverseVisible(object => {
-    if (!(object instanceof Mesh)) return;
+    if (!(object instanceof Mesh) || object.morphTargetInfluences || object.parent?.name === "ContactPhone") return;
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     if (!materials.some(m => m instanceof MeshStandardMaterial && !m.transparent && m.visible)) return;
     if (object.children.length === 0) scene.children.push(object);

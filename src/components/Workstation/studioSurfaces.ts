@@ -1,4 +1,4 @@
-import { Mesh, MeshStandardMaterial, Vector3, type Group, type Texture, type WebGLProgramParametersWithUniforms } from "three";
+import { Mesh, MeshStandardMaterial, Vector3, type Group, type Object3D, type Texture, type WebGLProgramParametersWithUniforms } from "three";
 import { CONFIG } from "@/config/constants";
 import { studioGrain } from "@/lib/studioGrain";
 import { windowReflection } from "./windowReflection";
@@ -86,7 +86,8 @@ function shade(room: Group, mesh: Mesh, material: MeshStandardMaterial, map: Tex
   material.customProgramCacheKey = () => key;
   material.onBeforeCompile = function (shader, renderer) {
     original.call(this, shader, renderer);
-    shader.fragmentShader = `#ifndef TONE_MAPPING
+    shader.fragmentShader = `#define STUDIO_ROOM
+      #ifndef TONE_MAPPING
       #include <tonemapping_pars_fragment>
       #endif
       ${shader.fragmentShader}`;
@@ -121,17 +122,32 @@ function shade(room: Group, mesh: Mesh, material: MeshStandardMaterial, map: Tex
 export function finishStudio(room: Group, light?: Lighting) {
   const map = studioGrain();
   const materials = new Map<MeshStandardMaterial, () => void>();
-  room.updateWorldMatrix(true, true);
-  room.traverse(object => {
-    if (!(object instanceof Mesh)) return;
-    for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
-      if (!(material instanceof MeshStandardMaterial) || !material.toneMapped || materials.has(material)) continue;
-      if (material.transparent && material.name !== "AT | clear gray acrylic") continue;
-      materials.set(material, shade(room, object, material, map, light));
-    }
-  });
-  return () => {
-    for (const restore of materials.values()) restore();
-    map.dispose();
+  function add(root: Object3D) {
+    const added: MeshStandardMaterial[] = [];
+    root.updateWorldMatrix(true, true);
+    root.traverse(object => {
+      if (!(object instanceof Mesh)) return;
+      for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+        if (!(material instanceof MeshStandardMaterial) || !material.toneMapped || materials.has(material)) continue;
+        if (material.transparent && material.name !== "AT | clear gray acrylic") continue;
+        materials.set(material, shade(room, object, material, map, light));
+        added.push(material);
+      }
+    });
+    return () => {
+      for (const material of added) {
+        materials.get(material)?.();
+        materials.delete(material);
+      }
+    };
+  }
+  add(room);
+  return {
+    add,
+    dispose() {
+      for (const restore of materials.values()) restore();
+      materials.clear();
+      map.dispose();
+    },
   };
 }

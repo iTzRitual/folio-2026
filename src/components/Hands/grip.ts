@@ -5,11 +5,11 @@ import { gripMaterial } from "./material";
 
 const paper = CONFIG.workstation.PAPER;
 
-function prepareGrip(source: Object3D) {
+function prepareGrip(source: Object3D, subject: "paper" | "phone") {
   const mesh = source.getObjectByName("Grip") as Mesh | undefined;
   if (!mesh?.isMesh || !mesh.morphTargetInfluences) throw new Error("Missing grip mesh");
   const model = mesh.clone();
-  const material = gripMaterial();
+  const material = gripMaterial(subject);
   model.raycast = () => null;
   model.material = material;
   return { model, weights: model.morphTargetInfluences!, dispose: () => material.dispose() };
@@ -29,7 +29,7 @@ function interpolate(weights: number[], frame: number) {
 }
 
 export function createPaper(source: Object3D) {
-  const { model, weights, dispose } = prepareGrip(source);
+  const { model, weights, dispose } = prepareGrip(source, "paper");
   const pinch = model.morphTargetDictionary?.Pinch;
   const turnFrames = pinch === undefined ? weights.length : pinch + 1;
   model.scale.setScalar(.001);
@@ -52,6 +52,6 @@ export function createPaper(source: Object3D) {
 }
 
 export function createPhone(source: Object3D) {
-  const { model, weights, dispose } = prepareGrip(source);
+  const { model, weights, dispose } = prepareGrip(source, "phone");
   return { model, dispose, hold(amount: number) { weights[0] = amount; } };
 }

@@ -1,54 +1,71 @@
-import { ShaderMaterial } from "three";
+import { MeshStandardMaterial } from "three";
+import { CONFIG } from "@/config/constants";
 
-export function gripMaterial() {
-  return new ShaderMaterial({
-    vertexColors: true,
-    toneMapped: false,
-    vertexShader: `
-      #include <morphtarget_pars_vertex>
-      varying vec3 vNormal, vRest, vEye;
-      varying vec4 vPigment;
-      void main() {
-        #include <beginnormal_vertex>
-        #include <morphnormal_vertex>
-        #include <begin_vertex>
-        #include <morphtarget_vertex>
-        vec4 mv = modelViewMatrix * vec4(transformed, 1.);
-        vNormal = normalMatrix * objectNormal;
-        vEye = -mv.xyz;
-        vRest = position;
-        vPigment = color;
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: `
-      varying vec3 vNormal, vRest, vEye;
-      varying vec4 vPigment;
+const { skin, knit, screen } = CONFIG.workstation.GRIP_FINISH;
+const phone = CONFIG.mobile.PHONE;
+
+const screenLight = `
+  vec2 panel = vec2(${phone.DISPLAY_WIDTH / 2}, ${phone.DISPLAY_HEIGHT / 2});
+  vec3 emitter = vec3(clamp(transformed.xy, -panel, panel), 0.);
+  vec3 ray = emitter - transformed;
+  float distanceToScreen = max(length(ray), .001);
+  float facing = dot(normalize(objectNormal), ray / distanceToScreen);
+  float front = smoothstep(-8., 4., transformed.z);
+  vScreenLight = (1. - smoothstep(0., ${screen.reach.toFixed(1)}, distanceToScreen))
+    * front * smoothstep(-.55, .8, facing);
+`;
+
+const scattering = `
+  #if NUM_POINT_LIGHTS > 0
+    IncidentLight source;
+    for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+      getPointLightInfo(pointLights[i], -vViewPosition, source);
+      float incidence = dot(normal, source.direction);
+      float wrap = max(0., 1. - abs(incidence) * 1.7);
+      outgoingLight += diffuseColor.rgb * source.color * vec3(1., .48, .32)
+        * wrap * (1. - cloth) * ${skin.scatter};
+    }
+  #endif
+`;
+
+export function gripMaterial(subject: "paper" | "phone") {
+  const handheld = subject === "phone";
+  const material = new MeshStandardMaterial({ vertexColors: true, roughness: skin.roughness });
+  const varyings = `varying vec3 vRest;
+    ${handheld ? "varying float vScreenLight;" : ""}`;
+  material.customProgramCacheKey = () => `grip:${subject}`;
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = varyings + "\n" + shader.vertexShader.replace("#include <morphtarget_vertex>", `
+      #include <morphtarget_vertex>
+      vRest = position;
+      ${handheld ? screenLight : ""}
+    `);
+    shader.fragmentShader = `
+      #define HAND_GRIP
+      ${varyings}
       float grain(vec3 p) {
         vec3 q = fract(floor(p) * vec3(.169, .131, .117));
         q += dot(q.yzx, q + 21.3);
         return fract(q.x * (q.y + q.z)) - .5;
       }
-      void main() {
-        vec3 n = normalize(vNormal);
-        vec3 eye = normalize(vEye);
-        vec3 key = normalize(vec3(-.72, .87, .72));
-        vec3 rim = normalize(vec3(.74, .52, -.65));
-        float cloth = 1. - step(.25, vPigment.a);
-        float diffuse = dot(key, n);
-        vec3 scatter = smoothstep(vec3(-.66, -.49, -.48), vec3(.88), vec3(diffuse));
-        float fill = max(dot(rim, n), 0.);
-        float desk = max(dot(n, normalize(vec3(-.73, -.51, -.45))), 0.);
-        float glint = max(0., dot(n, normalize(key + eye)));
-        float fresnel = pow(1. - clamp(dot(n, eye), 0., 1.), 3.);
-        vec3 color = vPigment.rgb * (vec3(.29, .245, .26) + scatter * vec3(.88, .91, .99)
-          + fill * vec3(.68, .87, 1.18) + desk * vec3(.64, .45, .29));
+    ` + shader.fragmentShader
+      .replace("#include <color_fragment>", `
+        float cloth = 1. - step(.25, vColor.a);
         float detail = 1. - smoothstep(.3, 1.28, length(fwidth(vRest)));
-        color *= 1. + grain(vRest * 1.8) * detail * mix(.052, .33, cloth);
-        color += pow(glint, 14.) * mix(.024, .004, cloth);
-        color += pow(glint, 58.) * .017;
-        color += fresnel * mix(vec3(.058, .033, .023), vec3(.021, .023, .034), cloth);
-        gl_FragColor = vec4(color, 1.);
-        #include <colorspace_fragment>
-      }`,
-  });
+        diffuseColor.rgb *= vColor.rgb * (1. + grain(vRest * 1.8) * detail * mix(${skin.grain}, ${knit.grain}, cloth));
+      `)
+      .replace("#include <roughnessmap_fragment>", `
+        #include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, ${knit.roughness}, cloth);
+      `)
+      .replace("#include <opaque_fragment>", `
+        ${scattering}
+        ${handheld ? `outgoingLight += diffuseColor.rgb * vec3(${screen.tint.join(", ")}) * vScreenLight;` : ""}
+        #ifdef STUDIO_ROOM
+          outgoingLight *= mix(vec3(${skin.response.join(", ")}), vec3(${knit.response}), cloth);
+        #endif
+        #include <opaque_fragment>
+      `);
+  };
+  return material;
 }

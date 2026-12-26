@@ -59,27 +59,39 @@ const screenLight = `
   vec2 delta = max(abs(panel.xy) - bounds, vec2(0.));
   float d2 = dot(delta, delta) + panel.z * panel.z;
   float clearance = smoothstep(crtDeskY - ${light.deskFalloff}, crtDeskY, panel.y);
-  if (panel.z > -.018 && d2 < .6 && clearance > 0.) {
+  #ifdef HAND_GRIP
+    float falloff = ${CONFIG.workstation.GRIP_FINISH.crtResponse};
+  #else
+    float falloff = 1. - smoothstep(.18, .6, d2);
+  #endif
+  if (panel.z > -.018 && falloff > 0. && clearance > 0.) {
     vec2 uv = clamp(.5 + .31 * panel.xy / bounds, .15, .85);
     vec3 phosphor = mix(texture2D(crtLightMap, uv).rgb, texture2D(crtLightMap, vec2(.5)).rgb, .6);
     vec3 tint = mix(vec3(dot(phosphor, vec3(.213, .715, .072))), phosphor, .45) * vec3(${light.tint.join(", ")});
     vec3 panelNormal = normalize(mat3(viewToCRT) * normal);
     vec3 across = vec3(clamp(panel.xy, -bounds * .68, bounds * .68), .018) - panel;
-    float facing = max(0., dot(panelNormal, normalize(across)));
-    float distanceFade = (1. - smoothstep(.18, .6, d2)) / (1. + d2 / ${light.reach ** 2});
+    float incidence = dot(panelNormal, normalize(across));
+    float distanceFade = falloff / (1. + d2 / ${light.reach ** 2});
     float front = smoothstep(-.018, .065, panel.z);
-    float contour = exp(-sqrt(d2) * 55.);
     vec3 screen = tint * crtGain * clearance;
-    outgoingLight += screen * (diffuseColor.rgb * facing * distanceFade * front + contour * ${light.bezel});
-    float horizontal = smoothstep(.7, .99, panelNormal.y);
-    if (horizontal > 0. && panel.z > .02) {
-      vec3 eye = viewToCRT[3].xyz;
-      vec3 ray = panel - eye;
-      vec2 reflected = panel.xy + vec2(ray.x, -ray.y) * panel.z / max(.05, -ray.z);
-      vec2 gap = max(abs(reflected) - bounds, 0.);
-      float lobe = exp(-dot(gap, gap) * 44.) * distanceFade * front * horizontal;
-      outgoingLight += screen * (1. - roughnessFactor) * lobe * ${light.reflection};
-    }
+    #ifdef HAND_GRIP
+      float facing = smoothstep(-.6, .95, incidence);
+    #else
+      float facing = max(0., incidence);
+    #endif
+    outgoingLight += screen * diffuseColor.rgb * facing * distanceFade * front;
+    #ifndef HAND_GRIP
+      outgoingLight += screen * exp(-sqrt(d2) * 55.) * ${light.bezel};
+      float horizontal = smoothstep(.7, .99, panelNormal.y);
+      if (horizontal > 0. && panel.z > .02) {
+        vec3 eye = viewToCRT[3].xyz;
+        vec3 ray = panel - eye;
+        vec2 reflected = panel.xy + vec2(ray.x, -ray.y) * panel.z / max(.05, -ray.z);
+        vec2 gap = max(abs(reflected) - bounds, 0.);
+        float lobe = exp(-dot(gap, gap) * 44.) * distanceFade * front * horizontal;
+        outgoingLight += screen * (1. - roughnessFactor) * lobe * ${light.reflection};
+      }
+    #endif
   }
 `;
 
