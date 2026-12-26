@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import {
-  Camera, DataTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, Vector3,
+  Camera, DataTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, Vector3, Vector4,
   ShaderLib, ShaderMaterial, Texture, type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from "three";
 import { crtBounce } from "@/components/Workstation/crtLight";
-import { sunlightProjection } from "@/components/Workstation/sunshaft";
+import { createSunshaft, sunlightProjection } from "@/components/Workstation/sunshaft";
 import { CONFIG } from "@/config/constants";
+import { DEBUG_DEFAULTS } from "@/config/debugSettings";
 import { finishStudio } from "@/components/Workstation/studioSurfaces";
 
 const room = new Group();
@@ -73,6 +74,30 @@ bounce.update(camera, room, 4, desktop, "day");
 assert.equal(program.uniforms.crtGain.value, CONFIG.workstation.CRT_LIGHT.gain.day);
 const projection = sunlightProjection();
 const { travel, halfSize, centerY, range } = CONFIG.workstation.SUNSET;
+const renderer = {
+  getRenderTarget: () => null, getActiveCubeFace: () => 0, getActiveMipmapLevel: () => 0,
+  setRenderTarget() {}, clearDepth() {}, render() {},
+} as unknown as WebGLRenderer;
+windowFrame.position.set(-1, .6, -.35);
+const beam = createSunshaft(renderer, room, false);
+assert.ok(beam);
+beam.apply(program);
+const point = new Vector4(.5, .25, -.2, 1);
+const world = point.clone().applyMatrix4(room.matrixWorld);
+const inWindow = world.clone().applyMatrix4(windowFrame.matrixWorld.clone().invert());
+for (const view of [camera, new Camera()]) {
+  view.position.add(new Vector3(-.15, .16, 0));
+  view.lookAt(.2, .5, 0);
+  view.updateMatrixWorld();
+  beam.update(view, DEBUG_DEFAULTS.lighting, CONFIG.workstation.WINDOW_POSITION.y);
+  bounce.update(view, room, 4, desktop, "night");
+  const fragment = world.clone().applyMatrix4(view.matrixWorldInverse);
+  const projected = fragment.clone().applyMatrix4(program.uniforms.viewToWindow.value);
+  const panel = fragment.clone().applyMatrix4(program.uniforms.viewToCRT.value).multiplyScalar(4);
+  assert.ok(projected.sub(inWindow).length() < 1e-6);
+  assert.ok(panel.sub(point).length() < 1e-6);
+}
+beam.dispose();
 for (const depth of [0, range * .5, range]) {
   const x = travel[0] * depth;
   const y = centerY + travel[1] * depth;
