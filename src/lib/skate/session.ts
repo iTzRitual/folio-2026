@@ -28,7 +28,7 @@ export class SkateSession {
   message = "";
   private messageTime = 0;
   resets = 0;
-  private unbind?: () => void;
+  private unbind?: (mode?: "pause") => void;
   private readonly listeners = new Set<() => void>();
   private version = 0;
   private lastDisplay = "";
@@ -119,7 +119,7 @@ export class SkateSession {
     this.paused = !this.paused;
     if (this.paused) {
       this.pad.reset();
-      this.unbind?.();
+      this.unbind?.("pause");
     } else this.unbind = this.game.input.bind();
     this.audio?.pause(this.paused);
     this.notify();

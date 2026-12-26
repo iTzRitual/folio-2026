@@ -6,6 +6,7 @@ import { SkateGame } from "@/lib/skate/game";
 import { SkateInput, type SkateFlick } from "@/lib/skate/input";
 import { SkatePad } from "@/lib/skate/pad";
 import { SkateScore } from "@/lib/skate/score";
+import { SkateSession } from "@/lib/skate/session";
 
 type Move = [SkateFlick, boolean];
 
@@ -169,14 +170,89 @@ const A = 0, B = 1, X = 2;
   assert.deepEqual(calls, ["on", "pause"]);
 }
 
-for (const scoop of [false, true]) {
-  const { frame, input, events } = controller();
-  frame(0, 1);
-  if (scoop) frame(-1, 0);
-  for (let i = 0; i < 12; i++) frame(i % 2 ? .06 : -.06, 0);
-  assert(!input.charging, "Drift must not extend an abandoned preload or scoop indefinitely");
-  assert.deepEqual(events, scoop ? [["shove", false]] : []);
-  assert.equal(input.trace.phase, scoop ? "released" : "idle");
+for (const [x, y] of [[.06, 0], [.17, .17], [.25, 0], [0, .31]]) {
+  for (const scoop of [false, true]) {
+    const { frame, input, events } = controller();
+    frame(0, 1);
+    if (scoop) frame(-1, 0);
+    for (let i = 0; i < 12; i++) frame(i % 2 ? x : -x, y);
+    assert(!input.charging, "Drift must not extend an abandoned preload or scoop indefinitely");
+    assert.deepEqual(events, scoop ? [["shove", false]] : []);
+    assert.equal(input.trace.phase, scoop ? "released" : "idle");
+  }
+}
+
+for (const nose of [true, false]) {
+  for (const [move, rebound] of [
+    ["ollie", [[0, .417], [0, -.139], [0, -.694], [0, -.7], [0, -.033]]],
+    ["kickflip", [[-.16, .43], [-.3, -.15], [-.45, -.52], [-.07, -.09]]],
+    [null, [[0, .72], [0, .25], [0, -.18], [0, .04]]],
+    [null, [[0, .5], [0, -.58], [0, -.08]]],
+  ] as const) {
+    const { frame, input, events } = controller();
+    const sign = nose ? -1 : 1;
+    const poll = (x: number, y: number) => frame(x, y * sign, [], 1000 / 30);
+    for (let i = 0; i < 6; i++) poll(0, 1);
+    for (const [x, y] of rebound) poll(x, y);
+    for (let i = 0; i < 8; i++) poll(0, 0);
+    assert(!input.charging);
+    assert.deepEqual(events, move ? [[move, nose]] : []);
+  }
+}
+
+{
+  const original = { window: globalThis.window, document: globalThis.document };
+  const keyboard = new EventTarget();
+  Object.assign(globalThis, { window: keyboard, document: new EventTarget() });
+  const session = new SkateSession(false, undefined);
+  const unbind = session.bind();
+  const { input } = session.game;
+  const { trace } = input;
+  const pointer = new FlickPointer(input);
+  const key = (code: string) => keyboard.dispatchEvent(Object.assign(new Event("keydown"), { code }));
+  session.time.current = SKATE.presentation.dropDuration;
+  try {
+    pointer.sample(1, 120, 120);
+    pointer.sample(0, 60, 60);
+    session.update(.1, false);
+    const { age, id } = trace, path = trace.points.slice();
+    key("KeyP");
+    assert(session.paused);
+    session.update(4, false);
+    key("KeyP");
+    assert(!session.paused);
+    assert.equal(trace.phase, "released");
+    assert.equal(trace.age, age);
+    assert.equal(trace.label, "Kickflip");
+    assert.deepEqual(trace.points, path);
+    session.update(.1, false);
+    assert(trace.age > age);
+    pointer.sample(1, 140, 120);
+    pointer.sample(1, 200, 60);
+    assert(trace.id > id);
+    assert.equal(trace.phase, "drawing");
+    key("KeyP");
+    assert.equal(trace.phase, "idle");
+    key("KeyP");
+    pointer.sample(0, 200, 60);
+    assert(!input.charging && !input.trick);
+    pointer.sample(1, 120, 120);
+    pointer.sample(0, 120, 60);
+    key("KeyR");
+    session.update(.1, false);
+    assert.equal(trace.phase, "idle");
+    pointer.sample(1, 120, 120);
+    pointer.sample(0, 120, 60);
+    session.update(.1, false);
+    keyboard.dispatchEvent(new Event("blur"));
+    assert(session.paused);
+    assert.equal(trace.phase, "released");
+    session.leave();
+    assert.equal(trace.phase, "idle");
+  } finally {
+    unbind();
+    Object.assign(globalThis, original);
+  }
 }
 
 for (const first of [1, 2]) {

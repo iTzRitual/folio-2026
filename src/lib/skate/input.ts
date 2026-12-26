@@ -142,8 +142,8 @@ export class SkateInput {
     if (this.queue.length) this.queue.shift();
   }
 
-  clear(keepDrive = false) {
-    this.trace.clear();
+  clear(keepDrive = false, keepReplay = false) {
+    if (!keepReplay || this.trace.phase !== "released") this.trace.clear();
     if (keepDrive) {
       for (const [code, action] of this.keyboard) if (!driveActions.has(action)) this.keyboard.delete(code);
       for (const action of this.buttons) if (!driveActions.has(action)) this.buttons.delete(action);
@@ -158,7 +158,8 @@ export class SkateInput {
     this.until.clear();
     this.spinUntil.clear();
     this.queue.length = 0;
-    this.finishTick();
+    this.taps.clear();
+    this.release = undefined;
   }
 
   bind() {
@@ -181,12 +182,12 @@ export class SkateInput {
     window.addEventListener("keyup", key, options);
     window.addEventListener("blur", clear);
     document.addEventListener("visibilitychange", clear);
-    return () => {
+    return (mode?: "pause") => {
       window.removeEventListener("keydown", key, options);
       window.removeEventListener("keyup", key, options);
       window.removeEventListener("blur", clear);
       document.removeEventListener("visibilitychange", clear);
-      clear();
+      this.clear(false, mode === "pause");
     };
   }
 }

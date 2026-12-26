@@ -13,7 +13,7 @@ const keys = {
 };
 const held = ["swap", "grind", "manual", "boost", "brake", "reset"] as const;
 const { deadZone, pull, release, diagonal, scoop, windowMs } = SKATE.pad;
-const { rest, shoulder, lift, diagonalHold, drift, centerHold, retreat, reach: minReach, rim } = SKATE_GESTURE.pad;
+const { shoulder, lift, diagonalHold, drift, centerHold, retreat, reach: minReach, rim } = SKATE_GESTURE.pad;
 
 export class SkatePad {
   scroll?: (direction: number, now: number) => void;
@@ -161,7 +161,7 @@ export class SkatePad {
 
   private readFlick(rx: number, ry: number, now: number, reach: number): SkateFlick | undefined {
     const { trace } = this.input;
-    const centered = reach < rest;
+    const centered = reach < release;
     if (!this.preload && Math.abs(ry) >= pull) {
       this.preload = Math.sign(ry);
       this.pullX = rx;
@@ -204,7 +204,7 @@ export class SkatePad {
       this.scoops.sample(rx, scoop);
       this.edge = undefined;
     }
-    if (y > -lift || reach < minReach) return;
+    if (y > -lift || reach < (this.scoops.active ? minReach : pull)) return;
     const direction = Math.abs(rx) >= diagonal ? Math.sign(rx) : 0;
     const move = this.scoops.finish(direction);
     if (!this.scoops.active || (!direction && reach >= rim)) return move;
