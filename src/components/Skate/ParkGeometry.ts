@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute } from "three";
+import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Shape } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { SKATE_PARK } from "@/config/skatePark";
 import type { Park, Ramp } from "@/lib/skate/park";
@@ -6,64 +6,114 @@ import type { Park, Ramp } from "@/lib/skate/park";
 const colors = SKATE_PARK.colors;
 type Rail = Park["rails"][number];
 
-export function rampSurface({ profile, front, back, kind }: Ramp) {
-  const first = profile[0], last = profile[profile.length - 1];
-  const width = last[0] - first[0];
-  const depth = front - back;
-  const height = Math.max(...profile.map(point => point[1]));
-  const run = [0];
-  for (let i = 1; i < profile.length; i++) {
-    const [x0, y0] = profile[i - 1], [x, y] = profile[i];
-    run.push(run[i - 1] + Math.hypot(x - x0, y - y0));
+export function extensionGeometry() {
+  const { desk, bounds } = SKATE_PARK;
+  const length = bounds.front - (desk.front - desk.endBevel);
+  const join = desk.endBevel + .00025;
+  const trim = .003;
+  const panel = new Shape();
+  panel.moveTo(0, 0);
+  panel.lineTo(trim, 0);
+  panel.lineTo(length - trim, 0);
+  panel.lineTo(length, 0);
+  panel.lineTo(length, -trim);
+  panel.lineTo(length, -desk.thickness);
+  panel.lineTo(join, -desk.thickness);
+  panel.lineTo(join, -.0064);
+  panel.lineTo(.0034, -.0032);
+  panel.lineTo(.0021, -.00085);
+  panel.closePath();
+  const geometry = new ExtrudeGeometry(panel, { depth: bounds.right - bounds.left, bevelEnabled: false })
+    .rotateY(-Math.PI / 2).translate(bounds.right, 0, 0);
+  const points = geometry.getAttribute("position");
+  const tint = new Float32Array(points.count * 3);
+  const edge = new Color(colors.steel), base = new Color(colors.base);
+  for (let i = 0; i < points.count; i += 3) {
+    const face = [i, i + 1, i + 2];
+    const seam = face.every(j => points.getY(j) === 0 && points.getZ(j) <= trim + 1e-6);
+    const lip = face.every(j => points.getZ(j) >= length - trim - 1e-6 && points.getY(j) >= -trim - 1e-6);
+    const paint = seam || lip ? edge : base;
+    for (const j of face) paint.toArray(tint, j * 3);
   }
-  const length = run[run.length - 1];
-  const gutter = .004;
-  const strip = depth + gutter;
-  const atlasHeight = strip + height + gutter;
-  const positions: number[] = [], indices: number[] = [], uvs: number[] = [];
-  function vertex(x: number, y: number, z: number, u: number, v: number) {
-    positions.push(x, y, z);
-    uvs.push(u / length, 1 - v / atlasHeight);
-    return positions.length / 3 - 1;
-  }
-  function quad(a: number, b: number, c: number, d: number) {
-    indices.push(a, b, c, a, c, d);
-  }
+  geometry.setAttribute("color", new Float32BufferAttribute(tint, 3));
+  return geometry;
+}
 
-  for (let i = 1; i < profile.length; i++) {
-    const [x0, y0] = profile[i - 1], [x, y] = profile[i];
-    const smooth = kind === "quarter" && i > 1 && y0 < height;
-    const start = smooth ? positions.length / 3 - 2 : vertex(x0, y0, front, run[i - 1], depth);
-    if (!smooth) vertex(x0, y0, back, run[i - 1], 0);
-    const end = vertex(x, y, front, run[i], depth);
-    vertex(x, y, back, run[i], 0);
-    quad(start, end, end + 1, start + 1);
+export function rampSurface(ramp: Ramp) {
+  const { axis, kind, profile } = ramp;
+  const near = axis === "x" ? ramp.front : -ramp.left;
+  const far = axis === "x" ? ramp.back : -ramp.right;
+  const edge = kind === "bridge" ? .004 : .003;
+  const positions: number[] = [], indices: number[] = [], tints: number[] = [];
+  const surface: number[] = [];
+  const color = new Color();
+  const { bridge, foot } = SKATE_PARK;
+  const last = profile.length - 1;
+  const west = profile[last][1] === bridge.landing;
+  const east = profile[0][1] === bridge.landing;
+  function underside(u: number, y: number) {
+    if (kind !== "bridge") return 0;
+    const setback = west ? profile[last - 1][0] - u : east ? u - profile[1][0] : Infinity;
+    const blend = Math.min(1, Math.max(0, setback / .026));
+    const thickness = bridge.lip + (bridge.thickness - bridge.lip) * blend;
+    return y - thickness < .0005 ? 0 : y - thickness;
   }
-
-  for (const z of [front, back]) {
-    const face = (x: number, y: number) => vertex(x, y, z, (x - first[0]) / width * length, strip + height - y);
-    for (let i = 1; i < profile.length; i++) {
-      const [x0, y0] = profile[i - 1], [x, y] = profile[i];
-      if (x === x0) continue;
-      const a = face(x0, 0), b = face(x, 0), c = face(x, y), d = face(x0, y0);
-      if (z === front) quad(a, b, c, d);
-      else quad(b, a, d, c);
+  function vertex(u: number, y: number, v: number) {
+    if (axis === "x") positions.push(u, y, v);
+    else positions.push(-v, y, u);
+    tints.push(color.r, color.g, color.b);
+  }
+  function strip(from: number, to: number, top: boolean, bottom: boolean, paint: string) {
+    color.set(paint);
+    const start = positions.length / 3;
+    if (top && !bottom) surface.push(start);
+    for (const [u, y] of profile) {
+      const under = underside(u, y);
+      const i = positions.length / 3;
+      vertex(u, top ? y : under, from);
+      vertex(u, bottom ? under : y, to);
+      if (i === start || (!top && bottom && !under && !positions[(i - 2) * 3 + 1])) continue;
+      indices.push(i - 2, i, i + 1, i - 2, i + 1, i - 1);
     }
   }
-  const cap = (x: number, y: number, z: number) => vertex(x, y, z, length / 2, atlasHeight - gutter / 2);
-  for (const [x, y] of [first, last]) {
-    if (!y) continue;
-    const near = x === first[0] ? front : back;
-    const far = near === front ? back : front;
-    quad(cap(x, 0, far), cap(x, 0, near), cap(x, y, near), cap(x, y, far));
+  strip(near, near - edge, true, false, colors.trim);
+  strip(near - edge, far + edge, true, false, kind === "bridge" || kind === "wall" ? colors.deck : colors.bank);
+  strip(far + edge, far, true, false, colors.trim);
+  strip(near, near, false, false, colors.base);
+  strip(far, far, true, true, colors.base);
+  if (kind === "bridge") strip(far, near, false, true, colors.base);
+  for (const end of [0, profile.length - 1]) {
+    const [u, y] = profile[end];
+    if ((kind === "kicker" || kind === "bank") && y > foot + 1e-8) continue;
+    const under = underside(u, y);
+    const start = positions.length / 3;
+    const side = end === 0 ? far : near;
+    const other = side === near ? far : near;
+    vertex(u, under, side);
+    vertex(u, under, other);
+    vertex(u, y, other);
+    vertex(u, y, side);
+    indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
   }
-  quad(cap(first[0], 0, back), cap(last[0], 0, back), cap(last[0], 0, front), cap(first[0], 0, front));
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute("color", new Float32BufferAttribute(tints, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  return { geometry, length, depth, width, height, strip, run, atlasHeight };
+  const normals = geometry.getAttribute("normal");
+  for (let i = 0; i < profile.length; i++) {
+    const [a, h] = profile[Math.max(i - 1, 0)];
+    const [b, k] = profile[Math.min(i + 1, profile.length - 1)];
+    const plateau = i > 0 && i < profile.length - 1 && (h === profile[i][1] || k === profile[i][1]);
+    const dy = plateau || profile[i][1] <= foot + 1e-8 ? 0 : k - h;
+    const length = Math.hypot(b - a, dy);
+    for (const start of surface) {
+      for (let j = 0; j < 2; j++) {
+        normals.setXYZ(start + i * 2 + j, axis === "x" ? -dy / length : 0, (b - a) / length, axis === "z" ? -dy / length : 0);
+      }
+    }
+  }
+  return geometry;
 }
 
 function hardware() {
@@ -76,11 +126,18 @@ function hardware() {
     parts.push(geometry.translate(x, y, z));
   }
   return {
-    box(x: number, y: number, z: number, w: number, h: number, d: number, paint: string) {
-      add(new BoxGeometry(w, h, d), paint, x, y, z);
+    foot(x: number, y: number, z: number, w: number, h: number, d: number, paint: string, ground?: Park["groundHeight"]) {
+      const plate = new BoxGeometry(w, h, d);
+      const normals = plate.getAttribute("normal");
+      plate.setIndex(Array.from(plate.index!.array).filter(i => normals.getY(i) >= 0));
+      const points = plate.getAttribute("position");
+      if (ground) for (let i = 0; i < points.count; i++) {
+        if (points.getY(i) < 0) points.setY(i, ground(x + points.getX(i), z + points.getZ(i)) - y);
+      }
+      add(plate, paint, x, y, z);
     },
-    rod(x: number, y: number, z: number, radius: number, length: number, axis: "x" | "y" | "z", paint: string) {
-      const part = new CylinderGeometry(radius, radius, length, 16);
+    rod(x: number, y: number, z: number, radius: number, length: number, axis: "x" | "y" | "z", paint: string, open = false) {
+      const part = new CylinderGeometry(radius, radius, length, 16, 1, open);
       if (axis === "x") part.rotateZ(Math.PI / 2);
       if (axis === "z") part.rotateX(Math.PI / 2);
       add(part, paint, x, y, z);
@@ -94,35 +151,39 @@ function hardware() {
 }
 
 export function coping(ramp: Ramp) {
-  const { bounds, quarter } = SKATE_PARK;
-  const x = ramp.profile[0][0] < 0 ? bounds.left : bounds.right;
-  const z = (ramp.front + ramp.back) / 2;
   const part = hardware();
-  part.rod(x, quarter.rise - .001, z, .0036, ramp.front - ramp.back + .001, "z", colors.steel);
-  for (const end of [ramp.front, ramp.back]) {
-    part.rod(x, quarter.rise - .001, end, .0038, .002, "z", colors.ink);
+  const first = ramp.profile[0], last = ramp.profile[ramp.profile.length - 1];
+  const [u, y] = first[1] > last[1] ? first : last;
+  const radius = .0035, overhang = .0008;
+  if (ramp.axis === "z") {
+    part.rod((ramp.left + ramp.right) / 2, y - radius, u, radius, ramp.right - ramp.left + 2 * overhang, "x", colors.steel);
+  } else {
+    part.rod(u, y - radius, (ramp.front + ramp.back) / 2, radius, ramp.front - ramp.back + 2 * overhang, "z", colors.steel);
   }
   return part.assemble();
 }
 
-export function railHardware({ x1, x2, y, z1: z }: Rail, base: number) {
+export function railHardware({ name, x1, x2, y, z1: z }: Rail, base: number, ground?: Park["groundHeight"]) {
   const part = hardware();
   const length = x2 - x1;
   const mid = (x1 + x2) / 2;
   const radius = .0042;
   const barHeight = y - radius;
-  const footHeight = barHeight - base;
-  part.rod(mid, barHeight, z, radius, length, "x", colors.lime);
+  const narrow = name === "Low Rail";
+  const inset = name === "Back Rail" ? .016 : .034;
+  part.rod(mid, barHeight, z, radius, length - .03, "x", colors.trim, true);
   for (const side of [-1, 1]) {
-    const footX = mid + side * (length / 2 - .034);
+    const footX = mid + side * (length / 2 - inset);
+    const floor = ground?.(footX, z) ?? base;
+    const footHeight = barHeight - floor - .0026;
     const tip = mid + side * (length / 2 - .006);
-    part.rod(tip, barHeight, z, radius + .0002, .012, "x", colors.steel);
-    part.rod(tip - side * .009, barHeight, z, radius + .0002, .003, "x", colors.ink);
-    part.rod(footX, base + footHeight / 2, z, .0037, footHeight, "y", colors.steel);
-    part.rod(footX, base + .004, z, .0052, .006, "y", colors.blue);
-    part.box(footX, base + .0013, z, .016, .0026, .042, colors.ink);
+    part.rod(tip, barHeight, z, radius, .012, "x", colors.steel);
+    part.rod(tip - side * .0075, barHeight, z, radius, .003, "x", colors.base, true);
+    part.rod(footX, barHeight - footHeight / 2, z, .0037, footHeight, "y", colors.steel, true);
+    part.rod(footX, floor + .004, z, narrow ? .0045 : .0052, .006, "y", colors.deck);
+    part.foot(footX, floor + .0013, z, narrow ? .042 : .016, .0026, narrow ? .009 : .042, colors.base, ground);
     for (const offset of [-.015, .015]) {
-      part.rod(footX, base + .0027, z + offset, .0017, .0012, "y", colors.steel);
+      part.rod(footX + (narrow ? offset : 0), floor + .0027, z + (narrow ? 0 : offset), .0017, .0012, "y", colors.steel);
     }
   }
   return part.assemble();

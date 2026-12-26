@@ -1,3 +1,5 @@
+import "./check-skate-transition";
+import "./check-skate-view";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
 import { SkateGame } from "@/lib/skate/game";
@@ -36,6 +38,26 @@ function run() {
   return { score, calls, game, axes, buttons, step, stick, device };
 }
 
+for (const reset of [false, true]) {
+  const { game, stick, step, score, buttons } = run();
+  stick(0, 1, 18);
+  buttons[8].pressed = reset;
+  stick(0, 0);
+  buttons[8].pressed = false;
+  step(20);
+  assert.equal(game.board.mode, "ride");
+  assert.equal(game.board.charge, 0);
+  assert.equal(score.status, "idle", "Centering the stick or resetting cancels a preloaded pop");
+}
+
+{
+  const { stick, step, score } = run();
+  stick(.71, .69, 24);
+  stick(0, 0);
+  step(40);
+  assert.equal(score.status, "idle", "A static diagonal preload is not a shove-it");
+}
+
 for (const [name, path] of [
   ["Ollie", [[0, 0], [0, -1]]],
   ["Kickflip", [[-.1, .2], [-.72, -.69]]],
@@ -55,16 +77,23 @@ for (const [name, path] of [
 }
 
 {
-  const { game, axes, buttons, calls, step, device } = run();
+  const { game, axes, buttons, calls, step, stick, device } = run();
   axes[0] = .11;
   step();
   assert.equal(game.input.x, 0);
   axes[0] = .65;
   step();
   assert(game.input.x > .5 && game.input.x < .65);
+  game.reset();
   buttons[7].pressed = true;
-  axes[0] = 1;
-  step(32);
+  axes[0] = 0;
+  axes[1] = -1;
+  step(80);
+  assert.equal(game.board.mode, "ride");
+  stick(0, 1, 8);
+  stick(0, -1);
+  stick(0, 0);
+  step(23);
   assert.equal(game.board.mode, "grind");
   buttons[2].pressed = true;
   step();

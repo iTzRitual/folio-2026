@@ -1,100 +1,113 @@
 import { SKATE } from "@/config/skate";
 
 const keys = {
-  ArrowLeft: "left", KeyA: "left",
-  ArrowRight: "right", KeyD: "right",
-  ArrowUp: "up", KeyW: "up",
-  ArrowDown: "down", KeyS: "down",
-  Space: "jump", KeyJ: "flip", KeyK: "shove",
-  KeyU: "heel", KeyI: "varial", KeyO: "360",
-  KeyL: "grind", KeyM: "manual", KeyR: "reset",
+  ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
+  ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
+  ShiftLeft: "boost", ShiftRight: "boost", KeyB: "brake", Space: "jump",
+  KeyJ: "flip", KeyK: "shove", KeyU: "heel", KeyI: "varial", KeyO: "360",
+  KeyL: "grind", KeyE: "grind", KeyM: "manual", KeyQ: "manual", KeyR: "reset",
 } as const;
 
 export type SkateAction = (typeof keys)[keyof typeof keys];
 export type SkateFlick = "ollie" | "kickflip" | "heelflip" | "shove" | "360" | "varial";
 
-const flicks: Partial<Record<SkateAction, SkateFlick>> = {
+const shortcuts: Partial<Record<SkateAction, SkateFlick>> = {
   flip: "kickflip", heel: "heelflip", shove: "shove", "360": "360", varial: "varial",
 };
-
 const opposite: Partial<Record<SkateAction, SkateAction>> = {
   left: "right", right: "left", up: "down", down: "up",
 };
+const push = Math.round(SKATE.ride.pushWindow / SKATE.ride.tick);
+const steer = Math.round(SKATE.ride.steerWindow / SKATE.ride.tick);
+const hold = Math.round(SKATE.ride.holdWindow / SKATE.ride.tick);
+const driveActions = new Set<SkateAction>(["left", "right", "up", "down", "boost"]);
 
 export class SkateInput {
-  private time = 0;
+  private steer = 0;
+  private drive = 0;
+  private tick = 0;
   private readonly until = new Map<SkateAction, number>();
-  private stickX = 0;
-  private stickZ = 0;
   private readonly queue: SkateFlick[] = [];
-  private readonly touch = new Set<SkateAction>();
+  private readonly buttons = new Set<SkateAction>();
   private readonly keyboard = new Map<string, SkateAction>();
   private readonly active = new Set<SkateAction>();
-  private readonly down = new Set<SkateAction>();
-  private readonly up = new Set<SkateAction>();
+  private readonly taps = new Set<SkateAction>();
+  private release = false;
 
-  get x() { return Number(this.wants("right")) - Number(this.wants("left")) || this.stickX; }
-  get z() { return Number(this.wants("down")) - Number(this.wants("up")) || this.stickZ; }
+  get x() { return Number(this.wants("right")) - Number(this.wants("left")) || this.steer; }
+  get z() { return Number(this.wants("down")) - Number(this.wants("up")) || this.drive; }
+  get trick() { return this.queue[0] ?? (this.release ? "ollie" : null); }
 
   stick(x: number, z: number) {
-    const length = Math.max(1, Math.hypot(x, z));
-    this.stickX = x / length;
-    this.stickZ = z / length;
+    this.steer = Math.min(1, Math.max(-1, x));
+    this.drive = Math.min(1, Math.max(-1, z));
   }
 
   flick(trick: SkateFlick) {
-    this.set("jump", false);
+    this.cancelJump();
     if (this.queue.length < 2) this.queue.push(trick);
   }
 
+  cancelJump() {
+    for (const [code, action] of this.keyboard) if (action === "jump") this.keyboard.delete(code);
+    this.set("jump", false);
+    this.release = false;
+  }
+
   set(action: SkateAction, pressed: boolean) {
-    if (pressed) this.touch.add(action);
-    else this.touch.delete(action);
+    if (pressed) this.buttons.add(action);
+    else this.buttons.delete(action);
     this.sync(action);
   }
 
   private sync(action: SkateAction) {
-    const held = this.touch.has(action) || [...this.keyboard.values()].includes(action);
+    const held = this.buttons.has(action) || [...this.keyboard.values()].includes(action);
     if (held === this.active.has(action)) return;
-    if (held) {
-      this.active.add(action);
-      this.down.add(action);
-      const trick = flicks[action];
-      if (trick && this.queue.length < 2) this.queue.push(trick);
-      const reverse = opposite[action];
-      if (reverse) {
-        this.until.delete(reverse);
-        const push = SKATE.ride.pushWindow;
-        const start = Math.max(this.time, this.until.get(action) ?? 0);
-        this.until.set(action, Math.min(this.time + 2 * push, start + push));
-      } else if (action === "grind" || action === "manual") {
-        this.until.set(action, this.time + SKATE.ride.holdWindow);
-      }
-    } else {
+    if (!held) {
       this.active.delete(action);
-      this.up.add(action);
+      if (action === "jump") this.release = true;
+      return;
+    }
+    this.active.add(action);
+    this.taps.add(action);
+    const trick = shortcuts[action];
+    if (trick) this.flick(trick);
+    const reverse = opposite[action];
+    if (reverse) {
+      this.until.delete(reverse);
+      const duration = action === "left" || action === "right" ? steer : push;
+      const start = Math.max(this.tick, this.until.get(action) ?? 0);
+      this.until.set(action, Math.min(this.tick + 2 * duration, start + duration));
+    }
+    if (action === "grind" || action === "manual" || action === "boost" || action === "brake") {
+      this.until.set(action, this.tick + hold);
     }
   }
 
   held(action: SkateAction) { return this.active.has(action); }
-  wants(action: SkateAction) { return this.held(action) || (this.until.get(action) ?? 0) > this.time; }
-  pressed(action: SkateAction) { return this.down.has(action); }
-  get trick() { return this.queue[0] ?? (this.up.has("jump") ? "ollie" : null); }
+  wants(action: SkateAction) { return this.held(action) || (this.until.get(action) ?? 0) > this.tick; }
+  pressed(action: SkateAction) { return this.taps.has(action); }
 
   finishTick() {
-    this.time += SKATE.ride.tick;
-    this.down.clear();
-    this.up.clear();
+    this.tick++;
+    this.taps.clear();
+    this.release = false;
     if (this.queue.length) this.queue.shift();
   }
 
-  clear() {
-    this.keyboard.clear();
-    this.touch.clear();
-    this.active.clear();
+  clear(keepDrive = false) {
+    if (keepDrive) {
+      for (const [code, action] of this.keyboard) if (!driveActions.has(action)) this.keyboard.delete(code);
+      for (const action of this.buttons) if (!driveActions.has(action)) this.buttons.delete(action);
+      for (const action of this.active) if (!driveActions.has(action)) this.active.delete(action);
+    } else {
+      this.keyboard.clear();
+      this.buttons.clear();
+      this.active.clear();
+      this.stick(0, 0);
+    }
     this.until.clear();
     this.queue.length = 0;
-    this.stick(0, 0);
     this.finishTick();
   }
 

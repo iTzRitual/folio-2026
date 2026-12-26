@@ -3,93 +3,233 @@ import { SKATE_PARK } from "@/config/skatePark";
 
 export const BOARD_LENGTH = SKATE_PARK.boardLength;
 export const PARK_LANDINGS = SKATE_PARK.landings;
-
-type Point = readonly [x: number, height: number];
-export type Ramp = {
-  kind: "quarter" | "stairs" | "bank";
-  back: number;
-  front: number;
+type Point = readonly [distance: number, height: number];
+export type ParkBox = { left: number; right: number; back: number; front: number };
+export type Ramp = ParkBox & {
+  kind: "quarter" | "wall" | "bridge" | "bank" | "kicker";
+  axis: "x" | "z";
   profile: readonly Point[];
+  drop: number;
 };
 
-function quarterPipe(side: -1 | 1): Ramp {
-  const { bounds, quarter: { run, rise, arc, lip, segments } } = SKATE_PARK;
-  const edge = side === -1 ? bounds.left : bounds.right;
-  const profile: Point[] = [];
-  for (let i = 0; i <= segments; i++) {
-    const theta = arc * i / segments;
-    const x = edge + side * run * (Math.sin(theta) / Math.sin(arc) - 1);
-    profile.push([x, rise * (1 - Math.cos(theta)) / (1 - Math.cos(arc))]);
-  }
-  profile.push([edge + side * lip, rise]);
-  if (side === -1) profile.reverse();
-  return { kind: "quarter", profile, back: bounds.back, front: bounds.front };
+export function contains(box: ParkBox, x: number, z: number) {
+  return x >= box.left && x <= box.right && z >= box.back && z <= box.front;
 }
 
-function rampHeight({ profile }: Ramp, x: number) {
-  if (x < profile[0][0] || x > profile[profile.length - 1][0]) return 0;
-  for (let i = 1; i < profile.length; i++) {
-    const [x0, y0] = profile[i - 1], [x1, y1] = profile[i];
-    if (x <= x1 && x1 > x0) return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+function ramp(kind: Ramp["kind"], drop: number, low: number, high: number, profile: Point[], axis: "x" | "z" = "x"): Ramp {
+  const start = profile[0][0], end = profile[profile.length - 1][0];
+  const box = axis === "x" ? { left: start, right: end, back: low, front: high }
+    : { left: low, right: high, back: start, front: end };
+  return { kind, drop, axis, profile, ...box };
+}
+
+function curve(start: number, end: number, bottom: number, top: number, ease: (t: number) => number, handle = 1 / 3) {
+  const steps = 64;
+  const from = bottom || SKATE_PARK.foot, to = top || SKATE_PARK.foot;
+  return Array.from({ length: steps + 1 }, (_, i): Point => {
+    const t = (1 - Math.cos(Math.PI * i / steps)) / 2;
+    const distance = t + (3 * handle - 1) * t * (1 - t) * (1 - 2 * t);
+    return [start + (end - start) * distance, from + (to - from) * ease(t)];
+  });
+}
+
+function transition(start: number, lip: number, rise: number, degrees: number) {
+  const angle = degrees * Math.PI / 180;
+  const height = rise - SKATE_PARK.foot;
+  const handle = lip - Math.sign(lip - start) * height / Math.tan(angle);
+  const weight = Math.cos(angle / 2);
+  const vertical = degrees > 75;
+  const steps = vertical ? 96 : 32;
+  const points = Array.from({ length: steps + 1 }, (_, i): Point => {
+    const phase = i / steps;
+    const t = vertical ? phase + .85 * phase * phase * (1 - phase) : phase;
+    const u = 1 - t;
+    const middle = 2 * weight * u * t;
+    const total = u * u + middle + t * t;
+    return [(u * u * start + middle * handle + t * t * lip) / total, SKATE_PARK.foot + t * t * height / total];
+  });
+  return start < lip ? points : points.reverse();
+}
+
+function smooth(t: number) {
+  return t * t * (3 - 2 * t);
+}
+
+export function profileSegment(profile: Ramp["profile"], distance: number) {
+  let low = 0, high = profile.length - 1;
+  while (low + 1 < high) {
+    const mid = (low + high) >> 1;
+    if (profile[mid][0] < distance) low = mid;
+    else high = mid;
   }
-  return 0;
+  return low;
+}
+
+export function rampSlope({ axis, profile }: Ramp, x: number, z: number) {
+  const i = profileSegment(profile, axis === "x" ? x : z);
+  const [a, h] = profile[i], [b, k] = profile[i + 1];
+  return (k - h) / (b - a);
+}
+
+export function rampHeight({ axis, profile }: Ramp, x: number, z: number) {
+  const distance = axis === "x" ? x : z;
+  const i = profileSegment(profile, distance);
+  const [a, h] = profile[i], [b, k] = profile[i + 1];
+  return h + (k - h) * (distance - a) / (b - a);
+}
+
+function obstacles(portrait: boolean, monitorBack: number) {
+  const w = CONFIG.workstation;
+  const { MOUSE_OFFSET, SPEAKERS } = CONFIG.mobile.DESK;
+  const mouse = w.MOUSE_POSITION;
+  const mx = mouse.x + (portrait ? MOUSE_OFFSET.x : 0);
+  const mz = mouse.z + (portrait ? MOUSE_OFFSET.z : 0);
+  const c = w.CABINET_POSITION, size = w.CABINET_SIZE;
+  const cabinet = {
+    name: "MusicCabinet", left: c.x - size.x / 2, right: c.x + size.x / 2,
+    back: c.z - size.z / 2, front: c.z + size.z / 2, height: c.y,
+  };
+  const player = SKATE_PARK.turntable;
+  const x = c.x + w.TURNTABLE_POSITION.x, z = c.z + w.TURNTABLE_POSITION.z;
+  const walls = [
+    { name: "CRTMonitor", left: -.181, right: .338, back: monitorBack,
+      front: portrait ? -.135 : -.112, height: SKATE_PARK.roof.height },
+    { name: "Mouse", left: mx - .036, right: mx + .036, back: mz - .065, front: mz + .065, height: .043 },
+    { name: "FeaturedRecord", left: -.65, right: -.622, back: -.416, front: -.094, height: .315 },
+    cabinet,
+    { name: "Turntable", left: x + player.left, right: x + player.right,
+      back: z + player.hinge, front: z + player.front, height: c.y + player.height },
+    { name: "DustCover", left: x + player.left, right: x + player.right,
+      back: z + player.back, front: z + player.hinge, height: c.y + player.cover },
+  ];
+  if (!portrait) walls.push(
+    { name: "Controller", left: -.396, right: -.2338, back: -.1064, front: .0318, height: .0595011 },
+    { name: "StudioHeadphones", left: .636, right: .865, back: -.427, front: -.2579, height: .2488 },
+  );
+  for (const sign of [-1, 1]) {
+    const source = sign === -1 ? w.LEFT_SPEAKER_POSITION : w.RIGHT_SPEAKER_POSITION;
+    const z = portrait ? SPEAKERS.z : source.z;
+    const x = portrait ? w.MONITOR_POSITION.x + SPEAKERS.offset * sign : source.x;
+    const extra = portrait ? SPEAKERS.tabletOffset - SPEAKERS.offset : 0;
+    walls.push({
+      name: sign === -1 ? "LeftSpeaker" : "RightSpeaker",
+      left: x - .09 - (sign === -1 ? extra : 0), right: x + .09 + (sign === 1 ? extra : 0),
+      back: z - .099, front: z + .099, height: w.SPEAKER_SIZE.y,
+    });
+  }
+  return { walls, cabinet };
 }
 
 export function createPark(portrait: boolean) {
-  const { bounds, keyboard } = SKATE_PARK;
-  const { KEYBOARD_POSITION, KEYBOARD_ROTATION, MONITOR_POSITION } = CONFIG.workstation;
-  const keyX = KEYBOARD_POSITION.x + (portrait ? CONFIG.mobile.DESK.KEYBOARD_OFFSET_X : 0);
-  const yaw = KEYBOARD_ROTATION.y * Math.PI / 180;
+  const { bounds, keyboard, roof, bridge, wallLeft, wallStart, wallRise, lipAngles } = SKATE_PARK;
+  const w = CONFIG.workstation;
+  const keyX = w.KEYBOARD_POSITION.x + (portrait ? CONFIG.mobile.DESK.KEYBOARD_OFFSET_X : 0);
+  const yaw = w.KEYBOARD_ROTATION.y * Math.PI / 180;
   const cos = Math.cos(yaw), sin = Math.sin(yaw);
-  const left = keyX - keyboard.width / 2 - .003;
-  const right = keyX + keyboard.width / 2 + .003;
-  const lane = { back: -.028, front: .089 };
-  const stairTop = left - .075;
+  const monitorYaw = portrait ? 0 : w.MONITOR_YAW * Math.PI / 180;
+  const c = Math.cos(monitorYaw), s = Math.sin(monitorYaw);
+  const pad = portrait ? CONFIG.mobile.DESK.PAD_CENTER : w.MOUSE_PAD_CENTER;
+  const spawn: { x: number; z: number; yaw: number } = { x: w.MONITOR_POSITION.x, z: portrait ? -.098 : -.086, yaw: 0 };
+  const railLine = spawn.z - .015;
+  const { left, right, back, front } = bounds;
+  const { desktop, portrait: mobile, height, line } = SKATE_PARK.tunnel;
+  const tunnel = { ...(portrait ? mobile : desktop), back, height, line };
+  const { walls, cabinet } = obstacles(portrait, tunnel.front);
+  const monitor = walls[0];
+  const mini = SKATE_PARK.cabinetQuarter;
+  const ramps = [
+    ramp("wall", 0, wallLeft, right, transition(wallStart, back, wallRise, lipAngles.quarter), "z"),
+    ramp("quarter", 1, .049, front, transition(-.419, left, .126, lipAngles.quarter)),
+    ramp("quarter", 1, .045, front, transition(.968, right, .159, lipAngles.quarter)),
+    ramp("quarter", 1, railLine - .011, .014, transition(1.121, right, .107, lipAngles.quarter)),
+    ramp("quarter", 1, cabinet.back, mini.front, transition(mini.foot, left, mini.height, lipAngles.quarter)),
+    ramp("bridge", 2, portrait ? -.393 : bridge.back, bridge.front, [
+      ...curve(-.578, -.181, 0, bridge.landing, smooth), [roof.left, bridge.landing],
+    ]),
+    ramp("bridge", 2, bridge.back, bridge.front, [
+      [roof.right, bridge.landing],
+      ...curve(.338, 1.155, bridge.landing, 0, t => t ** 4 * (2 + 2 * t - 3 * t * t)),
+    ]),
+    ramp("bridge", 3, -.134, -.049, [
+      ...curve(-.552, -.422, 0, .075, smooth, .5), ...curve(-.218, -.096, .075, 0, smooth, .5),
+    ]),
+    ramp("bank", 4, .124, .252, [
+      ...transition(-.331, -.211, .054, lipAngles.hubba), ...transition(.18, .079, .054, lipAngles.hubba),
+    ]),
+    ramp("kicker", 4, .136, front, transition(.26, .433, .079, lipAngles.kicker)),
+    ramp("bank", 4, .136, front, [
+      ...transition(.5445, .433, .079, lipAngles.bowl), ...transition(.5445, .656, .079, lipAngles.bowl).slice(1),
+    ]),
+    ramp("kicker", 4, .136, front, transition(.833, .656, .079, lipAngles.kicker)),
+  ];
+  const rails = [
+    { name: "Low Rail", x1: .592, x2: .86, z1: railLine, z2: railLine, y: .036, base: 0 },
+    { name: "Roof Rail", x1: -.084, x2: .212, z1: -.543, z2: -.543, y: roof.height + .038, base: roofSurface(.064, -.543) },
+    { name: "Back Rail", x1: .626, x2: 1.055, z1: -.509, z2: -.509, y: .046, base: 0 },
+    { name: "Hubba", x1: -.208, x2: .076, z1: .204, z2: .204, y: .083, base: .054 },
+  ];
   const gaps = [
-    { name: "Keyboard Gap", left, right, ...lane, points: 320 },
-    { name: "Stair Set", left: stairTop, right: left, ...lane, points: 180 },
+    { name: "Keyboard Gap", left: keyX - keyboard.width / 2, right: keyX + keyboard.width / 2, back: -.038, front: .081, points: 320 },
+    { name: "Kicker Transfer", left: .433, right: .656, back: .136, front, points: 280 },
+    { name: "Vinyl Gap", left: cabinet.right, leftMargin: 0, right: roof.left, back: cabinet.back, front: bridge.back, points: 700 },
+    { name: portrait ? "West Bridge Gap" : "Controller Gap", left: -.413, right: -.227, back: -.116, front: .036, points: 240 },
   ];
-  const spawn: { x: number; z: number } = { x: MONITOR_POSITION.x, z: -.086 };
-  const walls = [{
-    left: MONITOR_POSITION.x - .239, right: MONITOR_POSITION.x + .239,
-    back: bounds.back, front: MONITOR_POSITION.z + (portrait ? .068 : .088),
-  }];
-  const ramps: Ramp[] = [
-    quarterPipe(-1), quarterPipe(1),
-    {
-      kind: "stairs", ...lane,
-      profile: [
-        [-.37, 0], [-.275, .046], [stairTop, .046], [stairTop, .037],
-        [left - .05, .037], [left - .05, .028], [left - .025, .028], [left - .025, .019], [left, .019],
-      ],
-    },
-    {
-      kind: "bank", ...lane,
-      profile: [[right, .019], [right + .047, 0], [.37, .044], [.52, .044], [.65, 0]],
-    },
+  const boosts = [
+    { left: .99, right: 1.142, back: bridge.back, front: bridge.front, vx: -1, vz: 0 },
+    { left: .614, right: .749, back: tunnel.line - .016, front: tunnel.line + .016, vx: -1, vz: 0 },
+    { left: .092, right: .233, back: .256, front: .34, vx: 1, vz: 0 },
   ];
-  const flatRails = [
-    { name: "Flat Bar", x1: .257, x2: .524, z1: spawn.z, z2: spawn.z, y: .038 },
-    { name: "Low Rail", x1: -.352, x2: -.118, z1: spawn.z, z2: spawn.z, y: .032 },
-  ];
-  const hubba = { name: "Hubba", x1: .364, x2: .526, z1: .061, z2: .061, y: .064 };
-  const rails = [...flatRails, hubba];
-
-  function groundHeight(x: number, z: number) {
-    const dx = x - keyX, dz = z - KEYBOARD_POSITION.z;
+  function isRoof(x: number, z: number) {
+    const dx = x - w.MONITOR_POSITION.x, dz = z - w.MONITOR_POSITION.z;
+    const depth = dx * s + dz * c;
+    return Math.abs(dx * c - dz * s) <= roof.halfWidth && depth >= roof.rear && depth <= roof.nose;
+  }
+  function roofSurface(x: number, z: number) {
+    const depth = (x - w.MONITOR_POSITION.x) * s + (z - w.MONITOR_POSITION.z) * c;
+    if (depth >= roof.seam && depth <= roof.seamFront) return roof.height + .00015;
+    return roof.height - roof.fall * Math.max(0, roof.seam - depth) / (roof.seam - roof.rear);
+  }
+  function keyboardHeight(x: number, z: number) {
+    const dx = x - keyX, dz = z - w.KEYBOARD_POSITION.z;
     const localZ = dx * sin + dz * cos;
-    if (x >= left && x <= right && Math.abs(localZ) <= keyboard.depth / 2) {
+    if (Math.abs(dx * cos - dz * sin) <= keyboard.width / 2 && Math.abs(localZ) <= keyboard.depth / 2) {
       return keyboard.front + (keyboard.back - keyboard.front) * (.5 - localZ / keyboard.depth);
-    }
-    for (const ramp of ramps) {
-      if (z < ramp.back || z > ramp.front) continue;
-      const height = rampHeight(ramp, x);
-      if (height > 0) return height;
     }
     return 0;
   }
-
-  return { portrait, keyX, bounds, spawn, walls, rails, flatRails, hubba, ramps, gaps, groundHeight };
+  function padHeight(x: number, z: number) {
+    const { width, depth, corner, bevel, bevelHeight } = SKATE_PARK.pad;
+    const dx = Math.max(0, Math.abs(x - pad.x) - width / 2 + corner);
+    const dz = Math.max(0, Math.abs(z - pad.z) - depth / 2 + corner);
+    const squared = dx * dx + dz * dz;
+    if (squared > corner * corner) return 0;
+    if (squared <= (corner - bevel) ** 2) return w.MOUSE_PAD_THICKNESS;
+    return w.MOUSE_PAD_THICKNESS - bevelHeight * (1 - (corner - Math.sqrt(squared)) / bevel);
+  }
+  function groundHeight(x: number, z: number, ceiling = Infinity) {
+    let y = keyboardHeight(x, z) || padHeight(x, z);
+    if (isRoof(x, z)) {
+      const top = roofSurface(x, z);
+      if (top <= ceiling) y = top;
+    }
+    for (const wall of walls) {
+      if (wall === monitor || !contains(wall, x, z)) continue;
+      if (wall.height > y && wall.height <= ceiling) y = wall.height;
+    }
+    for (const part of ramps) {
+      if (!contains(part, x, z)) continue;
+      const h = rampHeight(part, x, z);
+      if (h > y && (part.kind !== "bridge" || h <= ceiling)) y = h;
+    }
+    return y;
+  }
+  function wallRide(x: number, z: number) {
+    return x >= wallLeft && x <= right && z <= (wallStart + back) / 2 && z >= back;
+  }
+  function supported(x: number, z: number) {
+    return contains(bounds, x, z) || contains(cabinet, x, z);
+  }
+  return { portrait, keyX, bounds, spawn, walls, rails, ramps, gaps, boosts, roof, tunnel, cabinet, isRoof, supported, groundHeight, keyboardHeight, wallRide };
 }
 
 export type Park = ReturnType<typeof createPark>;

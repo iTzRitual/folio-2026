@@ -1,7 +1,7 @@
 import { SKATE } from "@/config/skate";
 import type { SkateEvent } from "./game";
 
-const { maxMultiplier, comboGrace, receiptDuration } = SKATE.presentation;
+const { maxMultiplier, comboGrace, routeGrace, receiptDuration } = SKATE.presentation;
 const recordKey = "folio.skate.best.v1";
 export type RecordScore = { score: number; line: string };
 
@@ -26,9 +26,10 @@ export class SkateScore {
   multiplier = 0;
   count = 0;
   remaining = 0;
+  grace: number = comboGrace;
   status: "idle" | "active" | "landing" | "banked" | "record" | "bail" = "idle";
   tricks: string[] = [];
-  private repeats = new Map<string, number>();
+  private readonly repeats = new Map<string, number>();
 
   constructor(public best: RecordScore, private onBank: (record: boolean) => void) {}
 
@@ -36,6 +37,7 @@ export class SkateScore {
 
   private clear() {
     this.base = this.multiplier = this.count = this.remaining = 0;
+    this.grace = comboGrace;
     this.tricks.length = 0;
     this.repeats.clear();
     this.status = "idle";
@@ -80,7 +82,7 @@ export class SkateScore {
       case "land":
         if (this.status === "active" && this.points) {
           this.status = "landing";
-          this.remaining = comboGrace;
+          this.remaining = this.grace;
         }
         break;
       case "hold":
@@ -91,15 +93,19 @@ export class SkateScore {
       case "grind":
       case "trick":
         if (this.status !== "active" && this.status !== "landing") this.clear();
+        if (this.status === "landing") this.grace = comboGrace;
         this.status = "active";
         this.remaining = 0;
         if (event.type === "trick") {
+          if (event.route) this.grace = routeGrace;
           const seen = this.repeats.get(event.name) ?? 0;
           this.repeats.set(event.name, seen + 1);
-          this.base += Math.max(1, Math.round(event.points / Math.min(4, seen + 1)));
-          this.multiplier = Math.min(maxMultiplier, ++this.count);
+          const repeatedInPlace = event.stationary && seen > 0;
+          if (!repeatedInPlace) this.base += Math.max(1, Math.round(event.points / Math.min(4, seen + 1)));
+          if (this.count === 0 || !event.stationary) this.multiplier = Math.min(maxMultiplier, this.multiplier + 1);
+          this.count++;
           this.tricks.push(event.name);
-          if (this.tricks.length > 6) this.tricks.shift();
+          if (this.tricks.length > 15) this.tricks.shift();
         }
     }
   }

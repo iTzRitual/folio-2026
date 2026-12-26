@@ -5,19 +5,26 @@ import { SkatePad } from "./pad";
 import { PARK_LANDINGS } from "./park";
 import { readRecord, SkateScore } from "./score";
 
-const { dropDuration, exitDuration, comboGrace } = SKATE.presentation;
+const { dropDuration, exitDuration, markerDuration } = SKATE.presentation;
 
 export class SkateSession {
   readonly game: SkateGame;
   readonly score: SkateScore;
   readonly pad: SkatePad;
   readonly time = { current: 0 };
+  pointer: SVGSVGElement | null = null;
+  attachPointer = (node: SVGSVGElement | null) => { this.pointer = node; };
   paused = false;
   muted = false;
   usingPad = false;
   leaving = false;
+  chasing = false;
+  topCombo = false;
+  message = "";
+  private messageTime = 0;
+  resets = 0;
   private unbind?: () => void;
-  private listeners = new Set<() => void>();
+  private readonly listeners = new Set<() => void>();
   private version = 0;
   private lastDisplay = "";
   private canPoll = true;
@@ -25,21 +32,24 @@ export class SkateSession {
   constructor(portrait: boolean, readonly audio: SkateAudio | undefined) {
     this.score = new SkateScore(readRecord(), record => audio?.bank(record));
     this.game = new SkateGame(portrait, event => {
+      if (event.type === "reset") {
+        this.resets++;
+        this.message = "";
+      }
       this.score.accept(event);
       audio?.event(event, this.score.multiplier);
       if (!this.usingPad) return;
-      if (event.type === "land") this.pad.pulse(44, .24);
+      if (event.type === "land") this.pad.pulse(44, Math.min(.5, .15 + (event.impact ?? 0) * .26));
       if (event.type === "grind") this.pad.pulse(74, .19);
       if (event.type === "bail") this.pad.pulse(125, .48);
     });
     this.pad = new SkatePad(this.game.input, connected => {
-      this.usingPad = connected;
-      this.notify();
+      if (!connected) this.preferKeyboard();
     }, this.togglePause, this.leave, () => {
       if (this.usingPad) return;
       this.usingPad = true;
       this.notify();
-    });
+    }, this.switchCamera, this.toggleMarker);
   }
 
   subscribe = (fn: () => void) => {
@@ -57,9 +67,35 @@ export class SkateSession {
   get started() { return this.time.current >= dropDuration; }
 
   get meter() {
-    if (this.score.status === "landing") return this.score.remaining / comboGrace;
+    if (this.score.status === "landing") return this.score.remaining / this.score.grace;
     return this.game.board.charge;
   }
+
+  preferKeyboard = () => {
+    if (!this.usingPad) return;
+    this.usingPad = false;
+    this.notify();
+  };
+
+  toggleMarker = () => {
+    if (this.leaving || this.paused || !this.started) return;
+    if (this.game.checkpoint) {
+      this.game.clearCheckpoint();
+      this.message = "Marker cleared";
+    } else {
+      this.message = this.game.saveCheckpoint()
+        ? "Marker set · " + (this.usingPad ? "View" : "R") + " to retry"
+        : "Land before marking";
+    }
+    this.messageTime = markerDuration;
+    this.notify();
+  };
+
+  switchCamera = () => {
+    if (this.leaving || this.paused || !this.started) return;
+    this.chasing = !this.chasing;
+    this.notify();
+  };
 
   togglePause = () => {
     if (this.leaving) return;
@@ -81,6 +117,7 @@ export class SkateSession {
   leave = () => {
     if (this.leaving) return;
     this.leaving = true;
+    this.chasing = false;
     this.score.finish();
     this.audio?.pause(true);
     this.unbind?.();
@@ -89,13 +126,12 @@ export class SkateSession {
 
   bind() {
     const key = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-      if (this.usingPad) {
-        this.usingPad = false;
-        this.notify();
-      }
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing) return;
+      this.preferKeyboard();
       if (event.code === "Escape") this.leave();
       else if (event.code === "KeyP" || event.code === "KeyH") this.togglePause();
+      else if (event.code === "KeyC") this.switchCamera();
+      else if (event.code === "KeyF") this.toggleMarker();
       else return;
       event.stopPropagation();
       event.preventDefault();
@@ -137,11 +173,19 @@ export class SkateSession {
       return;
     }
     const { game, score } = this;
+    if (this.messageTime > 0) {
+      this.messageTime -= dt;
+      if (this.messageTime <= 0) {
+        this.message = "";
+        this.notify();
+      }
+    }
     score.update(dt);
     game.update(dt);
-    const { speed, mode } = game.board;
-    this.audio?.roll(mode === "air" || mode === "bail" ? 0 : speed, mode === "grind");
-    const display = [score.base, score.count, score.status, score.total, mode, Math.round(this.meter * 40)].join("/");
+    this.audio?.ride(game.board, game.park);
+    const { mode, boost, wallRide, braking, sliding, z } = game.board;
+    this.topCombo = !this.chasing && z > (this.topCombo ? .04 : .082);
+    const display = [this.resets, score.base, score.count, score.status, score.total, mode, wallRide, braking, sliding, this.topCombo, boost > .25, Math.round(this.meter * 40)].join("/");
     if (display !== this.lastDisplay) {
       this.lastDisplay = display;
       this.notify();

@@ -1,143 +1,146 @@
 import { Html } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { Group, MathUtils, Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, Quaternion, Vector3, type PlaneGeometry, type ShaderMaterial } from "three";
+import { BackSide, Group, Matrix4, PerspectiveCamera, Vector3, WebGLRenderTarget } from "three";
 import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { SkateAudio } from "@/lib/skate/audio";
-import { SkateCamera } from "@/lib/skate/camera";
+import { SkateCamera, type SkateShot } from "@/lib/skate/camera";
 import { BOARD_LENGTH } from "@/lib/skate/park";
 import { SkateSession } from "@/lib/skate/session";
-import { WorkstationAsset } from "../WorkstationAsset";
+import { useStudioScreen } from "../Workstation/StudioRoom";
 import { SkateHud } from "./Hud";
+import { Board } from "./Board";
 import { Sparks } from "./Sparks";
 import { SkatePark } from "./Park";
+import { occludes } from "./Sightline";
 
 const { dropDuration } = SKATE.presentation;
+const { frameRate, screenWidth } = SKATE.camera;
+const voidSize = CONFIG.workstation.STUDIO_VOID.sideEnd * 4;
+const arrowOffset = BOARD_LENGTH / 2 + .013;
+const aspect = CONFIG.workstation.PLANE_ASPECT;
 const origin = (): [number, number] => [0, 0];
-const scale = BOARD_LENGTH / CONFIG.workstation.SKATEBOARD_SIZE.length;
 const up = new Vector3(0, 1, 0);
-const hidden = ["Mouse", "MousePad", "Controller", "Shadow_pad", "Shadow_desk"];
-const contact = {
-  vertexShader: `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
-    }`,
-  fragmentShader: `
-    varying vec2 vUv;
-    uniform float strength;
-    void main() {
-      vec2 p = abs(vUv - .5) * 2.;
-      float d = length(vec2(max(0., p.x - .45) * 1.8, p.y));
-      gl_FragColor = vec4(.008,.01,.025, strength * (1.-smoothstep(.0,1.,d)));
-    }`,
-};
 
-function Board({ run }: { run: SkateSession }) {
-  const deck = useRef<Group>(null);
-  useLayoutEffect(() => {
-    deck.current?.traverse(object => {
-      if (!(object instanceof Mesh)) return;
-      const materials = Array.isArray(object.material) ? object.material : [object.material];
-      for (const material of materials) {
-        if (!(material instanceof MeshStandardMaterial)) continue;
-        if (material.name.startsWith("Wheels |")) material.emissive.set("#829f23");
-        if (material.name.startsWith("Seven-ply maple")) material.emissive.set("#ebd29c");
-        if (material.name === "Charcoal griptape") material.emissive.set("#262938");
-        if (material.name.startsWith("Nervous |")) {
-          material.emissiveMap = material.map;
-          material.emissive.set("#bfcaff");
-        }
+function cameraRig(run: SkateSession, near: number, zoom: number) {
+  const lens = new SkateCamera(run.game.park);
+  const target = new WebGLRenderTarget(screenWidth, Math.round(screenWidth / aspect));
+  const feed = { target, camera: new PerspectiveCamera(55, aspect, .012, 500), dirty: true };
+  const eye = new Vector3(), focus = new Vector3();
+  const matrix = new Matrix4();
+  const center = new Vector3(), front = new Vector3(), localEye = new Vector3();
+  let interval = 0;
+  let previous = false;
+  let resets = 0;
+  let idle = 0;
+  const last = new Vector3();
+
+  function pose(camera: PerspectiveCamera, shot: SkateShot, world: Matrix4) {
+    eye.copy(shot.position).applyMatrix4(world);
+    focus.copy(shot.target).applyMatrix4(world);
+    camera.position.copy(eye);
+    camera.quaternion.setFromRotationMatrix(matrix.lookAt(eye, focus, up));
+    const zoom = Math.tan(camera.fov * Math.PI / 360) / Math.tan(shot.fov * Math.PI / 360);
+    const units = Math.hypot(world.elements[0], world.elements[1], world.elements[2]);
+    const clip = SKATE.camera.clip;
+    camera.near = units * (shot === lens.overhead ? clip.overhead : clip.chase);
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
+
+  return {
+    feed,
+    update(camera: PerspectiveCamera, root: Group, dt: number) {
+      const { game: { board: b }, chasing, pointer } = run;
+      if (resets !== run.resets) {
+        resets = run.resets;
+        lens.reset();
+        feed.dirty = true;
       }
-    });
-  }, []);
-  const shadow = useRef<Mesh<PlaneGeometry, ShaderMaterial>>(null);
-  const uniforms = useMemo(() => ({ strength: { value: 0 } }), []);
-  useFrame(() => {
-    if (!deck.current || !shadow.current) return;
-    const { x, y, z, pitch, roll, yaw, ground, charge } = run.game.board;
-    const t = MathUtils.clamp((run.time.current / dropDuration - .34) / .56, 0, 1);
-    const settle = MathUtils.clamp((run.time.current / dropDuration - .9) * 10, 0, 1);
-    const fall = .47 * (1 - t * t) + .012 * Math.sin(settle * Math.PI);
-    const board = deck.current;
-    board.visible = t > 0;
-    board.position.set(x, y + .079 * scale + fall + charge * .002, z);
-    board.rotation.set(roll + (1 - t) * Math.PI * 2, yaw, pitch + (1 - t) * .44, "YZX");
-    const distance = Math.max(0, y - ground + fall);
-    const shade = shadow.current;
-    shade.position.set(x, ground + .00065, z);
-    const sample = run.game.park.groundHeight;
-    const slope = Math.atan2(sample(x + .002, z) - sample(x - .002, z), .004);
-    shade.rotation.set(-Math.PI / 2, yaw, Math.abs(slope) < 1.2 ? slope : 0, "ZYX");
-    shade.scale.setScalar(1 + Math.min(.85, distance * 10));
-    shade.material.uniforms.strength.value = .88 / (1 + distance * 38);
-  }, .62);
-
-  return <>
-    <group ref={deck} name="FingerboardDeck">
-      <group rotation={[Math.PI / 2, Math.PI / 2, 0, "YXZ"]} scale={scale}>
-        <WorkstationAsset url={CONFIG.workstation.SKATEBOARD_MODEL_URL} />
-        {[-.18, -.14, .21].map(y => <mesh key={y} position={[0, y, -.006]}>
-          <boxGeometry args={[.188, y > 0 ? .046 : .019, .002]} />
-          <meshBasicMaterial color={y > 0 ? "#d7ff40" : "#f4f4eb"} toneMapped={false} />
-        </mesh>)}
-      </group>
-    </group>
-    <mesh ref={shadow} renderOrder={3}>
-      <planeGeometry args={[BOARD_LENGTH * 1.35, BOARD_LENGTH * .66]} />
-      <shaderMaterial {...contact} transparent depthWrite={false} uniforms={uniforms} />
-    </mesh>
-  </>;
+      lens.update(b, dt, camera.aspect, aspect, chasing);
+      root.updateWorldMatrix(true, false);
+      const world = root.matrixWorld;
+      if (chasing) pose(camera, lens.chase, world);
+      else if (previous) {
+        camera.zoom = zoom;
+        camera.near = near;
+        camera.updateProjectionMatrix();
+      }
+      interval += dt;
+      const moving = !run.started || b.mode !== "ride" || b.charge || b.speed || b.boost > .005 ||
+        b.heading !== last.x || b.pitch !== last.y || b.roll !== last.z;
+      idle = moving ? 0 : idle + dt;
+      last.set(b.heading, b.pitch, b.roll);
+      if ((interval >= 1 / frameRate && idle < .8) || previous !== chasing || feed.dirty) {
+        interval %= 1 / frameRate;
+        feed.camera.layers.mask = camera.layers.mask;
+        pose(feed.camera, chasing ? lens.overhead : lens.chase, world);
+        feed.dirty = true;
+        previous = chasing;
+      }
+      if (!pointer || chasing || !run.started) return;
+      localEye.copy(camera.position).applyMatrix4(matrix.copy(world).invert());
+      const concealed = b.mode === "fall" || run.game.park.walls.some(p => occludes(p, b, localEye)) ||
+        run.game.park.ramps.some(p => p.kind === "bridge" && occludes(p, b, localEye));
+      pointer.style.visibility = concealed ? "hidden" : "visible";
+      if (concealed) return;
+      center.set(b.x, b.y + .009, b.z).applyMatrix4(world).project(camera);
+      front.set(b.x + Math.cos(b.heading) * arrowOffset, b.y + .009, b.z - Math.sin(b.heading) * arrowOffset).applyMatrix4(world).project(camera);
+      const dx = (front.x - center.x) * camera.aspect, dy = center.y - front.y;
+      pointer.style.left = (front.x + 1) * 50 + "%";
+      pointer.style.top = (1 - front.y) * 50 + "%";
+      pointer.style.transform = "translate(-50%, -50%) rotate(" + Math.atan2(dy, dx) + "rad)";
+    },
+  };
 }
 
 export function Session({ portrait, audio, close }: {
   portrait: boolean; audio?: SkateAudio; close: () => void;
 }) {
   const root = useRef<Group>(null);
+  const camera = useThree(state => state.camera);
+  const screen = useStudioScreen();
   const reduced = usePrefersReducedMotion();
   const run = useMemo(() => new SkateSession(portrait, audio), [portrait, audio]);
-  const rig = useMemo(() => ({
-    lens: new SkateCamera(), eye: new Vector3(), focus: new Vector3(),
-    orientation: new Quaternion(), matrix: new Matrix4(),
-  }), []);
+  const rig = useMemo(() => cameraRig(run, camera.near, camera.zoom), [run, camera]);
 
   useLayoutEffect(() => {
-    const room = root.current?.parent?.parent;
-    const props = hidden.map(name => room?.getObjectByName(name)).filter(object => object?.visible);
-    props.forEach(object => { if (object) object.visible = false; });
-    const dispose = run.bind();
+    const display = screen?.current;
+    const zoom = camera.zoom;
+    const near = camera.near;
+    const unbind = run.bind();
     return () => {
-      dispose();
-      props.forEach(object => { if (object) object.visible = true; });
+      unbind();
+      if (camera.near !== near || camera.zoom !== zoom) {
+        camera.near = near;
+        camera.zoom = zoom;
+        camera.updateProjectionMatrix();
+      }
+      display?.setCameraFeed(null);
+      rig.feed.target.dispose();
     };
-  }, [run]);
+  }, [run, camera, rig, screen]);
 
-  useFrame(({ camera }, dt) => {
-    const group = root.current;
-    if (!group || !(camera instanceof PerspectiveCamera)) return;
+  useFrame((_, dt) => {
+    if (!root.current || !(camera instanceof PerspectiveCamera)) return;
     const delta = Math.min(dt, SKATE.ride.maxFrame);
     run.update(delta, reduced);
     if (run.leaving && !run.time.current) return close();
-    const t = MathUtils.smootherstep(run.time.current / dropDuration, .08, 1);
-    const { lens, eye, focus, orientation, matrix } = rig;
-    const view = lens.update(run.game.board, run.paused ? 0 : delta, camera.aspect);
-    group.updateWorldMatrix(true, false);
-    eye.copy(view.position).applyMatrix4(group.matrixWorld);
-    focus.copy(view.target).applyMatrix4(group.matrixWorld);
-    orientation.setFromRotationMatrix(matrix.lookAt(eye, focus, up));
-    camera.position.lerp(eye, t);
-    camera.quaternion.slerp(orientation, t);
-    camera.zoom = MathUtils.lerp(camera.zoom, Math.tan(camera.fov * Math.PI / 360) / Math.tan(view.fov * Math.PI / 360), t);
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
+    const time = run.time.current / dropDuration;
+    rig.update(camera, root.current, run.paused ? 0 : delta);
+    screen?.current?.setCameraFeed(time > .25 ? rig.feed : null);
   }, .6);
 
   return <group ref={root}>
+    <mesh name="SkateVoid" position-y={voidSize / 2 + CONFIG.workstation.STUDIO_VOID.end} raycast={() => null}>
+      <boxGeometry args={[voidSize, voidSize, voidSize]} />
+      <meshBasicMaterial color={CONFIG.workstation.STUDIO_VOID.color} side={BackSide} fog={false} toneMapped={false} />
+    </mesh>
     <SkatePark park={run.game.park} time={run.time} />
-    <Board run={run} />
+    <Board run={run} reduced={reduced} />
     {!reduced && <Sparks run={run} />}
     <Html calculatePosition={origin} onOcclude={() => {}} wrapperClass="workstation-control-overlay" zIndexRange={[6, 6]}>
       <SkateHud run={run} />

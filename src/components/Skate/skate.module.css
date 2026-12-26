@@ -1,7 +1,8 @@
 .hud {
-  --acid: #d7ff40;
-  --ink: #0c0f16;
-  --gutter: clamp(14px, 2.6vw, 44px);
+  --acid: #dcff4b;
+  --ink: #0c0e12;
+  --panel: rgb(9 11 15 / 90%);
+  --gutter: clamp(14px, 2.2vw, 36px);
   position: fixed;
   inset: 0;
   width: 100%;
@@ -17,7 +18,7 @@
   user-select: none;
   touch-action: none;
   overscroll-behavior: contain;
-  background: linear-gradient(180deg, #0206116b, transparent 24%, transparent 76%, #03061291);
+  background: linear-gradient(180deg, #02061167, transparent 19%, transparent 84%, #0306127a);
   font: 700 12px/1.1 "Helvetica Neue", Arial, sans-serif;
   font-variant-numeric: tabular-nums;
   text-transform: uppercase;
@@ -33,116 +34,152 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  pointer-events: none;
 }
 .hud header { top: max(var(--gutter), env(safe-area-inset-top)) }
-.score { display: grid; justify-items: start; gap: 5px; filter: drop-shadow(0 2px 6px #0009) }
-.score span, .score small { font-size: 11px; letter-spacing: .06em }
-.score span {
-  color: var(--ink);
-  background: var(--acid);
-  padding: 4px 9px;
-  transform: skewX(-10deg);
-  box-shadow: 3px 0 var(--ink), 7px 0 var(--acid), 10px 0 var(--ink), 12px 0 var(--acid);
-}
-.score strong, .result, .guide h2 {
-  font: 1000 clamp(38px, 4vw, 76px)/.93 var(--font-karla, "Arial Black"), sans-serif;
-  letter-spacing: -.055em;
-  transform: skewX(-10deg);
-}
-.score small { padding: 3px 5px; background: #080b14c2 }
-.score b { color: var(--acid); margin-left: 5px }
-.hud nav, .guide footer { display: flex; gap: 5px }
 .hud button {
   display: inline-flex;
   gap: 9px;
   align-items: center;
   justify-content: center;
-  padding: 0 13px;
-  height: 40px;
-  background: #090c15de;
-  border: 1px solid #ffffff3b;
+  padding: 0 12px;
+  min-height: 36px;
+  background: var(--panel);
+  border: 1px solid #ffffff25;
+  border-radius: 3px;
   color: #fff;
   text-transform: uppercase;
-  cursor: pointer;
-  transition: transform 110ms ease-out;
-}
-.hud kbd {
   font: inherit;
   font-size: 11px;
-  border: 1px solid #fff6;
-  padding: 2px 4px;
-  color: #fff;
-  border-radius: 3px;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: background-color .12s, transform .12s;
 }
-.hud button:active { transform: scale(.95) }
 .hud button:focus-visible { outline: 2px solid var(--acid); outline-offset: 3px }
+.hud button:active { transform: scale(.95) }
+.hud kbd { font: inherit; color: var(--acid); text-transform: uppercase }
+.hud nav, .guide footer { display: flex; gap: 4px }
 @media (hover: hover) {
-  .hud button:hover { color: var(--acid); border-color: var(--acid) }
+  .hud button:hover { background: #343839 }
 }
-.feedback {
+.draw {
   position: absolute;
-  bottom: max(86px, 13vh);
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+  color: var(--acid);
+}
+.draw > * { pointer-events: none }
+.draw svg { filter: drop-shadow(0 1px 2px #000d); position: absolute; inset: 0 }
+.draw div {
+  position: absolute;
+  color: var(--ink);
+  background: var(--acid);
+  padding: 5px 8px;
+  border-radius: 2px;
+  white-space: nowrap;
+  transform: translate(11px, calc(-100% - 10px));
+  box-shadow: 1px 2px #000;
+}
+.draw:not([data-drawing]) > * { opacity: 0; transition: opacity .2s ease-out }
+.pointer {
+  position: absolute;
+  width: clamp(12px, 1.15vw, 20px);
+  fill: var(--acid);
+  stroke: #090b11;
+  stroke-width: 1.8;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px #000b);
+}
+.score {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  filter: drop-shadow(0 2px 6px #000a);
+}
+.score span, .score em { padding: 4px 6px; background: var(--panel); font-size: 11px; letter-spacing: .03em }
+.score em { color: var(--ink); background: var(--acid); font-weight: 900; transform: skewX(-8deg) }
+.score b { color: var(--acid); margin-left: 6px }
+.score strong, .result, .guide h2 {
+  font: 1000 clamp(36px, 3.65vw, 70px)/.93 var(--font-karla, "Arial Black"), sans-serif;
+  letter-spacing: -.055em;
+  transform: skewX(-9deg);
+}
+.keys {
+  bottom: max(18px, env(safe-area-inset-bottom));
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: clamp(10px, .87vw, 14px);
+}
+.keys span { color: #ddd; background: var(--panel); padding: 7px 10px; white-space: nowrap; border-radius: 2px }
+.keys kbd { margin-right: 4px; color: white; font-weight: 900 }
+.keys .drawHint { background: var(--acid); color: var(--ink) }
+.drawHint kbd { margin-inline: 5px; color: inherit; font-size: 1.15em; line-height: .8 }
+.feedback {
+  pointer-events: none;
+  position: absolute;
   left: 50%;
+  bottom: max(65px, 9.5vh);
   transform: translateX(-50%);
   display: grid;
   justify-items: center;
-  gap: 8px;
-  width: min(94vw, 800px);
-  pointer-events: none;
+  text-align: center;
+  width: min(94vw, 740px);
+  gap: 7px;
+  filter: drop-shadow(0 3px 4px #000a);
 }
-.combo { display: grid; justify-items: center; animation: stamp .17s cubic-bezier(.16,1,.3,1) }
+.feedback[data-top] { top: max(42px, 7vh); bottom: auto }
+.combo { display: grid; justify-items: center; gap: 6px; animation: stamp .19s cubic-bezier(.15,.83,.2,1.35) }
 .result {
-  display: flex;
-  align-items: center;
-  padding: 4px 0 4px 12px;
-  gap: 10px;
-  background: var(--ink);
-  white-space: nowrap;
-  font-size: clamp(28px, 3.4vw, 56px);
+  font-size: clamp(36px, 4vw, 74px);
+  color: white;
+  text-shadow: 2px 3px 0 var(--ink);
+  -webkit-text-stroke: 4px var(--ink);
+  paint-order: stroke fill;
 }
-.result b { background: var(--acid); color: var(--ink); margin: -4px 0; padding: 4px 10px }
-.line { font-size: clamp(12px, 1.3vw, 21px); text-align: center; padding: 5px 10px; background: #0c0f16db; text-wrap: balance }
-.feedback[data-status=bail] { --acid: #ff6446 }
-.feedback[data-status=bail] .line { text-decoration: line-through; text-decoration-color: var(--acid); text-decoration-thickness: 2px }
-.meter { height: 4px; background: #090b13b0; width: 132px; transform: skewX(-10deg) }
-.meter div { height: 100%; background: var(--acid); transform-origin: left }
-.keys {
-  bottom: max(20px, env(safe-area-inset-bottom));
-  justify-content: center;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-}
-.keys span { display: flex; align-items: center; gap: 6px; text-shadow: 0 1px 5px black }
-.keys kbd { background: #0d1017df; padding: 4px 6px }
+.result b { color: var(--acid); font-weight: inherit }
+.line { font-size: clamp(13px, 1.25vw, 21px); padding: 5px 10px; background: var(--panel); transform: skewX(-7deg) }
+.meter { width: min(25vw, 215px); height: 5px; background: #141721c7; transform: skewX(-10deg) }
+.meter div { background: var(--acid); height: 100%; transform-origin: left }
+.feedback[data-status="bail"] .result b { color: #ff7468 }
+.feedback[data-status="record"] .line { color: var(--ink); background: var(--acid) }
 .guide {
   position: absolute;
   inset: 0;
   display: grid;
   justify-items: center;
   align-items: safe center;
-  background: #020512a6;
+  background: #010308a8;
   overflow: auto;
   touch-action: pan-y;
-  padding: 15px;
+  padding: 16px;
 }
-.guide > div { background: var(--ink); padding: clamp(17px, 3vw, 34px); width: min(100%, 500px); border-top: 5px solid var(--acid) }
-.guide h2 { font-size: 36px }
-.guide p { margin: 14px 0; text-transform: none; line-height: 1.35; font-size: 14px; color: #c4c9d4; font-weight: 500 }
+.guide > div { background: #111317; padding: clamp(17px, 2.35vw, 32px); width: min(100%, 540px); border-top: 4px solid var(--acid) }
+.guide h2 { font-size: 37px }
+.guide p { margin: 13px 0; text-transform: none; line-height: 1.32; font-size: 14px; color: #c4c9d4; font-weight: 500 }
 .guide table { border-collapse: collapse; width: 100%; text-align: left; font-size: clamp(10px, 1.1vw, 13px) }
-.guide th, .guide td { border-bottom: 1px solid #ffffff29; padding: 6px 3px }
-.guide thead, .guide td:last-child { color: var(--acid) }
-.guide footer button { flex: 1; padding-inline: 5px }
+.guide th, .guide td { border-bottom: 1px solid #ffffff24; padding: 3px 2px }
+.guide td, .guide th:not(:first-child) { text-align: center }
+.guide td svg { margin: auto }
+.guide thead, .guide td:nth-child(2), .guide .record { color: var(--acid) }
+.guide dl { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 24px; font-size: 11px; margin-top: 17px }
+.guide dl div { display: flex; justify-content: space-between; gap: 5px }
+.guide dt { color: #fff9 }
+.guide dd { margin: 0; white-space: nowrap }
+.guide footer { margin-top: 17px }
+.guide footer button { flex: 1; padding-inline: 4px }
 .guide footer button:first-child, .touch div button:last-child { color: var(--ink); background: var(--acid) }
+.guide footer button:first-child kbd { color: inherit }
 .touch { display: none }
 @keyframes stamp {
-  from { transform: scale(.9) translateY(6px); opacity: .6 }
+  from { transform: scale(.84) translateY(9px); opacity: .57 }
 }
 @media (pointer: coarse) {
   .keys:not([data-pad]), .hud nav kbd { display: none }
-  .hud button { height: 44px }
+  .hud button { min-height: 44px }
   .touch { display: flex; align-items: end; bottom: max(18px, env(safe-area-inset-bottom)) }
-  .touch button { touch-action: none; padding: 0; min-height: 46px; font-size: 11px }
+  .touch button { touch-action: none; padding: 0; min-height: 47px; font-size: 11px }
   .touch .stick { width: 116px; height: 116px; border-radius: 50%; background: #13192188; position: relative }
   .touch .stick::after {
     content: "";
@@ -156,21 +193,30 @@
     background: var(--acid);
   }
   .touch div { display: grid; grid-template-columns: repeat(2, min(22vw, 95px)); gap: 4px }
-  .touch div button:last-child { grid-column: span 2 }
-  .feedback { bottom: max(180px, 23vh) }
+  .feedback { bottom: max(150px, 22vh) }
 }
-@media (max-width: 650px) {
-  .score small { font-size: 9px }
-  .hud nav button { padding: 0 9px; font-size: 11px }
-  .keys { font-size: 10px; gap: 5px 9px }
+@media (max-width: 760px) {
+  .score span, .score em { font-size: 9px }
+  .hud nav { gap: 2px }
+  .hud nav button { padding: 0 8px; font-size: 10px }
+  .keys { font-size: 10px; gap: 3px }
+  .keys span { padding: 6px 7px }
+  .feedback { bottom: 85px }
+}
+@media (max-width: 540px) {
+  .guide dl { grid-template-columns: 1fr; gap: 5px }
+  .hud nav kbd { display: none }
+  .feedback { bottom: 155px }
+  .score span:nth-of-type(2) { white-space: nowrap }
+  .hud nav { flex-wrap: wrap; justify-content: flex-end }
 }
 @media (max-height: 500px) {
-  .feedback { bottom: 60px; width: 45vw }
-  .score strong { font-size: 30px }
+  .feedback { bottom: 64px; width: 44vw }
+  .score strong { font-size: 28px }
   .score { gap: 2px }
   .touch div { grid-template-columns: repeat(2, 70px) }
 }
 @media (prefers-reduced-motion: reduce) {
   .combo { animation: none }
-  .hud button { transition: none }
+  .hud button, .draw:not([data-drawing]) > * { transition: none }
 }

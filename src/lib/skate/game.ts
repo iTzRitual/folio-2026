@@ -1,24 +1,42 @@
 import { MathUtils } from "three";
 import { SKATE } from "@/config/skate";
 import { SkateInput, type SkateFlick } from "./input";
-import { BOARD_LENGTH, createPark, type Park } from "./park";
+import { BOARD_LENGTH, createPark, type Park, type Ramp } from "./park";
+import { angleTo, axle, grade, ride, spawnBoard, Trucks, underMonitor, type SkateBoard } from "./ride";
+import { contact, landing, slopeAt } from "./surface";
+import { SkateRoutes } from "./routes";
 
-type Mode = "ride" | "air" | "grind" | "manual" | "bail";
-type Rail = Park["rails"][number];
-type Flip = Exclude<SkateFlick, "ollie">;
+export type { SkateBoard } from "./ride";
 export type SkateEvent =
-  | { type: "trick"; name: string; points: number }
+  | { type: "trick"; name: string; points: number; stationary?: boolean; route?: boolean }
   | { type: "hold"; points: number }
-  | { type: "land"; speed: number }
-  | { type: "pop" | "bail" | "reset" | "grind" | "manual" };
+  | { type: "land"; speed: number; impact?: number }
+  | { type: "bail"; offDesk?: boolean }
+  | { type: "pop" | "reset" | "grind" | "manual" };
 
-const ride = SKATE.ride;
-const dt = ride.tick;
-const { clamp, damp, smootherstep } = MathUtils;
+type Rail = Park["rails"][number];
+type Checkpoint = Readonly<Pick<SkateBoard, "x" | "y" | "z" | "heading">>;
+type Flip = Exclude<SkateFlick, "ollie">;
+type Takeoff = "pop" | "coast" | "drop";
+type Flight = {
+  kind: Takeoff;
+  face?: Ramp;
+  pitch: number;
+  slope: number;
+  rise: number;
+  x: number;
+  z: number;
+  heading: number;
+  speed: number;
+  overRail?: Rail;
+  time: number;
+  styled: boolean;
+};
+
+const { clamp, damp, lerp, smootherstep } = MathUtils;
 const tau = 2 * Math.PI;
-const axle = BOARD_LENGTH * ride.axleOffset;
-const manualLift = axle * Math.sin(ride.manualAngle);
-const tricks = {
+const dt = ride.tick;
+const moves = {
   kickflip: { name: "Kickflip", points: 180, roll: -tau, spin: 0, duration: ride.flipTime },
   heelflip: { name: "Heelflip", points: 200, roll: tau, spin: 0, duration: ride.flipTime },
   shove: { name: "Pop Shove-it", points: 140, roll: 0, spin: Math.PI, duration: ride.shoveTime },
@@ -26,313 +44,464 @@ const tricks = {
   varial: { name: "Varial Kickflip", points: 380, roll: -tau, spin: Math.PI, duration: ride.flipTime * 1.28 },
 } as const;
 
-function createBoard({ spawn }: Park) {
-  return {
-    ...spawn, y: 0, ground: 0, vx: 0, vz: 0, speed: 0,
-    yaw: 0, pitch: 0, roll: 0, charge: 0, mode: "ride" as Mode,
-  };
-}
-
-export type SkateBoard = ReturnType<typeof createBoard>;
-
-function approach(current: number, target: number, amount: number) {
-  return current + clamp(target - current, -amount, amount);
-}
-
 export class SkateGame {
   readonly input = new SkateInput();
   readonly park: Park;
   readonly board: SkateBoard;
-  private clock = 0;
-  private heading = 0;
-  private lean = 0;
-  private slideYaw = 0;
+  private readonly routes: SkateRoutes;
+  private readonly trucks = new Trucks();
+  private saved: Checkpoint | null = null;
+  private landing: number | null = null;
+  private remainder = 0;
+  private pending: SkateFlick | null = null;
+  private buffer = 0;
+  private flight: Flight | null = null;
+  private flip: Flip | null = null;
+  private rotationTime = 0;
   private stance = 0;
-  private vy = 0;
+  private crosswise = false;
+  private bank = 0;
+  private carve = 0;
+  private slideAngle = 0;
+  private skid = 0;
+  private transfer: "wall" | "rail" | null = null;
+  private transferTime = 0;
   private rail: Rail | null = null;
-  private railCooldown = 0;
+  private lockout = 0;
+  private holdTicks = 0;
   private manualLock = false;
-  private holdTime = 0;
-  private reverseTime = 0;
   private bailTime = 0;
-  private flight: { x: number; z: number; quarter: boolean; styled: boolean } | null = null;
-  private spinOut = false;
-  private motion: Flip | null = null;
-  private elapsed = 0;
-  private queued: SkateFlick | null = null;
-  private bufferTime = 0;
 
   constructor(portrait: boolean, private readonly emit: (event: SkateEvent) => void) {
     this.park = createPark(portrait);
-    this.board = createBoard(this.park);
+    this.board = spawnBoard(this.park);
+    this.routes = new SkateRoutes(this.park);
+  }
+
+  get checkpoint() { return this.saved; }
+
+  saveCheckpoint() {
+    const { x, y, z, heading, mode, wallRide } = this.board;
+    if (mode !== "ride" || wallRide) return false;
+    this.saved = { x, y, z, heading };
+    return true;
+  }
+
+  clearCheckpoint() {
+    this.saved = null;
   }
 
   reset() {
-    Object.assign(this.board, createBoard(this.park));
-    this.input.clear();
-    this.heading = this.lean = this.slideYaw = this.stance = this.vy = this.elapsed = 0;
-    this.bailTime = this.holdTime = this.reverseTime = this.railCooldown = this.bufferTime = 0;
-    this.flight = this.rail = this.queued = this.motion = null;
-    this.manualLock = this.spinOut = false;
+    this.input.clear(true);
+    this.trucks.reset();
+    this.routes.reset();
+    Object.assign(this.board, spawnBoard(this.park));
+    this.landing = null;
+    this.pending = this.flip = this.rail = this.flight = this.transfer = null;
+    this.skid = this.transferTime = 0;
+    this.lockout = this.holdTicks = this.buffer = this.bailTime = 0;
+    this.stance = this.bank = this.carve = this.slideAngle = this.rotationTime = 0;
+    this.crosswise = this.manualLock = false;
+    if (this.saved) {
+      const { y, heading } = this.saved;
+      Object.assign(this.board, this.saved, { yaw: heading, ground: y });
+      this.board.pitch = Math.atan(grade(this.park, this.board, heading));
+      this.bank = this.board.roll = -Math.atan(grade(this.park, this.board, heading - Math.PI / 2, axle / 2));
+    }
     this.emit({ type: "reset" });
   }
 
   update(seconds: number) {
-    this.clock += clamp(seconds, 0, ride.maxFrame);
-    while (this.clock + 1e-10 >= dt) {
-      this.clock -= dt;
+    this.remainder += clamp(seconds, 0, ride.maxFrame);
+    while (this.remainder + 1e-10 >= dt) {
+      this.remainder -= dt;
       this.step();
       this.input.finishTick();
     }
   }
 
   private step() {
-    const { board, input } = this;
+    const { board: b, input } = this;
     if (input.pressed("reset")) return this.reset();
-    if (board.mode === "bail") return this.recover();
-    this.railCooldown = Math.max(0, this.railCooldown - dt);
+    if (b.mode === "fall") return this.fall();
+    if (b.mode === "bail") return this.recover();
+    this.lockout = Math.max(0, this.lockout - dt);
+    if ((this.transferTime -= dt) <= 0) this.transfer = null;
     if (!input.wants("manual")) this.manualLock = false;
-    if (input.held("jump") && board.mode !== "air") {
-      board.charge = Math.min(1, board.charge + dt / ride.chargeTime);
+    const free = !underMonitor(this.park, b) && this.park.supported(b.x, b.z);
+    if (!free) this.pending = null;
+    if (free && input.held("jump") && this.canPop()) b.charge = Math.min(1, b.charge + dt / ride.chargeTime);
+    if (free && input.trick) {
+      this.pending = input.trick;
+      this.buffer = this.flight?.kind === "drop" ? ride.dropBuffer : ride.inputBuffer;
     }
-    const pressed = input.trick;
-    if (pressed) {
-      this.queued = pressed;
-      this.bufferTime = this.motion ? tricks[this.motion].duration - this.elapsed + dt : ride.inputBuffer;
+    if (!this.flip && this.pending) {
+      this.startMove(this.pending);
+      this.buffer -= dt;
+      if (this.buffer <= 0) this.pending = null;
     }
-    if (this.queued && !this.motion) this.play(this.queued);
-    if ((this.bufferTime -= dt) <= 0) this.queued = null;
-    if (!input.held("jump")) board.charge = 0;
-    if (this.rail) this.slide(this.rail);
-    else this.drive();
-    board.speed = Math.hypot(board.vx, board.vz);
-    board.ground = this.park.groundHeight(board.x, board.z);
-    if (board.mode === "air") this.fly();
-    else if (!this.rail) this.rideGround();
-    if (board.mode === "manual" || board.mode === "grind") this.hold();
+    if (!free || !input.held("jump") || !this.canPop()) b.charge = 0;
+    if (this.flight) this.fly(this.flight);
+    else if (this.rail) this.grind(this.rail);
+    else if (b.wallRide) this.wall();
+    else this.roll();
+    if (!this.park.supported(b.x, b.z) && b.y <= 0) return this.leaveDesk();
+    const route = this.routes.update(b);
+    if (route) {
+      this.emit({ type: "trick", ...route, route: true });
+      if (b.mode === "ride" && !b.wallRide) this.landing ??= 0;
+    }
+    if (this.landing !== null) {
+      this.emit({ type: "land", speed: b.speed, impact: this.landing });
+      this.landing = null;
+    }
+    if (b.wallRide || b.mode === "manual" || b.mode === "grind") {
+      this.holdTicks++;
+      if (this.holdTicks % Math.round(.1 / dt) === 0)
+        this.emit({ type: "hold", points: b.mode === "manual" ? 12 : 22 });
+    }
     this.pose();
   }
 
-  private play(move: SkateFlick) {
-    const { board } = this;
-    if (board.mode !== "air") {
-      const power = move === "ollie" ? board.charge : Math.max(.52, board.charge);
-      this.vy = MathUtils.lerp(ride.ollie, ride.charged, power);
-      this.rail = null;
-      this.railCooldown = ride.lockout;
-      this.flight = { x: board.x, z: board.z, quarter: false, styled: false };
-      this.spinOut = false;
-      board.charge = 0;
-      board.mode = "air";
+  private canPop() {
+    return !this.flight || (this.flight.kind !== "pop" && !this.flight.styled && this.flight.time <= ride.coyoteTime);
+  }
+
+  private startMove(move: SkateFlick) {
+    const b = this.board;
+    if (this.flight && !this.canPop()) {
+      const duration = this.flight.kind !== "pop" && move !== "ollie" ? moves[move].duration * .8 : ride.inputBuffer;
+      const fall = -b.vy * duration + .5 * ride.gravity * duration ** 2;
+      if (move === "ollie" || (b.vy < 0 && b.y - b.ground < fall)) return;
+      if (this.flight.kind !== "pop" && !this.flight.styled) this.emit({ type: "pop" });
+    } else {
+      const coast = this.flight?.kind === "coast" ? this.flight : null;
+      const face = coast?.face ?? (this.rail || this.flight || b.wallRide ? undefined : contact(this.park, b));
+      const power = move === "ollie" ? b.charge : Math.max(.56, b.charge);
+      const impulse = lerp(ride.ollie, ride.charged, power);
+      const incline = Math.atan(coast?.slope ?? slopeAt(face, b));
+      const velocity = this.flight?.kind === "drop" ? 0 : b.vy;
+      if (b.wallRide) this.peelOff();
+      if (face) {
+        const axis = face.axis === "x" ? "vx" : "vz";
+        b[axis] -= Math.sin(incline) ** 5 * impulse * ride.rampKick;
+      }
+      this.launch("pop", impulse + Math.max(-impulse * .5, velocity), face, coast?.slope);
+    }
+    this.pending = null;
+    if (move !== "ollie") {
+      this.flip = move;
+      this.rotationTime = 0;
+    }
+  }
+
+  private launch(kind: Takeoff, rise: number, face?: Ramp, slope = slopeAt(face, this.board)) {
+    const b = this.board;
+    if (this.rail) {
+      this.transfer = "rail";
+      this.transferTime = ride.transferTime;
+      if (kind === "pop" && this.input.x) {
+        b.heading -= this.input.x * .58;
+        b.vx = b.speed * Math.cos(b.heading);
+        b.vz = -b.speed * Math.sin(b.heading);
+      }
+    }
+    const along = face?.axis === "z" ? -Math.sin(b.heading) : Math.cos(b.heading);
+    const pitch = Math.atan(slope * along);
+    this.flight = {
+      kind, face, slope, pitch, rise,
+      x: b.x, z: b.z, heading: b.heading, speed: b.speed, time: 0, styled: false,
+    };
+    this.rail = null;
+    this.crosswise = false;
+    this.lockout = kind === "coast" ? 0 : ride.lockout;
+    b.mode = "air";
+    b.sliding = false;
+    b.vy = rise;
+    if (kind === "pop") {
+      b.charge = 0;
       this.emit({ type: "pop" });
-    } else if (move === "ollie" || (this.vy < 0 && board.y - board.ground < -this.vy * ride.inputBuffer)) return;
-    else if (!this.flight || (this.flight.quarter && !this.flight.styled)) this.emit({ type: "pop" });
-    this.queued = null;
-    if (move === "ollie") return;
-    this.motion = move;
-    this.elapsed = 0;
-  }
-
-  private drive() {
-    const { board: b, input, park: { walls, bounds } } = this;
-    const airborne = b.mode === "air";
-    const length = Math.max(1, Math.hypot(input.x, input.z));
-    const acceleration = airborne ? ride.airControl : ride.acceleration;
-    const stop = airborne ? 0 : input.x || input.z ? ride.turn : ride.drag;
-    if (this.reverseTime > 0) this.reverseTime -= dt;
-    else b.vx = approach(b.vx, input.x * ride.cruise / length, dt * (input.x ? acceleration : stop));
-    b.vz = approach(b.vz, input.z * ride.strafe / length, dt * (input.z ? acceleration : stop));
-    let x = b.x + b.vx * dt;
-    let z = b.z + b.vz * dt;
-    if (!airborne && !input.wants("grind")) {
-      for (const rail of this.park.rails) {
-        const distance = Math.max(rail.x1 - x, x - rail.x2);
-        if (distance > ride.railApproach || b.y >= rail.y - ride.railClearance) continue;
-        const clearance = ride.railMargin * (1 - smootherstep(distance, axle, ride.railApproach));
-        if (Math.abs(z - rail.z1) >= clearance) continue;
-        const side = Math.sign(b.z - rail.z1) || (rail.z1 > 0 ? -1 : 1);
-        z = approach(b.z, rail.z1 + side * clearance, dt * ride.strafe);
-        b.vz = (z - b.z) / dt;
-      }
-    }
-    for (const wall of walls) {
-      if (x <= wall.left || x >= wall.right || z >= wall.front + .01 || z < wall.back) continue;
-      if (b.z >= wall.front + .01) {
-        z = wall.front + .01;
-        b.vz = 0;
-      } else {
-        x = b.x <= wall.left ? wall.left : wall.right;
-        b.vx = 0;
-      }
-    }
-    b.x = clamp(x, bounds.left, bounds.right);
-    b.z = clamp(z, bounds.back, bounds.front);
-    if (b.z !== z) b.vz = 0;
-    if (b.x === x) return;
-    if (b.ground >= ride.launchHeight && Math.abs(b.vx) > ride.launchSpeed) {
-      this.reverseTime = ride.returnTime;
-      if (!airborne) {
-        this.flight = { x: b.x, z: b.z, quarter: true, styled: false };
-        this.vy = Math.abs(b.vx) * .98;
-        this.manualLock = b.mode === "manual";
-      } else if (this.flight) this.flight.quarter = true;
-      b.vx *= -.67;
-      b.y = Math.max(b.y, this.park.groundHeight(b.x, b.z));
-      b.mode = "air";
-    } else b.vx = 0;
-  }
-
-  private nearbyRail() {
-    const { board: b, input } = this;
-    if (this.railCooldown || !input.wants("grind") || Math.abs(b.vx) < .07 || this.vy > 0) return;
-    const truck = b.x + Math.sign(b.vx) * axle;
-    return this.park.rails.find(r => truck >= r.x1 && truck <= r.x2
-      && Math.abs(b.z - r.z1) < ride.catchRadius && b.y <= r.y + ride.railClearance);
-  }
-
-  private catchRail(rail: Rail) {
-    const b = this.board;
-    this.vy = b.vz = this.holdTime = 0;
-    this.rail = rail;
-    b.mode = "grind";
-    b.y = damp(b.y, rail.y, 52, dt);
-    b.vx = Math.sign(b.vx) * Math.max(Math.abs(b.vx), ride.grindSpeed);
-    this.emit({ type: "grind" });
-    this.emit(this.spinOut
-      ? { type: "trick", name: "Boardslide", points: 240 }
-      : { type: "trick", name: "50-50 Grind", points: 160 });
-  }
-
-  private slide(rail: Rail) {
-    const b = this.board;
-    b.x += b.vx * dt;
-    b.y = damp(b.y, rail.y, 52, dt);
-    b.z = damp(b.z, rail.z1, 44, dt);
-    if ((b.vx < 0 ? b.x < rail.x1 : b.x > rail.x2) || !this.input.wants("grind")) {
-      this.rail = null;
-      b.mode = "air";
-      this.vy = .08;
-      this.railCooldown = ride.lockout;
-      this.spinOut = false;
     }
   }
 
-  private hold() {
-    const manual = this.board.mode === "manual";
-    const ticks = Math.round(this.holdTime / dt);
-    this.holdTime += dt;
-    if ((ticks + 1) % Math.round(.1 / dt) === 0) this.emit({ type: "hold", points: manual ? 12 : 22 });
-    if (manual && this.holdTime >= ride.maxManual) this.manualLock = true;
-  }
-
-  private surface(x: number, z: number, base = this.park.groundHeight(x, z)) {
-    let floor = base;
-    for (const rail of this.park.rails) {
-      if (this.board.y < rail.y - ride.railClearance && !this.input.wants("grind")) continue;
-      const dx = Math.max(0, rail.x1 - x, x - rail.x2);
-      const dz = Math.max(0, Math.abs(z - rail.z1) - .006);
-      floor = Math.max(floor, rail.y * (1 - dx / .036 - dz / .018));
-    }
-    return floor;
-  }
-
-  private rideGround() {
-    const { board: b } = this;
-    const rail = this.nearbyRail();
-    if (rail) return this.catchRail(rail);
-    this.spinOut = false;
-    const floor = this.surface(b.x, b.z, b.ground);
-    const lift = b.mode === "manual" ? manualLift : 0;
-    if (b.y > floor + ride.stepHeight + lift) {
-      b.mode = "air";
+  private roll() {
+    const { board: b, park, input } = this;
+    const { ground, vy: rise } = b;
+    const release = this.trucks.roll(b, input, park);
+    if (!park.supported(b.x, b.z) || ground - b.ground > Math.max(ride.curb, 1.4 * dt * b.speed))
+      return this.launch("drop", rise);
+    b.y = b.ground;
+    const { vy, vx } = b;
+    if (release?.ramp.kind === "wall" && vy > ride.wallSpeed && input.wants("grind")) {
+      b.wallRide = true;
+      b.mode = "ride";
+      b.sliding = b.braking = false;
+      this.trucks.reset();
+      const direction = b.x > (park.bounds.left + park.bounds.right) / 2 ? -1 : 1;
+      const side = Math.abs(vx) > .05 ? Math.sign(vx) : Math.sign(input.x) || direction;
+      b.vx = side * Math.max(Math.abs(vx), .52 * vy);
+      b.vy = Math.sqrt(Math.max(0, vx ** 2 + vy ** 2 - b.vx ** 2));
+      b.vz = 0;
+      b.heading += angleTo(b.heading, b.vx > 0 ? 0 : Math.PI);
+      this.holdTicks = 0;
+      this.emit({ type: "trick", name: "Wallride", points: 280 });
+      if (this.transfer === "rail") this.emit({ type: "trick", name: "Rail to Wall", points: 480 });
+      this.transfer = null;
       return;
     }
-    b.y = floor;
-    const manual = this.input.wants("manual") && !this.manualLock && b.speed >= ride.manualSpeed;
-    if (manual) b.y += manualLift;
+    if (release) return this.launch("coast", b.vy, release.ramp, release.slope);
+    if (b.vy < 0) this.followMomentum();
+    if (b.sliding) {
+      if (b.mode !== "slide") this.skid = 0;
+      b.mode = "slide";
+      const before = this.skid;
+      this.skid += dt * b.speed;
+      if (before < ride.slideDistance && this.skid >= ride.slideDistance)
+        this.emit({ type: "trick", name: "Powerslide", points: 170 });
+      return;
+    }
+    this.touchDown(0);
+  }
+
+  private fly(flight: Flight) {
+    const { board: b, park } = this;
+    flight.time += dt;
+    this.trucks.fly(b, this.input, park);
+    b.y += b.vy * dt - .5 * ride.gravity * dt * dt;
+    b.vy -= ride.gravity * dt;
+    b.speed = Math.hypot(b.vx, b.vy, b.vz);
+    const west = flight.face;
+    if (west?.kind === "quarter" && west.left === park.bounds.left && b.x < west.left
+      && b.x > west.left - axle && b.z >= west.back && b.z <= west.front && b.vy < 0 && b.y <= west.profile[0][1])
+      b.x = west.left;
+    const supported = park.supported(b.x, b.z);
+    b.ground = supported ? park.groundHeight(b.x, b.z, b.y + ride.clearance) : 0;
+    const touching = supported && b.y <= b.ground;
+    if (touching) b.y = b.ground;
+    if (flight.kind === "pop" && !flight.overRail) {
+      flight.overRail = park.rails.find(r => b.x >= r.x1 && b.x <= r.x2
+        && Math.abs(b.z - r.z1) < .012 && b.y > r.y + .004);
+    }
+
+    if (this.flip) {
+      const move = moves[this.flip];
+      this.rotationTime += dt;
+      if (this.rotationTime >= move.duration || (touching && this.rotationTime >= move.duration * .8)) {
+        this.stance = (this.stance + move.spin) % tau;
+        this.crosswise = move.spin !== 0;
+        this.flip = null;
+        flight.styled = true;
+        this.emit({ type: "trick", name: move.name, points: move.points, stationary: this.stationary(flight) });
+      } else if (touching) return this.bail();
+    }
+    const rail = !this.flip && b.vy <= 0 && this.targetRail();
+    if (!touching && !rail) return;
+    const forward = b.vx * Math.cos(b.heading) - b.vz * Math.sin(b.heading);
+    const horizontal = Math.hypot(b.vx, b.vz);
+    if (!rail && horizontal > .35 && flight.time > .22 && Math.abs(forward) < .34 * horizontal) return this.bail();
+    const stationary = this.stationary(flight);
+    if (flight.kind === "pop" && !flight.styled) this.emit({ type: "trick", name: "Ollie", points: 60, stationary });
+    if (flight.face?.kind === "quarter" && Math.abs(flight.pitch) > .65 && (flight.kind === "pop" || flight.styled))
+      this.emit({ type: "trick", name: "Quarter Air", points: 220 });
+    const halfTurns = Math.round(Math.abs(b.heading - flight.heading) / Math.PI);
+    if (halfTurns && Math.abs(Math.abs(b.heading - flight.heading) - halfTurns * Math.PI) < .48)
+      this.emit({ type: "trick", name: halfTurns * 180 + " Spin", points: halfTurns * 150, stationary });
+    for (const gap of park.gaps) {
+      if (Math.min(flight.z, b.z) < gap.back || Math.max(flight.z, b.z) > gap.front) continue;
+      if (Math.min(flight.x, b.x) > gap.left + (gap.leftMargin ?? axle) || Math.max(flight.x, b.x) < gap.right - axle) continue;
+      this.emit({ type: "trick", name: gap.name, points: gap.points });
+    }
+    const bar = flight.overRail;
+    if (bar && !rail && Math.abs(b.ground - bar.base) <= ride.clearance) {
+      if (Math.min(flight.x, b.x) <= bar.x1 + axle && Math.max(flight.x, b.x) >= bar.x2 - axle)
+        this.emit({ type: "trick", name: bar.name + " Gap", points: 310 });
+      else if (Math.min(flight.z, b.z) < bar.z1 - axle && Math.max(flight.z, b.z) > bar.z1 + axle)
+        this.emit({ type: "trick", name: "Rail Hop", points: 140 });
+    }
+    this.flight = null;
+    if (rail) return this.lockRail(rail);
+    const impact = landing(b, contact(park, b));
+    this.followMomentum();
+    this.touchDown(impact);
+  }
+
+  private followMomentum() {
+    const { board: b, input } = this;
+    if (input.z > 0 || b.speed < ride.switchSpeed || b.sliding) return;
+    const ramp = contact(this.park, b);
+    const scale = Math.hypot(1, slopeAt(ramp, b));
+    const vx = b.vx * (ramp?.axis === "x" ? scale : 1);
+    const vz = b.vz * (ramp?.axis === "z" ? scale : 1);
+    const forward = vx * Math.cos(b.heading) - vz * Math.sin(b.heading);
+    if (forward > -.55 * b.speed) return;
+    b.heading += Math.PI;
+    this.stance = (this.stance - Math.PI) % tau;
+    b.braking = false;
+  }
+
+  private stationary(flight: Flight) {
+    return flight.speed < .14 && Math.hypot(this.board.x - flight.x, this.board.z - flight.z) < BOARD_LENGTH / 2;
+  }
+
+  private touchDown(impact: number) {
+    const b = this.board;
+    this.crosswise = false;
+    if (b.mode === "manual" && this.holdTicks * dt >= ride.maxManual) this.manualLock = true;
+    const manual = !this.manualLock && this.input.wants("manual") && b.speed >= ride.manualSpeed && !underMonitor(this.park, b);
+    b.y = b.ground + (manual ? axle * Math.sin(ride.manualAngle) : 0);
     if (manual && b.mode !== "manual") {
-      this.holdTime = 0;
       b.mode = "manual";
+      this.holdTicks = 0;
       this.emit({ type: "manual" });
       this.emit({ type: "trick", name: "Manual", points: 90 });
     } else if (!manual && b.mode !== "ride") {
       b.mode = "ride";
-      this.emit({ type: "land", speed: b.speed });
+      this.landing = impact;
     }
   }
 
-  private fly() {
-    const { board: b } = this;
-    b.y += this.vy * dt - .5 * ride.gravity * dt * dt;
-    this.vy -= ride.gravity * dt;
-    const floor = this.surface(b.x, b.z, b.ground);
-    const contact = b.y <= floor && this.vy <= 0;
-    b.y = Math.max(b.y, floor);
-    if (this.motion) {
-      this.elapsed += dt;
-      const move = tricks[this.motion];
-      if (this.elapsed >= move.duration || (contact && this.elapsed >= move.duration * .8)) {
-        this.stance = (this.stance + move.spin) % tau;
-        this.spinOut = move.spin !== 0;
-        if (this.flight) this.flight.styled = true;
-        this.motion = null;
-        this.emit({ type: "trick", name: move.name, points: move.points });
-      } else if (contact) return this.bail();
-    }
-    const rail = !this.motion && this.nearbyRail();
-    if (!contact && !rail) return;
-    this.vy = 0;
-    if (this.flight) this.scoreFlight(this.flight);
-    this.flight = null;
-    if (rail) this.catchRail(rail);
-    else this.rideGround();
-  }
-
-  private scoreFlight({ x, z, quarter, styled }: NonNullable<SkateGame["flight"]>) {
-    if (quarter && styled) this.emit({ type: "trick", name: "Quarter Air", points: 220 });
-    if (!quarter && !styled) this.emit({ type: "trick", name: "Ollie", points: 60 });
+  private targetRail() {
     const b = this.board;
-    for (const gap of this.park.gaps) {
-      if (Math.min(z, b.z) < gap.back || Math.max(z, b.z) > gap.front) continue;
-      if (Math.min(x, b.x) > gap.left + axle || Math.max(x, b.x) < gap.right - axle) continue;
-      this.emit({ type: "trick", name: gap.name, points: gap.points });
+    if (this.lockout || !this.input.wants("grind") || Math.abs(b.vx) < ride.grindSpeed) return;
+    const leading = b.x + Math.sign(b.vx) * axle;
+    return this.park.rails.find(r => leading >= r.x1 && leading <= r.x2
+      && Math.abs(b.z - r.z1) < ride.catchRadius && Math.abs(b.y - r.y) <= ride.railClearance);
+  }
+
+  private lockRail(rail: Rail) {
+    const b = this.board;
+    this.trucks.reset();
+    this.holdTicks = 0;
+    this.rail = rail;
+    b.mode = "grind";
+    b.vy = b.vz = 0;
+    b.y = rail.y;
+    b.speed = Math.abs(b.vx);
+    b.braking = false;
+    b.heading += angleTo(b.heading, Math.cos(b.heading) > 0 ? 0 : Math.PI);
+    this.emit({ type: "grind" });
+    this.emit(this.crosswise
+      ? { type: "trick", name: "Boardslide", points: 240 }
+      : { type: "trick", name: "50-50 Grind", points: 160 });
+    if (this.transfer === "wall") this.emit({ type: "trick", name: "Wall to Rail", points: 480 });
+    this.transfer = null;
+  }
+
+  private grind(rail: Rail) {
+    const b = this.board;
+    b.boost = damp(b.boost, 0, 7, dt);
+    b.x += b.vx * dt;
+    b.y = damp(b.y, rail.y, 47, dt);
+    b.z = damp(b.z, rail.z1, 41, dt);
+    b.ground = this.park.groundHeight(b.x, b.z, b.y + ride.clearance);
+    if (b.vx > 0 ? b.x > rail.x2 : b.x < rail.x1) return this.launch("drop", 0);
+    if (!this.input.wants("grind")) {
+      const side = Math.sign(this.input.x) || 1;
+      b.vz = side * Math.sign(b.vx) * Math.min(.2, b.speed * .4);
+      b.vx = Math.sign(b.vx) * Math.sqrt(b.speed ** 2 - b.vz ** 2);
+      this.launch("drop", 0);
     }
+  }
+
+  private wall() {
+    const b = this.board;
+    b.boost = damp(b.boost, 0, 7, dt);
+    const { right } = this.park.bounds;
+    b.x = Math.min(b.x + b.vx * dt, right);
+    b.vy -= ride.gravity * dt;
+    b.y += b.vy * dt;
+    b.speed = Math.hypot(b.vx, b.vy);
+    if (b.y <= b.ground || b.x === right) {
+      b.y = Math.max(b.y, b.ground);
+      this.peelOff();
+      this.launch("drop", Math.min(0, b.vy));
+    }
+  }
+
+  private peelOff() {
+    const b = this.board;
+    this.transfer = "wall";
+    this.transferTime = ride.transferTime;
+    b.wallRide = false;
+    b.vz = ride.wallKick;
+    b.heading += angleTo(b.heading, Math.atan2(-b.vz, b.vx));
   }
 
   private pose() {
-    const b = this.board;
-    const angle = Math.atan2(-b.vz, b.vx) - this.heading;
-    if (b.speed > .025) this.heading += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-ride.rotation * dt));
-    const nose = this.heading + this.stance;
-    const dx = Math.cos(nose) * axle;
-    const dz = -Math.sin(nose) * axle;
-    const ahead = this.surface(b.x + dx, b.z + dz);
-    const behind = this.surface(b.x - dx, b.z - dz);
-    let pitch = Math.atan2(ahead - behind, axle * 2);
-    if (b.mode === "air") pitch = this.vy * ride.airPitch * Math.cos(this.stance);
-    if (b.mode === "manual") pitch += ride.manualAngle * Math.cos(this.stance);
-    if (b.mode === "grind") pitch = 0;
-    const carve = b.mode === "ride" ? -Math.sin(angle) * b.speed * ride.lean / ride.cruise : 0;
-    this.lean = damp(this.lean, carve, ride.rotation, dt);
-    this.slideYaw = damp(this.slideYaw, this.rail && this.spinOut ? Math.PI / 2 : 0, 32, dt);
-    b.pitch = damp(b.pitch, pitch + b.charge * ride.chargeAngle * Math.cos(this.stance), 25, dt);
-    b.yaw = nose + this.slideYaw;
-    b.roll = this.lean * Math.cos(this.stance);
-    if (this.motion) {
-      const move = tricks[this.motion];
-      const progress = smootherstep(this.elapsed, 0, move.duration);
+    const { board: b, park } = this;
+    const forward = Math.cos(this.stance);
+    let pitch = 0;
+    let roll = 0;
+    const weight = this.input.x * ride.lean * Math.min(1, b.speed / ride.cruise);
+    this.carve = damp(this.carve, weight, ride.rotation, dt);
+    if (b.wallRide) {
+      pitch = Math.atan2(b.vy, Math.abs(b.vx));
+      roll = Math.sign(b.vx) * Math.PI / 2;
+    } else if (this.flight) {
+      const { pitch: angle, heading, kind, rise, time } = this.flight;
+      const pop = kind === "pop" ? .33 * Math.sin(Math.min(1, time * ride.gravity / rise) * Math.PI) : 0;
+      const orientation = Math.cos(b.heading - heading);
+      const descent = b.vy < 0 ? 1 - smootherstep(b.y - b.ground, 0, axle * 2) : 0;
+      const exit = angle * orientation + pop * Math.cos(angle);
+      pitch = lerp(exit, Math.atan(grade(park, b, b.heading)), descent);
+      roll = -Math.atan(grade(park, b, b.heading - Math.PI / 2)) * descent;
+    } else if (!this.rail) {
+      pitch = Math.atan(grade(park, b, b.heading));
+      roll = -Math.atan(grade(park, b, b.heading - Math.PI / 2, axle / 2));
+      roll += this.carve;
+      if (b.mode === "manual") pitch += ride.manualAngle;
+    }
+    const sideways = b.sliding ? -Math.sign(this.input.x) * ride.slideAngle : this.rail && this.crosswise ? Math.PI / 2 : 0;
+    this.slideAngle = damp(this.slideAngle, sideways, 24, dt);
+    b.yaw = b.heading + this.stance + this.slideAngle;
+    const load = b.charge * ride.chargeAngle * Math.cos(pitch);
+    const rolling = !this.flight && !this.rail && !b.wallRide;
+    const target = (pitch + load) * forward;
+    b.pitch = rolling ? target : damp(b.pitch, target, 33, dt);
+    this.bank = rolling ? roll * forward : damp(this.bank, roll * forward, 29, dt);
+    b.roll = this.bank;
+    if (this.flip) {
+      const move = moves[this.flip];
+      const progress = smootherstep(this.rotationTime, 0, move.duration);
       b.yaw += move.spin * progress;
       b.roll = move.roll * progress;
     }
   }
 
+  private leaveDesk() {
+    const b = this.board;
+    this.flight = this.pending = this.flip = this.transfer = null;
+    b.mode = "fall";
+    const distance = SKATE.fall.depth + b.y;
+    const time = (Math.sqrt(b.vy ** 2 + 2 * ride.gravity * distance) + b.vy) / ride.gravity;
+    b.fallEnd = Math.min(SKATE.fall.end, time);
+    b.wallRide = b.sliding = b.braking = false;
+    b.charge = b.boost = 0;
+    this.emit({ type: "bail", offDesk: true });
+  }
+
+  private fall() {
+    const b = this.board;
+    b.fallTime += dt;
+    if (b.fallTime >= b.fallEnd + SKATE.fall.duration - SKATE.fall.end) return this.reset();
+    b.x += b.vx * dt;
+    b.z += b.vz * dt;
+    b.y += b.vy * dt - .5 * ride.gravity * dt ** 2;
+    b.vy -= ride.gravity * dt;
+    b.speed = Math.hypot(b.vx, b.vy, b.vz);
+    const forward = b.vx * Math.cos(b.yaw) - b.vz * Math.sin(b.yaw);
+    b.pitch -= Math.sign(forward) * SKATE.fall.pitch * dt;
+    b.roll += SKATE.fall.roll * dt;
+  }
+
   private bail() {
     const b = this.board;
-    this.motion = this.queued = this.flight = null;
-    this.spinOut = false;
+    this.trucks.reset();
+    this.flight = this.pending = this.flip = this.transfer = null;
+    this.bailTime = this.bank = this.slideAngle = 0;
     b.mode = "bail";
     b.y = b.ground;
-    this.bailTime = this.vy = b.vx = b.vz = b.speed = 0;
+    b.vx = b.vy = b.vz = b.speed = b.boost = 0;
     this.emit({ type: "bail" });
   }
 
