@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { CONFIG } from "@/config/constants";
+import { workstationReveal } from "@/lib/phoneReveal";
 import { WorkstationDesktop, type DesktopPresentation, type WindowAppId } from "@/lib/workstationDesktop";
 
 function fixture() {
@@ -133,4 +135,72 @@ for (const reduced of [false, true]) {
   assert.deepEqual(f.prepared, []);
 }
 
-console.log("PASS: desktop commands preserve switch/minimize/restore at 30/60/120 FPS, cancel pending switches on source/target close, reverse continuously, and restore or commit independent return snapshots in both motion modes.");
+{
+  const { desktop, visible, amounts, presentation, advance } = fixture();
+  const {
+    GENIE_REVEAL_START: start,
+    GENIE_REVEAL_END: end,
+    RETURN_BRIDGE_REVEAL_BREAKPOINT: bridge,
+  } = CONFIG.workstation;
+  const seek = (progress: number, reduced = false) =>
+    desktop.seekSafariReveal(workstationReveal(progress, reduced), presentation);
+  assert.ok(bridge < start && start < end && end < 1);
+
+  const samples = Array.from({ length: 101 }, (_, i) => i / 100);
+  for (const expected of [...samples, ...samples.slice().reverse()]) {
+    seek(start + (end - start) * expected);
+    assert.ok(Math.abs(amounts.safari - expected) < 1e-12);
+    assert.equal(visible.safari, expected < 1);
+  }
+
+  for (const target of [bridge, 0]) {
+    seek(1);
+    seek(target);
+    assert.equal(desktop.beginReturn(false, presentation), null);
+    assert.equal(amounts.safari, 0);
+    assert.equal(visible.safari, true);
+  }
+
+  for (const progress of [(start + end) / 2, 1]) {
+    seek(progress);
+    const amount = amounts.safari;
+    desktop.switchTo("safari", false, presentation);
+    assert.equal(desktop.runtimes.safari.animation?.from, amount);
+    advance();
+    for (const position of [1, bridge, end, 1]) seek(position);
+    assert.equal(desktop.runtimes.safari.state, "open");
+    assert.equal(visible.safari, true);
+    seek(0);
+  }
+
+  seek((start + end) / 2);
+  desktop.switchTo("vscode", false, presentation);
+  seek(1);
+  advance();
+  assert.equal(desktop.activeApp, "vscode");
+  assert.deepEqual(visible, { safari: false, vscode: true });
+  desktop.close("vscode", presentation);
+  seek(start);
+  assert.deepEqual(visible, { safari: false, vscode: false });
+  seek(0);
+  assert.deepEqual(visible, { safari: true, vscode: false });
+
+  seek(1);
+  assert.equal(desktop.activeApp, null);
+  assert.equal(desktop.runtimes.safari.state, "minimized");
+  assert.deepEqual(visible, { safari: false, vscode: false });
+  desktop.switchTo("vscode", false, presentation);
+  const returning = desktop.beginReturn(false, presentation);
+  assert.ok(returning && returning.sourceApp === "vscode");
+  desktop.restore(returning.snapshot, false, presentation);
+  seek(1);
+  assert.deepEqual(visible, { safari: false, vscode: true });
+  seek(0);
+  assert.deepEqual(visible, { safari: true, vscode: false });
+  seek(bridge, true);
+  assert.deepEqual(visible, { safari: false, vscode: false });
+  seek(0, true);
+  assert.equal(desktop.beginReturn(false, presentation), null);
+}
+
+console.log("PASS: the Safari reveal reverses, yields to Dock commands and resets on return. Desktop commands and return snapshots work at 30/60/120 FPS and in both motion modes.");

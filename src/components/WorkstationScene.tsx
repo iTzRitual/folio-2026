@@ -93,7 +93,6 @@ import {
 
 type ReturnBridgeAutoScroll = {
   elapsed: number;
-  duration: number;
   startY: number;
   targetY: number;
 };
@@ -275,6 +274,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
   );
   const cameraTarget = useMemo(() => new THREE.Vector3(), []);
   const journey = useContext(SceneJourneyContext);
+  const phoneReveal = portrait || Boolean(journey?.phone);
   const pointerCamera = useMemo(createPointerCameraRuntime, []);
   const monitorCovered = useCallback(
     () => portrait && (!framing.current.focused || framing.current.zoom < 1),
@@ -716,9 +716,9 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
     },
   };
 
-  const beginReturnBridge = () => {
+  const beginReturnBridge = (): ReturnBridge | null => {
     const logicalBridge = desktopController.beginReturn(prefersReducedMotion, desktopPresentation);
-    if (!logicalBridge) return false;
+    if (!logicalBridge) return null;
     const layout = capture.desktop?.layout;
     const dock = capture.desktop?.dock;
     if (layout && dock) {
@@ -726,13 +726,12 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
       desktopPresentation.prepareAnimation("safari");
       desktopPresentation.prepareAnimation("vscode");
     }
-    returnBridgeRef.current = {
+    return {
       ...logicalBridge,
       idleElapsed: 0,
       lastScrollY: window.scrollY,
       autoScroll: null,
     };
-    return true;
   };
 
   const restoreReturnBridge = (bridge: ReturnBridge) =>
@@ -805,35 +804,36 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
     }
     const start = CONFIG.workstation.BROWSER_REVEAL_START;
     const returnedToPage = previousReveal !== null && previousReveal >= start && scrollReveal < start;
-    if (portrait && (switchedLayout || previousReveal === null || returnedToPage)) {
-      if (monitorState.lineInput === "B") playClips(false);
-      closeWindow("vscode");
-      closeWindow("safari");
-    } else if (switchedLayout && !portrait && scrollReveal <= breakpoint) {
-      desktopController.commitReturn("vscode", prefersReducedMotion, desktopPresentation);
-    }
-
-    if (
-      !portrait &&
-      !returnBridgeRef.current &&
-      previousReveal !== null &&
-      previousReveal > breakpoint &&
-      scrollReveal <= breakpoint
-    ) {
-      beginReturnBridge();
-    }
-
     let bridge = returnBridgeRef.current;
-    if (
-      bridge &&
-      previousReveal !== null &&
-      previousReveal < breakpoint &&
-      scrollReveal > breakpoint
-    ) {
+    if (bridge && (scrollReveal > breakpoint || switchedLayout || prefersReducedMotion)) {
       restoreReturnBridge(bridge);
       releaseReturnScroll();
       returnBridgeRef.current = null;
       bridge = null;
+    }
+
+    if (portrait && (switchedLayout || previousReveal === null || returnedToPage)) {
+      if (monitorState.lineInput === "B") playClips(false);
+      closeWindow("vscode");
+      closeWindow("safari");
+    } else if (switchedLayout && !portrait && (scrollReveal <= breakpoint || !desktopController.activeApp)) {
+      desktopController.commitReturn("vscode", prefersReducedMotion, desktopPresentation);
+    }
+
+    if (!phoneReveal && !bridge) {
+      desktopController.seekSafariReveal(reveal, desktopPresentation);
+    }
+
+    if (
+      !portrait &&
+      !prefersReducedMotion &&
+      !bridge &&
+      previousReveal !== null &&
+      previousReveal > breakpoint &&
+      scrollReveal <= breakpoint
+    ) {
+      bridge = beginReturnBridge();
+      returnBridgeRef.current = bridge;
     }
 
     if (bridge) {
@@ -847,7 +847,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
       if (bridge.autoScroll) {
         bridge.autoScroll.elapsed += delta;
         const progress = THREE.MathUtils.clamp(
-          bridge.autoScroll.elapsed / bridge.autoScroll.duration,
+          bridge.autoScroll.elapsed / CONFIG.workstation.RETURN_BRIDGE_AUTO_SCROLL_DURATION,
           0,
           1,
         );
@@ -878,9 +878,6 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
         ) {
           bridge.autoScroll = {
             elapsed: 0,
-            duration: prefersReducedMotion
-              ? CONFIG.workstation.RETURN_BRIDGE_AUTO_SCROLL_REDUCED_DURATION
-              : CONFIG.workstation.RETURN_BRIDGE_AUTO_SCROLL_DURATION,
             startY: currentScrollY,
             targetY: getReturnBridgeTargetY(scrollReveal),
           };
@@ -913,23 +910,12 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
           1,
           easeInOutQuint(sourceProgress),
         );
-        const sourceGroup = getWindowGroup(bridge.sourceApp);
-        if (sourceGroup) sourceGroup.visible = sourceProgress < 1;
-        setGeniePresentation(
-          getWindowGenie(bridge.sourceApp),
-          sourceAmount,
-          prefersReducedMotion,
-        );
+        desktopPresentation.present(bridge.sourceApp, sourceAmount, sourceProgress < 1, prefersReducedMotion);
       }
 
-      if (windowGroupRef.current) windowGroupRef.current.visible = true;
-      setGeniePresentation(
-        genieUniforms,
-        safariAmount,
-        prefersReducedMotion,
-      );
+      desktopPresentation.present("safari", safariAmount, safariAmount < 1, prefersReducedMotion);
 
-      if (returnProgress >= 1) {
+      if (returnProgress >= 1 || (scrollReveal < start && !bridge.autoScroll)) {
         commitReturnBridge(bridge);
         releaseReturnScroll();
         returnBridgeRef.current = null;
@@ -1136,6 +1122,10 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
         inputMode === "fine",
         delta,
       );
+      const safari = desktopController.runtimes.safari;
+      if (!phoneReveal && !prefersReducedMotion && (safari.state === "scrubbing" || safari.animation)) {
+        desktopPresentation.prepareAnimation("safari");
+      }
     }
 
     if (pointerInsidePage) {
@@ -1218,7 +1208,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
       !(portrait && !prefersReducedMotion && revealProgressRef.current < CONFIG.mobile.PHONE.HIDE_AT) &&
       (!monitorHasSignal(monitorState) ||
         windowGroupRef.current?.visible !== true ||
-        desktopController.runtimes.safari.state === "minimized")
+        (!returnBridgeRef.current && desktopController.runtimes.safari.state === "minimized"))
     ) {
       return;
     }
@@ -1412,6 +1402,8 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
       }
     }
 
+    if (desktopController.runtimes.safari.state === "scrubbing") return;
+
     const activeApp = desktopController.activeApp;
     const browserLayout = activeApp === "vscode" ? capture.desktop?.editorLayout : capture.desktop?.layout;
     const activeGroup = activeApp ? getWindowGroup(activeApp) : null;
@@ -1517,7 +1509,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, onP
               locked={monitorCovered}
             />
             <WorkstationEnvironment width={planeWidth} portrait={portrait} />
-            {(portrait || journey?.phone) && !prefersReducedMotion && (
+            {phoneReveal && !prefersReducedMotion && (
               <Suspense fallback={null}>
                 <PhoneReveal surface={surfaceGroupRef} capture={capture} scale={planeWidth / crtFrame.screenWidth} />
               </Suspense>

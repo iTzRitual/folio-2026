@@ -1443,23 +1443,17 @@ vec3 applyGenie(vec3 sourcePosition) {
     0.0,
     1.0
   );
-  float pull = smoothstep(
-    0.0,
-    1.0,
-    clamp(
-      u_genieProgress * (1.0 + ${CONFIG.workstation.GENIE_ROW_STAGGER.toFixed(2)}) -
-        windowY * ${CONFIG.workstation.GENIE_ROW_STAGGER.toFixed(2)},
-      0.0,
-      1.0
-    )
-  );
-  vec2 relativePosition = sourcePosition.xy - u_genieWindow.xy;
-  vec2 minimizedPosition = u_genieTarget.xy + relativePosition * u_genieTarget.z;
-  float waist = 1.0 - sin(pull * 3.14159265) * (1.0 - windowY) * 0.16;
+  float pinch = smoothstep(0.0, ${CONFIG.workstation.GENIE_PINCH_END.toFixed(2)}, u_genieProgress);
+  float descent = smoothstep(${CONFIG.workstation.GENIE_DESCENT_START.toFixed(2)}, 1.0, u_genieProgress);
+  float row = windowY * (1.0 - descent);
+  float pull = pinch * (1.0 - smoothstep(0.0, ${CONFIG.workstation.GENIE_FUNNEL_HEIGHT.toFixed(2)}, row));
+  vec2 minimizedPosition = u_genieTarget.xy + (sourcePosition.xy - u_genieWindow.xy) * u_genieTarget.z;
+  float bottom = u_genieWindow.y - 0.5 * u_genieWindow.w;
+  float dockBottom = u_genieTarget.y - 0.5 * u_genieWindow.w * u_genieTarget.z;
   vec3 result = sourcePosition;
   result.x = mix(sourcePosition.x, minimizedPosition.x, pull);
-  result.x = u_genieTarget.x + (result.x - u_genieTarget.x) * waist;
-  result.y = mix(sourcePosition.y, minimizedPosition.y, pull);
+  result.y = mix(sourcePosition.y, minimizedPosition.y, descent)
+    + (dockBottom - bottom) * (pinch - descent) * (1.0 - windowY);
   return result;
 }
 `;

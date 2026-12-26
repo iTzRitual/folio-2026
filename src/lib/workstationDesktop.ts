@@ -11,7 +11,7 @@ type WindowAnimation = {
 };
 
 type WindowRuntime = {
-  state: "open" | "closed" | "minimized" | "animating";
+  state: "open" | "closed" | "minimized" | "animating" | "scrubbing";
   amount: number;
   animation: WindowAnimation | null;
 };
@@ -32,6 +32,7 @@ export type DesktopSnapshot = {
   readonly visible: Readonly<Record<WindowAppId, boolean>>;
   readonly activeApp: WindowAppId | null;
   readonly pendingApp: WindowAppId | null;
+  readonly userControlled: boolean;
 };
 
 export type DesktopReturn = {
@@ -54,6 +55,7 @@ export class WorkstationDesktop {
   };
   private active: WindowAppId | null = "safari";
   private pending: WindowAppId | null = null;
+  private userControlled = false;
 
   get runtimes(): Readonly<Record<WindowAppId, RuntimeView>> {
     return this.windows;
@@ -65,6 +67,26 @@ export class WorkstationDesktop {
 
   get pendingApp() {
     return this.pending;
+  }
+
+  seekSafariReveal(reveal: number, presentation: DesktopPresentation) {
+    const { BROWSER_REVEAL_START, GENIE_REVEAL_START, GENIE_REVEAL_END } = CONFIG.workstation;
+    const safari = this.windows.safari;
+    if (this.userControlled) {
+      if (reveal >= BROWSER_REVEAL_START) return;
+      const source = this.windows.vscode.state === "closed" ? null : "vscode";
+      this.commitReturn(source, false, presentation);
+      return;
+    }
+
+    const fraction = (reveal - GENIE_REVEAL_START) / (GENIE_REVEAL_END - GENIE_REVEAL_START);
+    const amount = Math.min(1, Math.max(0, fraction));
+    if (safari.amount === amount) return;
+
+    safari.amount = amount;
+    safari.state = amount === 0 ? "open" : amount === 1 ? "minimized" : "scrubbing";
+    this.active = amount === 1 ? null : "safari";
+    presentation.present("safari", amount, amount < 1, false);
   }
 
   private show(app: WindowAppId, reducedMotion: boolean, presentation: DesktopPresentation) {
@@ -83,6 +105,7 @@ export class WorkstationDesktop {
 
   animateTo(app: WindowAppId, target: 0 | 1, reducedMotion: boolean, presentation: DesktopPresentation) {
     if (!presentation.canPresent(app)) return;
+    this.userControlled = true;
     const runtime = this.windows[app];
     presentation.prepareAnimation(app);
     const baseDuration = reducedMotion
@@ -102,8 +125,9 @@ export class WorkstationDesktop {
 
   switchTo(app: WindowAppId, reducedMotion: boolean, presentation: DesktopPresentation) {
     if (!presentation.canPresent(app)) return;
+    this.userControlled = true;
     if (this.active === app) {
-      if (this.windows[app].animation?.to === 1) {
+      if (this.windows[app].state === "scrubbing" || this.windows[app].animation?.to === 1) {
         this.pending = null;
         this.animateTo(app, 0, reducedMotion, presentation);
       }
@@ -122,6 +146,7 @@ export class WorkstationDesktop {
   }
 
   close(app: WindowAppId, presentation: DesktopPresentation) {
+    this.userControlled = true;
     if (this.active === app || this.pending === app) this.pending = null;
     this.windows[app] = { state: "closed", amount: 0, animation: null };
     if (this.active === app) this.active = null;
@@ -159,6 +184,7 @@ export class WorkstationDesktop {
       visible: { safari: presentation.isVisible("safari"), vscode: presentation.isVisible("vscode") },
       activeApp: this.active,
       pendingApp: this.pending,
+      userControlled: this.userControlled,
     };
   }
 
@@ -188,10 +214,12 @@ export class WorkstationDesktop {
     this.windows = { safari: cloneRuntime(snapshot.windows.safari), vscode: cloneRuntime(snapshot.windows.vscode) };
     this.active = snapshot.activeApp;
     this.pending = snapshot.pendingApp;
+    this.userControlled = snapshot.userControlled;
     for (const app of APPS) presentation.present(app, this.windows[app].amount, snapshot.visible[app], reducedMotion);
   }
 
   commitReturn(sourceApp: DesktopReturn["sourceApp"], reducedMotion: boolean, presentation: DesktopPresentation) {
+    this.userControlled = false;
     this.windows.safari = { state: "open", amount: 0, animation: null };
     this.active = "safari";
     this.pending = null;
