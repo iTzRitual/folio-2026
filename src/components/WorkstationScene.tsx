@@ -2,7 +2,7 @@
 
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type RefObject, type ReactNode } from "react";
+import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type ReactNode } from "react";
 import * as THREE from "three";
 import { CONFIG } from "@/config/constants";
 import { MonitorLogin } from "./Mobile/MonitorLogin";
@@ -128,11 +128,20 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const waitingForMonitor = useRef(false);
   const blockedPress = useRef(false);
   const previousPortrait = useRef(portrait);
-  const framing = useRef({ active: false, focused: false, zoom: 0, time: 0, openCode: false });
+  const [panelOpen, setPanelOpen] = useState(false);
+  const framing = useRef({
+    active: false, focused: false, zoom: 0, time: 0, openCode: false,
+    height: Number(CONFIG.workstation.TV_FOCUS.SCREEN_HEIGHT), panel: 0,
+  });
+  const resizeMonitor = useCallback((height: number) => {
+    framing.current.height = height;
+    setPanelOpen(false);
+  }, []);
   const focusMonitor = useCallback((focused: boolean, code = false) => {
     if (focused && !framing.current.active) return;
     framing.current.focused = focused;
     framing.current.openCode = focused && code;
+    if (focused) setPanelOpen(false);
     if (focused && !monitorState.power) monitorState.power = true;
   }, [monitorState]);
   const { inputMode, qualityTier } = useSceneCapabilities();
@@ -907,7 +916,12 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     applyPointerCamera(pointerCamera, view, cameraTarget, settings.pointerCamera,
       scrollReveal * (1 - returning), scrollSpeedRef.current, delta,
       inputMode === "fine" && !portrait && !prefersReducedMotion);
-    if (desktopFocus && lens.zoom) focusDesktopMonitor(view, planeWidth, lens.zoom * reveal);
+    if (desktopFocus && lens.zoom) {
+      const target = Number(panelOpen);
+      const travel = Math.min(delta, .08) / focus.PANEL_SECONDS;
+      lens.panel = prefersReducedMotion ? target : THREE.MathUtils.clamp(target, lens.panel - travel, lens.panel + travel);
+      focusDesktopMonitor(view, planeWidth, lens.zoom * reveal, lens.height, lens.panel);
+    }
     if (journey?.contact) {
       if (journey.contact.exitView && !returning && scrollReveal < .99) {
         journey.contact.seek(0);
@@ -1438,7 +1452,14 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     <group>
       {portrait && <MonitorFocus framing={framing} onFocus={focusMonitor} />}
       {!portrait && journey?.contact && journey.visit && (
-        <DeskFocus room={surfaceGroupRef} framing={framing} contact={journey.contact} visit={journey.visit} onFocus={focusMonitor} />
+        <DeskFocus room={surfaceGroupRef} framing={framing} contact={journey.contact} visit={journey.visit}
+          onFocus={focusMonitor} panel={panelOpen} onPanel={setPanelOpen} onResize={resizeMonitor}
+          onDesktop={() => {
+            if (!framing.current.active) return;
+            focusMonitor(true);
+            playClips(false);
+            if (desktopController.activeApp) animateWindowTo(desktopController.activeApp, 1);
+          }} />
       )}
       <group ref={pageGroupRef}><Suspense fallback={null}>{children}</Suspense></group>
 

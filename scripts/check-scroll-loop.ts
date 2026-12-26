@@ -40,9 +40,14 @@ const close = (x: number, y: number) => assert.ok(Math.abs(x - y) < 1e-8, `${x} 
       previous = span;
       assert.ok(hotspot.project(room, camera, width, height));
       assert.ok(hotspot.contains(width / 2, height / 2));
-      assert.ok(!hotspot.contains(0, 0));
+      if (!frame) assert.ok(!hotspot.contains(0, 0));
     }
-    close(previous, CONFIG.workstation.TV_FOCUS.SCREEN_HEIGHT * CONFIG.workstation.PLANE_ASPECT);
+    const { TV_FOCUS, PLANE_ASPECT } = CONFIG.workstation;
+    close(previous, Math.min(TV_FOCUS.SCREEN_HEIGHT * PLANE_ASPECT, aspect * TV_FOCUS.SCREEN_WIDTH));
+    const corner = new Vector3(.5, .5 / PLANE_ASPECT, z).project(camera);
+    assert.ok(corner.x <= TV_FOCUS.SCREEN_WIDTH + 1e-6 && corner.y <= TV_FOCUS.SCREEN_HEIGHT + 1e-6);
+    focusDesktopMonitor(camera, 1, 1, TV_FOCUS.SCREEN_HEIGHT, 1);
+    camera.updateMatrixWorld();
     const controls = new Vector3(.51, -.65, z + .12).project(camera);
     assert.ok(controls.y > -1 && controls.x < 1, "The power switch stays on screen");
     shell.position.z = 5;

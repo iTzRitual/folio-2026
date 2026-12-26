@@ -198,12 +198,12 @@ function getMetrics(renderer: VSCodeRenderer): EditorMetrics {
     layout.width * 0.36,
   );
   const panelHeaderHeight = layout.chromeHeight * 1.28;
-  const treeFontSize = Math.max(12, layout.chromeHeight * 0.245);
+  const treeFontSize = Math.max(12, layout.chromeHeight * CONFIG.workstation.TV_FOCUS.TREE_FONT);
   const treeRowHeight = Math.max(treeFontSize * 1.72, layout.chromeHeight * 0.46);
   const editorX = layout.x + sidebarWidth;
   const tabHeight = layout.chromeHeight * 0.76;
   const breadcrumbHeight = layout.chromeHeight * 0.58;
-  const codeFontSize = Math.max(11, layout.chromeHeight * 0.225);
+  const codeFontSize = Math.max(11, layout.chromeHeight * CONFIG.workstation.TV_FOCUS.CODE_FONT);
   const codeLineHeight = codeFontSize * 1.55;
 
   return {

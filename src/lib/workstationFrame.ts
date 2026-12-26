@@ -11,16 +11,18 @@ export function workstationCameraProgress(reveal: number, maxZoomOut: number) {
 
 const forward = new Quaternion();
 
-export function focusDesktopMonitor(camera: PerspectiveCamera, screenWidth: number, progress: number) {
+export function focusDesktopMonitor(camera: PerspectiveCamera, screenWidth: number, progress: number, height: number = CONFIG.workstation.TV_FOCUS.SCREEN_HEIGHT, panel = 0) {
   if (progress <= 0) return;
   const { PLANE_ASPECT, PLANE_Z, TV_FOCUS } = CONFIG.workstation;
   const t = MathUtils.smootherstep(progress, 0, 1);
   const span = 2 * Math.tan(MathUtils.degToRad(camera.fov) / 2);
-  const distance = screenWidth / (span * PLANE_ASPECT * TV_FOCUS.SCREEN_HEIGHT);
+  const wide = MathUtils.smootherstep(panel, 0, 1);
+  const fit = Math.min(height, camera.aspect * TV_FOCUS.SCREEN_WIDTH / PLANE_ASPECT);
+  const distance = screenWidth / (span * PLANE_ASPECT * MathUtils.lerp(fit, TV_FOCUS.PANEL_HEIGHT, wide));
   const start = camera.position.z - PLANE_Z;
   const dolly = start * t / MathUtils.lerp(distance, start, t);
   camera.position.x *= 1 - dolly;
-  camera.position.y = MathUtils.lerp(camera.position.y, screenWidth * TV_FOCUS.CENTER_Y, dolly);
+  camera.position.y = MathUtils.lerp(camera.position.y, screenWidth * TV_FOCUS.PANEL_Y * wide, dolly);
   camera.position.z = MathUtils.lerp(camera.position.z, PLANE_Z + distance, dolly);
   camera.quaternion.slerp(forward, dolly);
 }

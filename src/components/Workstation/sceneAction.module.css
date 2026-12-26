@@ -77,3 +77,38 @@
 @media (pointer: coarse) {
   .back kbd { display: none }
 }
+.controls, .tuner {
+  position: absolute;
+  left: max(24px, env(safe-area-inset-left));
+  background: #07090ef2;
+  color: #fff;
+  border: 1px solid #ffffff36;
+  font: 600 12px/1.2 "Helvetica Neue", Arial, sans-serif;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.controls {
+  top: calc(100dvh - 96px - max(24px, env(safe-area-inset-bottom)));
+  padding: 0 14px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.back[hidden] + .controls { display: none }
+.tuner { top: 24px; padding: 6px; }
+.tuner input { display: block; width: 100%; margin: 10px 0; accent-color: #ff7445 }
+.tuner div { display: flex; gap: 3px; margin-top: 3px }
+.tuner button { flex: 1; padding: 10px; text-align: left; cursor: pointer; background: #ffffff10 }
+.tuner button[aria-expanded] { width: 100%; font-family: monospace }
+.tuner button:hover, .controls:hover { background: #303238 }
+.tuner button[aria-pressed=true] { background: #ff7445; color: #111 }
+@media (max-aspect-ratio: 17/10), (max-width: 1279px) {
+  .back, .controls {
+    top: calc(100dvh - 38px);
+    min-height: 34px;
+    left: 6px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+  .controls { left: 182px }
+  .tuner { left: 6px; top: 6px }
+}

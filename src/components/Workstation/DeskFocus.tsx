@@ -1,7 +1,8 @@
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Group } from "three";
+import { CONFIG } from "@/config/constants";
 import type { Journey } from "@/context/SceneJourneyContext";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { rootScrollLock } from "@/lib/rootScrollLock";
@@ -11,12 +12,69 @@ import styles from "./sceneAction.module.css";
 
 const origin = (): [number, number] => [0, 0];
 
-export function DeskFocus({ room, framing, contact, visit, onFocus }: {
+type FocusProps = {
+  framing: RefObject<{ active: boolean; focused: boolean; zoom: number; height: number }>;
+  onFocus: (focused: boolean, code?: boolean) => void;
+  panel: boolean;
+  onDesktop: () => void;
+  onPanel: (open: boolean) => void;
+  onResize: (height: number) => void;
+};
+
+function FocusTools({ framing, onFocus, panel, onPanel, onResize, onDesktop }: FocusProps) {
+  const [debug] = useState(() => new URLSearchParams(location.search).get("crt") === "debug");
+  const [height, setHeight] = useState(() => framing.current.height * 100);
+  const [expanded, setExpanded] = useState(true);
+
+  useEffect(() => {
+    if (!debug) return;
+    let id = 0;
+    let moved = false;
+    const deadline = performance.now() + 30000;
+    function open() {
+      const spacer = document.querySelector<HTMLElement>("[data-record-distance]");
+      if (spacer && document.querySelector('.js-only-app[data-renderer-status="ready"]') && !document.querySelector("[data-loader-count]")) {
+        if (!moved) {
+          window.scrollTo({ top: spacer.offsetTop - innerHeight, behavior: "instant" });
+          moved = true;
+        } else if (framing.current.active) {
+          onFocus(true);
+          return;
+        }
+      }
+      if (performance.now() < deadline) id = requestAnimationFrame(open);
+    }
+    open();
+    return () => cancelAnimationFrame(id);
+  }, [debug, framing, onFocus]);
+
+  function resize(value: number) {
+    if (!framing.current.focused) onFocus(true);
+    onResize(value / 100);
+    setHeight(value);
+  }
+
+  return <>
+    <button type="button" className={styles.controls} aria-pressed={panel} onClick={() => onPanel(!panel)}>
+      {panel ? "Zoom in" : "Controls"}
+    </button>
+    {debug && <div className={styles.tuner} data-lenis-prevent="">
+      <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>CRT / {height}% {expanded ? "−" : "+"}</button>
+      {expanded && <>
+        <input aria-label="Screen height" type="range" min="60" max="100" value={height} onChange={event => resize(event.currentTarget.valueAsNumber)} />
+        <div>{[76, CONFIG.workstation.TV_FOCUS.SCREEN_HEIGHT * 100, 98].map((value, i) =>
+          <button type="button" key={value} aria-pressed={!panel && height === value} onClick={() => resize(value)}>{"ABC"[i]} {value}</button>)}</div>
+        <div><button type="button" onClick={onDesktop}>Use TV</button>
+          <button type="button" onClick={() => onFocus(true, true)}>Open code</button></div>
+      </>}
+    </div>}
+  </>;
+}
+
+export function DeskFocus({ room, framing, contact, visit, onFocus, ...tools }: FocusProps & {
   room: RefObject<Group | null>;
-  framing: RefObject<{ active: boolean; focused: boolean; zoom: number }>;
   contact: NonNullable<Journey["contact"]>;
   visit: NonNullable<Journey["visit"]>;
-  onFocus: (focused: boolean, code?: boolean) => void;
 }) {
   const tv = useRef<HTMLButtonElement>(null);
   const keys = useRef<HTMLButtonElement>(null);
@@ -98,5 +156,6 @@ export function DeskFocus({ room, framing, contact, visit, onFocus }: {
       Back to desk
       <kbd>Esc</kbd>
     </button>
+    <FocusTools framing={framing} onFocus={onFocus} {...tools} />
   </Html>;
 }
