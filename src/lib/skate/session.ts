@@ -3,6 +3,7 @@ import type { SkateAudio } from "./audio";
 import { TrickBook } from "./book";
 import { SkateGame } from "./game";
 import { SkatePad } from "./pad";
+import { PadSampler } from "./padSampler";
 import { PARK_LANDINGS } from "./park";
 import { readRecord, SkateScore } from "./score";
 import { SkateSignal } from "./signal";
@@ -32,7 +33,7 @@ export class SkateSession {
   private readonly listeners = new Set<() => void>();
   private version = 0;
   private lastDisplay = "";
-  private canPoll = true;
+  private readonly sampler: PadSampler;
 
   constructor(portrait: boolean, readonly audio: SkateAudio | undefined) {
     this.score = new SkateScore(readRecord(), (record, tricks) => {
@@ -61,6 +62,7 @@ export class SkateSession {
       this.usingPad = true;
       this.notify();
     }, this.toggleFocus, this.toggleMarker, delta => this.showGuide(this.guide + delta));
+    this.sampler = new PadSampler(this.pad);
   }
 
   subscribe = (fn: () => void) => {
@@ -118,6 +120,7 @@ export class SkateSession {
     if (this.leaving) return;
     this.paused = !this.paused;
     if (this.paused) {
+      this.sampler.stop();
       this.pad.reset();
       this.unbind?.("pause");
     } else this.unbind = this.game.input.bind();
@@ -134,6 +137,7 @@ export class SkateSession {
   leave = () => {
     if (this.leaving) return;
     this.leaving = true;
+    this.sampler.stop();
     this.focused = false;
     this.score.finish();
     this.audio?.pause(true);
@@ -161,7 +165,9 @@ export class SkateSession {
     window.addEventListener("blur", away);
     document.addEventListener("visibilitychange", visibility);
     this.unbind = this.game.input.bind();
+    const stopSampling = this.sampler.bind();
     return () => {
+      stopSampling();
       this.unbind?.();
       window.removeEventListener("keydown", key, true);
       window.removeEventListener("blur", away);
@@ -169,15 +175,19 @@ export class SkateSession {
     };
   }
 
+  private beforeTick = (remaining: number) => {
+    this.sampler.consume(remaining);
+    if (this.paused || this.leaving) return false;
+    this.score.update(SKATE.ride.tick);
+    return true;
+  };
+
   update(dt: number, reduced: boolean) {
     if (this.leaving) {
       this.time.current = reduced ? 0 : Math.max(0, this.time.current - dt * dropDuration / exitDuration);
       return;
     }
-    if (this.canPoll && typeof navigator.getGamepads === "function" && !document.hidden) {
-      try { this.pad.poll(navigator.getGamepads(), performance.now(), this.paused); }
-      catch { this.canPoll = false; }
-    }
+    this.sampler.frame(this.paused, this.started);
     if (this.paused || this.leaving) return;
     if (!reduced) this.signal.update(dt, this.game.board, this.game.park);
     if (!this.started) {
@@ -200,9 +210,9 @@ export class SkateSession {
         this.notify();
       }
     }
-    score.update(dt);
     this.rebuild.remaining = Math.max(0, this.rebuild.remaining - dt);
-    game.update(dt);
+    game.update(dt, this.beforeTick);
+    if (this.paused || this.leaving) return;
     if (reduced || game.board.mode !== "ride" || game.board.wallRide) this.rebuild.remaining = 0;
     this.audio?.ride(game.board, game.park);
     const { mode, boost, wallRide, braking, sliding } = game.board;

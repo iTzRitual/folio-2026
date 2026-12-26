@@ -11,6 +11,7 @@ import "./check-skate-solids";
 import "./check-skate-obstacles";
 import "./check-skate-collisions";
 import "./check-skate-replay";
+import "./check-skate-sampling";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
 import { SkateGame } from "@/lib/skate/game";

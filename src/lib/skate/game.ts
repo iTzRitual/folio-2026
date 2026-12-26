@@ -117,10 +117,14 @@ export class SkateGame {
     this.emit(fallEnd === undefined ? { type: "reset" } : { type: "reset", fallEnd });
   }
 
-  update(seconds: number) {
+  update(seconds: number, beforeTick?: (remaining: number) => boolean) {
     this.remainder += clamp(seconds, 0, ride.maxFrame);
     while (this.remainder + 1e-10 >= dt) {
       this.remainder -= dt;
+      if (beforeTick && !beforeTick(this.remainder)) {
+        this.remainder = 0;
+        return;
+      }
       this.step();
       this.input.finishTick();
     }

@@ -15,6 +15,25 @@ const held = ["swap", "grind", "manual", "boost", "brake", "reset"] as const;
 const { deadZone, pull, release, diagonal, scoop, windowMs } = SKATE.pad;
 const { shoulder, lift, diagonalHold, drift, centerHold, retreat, reach: minReach, rim } = SKATE_GESTURE.pad;
 
+export class PadSample {
+  at = 0;
+  mask = 0;
+  leftX = 0;
+  leftY = 0;
+  rx = 0;
+  ry = 0;
+
+  read(pad: PadState, at: number) {
+    this.at = at;
+    this.mask = 0;
+    for (let i = 0; i < 16; i++) if (pad.buttons[i]?.pressed) this.mask |= 1 << i;
+    this.leftX = pad.axes[0] || 0;
+    this.leftY = pad.axes[1] || 0;
+    this.rx = pad.axes[2] || 0;
+    this.ry = pad.axes[3] || 0;
+  }
+}
+
 export class SkatePad {
   scroll?: (direction: number, now: number) => void;
   choose?: (x: number, y: number) => void;
@@ -32,6 +51,7 @@ export class SkatePad {
   private pending?: { move: SkateFlick; at: number; reach: number; angle: number; tip?: StrokePoint };
   private index = -1;
   private waitForNeutral = false;
+  private readonly immediate = new PadSample();
 
   constructor(private input: SkateInput, private change: (connected: boolean) => void,
     private pause: () => void, private leave: () => void, private active?: () => void, private camera?: () => void,
@@ -56,7 +76,9 @@ export class SkatePad {
     this.waitForNeutral = true;
   }
 
-  poll(pads: ArrayLike<PadState | null>, now: number, paused: boolean) {
+  get deviceIndex() { return this.index; }
+
+  poll(pads: ArrayLike<PadState | null>, now: number, paused: boolean, destination?: PadSample) {
     let pad = pads[this.index];
     if (!pad?.connected) {
       if (this.index !== -1) {
@@ -79,9 +101,13 @@ export class SkatePad {
     }
     if (!pad?.connected) return;
     this.motor = pad.vibrationActuator;
-    let mask = 0;
-    for (let i = 0; i < 16; i++) if (pad.buttons[i]?.pressed) mask |= 1 << i;
-    const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0;
+    const sample = destination ?? this.immediate;
+    sample.read(pad, now);
+    if (!destination) this.apply(sample, paused);
+    return true;
+  }
+
+  apply({ at: now, mask, leftX, leftY, rx, ry }: PadSample, paused: boolean) {
     const reach = Math.hypot(rx, ry);
     const centered = reach < release;
     if (this.waitForNeutral) {
@@ -92,7 +118,7 @@ export class SkatePad {
       return;
     }
     const pressed = mask & ~this.buttons;
-    if (pressed || reach >= release || Math.abs(pad.axes[0]) > deadZone || Math.abs(pad.axes[1]) > deadZone)
+    if (pressed || reach >= release || Math.abs(leftX) > deadZone || Math.abs(leftY) > deadZone)
       this.active?.();
     if ((pressed & keys.menu) || (paused && (pressed & (keys.resume | keys.leave)))) {
       this.reset();
@@ -102,7 +128,7 @@ export class SkatePad {
     }
     if (paused) {
       const direction = !this.choose && mask & (keys.up | keys.down)
-        ? Number(!!(mask & keys.down)) - Number(!!(mask & keys.up)) : pad.axes[1] || 0;
+        ? Number(!!(mask & keys.down)) - Number(!!(mask & keys.up)) : leftY;
       if (Math.abs(direction) > deadZone) this.scroll?.(direction, now);
       const x = Number(!!(pressed & keys.right)) - Number(!!(pressed & keys.left));
       const y = Number(!!(pressed & keys.down)) - Number(!!(pressed & keys.up));
@@ -115,8 +141,8 @@ export class SkatePad {
     }
     if (pressed & keys.camera) this.camera?.();
     if (pressed & keys.marker) this.marker?.();
-    const x = (mask & (keys.left | keys.right)) ? Number(!!(mask & keys.right)) - Number(!!(mask & keys.left)) : pad.axes[0] || 0;
-    const z = (mask & (keys.up | keys.down)) ? Number(!!(mask & keys.down)) - Number(!!(mask & keys.up)) : pad.axes[1] || 0;
+    const x = (mask & (keys.left | keys.right)) ? Number(!!(mask & keys.right)) - Number(!!(mask & keys.left)) : leftX;
+    const z = (mask & (keys.up | keys.down)) ? Number(!!(mask & keys.down)) - Number(!!(mask & keys.up)) : leftY;
     const length = Math.hypot(x, z);
     const gain = length <= deadZone ? 0 : Math.min(1, (length - deadZone) / (1 - deadZone)) / length;
     const center = deadZone * .75 * Math.min(1, Math.max(0, (Math.abs(z) - deadZone) / .3));
