@@ -97,20 +97,38 @@ export const experienceData = [
 // `slug` and everything under it belong to the case study the row opens: the
 // slug is what the URL is rewritten to, and `title` drops the " - Github" the
 // row carries for the link, which has no business being the study's headline.
-export const projectsData = [
+export const orbitProjects = [
     {
-        name: "Folio 2026 - Github",
-        link: "https://github.com/iTzRitual/folio-2026",
-        preview: "/media/projects/folio-2026/teaser.svg",
-        slug: "folio-2026",
-        title: "Folio 2026",
-        role: "Design & Engineering",
+        name: "Nowa Walter - Demo",
+        link: "/media/projects/nowa-walter/teaser.mp4",
+        linkLabel: "Watch demo",
+        preview: "/media/projects/nowa-walter/teaser.webp",
+        loop: "/media/projects/nowa-walter/teaser.mp4",
+        slug: "nowa-walter",
+        title: "Nowa Walter",
+        role: "Design & Frontend",
         year: "2026",
-        stack: "Next.js · React Three Fiber · GSAP",
-        lede: "A portfolio that looks like a flat website and is not one.",
+        stack: "React · TypeScript · Motion",
+        lede: "Five tabs introduce the five sides of Walter’s business.",
         body: [
-            "Every line of the desktop interface is drawn inside a WebGL canvas. The DOM behind it exists only as a scroll spacer and as the accessible twin of the text you are reading, kept in sync to the pixel so selection, search and screen readers still work.",
-            "The wager was that a site can be built out of shaders without announcing it. No entrance flourish, no parallax for its own sake — the surface only starts behaving like an object once you touch it.",
+            "A company looking for help with Comarch ERP has a different first question from a shop owner looking for a cash register. I gave each service its own headline, illustration and next step in the same space at the top of the page.",
+            "The metallic W gives way to a pair of code brackets, a browser window, a server and a register. Each change of tab brings the new object into place alongside its explanation, while the navigation stays put.",
+        ],
+    },
+    {
+        name: "MagScan - Github",
+        link: "https://github.com/iTzRitual/commercial-portfolio#-magscan--mobile-warehouse-management",
+        preview: "/media/projects/magscan/teaser.webp",
+        loop: "/media/projects/magscan/teaser.mp4",
+        slug: "magscan",
+        title: "MagScan",
+        role: "Product UI & Frontend",
+        year: "2026",
+        stack: "React Native · TypeScript · SQLite",
+        lede: "A warehouse picking demo that follows one order across three devices.",
+        body: [
+            "I designed the interface and built the React Native app for phones and Zebra terminals. MagScan stores warehouse data locally in SQLite so workers can keep picking orders even when the Wi-Fi drops between aisles.",
+            "For the website demo, I put the terminal between an Android phone and an iPhone. The phones show what the camera sees while the terminal keeps the order in view, so you can follow what changes after each scan.",
         ],
     },
     {
@@ -127,6 +145,82 @@ export const projectsData = [
         body: [
             "Twelve interchangeable parts, six finishes and a live price, all resolved against one Draco-compressed mesh. Material swaps happen on the GPU rather than by re-uploading geometry, which is what keeps the configurator responsive on a laptop.",
             "The hard part was never the 3D. It was making a spec sheet feel like a spec sheet while the thing it describes is spinning next to it, and keeping the two in agreement at every step.",
+        ],
+    },
+    {
+        name: "Galactic Reborn Litepaper - Slides",
+        link: "https://github.com/user-attachments/assets/19bc6203-9144-4b9c-a2d4-a37a2a7a7c18",
+        linkLabel: "View slides",
+        preview: "/media/projects/galactic-reborn-litepaper/teaser.webp",
+        loop: "/media/projects/galactic-reborn-litepaper/teaser.mp4",
+        slug: "galactic-reborn-litepaper",
+        title: "Galactic Reborn Litepaper",
+        role: "Game & Information Design",
+        year: "2023 — 2024",
+        stack: "Figma",
+        lede: "A visual guide to the rules and economy of Galactic Reborn.",
+        body: [
+            "I designed the litepaper to show how a player goes from choosing a home planet to controlling an entire epoch. A flowchart connects the decisions that repeat throughout a match, from building and research to trading and conquest.",
+            "The economy takes a different view of the same game. One chart shows how Galactic Credits are distributed. Another traces where players earn them and which actions put those credits back into circulation.",
+        ],
+    },
+    {
+        name: "Sparkball - YouTube",
+        link: "https://youtu.be/UQ-LbTXWQTM",
+        linkLabel: "YouTube",
+        preview: "/media/projects/sparkball/teaser.webp",
+        loop: "/media/projects/sparkball/teaser.mp4",
+        slug: "sparkball",
+        title: "Sparkball",
+        role: "UI & Motion Design",
+        year: "2025",
+        stack: "Figma · After Effects",
+        lede: "Two ways to meet a Sparkball champion, from a character page to a match in motion.",
+        body: [
+            "I designed a page for Kana, the interdimensional chef who fights with a kitchen knife. Her portrait fills the opening screen. The abilities panel pairs each skill with a gameplay clip so you can see exactly what a swing of that enormous blade does.",
+            "For Vexa’s Champion Spotlight, I cut between character animation and plays on the field. The skill bar stays in view as Phaser Beam, Gravity Well and Black Hole come into play, connecting each icon to the effect it triggers.",
+        ],
+    },
+    {
+        name: "Galactic Reborn - Github",
+        link: "https://github.com/iTzRitual/galactic-reborn-rework-2026/tree/legacy-23",
+        preview: "/media/projects/galactic-reborn/teaser.webp",
+        loop: "/media/projects/galactic-reborn/teaser.mp4",
+        slug: "galactic-reborn",
+        title: "Galactic Reborn",
+        role: "Co-founder · UX & Frontend",
+        year: "2023",
+        stack: "React · TypeScript · Material UI",
+        lede: "A landing page for a strategy game that starts with one planet and grows into a race across the galaxy.",
+        body: [
+            "I worked on the game with three teammates. The landing page was my first substantial React project, and I took it from the initial layouts through to the frontend.",
+            "A ship hangs over the edge of a planet on the first screen. As you scroll, the artwork moves to the other side and makes room for the first decisions a player faces, from building a fleet to choosing allies.",
+        ],
+    },
+] as const;
+
+export const PROJECT_ORBIT_MEDIA = {
+    columns: 3,
+    rows: 2,
+    preview: "/media/projects/orbit/teaser.webp",
+    loop: "/media/projects/orbit/teaser.mp4",
+} as const;
+
+export const projectsData = [
+    ...orbitProjects,
+    {
+        name: "Folio 2026 - Github",
+        link: "https://github.com/iTzRitual/folio-2026",
+        preview: "/media/projects/folio-2026/teaser.svg",
+        slug: "folio-2026",
+        title: "Folio 2026",
+        role: "Design & Engineering",
+        year: "2026",
+        stack: "Next.js · React Three Fiber · GSAP",
+        lede: "A portfolio that looks like a flat website and is not one.",
+        body: [
+            "Every line of the desktop interface is drawn inside a WebGL canvas. The DOM behind it exists only as a scroll spacer and as the accessible twin of the text you are reading, kept in sync to the pixel so selection, search and screen readers still work.",
+            "The wager was that a site can be built out of shaders without announcing it. No entrance flourish, no parallax for its own sake — the surface only starts behaving like an object once you touch it.",
         ],
     },
     {
@@ -325,7 +419,7 @@ export const bioData = bioVariants[DEFAULT_BIO_VARIANT];
 
 export const projectLinkContent = {
     caseStudy: "Open case study",
-    liveSite: "Visit live site",
+    openLink: "Open project link",
 } as const;
 
 export const skillsData = [

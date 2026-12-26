@@ -1,5 +1,6 @@
 import { Float32BufferAttribute, PlaneGeometry } from "three";
 import { CONFIG } from "@/config/constants";
+import { PROJECT_ORBIT_MEDIA } from "@/data/content";
 import { projectGlitchShader } from "@/lib/projectGlitch";
 
 export const PROJECT_ORBIT_ASPECT = CONFIG.projectPreview.ASPECT;
@@ -28,7 +29,15 @@ export function createProjectOrbitGeometry(radius: number, layout = projectOrbit
   return geometry;
 }
 
+const atlasGrids = `
+  const vec2 mediaGrid = vec2(${PROJECT_ORBIT_MEDIA.columns.toFixed(1)}, ${PROJECT_ORBIT_MEDIA.rows.toFixed(1)});
+  const vec2 hudGrid = vec2(${CONFIG.projectOrbit.HUD.ATLAS_COLUMNS.toFixed(1)}, ${CONFIG.projectOrbit.HUD.ATLAS_ROWS.toFixed(1)});
+  varying vec2 vMediaCell;
+  varying vec2 vHudCell;
+`;
+
 export const projectOrbitVertexShader = `
+  ${atlasGrids}
   uniform vec3 uOrbitCenter;
   uniform float uOrbitRadius;
   uniform mat4 uOrbitWorld;
@@ -46,6 +55,9 @@ export const projectOrbitVertexShader = `
   varying float vSkullOverlap;
   varying float vSurfaceFacing;
   varying float vRibbonEdge;
+  vec2 atlasCell(float index, vec2 grid) {
+    return vec2(mod(index, grid.x), grid.y - 1.0 - floor(index / grid.x));
+  }
   vec3 ribbonPoint(float angle, float height) {
     float curvature = 1.0 - uRibbon.w;
     if (curvature < 0.0001) return vec3(angle, height, 1.0) * uRibbon.x;
@@ -55,6 +67,8 @@ export const projectOrbitVertexShader = `
   void main() {
     vUv = uv;
     vCardIndex = cardIndex;
+    vMediaCell = atlasCell(mod(cardIndex, mediaGrid.x * mediaGrid.y), mediaGrid);
+    vHudCell = atlasCell(cardIndex, hudGrid);
     float centerAngle = mod(cardIndex * uRibbon.y + uPhase + ${Math.PI}, ${Math.PI * 2}) - ${Math.PI};
     float angle = centerAngle + (uv.x - 0.5) * uRibbon.z;
     float cardHeight = uRibbon.z / uAspect;
@@ -82,6 +96,7 @@ export const projectOrbitVertexShader = `
 `;
 
 export const projectOrbitFragmentShader = `
+  ${atlasGrids}
   uniform sampler2D uMap;
   uniform bool uVideo;
   uniform sampler2D uHudMap;
@@ -130,7 +145,9 @@ export const projectOrbitFragmentShader = `
     vec2 mediaWindow = (uv - 0.5) / mediaScale * uCover + 0.5;
     float mediaMask = step(0.0, mediaUv.x) * step(mediaUv.x, 1.0) * step(0.0, mediaUv.y) * step(mediaUv.y, 1.0);
     mediaMask *= step(0.0, mediaWindow.x) * step(mediaWindow.x, 1.0) * step(0.0, mediaWindow.y) * step(mediaWindow.y, 1.0);
-    vec3 color = texture2D(uMap, clamp(mediaUv, 0.0, 1.0)).rgb;
+    vec2 inset = 0.5 * mediaGrid / vec2(textureSize(uMap, 0));
+    vec2 tileUv = (vMediaCell + clamp(mediaUv, inset, 1.0 - inset)) / mediaGrid;
+    vec3 color = texture2D(uMap, tileUv).rgb;
     if (uVideo) color = sRGBTransferEOTF(vec4(color, 1.0)).rgb;
     float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
     float iridescence = 0.5 + 0.5 * sin(uv.y * 6.283185 + vOrbitDepth * 4.0);
@@ -143,9 +160,7 @@ export const projectOrbitFragmentShader = `
     brightness *= mix(1.0, ${CONFIG.projectOrbit.HUD.VIDEO_BRIGHTNESS}, uHudStyle);
     float contentOpacity = mix(uContentOpacity, uFrontOpacity, vSkullOverlap);
     float contentAlpha = face * mediaMask * contentOpacity;
-    vec2 atlasSize = vec2(${CONFIG.projectOrbit.HUD.ATLAS_COLUMNS.toFixed(1)}, ${CONFIG.projectOrbit.HUD.ATLAS_ROWS.toFixed(1)});
-    vec2 atlasCell = vec2(mod(vCardIndex, atlasSize.x), atlasSize.y - 1.0 - floor(vCardIndex / atlasSize.x));
-    vec4 hud = texture2D(uHudMap, (atlasCell + clamp(uv, 0.001, 0.999)) / atlasSize);
+    vec4 hud = texture2D(uHudMap, (vHudCell + clamp(uv, 0.001, 0.999)) / hudGrid);
     hud.a *= face * uHudStyle * uHudDetail * smoothstep(0.06, 0.3, vSurfaceFacing);
     glow *= mix(1.0, ${CONFIG.projectOrbit.HUD.GLOW_SCALE}, uHudStyle);
     float frameAlpha = border + (1.0 - border) * glow;

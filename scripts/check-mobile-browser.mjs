@@ -61,7 +61,13 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   })()`);
   const buttons = `[...document.querySelectorAll('button[aria-label^="Open case study:"]')]`;
   const titles = await evaluate(`${buttons}.map(b => b.getAttribute('aria-label').split(': ')[1])`);
-  assert.equal(titles.length, 8);
+  const fallbackProjects = await evaluate(`(() => {
+    const heading = [...document.querySelectorAll('.no-js-fallback h3')].find(el => el.textContent === "Featured Projects");
+    return [...heading.nextElementSibling.querySelectorAll('a')].map(link => ({
+      title: link.textContent.split(' - ')[0], href: link.getAttribute('href')
+    }));
+  })()`);
+  assert.deepEqual(titles, fallbackProjects.map(project => project.title));
   const preview = "document.querySelector('button[data-project]:not([hidden])')";
   let path;
   for (const [i, title] of titles.entries()) {
@@ -74,6 +80,7 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
     await tap(i % 2 ? preview : `${buttons}[${i}]`);
     await wait("location.pathname.startsWith('/projects/') && !!document.querySelector('[data-study-scroll]') && getComputedStyle(document.querySelector('[data-study-scroll]')).opacity === '1'");
     path = await evaluate("location.pathname");
+    assert.equal(await evaluate("document.querySelector('[data-study-scroll] a').getAttribute('href')"), fallbackProjects[i].href);
     await evaluate("document.querySelector('[data-study-scroll]').scrollTo(0, 500)");
     await frames();
     assert.equal(await evaluate("scrollY"), y);
@@ -249,5 +256,5 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await send("Emulation.setEmulatedMedia", { features: [{name:"prefers-reduced-motion",value:"reduce"}] });
   await send("Page.navigate", { url: new URL(path, base).href });
   await wait(`${status} && !!document.querySelector('[data-study-scroll]')`);
-  return "PASS: mobile WebGL, eight viewports, theme, CV download, pagination, email copy, phone handoff, chat draft and mailto review, eight scroll previews, touch entry, history, CRT login, editor launch, touch scroll, logout, reverse scroll and reduced-motion direct entry.";
+  return `PASS: mobile WebGL, eight viewports, theme, CV download, pagination, email copy, phone handoff, chat draft and mailto review, ${titles.length} scroll previews, touch entry, history, CRT login, editor launch, touch scroll, logout, reverse scroll and reduced-motion direct entry.`;
 }

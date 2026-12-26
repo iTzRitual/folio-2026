@@ -720,10 +720,10 @@ export function DetailsLink({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="scene-focus scene-live-link pointer-events-auto font-karla font-light"
-                aria-label={`${projectLinkContent.liveSite}: ${text}`}
+                aria-label={`${projectLinkContent.openLink}: ${text}`}
                 style={{ fontSize: `${pixelFontSize}px` }}
               >
-                {projectLinkContent.liveSite}
+                {projectLinkContent.openLink}
               </a>
             )}
           </div>

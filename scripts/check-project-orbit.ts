@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { CONFIG } from "@/config/constants";
+import { orbitProjects, projectsData, PROJECT_LOOP_SOURCES, PROJECT_ORBIT_MEDIA } from "@/data/content";
 import { createProjectOrbitGeometry, projectOrbitLayout, PROJECT_ORBIT_ASPECT } from "@/lib/projectOrbit";
 import { Group, Matrix4, Vector3 } from "three";
 import { orbitCollisionTransform, projectCardDistance, projectOrbitCollisionShape } from "@/lib/projectOrbitCollision";
@@ -10,6 +11,23 @@ import { orbitIdleSpeed, orbitMomentumStep, orbitReleaseVelocity } from "@/lib/p
 import { heroAssemblyAt, orbitRibbonPoint, orbitRibbonCoordinates } from "@/lib/heroAssembly";
 import { fitHeroModelSlot, fitHeroOrbitSlot, heroModelSlot } from "@/lib/heroModelPlacement";
 import { pageScrollEasing } from "@/lib/pageScrollMotion";
+
+const orbitSignal = JSON.parse(readFileSync("src/config/orbitSignal.json", "utf8"));
+assert.equal(orbitProjects.length, orbitSignal.count);
+assert.equal(PROJECT_ORBIT_MEDIA.columns * PROJECT_ORBIT_MEDIA.rows, orbitProjects.length);
+assert.equal(new Set(projectsData.map(project => project.slug)).size, projectsData.length);
+for (const field of ["title", "preview", "loop"] as const) {
+  assert.equal(new Set(orbitProjects.map(project => project[field])).size, orbitProjects.length, `Unique orbit ${field}`);
+}
+for (const project of orbitProjects) {
+  assert(projectsData.includes(project));
+  assert.equal(PROJECT_LOOP_SOURCES[project.preview], project.loop);
+}
+for (const { preview, loop } of [...orbitProjects, PROJECT_ORBIT_MEDIA]) {
+  assert(statSync(`public${preview}`).size > 0);
+  assert(statSync(`public${loop}`).size > 0);
+}
+console.log("PASS: every orbit card has its own featured project, poster and video.");
 
 const intro = CONFIG.projectOrbit;
 const direction = Math.sign(intro.SPEED);

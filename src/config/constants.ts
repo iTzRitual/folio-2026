@@ -962,11 +962,11 @@ export const CONFIG = {
     CAPTION_TEXTURE_WIDTH: 1024,
     CAPTION_FONT_FRACTION: 13 / 360,
     CAPTION_PAD_X_FRACTION: 16 / 360,
-    CAPTION_BASELINE_FRACTION: 0.17,
+    CAPTION_BASELINE_FRACTION: 0.09,
     CAPTION_BAR_FRACTION: 2 / 225,
     CAPTION_BAR_GAP_FRACTION: 6 / 225,
     CAPTION_LEAD: "Click for case study",
-    CAPTION_TRAIL: "Hold for live site",
+    CAPTION_TRAIL: "Hold to open link",
   },
   caseStudy: {
     ACTIVE_EPSILON: 1e-4,

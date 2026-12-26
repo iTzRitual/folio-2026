@@ -60,7 +60,12 @@ export async function checkModelBrowser(devtools, sessionId, base) {
       assert.equal(changed.fragment.vertices, topology.vertices, "Quality changes must retain vertex count");
       assert.equal(changed.fragment.rest, topology.rest, "Quality changes must retain simulation rest state");
       assert.equal(changed.fragment.samples, changed.samples, "The compiled transmission shader must respect the current quality budget");
-      assert.ok(changed.orbit.cover.every(value => Number.isFinite(value) && value >= 1), "Every media variant must retain a valid cover");
+      assert.deepEqual(changed.orbit.cover, [1, 1], "Every poster and video tile must fit the card without cropping");
+      if (quality !== "low") {
+        const playing = changed.media.filter(video => video.src);
+        assert.equal(playing.length, 1, "The entire orbit shares a single decoder");
+        assert.equal(playing[0].src, "/media/projects/orbit/teaser.mp4");
+      }
       if (previousQuality !== "low" && quality !== "low") assert.equal(changed.orbit.map, previousMedia, "Balanced/high changes must preserve the current video");
       if (quality === "low") assert.ok(changed.media.every(video => video.paused && video.src === null), "Low tier must tear down every previous video");
       previousMedia = changed.orbit.map;

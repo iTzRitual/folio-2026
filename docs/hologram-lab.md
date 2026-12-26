@@ -4,7 +4,11 @@ Open `/lab/hologram` in development to tune content opacity, the minimum opacity
 
 **Keep variant** stores a configuration in the session comparison rail. **Reset** restores the saved site configuration. **Save to site** writes `src/config/orbitSignal.json` and copies the JSON when clipboard access is available. Both the site and lab use those settings. The editor and save endpoint are unavailable in production.
 
-The default orbit has 10 cards with 42% of each slot reserved for a gap. The lab exposes card count, gap, card size, radius, vertical offset and both tilt angles. Card size scales both dimensions together; video retains its aspect ratio and is fitted entirely inside the card. Saved settings apply on the main site as well as the lab.
+The default orbit has six cards with 42% of each slot reserved for a gap. The lab exposes card count, gap, card size, radius, vertical offset and both tilt angles. Card size scales both dimensions together. The video fits entirely inside the card. Saved settings apply on the main site as well as the lab.
+
+The six entries in `orbitProjects` in `src/data/content.ts` also lead Featured Projects. Each has a 1280 × 800 WebP poster and a silent MP4 loop. After changing their order or media, run `npm run generate:orbit` with FFmpeg and libx264 installed. Commit both generated files in `public/media/projects/orbit/` with the source changes.
+
+The hero samples a 3 × 2 grid from a single poster or video. Larger lab layouts cycle through the grid. Playback starts after the entrance and pauses when the orbit leaves the screen. Low quality and reduced motion use the poster. Featured Projects loads the larger movie for the selected project on demand and respects reduced motion.
 
 Layout changes update the rendered cards, collision dimensions, local illumination and entrance origin together. Collision history resets when card dimensions change to avoid treating a slider edit as impact velocity.
 
@@ -16,7 +20,7 @@ The **Card style** selector compares the classic hologram with **Cyberpunk HUD**
 
 HUD labels are drawn once into a shared canvas texture atlas (`src/lib/projectOrbitHud.ts`), with a unique number per card. They follow the same curved surface and mirrored back face as the video. The atlas is disposed when the orbit unmounts.
 
-**Glitch intensity** restores the original Featured Projects horizontal slice jitter and RGB separation across the complete card, including its HUD, frame and halo. Each card uses a different time offset; the effect runs during entrance and idle. The default intensity is 0.38; zero disables it, and reduced motion always disables it. Shifted rows use the padded curved surface, so they can extend outside the original frame.
+**Glitch intensity** controls the horizontal jitter and RGB separation across the complete card, including its HUD, frame and halo. Each card uses a different time offset during entrance and idle. The default intensity is 0.22. Zero disables it, and reduced motion always disables it. Shifted rows use the padded curved surface, so they can extend outside the original frame.
 
 **Glitch scope** switches between **Whole card** (the default) and **Image / video only**. Media-only keeps the frame, HUD and halo stable while jitter and RGB separation affect the image inside its media window. The scope is saved by **Save to site** and restored with kept variants.
 

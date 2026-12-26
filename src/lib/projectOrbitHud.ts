@@ -1,7 +1,8 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
 import { CONFIG } from "@/config/constants";
+import { orbitProjects } from "@/data/content";
 
-export function createProjectOrbitHud(title: string) {
+export function createProjectOrbitHud() {
   const C = CONFIG.projectOrbit.HUD;
   const width = C.TEXTURE_WIDTH;
   const height = Math.round(width / CONFIG.projectPreview.ASPECT);
@@ -10,6 +11,7 @@ export function createProjectOrbitHud(title: string) {
   canvas.height = height * C.ATLAS_ROWS;
   const context = canvas.getContext("2d")!;
   for (let index = 0; index < C.ATLAS_COLUMNS * C.ATLAS_ROWS; index++) {
+    const { title } = orbitProjects[index % orbitProjects.length];
     context.save();
     context.translate(index % C.ATLAS_COLUMNS * width, Math.floor(index / C.ATLAS_COLUMNS) * height);
     const line = (points: number[][], color: string, thickness = 1) => {

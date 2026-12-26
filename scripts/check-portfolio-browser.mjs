@@ -117,8 +117,8 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
       return { tag: link.tagName, label: link.getAttribute('aria-label'), href: link.getAttribute('href'), clip: getComputedStyle(link).clipPath, outline: getComputedStyle(link).outlineStyle };
     })()`);
     assert.equal(external.tag, "A");
-    assert.ok(external.label.startsWith("Visit live site:"));
-    assert.ok(external.href.startsWith("https://"));
+    assert.ok(external.label.startsWith("Open project link:"));
+    assert.match(external.href, /^(https:\/\/|\/media\/projects\/)/);
     assert.equal(external.clip, "none");
     assert.equal(external.outline, "solid");
     await key("Tab", "Tab", 9);
@@ -158,7 +158,7 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
       })()`, "scroll owner restored after history study close");
       assert.ok(Math.abs(await evaluate("scrollY") - historyScroll) < 1, "Closing a history study must preserve the browser-restored reading position");
     }
-    results.push(`PASS: ${scenario.name} native keyboard actions, reading, visible focus and live-site link${scenario.reduced ? "; reduced-motion reading and fine reflow clamp" : scenario.name === "wide-fine" ? "; workstation history handoff and preserved browser scroll" : ""}`);
+    results.push(`PASS: ${scenario.name} native keyboard actions, reading, visible focus and project link${scenario.reduced ? "; reduced-motion reading and fine reflow clamp" : scenario.name === "wide-fine" ? "; workstation history handoff and preserved browser scroll" : ""}`);
   }
   await send("Emulation.clearDeviceMetricsOverride");
   await send("Emulation.setEmulatedMedia", { features: [] });

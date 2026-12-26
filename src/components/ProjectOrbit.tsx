@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { Box3, BufferGeometry, DoubleSide, Group, MathUtils, Matrix4, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, Vector4, VideoTexture } from "three";
 import { CONFIG } from "@/config/constants";
-import { projectsData } from "@/data/content";
+import { PROJECT_ORBIT_MEDIA } from "@/data/content";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useAnimationContext } from "@/context/AnimationContext";
@@ -21,7 +21,11 @@ import { fitHeroOrbitSlot, heroModelSlot } from "@/lib/heroModelPlacement";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 
 const C = CONFIG.projectOrbit;
-const project = projectsData.find((project) => project.slug === "controller-configurator")!;
+
+function tileCover(width: number, height: number) {
+  const aspect = width * PROJECT_ORBIT_MEDIA.rows / (height * PROJECT_ORBIT_MEDIA.columns);
+  return new Vector2(Math.max(1, PROJECT_ORBIT_ASPECT / aspect), Math.max(1, aspect / PROJECT_ORBIT_ASPECT));
+}
 
 export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, skullRef }: {
   colliderRef: RefObject<ProjectOrbitCollider>;
@@ -29,7 +33,7 @@ export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, 
   skullGeometry: BufferGeometry;
   skullRef: RefObject<Group | null>;
 }) {
-  const texture = useTexture(project.preview, (loaded) => {
+  const texture = useTexture(PROJECT_ORBIT_MEDIA.preview, (loaded) => {
     loaded.colorSpace = SRGBColorSpace;
     loaded.needsUpdate = true;
   });
@@ -70,11 +74,13 @@ export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, 
   const layout = useMemo(() => projectOrbitLayout({ count: settings.count, gap: settings.gap, cardScale: settings.cardScale }), [settings.count, settings.gap, settings.cardScale]);
   const collisionShape = useMemo(() => projectOrbitCollisionShape(layout), [layout]);
   const geometries = useMemo(() => Array.from({ length: layout.count }, (_, index) => createProjectOrbitGeometry(radius, layout, index)), [radius, layout]);
-  const hudTexture = useMemo(() => createProjectOrbitHud(project.title), []);
+  const hudTexture = useMemo(() => createProjectOrbitHud(), []);
   useEffect(() => () => hudTexture.dispose(), [hudTexture]);
+  const posterCover = useMemo(() => {
+    const image = texture.image as HTMLImageElement;
+    return tileCover(image.width, image.height);
+  }, [texture]);
   const material = useMemo(() => {
-    const image = texture.image as { width: number; height: number };
-    const aspect = image.width / image.height;
     return new ShaderMaterial({
       vertexShader: projectOrbitVertexShader,
       fragmentShader: projectOrbitFragmentShader,
@@ -84,7 +90,7 @@ export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, 
         uHudStyle: { value: 0 },
         uHudDetail: { value: 0 },
         uVideo: { value: false },
-        uCover: { value: new Vector2(Math.max(1, PROJECT_ORBIT_ASPECT / aspect), Math.max(1, aspect / PROJECT_ORBIT_ASPECT)) },
+        uCover: { value: posterCover },
         uAspect: { value: PROJECT_ORBIT_ASPECT },
         uRadius: { value: C.CORNER_RADIUS },
         uBorder: { value: C.BORDER_WIDTH },
@@ -116,10 +122,10 @@ export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, 
       forceSinglePass: true,
       toneMapped: false,
     });
-  }, [texture, hudTexture, radius, layout]);
+  }, [texture, hudTexture, posterCover, radius, layout]);
 
   useEffect(() => {
-    if (!videoAllowed || !project.loop) return;
+    if (!videoAllowed) return;
     const video = document.createElement("video");
     video.muted = true;
     video.loop = true;
@@ -133,11 +139,15 @@ export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, 
       if (current.active) void video.play().catch(() => undefined);
     };
     const ready = () => {
-      const aspect = video.videoWidth / video.videoHeight;
-      if (!Number.isFinite(aspect) || aspect <= 0) return;
+      if (!video.videoWidth || !video.videoHeight) return;
       material.uniforms.uMap.value = videoTexture;
       material.uniforms.uVideo.value = true;
-      material.uniforms.uCover.value.set(Math.max(1, PROJECT_ORBIT_ASPECT / aspect), Math.max(1, aspect / PROJECT_ORBIT_ASPECT));
+      material.uniforms.uCover.value = tileCover(video.videoWidth, video.videoHeight);
+    };
+    const showPoster = () => {
+      material.uniforms.uMap.value = texture;
+      material.uniforms.uVideo.value = false;
+      material.uniforms.uCover.value = posterCover;
     };
     const visibility = () => {
       if (document.hidden) {
@@ -146,25 +156,23 @@ export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, 
       }
     };
     video.addEventListener("playing", ready);
+    video.addEventListener("error", showPoster);
     document.addEventListener("pointerdown", play);
     document.addEventListener("visibilitychange", visibility);
-    video.src = project.loop;
+    video.src = PROJECT_ORBIT_MEDIA.loop;
     return () => {
       playback.current = null;
       video.removeEventListener("playing", ready);
+      video.removeEventListener("error", showPoster);
       document.removeEventListener("pointerdown", play);
       document.removeEventListener("visibilitychange", visibility);
       video.pause();
       video.removeAttribute("src");
       video.load();
-      material.uniforms.uMap.value = texture;
-      material.uniforms.uVideo.value = false;
-      const image = texture.image as { width: number; height: number };
-      const aspect = image.width / image.height;
-      material.uniforms.uCover.value.set(Math.max(1, PROJECT_ORBIT_ASPECT / aspect), Math.max(1, aspect / PROJECT_ORBIT_ASPECT));
+      showPoster();
       videoTexture.dispose();
     };
-  }, [material, texture, videoAllowed]);
+  }, [material, texture, posterCover, videoAllowed]);
 
   useEffect(() => () => geometries.forEach((geometry) => geometry.dispose()), [geometries]);
   useEffect(() => () => material.dispose(), [material]);
@@ -186,14 +194,14 @@ export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, 
     currentMaterial.uniforms.uTime.value = reducedMotion ? 0 : state.clock.elapsedTime;
     currentMaterial.uniforms.uGlitch.value = reducedMotion ? 0 : settings.glitch;
     currentMaterial.uniforms.uGlitchMediaOnly.value = settings.glitchScope === "media" ? 1 : 0;
-    const videoActive = present && exit < 1 && qualityTier !== "low" && !reducedMotion && !document.hidden;
+    const intro = entrance.current;
+    const videoActive = present && intro.complete && exit < 1 && videoAllowed && !document.hidden;
     const currentPlayback = playback.current;
     if (currentPlayback && currentPlayback.active !== videoActive) {
       currentPlayback.active = videoActive;
       if (videoActive) void currentPlayback.video.play().catch(() => undefined);
       else currentPlayback.video.pause();
     }
-    const intro = entrance.current;
     if (!startTrigger) {
       intro.elapsed = 0;
       intro.started = false;

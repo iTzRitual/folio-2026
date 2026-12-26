@@ -163,12 +163,16 @@ const FRAGMENT_MAP = /* glsl */ `
   previewCover = max(previewMask.r, max(previewMask.g, previewMask.b));
 
   vec4 centerSample = texture2D(map, uv);
-  diffuseColor *= vec4(
+  vec4 previewSample = vec4(
     texture2D(map, uv + offset).r,
     centerSample.g,
     texture2D(map, uv - offset).b,
     centerSample.a
   );
+  #ifdef DECODE_VIDEO_TEXTURE
+    previewSample = sRGBTransferEOTF(previewSample);
+  #endif
+  diffuseColor *= previewSample;
 }
 #endif
 `;
@@ -301,40 +305,52 @@ function ensureLoopVideo() {
  * hundred milliseconds to decode one, which lands inside the plate's own
  * entrance, and the still has to cover that gap.
  */
-function useProjectLoopTexture(preview: string | null, enabled: boolean) {
+function useProjectLoopTexture(src: string | undefined) {
     // Which source has a frame on the texture, rather than a ready flag: the
     // answer is then derived per render, so switching projects un-readies the
     // loop without anything having to write the flag back.
-    const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
-    const src = enabled && preview ? PROJECT_LOOP_SOURCES[preview] : undefined;
+    const request = useMemo(() => src ? { src } : null, [src]);
+    const [loaded, setLoaded] = useState<typeof request>(null);
 
     useEffect(() => {
-        if (!src) {
+        if (!request) {
             loopVideo?.pause();
             return;
         }
 
         const video = ensureLoopVideo();
-        const onReady = () => setLoadedSrc(src);
+        const url = new URL(request.src, window.location.href).href;
+        const onReady = () => {
+            if (video.currentSrc === url && video.readyState >= video.HAVE_CURRENT_DATA) {
+                setLoaded(request);
+            }
+        };
+        const onError = () => setLoaded(null);
+        const updatePlayback = () => {
+            if (document.hidden) video.pause();
+            else void video.play().catch(() => {});
+        };
         video.addEventListener("loadeddata", onReady);
         // Re-entering an already decoded loop fires no load event, only this.
         video.addEventListener("playing", onReady);
-
-        const sourceChanged = video.src !== new URL(src, window.location.href).href;
-        if (sourceChanged) {
-            video.src = src;
-            video.currentTime = 0;
-        }
-        void video.play().catch(() => {});
+        video.addEventListener("error", onError);
+        const timer = window.setTimeout(() => {
+            if (video.src !== url) video.src = url;
+            document.addEventListener("visibilitychange", updatePlayback);
+            updatePlayback();
+        }, video.src === url ? 0 : CONFIG.projectPreview.SWAP_GLITCH_DURATION * 1000);
 
         return () => {
+            window.clearTimeout(timer);
             video.removeEventListener("loadeddata", onReady);
             video.removeEventListener("playing", onReady);
+            video.removeEventListener("error", onError);
+            document.removeEventListener("visibilitychange", updatePlayback);
             video.pause();
         };
-    }, [src]);
+    }, [request]);
 
-    return src !== undefined && loadedSrc === src ? loopVideoTexture : null;
+    return request && loaded === request ? loopVideoTexture : null;
 }
 
 // Deliberately goes through begin_vertex: the curl replaces that include, and
@@ -386,8 +402,7 @@ void main() {
 export function ProjectPreviewOverlay() {
     const { viewport, size } = useThree();
     const reel = projectReel(size.width, size.height);
-    const { inputMode, qualityTier } =
-        useSceneCapabilities();
+    const { inputMode } = useSceneCapabilities();
     const { progressRef } = useHeroTransition();
     const prefersReducedMotion = usePrefersReducedMotion();
     const debug = useDebugSettings();
@@ -446,10 +461,8 @@ export function ProjectPreviewOverlay() {
 
     // Dropped as soon as the hover ends: the exit glitch covers the plate
     // falling back to the still, and nothing is left decoding off screen.
-    const loopTexture = useProjectLoopTexture(
-        active ? shownPreview : null,
-        !prefersReducedMotion && (reel.compact || qualityTier !== "low"),
-    );
+    const loopSource = shownPreview ? PROJECT_LOOP_SOURCES[shownPreview] : undefined;
+    const loopTexture = useProjectLoopTexture(active && !prefersReducedMotion ? loopSource : undefined);
     const stillTexture = shownPreview ? (textures[shownPreview] ?? null) : null;
     const plateTexture = loopTexture ?? stillTexture;
 
@@ -774,8 +787,8 @@ export function ProjectPreviewOverlay() {
         );
         // Both resting terms belong to the plate only while it rides the
         // cursor. Placed, it is being read.
-        const rest = (1 - charge) * control.follow;
-        const restGlitch = prefersReducedMotion ? 0 : rest * cfg.REST_GLITCH;
+        const rest = loopSource || prefersReducedMotion ? 0 : (1 - charge) * control.follow;
+        const restGlitch = rest * cfg.REST_GLITCH;
         previewUniforms.uPreviewSplit.value.set(
             travelX * tuning.aberrationMult + rest * cfg.REST_ABERRATION,
             travelY * tuning.aberrationMult,
@@ -783,7 +796,7 @@ export function ProjectPreviewOverlay() {
         // A hovered plate is a dimmed thumbnail and a charged one is on its way
         // to the live site; a placed one is the case study's opening frame, so
         // it comes up to the same full grade over the flight.
-        const graded = Math.max(charge, 1 - control.follow);
+        const graded = loopSource ? 1 : Math.max(charge, 1 - control.follow);
         previewUniforms.uPreviewTune.value.set(
             THREE.MathUtils.lerp(
                 cfg.TUNE_SATURATION[0],
