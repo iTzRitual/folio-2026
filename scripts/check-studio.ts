@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  Camera, DataTexture, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, RepeatWrapping, Vector3, Vector4,
+  Camera, DataTexture, Group, MathUtils, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, RepeatWrapping, Vector3, Vector4,
   ShaderLib, ShaderMaterial, Texture, type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from "three";
 import { gripMaterial } from "@/components/Hands/material";
+import { createPaperSurface } from "@/components/RecordContact/paper";
 import { crtBounce } from "@/components/Workstation/crtLight";
 import { applyDeskFinish } from "@/components/Workstation/deskFinishes";
 import { createSunshaft, sunlightProjection } from "@/components/Workstation/sunshaft";
@@ -148,10 +149,29 @@ for (const material of [paperHand, phoneHand]) {
 }
 releasePhone();
 assert.equal(phoneHand.customProgramCacheKey(), originalPhoneKey);
-const reveal = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
-phoneHand.onBeforeCompile(reveal, renderer);
-assert.doesNotMatch(reveal.fragmentShader, /#define STUDIO_ROOM|crtLightMap|duskDepth/);
-assert.match(reveal.vertexShader, /vScreenLight/);
+const detached = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
+phoneHand.onBeforeCompile(detached, renderer);
+assert.doesNotMatch(detached.fragmentShader, /#define STUDIO_ROOM|crtLightMap|duskDepth/);
+assert.match(detached.vertexShader, /vScreenLight/);
+const stock = new Texture();
+const pageInk = new Texture();
+const page = createPaperSurface(stock, pageInk);
+const sheet = new Mesh(page.mesh.geometry, page.mesh.material);
+const releaseSheet = studio.add(sheet);
+const sheetShader = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
+sheet.material.onBeforeCompile(sheetShader, renderer);
+assert.equal(sheetShader.uniforms.viewToWindow, program.uniforms.viewToWindow);
+assert.equal(sheetShader.uniforms.crtLightMap, program.uniforms.crtLightMap);
+assert.match(sheetShader.vertexShader, /cross\(dx, dy\)/);
+assert.match(sheetShader.fragmentShader, /ACESFilmicToneMapping[\s\S]*sheetColor, reading/);
+for (const lift of [0, .35, 1, .6, 0, 1]) {
+  page.update(lift, 1 / 60, true, 16 / 9, lift);
+  assert.equal(sheetShader.uniforms.reading.value, MathUtils.smootherstep(lift, CONFIG.workstation.PAPER.READ_LIGHT, 1));
+}
+releaseSheet();
+page.dispose();
+stock.dispose();
+pageInk.dispose();
 studio.dispose();
 paperHand.dispose();
 phoneHand.dispose();

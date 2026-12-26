@@ -86,17 +86,22 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
       ).applyMatrix4(matrix);
       focus.set(0,0,-1).applyQuaternion(camera.quaternion).multiplyScalar(scale * .86).add(camera.position);
       focus.lerp(aim, t + .12 * bend);
-      if (portrait) {
-        const follow = MathUtils.smootherstep(contact.progress, paper.TRACK_START, paper.TOUCH) *
-          (1 - MathUtils.smootherstep(contact.progress, paper.LIFT_START, paper.LIFT_END));
+      const follow = MathUtils.smootherstep(contact.progress, paper.TRACK_START, paper.TOUCH) *
+        (1 - MathUtils.smootherstep(contact.progress, paper.TRACK_RELEASE, paper.LIFT_END));
+      if (follow > 0) {
+        const { aspect, weight } = portrait ? paper.TRACK_PORTRAIT : paper.TRACK_LANDSCAPE;
+        const tracking = MathUtils.lerp(weight[0], weight[1], MathUtils.smoothstep(camera.aspect, aspect[0], aspect[1]));
         const sheetX = MathUtils.lerp(paper.REST_X, paperEdgeX, paperDrag(contact.progress));
         aim.set(x + sheetX, y + paper.TRACK_HEIGHT, z + paper.REST_Z).applyMatrix4(matrix);
-        focus.lerp(aim, paper.TRACK_WEIGHT * follow);
+        focus.lerp(aim, tracking * follow);
       }
       camera.position.lerp(end, t);
       camera.position.x -= scale * .145 * bend;
       camera.position.y += scale * .074 * bend;
       camera.position.z += scale * .09 * bend;
+      const clearance = paper.TRACK_CLEARANCE;
+      const extra = clearance.distance * (1 - MathUtils.smoothstep(camera.aspect, ...clearance.aspect));
+      if (extra > 0) camera.position.lerp(focus, -extra * follow);
       camera.lookAt(focus);
       if (framing.roll) camera.rotateZ(MathUtils.degToRad(framing.roll) * t);
     },

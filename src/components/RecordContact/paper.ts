@@ -1,5 +1,6 @@
-import { DoubleSide, MathUtils, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Texture } from "three";
+import { DoubleSide, MathUtils, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Texture } from "three";
 import { CONFIG } from "@/config/constants";
+import { contactShader, createFingerContact } from "./fingerContact";
 import { edgeTilt, paperDrag, paperAngle, paperHeight, paperEdgeX, paperWidth } from "./letterPose";
 
 const paper = CONFIG.workstation.PAPER;
@@ -82,8 +83,10 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
       }
     `,
   });
+  const fingers = createFingerContact();
   const uniforms = {
-    separation,
+    ...fingers.uniforms,
+    reading: { value: 0 },
     stock: { value: stock },
     ink: { value: ink },
     bend: { value: 0 },
@@ -92,69 +95,78 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
     peel: { value: 0 },
     pressure: { value: 0 },
   };
-  const material = new ShaderMaterial({
-    uniforms,
-    side: DoubleSide,
-    toneMapped: false,
-    vertexShader: `
-      uniform float bend, curl, separation, peel;
-      varying vec2 vUv;
-      varying float shade;
-
+  const material = new MeshStandardMaterial({ side: DoubleSide, roughness: paper.ROUGHNESS });
+  material.customProgramCacheKey = () => "contact-sheet";
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = `
+      uniform float bend, curl, peel;
+      varying vec2 vSheet;
       vec2 arc(float distance, float curvature) {
         if (abs(curvature) < .001) return vec2(distance, 0.);
         float angle = distance * curvature;
         float halfSine = sin(angle * .5);
         return vec2(sin(angle), 2. * halfSine * halfSine) / curvature;
       }
-
-      void main() {
-        vUv = uv;
+    ` + shader.vertexShader
+      .replace("#include <beginnormal_vertex>", `
+        #include <beginnormal_vertex>
+        vSheet = position.xy;
         vec2 axis = normalize(vec2(1., ${paper.BEND_SLOPE.toFixed(3)}));
         vec2 grip = vec2(${(paper.SUPPORT_WIDTH - paperWidth / 2).toFixed(3)}, ${paper.SUPPORT_Y.toFixed(3)});
         vec2 local = position.xy - grip;
         float reach = max(0., dot(local, axis));
         float curve = bend / ${(paperWidth - paper.SUPPORT_WIDTH).toFixed(3)};
         vec2 edge = arc(reach, curve);
-        vec3 p = position;
-        p.xy += axis * (edge.x - reach);
-        p.z += edge.y;
+        vec3 sheet = position;
+        sheet.xy += axis * (edge.x - reach);
+        sheet.z += edge.y;
         float fold = curl / ${paperHeight.toFixed(3)};
         vec2 corner = arc(local.y, fold);
-        p.y += corner.x - local.y;
-        p.z += corner.y;
+        sheet.y += corner.x - local.y;
+        sheet.z += corner.y;
         float radius = ${(paperWidth - paper.EDGE_SUPPORT).toFixed(3)};
         float lengthFree = max(0., position.x + ${(paperWidth / 2 - paper.EDGE_SUPPORT).toFixed(3)});
         vec2 lift = arc(lengthFree, peel / radius);
-        p.xz += lift - vec2(lengthFree, 0.);
-        float angle = reach * curve + peel * (lengthFree / radius - 1.);
-        shade = mix(.84, 1., separation) - .32 * (1. - cos(angle)) - .18 * abs(sin(angle)) + .4 * local.y * fold;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
-      }
-    `,
-    fragmentShader: `
+        sheet.xz += lift - vec2(lengthFree, 0.);
+        float roll = reach * curve;
+        float turn = lengthFree * peel / radius;
+        float twist = local.y * fold;
+        vec3 gradient = vec3(axis * (cos(roll) - 1.), sin(roll));
+        vec3 dx = vec3(cos(turn), 0., sin(turn)) + axis.x * gradient;
+        vec3 dy = vec3(0., cos(twist), sin(twist)) + axis.y * gradient;
+        objectNormal = normalize(cross(dx, dy));
+      `)
+      .replace("#include <begin_vertex>", "vec3 transformed = sheet;");
+    shader.fragmentShader = `
+      ${contactShader}
       uniform sampler2D stock, ink;
-      uniform float printAmount, pressure;
-      varying vec2 vUv;
-      varying float shade;
-
-      void main() {
-        vec3 base = texture2D(stock, vUv).rgb;
-        vec4 print = texture2D(ink, vUv);
-        vec2 delta = (vUv - vec2(0., .5)) * vec2(${paperWidth}, ${paperHeight}) - vec2(${paper.GRIP_INSET}, ${paper.GRIP_Y});
-        float mask = clamp((length(delta) - ${paper.GRIP_PRINT_RADIUS}) / ${paper.GRIP_PRINT_FEATHER}, 0., 1.);
+      uniform float printAmount, pressure, reading;
+      varying vec2 vSheet;
+    ` + shader.fragmentShader
+      .replace("#include <color_fragment>", `
+        vec2 pageUv = vSheet / vec2(${paperWidth}, ${paperHeight}) + .5;
+        vec3 base = texture2D(stock, pageUv).rgb;
+        vec4 print = texture2D(ink, pageUv);
+        vec2 gripDelta = vSheet - vec2(${paper.GRIP_INSET - paperWidth / 2}, ${paper.GRIP_Y});
+        float mask = clamp((length(gripDelta) - ${paper.GRIP_PRINT_RADIUS}) / ${paper.GRIP_PRINT_FEATHER}, 0., 1.);
         float overlay = (1. - printAmount) * mask;
         float coverage = print.a * (1. - overlay) / max(.001, 1. - print.a * overlay);
-        vec3 color = mix(sqrt(base), sqrt(print.rgb), gl_FrontFacing ? coverage : print.a * .06);
-        float pad = 1. - smoothstep(.002, .015, length(delta));
-        float palm = 1. - smoothstep(0., .046, length((delta + vec2(.015, .01)) * vec2(1., .7)));
-        gl_FragColor = vec4(color * color * shade * (1. - pressure * (.36 * pad + .24 * palm)), 1.);
-        #include <colorspace_fragment>
-      }
-    `,
-  });
+        vec3 sheetColor = mix(sqrt(base), sqrt(print.rgb), gl_FrontFacing ? coverage : print.a * .06);
+        float pad = 1. - smoothstep(.002, .015, length(gripDelta));
+        float palm = 1. - smoothstep(0., .046, length((gripDelta + vec2(.015, .01)) * vec2(1., .7)));
+        float occlusion = max(pressure * (.36 * pad + .24 * palm), fingerShadow(vSheet) * ${paper.CONTACT_DENSITY});
+        sheetColor *= sheetColor * (1. - occlusion);
+        diffuseColor.rgb *= sheetColor;
+      `)
+      .replace("#include <tonemapping_fragment>", `
+        #include <tonemapping_fragment>
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, sheetColor, reading);
+      `);
+  };
   return {
     mesh: { geometry, material },
+    projectHand: fingers.project,
     shadow: { geometry, material: shadow },
     setPrint(image: HTMLImageElement | null) {
       if (image && image !== alternate.image) {
@@ -166,7 +178,9 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
     update(lift: number, dt: number, still: boolean, aspect: number, progress: number) {
       const drag = paperDrag(progress);
       uniforms.peel.value = edgeTilt(progress, lift);
-      uniforms.pressure.value = MathUtils.smootherstep(progress, paper.REACH_START + .08, paper.TOUCH);
+      uniforms.reading.value = MathUtils.smootherstep(lift, paper.READ_LIGHT, 1);
+      uniforms.pressure.value = MathUtils.smootherstep(progress, paper.DRAG_END, paper.UNDER_EDGE);
+      if (progress <= paper.REACH_START) uniforms.contact.value = 0;
       const { bend, curl, flat } = flex(lift, dt, still);
       angle.value = paperAngle(aspect, drag);
       centerX.value = MathUtils.lerp(paper.REST_X, paperEdgeX, drag);

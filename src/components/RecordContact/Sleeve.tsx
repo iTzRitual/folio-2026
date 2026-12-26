@@ -165,9 +165,9 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     {contact.messages && <Suspense fallback={null}><ContactPhone contact={contact} putDown={putDown} /></Suspense>}
     <mesh ref={shadow} {...surface.shadow} raycast={() => null} />
     <group ref={letter}>
-      <mesh ref={page} {...surface.mesh} />
+      <mesh ref={page} name="ContactSheet" {...surface.mesh} />
       <group ref={hand} visible={false}>
-        <Suspense fallback={null}><LetterHand progress={handProgress} /></Suspense>
+        <Suspense fallback={null}><LetterHand progress={handProgress} projectHand={surface.projectHand} /></Suspense>
       </group>
     </group>
     <group position={[x,y,z]} scale={w.turntableScale} rotation-y={w.turntableRotation.y*Math.PI/180}>

@@ -4,6 +4,22 @@ import { applyReadingPose, paperWidth } from "../RecordContact/letterPose";
 import { gripMaterial } from "./material";
 
 const paper = CONFIG.workstation.PAPER;
+const hand = paper.HAND;
+const keyframes = [
+  [hand.RELAXED, 0],
+  [hand.SPREAD, .56],
+  [paper.TOUCH, 0],
+  [hand.LOAD, .96],
+  [paper.DRAG_END, 0],
+  [hand.RELEASE, 1],
+  [hand.SWEEP, .9],
+  [hand.TURN, 1],
+  [hand.HOOK, 1],
+  [hand.INSERT, 1],
+  [paper.UNDER_EDGE, .28],
+  [hand.SUPPORT, .94],
+  [paper.SETTLE_AT, 0],
+] as const;
 
 function prepareGrip(source: Object3D, subject: "paper" | "phone") {
   const mesh = source.getObjectByName("Grip") as Mesh | undefined;
@@ -15,36 +31,51 @@ function prepareGrip(source: Object3D, subject: "paper" | "phone") {
   return { model, weights: model.morphTargetInfluences!, dispose: () => material.dispose() };
 }
 
-function interpolate(weights: number[], frame: number) {
-  const index = Math.floor(frame);
-  const t = frame - index;
-  const t2 = t * t;
-  const t3 = t * t2;
-  const last = weights.length - 1;
+function poseWeights(weights: number[], progress: number) {
+  const last = keyframes.length - 1;
+  let i = 0;
+  while (i < last - 1 && progress >= keyframes[i + 1][0]) i++;
+  const [start, outgoing] = keyframes[i];
+  const [end, incoming] = keyframes[i + 1];
+  const span = end - start;
+  const u = MathUtils.clamp((progress - start) / span, 0, 1);
+  const t = u * u * (3 - 2 * u);
   weights.fill(0);
-  if (index > 1) weights[index - 2] = t2 - .5 * (t + t3);
-  if (index > 0) weights[index - 1] = 1 - 2.5 * t2 + 1.5 * t3;
-  weights[Math.min(index, last)] += .5 * t + 2 * t2 - 1.5 * t3;
-  weights[Math.min(index + 1, last)] += .5 * (t3 - t2);
+  weights[i] = 1 - t;
+  weights[i + 1] = t;
+  if (outgoing) {
+    const exit = outgoing * u * (1 - u) ** 2 * span / (end - keyframes[i - 1][0]);
+    weights[i - 1] -= exit;
+    weights[i + 1] += exit;
+  }
+  if (incoming) {
+    const enter = incoming * u * u * (1 - u) * span / (keyframes[i + 2][0] - start);
+    weights[i] += enter;
+    weights[i + 2] -= enter;
+  }
 }
 
 export function createPaper(source: Object3D) {
   const { model, weights, dispose } = prepareGrip(source, "paper");
-  const pinch = model.morphTargetDictionary?.Pinch;
-  const turnFrames = pinch === undefined ? weights.length : pinch + 1;
   model.scale.setScalar(.001);
 
-  function pose(progress: number, aspect: number) {
-    const slide = 1 - MathUtils.smootherstep(progress, paper.REACH_START, paper.TOUCH);
-    const turn = MathUtils.smootherstep(progress, paper.PINCH_START, paper.LIFT_START);
+  function pose(progress: number, aspect: number, cameraProgress = progress) {
+    const remaining = 1 - MathUtils.smootherstep(progress, paper.REACH_START, paper.TOUCH);
+    const slide = MathUtils.lerp(remaining, remaining * remaining, hand.REACH_EASE);
     const settle = MathUtils.smootherstep(progress, paper.LIFT_START, paper.SETTLE_AT);
-    interpolate(weights, turn * turnFrames + settle * (weights.length - turnFrames));
     const wide = MathUtils.smoothstep(aspect, .52, 1.42);
-    model.rotation.set(.08 * slide, -.14 * slide, -.15 * slide - .07 * wide * settle, "ZYX");
+    const arc = Math.sin(Math.PI * slide);
+    const approach = 1 - MathUtils.smootherstep(cameraProgress, ...hand.CAMERA_BLEND);
+    const open = approach * (1 - MathUtils.smootherstep(progress, paper.DRAG_END, hand.TURN));
+    const scoop = MathUtils.smootherstep(progress, paper.PINCH_START, paper.UNDER_EDGE) * (1 - settle);
+    const pressYaw = MathUtils.lerp(hand.PRESS_YAW[0], hand.PRESS_YAW[1], wide);
+    const pinchYaw = MathUtils.lerp(hand.PINCH_YAW[0], hand.PINCH_YAW[1], wide);
+    poseWeights(weights, progress);
+    model.rotation.z = pressYaw * open + hand.REACH_YAW * slide + pinchYaw * scoop + hand.READ_YAW * wide * settle;
     model.position.set(
-      -paperWidth / 2 - .37 * slide,
-      paper.GRIP_Y - .19 * slide,
-      .12 * slide + .015 * Math.sin(Math.PI * slide),
+      -paperWidth / 2 + hand.PRESS_X * open - hand.REACH_X * slide * slide + hand.ARC_X * arc * approach,
+      paper.GRIP_Y - hand.REACH_Y * slide - hand.ARC_Y * arc * approach,
+      hand.REACH_Z * slide + hand.ARC_Z * arc,
     );
     applyReadingPose(model.position, aspect, progress);
   }

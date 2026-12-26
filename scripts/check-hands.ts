@@ -5,7 +5,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { createPaper, createPhone } from "@/components/Hands/grip";
 import { createRecordJourney } from "@/components/RecordContact/camera";
-import { createLetterPose, createReadingGrip, paperLift, paperWidth } from "@/components/RecordContact/letterPose";
+import { createLetterPose, createReadingGrip, paperHeight, paperLift, paperWidth } from "@/components/RecordContact/letterPose";
 import { CONFIG } from "@/config/constants";
 import { DEBUG_DEFAULTS } from "@/config/debugSettings";
 import { portraitDesk } from "@/lib/mobileComposition";
@@ -16,7 +16,7 @@ const frame = { screenCenter: new Vector3(0, 0, -.0095), screenWidth: .352, scre
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 async function asset(url: string) {
-  const bytes = new Uint8Array(readFileSync("public" + url));
+  const bytes = new Uint8Array(readFileSync("public" + url.split("?")[0]));
   return (await loader.parseAsync(bytes.buffer, "")).scene;
 }
 
@@ -114,8 +114,11 @@ function testPaper(rig: ReturnType<typeof createPaper>, aspect: number) {
   const vertices = sample(rig.model);
   const cabinetMatrix = cabinetPose(aspect);
   const local = new Vector3();
-  const samples = [.31, .36, .41, paper.TOUCH, .482, .495,
-    ...Array.from({ length: 42 }, (_, i) => .5 + i * .004),
+  const positions = new Float64Array(rig.model.geometry.attributes.position.count * 3);
+  const triangles = rig.model.geometry.index!.array;
+  const samples = [.31, .36, .41, paper.TOUCH, .482, .495, paper.DRAG_END,
+    ...Array.from({ length: 30 }, (_, i) => .35 + i * .005),
+    ...Array.from({ length: 54 }, (_, i) => .5 + i * .004),
     paper.UNDER_EDGE, paper.LIFT_START, .71, .735, .768, .81, .842, .885, .93, .97, 1];
   samples.sort((x, y) => x - y);
   const witness = new Map<number, Vector3>();
@@ -125,9 +128,12 @@ function testPaper(rig: ReturnType<typeof createPaper>, aspect: number) {
     rig.pose(t, aspect);
     let above = Infinity, below = Infinity, clearance = Infinity, extent = 0;
     const sum = new Vector3();
+    let cursor = 0;
     vertices(v => {
       sum.add(v);
       v.add(offset);
+      v.toArray(positions, cursor);
+      cursor += 3;
       local.copy(v).applyMatrix4(matrix);
       clearance = Math.min(clearance, Math.max(Math.abs(local.x) - cabinet.x / 2, local.y, Math.abs(local.z) - cabinet.z / 2));
       const x = v.x + paperWidth / 2;
@@ -140,6 +146,16 @@ function testPaper(rig: ReturnType<typeof createPaper>, aspect: number) {
       }
     });
     const details = `p=${t} aspect=${aspect} page=${index + 1}`;
+    for (let i = 0; i < triangles.length; i++) {
+      const a = triangles[i] * 3;
+      const b = triangles[i % 3 === 2 ? i - 2 : i + 1] * 3;
+      const za = positions[a + 2], zb = positions[b + 2];
+      if ((za < 0) === (zb < 0)) continue;
+      const ratio = za / (za - zb);
+      const x = MathUtils.lerp(positions[a], positions[b], ratio);
+      const y = MathUtils.lerp(positions[a + 1], positions[b + 1], ratio);
+      assert.ok(Math.abs(x) > paperWidth / 2 || Math.abs(y) > paperHeight / 2, `Mesh edge cuts through the sheet at ${details}`);
+    }
     assert.ok(clearance > 0, `Hand intersects the cabinet at ${details} by ${-1000 * clearance} mm`);
     if (t >= paper.TOUCH) assert.ok(above < .00065, `Thumb loses the page at ${details} by ${1000 * above} mm`);
     if (t >= paper.LIFT_START) assert.ok(below < .0016, `Missing support under the page at ${details} by ${1000 * below} mm`);
@@ -147,6 +163,119 @@ function testPaper(rig: ReturnType<typeof createPaper>, aspect: number) {
     const previous = witness.get(t);
     if (previous) assert.ok(previous.distanceTo(sum) < 1e-7, `Non-reversible grip at ${details}`);
     witness.set(t, sum);
+  }
+}
+
+const cuffRim = [23950, 23910, 23870, 23830];
+const forearm = [26510, 26470, 26430, 26390];
+
+function centerOf(mesh: Mesh, indices: number[]) {
+  const point = new Vector3();
+  const sum = new Vector3();
+  for (const index of indices) sum.add(mesh.getVertexPosition(index, point));
+  return sum.divideScalar(indices.length);
+}
+
+function testPickupFraming(rig: ReturnType<typeof createPaper>) {
+  const corner = new Vector3();
+  for (const [width, height] of [[320, 960], [360, 915], [390, 844], [768, 1024], [1024, 1024], [1280, 960], [1440, 900], [1920, 1080], [2560, 1080], [3840, 1080]]) {
+    const aspect = width / height;
+    const pose = cabinetPose(aspect, height);
+    for (let frame = 0; frame <= 60; frame++) {
+      const t = MathUtils.lerp(paper.TOUCH, paper.LIFT_START, frame / 60);
+      const { clip } = pose(t);
+      for (const x of [-1, 1]) for (const y of [-1, 1]) {
+        corner.set(x * paperWidth / 2, y * paperHeight / 2, 0).applyMatrix4(clip);
+        assert.ok(Math.max(Math.abs(corner.x), Math.abs(corner.y)) < .93, `Paper clipped at ${width}×${height}, t=${t}`);
+      }
+      rig.pose(t, aspect);
+      rig.model.updateMatrix();
+      const wrist = centerOf(rig.model, cuffRim).applyMatrix4(rig.model.matrix).applyMatrix4(clip);
+      assert.ok(Math.abs(wrist.x) < 1 && Math.abs(wrist.y) < 1, `Wrist clipped at ${width}×${height}, t=${t}`);
+    }
+  }
+}
+
+function testArticulation(rig: ReturnType<typeof createPaper>) {
+  const mesh = rig.model;
+  const joints = [
+    [[18279, 9680], [14674, 20242], [21591, 21041]],
+    [[17386, 13756], [19945, 15745], [18707, 19146]],
+    [[13209, 6967], [12939, 10341], [11369, 13855]],
+    [[5126, 4145], [6846, 8146], [7521, 8615]],
+    [[1733, 1994], [983, 1070], [408, 667]],
+  ];
+  function bends(t: number) {
+    rig.pose(t, 16 / 9);
+    return joints.map(([base, middle, end]) => {
+      const pivot = centerOf(mesh, middle);
+      const incoming = pivot.clone().sub(centerOf(mesh, base));
+      return MathUtils.radToDeg(incoming.angleTo(centerOf(mesh, end).sub(pivot)));
+    });
+  }
+  const spread = bends(paper.HAND.SPREAD);
+  const press = bends(paper.TOUCH);
+  const load = bends(paper.HAND.LOAD);
+  const draw = bends(paper.DRAG_END);
+  const sweep = bends(paper.HAND.SWEEP);
+  const hook = bends(paper.HAND.HOOK);
+  const pinch = bends(paper.UNDER_EDGE);
+  const support = bends(paper.HAND.SUPPORT);
+  assert.ok(spread[1] < 14 && spread.slice(2).every(angle => angle < 30), "Fingers curl too early during reach");
+  assert.ok(load[1] - press[1] > 16 && Math.abs(load[2] - press[2]) < 2, "Index should load before middle");
+  assert.ok(draw[2] - load[2] > 16, "Middle finger stays rigid during the pull");
+  assert.ok(draw[0] - hook[0] > 18, "Thumb fails to oppose the index at the edge");
+  assert.ok(sweep[2] - sweep[1] > 20 && sweep[3] - sweep[2] > 12, "Fingers must tuck in sequence as the index releases");
+  assert.ok(pinch[3] - support[3] > 4 && pinch[4] - support[4] > 12, "Ring and little finger stay rigid during lift");
+  for (let i = 1; i < joints.length; i++) {
+    assert.ok(hook[i] - spread[i] > 25, `Finger ${i} fails to curl under the page`);
+  }
+}
+
+function testFingertips(rig: ReturnType<typeof createPaper>) {
+  const mesh = rig.model;
+  const pads = [22624, 18929, 11302, 7257, 252];
+  const anchor = new Vector3();
+  const middleKnuckle = [13209, 6967];
+  const previous = new Vector3();
+  for (const aspect of [390 / 844, 16 / 9]) {
+    const pose = cabinetPose(aspect, aspect < 1 ? 844 : 720);
+    for (const swap of [false, true]) {
+      const points = pads.map(() => new Vector3());
+      const contacts = pads.map(() => new Vector3());
+      for (let frame = Math.round(paper.HAND.RELAXED * 1000); frame <= paper.SETTLE_AT * 1000; frame++) {
+        const t = frame / 1000;
+        rig.pose(t, aspect, swap ? 1 : t);
+        mesh.updateMatrix();
+        const wrist = centerOf(mesh, cuffRim);
+        const arm = centerOf(mesh, forearm);
+        const palm = centerOf(mesh, middleKnuckle);
+        const angle = MathUtils.radToDeg(palm.sub(wrist).angleTo(wrist.clone().sub(arm)));
+        assert.ok(angle < 25, `Wrist bends ${angle} degrees at ${t}`);
+        if (aspect < 1 && t >= paper.TOUCH && t <= .81) {
+          const { clip, offset } = pose(t, swap ? 1 : t);
+          arm.applyMatrix4(mesh.matrix).add(offset).applyMatrix4(clip);
+          wrist.applyMatrix4(mesh.matrix).add(offset).applyMatrix4(clip);
+          assert.ok(arm.y < wrist.y - .1 && arm.x < -.45, `Mobile forearm enters from the center at ${t} swap=${swap}`);
+        }
+        for (const [i, id] of pads.entries()) {
+          previous.copy(points[i]);
+          const p = mesh.getVertexPosition(id, points[i]).applyMatrix4(mesh.matrix);
+          if (t > paper.TOUCH) assert.ok(previous.distanceTo(p) < .006, `Jump at fingertip ${i}, t=${t}`);
+          if (t === paper.TOUCH) {
+            contacts[i].copy(p);
+            if (i === 1 || i === 2) assert.ok(p.x + paperWidth / 2 > (swap ? .015 : .03), "Fingertips barely reach the left margin");
+          }
+          if (t < paper.TOUCH || t > paper.DRAG_END || i > 2) continue;
+          assert.ok(p.x > -paperWidth / 2 && p.z > 0 && p.z < .0006, `Pad ${i} loses contact at ${t}`);
+          assert.ok(p.distanceTo(contacts[i]) < .002, `Pad ${i} slips at ${t}`);
+        }
+        if (t === paper.UNDER_EDGE) {
+          mesh.getVertexPosition(18899, anchor).applyMatrix4(mesh.matrix);
+          assert.ok(anchor.x > -paperWidth / 2 && anchor.z < 0 && anchor.z > -.001, "Index must support the edge before lift");
+        }
+      }
+    }
   }
 }
 
@@ -163,8 +292,11 @@ function testCuff(rig: ReturnType<typeof createPaper>) {
   const ringSize = 160;
   const center = (vertices: Vector3[]) => vertices.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(vertices.length);
   const local = new Vector3();
-  for (let frame = 0; frame <= 48; frame++) {
-    const t = MathUtils.lerp(paper.PINCH_START, paper.SETTLE_AT, frame / 48);
+  const samples = [
+    ...Array.from({ length: 28 }, (_, i) => MathUtils.lerp(paper.HAND.RELAXED, paper.PINCH_START, i / 28)),
+    ...Array.from({ length: 49 }, (_, i) => MathUtils.lerp(paper.PINCH_START, paper.SETTLE_AT, i / 48)),
+  ];
+  for (const t of samples) {
     rig.pose(t, 16 / 9);
     points.forEach((point, index) => mesh.getVertexPosition(index, point));
     const middle = center(sleeve);
@@ -210,7 +342,7 @@ function testSleeve(rig: ReturnType<typeof createPaper>) {
       for (let i = 0; i <= 108; i++) {
         const t = paper.REACH_START + (1 - paper.REACH_START) * (i + 1) / 109;
         const { clip, offset } = pose(t, swap ? 1 : t);
-        rig.pose(t, aspect);
+        rig.pose(t, aspect, swap ? 1 : t);
         rig.model.updateMatrixWorld(true);
         const reaching = swap && portrait && t >= paper.TOUCH && t <= paper.PINCH_START;
         for (const { mesh, index } of hem) {
@@ -271,14 +403,18 @@ async function check() {
   const right = createPhone(await asset(CONFIG.mobile.PHONE.MODEL_URL));
   try {
     assert.deepEqual(left.model.morphTargetDictionary, {
-      Roll1: 0, Roll2: 1, Roll3: 2, Roll4: 3, Roll5: 4, Roll6: 5, Roll7: 6, Pinch: 7, Support: 8, Read: 9,
+      Reach: 0, Spread: 1, Press: 2, Load: 3, Draw: 4, Release: 5, Sweep: 6,
+      Turn: 7, Hook: 8, Insert: 9, Pinch: 10, Support: 11, Read: 12,
     });
     assert.equal(right.model.morphTargetInfluences?.length, 1);
     for (const aspect of [390 / 844, 1, 16 / 9]) testPaper(left, aspect);
+    testArticulation(left);
+    testPickupFraming(left);
+    testFingertips(left);
     testCuff(left);
     testSleeve(left);
     testPhone(right);
-    console.log("PASS: the hands clear the cabinet, keep the sleeve continuous, grip both objects and reverse.");
+    console.log("PASS: articulated fingertips slide and regrip the sheet, both hands clear the scene, hold contact and reverse.");
   } finally {
     left.dispose();
     right.dispose();
