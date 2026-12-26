@@ -43,7 +43,6 @@ for (const portrait of [false, true]) {
       Object.assign(b, { x, y, ground: y, z, heading, yaw: heading, speed, boost: Number(speed === ride.turbo),
         vx: speed * Math.cos(heading), vz: -speed * Math.sin(heading) });
       input.set("up", true);
-      input.set("boost", speed === ride.turbo);
       if (move) input.flick(move);
       trials++;
     }

@@ -46,6 +46,11 @@ export const SKATE = {
     boostGain: .13,
     boostCone: .96,
     pushWindow: .1,
+    push: {
+      tap: .072, stride: .2, duration: .115, carry: .31,
+      short: .09, long: .19, recovery: .135, rhythm: .4, engage: .72, release: .28,
+    },
+    crouch: { compress: .18, release: .14, extraPop: .03 },
     steerWindow: .026,
     holdWindow: .17,
     chargeTime: .37,
@@ -94,6 +99,7 @@ export const SKATE = {
     focusedRate: 60,
     artwork: { depth: .0165, from: .171, to: .207 },
     tunnel: { height: .0146, distance: .084, focus: .0055, approach: .075, fov: 63 },
+    crouch: { height: .031, distance: .12, lead: .03, fov: 60 },
     fall: { panTime: .28, anticipation: .165, reach: .21, gap: .065, lift: .05, focus: .024, fov: 9 },
     signal: {
       rate: 30, base: .14, travel: .13, boost: .15, grind: .12, behind: .42,

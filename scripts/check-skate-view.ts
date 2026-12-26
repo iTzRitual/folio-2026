@@ -1,3 +1,4 @@
+import { pushCadence } from "./skate-test-drive";
 import assert from "node:assert/strict";
 import { Euler, PerspectiveCamera, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
@@ -291,11 +292,12 @@ for (const boost of [false, true]) {
   const { board, input, park } = game;
   const rig = new SkateCamera(park);
   input.set("up", true);
-  input.set("boost", boost);
+  const push = pushCadence(input, 1 / 60);
   input.set("jump", true);
   let vertical = false;
   const last = new Vector3();
   for (let frame = 0; frame < 300; frame++) {
+    if (boost && input.held("jump")) push();
     if (board.y > .067 && input.held("jump")) input.set("jump", false);
     game.update(1 / 60);
     rig.update(board, 1 / 60);
@@ -322,7 +324,7 @@ for (const portrait of [false, true]) {
     rig.reset();
     for (let i = 0; i <= 80; i++) {
       const t = heading ? 1 - i / 80 : i / 80;
-      Object.assign(board, { x: left + (right - left) * t, z: line, heading });
+      Object.assign(board, { x: left + (right - left) * t, z: line, heading, crouch: Math.sin(Math.PI * t) });
       const { chase } = rig.update(board, 1 / 60);
       assert(chase.position.y > .01 && chase.position.y < height);
       assert(Math.abs(chase.position.z - line) < .008);
@@ -397,11 +399,13 @@ for (const portrait of [false, true]) {
     const y = park.groundHeight(board.x, z);
     Object.assign(board, { y, ground: y, z, heading: Math.PI });
     input.set("up", true);
-    input.set("boost", true);
+    input.set("crouch", true);
+    const push = pushCadence(input);
     input.set("jump", true);
     let landed = false;
     for (let i = 0; i < (gap ? 380 : 170); i++) {
-      if (board.x < (gap ? -.123 : -.045)) input.set("jump", false);
+      if (input.held("jump")) push();
+      if (board.x < (gap ? -.134 : -.045)) input.set("jump", false);
       game.update(SKATE.ride.tick);
       const { chase } = rig.update(board, SKATE.ride.tick);
       const eye = chase.position;
@@ -446,10 +450,11 @@ for (const portrait of [false, true]) {
   const rig = new SkateCamera(park);
   Object.assign(board, { x: 1.015, heading: Math.PI / 2 });
   input.set("up", true);
-  input.set("boost", true);
+  const push = pushCadence(input, 1 / 60);
   input.set("grind", true);
   let rode = false;
   for (let i = 0; i < 175; i++) {
+    push();
     game.update(1 / 60);
     const { position } = rig.update(board, 1 / 60).chase;
     assert(position.z >= park.bounds.back && position.x <= park.bounds.right);

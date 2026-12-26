@@ -202,7 +202,7 @@ for (const [x, z] of [[.055, -.375], [.51, -.56]]) {
 {
   const { start, advance, b, input, park } = run(true);
   start(.178, .013, Math.PI / 2);
-  input.set("up", false);
+  input.clear();
   input.set("left", true);
   const hull = new BoardHull();
   const gap = park.solids.filter(s => s.name === "Keyboard" || s.name === "Mouse");

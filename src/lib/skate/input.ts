@@ -5,7 +5,7 @@ import { SkateTrace } from "./trace";
 const keys = {
   ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
   ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
-  ShiftLeft: "boost", ShiftRight: "boost", Space: "swap", KeyR: "reset",
+  ShiftLeft: "crouch", ShiftRight: "crouch", Space: "swap", KeyR: "reset",
 } as const;
 
 export type SkateAction = (typeof keys)[keyof typeof keys] | "brake" | "jump" | "nose" | "grind" | "manual";
@@ -18,12 +18,18 @@ const opposite: Partial<Record<SkateAction, SkateAction>> = {
 const push = Math.round(SKATE.ride.pushWindow / SKATE.ride.tick);
 const steer = Math.round(SKATE.ride.steerWindow / SKATE.ride.tick);
 const hold = Math.round(SKATE.ride.holdWindow / SKATE.ride.tick);
-const driveActions = new Set<SkateAction>(["left", "right", "up", "down", "boost"]);
+const driveActions = new Set<SkateAction>(["left", "right", "up", "down", "crouch"]);
+const { push: timing, tick: dt } = SKATE.ride;
 
 export class SkateInput {
   readonly trace = new SkateTrace();
   private steer = 0;
   private drive = 0;
+  private forward = false;
+  private pressedAt = 0;
+  private releasedAt = -Infinity;
+  private nextPush = 0;
+  private impulse = 0;
   private tick = 0;
   private chargeEpoch = 0;
   private readonly until = new Map<SkateAction, number>();
@@ -43,6 +49,7 @@ export class SkateInput {
     return Number(right) - Number(left) || this.steer;
   }
   get z() { return Number(this.wants("down")) - Number(this.wants("up")) || this.drive; }
+  get push() { return this.impulse; }
   get trick() { return this.queue[0]?.trick ?? null; }
   get charging() { return this.held("jump") || this.held("nose"); }
   get chargeId() { return this.chargeEpoch; }
@@ -51,6 +58,31 @@ export class SkateInput {
   stick(x: number, z: number) {
     this.steer = Math.min(1, Math.max(-1, x));
     this.drive = Math.min(1, Math.max(-1, z));
+    this.pedal();
+  }
+
+  private pedal() {
+    const active = this.held("up") || -this.drive >= (this.forward ? timing.release : timing.engage);
+    if (this.held("down") || this.held("brake") || this.drive > timing.release) {
+      this.forward = active;
+      this.impulse = 0;
+      this.pressedAt = this.releasedAt = -Infinity;
+      this.until.delete("up");
+      return;
+    }
+    if (active === this.forward) return;
+    this.forward = active;
+    if (active) {
+      this.pressedAt = this.tick;
+      if (this.tick < this.nextPush || (this.tick - this.releasedAt) * dt > timing.rhythm) return;
+      this.impulse = timing.stride;
+      this.nextPush = this.tick + Math.round(timing.recovery / dt);
+    } else if (this.pressedAt !== -Infinity) {
+      this.releasedAt = this.tick;
+      const duration = (this.tick - this.pressedAt) * dt;
+      if (this.pressedAt < this.nextPush || duration >= timing.long) return;
+      this.impulse = timing.tap * Math.min(1, (timing.long - duration) / (timing.long - timing.short));
+    }
   }
 
   private enqueue(trick: SkateFlick, nose: boolean) {
@@ -114,18 +146,20 @@ export class SkateInput {
     if (held === this.active.has(action)) return;
     if (!held) {
       this.active.delete(action);
+      if (action === "up" || action === "down" || action === "brake") this.pedal();
       if ((action === "jump" || action === "nose") && !this.charging)
         this.release = this.enqueue("ollie", action === "nose");
       return;
     }
     if ((action === "jump" || action === "nose") && !this.charging) this.chargeEpoch++;
     this.active.add(action);
+    if (action === "up" || action === "down" || action === "brake") this.pedal();
     this.taps.add(action);
     if (action === "jump" || action === "nose") this.release = undefined;
     this.bufferDirection(action, this.active, this.until);
     if (action === "manual") this.until.delete("grind");
     if (action === "grind") this.until.delete("manual");
-    if (action === "grind" || action === "manual" || action === "boost" || action === "brake") {
+    if (action === "grind" || action === "manual" || action === "brake") {
       this.until.set(action, this.tick + hold);
     }
   }
@@ -136,6 +170,7 @@ export class SkateInput {
 
   finishTick() {
     this.tick++;
+    this.impulse = 0;
     this.trace.advance(SKATE.ride.tick);
     this.taps.clear();
     this.release = undefined;
@@ -159,6 +194,9 @@ export class SkateInput {
     this.spinUntil.clear();
     this.queue.length = 0;
     this.taps.clear();
+    this.impulse = this.nextPush = 0;
+    this.pressedAt = this.releasedAt = -Infinity;
+    this.forward = this.held("up") || -this.drive >= timing.engage;
     this.release = undefined;
   }
 

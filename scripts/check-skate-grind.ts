@@ -1,3 +1,4 @@
+import { pushCadence } from "./skate-test-drive";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
 import { makeGrindLines } from "@/lib/skate/edges";
@@ -112,8 +113,12 @@ for (const turn of ["left", "right"] as const) {
   const run = session();
   const b = run.board;
   b.z = run.park.rails[0].z1 - sign * .015;
-  run.input.set("boost", true);
-  run.until(() => b.x > run.park.rails[0].x1 - 3 * BOARD_LENGTH, "rotating approach");
+  const push = pushCadence(run.input);
+  run.until(() => {
+    push();
+    return b.x > run.park.rails[0].x1 - 3 * BOARD_LENGTH;
+  }, "rotating approach");
+  run.input.set("up", true);
   run.input.set(turn, true);
   run.input.flick("kickflip");
   for (let i = 0; i < Math.round(.125 / tick); i++) run.step();

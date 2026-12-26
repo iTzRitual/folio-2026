@@ -18,7 +18,7 @@ export function spawnBoard({ spawn }: Park) {
   return {
     support: { ...spawn, y: BOARD_SHAPE.clearance as number, pitch: 0, roll: 0 },
     ...spawn, heading: spawn.yaw, pitch: 0, roll: 0, ground: 0, y: 0,
-    vx: 0, vy: 0, vz: 0, speed: 0, charge: 0, boost: 0, braking: false,
+    vx: 0, vy: 0, vz: 0, speed: 0, charge: 0, crouch: 0, boost: 0, braking: false,
     mode: "ride" as Mode, wallRide: false, sliding: false, fallTime: 0, fallEnd: SKATE.fall.end as number,
   };
 }
@@ -42,11 +42,15 @@ export class Trucks {
   private angular = 0;
   private padTime = 0;
   private lastPad = -1;
+  private pushTime = 0;
+  private strength = 0;
+  private carry = 0;
   private skid: { start: number; angle: number; elapsed: number; duration: number } | null = null;
 
   reset() {
     this.angular = this.padTime = 0;
     this.lastPad = -1;
+    this.pushTime = this.strength = this.carry = 0;
     this.skid = null;
   }
 
@@ -87,19 +91,38 @@ export class Trucks {
     else skid.angle = skid.start * (1 - MathUtils.smootherstep(skid.elapsed, 0, skid.duration));
   }
 
-  private drive(b: SkateBoard, input: SkateInput, park: Park) {
-    const throttle = -input.z;
-    const turbo = input.wants("boost") && throttle > 0 && !b.braking;
-    const pad = turbo ? park.boosts.findIndex(zone => contains(zone, b.x, b.z)
-      && b.vx * zone.vx + b.vz * zone.vz > .09
-      && Math.cos(b.heading) * zone.vx - Math.sin(b.heading) * zone.vz > Math.cos(ride.boostCone)
-      && b.y + ride.clearance >= park.groundHeight(b.x, b.z)) : -1;
-    this.padTime = turbo ? Math.max(0, this.padTime - dt) : 0;
-    if (pad >= 0 && pad !== this.lastPad) this.padTime = ride.boostTime;
-    this.lastPad = pad;
-    b.boost = damp(b.boost, Number(turbo), turbo ? 9 : 7, dt);
-    const max = throttle < 0 ? ride.reverse : lerp(ride.cruise, ride.turbo, b.boost);
-    return throttle * (max + (this.padTime ? ride.boostGain : 0));
+  private push(b: SkateBoard, input: SkateInput, speed: number) {
+    if (b.mode !== "ride" || b.braking || input.z > 0 || speed < 0) {
+      this.carry = this.strength = 0;
+      return speed;
+    }
+    this.carry = Math.max(0, this.carry - dt);
+    if (input.push) {
+      this.pushTime = 0;
+      this.strength = input.push;
+      if (input.push === ride.push.stride) this.carry = ride.push.carry;
+    }
+    if (!this.strength) return speed;
+    const t = this.pushTime;
+    this.pushTime = Math.min(1, t + dt / ride.push.duration);
+    const impulse = this.strength * .5 * (Math.cos(Math.PI * t) - Math.cos(Math.PI * this.pushTime));
+    if (this.pushTime === 1) this.strength = 0;
+    return speed + Math.min(impulse, Math.max(0, ride.turbo - speed));
+  }
+
+  private drive(b: SkateBoard, throttle: number, park: Park) {
+    if (this.lastPad >= 0 && !contains(park.boosts[this.lastPad], b.x, b.z)) this.lastPad = -1;
+    this.padTime = throttle < 0 || b.braking || b.mode !== "ride" ? 0 : Math.max(0, this.padTime - dt);
+    if (this.carry && this.lastPad < 0) {
+      this.lastPad = park.boosts.findIndex(zone => contains(zone, b.x, b.z)
+        && b.vx * zone.vx + b.vz * zone.vz > .09
+        && Math.cos(b.heading) * zone.vx - Math.sin(b.heading) * zone.vz > Math.cos(ride.boostCone)
+        && b.y + ride.clearance >= park.groundHeight(b.x, b.z));
+      if (this.lastPad >= 0) this.padTime = ride.boostTime;
+    }
+    b.boost = damp(b.boost, Number(this.padTime > 0), this.padTime ? 9 : 7, dt);
+    const max = throttle < 0 ? ride.reverse : this.padTime ? ride.turbo + ride.boostGain : ride.cruise;
+    return throttle * max;
   }
 
   private steer(b: SkateBoard, control: number, rate: number) {
@@ -126,7 +149,9 @@ export class Trucks {
     else this.settleSlide();
     b.braking = !!this.skid || brake || input.z * longitudinal > .02;
     b.sliding = !!this.skid || drift;
-    const target = this.drive(b, input, park);
+    longitudinal = this.push(b, input, longitudinal);
+    const throttle = this.carry ? 1 : -input.z;
+    const target = this.drive(b, throttle, park);
     const speed = Math.abs(longitudinal);
     const steer = lerp(ride.pivot, ride.turn, clamp(speed / ride.carveSpeed, 0, 1));
     const stability = lerp(1, ride.highSpeedTurn, MathUtils.smoothstep(speed, ride.cruise, ride.turbo));
@@ -146,17 +171,17 @@ export class Trucks {
       const drag = (ride.rolling + ride.resistance * speed ** 2) * (smooth ? ride.rampDrag : 1) / scale;
       const pushing = speed < Math.abs(target);
       const rollingUp = longitudinal * target > 0;
-      const pump = rollingUp ? Math.abs(input.z) * MathUtils.smoothstep(speed, .03, .17) : 0;
+      const pump = rollingUp ? Math.abs(throttle) * MathUtils.smoothstep(speed, .03, .17) : 0;
       const effort = pushing ? power * Math.min(1, 2 / scale) : drag;
-      longitudinal = approach(longitudinal, target, dt * effort);
+      if (pushing || !this.carry || speed > ride.turbo) longitudinal = approach(longitudinal, target, dt * effort);
       const uphill = gravity * along * target > 0;
-      const assist = uphill ? (ramp?.kind === "bridge" ? Math.abs(input.z) : ride.pump * pump) : 0;
+      const assist = uphill ? (ramp?.kind === "bridge" ? Math.abs(throttle) : ride.pump * pump) : 0;
       longitudinal -= gravity * along * (1 - assist) * dt;
       longitudinal *= 1 - Math.abs(turn) * ride.carveDrag;
     }
     let slip = (lateral + longitudinal * Math.sin(turn) * .32 - gravity * side * dt) * Math.exp(-ride.grip * dt);
     if (!longitudinal && Math.abs(slip) < 1e-6) slip = 0;
-    const limit = Math.max(ride.turbo, Math.abs(target));
+    const limit = Math.min(ride.turbo + ride.boostGain, Math.max(ride.turbo, Math.abs(target), speed));
     longitudinal = clamp(longitudinal, -limit, limit);
     b.vx = longitudinal * Math.cos(b.heading) + slip * Math.sin(b.heading);
     b.vz = -longitudinal * Math.sin(b.heading) + slip * Math.cos(b.heading);
@@ -191,6 +216,7 @@ export class Trucks {
 
   fly(b: SkateBoard, input: SkateInput, park: Park, flight?: AirTurn) {
     this.settleSlide();
+    this.carry = this.strength = this.padTime = 0;
     b.braking = false;
     b.boost = damp(b.boost, 0, 6, dt);
     const turn = input.spinX;

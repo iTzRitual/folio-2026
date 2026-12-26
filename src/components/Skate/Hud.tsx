@@ -6,7 +6,7 @@ import styles from "./skate.module.css";
 
 const format = new Intl.NumberFormat("en-US");
 const touchKeys = [
-  ["manual", "Manual"], ["grind", "Wallride"], ["boost", "Turbo"],
+  ["manual", "Manual"], ["grind", "Wallride"], ["crouch", "Crouch"],
 ] as const;
 
 function Touch({ run }: { run: SkateSession }) {
@@ -55,13 +55,13 @@ function FlickIcon() {
 function Hints({ pad, marked }: { pad: boolean; marked: boolean }) {
   return <div className={styles.keys} data-pad={pad || undefined}>
     {pad ? <>
-      <span><kbd>LS</kbd> Ride</span><span className={styles.drawHint}>RS <FlickIcon /> Flick</span>
+      <span><kbd>LS</kbd> Ride / push</span><span className={styles.drawHint}>RS <FlickIcon /> Flick</span>
       <span><kbd>RT</kbd> Wallride</span><span><kbd>LT</kbd> Manual</span>
-      <span><kbd>RB</kbd> Turbo</span><span><kbd>LB</kbd> Brake</span>
+      <span><kbd>RB</kbd> Crouch</span><span><kbd>LB</kbd> Brake</span>
       <span><kbd>L3</kbd> {marked ? "Clear" : "Marker"}</span><span><kbd>View</kbd> Retry</span>
     </> : <>
-      <span><kbd>W S</kbd> Ride</span><span><kbd>A D</kbd> Turn / spin</span>
-      <span><kbd>Shift</kbd> Turbo</span><span><kbd>F</kbd> {marked ? "Clear" : "Marker"}</span>
+      <span><kbd>W S</kbd> Ride</span><span><kbd>Tap W</kbd> Push</span><span><kbd>A D</kbd> Turn / spin</span>
+      <span><kbd>Shift</kbd> Crouch</span><span><kbd>F</kbd> {marked ? "Clear" : "Marker"}</span>
       <span><kbd>R</kbd> Retry</span>
       <span className={styles.drawHint}>LMB <FlickIcon /> Flick</span>
     </>}

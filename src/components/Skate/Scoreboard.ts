@@ -76,7 +76,7 @@ export function createScoreboard() {
     label("BEST  " + format.format(run.score.best.score), 116, 113, white, 217, 4);
     if (run.score.status === "record") label("NEW BEST!", 116, 136, yellow, 160, 4);
     const b = run.game.board;
-    const state = run.message || (b.wallRide ? "Wallride" : b.sliding ? "Slide" : b.braking ? "Brake" : b.boost > .25 ? "Turbo" : "");
+    const state = run.message || (b.wallRide ? "Wallride" : b.sliding ? "Slide" : b.braking ? "Brake" : b.boost > .25 ? "Boost" : "");
     if (state) {
       ctx.textAlign = "right";
       type(27);

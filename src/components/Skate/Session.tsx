@@ -43,6 +43,7 @@ function cameraRig(run: SkateSession) {
   let interval = 0;
   let resets = 0;
   let idle = 0;
+  let crouch = 0;
   const last = new Vector3();
 
   function pose(camera: PerspectiveCamera, shot: SkateShot, world: Matrix4) {
@@ -79,7 +80,8 @@ function cameraRig(run: SkateSession) {
       const period = 1 / (focused ? focusedRate : frameRate);
       interval += dt;
       const moving = !run.started || run.rebuild.remaining > 0 || b.mode !== "ride" || b.charge || b.speed || b.boost > .005 ||
-        b.heading !== last.x || b.pitch !== last.y || b.roll !== last.z;
+        b.heading !== last.x || b.pitch !== last.y || b.roll !== last.z || b.crouch !== crouch;
+      crouch = b.crouch;
       idle = moving ? 0 : idle + dt;
       last.set(b.heading, b.pitch, b.roll);
       if ((interval >= period && idle < .8) || feed.dirty) {

@@ -1,3 +1,4 @@
+import { pushCadence } from "./skate-test-drive";
 import assert from "node:assert/strict";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import { FlickDrag } from "@/lib/skate/gesture";
@@ -29,10 +30,11 @@ function key(code: string, down: boolean) {
   assert(event.defaultPrevented, code);
 }
 
-function keyboardSpin(turn: "KeyA" | "KeyD", move: "ollie" | "charged" | "kickflip", fps: number, delay: number, backwards = false) {
+function keyboardSpin(turn: "KeyA" | "KeyD", move: "ollie" | "charged" | "kickflip", fps: number, delay: number, backwards = false, crouch = false) {
   const { board, input, tricks, events, advance, until } = session();
   const dispose = input.bind();
   if (backwards) board.x = .55;
+  if (crouch) key("ShiftLeft", true);
   key(backwards ? "KeyS" : "KeyW", true);
   if (move !== "charged") advance(80);
   const stroke = new FlickDrag(input);
@@ -89,6 +91,7 @@ try {
       for (const fps of [10, 30, 60, 120, 144]) {
         keyboardSpin(turn, move, fps, 0);
         keyboardSpin(turn, move, fps, 6);
+        keyboardSpin(turn, move, fps, 0, false, true);
       }
       keyboardSpin(turn, move, 60, 0, true);
     }
@@ -153,9 +156,13 @@ for (const portrait of [false, true]) {
     const { game, board, input, advance, until, tricks } = session(portrait);
     const ramp = game.park.ramps.find(part => part.kind === "quarter" && part.back < board.z && part.front > board.z)!;
     input.set("up", true);
-    input.set("boost", boost);
+    const push = pushCadence(input);
     input.set("jump", true);
-    until(() => board.y >= ramp.profile.at(-1)![1] * .68);
+    until(() => {
+      if (boost) push();
+      return board.y >= ramp.profile.at(-1)![1] * .68;
+    });
+    input.set("up", true);
     input.flick("ollie");
     input.set("left", true);
     advance(1);

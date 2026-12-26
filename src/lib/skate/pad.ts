@@ -8,10 +8,10 @@ type PadState = Pick<Gamepad, "connected" | "mapping" | "axes" | "buttons"> & Pa
 
 const keys = {
   resume: 1 << 0, leave: 1 << 1, swap: 1 << 3, grind: 1 << 7,
-  brake: 1 << 4, boost: 1 << 5, manual: 1 << 6, marker: 1 << 10, camera: 1 << 11, reset: 1 << 8, menu: 1 << 9,
+  brake: 1 << 4, crouch: 1 << 5, manual: 1 << 6, marker: 1 << 10, camera: 1 << 11, reset: 1 << 8, menu: 1 << 9,
   up: 1 << 12, down: 1 << 13, left: 1 << 14, right: 1 << 15,
 };
-const held = ["swap", "grind", "manual", "boost", "brake", "reset"] as const;
+const held = ["swap", "grind", "manual", "crouch", "brake", "reset"] as const;
 const { deadZone, pull, release, diagonal, scoop, windowMs } = SKATE.pad;
 const { shoulder, lift, diagonalHold, drift, centerHold, retreat, reach: minReach, rim } = SKATE_GESTURE.pad;
 
@@ -133,7 +133,7 @@ export class SkatePad {
       const x = Number(!!(pressed & keys.right)) - Number(!!(pressed & keys.left));
       const y = Number(!!(pressed & keys.down)) - Number(!!(pressed & keys.up));
       if (pressed & keys.brake) this.page?.(-1);
-      else if (pressed & keys.boost) this.page?.(1);
+      else if (pressed & keys.crouch) this.page?.(1);
       else if (this.choose && (x || y)) this.choose(x, y);
       else if (x) this.page?.(x);
       this.buttons = mask;

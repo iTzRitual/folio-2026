@@ -137,6 +137,9 @@ export class SkateGame {
     if (b.mode === "bail") return this.recover();
     this.contacts.begin(b);
     this.selectFront();
+    const crouching = input.held("crouch") && !b.wallRide && !b.sliding && this.canPop();
+    b.crouch = crouching ? Math.min(1, b.crouch + dt / ride.crouch.compress)
+      : Math.max(0, b.crouch - dt / ride.crouch.release);
     this.lockout = Math.max(0, this.lockout - dt);
     if ((this.transferTime -= dt) <= 0) this.transfer = null;
     if (!input.wants("manual")) this.manualLock = false;
@@ -210,7 +213,7 @@ export class SkateGame {
       const coast = this.flight?.kind === "coast" ? this.flight : null;
       const face = coast?.face ?? (this.rail || this.flight || b.wallRide ? undefined : contact(this.park, b));
       const power = move === "ollie" ? b.charge : Math.max(.56, b.charge);
-      const impulse = lerp(ride.ollie, ride.charged, power);
+      const impulse = lerp(ride.ollie, ride.charged, power) + b.crouch * ride.crouch.extraPop;
       const incline = Math.atan(coast?.slope ?? slopeAt(face, b));
       const velocity = this.flight?.kind === "drop" ? 0 : b.vy;
       if (b.wallRide) this.peelOff();
@@ -565,7 +568,7 @@ export class SkateGame {
     const time = (Math.sqrt(b.vy ** 2 + 2 * ride.gravity * distance) + b.vy) / ride.gravity;
     b.fallEnd = Math.min(SKATE.fall.end, time);
     b.wallRide = b.sliding = b.braking = false;
-    b.charge = b.boost = 0;
+    b.charge = b.boost = b.crouch = 0;
     this.emit({ type: "bail", offDesk: true });
   }
 
@@ -592,7 +595,7 @@ export class SkateGame {
     this.landing = null;
     b.mode = "bail";
     b.y = b.ground;
-    b.vx = b.vy = b.vz = b.speed = b.boost = 0;
+    b.vx = b.vy = b.vz = b.speed = b.boost = b.crouch = 0;
     this.emit({ type: "bail" });
   }
 

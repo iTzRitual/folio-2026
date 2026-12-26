@@ -1,3 +1,4 @@
+import { pushCadence } from "./skate-test-drive";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
@@ -72,8 +73,11 @@ function testRun(portrait = false) {
   }
   function grindLowRail(boost = false) {
     const rail = game.park.rails[0];
+    if (boost) for (let i = 0; i < 3; i++) {
+      tap("KeyW");
+      run(.17);
+    }
     key("KeyW", true);
-    if (boost) key("ShiftLeft", true);
     const speed = boost ? ride.turbo : ride.cruise;
     const time = (ride.ollie + Math.sqrt(ride.ollie ** 2 - 2 * ride.gravity * rail.y)) / ride.gravity;
     until(() => board.x >= rail.x1 + BOARD_LENGTH / 2 - speed * time, "ollie before low rail");
@@ -310,9 +314,13 @@ for (const [code, sign] of [["KeyA", 1], ["KeyD", -1]] as const) {
 
 function peakTurnRate(boost: boolean) {
   const { input, board, until } = testRun();
+  const push = pushCadence(input);
   input.set("up", true);
-  input.set("boost", boost);
-  until(() => board.x >= .48, "clear stretch before the rail");
+  until(() => {
+    if (boost) push();
+    return board.x >= .48;
+  }, "clear stretch before the rail");
+  input.set("up", true);
   input.set("right", true);
   let peak = 0, previous = board.heading;
   until(() => {
@@ -459,10 +467,10 @@ for (const boost of [false, true]) {
   assert.equal(board.yaw, saved.heading);
   assert.equal(input.x, 1);
   assert.equal(input.z, -1);
-  assert(input.held("boost"));
+  assert(input.held("crouch"));
   drag.finish();
   run(.1);
-  assert(board.boost > .5 && board.speed > 0 && board.heading < saved.heading);
+  assert(board.crouch > .5 && board.boost === 0 && board.speed > 0 && board.heading < saved.heading);
   assert(!events.some(e => e.type === "pop"));
   input.flick("kickflip");
   run(.05);
@@ -502,16 +510,15 @@ for (const boost of [false, true]) {
 {
   const { input, board, run, until } = testRun();
   const dispose = input.bind();
-  key("KeyW", true);
-  key("ShiftLeft", true);
-  until(() => board.boost > .9 && board.speed >= ride.turbo * .95, "turbo", 1);
-  assert(board.speed > ride.cruise && board.speed < 1);
-  key("KeyW", false);
-  key("ShiftLeft", false);
+  for (let i = 0; i < 4; i++) {
+    tap("KeyW");
+    run(.18);
+  }
+  assert(board.boost === 0 && board.speed >= ride.turbo * .95 && board.speed <= ride.turbo);
   key("KeyS", true);
   run(tick);
   assert(board.braking && board.vx > ride.cruise);
-  until(() => board.vx < 0 && board.boost < .05, "reverse after turbo", 1);
+  until(() => board.vx < 0 && board.boost < .05, "reverse after pushing", 1);
   dispose();
 }
 
@@ -535,10 +542,11 @@ for (const portrait of [false, true]) {
   rideTo(1.195, -.3);
   face(Math.PI);
   input.set("up", true);
-  input.set("boost", true);
+  const push = pushCadence(input);
   let onRoof = false, boosted = false;
   let previous = board.y;
   until(() => {
+    push();
     assert(Math.abs(previous - board.y) < ride.clearance, "Stay on the bridge without teleporting between decks");
     previous = board.y;
     if (board.speed > ride.turbo + .01 && board.vx < 0) boosted = true;
@@ -548,7 +556,6 @@ for (const portrait of [false, true]) {
     return Math.hypot(board.x - stoppingPoint, board.y) <= brakingDistance(board.speed);
   }, "braking point down the west side of the CRT");
   input.set("up", false);
-  input.set("boost", false);
   input.set("brake", true);
   until(() => board.speed < .001, "braking before the desk edge", 1);
   assert(board.x < west.left && board.x > game.park.bounds.left + BOARD_LENGTH / 2);
@@ -590,7 +597,7 @@ for (const portrait of [false, true]) {
   function crossTo(x: number) {
     until(() => {
       assert(board.z < tunnel.front && board.y < .01);
-      assert.equal(board.boost, 0, "Crossing a boost strip without Shift gives no turbo");
+      assert.equal(board.boost, 0, "Cruising over the boost strip does not activate it");
       assert.equal(board.mode, "ride", "The low tunnel only has room for a rolling board");
       if (board.x <= tunnel.right && board.x >= tunnel.left) {
         assert(Math.abs(board.z - tunnel.line) < .014 && board.speed > ride.cruise * .9);
@@ -680,9 +687,12 @@ for (const portrait of [false, true]) {
   const bar = game.park.rails[0];
   board.z = bar.z1;
   input.set("up", true);
-  input.set("boost", true);
+  const push = pushCadence(input);
   input.set("jump", true);
-  until(() => board.x >= bar.x1 - BOARD_LENGTH, "charged approach to low rail");
+  until(() => {
+    push();
+    return board.x >= bar.x1 - BOARD_LENGTH;
+  }, "charged approach to low rail");
   assert.equal(board.charge, 1);
   input.set("jump", false);
   until(() => board.x > bar.x2 && board.mode === "ride", "clearing the low rail");
@@ -714,9 +724,13 @@ for (const portrait of [false, true]) {
     rideTo(bar.x1, runUp);
     face(0);
     input.set("up", true);
-    input.set("boost", true);
+    const push = pushCadence(input);
     input.set("grind", true);
-    until(() => board.speed >= .49, "turbo run-up to the rear rail", 1);
+    until(() => {
+      push();
+      return board.speed >= .49;
+    }, "pushing up to the rear rail", 1);
+    input.set("up", true);
     input.flick("kickflip");
     until(() => board.mode === "grind", "kickflip onto the rear rail", 1);
     input.set("left", true);

@@ -1,3 +1,4 @@
+import { pushCadence } from "./skate-test-drive";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
@@ -29,9 +30,13 @@ function quarter(portrait: boolean, turbo: boolean, move?: SkateFlick, spin = fa
   const ramp = game.park.ramps.find(part => part.kind === "quarter" && part.back < b.z && part.front > b.z)!;
   const lip = ramp.profile.at(-1)![1];
   input.set("up", true);
-  input.set("boost", turbo);
+  const push = pushCadence(input);
   if (move) input.set("jump", true);
-  until(() => b.y >= lip * .68);
+  until(() => {
+    if (turbo) push();
+    return b.y >= lip * .68;
+  });
+  input.set("up", true);
   const approach = b.mode;
   assert.equal(approach, "ride");
   if (move) input.flick(move);
@@ -125,7 +130,6 @@ for (const heading of [0, Math.PI]) {
     const x = right ? kicker.left - .05 : kicker.right + .05;
     Object.assign(b, { x, z: .20, heading, speed, vx: speed * sign });
     input.set("up", true);
-    input.set("boost", boost);
     let incoming = b.speed;
     until(() => {
       if (b.mode === "air") return true;

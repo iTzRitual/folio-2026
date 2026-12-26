@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import { SKATE } from "@/config/skate";
+import { SkateCamera } from "@/lib/skate/camera";
+import { SkateGame } from "@/lib/skate/game";
+import { PadSample, SkatePad } from "@/lib/skate/pad";
+
+const { ride, camera } = SKATE;
+const { tick } = ride;
+const noop = () => {};
+
+for (const control of ["key", "stick", "dpad"]) {
+  for (const tap of [false, true]) {
+    const game = new SkateGame(false, noop);
+    const { board, input } = game;
+    const pad = new SkatePad(input, noop, noop, noop);
+    const sample = new PadSample();
+    for (let i = 0; i < 96; i++) {
+      const forward = !tap || i % 24 < 10;
+      if (control === "key") {
+        input.set("up", forward);
+        input.set("crouch", true);
+      } else {
+        sample.at = i * tick * 1000;
+        sample.mask = (1 << 5) | (forward && control === "dpad" ? 1 << 12 : 0);
+        sample.leftY = forward && control === "stick" ? -1 : 0;
+        pad.apply(sample, false);
+      }
+      const speed = board.speed;
+      game.update(tick);
+      assert.equal(board.mode, "ride");
+      assert(board.speed - speed < .032);
+      assert(board.speed <= (tap ? ride.turbo : ride.cruise));
+    }
+    assert.equal(board.crouch, 1);
+    assert.equal(board.speed, tap ? ride.turbo : ride.cruise);
+    assert.equal(board.boost, 0);
+  }
+}
+
+for (const first of ["up", "down"] as const) {
+  const game = new SkateGame(false, noop);
+  const { board, input } = game;
+  input.set("up", true);
+  for (let i = 0; i < 65; i++) game.update(tick);
+  input.set("down", true);
+  for (let i = 0; i < 45; i++) game.update(tick);
+  assert.equal(board.speed, 0);
+  const stop = board.x;
+  input.set(first, false);
+  input.set(first === "up" ? "down" : "up", false);
+  for (let i = 0; i < 40; i++) game.update(tick);
+  assert.equal(board.x, stop);
+}
+
+function ollie(compress: number, charged: boolean) {
+  const game = new SkateGame(false, noop);
+  const { board, input, park } = game;
+  const rig = new SkateCamera(park);
+  input.set("jump", charged);
+  let eye = rig.update(board, tick).chase.position.y;
+  for (let i = 0; i < 60; i++) {
+    input.set("crouch", i >= 60 - compress);
+    game.update(tick);
+    const next = rig.update(board, tick).chase.position.y;
+    assert(next <= eye && eye - next < .007);
+    eye = next;
+    assert.equal(board.mode, "ride");
+  }
+  if (!compress) assert(Math.abs(eye - camera.follow.height) < .001);
+  if (compress > ride.crouch.compress / tick) assert(Math.abs(eye - camera.crouch.height) < .001);
+  if (charged) input.set("jump", false);
+  else input.flick("ollie");
+  let peak = 0;
+  for (let i = 0; i < 80; i++) {
+    game.update(tick);
+    peak = Math.max(peak, board.y);
+  }
+  assert.equal(board.mode, "ride");
+  input.set("crouch", false);
+  for (let i = 0; i < 30; i++) game.update(tick);
+  assert.equal(board.crouch, 0);
+  assert.equal(board.y, 0);
+  return peak;
+}
+
+for (const charged of [false, true]) {
+  const normal = ollie(0, charged), partial = ollie(10, charged), full = ollie(28, charged);
+  assert(normal < partial && partial < full);
+  assert(full / normal > 1.07 && full / normal < 1.16);
+}
+
+for (const brake of [false, true]) {
+  const game = new SkateGame(false, noop);
+  const { board, input } = game;
+  Object.assign(board, { x: .861, z: -.678, heading: Math.PI, vx: -ride.cruise, speed: ride.cruise });
+  let fastest = 0;
+  for (let i = 0; i < 110; i++) {
+    input.set("up", i < 8 || i >= 18);
+    input.set("down", brake && i >= 55);
+    const speed = board.speed;
+    game.update(tick);
+    assert(speed - board.speed <= ride.braking * tick + 1e-6);
+    fastest = Math.max(fastest, board.speed);
+  }
+  assert(fastest > ride.turbo);
+  assert(board.speed < fastest);
+}
+
+console.log("PASS: timed pushes, brake release, crouch camera, deliberate pop height and boost runout.");

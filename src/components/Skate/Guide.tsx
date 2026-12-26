@@ -182,19 +182,20 @@ function Timing({ run, pad, touch }: Page) {
 
 function Controls({ pad, touch }: DeviceMode) {
   if (touch) return <>
-    <p>Ride with your left thumb. Use your other hand to draw tricks anywhere on the desk.</p>
+    <p>Tap the stick forward to push. Hold Crouch to lower the camera and get more height on your next flick.</p>
     <dl>{[
       ["Ride / reverse", "Stick up / down"], ["Turn / spin", "Stick left / right"],
       ["Pop / flip", "Swipe"], ["Grind assist", "Hold Wallride"],
-      ["Wallride", "Hold Wallride"], ["Manual", "Hold Manual"], ["Boost", "Hold Turbo"],
+      ["Wallride", "Hold Wallride"], ["Manual", "Hold Manual"], ["Crouch", "Hold Crouch"],
     ].map(([action, key]) => <div key={action}><dt>{action}</dt><dd>{key}</dd></div>)}</dl>
     <p>Use Swap ends to change the leading truck. Tap Zoom CRT to follow the board closely.</p>
   </>;
   const rows = [
     ["Ride / reverse", "W / S", "LS up / down"],
+    ["Push for speed", "Tap W in rhythm", "Flick LS forward"],
     ["Turn / spin", "A / D", "LS left / right"],
     ["Swap ends", "Space", "Y / △"],
-    ["Turbo", "Shift", "RB"],
+    ["Crouch", "Hold Shift", "Hold RB"],
     ["Brake / slide", "W + S", "LB"],
     ["Pop / flip", "Drag LMB", "Right stick"],
     ["Grind assist", "Hold RMB", "Hold RT"],
@@ -207,8 +208,9 @@ function Controls({ pad, touch }: DeviceMode) {
     ["Exit", "Esc", "Menu then B / ○"],
   ];
   return <>
-    <p>{pad ? "Steer with the left stick and use the right stick for tricks."
-      : "Use the left mouse button (LMB) for tricks. Hold the right button (RMB) to catch a rail or ride a wall. Drag it down and hold for a manual."}</p>
+    <p>{pad ? "Hold the left stick forward to cruise. Tap it forward to build speed. Use the right stick for tricks."
+      : "Hold W to cruise. Tap W to build speed. Draw tricks with the left mouse button."}
+      {" "}Crouch to lower the camera and give your next flick a little extra height.</p>
     <dl>{rows.map(([action, key, button]) => <div key={action}>
       <dt>{action}</dt><dd>{pad ? button : key}</dd>
     </div>)}</dl>

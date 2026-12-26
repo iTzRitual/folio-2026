@@ -1,3 +1,4 @@
+import "./check-skate-drive";
 import "./check-skate-transition";
 import "./check-skate-grind";
 import "./check-skate-slide";
@@ -295,7 +296,7 @@ for (const [name, path] of [
   session.pad.poll([device], 80, true);
   session.pad.poll([device], 100, true);
   assert.equal(session.guide, 0);
-  assert(!session.game.input.held("boost"));
+  assert(!session.game.input.held("crouch"));
   session.togglePause();
   keyboard.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyH" }));
   assert(!session.paused && session.game.input.trick === null);
