@@ -5,7 +5,7 @@ import { SkateTrace } from "./trace";
 const keys = {
   ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
   ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
-  ShiftLeft: "crouch", ShiftRight: "crouch", Space: "swap", KeyR: "reset",
+  Space: "crouch", ShiftLeft: "swap", ShiftRight: "swap", KeyR: "reset",
 } as const;
 
 export type SkateAction = (typeof keys)[keyof typeof keys] | "brake" | "jump" | "nose" | "grind" | "manual";

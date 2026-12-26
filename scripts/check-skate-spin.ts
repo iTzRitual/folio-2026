@@ -34,7 +34,7 @@ function keyboardSpin(turn: "KeyA" | "KeyD", move: "ollie" | "charged" | "kickfl
   const { board, input, tricks, events, advance, until } = session();
   const dispose = input.bind();
   if (backwards) board.x = .55;
-  if (crouch) key("ShiftLeft", true);
+  if (crouch) key("Space", true);
   key(backwards ? "KeyS" : "KeyW", true);
   if (move !== "charged") advance(80);
   const stroke = new FlickDrag(input);

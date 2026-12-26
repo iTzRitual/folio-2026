@@ -38,7 +38,7 @@ function drain(input: SkateInput) {
     }
     for (const [code, action] of [
       ["KeyW", "up"], ["KeyA", "left"], ["KeyS", "down"], ["KeyD", "right"],
-      ["ShiftLeft", "crouch"], ["ShiftRight", "crouch"], ["Space", "swap"], ["KeyR", "reset"],
+      ["Space", "crouch"], ["ShiftLeft", "swap"], ["ShiftRight", "swap"], ["KeyR", "reset"],
     ] as const) {
       assert(key(code, true));
       assert(input.pressed(action) && input.held(action));

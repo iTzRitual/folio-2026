@@ -62,7 +62,7 @@ function Hints({ pad, marked }: { pad: boolean; marked: boolean }) {
       <span><kbd>L3</kbd> {marked ? "Clear" : "Marker"}</span><span><kbd>View</kbd> Retry</span>
     </> : <>
       <span><kbd>W S</kbd> Ride</span><span><kbd>Tap W</kbd> Push</span><span><kbd>A D</kbd> Turn / spin</span>
-      <span><kbd>Shift</kbd> Crouch</span><span><kbd>F</kbd> {marked ? "Clear" : "Marker"}</span>
+      <span><kbd>Space</kbd> Crouch</span><span><kbd>F</kbd> {marked ? "Clear" : "Marker"}</span>
       <span><kbd>R</kbd> Retry</span>
       <span className={styles.drawHint}>LMB <FlickIcon /> Flick</span>
     </>}
@@ -97,7 +97,7 @@ export function SkateHud({ run, trail }: { run: SkateSession; trail: PointerTrai
         <button disabled={!started} onClick={() => {
           run.game.input.set("swap", true);
           run.game.input.set("swap", false);
-        }}>Swap ends <kbd>{pad ? "Y / △" : "Space"}</kbd></button>
+        }}>Swap ends <kbd>{pad ? "Y / △" : "Shift"}</kbd></button>
         <button onClick={run.toggleFocus} disabled={!started} aria-pressed={focused}>{focused ? "Desk view" : "Zoom CRT"} <kbd>{pad ? "R3" : "C"}</kbd></button>
         <button onClick={run.togglePause}>Tricks <kbd>{pad ? "Menu" : "P"}</kbd></button>
         {run.audio && <button aria-label={run.muted ? "Enable sound" : "Mute sound"} onClick={run.toggleMute}>
