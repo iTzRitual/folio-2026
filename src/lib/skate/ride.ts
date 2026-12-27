@@ -197,10 +197,18 @@ export class Trucks {
     b.vx = longitudinal * Math.cos(b.heading) + slip * Math.sin(b.heading);
     b.vz = -longitudinal * Math.sin(b.heading) + slip * Math.cos(b.heading);
     const velocity = b.vx * dx + b.vz * dz;
-    const path = ramp && travel(ramp, u, velocity);
+    const path = ramp && travel(ramp, b, u, velocity);
     const correction = path ? path.position - u - velocity * dt : 0;
-    const x = b.x + b.vx * dt + dx * correction;
-    const z = b.z + b.vz * dt + dz * correction;
+    let x = b.x + b.vx * dt + dx * correction;
+    let z = b.z + b.vz * dt + dz * correction;
+    if (ramp?.bend && path && slope > 0 && velocity > 0) {
+      const end = ramp.profile.at(-1)![0];
+      const frame = ramp.bend.frame(x, z);
+      if (frame.u > end || path.release !== undefined) {
+        x += (path.position - frame.u) * frame.dx;
+        z += (path.position - frame.u) * frame.dz;
+      }
+    }
     this.translate(b, park, x, z);
     b.ground = park.groundHeight(b.x, b.z, b.y + SKATE_COLLISION.step, ramp);
     const next = contact(park, b);

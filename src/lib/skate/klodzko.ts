@@ -76,15 +76,27 @@ export function createKlodzko(): Course {
   const returnWall = samples(40, t => [hip.run * t, hip.height * t * t * (2 - t)]);
   const westSweep = (from: number | null, to: number | null, start = 0, stop: number = hip.run) =>
     ({ bend: west.sweep(start, stop, from, to, depth), local: true });
-  const pocket = add(0, "bank", "x", arc(0, hip.run, hip.height, hip.arc), 0, depth, westSweep(null, mouth));
-  contour("Pocket Coping", pocket, 1, west.sweep(0, hip.run, null, hip.pad[0], depth).rows(H(hip.run)), "coping");
+  const pocket = add(0, "bank", "x", arc(0, hip.run, hip.height, hip.arc), 0, depth,
+    { bend: west.sweep(0, hip.run, null, mouth, depth, 16), local: true });
+  pocket.transition = {
+    heights: pocket.profile.map(([u]) => {
+      const t = u / H(hip.run);
+      return H(hip.height) * t * t * (2 - t);
+    }),
+    blend({ u, dz }, z) {
+      const crest = z + (H(hip.run) - u) * dz;
+      const t = Math.max(0, Math.min(1, (crest - origin.z) / H(hip.mellowAt)));
+      return t * t * (3 - 2 * t);
+    },
+  };
+  contour("Pocket Coping", pocket, 1, west.sweep(0, hip.run, null, hip.copingEnd, depth).rows(H(hip.run)), "coping");
   add(0, "bank", "x", returnWall, 0, depth, westSweep(exit, null));
   add(0, "bank", "x", arc(hip.inset, hip.run - hip.inset, hip.height), 0, depth, westSweep(mouth, exit, hip.inset));
   const crestPath = west.sweep(0, hip.run, null, null, depth).rows(H(hip.run));
   const stations = new Set([...westRim, ...crestPath].map(([, z]) => (z - origin.z) / unit));
   const lip = Array.from(stations).sort((a, b) => a - b).filter((z, i, zs) => !i || z - zs[i - 1] > 1e-6);
   add(0, "deck", "z", lip.map(z => [z, hip.height]), 0, hip.toe, {
-    bend: clip(v => atDepth(westRim, v), v => atDepth(crestPath, v), "z"),
+    bend: clip(v => atDepth(westRim, v), v => X(west.at(hip.run, (v - origin.z) / unit)), "z"),
   });
   const padEnd = hip.run + hip.padDepth;
   const returnPad = add(4, "deck", "x", flat(hip.run, padEnd, hip.height + hip.padRise), 0, depth,

@@ -5,12 +5,12 @@ import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
-import { contains, rampHeight, rampSlope } from "@/lib/skate/course";
+import { contains, rampFrame, rampHeight, rampSlope } from "@/lib/skate/course";
 import { lineFrame, makeGrindLines } from "@/lib/skate/edges";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import { advanceGrind, catchGrind, engageGrind } from "@/lib/skate/grind";
 import { BoardHull } from "@/lib/skate/hull";
-import { boundary, H, X, Z } from "@/lib/skate/klodzkoPlan";
+import { boundary, H, west, X, Z } from "@/lib/skate/klodzkoPlan";
 import { createDeskCamera, createOverview } from "@/lib/skate/overview";
 import { createPark } from "@/lib/skate/park";
 import { supportPose } from "@/lib/skate/support";
@@ -59,7 +59,15 @@ assert(pocket.trace && pocket.trace.length > 10);
 for (const [z, x] of pocket.trace.slice(1, -1)) {
   ray.ray.origin.set(x, 1, z);
   near(ray.intersectObject(metal, false)[0].point.y, H(1.1 + KLODZKO.coping * .6), 1e-5);
-  assert(rampSlope(pocket.ramp, x, z) > 3);
+}
+const entry = west.last(KLODZKO.hip.run, 6.9);
+ray.ray.origin.set(entry[0], 1, entry[1]);
+assert.equal(ray.intersectObject(metal, false).length, 0);
+const grades = pocket.ramp.bend!.rows(H(KLODZKO.hip.run)).map(([x, z]) => rampSlope(pocket.ramp, x, z));
+assert(grades[0] > 4 && grades.at(-1)! < .5);
+for (let i = 1; i < grades.length; i++) {
+  assert(grades[i] <= grades[i - 1] + 1e-6);
+  assert(Math.atan(grades[i - 1]) - Math.atan(grades[i]) < .06);
 }
 const bankSlope = (x: number, z: number) => {
   const part = park.ramps.find(r => contains(r, X(x), Z(z)))!;
@@ -203,6 +211,21 @@ function advance(ticks: number) {
   for (let i = 0; i < ticks; i++) game.update(SKATE.ride.tick);
   return board.mode;
 }
+
+const lipSpeeds: number[] = [];
+const rim = pocket.ramp.bend!.rows(H(KLODZKO.hip.run));
+for (const [x, z] of rim) {
+  if (z < Z(.5) || z > Z(7.5)) continue;
+  const { dx, dz } = rampFrame(pocket.ramp, x, z);
+  const approach = H(KLODZKO.hip.run + .7);
+  start(x - approach * dx, z - approach * dz, Math.atan2(-dz, dx), .72);
+  for (let i = 0; i < 80 && board.mode === "ride"; i++) advance(1);
+  assert.equal(board.mode, "air");
+  assert(board.vy > .15);
+  near(board.y, H(KLODZKO.hip.height));
+  lipSpeeds.push(board.vy);
+}
+assert(lipSpeeds[0] > lipSpeeds.at(-1)! * 1.7);
 
 assert.equal(lines.length, 19);
 for (const line of lines) for (const sign of [-1, 1]) {

@@ -21,7 +21,7 @@ export function groundAt(ramps: Ramp[], x: number, z: number, ceiling = Infinity
 }
 
 function walls(ramp: Ramp, all: Ramp[]) {
-  const ring = perimeter(ramp.profile.map(([u, y]) => rampRows(ramp, u).map(([x, z]) => ({ x, y, z }))));
+  const ring = perimeter(ramp.profile.map(([u, y]) => rampRows(ramp, u).map(([x, z]) => ({ x, y: ramp.transition ? rampHeight(ramp, x, z) : y, z }))));
   const faces: Wall[] = [];
   for (let i = 0; i < ring.length; i++) {
     const { x, y, z } = ring[i], b = ring[(i + 1) % ring.length];

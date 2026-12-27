@@ -16,6 +16,7 @@ export type Ramp = ParkBox & {
   base: readonly number[];
   drop: number;
   bend?: Bend;
+  transition?: { heights: readonly number[]; blend(frame: Frame, z: number): number };
   finish?: "bank" | "deck" | "tread" | "wall" | "flat";
   rim?: "block" | "ledge" | "step" | "hubba";
 };
@@ -81,13 +82,44 @@ export function profileHeight(profile: Profile, distance: number) {
   return h + (k - h) * (distance - a) / (b - a);
 }
 
-export function rampSlope(ramp: Ramp, x: number, z: number) {
-  const { profile } = ramp;
-  const i = profileSegment(profile, rampFrame(ramp, x, z).u);
+export function rampProfile(ramp: Ramp, x: number, z: number) {
+  const { transition, profile } = ramp;
+  if (!transition) return profile;
+  const t = transition.blend(rampFrame(ramp, x, z), z);
+  if (!t) return profile;
+  return profile.map(([u, h], i): Point => [u, h + (transition.heights[i] - h) * t]);
+}
+
+export function rampSample(ramp: Ramp, x: number, z: number) {
+  const { profile, transition } = ramp;
+  const frame = rampFrame(ramp, x, z);
+  const { u, dx, dz } = frame;
+  const i = profileSegment(profile, u);
   const [a, h] = profile[i], [b, k] = profile[i + 1];
-  return (k - h) / (b - a);
+  const t = (u - a) / (b - a);
+  let slope = (k - h) / (b - a);
+  const height = h + (k - h) * t;
+  if (!transition) return { u, dx, dz, slope, height };
+  const mix = transition.blend(frame, z);
+  const low = transition.heights[i] - h, high = transition.heights[i + 1] - k;
+  const difference = low + (high - low) * t;
+  slope += mix * (high - low) / (b - a);
+  const step = 1e-5;
+  const ahead = transition.blend(rampFrame(ramp, x + step * dz, z - step * dx), z - step * dx);
+  const cross = difference * (ahead - mix) / step;
+  const grade = Math.hypot(slope, cross);
+  return {
+    u, height: height + difference * mix, slope: grade,
+    dx: grade ? (slope * dx + cross * dz) / grade : dx,
+    dz: grade ? (slope * dz - cross * dx) / grade : dz,
+  };
+}
+
+export function rampSlope(ramp: Ramp, x: number, z: number) {
+  return rampSample(ramp, x, z).slope;
 }
 
 export function rampHeight(ramp: Ramp, x: number, z: number) {
+  if (ramp.transition) return rampSample(ramp, x, z).height;
   return profileHeight(ramp.profile, rampFrame(ramp, x, z).u);
 }

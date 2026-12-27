@@ -1,5 +1,5 @@
 import { SKATE_COLLISION as tuning } from "@/config/skateCollision";
-import { contains, profileSegment, rampFrame, rampHeight, type Ramp } from "./course";
+import { contains, rampHeight, rampSample, type Ramp } from "./course";
 import type { BoardHull } from "./hull";
 import { groundAt, type Surface, type Wall } from "./terrain";
 import type { SkateBoard } from "./ride";
@@ -100,14 +100,11 @@ export function resolveTerrain(surfaces: Surface[], b: SkateBoard, hull: BoardHu
       deflect(b, hull, previous, faces)) moved = true;
     const edge = contains(ramp, p.x, p.z) ? undefined : nearestBoundary(ring, p.x, p.z, hull);
     let lift = 0, nx = 0, nz = 0, ny = 0, side = 0;
-    const { profile } = ramp;
     for (let i = 0; i < hull.points.length; i += 3) {
       const x = p.x + hull.points[i], z = p.z + hull.points[i + 2], y = p.y + hull.points[i + 1];
       if (y >= height || !contains(ramp, x, z)) continue;
-      const { u, dx, dz } = rampFrame(ramp, x, z);
-      const k = profileSegment(profile, u);
-      const [a, h] = profile[k], [c, j] = profile[k + 1];
-      const slope = (j - h) / (c - a), rise = h + (u - a) * slope - y;
+      const { dx, dz, height: surface, slope } = rampSample(ramp, x, z);
+      const rise = surface - y;
       if (rise <= 1e-7) continue;
       if (edge) side = Math.max(side, edge.offset - x * edge.nx - z * edge.nz);
       if (rise <= lift) continue;

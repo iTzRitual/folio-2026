@@ -24,7 +24,8 @@ export const KLODZKO = {
   },
   spawn: { x: 6.7, z: 6.65 },
   hip: {
-    toe: 3.95, entry: .66, exit: .315, radius: 1.65, run: 2.36, height: 1.1, arc: 1.44,
+    toe: 3.95, entry: .66, exit: .315, radius: 1.65, run: 2.36, height: 1.1, arc: 1.48,
+    copingEnd: 5.95, mellowAt: 7.4,
     pocket: [8.25, 10.25], inset: .82, pad: [7.28, 11.28], padDepth: .9, padRise: .17,
   },
   end: {

@@ -1,4 +1,4 @@
-import { rampFrame } from "./course";
+import { rampFrame, rampProfile, rampSample } from "./course";
 import { contains, profileSegment, rampHeight, rampSlope, type Park, type Ramp } from "./park";
 import { SKATE } from "@/config/skate";
 
@@ -27,9 +27,9 @@ function separates(profile: Ramp["profile"], index: number, slope: number, speed
   return speed * speed * curvature > SKATE.ride.gravity * Math.cos(angle);
 }
 
-export function travel(ramp: Ramp, start: number, speed: number): Arc {
+export function travel(ramp: Ramp, b: Position, start: number, speed: number): Arc {
   if (!speed) return { position: start };
-  const { profile } = ramp;
+  const profile = rampProfile(ramp, b.x, b.z);
   const sign = Math.sign(speed);
   let u = start;
   let index = profileSegment(profile, u);
@@ -54,7 +54,7 @@ export function slopeAt(ramp: Ramp | undefined, b: Position) {
 }
 
 export function curvatureAt(ramp: Ramp, b: Position) {
-  const { profile } = ramp;
+  const profile = rampProfile(ramp, b.x, b.z);
   if (profile.length < 3) return 0;
   const i = Math.max(1, Math.min(profile.length - 2, profileSegment(profile, rampFrame(ramp, b.x, b.z).u)));
   const [a, h] = profile[i - 1], [c, j] = profile[i], [d, k] = profile[i + 1];
@@ -72,7 +72,7 @@ function limitSpeed(speed: number) {
 
 export function slopeFrame(ramp: Ramp | undefined, b: Position) {
   if (!ramp) return { u: b.x, dx: 1, dz: 0 };
-  return rampFrame(ramp, b.x, b.z);
+  return ramp.transition ? rampSample(ramp, b.x, b.z) : rampFrame(ramp, b.x, b.z);
 }
 
 export function tangentVelocity(ramp: Ramp | undefined, b: Position & Velocity) {

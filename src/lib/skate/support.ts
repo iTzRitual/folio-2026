@@ -1,4 +1,4 @@
-import { rampFrame } from "./course";
+import { rampFrame, rampProfile, rampSample } from "./course";
 import { CONFIG } from "@/config/constants";
 import { SKATE_COLLISION } from "@/config/skateCollision";
 import { SKATE_PARK } from "@/config/skatePark";
@@ -139,14 +139,14 @@ class SupportFrame {
   private setup(park: Park, b: Contact, heading: number, line?: GrindLine) {
     this.height = line ? b.y : b.ground;
     const part = line ? line.kind === "edge" ? line.ramp : undefined : approach(park, b);
-    this.profile = part?.profile;
+    this.profile = undefined;
     if (part) {
       this.roof = part.kind === "bridge" ? park.roofSurface(b.x, b.z) : 0;
-      const { dx, dz, u } = rampFrame(part, b.x, b.z);
+      const { dx, dz, u } = part.transition ? rampSample(part, b.x, b.z) : rampFrame(part, b.x, b.z);
       this.dx = dx;
       this.dz = dz;
       this.u = u;
-      const p = part.profile;
+      const p = this.profile = rampProfile(part, b.x, b.z);
       const i = this.at = profileSegment(p, this.u);
       const angle = Math.atan2(p[i + 1][1] - p[i][1], p[i + 1][0] - p[i][0]);
       this.align(angle);

@@ -1,7 +1,7 @@
 import { BufferGeometry, Color, Float32BufferAttribute, ShapeUtils, Vector2, Vector3 } from "three";
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
-import type { Course, PlanPoint, Ramp } from "@/lib/skate/course";
+import { rampHeight, type Course, type PlanPoint, type Ramp } from "@/lib/skate/course";
 import { boundary, H, perimeter, rampRows } from "@/lib/skate/klodzkoPlan";
 import { groundAt } from "@/lib/skate/terrain";
 import { railSections } from "@/lib/skate/railSections";
@@ -152,7 +152,7 @@ function trimmed(model: Model, ramp: Ramp, ring: Vector3[]) {
 }
 
 function surface(model: Model, ramp: Ramp) {
-  const rows = ramp.profile.map(([u, y]) => rampRows(ramp, u).map(p => vertex(p, y)));
+  const rows = ramp.profile.map(([u, y]) => rampRows(ramp, u).map(p => vertex(p, ramp.transition ? rampHeight(ramp, p[0], p[1]) : y)));
   const ring = perimeter(rows);
   if (ramp.rim && ramp.rim !== "step") return trimmed(model, ramp, ring);
   const color = paint[ramp.finish!];

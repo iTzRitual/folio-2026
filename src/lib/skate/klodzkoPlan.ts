@@ -37,7 +37,7 @@ function corner(side: number, x: number, z: number, m1: number, m2: number, radi
     const h = cx * bx + cz * bz + radius + u;
     return point(h * bx + v * bz, h * bz - v * bx);
   }
-  function sweep(start: number, stop: number, from: number | null, to: number | null, limit: number): Bend {
+  function sweep(start: number, stop: number, from: number | null, to: number | null, limit: number, divisions = 1): Bend {
     return {
       frame,
       includes(x, z) {
@@ -50,10 +50,17 @@ function corner(side: number, x: number, z: number, m1: number, m2: number, radi
         const d = distance / unit;
         const rows: PlanPoint[] = [];
         if (from === null) {
-          rows.push(point(at(d, 0), 0));
+          const end = cz + (radius + d) * az;
+          for (let i = 0; i < divisions; i++) {
+            const z = end * i / divisions;
+            rows.push(point(at(d, z), z));
+          }
           for (let i = 0; i <= 44; i++) rows.push(radial(d, i / 44));
         } else rows.push(last(d, from));
-        rows.push(to === null ? point(at(d, limit), limit) : last(d, to));
+        const [x, z] = rows.at(-1)!;
+        const [ex, ez] = to === null ? point(at(d, limit), limit) : last(d, to);
+        for (let i = 1; i < divisions; i++) rows.push([x + (ex - x) * i / divisions, z + (ez - z) * i / divisions]);
+        rows.push([ex, ez]);
         return rows;
       },
     };
