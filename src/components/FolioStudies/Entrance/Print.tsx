@@ -28,7 +28,7 @@ function destination() {
 }
 
 export default function Print({ progress, ready, onComplete, onPresent }: OpeningProps) {
-  preload("/folio-studies/contour.webp", { as: "image", fetchPriority: "high" });
+  preload("/folio-studies/contour.webp", { as: "image", crossOrigin: "anonymous", fetchPriority: "high" });
   const intro = useFolioStudy()?.entryProgress;
   const stamp = useRef<HTMLDivElement>(null);
   const number = useRef<HTMLSpanElement>(null);
