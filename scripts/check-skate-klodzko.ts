@@ -10,7 +10,7 @@ import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import { advanceGrind, catchGrind, engageGrind } from "@/lib/skate/grind";
 import { BoardHull } from "@/lib/skate/hull";
 import { boundary, H, X, Z } from "@/lib/skate/klodzkoPlan";
-import { createOverview } from "@/lib/skate/overview";
+import { createDeskCamera, createOverview } from "@/lib/skate/overview";
 import { createPark } from "@/lib/skate/park";
 import { supportPose } from "@/lib/skate/support";
 import { frameMobileMonitor } from "@/lib/workstationFrame";
@@ -83,6 +83,70 @@ for (const aspect of [320 / 940, 360 / 800, 390 / 844, 9 / 16]) {
     const wall = new Vector3(-1.35, 2.5, -.7).applyMatrix4(world).project(view);
     assert(wall.y > 1, `Visible sky over the wall at ${aspect}, frame ${i}`);
   }
+}
+for (const aspect of [320 / 940, 390 / 844, 3 / 4, 16 / 9, 21 / 9]) {
+  const view = new PerspectiveCamera(75, aspect, .01, 100);
+  const world = new Matrix4().makeRotationY(.2).setPosition(0, -.5, -2);
+  const rig = createDeskCamera();
+  const { board: rider } = new SkateGame(false, () => {});
+  const half = SKATE_PARK.boardLength / 2;
+  const { MONITOR_POSITION, MONITOR_YAW } = CONFIG.workstation;
+  const angle = aspect < 1 ? 0 : MONITOR_YAW * Math.PI / 180;
+  const corners = [-.176, .176].flatMap(x => [.149, .413].map(y =>
+    new Vector3(MONITOR_POSITION.x + x * Math.cos(angle), y, MONITOR_POSITION.z - x * Math.sin(angle)).applyMatrix4(world)));
+  const project = (x: number) => new Vector3(x, rider.y, rider.z).applyMatrix4(world).project(view);
+  const deckSize = () => Math.abs(project(rider.x + half).x - project(rider.x - half).x);
+  const render = () => {
+    rig.frame(view, world, 1, 0, false);
+    view.updateMatrixWorld();
+    const p = project(rider.x);
+    assert(Math.abs(p.x) < .7 && Math.abs(p.y) < .6 && Math.abs(p.z) < 1);
+    for (const corner of corners) {
+      const screen = corner.clone().project(view);
+      assert(Math.abs(screen.x) < .85 && Math.abs(screen.y) < .9 && Math.abs(screen.z) < 1, "CRT left the frame");
+    }
+    return deckSize();
+  };
+  rig.update(rider, 0);
+  const resting = render();
+  const initial = view.position.clone(), rotation = view.quaternion.clone();
+  rig.frame(view, world, 1, 0, true);
+  view.updateMatrixWorld();
+  assert(resting > 1.8 * deckSize());
+  rider.heading += Math.PI;
+  rider.yaw += Math.PI;
+  rider.roll += Math.PI;
+  rig.update(rider, 1 / 30);
+  render();
+  near(initial.distanceTo(view.position), 0);
+  near(rotation.angleTo(view.quaternion), 0);
+  rider.vx = SKATE.ride.turbo;
+  for (let i = 0; i < 80; i++) {
+    rider.x += rider.vx / 60;
+    rig.update(rider, 1 / 60);
+    render();
+  }
+  const moving = render(), movingX = project(rider.x).x;
+  assert(initial.distanceTo(view.position) > .4);
+  rider.vx = 0;
+  rig.update(rider, 0, true);
+  assert(moving < render());
+  assert(movingX < project(rider.x).x);
+  const before = view.position.clone();
+  rider.mode = "fall";
+  rider.y = -.45;
+  rig.update(rider, .1);
+  rig.frame(view, world, 1, 0, false);
+  near(before.distanceTo(view.position), 0);
+  for (const [x, z] of [...boundary, [0, -.68], [1.18, -.4], [-.55, .1]]) {
+    const y = park.groundHeight(x, z);
+    Object.assign(rider, { x, z, y, ground: y, vx: 0, mode: "ride" });
+    rig.update(rider, 1 / 30, true);
+    render();
+  }
+  view.position.set(0, 0, 0);
+  rig.frame(view, world, 1, 1, false);
+  assert.equal(view.position.length(), 0);
 }
 for (const portrait of [true, false]) {
   const { ramps, rails, terrain } = park;

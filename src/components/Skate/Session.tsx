@@ -7,7 +7,7 @@ import { SKATE } from "@/config/skate";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { SkateAudio } from "@/lib/skate/audio";
 import { SkateCamera, type SkateShot } from "@/lib/skate/camera";
-import { createOverview } from "@/lib/skate/overview";
+import { createDeskCamera } from "@/lib/skate/overview";
 import { BOARD_LENGTH } from "@/lib/skate/park";
 import { tabletFactor } from "@/lib/workstationFrame";
 import { SkateSession } from "@/lib/skate/session";
@@ -32,7 +32,8 @@ function cameraRig(run: SkateSession) {
   const lens = new SkateCamera(run.game.park);
   const target = new WebGLRenderTarget(screenWidth, Math.round(screenWidth / aspect));
   const hud = createScoreboard();
-  const frame = createOverview();
+  const desk = createDeskCamera();
+  let reducedMotion = false;
   const sceneMatrix = new Matrix4();
   const feed = {
     target, camera: new PerspectiveCamera(55, aspect, .012, 500), dirty: true, signal: run.signal,
@@ -41,7 +42,7 @@ function cameraRig(run: SkateSession) {
     get stamp() { return hud.stamp; },
     get focused() { return run.focused; },
     frameDesk(view: PerspectiveCamera, handheldFocus: number) {
-      frame(view, sceneMatrix, run.time.current / dropDuration, handheldFocus);
+      desk.frame(view, sceneMatrix, run.time.current / dropDuration, handheldFocus, reducedMotion);
     },
   };
   const eye = new Vector3(), focus = new Vector3();
@@ -68,8 +69,10 @@ function cameraRig(run: SkateSession) {
 
   return {
     feed,
-    update(camera: PerspectiveCamera, root: Group, dt: number) {
+    update(camera: PerspectiveCamera, root: Group, dt: number, reduced: boolean) {
       const { game: { board: b }, focused, pointer } = run;
+      reducedMotion = reduced;
+      desk.update(b, dt, resets !== run.resets);
       hud.update(run, dt);
       const width = focused ? focusedWidth : screenWidth;
       if (target.width !== width) {
@@ -157,7 +160,7 @@ export function Session({ portrait, audio, close }: {
     const delta = Math.min(dt, SKATE.ride.maxFrame);
     run.update(delta, reduced);
     if (run.leaving && !run.time.current) return close();
-    rig.update(camera, root.current, run.paused ? 0 : delta);
+    rig.update(camera, root.current, run.paused ? 0 : delta, reduced);
     screen?.current?.setCameraFeed(rig.feed);
   }, .6);
 

@@ -1,7 +1,10 @@
 import { MathUtils, Matrix4, Quaternion, Vector3, type PerspectiveCamera } from "three";
+import { CONFIG } from "@/config/constants";
+import { SKATE } from "@/config/skate";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
 import { H, westRim, X, Z } from "./klodzkoPlan";
+import type { SkateBoard } from "./ride";
 
 const { bounds, overview, end, depth, length, hip } = KLODZKO;
 const up = new Vector3(0, 1, 0);
@@ -57,4 +60,86 @@ export function createOverview() {
     view.position.lerp(eye, t);
     view.quaternion.slerp(rotation, t + lead * t * (1 - t));
   };
+}
+
+const { follow } = KLODZKO;
+const { damp, lerp, clamp, smootherstep, smoothstep } = MathUtils;
+
+export function createDeskCamera() {
+  const wide = createOverview();
+  const eye = new Vector3(), target = new Vector3(), rider = new Vector3();
+  const axes = new Matrix4(), rotation = new Quaternion();
+  const lead = new Vector3(), board = new Vector3(), offset = new Vector3();
+  const across = new Vector3(), rise = new Vector3();
+  const { MONITOR_POSITION } = CONFIG.workstation;
+  const { halfWidth, height, nose } = SKATE_PARK.roof;
+  const bezel = [-halfWidth, halfWidth].flatMap(x => [0, height].map(y =>
+    new Vector3(MONITOR_POSITION.x + x, y, MONITOR_POSITION.z + nose)));
+  let speed = 0, ready = false;
+
+  function update(b: SkateBoard, dt: number, reset = false) {
+    if (b.mode === "fall") return;
+    board.set(b.x, b.y, b.z);
+    const height = Math.min(follow.rise, follow.ground * b.ground + follow.air * Math.max(0, b.y - b.ground));
+    const pace = Math.hypot(b.vx, b.vz);
+    const ahead = pace ? Math.min(follow.lead, follow.reach / pace) : 0;
+    if (!ready || reset) {
+      rider.set(b.x, height, b.z);
+      lead.set(0, 0, 0);
+      speed = 0;
+      ready = true;
+    }
+    rider.x = damp(rider.x, b.x, follow.tracking, dt);
+    rider.z = damp(rider.z, b.z, follow.tracking, dt);
+    rider.y = damp(rider.y, height, follow.lift, dt);
+    lead.x = damp(lead.x, b.vx * ahead, follow.anticipation, dt);
+    lead.z = damp(lead.z, b.vz * ahead, follow.anticipation, dt);
+    speed = damp(speed, smoothstep(pace, 0, SKATE.ride.turbo), follow.framing, dt);
+  }
+
+  function frame(view: PerspectiveCamera, world: Matrix4, time: number, handheldFocus: number, reduced: boolean) {
+    if (reduced) return wide(view, world, time, handheldFocus);
+    const t = smootherstep(time, 0, follow.reveal) * (1 - smootherstep(handheldFocus, 0, 1));
+    if (!t || !ready) return;
+    const wall = smoothstep(rider.x, follow.wallStart, follow.wallEnd);
+    const desk = smoothstep(-rider.z, -follow.deskStart, -follow.deskEnd);
+    const yaw = lerp(follow.yaw, follow.wallYaw, wall);
+    const angle = lerp(lerp(follow.angle, follow.deskAngle, desk), follow.wallAngle, wall);
+    across.set(Math.cos(yaw), 0, Math.sin(yaw));
+    eye.set(-across.z * Math.cos(angle), Math.sin(angle), across.x * Math.cos(angle));
+    rise.crossVectors(eye, across);
+
+    const lens = Math.tan(view.getEffectiveFOV() * Math.PI / 360);
+    const hx = lens * view.aspect * follow.screenX, hy = lens * follow.screenY;
+    const bx = lens * view.aspect * follow.safeX, by = lens * follow.safeY;
+    let left = -Infinity, right = -Infinity, top = -Infinity, bottom = -Infinity;
+    for (const corner of bezel) {
+      offset.subVectors(corner, rider);
+      const x = offset.dot(across), y = offset.dot(rise), z = offset.dot(eye);
+      left = Math.max(left, z * hx - x);
+      right = Math.max(right, z * hx + x);
+      top = Math.max(top, z * hy + y);
+      bottom = Math.max(bottom, z * hy - y);
+    }
+    offset.subVectors(board, rider);
+    const x = offset.dot(across), y = offset.dot(rise), z = offset.dot(eye);
+    const span = Math.max(follow.height, follow.width / view.aspect) *
+      (1 + follow.widen * speed + follow.intro * (1 - time));
+    const distance = Math.max(span / (2 * lens), desk * follow.deskDistance,
+      (right + left) / (2 * hx), (top + bottom) / (2 * hy),
+      (right - x + z * bx) / (hx + bx), (left + x + z * bx) / (hx + bx),
+      (top - y + z * by) / (hy + by), (bottom + y + z * by) / (hy + by));
+    const dx = (distance - z) * bx, dy = (distance - z) * by;
+    const pan = lead.dot(across) + (right - left) * .5 * follow.biasX;
+    const tilt = lead.dot(rise) + distance * lens * follow.biasY;
+    target.copy(rider)
+      .addScaledVector(across, clamp(pan, Math.max(right - distance * hx, x - dx), Math.min(distance * hx - left, x + dx)))
+      .addScaledVector(rise, clamp(tilt, Math.max(top - distance * hy, y - dy), Math.min(distance * hy - bottom, y + dy)));
+    eye.multiplyScalar(distance).add(target).applyMatrix4(world);
+    target.applyMatrix4(world);
+    rotation.setFromRotationMatrix(axes.lookAt(eye, target, up));
+    view.position.lerp(eye, t);
+    view.quaternion.slerp(rotation, t);
+  }
+  return { update, frame };
 }

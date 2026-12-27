@@ -14,6 +14,14 @@ export const KLODZKO = {
   origin: { x: right - length * unit, z: back },
   bounds: { left, right, back: desk.back + desk.endBevel, front: back + depth * unit },
   overview: { angle: .81, yaw: .28, center: .27, width: .92, height: .78, wallTop: 2.44, tiltLead: 2.4, end: .69 },
+  follow: {
+    height: .79, width: .68, widen: .16, angle: .66, yaw: .135, reveal: .93, intro: .28,
+    lead: .27, reach: .15, tracking: 11, anticipation: 6, lift: 6.5, framing: 3.8,
+    ground: .79, air: .31, rise: .47, biasX: .24, biasY: .31,
+    safeX: .66, safeY: .55, screenX: .81, screenY: .9,
+    wallStart: .65, wallEnd: 1.4, wallYaw: .32, wallAngle: .56,
+    deskStart: .43, deskEnd: -.66, deskDistance: 1.56, deskAngle: .54,
+  },
   spawn: { x: 6.7, z: 6.65 },
   hip: {
     toe: 3.95, entry: .66, exit: .315, radius: 1.65, run: 2.36, height: 1.1,
