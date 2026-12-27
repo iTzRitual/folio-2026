@@ -51,9 +51,7 @@ const LENIS_OPTIONS = {
 export default function Home() {
     const loaderRef = useRef<LoaderHandle>(null);
     const advanceWorkstation = useCallback((value: number) => loaderRef.current?.advanceWorkstation(value), []);
-    const [canvasReady, setCanvasReady] = useState(false);
-    const canvasCreated = useCallback(() => setCanvasReady(true), []);
-    const [startScene, setStartScene] = useState(false);
+    const advanceAssets = useCallback((value: number) => loaderRef.current?.advanceAssets(value), []);
     const [removeLoader, setRemoveLoader] = useState(false);
     const inputMode = useInputMode();
     const prefersReducedMotion = usePrefersReducedMotion();
@@ -110,19 +108,17 @@ export default function Home() {
                             <div className="fixed inset-0 z-0 pointer-events-none">
                                 {!removeLoader && (
                                     <Loader
-                                        canvasReady={canvasReady}
                                         ref={loaderRef}
                                         ready={status === "ready" && fontsReady}
-                                        onExitStart={() => setStartScene(true)}
                                         onComplete={() => setRemoveLoader(true)}
                                     />
                                 )}
                                 <div className="w-full h-full pointer-events-auto">
                                     <SceneBoundary onFailure={fail}>
                                         <DynamicScene
-                                            startAnimation={startScene}
+                                            startAnimation={removeLoader}
                                             onWorkstationProgress={advanceWorkstation}
-                                            onCanvasReady={canvasCreated}
+                                            onAssetProgress={advanceAssets}
                                             inputMode={inputMode}
                                             detailsOverflowViewports={overflowViewports}
                                             loopVariant={loopEnabled ? variant : undefined}

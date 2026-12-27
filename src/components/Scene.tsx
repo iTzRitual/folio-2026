@@ -8,7 +8,7 @@ import { HeroText } from "./HeroText";
 import { Header } from "./Header";
 import { HeroLayoutProvider } from "../context/HeroLayoutProvider";
 import { PortfolioEffects } from "./Effects/PortfolioEffects";
-import { Stats, PerformanceMonitor, useEnvironment, useGLTF } from "@react-three/drei";
+import { Stats, PerformanceMonitor, useEnvironment, useGLTF, useProgress } from "@react-three/drei";
 import { Details } from "./Details";
 import { CurlEdgeFade } from "./DetailsScene/CurlEdgeFade";
 import { CaseStudyScene } from "./DetailsScene/CaseStudyScene";
@@ -162,7 +162,7 @@ function SceneContent({
 export default function Scene({
   startAnimation,
   onWorkstationProgress,
-  onCanvasReady,
+  onAssetProgress,
   inputMode,
   detailsOverflowViewports,
   loopVariant,
@@ -175,7 +175,7 @@ export default function Scene({
 }: {
   startAnimation: boolean;
   onWorkstationProgress?: (progress: number) => void;
-  onCanvasReady?: () => void;
+  onAssetProgress?: (progress: number) => void;
   inputMode: SceneInputMode;
   detailsOverflowViewports: number;
   loopVariant?: LoopVariant;
@@ -188,6 +188,14 @@ export default function Scene({
 }) {
   const eventWrapperRef = useRef<HTMLDivElement>(null!);
   const sceneVisible = useContext(SceneVisibilityContext);
+  useEffect(() => {
+    if (startAnimation || !onAssetProgress) return;
+    const report = ({ loaded, total }: ReturnType<typeof useProgress.getState>) => {
+      if (total > 0) onAssetProgress(loaded / total);
+    };
+    report(useProgress.getState());
+    return useProgress.subscribe(report);
+  }, [onAssetProgress, startAnimation]);
   const orbitSignal = useOrbitSignal();
   const createRenderer = useCallback((parameters: WebGLRendererParameters) => {
     try {
@@ -271,7 +279,6 @@ export default function Scene({
         gl={createRenderer}
         onCreated={(state) => {
           state.gl.localClippingEnabled = true;
-          onCanvasReady?.();
         }}
       >
         <PerformanceMonitor

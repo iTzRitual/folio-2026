@@ -820,6 +820,11 @@ export const CONFIG = {
     VSCODE_SOURCE_REFRESH_MS: 1000,
   },
   loader: {
+    HYDRATED: 12,
+    ASSETS_LOADED: 50,
+    FIRST_FRAME: 60,
+    PENDING_STEP_MS: 150,
+    FINISH_STEP_MS: 3,
     REVEAL_DURATION: 0.5,
     REVEAL_DURATION_REPEAT: 0.12,
     ODOMETER_DURATION: 2,
@@ -1186,6 +1191,7 @@ export const CONFIG = {
   },
   professionLabel: {
     LINE_DELAY: 1.5,
+    LINE_REVEAL_RATE: 2,
     ALPHA_MULTIPLIER: 0.4,
     LETTER_SPACING: -0.02,
     DELAY: 0.2,

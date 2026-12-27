@@ -1,8 +1,33 @@
 import assert from "node:assert/strict";
 
 function observeLoader() {
-  const sample = window.loadingSample = { values: [], exit: 0, revealShaders: 0 };
+  const sample = window.loadingSample = { values: [], exit: 0, revealShaders: 0, earlyLine: false, lineSeen: false, painted: false };
   const webgl = WebGL2RenderingContext.prototype;
+  const lines = new WeakSet();
+  const progress = new WeakMap();
+  const getLocation = webgl.getUniformLocation;
+  webgl.getUniformLocation = function(program, name) {
+    const location = getLocation.call(this, program, name);
+    if (location && name === "uIsLeft") lines.add(program);
+    if (location && name === "uProgress") progress.set(location, program);
+    return location;
+  };
+  const setFloat = webgl.uniform1f;
+  webgl.uniform1f = function(location, value) {
+    if (!sample.exit && lines.has(progress.get(location))) {
+      sample.lineSeen = true;
+      if (value > 0 && document.querySelector("[data-loader-count]")) sample.earlyLine = true;
+    }
+    return setFloat.call(this, location, value);
+  };
+  const animate = Element.prototype.animate;
+  Element.prototype.animate = function(frames, options) {
+    if (this.closest('[aria-label="Loading portfolio"]') &&
+        (frames[1]?.opacity === 0 || (frames[1]?.transform === "scaleX(1)" && sample.values.length > 1))) {
+      sample.painted = sample.values.at(-1) === 100;
+    }
+    return animate.call(this, frames, options);
+  };
   const shaderSource = webgl.shaderSource;
   webgl.shaderSource = function(shader, source) {
     if (source.includes("uniform vec2 uBlockRadiusUv;")) sample.revealShaders++;
@@ -63,7 +88,9 @@ export async function checkLoadingBrowser(devtools, sessionId, base) {
       await evaluate("window.releaseRoomModel()");
     }
     await wait("window.loadingSample?.exit > 0");
-    const { values, exit, revealShaders } = await evaluate("window.loadingSample");
+    const { values, exit, revealShaders, earlyLine, lineSeen, painted } = await evaluate("window.loadingSample");
+    assert(lineSeen && !earlyLine, "The profession lines stay at zero until the loader is gone");
+    assert(painted, "The browser gets a frame at 100 before the exit animation starts");
     assert.equal(values.at(-1), 100, `Loader finishes at 100 (reduced motion: ${reduced})`);
     assert(values.length > 1 && values.every((value, i) => !i || value > values[i - 1]), `Counter reversed: ${values}`);
     await evaluate("window.scrollTo(0, document.querySelector('[data-record-distance]').offsetTop - innerHeight)");

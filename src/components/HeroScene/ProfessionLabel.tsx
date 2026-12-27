@@ -54,7 +54,7 @@ export function ProfessionLabel({
   const textRevealedRef = useRef(false);
   const prefersReducedMotion = usePrefersReducedMotion();
 
-  const elapsed = useRef(0);
+  const elapsed = useRef<number | null>(null);
 
   const isLeft = align === "left";
   const anchorX = isLeft ? "left" : "right";
@@ -98,23 +98,22 @@ export function ProfessionLabel({
     }
 
     if (htmlOpacityRef.current) {
-      htmlOpacityRef.current.style.opacity = String(fadeOpacity);
+      const opacity = String(fadeOpacity);
+      if (htmlOpacityRef.current.style.opacity !== opacity) htmlOpacityRef.current.style.opacity = opacity;
     }
 
     if (lineMaterialRef.current) {
-      elapsed.current += delta;
-
-      lineMaterialRef.current.uniforms.uOpacity.value = fadeOpacity;
-
-      if (prefersReducedMotion) {
-        lineMaterialRef.current.uniforms.uProgress.value = 1.0;
-      } else if (elapsed.current >= lineDelay) {
-        lineMaterialRef.current.uniforms.uProgress.value = THREE.MathUtils.lerp(
-          lineMaterialRef.current.uniforms.uProgress.value,
-          1.0,
-          delta * 2.0,
-        );
+      const { uOpacity, uProgress } = lineMaterialRef.current.uniforms;
+      if (!startTrigger) {
+        elapsed.current = null;
+        uProgress.value = 0;
+        uOpacity.value = 0;
+        return;
       }
+      elapsed.current = elapsed.current === null ? 0 : elapsed.current + delta;
+      const revealTime = Math.max(0, elapsed.current - lineDelay);
+      uOpacity.value = fadeOpacity;
+      uProgress.value = prefersReducedMotion ? 1 : 1 - Math.exp(-revealTime * CONFIG.professionLabel.LINE_REVEAL_RATE);
     }
   });
 
@@ -124,7 +123,7 @@ export function ProfessionLabel({
         uColor: { value: new THREE.Color() },
         uIsLeft: { value: isLeft ? 1.0 : 0.0 },
         uProgress: { value: 0.0 },
-        uOpacity: { value: 1.0 },
+        uOpacity: { value: 0.0 },
       },
       vertexShader: `
         varying vec2 vUv;
