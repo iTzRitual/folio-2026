@@ -2,13 +2,14 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
-import type { Group } from "three";
-import { FONTS } from "@/config/constants";
+import { MathUtils, type Group } from "three";
+import { CONFIG, FONTS } from "@/config/constants";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useProjectHoverActions } from "@/context/ProjectHoverContext";
 import { projectsData } from "@/data/content";
 import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { curlUniforms } from "@/lib/detailsCurl";
 import type { DetailsLayout } from "@/lib/detailsLayout";
 import { projectScroll } from "@/lib/projectScroll";
@@ -19,50 +20,62 @@ interface FeaturedProjectsProps {
   layout: DetailsLayout;
   top: number;
   leftX: number;
-  rightX: number;
   startTrigger: boolean;
 }
 
-export function FeaturedProjects({ layout, leftX, rightX, top, startTrigger }: FeaturedProjectsProps) {
+export function FeaturedProjects({ layout, leftX, top, startTrigger }: FeaturedProjectsProps) {
   const { viewport, pxTo3DWidth: unit } = useHeroLayout();
   const { detailsScrollRef, progressRef, revealProgressRef } = useHeroTransition();
   const { reelRef, selectProject, resetHoveredPreview } = useProjectHoverActions();
+  const reduced = usePrefersReducedMotion();
   const group = useRef<Group>(null);
+  const rows = useRef<(Group | null)[]>([]);
   const previous = useRef(-1);
-  const stage = layout.projectStage;
-  const pitch = layout.projectLineHeight;
-  const height = projectsData.length * pitch;
-  const heading = layout.headingFontSize;
+  const { projectStage: stage, projectLineHeight: pitch, headingFontSize: heading } = layout;
+  const last = projectsData.length - 1;
 
   useEffect(() => resetHoveredPreview, [resetHoveredPreview]);
 
   useFrame(() => {
-    if (!group.current || !stage) return;
+    if (!group.current) return;
     const distance = detailsScrollRef.current - layout.sections.projects.headingY;
-    const { offset, index } = projectScroll(distance, stage, pitch, projectsData.length - 1, previous.current);
-    const y = top - offset * unit;
-    group.current.position.y = y;
+    const { offset, index, progress } = projectScroll(distance, stage, pitch, last, previous.current);
+    const origin = viewport.height / 2 - (stage.topInset - distance + offset) * unit;
+    group.current.position.y = top - offset * unit;
     const cursor = reelRef.current;
     cursor.width = stage.previewWidth * unit;
-    cursor.x = rightX - cursor.width / 2;
-    cursor.y = viewport.height / 2 - (stage.topInset + height / 2 - distance + offset) * unit;
+    cursor.x = leftX + stage.previewX * unit;
+    cursor.y = origin - stage.previewTop * unit;
+    cursor.progress = progress;
+
     const active = startTrigger && progressRef.current >= .99 && revealProgressRef.current <= .001 &&
-      cursor.y + height * unit / 2 > -viewport.height / 2 &&
-      cursor.y - height * unit / 2 < curlUniforms.uCurlFoldY.value;
+      origin > -viewport.height / 2 && origin - stage.block * unit < curlUniforms.uCurlFoldY.value;
     previous.current = active ? index : -1;
     selectProject("scroll", previous.current);
+
+    const start = MathUtils.clamp((reduced ? index : progress) - Math.floor((stage.rows - 1) / 2),
+      0, last + 1 - stage.rows);
+    const shift = Math.floor(start) + MathUtils.smootherstep(start % 1, .16, .84);
+    rows.current.forEach((row, i) => {
+      if (!row) return;
+      const slot = i - shift;
+      const presence = MathUtils.smoothstep(Math.min(slot + 1, stage.rows - slot), .3, 1);
+      row.visible = presence > .05;
+      row.position.y = row.visible ? -(stage.first + pitch * slot) * unit : -1000;
+      row.scale.y = presence;
+    });
   }, -2);
 
-  if (!stage) return null;
   return (
     <group ref={group} position={[0, top, 0]}>
-      <DetailsText text={DETAILS_SECTION_HEADINGS.projects} position={[leftX, -pitch * unit / 2, 0]}
-        anchorX="left" anchorY="middle" calculatedFontSize={heading * unit} pixelFontSize={heading}
-        font={FONTS.karlaLight} fontWeightClass="font-light" role="textPrimary" startTrigger={startTrigger} />
+      <DetailsText text={DETAILS_SECTION_HEADINGS.projects} position={[leftX, 0, 0]}
+        anchorX="left" anchorY="top" calculatedFontSize={heading * unit} pixelFontSize={heading}
+        font={FONTS.karlaLight} fontWeightClass="font-light" role="textPrimary" startTrigger={startTrigger}
+        delay={CONFIG.detailsTimings.HEADING_DELAY} letterSpacing={CONFIG.detailsLayout.LETTER_SPACING} />
       {projectsData.map((item, index) => (
-        <group key={item.slug} position={[leftX + layout.bodyColumnOffset * unit, -(index + .5) * pitch * unit, 0]}>
-          <ProjectRow index={index} width={stage.rowWidth} pitch={pitch} fontSize={stage.fontSize}
-            startTrigger={startTrigger} />
+        <group key={item.slug} ref={node => { rows.current[index] = node; }}
+          position={[leftX, -(stage.first + index * pitch) * unit, 0]}>
+          <ProjectRow index={index} stage={stage} pitch={pitch} startTrigger={startTrigger} />
         </group>
       ))}
     </group>

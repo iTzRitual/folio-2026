@@ -66,7 +66,10 @@ export async function checkLayoutBrowser(devtools, sessionId, base) {
           const rect = await evaluate(findLine(first));
           assert.ok(Object.values(rect).slice(0, 4).every(Number.isFinite), `${label}/${section}: finite DOM geometry`);
           const actualScroll = await evaluate("scrollY");
-          const expectedY = restY + (layout.sections[section].bodyY - (actualScroll - transitionDistance)) * depthScale;
+          const distance = actualScroll - transitionDistance;
+          const pinned = section === "projects"
+            ? Math.min(layout.projectStage.travel, Math.max(0, distance - layout.sections.projects.headingY)) : 0;
+          const expectedY = restY + (layout.sections[section].bodyY + pinned - distance) * depthScale;
           assert.ok(Math.abs(rect.y - expectedY) < 3, `${label}/${section}: body projection ${rect.y} differs from ${expectedY}`);
           assert.ok(rect.x >= -2 && rect.x + rect.width <= width + 2, `${label}/${section}: text leaves the viewport (${rect.x}, ${rect.width})`);
           if (lines.length > 1) {

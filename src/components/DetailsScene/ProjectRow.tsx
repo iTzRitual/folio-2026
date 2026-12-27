@@ -12,17 +12,16 @@ import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useProjectHoverActions } from "@/context/ProjectHoverContext";
 import { useSweptColor, type ThemeRole } from "@/context/ThemeContext";
 import { projectsData } from "@/data/content";
+import type { DetailsLayout } from "@/lib/detailsLayout";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { caseStudyStage } from "@/lib/caseStudyStage";
 import { applyCurlShader, curlAngle, curlDropOpacity } from "@/lib/detailsCurl";
-import { LinkButtonPlate } from "./LinkButtonPlate";
+import { CurlRevealBlock } from "./CurlRevealBlock";
 
 interface ProjectRowProps {
   index: number;
-  width: number;
+  stage: DetailsLayout["projectStage"];
   pitch: number;
-  fontSize: number;
-  compact?: boolean;
   startTrigger: boolean;
 }
 
@@ -35,7 +34,7 @@ function useRowColor(role: ThemeRole, group: RefObject<Group | null>) {
   return tone;
 }
 
-export function ProjectRow({ index, width, pitch, fontSize, compact, startTrigger }: ProjectRowProps) {
+export function ProjectRow({ index, stage, pitch, startTrigger }: ProjectRowProps) {
   const item = projectsData[index];
   const { pxTo3DWidth: unit } = useHeroLayout();
   const { progressRef, revealProgressRef } = useHeroTransition();
@@ -45,31 +44,29 @@ export function ProjectRow({ index, width, pitch, fontSize, compact, startTrigge
   const group = useRef<Group>(null);
   const links = useRef<HTMLDivElement>(null);
   const location = useRef(new Vector3());
+  const copy = useRef<Group>(null);
+  const title = useRef<Group>(null);
+  const mask = useRef<Group>(null);
   const ink = useRef<MeshBasicMaterial>(null);
-  const number = useRef<MeshBasicMaterial>(null);
-  const marker = useRef<MeshBasicMaterial>(null);
-  const paper = useRowColor("bg", group);
-  const title = useRowColor("textBody", group);
-  const detail = useRowColor("textSecondary", group);
-  const secondary = useRef<MeshBasicMaterial>(null);
+  const block = useRef<MeshBasicMaterial>(null);
   const arrowInk = useRef<MeshBasicMaterial>(null);
-  const rule = useRef<MeshBasicMaterial>(null);
+  const shown = useRef(false);
   const strength = useRef(0);
-  const color = useSweptColor("textPrimary", group, useCallback((hex: string) => {
-    marker.current?.color.set(hex);
-    rule.current?.color.set(hex);
+  const primary = useRowColor("textPrimary", group);
+  const detail = useRowColor("textSecondary", group);
+  const color = useSweptColor("textBody", group, useCallback((hex: string) => {
+    block.current?.color.set(hex);
   }, []));
-
-  const split = compact && item.slug === "magscan" && width < fontSize * 18;
-  const annotation = "litepaper" in item ? "Litepaper" : item.slug === "folio-2026" ? "You’re here" : "";
+  const { rowWidth: width, fontSize } = stage;
+  const { annotation, prefix, noteSize, titleSpan, focusSize, extraWidth } = stage.type[index];
+  const layout = CONFIG.detailsLayout;
   const size = fontSize * unit;
   const line = width * unit;
-  const prefix = size * 1.94;
-  const extraWidth = "litepaper" in item ? Math.max(76, fontSize * 5.35) : 0;
+  const hasLink = "litepaper" in item;
   const text = {
     anchorY: "middle",
     font: FONTS.karlaLight,
-    letterSpacing: CONFIG.detailsLayout.LETTER_SPACING,
+    letterSpacing: layout.LETTER_SPACING,
     glyphGeometryDetail: CONFIG.detailsCurl.GLYPH_DETAIL,
   } as const;
   const material = { color, transparent: true, depthWrite: false, onBeforeCompile: applyCurlShader };
@@ -91,44 +88,57 @@ export function ProjectRow({ index, width, pitch, fontSize, compact, startTrigge
     row.visible = visible;
     if (!visible) return;
     const amount = strength.current = reduced ? Number(active) :
-      MathUtils.damp(strength.current, Number(active), CONFIG.detailsLayout.PROJECT_ROW_EASE, dt);
-    if (marker.current) {
-      const primary = marker.current.color;
-      marker.current.opacity = amount;
-      ink.current?.color.lerpColors(title.current, primary, amount);
-      secondary.current?.color.lerpColors(detail.current, primary, amount);
-      arrowInk.current?.color.lerpColors(detail.current, primary, amount);
-      number.current?.color.lerpColors(detail.current, paper.current, amount);
+      MathUtils.damp(strength.current, Number(active), layout.PROJECT_ROW_EASE, dt);
+    const scale = MathUtils.lerp(1, focusSize / fontSize, amount);
+    if (copy.current) copy.current.visible = shown.current;
+    title.current?.scale.setScalar(scale);
+    ink.current?.color.lerpColors(detail.current, primary.current, amount);
+    if (arrowInk.current) {
+      arrowInk.current.color.copy(primary.current);
+      arrowInk.current.opacity = amount;
     }
-    if (rule.current) rule.current.opacity = .17 + amount * .78;
+    const span = annotation ? width : prefix + (titleSpan + 1) * scale * fontSize;
+    mask.current?.scale.set(span / width, scale, 1);
   });
 
   return (
     <group ref={group}>
-      <LinkButtonPlate color={color} materialRef={marker} cornerRadius={size * .18}
-        bounds={{ minX: 0, minY: -size * .52, maxX: size * 1.32, maxY: size * .52 }} />
-      <Text {...text} anchorX="center" position={[size * .66, 0, 0]} fontSize={size * .8}>
-        {String(index + 1).padStart(2, "0")}
-        <meshBasicMaterial ref={number} {...material} />
-      </Text>
-      <Text {...text} anchorX="left" position={[prefix, 0, 0]} fontSize={size} lineHeight={1.1}>
-        {split ? item.name.replace(" - ", "\n") : item.name}
-        <meshBasicMaterial ref={ink} {...material} />
-      </Text>
-      {annotation && (
-        <Text {...text} anchorX="right" position={[line - size * 1.45, 0, 0]} fontSize={size * .8}>
-          {annotation}
-          <meshBasicMaterial ref={secondary} {...material} />
+      <group ref={copy} visible={false}>
+        <Text {...text} anchorX="left" fontSize={size * .72}>
+          {String(index + 1).padStart(2, "0")}
+          <meshBasicMaterial {...material} />
         </Text>
-      )}
-      <mesh position={[line - size * .5, 0, 0]}>
-        <planeGeometry args={[size * .56, size * .56]} />
-        <meshBasicMaterial ref={arrowInk} {...material} map={arrow} />
-      </mesh>
-      <mesh position={[line / 2, -pitch * unit * .47, 0]}>
-        <planeGeometry args={[line, unit]} />
-        <meshBasicMaterial ref={rule} {...material} />
-      </mesh>
+        <group ref={title} position={[prefix * unit, 0, 0]}>
+          <Text {...text} anchorX="left" font={FONTS.karlaExtraBold}
+            letterSpacing={layout.PROJECT_TYPE_TRACKING} fontSize={size}>
+            {item.title}
+            <meshBasicMaterial ref={ink} {...material} />
+          </Text>
+          <mesh position={[(titleSpan + .52) * size, .025 * size, 0]}>
+            <planeGeometry args={[size * .53, size * .53]} />
+            <meshBasicMaterial ref={arrowInk} {...material} map={arrow} />
+          </mesh>
+        </group>
+        {annotation && (
+          <Text {...text} anchorX="right" position={[line - (hasLink ? noteSize * unit : 0), 0, 0]} fontSize={noteSize * unit}>
+            {annotation}
+            <meshBasicMaterial {...material} />
+          </Text>
+        )}
+        {hasLink && (
+          <mesh position={[line - noteSize * unit * .32, 0, 0]}>
+            <planeGeometry args={[noteSize * unit * .62, noteSize * unit * .62]} />
+            <meshBasicMaterial {...material} map={arrow} />
+          </mesh>
+        )}
+      </group>
+      <group ref={mask}>
+        <CurlRevealBlock bounds={{ minX: 0, maxX: line, minY: -size * .52, maxY: size * .52 }}
+          color={color} cornerRadius={CONFIG.detailsReveal.BLOCK_RADIUS_PX * unit}
+          direction="leftToRight" delay={CONFIG.detailsTimings.BODY_DELAY + index * CONFIG.detailsTimings.BODY_STAGGER_STEP}
+          duration={layout.PROJECT_WIPE_DURATION} startTrigger={startTrigger} materialRef={block}
+          onHalfway={() => { shown.current = true; }} />
+      </group>
       <PortfolioHtml center position={[line / 2, 0, 0]}>
         <div ref={links} className="flex pointer-events-auto font-karla font-light text-transparent"
           style={{ width, height: pitch, fontSize }}
@@ -140,11 +150,11 @@ export function ProjectRow({ index, width, pitch, fontSize, compact, startTrigge
           }}
           onBlur={() => selectProject("focus", -1)}>
           <a data-featured-project={item.slug} className="scene-focus flex flex-1 items-center cursor-pointer"
-            style={{ paddingLeft: prefix / unit, color: "transparent" }}
+            style={{ paddingLeft: prefix, color: "transparent" }}
             href={item.link} target="_blank" rel="noopener noreferrer">
             {item.name}
           </a>
-          {"litepaper" in item && (
+          {hasLink && (
             <a href={item.litepaper} target="_blank" rel="noopener noreferrer"
               aria-label="Galactic Reborn Litepaper" className="scene-focus flex items-center justify-center cursor-pointer"
               style={{ width: extraWidth, color: "transparent" }}>

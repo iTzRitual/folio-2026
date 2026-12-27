@@ -2,6 +2,7 @@ import { mobileComposition, projectReel } from "./mobileComposition";
 import { CONFIG } from "@/config/constants";
 import {
     projectsData,
+    projectCaptions,
     achievementsData,
     skillsData,
     bioVariants,
@@ -31,13 +32,20 @@ export interface DetailsLayout {
     bodyLineHeight: number;
     projectLineHeight: number;
     projectStage: {
+        compact: boolean;
+        rows: number;
+        first: number;
+        block: number;
+        previewX: number;
+        previewTop: number;
         topInset: number;
         step: number;
         travel: number;
         previewWidth: number;
         rowWidth: number;
         fontSize: number;
-    } | null;
+        type: ReturnType<typeof projectTypography>;
+    };
     bodyTopOffset: number;
     bodyColumnOffset: number;
     bodyMaxWidth: number;
@@ -82,10 +90,29 @@ export function headingBlockHeight(
     );
 }
 
+function projectTypography(width: number, pitch: number, fontSize: number, ready: boolean) {
+    const cfg = CONFIG.detailsLayout;
+    const prefix = fontSize * 1.94;
+    const noteSize = Math.max(13, fontSize * .78);
+    return projectsData.map(item => {
+        const annotation = projectCaptions[item.slug];
+        const titleSpan = measureTextWidth(item.title, 100, cfg.PROJECT_TYPE_TRACKING, ready, 800) / 100;
+        const noteSpan = measureTextWidth(annotation, noteSize, cfg.LETTER_SPACING, ready);
+        const extraWidth = annotation ? noteSpan + noteSize * ("litepaper" in item ? 2 : 1) : 0;
+        const focusSize = Math.min(
+            cfg.PROJECT_TITLE_MULT * fontSize,
+            cfg.PROJECT_FOCUS_MULT * pitch,
+            (width - prefix - extraWidth) / (titleSpan + 1),
+        );
+        return { annotation, titleSpan, prefix, noteSize, extraWidth, focusSize };
+    });
+}
+
 function mobileDetailsLayout(width: number, height: number, bio: BioVariant, ready: boolean): DetailsLayout {
     const reel = projectReel(width, height);
     const { content, heading, sheetTop } = reel;
     const body = Math.max(16, Math.min(22, content * .05));
+    const projectFont = Math.max(15, Math.min(22, reel.pitch * .37, reel.rowWidth * .052));
     const pitch = body * 1.4;
     const spacing = CONFIG.detailsLayout.LETTER_SPACING;
     const linesFor = (key: "experience" | "courses" | "education") =>
@@ -136,7 +163,14 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
         projectLineHeight: reel.pitch, bodyTopOffset: heading * 1.65, bodyColumnOffset: 0,
         bodyMaxWidth: content, sideOutset: 0, skillsInset: 0, bioLines, bioImageWidth, bioImageHeight,
         bioImageXOffset: content - bioImageWidth, bioImageY, bioTextOffset: 0, bioTextMaxWidth: content,
-        projectStage: null, modelAnchorY, sectionLines, achievementRows, sections,
+        projectStage: {
+            compact: true, rows: reel.rows, first: reel.first, block: reel.block,
+            previewX: reel.previewX, previewTop: reel.previewTop, topInset: sheetTop,
+            previewWidth: reel.previewWidth, rowWidth: reel.rowWidth, step: reel.step,
+            travel: (projectsData.length - 1) * reel.step,
+            fontSize: projectFont, type: projectTypography(reel.rowWidth, reel.pitch, projectFont, ready),
+        },
+        modelAnchorY, sectionLines, achievementRows, sections,
         contentHeight, usableHeight, overflow: Math.max(bioY, contentHeight - usableHeight),
     };
 }
@@ -209,31 +243,34 @@ export function calculateDetailsLayout({
         viewportHeight * -L.TARGET_BASE_Y_MULT + marginY * L.SECTION_TOP_OFF_MULT;
     const bottomInset = marginY * L.SECTION_TOP_OFF_MULT;
     const usableHeight = Math.max(0, viewportHeight - topInset - bottomInset);
+    const lead = headingFontSize * L.PROJECT_HEADROOM;
     const projectLineHeight = Math.max(
         L.PROJECT_ROW_MIN_PX,
-        Math.min(bodyLineHeight * L.PROJECT_ROW_PITCH_MULT, usableHeight / projectsData.length),
+        Math.min(bodyLineHeight * L.PROJECT_ROW_PITCH_MULT, (usableHeight - lead) / projectsData.length),
     );
-    const projectHeight = projectLineHeight * projectsData.length;
-    const widest = Math.max(...projectsData.map(item =>
-        measureTextWidth(item.name, bodyFontSize, L.LETTER_SPACING, fontsReady),
-    ));
-    const rowEm = widest / bodyFontSize + 4.6;
-    const rowSpace = bodyMaxWidth - bodyFontSize * L.PROJECT_ROW_GAP_EM;
+    const projectHeight = lead + projectLineHeight * projectsData.length;
     const previewWidth = Math.min(
-        viewportWidth * CONFIG.projectPreview.WIDTH_FRACTION,
+        contentWidth * L.PROJECT_FILM_WIDTH,
+        (usableHeight - headingFontSize) * CONFIG.projectPreview.ASPECT,
         projectHeight * CONFIG.projectPreview.ASPECT,
-        bodyMaxWidth * .52,
-        Math.max(bodyMaxWidth * .4, rowSpace - rowEm * L.BODY_MIN_PX),
     );
-    const rowWidth = rowSpace - previewWidth;
     const step = Math.round(viewportHeight * L.PROJECT_SCROLL_STEP);
+    const rowWidth = contentWidth * L.PROJECT_LIST_WIDTH;
+    const fontSize = Math.min(bodyFontSize * 1.1, projectLineHeight * .42);
     const projectStage = {
+        compact: false,
+        rows: projectsData.length,
+        first: lead + projectLineHeight / 2,
+        block: projectHeight,
+        previewX: contentWidth - previewWidth / 2,
+        previewTop: projectHeight / 2,
         topInset,
         step,
         travel: projectHeight <= usableHeight + 1 ? step * (projectsData.length - 1) : 0,
         previewWidth,
         rowWidth,
-        fontSize: Math.min(bodyFontSize * 1.1, rowWidth / rowEm),
+        fontSize,
+        type: projectTypography(rowWidth, projectLineHeight, fontSize, fontsReady),
     };
 
     const sectionLines: Record<DetailsListSectionKey, string[]> = {
@@ -291,7 +328,7 @@ export function calculateDetailsLayout({
         }
         const top = Math.max(cursors.left, offsets.skills.bottomY + sectionGap);
         const bottomY = top + projectHeight + projectStage.travel;
-        offsets.projects = { headingY: top, bodyY: top + projectLineHeight / 2, bottomY };
+        offsets.projects = { headingY: top, bodyY: top + projectStage.first, bottomY };
         cursors.left = bottomY + sectionGap;
     }
 
@@ -336,7 +373,7 @@ export function calculateDetailsLayout({
         bioTextOffset,
         bioTextMaxWidth,
         projectStage,
-        modelAnchorY: offsets.projects.bodyY + projectHeight / 2,
+        modelAnchorY: offsets.projects.headingY + projectHeight / 2,
         sectionLines,
         achievementRows,
         sections: offsets,

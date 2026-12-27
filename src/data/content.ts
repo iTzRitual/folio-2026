@@ -89,6 +89,14 @@ export const experienceData = [
     },
 ] as const;
 
+export const projectCaptions = {
+    magscan: "Warehouse Mobile App",
+    "galactic-reborn": "Litepaper",
+    "folio-2026": "You’re here",
+    sparkball: "",
+    "controller-configurator": "",
+} as const;
+
 export const projectsData = [
     {
         name: "MagScan - Warehouse Mobile App",

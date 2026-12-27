@@ -1,4 +1,5 @@
 import { projectScroll } from "../src/lib/projectScroll";
+import { CONFIG } from "../src/config/constants";
 import { achievementsData, bioVariants, projectsData, type BioVariant } from "../src/data/content";
 import {
   DETAILS_SECTION_CONTENT,
@@ -46,16 +47,27 @@ export function checkDetailsLayout(fontsReady = false) {
       assert(layout.overflow >= 0 && Number.isFinite(layout.overflow), "Overflow is finite and nonnegative");
       assert(layout.sectionLines.projects.length === projectsData.length, "All project rows are present");
       const stage = layout.projectStage;
-      if (stage) {
+      {
         const last = projectsData.length - 1;
         const { projects, skills, achievements } = layout.sections;
         const pitch = layout.projectLineHeight;
         assert(projects.headingY > skills.bottomY, "Skills clear the project preview");
-        assert(projects.headingY + pitch * projectsData.length + stage.travel < achievements.headingY,
-          "The last preview clears achievements");
-        assert(stage.rowWidth + stage.previewWidth < layout.bodyMaxWidth, "Rows and film occupy separate columns");
-        assert(pitch >= 44 && stage.fontSize > 14.99 && layout.bodyFontSize >= 15, "Body and project type stay readable");
-        assert(stage.previewWidth >= 240, "The preview stays legible beside the list");
+        assert(Math.abs(projects.bottomY - projects.headingY - stage.travel - stage.block) < .001,
+          "The project stage owns its full scroll distance");
+        assert(projects.bottomY < achievements.headingY, "The last preview clears achievements");
+        assert(pitch >= 44 && stage.fontSize >= 15 && layout.bodyFontSize >= 15, "Body and project type stay readable");
+        assert(stage.first + (stage.rows - .5) * pitch <= stage.block + .001, "All visible titles fit the stage");
+        const filmLeft = stage.previewX - stage.previewWidth / 2;
+        const filmBottom = stage.previewTop + stage.previewWidth / (2 * CONFIG.projectPreview.ASPECT);
+        const rowTop = stage.first - pitch / 2;
+        assert(filmLeft >= 0 && filmBottom <= stage.block + .001, "The film fits inside the project stage");
+        assert(filmLeft > stage.rowWidth || filmBottom < rowTop, "Titles and film never overlap");
+        assert(stage.previewWidth >= (stage.compact ? 200 : 240), "The preview stays legible");
+        for (const metrics of stage.type) {
+          const { focusSize, titleSpan, prefix, extraWidth } = metrics;
+          assert(focusSize > stage.fontSize, "The active title grows, even beside a caption");
+          assert(prefix + (titleSpan + 1) * focusSize + extraWidth <= stage.rowWidth + .01, "Full title clears the annotation");
+        }
         if (stage.travel) {
           for (let index = 0; index <= last; index++) {
             const distance = stage.step * index;

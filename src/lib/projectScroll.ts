@@ -3,7 +3,7 @@ import type { DetailsLayout } from "./detailsLayout";
 
 export function projectScroll(
   distance: number,
-  stage: NonNullable<DetailsLayout["projectStage"]>,
+  stage: DetailsLayout["projectStage"],
   pitch: number,
   last: number,
   previous: number,
@@ -13,5 +13,5 @@ export function projectScroll(
   const nearest = Math.max(0, Math.min(last, Math.round(progress)));
   const index = previous >= 0 && Math.abs(progress - previous) < .5 + CONFIG.detailsLayout.PROJECT_CHANGE_MARGIN
     ? previous : nearest;
-  return { offset, index };
+  return { offset, index, progress: Math.max(0, Math.min(progress, last)) };
 }

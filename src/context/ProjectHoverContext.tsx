@@ -14,7 +14,7 @@ import { projectsData } from "@/data/content";
 type SelectionSource = "scroll" | "pointer" | "focus";
 
 interface ProjectHoverActions {
-  reelRef: MutableRefObject<{ x: number; y: number; width: number; index: number }>;
+  reelRef: MutableRefObject<{ x: number; y: number; width: number; index: number; progress: number }>;
   selectProject: (source: SelectionSource, index: number) => void;
   resetHoveredPreview: () => void;
 }
@@ -24,7 +24,7 @@ const ProjectHoverActionsContext = createContext<ProjectHoverActions | null>(nul
 
 export function ProjectHoverProvider({ children }: { children: ReactNode }) {
   const [preview, setPreview] = useState<string | null>(null);
-  const reelRef = useRef({ x: 0, y: 0, width: 0, index: -1 });
+  const reelRef = useRef({ x: 0, y: 0, width: 0, index: -1, progress: 0 });
 
   const actions = useMemo<ProjectHoverActions>(() => {
     const selection = { scroll: -1, pointer: -1, focus: -1 };

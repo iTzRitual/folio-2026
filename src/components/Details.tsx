@@ -3,7 +3,6 @@
 import { mobileComposition } from "@/lib/mobileComposition";
 import { FeaturedProjects } from "./DetailsScene/FeaturedProjects";
 import { ProjectPreviewOverlay } from "./DetailsScene/ProjectPreviewOverlay";
-import { ProjectReel } from "./Mobile/ProjectReel";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
@@ -313,13 +312,8 @@ export function Details({
         {...shared}
       />
 
-      {mobile.compact ? (
-        <ProjectReel top={sectionY("projects").headingY} offset={layout.sections.projects.headingY}
-          startTrigger={startTrigger && !!revealed.projects} />
-      ) : (
-        <FeaturedProjects layout={layout} leftX={leftX} rightX={rightX} top={sectionY("projects").headingY}
-          startTrigger={startTrigger && !!revealed.projects} />
-      )}
+      <FeaturedProjects layout={layout} leftX={leftX} top={sectionY("projects").headingY}
+        startTrigger={startTrigger && !!revealed.projects} />
 
       <DetailsSection
         heading={DETAILS_SECTION_HEADINGS.achievements}
