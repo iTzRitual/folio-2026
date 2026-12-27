@@ -43,6 +43,7 @@ export interface DetailsLayout {
         step: number;
         travel: number;
         previewWidth: number;
+        previewEnd?: number;
         rowWidth: number;
         fontSize: number;
         type: ReturnType<typeof projectTypography>;
@@ -265,7 +266,7 @@ export function calculateDetailsLayout({
     const step = Math.round(viewportHeight * L.PROJECT_SCROLL_STEP);
     const rowWidth = contentWidth * L.PROJECT_LIST_WIDTH;
     const fontSize = Math.min(bodyFontSize * 1.1, projectLineHeight * .42);
-    const projectStage = {
+    const projectStage: DetailsLayout["projectStage"] = {
         compact: false,
         rows: projectsData.length,
         first: lead + projectLineHeight / 2,
@@ -360,6 +361,7 @@ export function calculateDetailsLayout({
         projectStage.previewX = Math.min(right - space, Math.max(left + space, contentWidth / 2 + viewportWidth * CENTER));
         projectStage.previewTop = first + projectLineHeight * (projectsData.length - 1) / 2;
         projectStage.previewWidth = width;
+        projectStage.previewEnd = offsets.achievements.headingY - offsets.projects.headingY - bodyLineHeight;
         projectStage.block = block;
         projectStage.first = first;
         projectStage.rowWidth = rowWidth;

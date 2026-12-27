@@ -8,7 +8,7 @@ import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useSweptColor } from "@/context/ThemeContext";
 import { cvPreviewActions, cvProjectNames, projectsData } from "@/data/content";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
-import { pointAtProject, releaseProjectFocus, type CvSelection } from "@/lib/cvPreview";
+import { cvFilmTop, pointAtProject, releaseProjectFocus, type CvSelection } from "@/lib/cvPreview";
 import { applyCurlShader, curlUniforms } from "@/lib/detailsCurl";
 import type { DetailsLayout } from "@/lib/detailsLayout";
 import { createPreviewHud } from "@/lib/projectOrbitHud";
@@ -59,11 +59,12 @@ interface CvFilmProps {
   stage: DetailsLayout["projectStage"];
   active: number;
   selection: RefObject<CvSelection>;
+  origin: RefObject<number>;
   link: RefObject<HTMLAnchorElement | null>;
   from: RefObject<HTMLAnchorElement | null>;
 }
 
-export function CvFilm({ stage, active, selection, link, from }: CvFilmProps) {
+export function CvFilm({ stage, active, selection, link, from, origin }: CvFilmProps) {
   const { pxTo3DWidth: unit } = useHeroLayout();
   const reduced = usePrefersReducedMotion();
   const project = projectsData[active];
@@ -116,7 +117,10 @@ export function CvFilm({ stage, active, selection, link, from }: CvFilmProps) {
     m.change = reduced ? 1 : Math.min(1, m.change + step / C.SWITCH_SECONDS);
     m.x = reduced ? 0 : MathUtils.damp(m.x, targetX, P.VELOCITY_SMOOTHING, step);
     m.y = reduced ? 0 : MathUtils.damp(m.y, targetY, P.VELOCITY_SMOOTHING, step);
-    node.position.set(stage.previewX * unit + m.x, -stage.previewTop * unit + m.y, 0);
+    const top = cvFilmTop(stage, stage.previewTop - (m.y + height / 2) / unit, height / unit,
+      (origin.current - curlUniforms.uCurlFoldY.value) / unit,
+      (origin.current - curlUniforms.uCurlBottomY.value) / unit);
+    node.position.set(stage.previewX * unit + m.x, -top * unit - height / 2, 0);
     node.scale.setScalar(1 - (1 - C.SCALE_FROM) * (1 - m.entry) ** 3);
     const glitch = Math.max((1 - m.entry) ** 2, (manual ? .9 : .45) * (1 - m.change) ** 2);
     const velocity = P.VELOCITY_SMOOTHING / P.VELOCITY_FULL_SCALE;
@@ -124,7 +128,7 @@ export function CvFilm({ stage, active, selection, link, from }: CvFilmProps) {
       MathUtils.clamp((targetX - m.x) * velocity / width, -1, 1),
       MathUtils.clamp((targetY - m.y) * velocity / height, -1, 1), width, height);
     if (link.current) {
-      const y = node.matrixWorld.elements[13];
+      const y = origin.current + node.position.y;
       const hidden = y > curlUniforms.uCurlFoldY.value || y < curlUniforms.uCurlBottomY.value;
       link.current.toggleAttribute("hidden", hidden);
     }

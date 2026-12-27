@@ -3,7 +3,7 @@ import { Euler, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { projectsData } from "@/data/content";
 import { calculateDetailsLayout, calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
-import { advanceCvSelection, createCvSelection, cvLead, pointAtProject, releaseProjectFocus } from "@/lib/cvPreview";
+import { advanceCvSelection, createCvSelection, cvFilmTop, cvLead, pointAtProject, releaseProjectFocus } from "@/lib/cvPreview";
 import { calculateHeroSafeZone } from "@/lib/heroSafeZone";
 import { advanceEntrance, galleryExposure, hasCyberFrame, previewPacing, projectDirection } from "@/lib/projectGallery";
 import { createProjectFrame } from "@/lib/projectFrame";
@@ -37,6 +37,17 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     assert.equal(projects.filter(label => label.includes("Litepaper")).length, 1);
     assert.equal(stage.travel, 0);
     assert.ok(stage.previewWidth > 0);
+    for (const scale of [1, CONFIG.cvProjects.HUD.MEDIA_WIDTH / CONFIG.projectOrbit.HUD.MEDIA_SCALE]) {
+        const height = stage.previewWidth * scale / CONFIG.projectPreview.ASPECT;
+        const end = sections.achievements.headingY - sections.projects.headingY;
+        const natural = stage.previewTop - height / 2;
+        assert.equal(cvFilmTop(stage, natural, height, -pitch, end + pitch), natural);
+        for (const fold of [0, pitch / 2, pitch, stage.block]) {
+            const top = cvFilmTop(stage, natural, height, fold, fold + viewportHeight);
+            assert.ok(top + height < end);
+            if (fold + height + layout.bodyLineHeight < stage.previewEnd!) assert.ok(top > fold);
+        }
+    }
     assert.deepEqual(sections.experience, original.sections.experience);
     assert.deepEqual(sections.skills, original.sections.skills);
     assert.ok(sections.projects.headingY < sections.skills.bottomY);

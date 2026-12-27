@@ -25,6 +25,7 @@ export default function CvProjects({ layout, leftX, top, startTrigger, headingGr
   const { projectStage: stage, projectLineHeight: pitch } = layout;
   const [active, setActive] = useState(-1);
   const selection = useRef(createCvSelection());
+  const origin = useRef(0);
   const film = useRef<HTMLAnchorElement>(null);
   const from = useRef<HTMLAnchorElement>(null);
   const lead = cvLead(stage, size.height);
@@ -32,7 +33,8 @@ export default function CvProjects({ layout, leftX, top, startTrigger, headingGr
   useFrame((_, dt) => {
     const distance = detailsScrollRef.current - layout.sections.projects.headingY;
     const topY = viewport.height / 2 + (distance - stage.topInset) * unit;
-    const bottomY = topY - stage.block * unit;
+    origin.current = topY;
+    const bottomY = topY - (stage.previewEnd ?? stage.block) * unit;
     const visible = startTrigger && progressRef.current >= 1 && revealProgressRef.current <= 0
       && topY > curlUniforms.uCurlBottomY.value
       && bottomY < curlUniforms.uCurlFoldY.value + curlUniforms.uCurlFadeEndRise.value;
@@ -90,7 +92,7 @@ export default function CvProjects({ layout, leftX, top, startTrigger, headingGr
         bodyLineHeight={pitch * unit}
         pxTo3DWidth={unit}
       />
-      <CvFilm stage={stage} active={active} selection={selection} link={film} from={from} />
+      <CvFilm stage={stage} active={active} selection={selection} link={film} from={from} origin={origin} />
     </group>
   );
 }

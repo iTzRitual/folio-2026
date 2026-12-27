@@ -991,6 +991,7 @@ export const CONFIG = {
     SIDE_GAP: .08,
     RADIUS: .05,
     READING_LINE: .48,
+    FOLD_GAP_EM: .45,
     SETTLE: .11,
     RESUME_AFTER_ROWS: .48,
     FOLLOW_Y: .29,

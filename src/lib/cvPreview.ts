@@ -7,6 +7,20 @@ export function cvLead(stage: DetailsLayout["projectStage"], height: number) {
   return height * C.READING_LINE - stage.topInset - stage.first;
 }
 
+export function cvFilmTop(
+  stage: DetailsLayout["projectStage"],
+  natural: number,
+  height: number,
+  fold: number,
+  bottom: number,
+) {
+  const margin = stage.fontSize * C.FOLD_GAP_EM;
+  const last = (stage.previewEnd ?? stage.block) - height;
+  const earliest = Math.min(last, Math.max(-stage.first, fold + margin));
+  const latest = Math.max(earliest, Math.min(last, bottom - margin - height));
+  return Math.max(earliest, Math.min(latest, natural));
+}
+
 export function createCvSelection() {
   return {
     active: -1,
