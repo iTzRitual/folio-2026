@@ -7,8 +7,15 @@ export function projectDirection(search: string) {
 
 export type ProjectDirection = ReturnType<typeof projectDirection>;
 
+export function cvFilmStyle(search: string) {
+  if (projectDirection(search) !== "cv") return null;
+  const query = new URLSearchParams(search);
+  if (query.get("frame") === "cyber") return "cyber";
+  return query.get("edge") === "echo" ? "echo" : "glass";
+}
+
 export function hasCyberFrame(search: string) {
-  return projectDirection(search) === "cv" && new URLSearchParams(search).get("frame") === "cyber";
+  return cvFilmStyle(search) === "cyber";
 }
 
 export function previewPacing(search: string) {

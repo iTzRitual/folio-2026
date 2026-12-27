@@ -196,17 +196,29 @@ const FRAGMENT_MAP = /* glsl */ `
     panel.a *= 1.0 - step(.5, max(edge.x, edge.y));
     uv = (uv - .5) / vec2(CV_MEDIA_WIDTH, CV_MEDIA_HEIGHT) + .5;
   #endif
-  vec4 previewSample = texture2D(map, uv);
+  vec2 sourceUv = uv;
+  #ifdef CV_EDGE
+    float strength;
+    uv.x += filmNoise(uv, strength);
+    vec2 dispersion;
+    sourceUv = filmLens(uv, dispersion, strength);
+    edgeUv = uv;
+    edgeStrength = strength;
+  #endif
+  vec4 previewSample = texture2D(map, sourceUv);
   float mask = previewWindow(uv);
   previewMask = vec3(mask);
   previewCover = mask;
   if (dot(abs(uPreviewSplit), vec2(1.0)) + uPreviewGlitch * uPreviewGlitchParams.z > 1e-5) {
     vec2 offset = uPreviewSplit * sin(clamp(uv.yx, 0.0, 1.0) * 3.141592653589793);
     offset.x += uPreviewGlitch * uPreviewGlitchParams.z;
+    #ifdef CV_EDGE
+      offset += dispersion;
+    #endif
     previewMask.rb = vec2(previewWindow(uv + offset), previewWindow(uv - offset));
     previewCover = max(previewMask.r, max(mask, previewMask.b));
-    previewSample.r = texture2D(map, uv + offset).r;
-    previewSample.b = texture2D(map, uv - offset).b;
+    previewSample.r = texture2D(map, sourceUv + offset).r;
+    previewSample.b = texture2D(map, sourceUv - offset).b;
   }
   #ifdef DECODE_VIDEO_TEXTURE
     previewSample = sRGBTransferEOTF(previewSample);
@@ -229,12 +241,18 @@ const FRAGMENT_MAP = /* glsl */ `
 // snaps in and out strip by strip instead of fading.
 const FRAGMENT_ALPHA = /* glsl */ `
 {
+  #ifdef CV_EDGE
+    vec3 surface = outgoingLight;
+  #endif
   outgoingLight = mix(
     uPreviewBg,
     outgoingLight,
     previewMask / max(previewCover, 1e-4)
   );
   diffuseColor.a *= dot(previewMask, vec3(1.0 / 3.0));
+  #ifdef CV_EDGE
+    filmFinish(edgeUv, surface, edgeStrength, outgoingLight, diffuseColor.a);
+  #endif
 
   if (uFilmBox.w > 0.0) {
     diffuseColor.a *= filmVisibility();
@@ -258,7 +276,11 @@ const FRAGMENT_ALPHA = /* glsl */ `
 #include <opaque_fragment>
 `;
 
-export function previewShader(radiusUv: { value: THREE.Vector2 }, uniforms = previewUniforms) {
+export function previewShader(
+    radiusUv: { value: THREE.Vector2 },
+    uniforms = previewUniforms,
+    surface = "",
+) {
     return (shader: THREE.WebGLProgramParametersWithUniforms) => {
         Object.assign(shader.uniforms, uniforms, { uPreviewRadiusUv: radiusUv });
 
@@ -273,7 +295,7 @@ export function previewShader(radiusUv: { value: THREE.Vector2 }, uniforms = pre
                 vec3 filmWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
                 vFilmPosition = vec3(filmWorld.xy, cameraPosition.z - filmWorld.z);`);
 
-        shader.fragmentShader = FRAGMENT_DEFS + shader.fragmentShader;
+        shader.fragmentShader = FRAGMENT_DEFS + surface + shader.fragmentShader;
         shader.fragmentShader = shader.fragmentShader
             .replace("#include <map_fragment>", FRAGMENT_MAP)
             .replace("#include <opaque_fragment>", FRAGMENT_ALPHA);
@@ -342,7 +364,7 @@ function ensureLoopVideo() {
  * hundred milliseconds to decode one, which lands inside the plate's own
  * entrance, and the still has to cover that gap.
  */
-export function useProjectLoopTexture(src: string | undefined, delay: number = CONFIG.projectPreview.PLAY_DELAY_MS) {
+export function useProjectLoopTexture(src: string | undefined) {
     // Which source has a frame on the texture, rather than a ready flag: the
     // answer is then derived per render, so switching projects un-readies the
     // loop without anything having to write the flag back.
@@ -375,7 +397,7 @@ export function useProjectLoopTexture(src: string | undefined, delay: number = C
             if (video.src !== url) video.src = url;
             document.addEventListener("visibilitychange", updatePlayback);
             updatePlayback();
-        }, video.src === url ? 0 : delay);
+        }, video.src === url ? 0 : CONFIG.projectPreview.PLAY_DELAY_MS);
 
         return () => {
             window.clearTimeout(timer);
@@ -385,7 +407,7 @@ export function useProjectLoopTexture(src: string | undefined, delay: number = C
             document.removeEventListener("visibilitychange", updatePlayback);
             video.pause();
         };
-    }, [request, delay]);
+    }, [request]);
 
     return request && loaded === request ? loopVideoTexture : null;
 }

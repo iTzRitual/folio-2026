@@ -29,7 +29,6 @@ interface CvSignal {
   reveal: number;
   start: number;
   index: number;
-  video: boolean;
 }
 
 export function cvSignal(): CvSignal {
@@ -40,7 +39,6 @@ export function cvSignal(): CvSignal {
     reveal: 0,
     start: 0,
     index: -1,
-    video: false,
   };
 }
 
@@ -50,7 +48,6 @@ const steps = (t: number, count: number) => Math.min(1, Math.floor(t * (count + 
 export function advanceCvSignal(
   state: CvSignal,
   index: number,
-  video: boolean,
   roomEm: number,
   dt: number,
   reduced: boolean,
@@ -59,10 +56,9 @@ export function advanceCvSignal(
   const changed = enabled !== state.visible;
   if (changed) state.start = state.reveal;
   state.elapsed = changed ? 0 : state.elapsed + dt;
-  state.swap = enabled && (state.index !== index || video && !state.video) ? 0 : state.swap + dt;
+  state.swap = enabled && state.index !== index ? 0 : state.swap + dt;
   state.visible = enabled;
   state.index = index;
-  state.video = video;
   if (reduced || roomEm < -1) {
     state.reveal = Number(enabled);
     state.start = state.reveal;

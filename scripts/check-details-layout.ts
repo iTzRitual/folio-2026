@@ -5,7 +5,7 @@ import { projectsData } from "@/data/content";
 import { calculateDetailsLayout, calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
 import { advanceCvSelection, advanceCvSignal, createCvSelection, cvLead, cvSignal, fitCvFilm, pointAtProject, releaseProjectFocus } from "@/lib/cvPreview";
 import { calculateHeroSafeZone } from "@/lib/heroSafeZone";
-import { advanceEntrance, galleryExposure, hasCyberFrame, previewPacing, projectDirection } from "@/lib/projectGallery";
+import { advanceEntrance, cvFilmStyle, galleryExposure, hasCyberFrame, previewPacing, projectDirection } from "@/lib/projectGallery";
 import { createProjectFrame } from "@/lib/projectFrame";
 import { mobileComposition } from "@/lib/mobileComposition";
 import { createProjectFlight, advanceProjectFlight, projectOffset, projectPlayback, projectPose } from "@/lib/projectFlight";
@@ -18,6 +18,12 @@ assert.equal(projectDirection("?gallery=toString"), null);
 assert.equal(projectDirection("?motion=spiral"), null);
 assert.equal(projectDirection("?gallery=b&pace=edit"), "b");
 assert.equal(projectDirection("?gallery=cv"), "cv");
+assert.equal(cvFilmStyle("?gallery=cv"), "glass");
+assert.equal(cvFilmStyle("?gallery=cv&edge=echo"), "echo");
+assert.equal(cvFilmStyle("?gallery=cv&edge=unknown"), "glass");
+assert.equal(cvFilmStyle("?gallery=cv&edge=echo&frame=cyber"), "cyber");
+assert.equal(cvFilmStyle("?gallery=b&edge=echo"), null);
+assert.equal(cvFilmStyle("?edge=echo"), null);
 assert.equal(hasCyberFrame("?gallery=cv&frame=cyber"), true);
 for (const query of ["", "?frame=cyber", "?gallery=cv", "?gallery=c&frame=cyber", "?gallery=cv&frame=other"]) {
     assert.equal(hasCyberFrame(query), false);
@@ -45,7 +51,7 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
         for (const fold of [0, pitch / 2, pitch, stage.block]) {
             const { top, room } = fitCvFilm(stage, natural, height, fold, fold + viewportHeight);
             const signal = cvSignal();
-            advanceCvSignal(signal, 4, true, room / stage.fontSize, 1 / 60, false);
+            advanceCvSignal(signal, 4, room / stage.fontSize, 1 / 60, false);
             if (signal.visible) {
                 assert.ok(top > fold && top + height <= end - layout.bodyLineHeight + 1e-6);
             } else {
@@ -67,26 +73,29 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
 
 for (const fps of [24, 60, 120]) {
     const signal = cvSignal();
-    const tick = (index: number, video: boolean, room = 1) =>
-        advanceCvSignal(signal, index, video, room, 1 / fps, false);
-    assert.deepEqual(tick(0, false), { scale: CONFIG.cvProjects.SCALE_FROM, reveal: 0, glitch: 1 });
-    for (let i = 0; i < fps; i++) tick(0, false);
-    assert.deepEqual(tick(0, false), { scale: 1, reveal: 1, glitch: 0 });
-    assert.equal(tick(1, false).glitch, 1);
-    assert.ok(tick(1, false).glitch < 1);
-    assert.equal(tick(1, true).glitch, 1);
-    for (let i = 0; i < fps; i++) tick(1, true);
-    assert.equal(tick(1, true).glitch, 0);
-    tick(1, true, -.05);
+    const tick = (index: number, room = 1) =>
+        advanceCvSignal(signal, index, room, 1 / fps, false);
+    assert.deepEqual(tick(0), { scale: CONFIG.cvProjects.SCALE_FROM, reveal: 0, glitch: 1 });
+    for (let i = 0; i < fps; i++) tick(0);
+    assert.deepEqual(tick(0), { scale: 1, reveal: 1, glitch: 0 });
+    assert.equal(tick(1).glitch, 1);
+    let impulse = 1;
+    for (let i = 0; i < fps; i++) {
+        const { glitch } = tick(1);
+        assert.ok(glitch <= impulse);
+        impulse = glitch;
+    }
+    assert.equal(impulse, 0);
+    tick(1, -.05);
     assert.equal(signal.visible, false);
-    tick(1, true, .01);
+    tick(1, .01);
     assert.equal(signal.visible, false);
-    assert.equal(tick(1, true).glitch, 1);
-    assert.equal(tick(1, true, -2).reveal, 0);
-    assert.deepEqual(advanceCvSignal(signal, 4, false, 1, 1 / fps, true), { scale: 1, reveal: 1, glitch: 0 });
+    assert.equal(tick(1).glitch, 1);
+    assert.equal(tick(1, -2).reveal, 0);
+    assert.deepEqual(advanceCvSignal(signal, 4, 1, 1 / fps, true), { scale: 1, reveal: 1, glitch: 0 });
 
     const reversal = cvSignal();
-    const turn = (room: number) => advanceCvSignal(reversal, 0, true, room, 1 / fps, false);
+    const turn = (room: number) => advanceCvSignal(reversal, 0, room, 1 / fps, false);
     turn(1);
     for (let i = 0; i < fps * .07; i++) turn(1);
     const partial = reversal.reveal;

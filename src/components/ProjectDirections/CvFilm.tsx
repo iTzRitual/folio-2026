@@ -2,17 +2,18 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { MathUtils, Vector2, type Group, type MeshBasicMaterial, type WebGLProgramParametersWithUniforms } from "three";
+import { MathUtils, Vector2, Vector3, type Group, type MeshBasicMaterial, type WebGLProgramParametersWithUniforms } from "three";
 import { CONFIG } from "@/config/constants";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useSweptColor } from "@/context/ThemeContext";
 import { cvPreviewActions, cvProjectNames, projectsData } from "@/data/content";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { cvFilmEdge } from "@/lib/cvFilmEdge";
 import { advanceCvSignal, cvSignal, fitCvFilm, pointAtProject, releaseProjectFocus, type CvSelection } from "@/lib/cvPreview";
 import { curlUniforms } from "@/lib/detailsCurl";
 import type { DetailsLayout } from "@/lib/detailsLayout";
 import { createPreviewHud } from "@/lib/projectOrbitHud";
-import { hasCyberFrame, projectProjection } from "@/lib/projectGallery";
+import { cvFilmStyle, projectProjection } from "@/lib/projectGallery";
 import { PortfolioHtml } from "../PortfolioHtml";
 import {
   createPreviewUniforms,
@@ -35,19 +36,32 @@ function createFilmShader(frame: ReturnType<typeof createPreviewHud> | null) {
   u.uFilmBox.value.set(0, 0, 1, 0);
   u.uPreviewBleed.value.set(...C.BLEED);
   u.uPreviewGlitchParams.value.set(P.GLITCH_BANDS, C.GLITCH_SLICE, C.GLITCH_SPLIT, P.GLITCH_HZ);
-  const setup = previewShader({ value: new Vector2(C.RADIUS / P.ASPECT, C.RADIUS) }, u);
+  const light = new Vector3();
+  const setup = previewShader({ value: new Vector2(C.RADIUS / P.ASPECT, C.RADIUS) }, u, frame ? "" : cvFilmEdge);
   return {
     prepare(shader: WebGLProgramParametersWithUniforms) {
       if (frame) shader.uniforms.uPreviewHud = { value: frame.texture };
+      else shader.uniforms.uCvLight = { value: light };
       setup(shader);
     },
     background(hex: string) {
       u.uPreviewBg.value.set(hex);
     },
+    tint(index: number) {
+      u.uFilmTint.value.set(CONFIG.projectFlight.TINTS[index]);
+    },
+    illuminate(pointer: Vector2, dt: number, reduced: boolean) {
+      if (reduced) light.set(0, 0, 0);
+      else light.set(
+        MathUtils.damp(light.x, pointer.x, C.EDGE.LIGHT_FOLLOW, dt),
+        MathUtils.damp(light.y, pointer.y, C.EDGE.LIGHT_FOLLOW, dt),
+        1,
+      );
+    },
     draw(time: number, reveal: number, glitch: number, dx: number, dy: number, width: number, height: number) {
       u.uPreviewTime.value = time;
       u.uPreviewReveal.value = reveal;
-      u.uPreviewGlitch.value = glitch;
+      u.uPreviewGlitch.value = frame ? glitch : Math.max(glitch, light.z * C.EDGE.REST_GLITCH);
       u.uPreviewBend.value.set(-dx * width * P.BEND_MULT, -dy * height * P.BEND_MULT);
       u.uPreviewSplit.value.set(dx * C.CHROMATIC_SPLIT, dy * C.CHROMATIC_SPLIT);
     },
@@ -69,20 +83,30 @@ export function CvFilm({ stage, active, selection, link, from, origin }: CvFilmP
   const project = projectsData[active];
   const stills = useProjectPreviewTextures();
   const [playing, setPlaying] = useState(false);
-  const video = useProjectLoopTexture(!reduced && playing ? project?.loop : undefined, C.SWITCH_SECONDS * 1000);
+  const video = useProjectLoopTexture(!reduced && playing ? project?.loop : undefined);
   const map = video ?? (project && stills[project.preview]);
   const group = useRef<Group>(null);
   const material = useRef<MeshBasicMaterial>(null);
   const signal = useRef(cvSignal());
   const motion = useRef({ x: 0, y: 0, cursor: new Vector2(), velocity: new Vector2(), scroll: 0 });
-  const [frame] = useState(() => hasCyberFrame(window.location.search) ? createPreviewHud() : null);
+  const [{ frame, defines }] = useState(() => {
+    const style = cvFilmStyle(window.location.search);
+    if (style === "cyber") return { frame: createPreviewHud(), defines: frameDefines };
+    const defines: Record<string, number> = { CV_EDGE: 1 };
+    if (style === "echo") defines.CV_ECHO = 1;
+    return { frame: null, defines };
+  });
   const shader = useMemo(() => createFilmShader(frame), [frame]);
   useEffect(() => () => frame?.texture.dispose(), [frame]);
   useLayoutEffect(() => {
-    if (!frame || !project) return;
+    if (!project) return;
+    if (!frame) {
+      shader.tint(active);
+      return;
+    }
     const game = "litepaper" in project;
     frame.paint(active, game ? cvProjectNames[active] : project.title, game ? cvPreviewActions.litepaper : cvPreviewActions.video);
-  }, [active, frame, project]);
+  }, [active, frame, project, shader]);
   const bg = useSweptColor("bg", group, shader.background);
   useLayoutEffect(() => shader.background(bg), [bg, shader]);
   const width = stage.previewWidth * unit;
@@ -121,7 +145,7 @@ export function CvFilm({ stage, active, selection, link, from, origin }: CvFilmP
     const fold = (origin.current - curlUniforms.uCurlFoldY.value) / unit;
     const bottom = (origin.current - curlUniforms.uCurlBottomY.value) / unit;
     const fit = fitCvFilm(stage, stage.previewTop - (m.y + height / 2) / unit, height / unit, fold, bottom);
-    const effect = advanceCvSignal(fx, active, !!video, fit.room / stage.fontSize, step, reduced);
+    const effect = advanceCvSignal(fx, active, fit.room / stage.fontSize, step, reduced);
     node.visible = effect.reveal > 0;
     const play = fx.visible || node.visible;
     if (playing !== play) setPlaying(play);
@@ -140,7 +164,8 @@ export function CvFilm({ stage, active, selection, link, from, origin }: CvFilmP
     const scale = reduced || !fx.visible ? 0 : 1 / P.VELOCITY_FULL_SCALE;
     const clearance = Math.min(fit.top - fold, bottom - fit.top - height / unit);
     const maxY = MathUtils.clamp(clearance * unit / (height * (P.BEND_MULT + C.CHROMATIC_SPLIT)), 0, 1);
-    shader.draw(clock.elapsedTime, effect.reveal, effect.glitch,
+    shader.illuminate(pointer, step, reduced);
+    shader.draw(reduced ? 0 : clock.elapsedTime, effect.reveal, effect.glitch,
       MathUtils.clamp(m.velocity.x * scale, -1, 1),
       MathUtils.clamp(m.velocity.y * scale, -maxY, maxY), width, height);
   });
@@ -155,7 +180,7 @@ export function CvFilm({ stage, active, selection, link, from, origin }: CvFilmP
         <meshBasicMaterial
           ref={material}
           map={map}
-          defines={frame ? frameDefines : undefined}
+          defines={defines}
           transparent
           depthTest={false}
           depthWrite={false}

@@ -1008,8 +1008,17 @@ export const CONFIG = {
     EXIT_SCALE: .97,
     GLITCH_SLICE: .07,
     GLITCH_SPLIT: .018,
-    CHROMATIC_SPLIT: .06,
+    CHROMATIC_SPLIT: .011,
     BLEED: [.22, .09] as [number, number],
+    EDGE: {
+      WIDTH: .016,
+      BANDS: 79,
+      SLICE: .0038,
+      SPLIT: .0013,
+      JITTER: 1.15,
+      REST_GLITCH: .016,
+      LIGHT_FOLLOW: 6,
+    },
     HUD: {
       RESOLUTION: 2,
       MEDIA_WIDTH: .86,
