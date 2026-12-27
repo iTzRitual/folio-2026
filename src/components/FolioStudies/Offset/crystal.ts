@@ -1,3 +1,4 @@
+import { Vector3, type WebGLProgramParametersWithUniforms } from "three";
 import { SWEEP_GLSL } from "@/lib/themeSweep";
 import { radiance } from "../environment";
 
@@ -28,6 +29,7 @@ uniform sampler2D uEnvironment;
 uniform vec2 uTitle;
 uniform vec2 uWeave;
 uniform float uDissolve;
+uniform float uContact;
 uniform float uInk;
 
 ${radiance}
@@ -93,6 +95,10 @@ void main() {
   float aa = clamp(fwidth(raster.x)*.46,.05,.256);
   float lightPaper = smoothstep(.08,.72,bg.r);
   float highlight = smoothstep(.005,.5,luminance);
+  float relief = .08 * (depth - .5) + .08 * highlight + .05 * n.x;
+  float behind = smoothstep(-.59,.1,distanceToInk + relief);
+  float shadow = smoothstep(-.29,.04,distanceToInk + .5 * relief);
+  mask = mix(mask, behind * mix(.43 + .35 * lightPaper, 1., shadow), uContact);
   float spot = mix(mix(.122,.616,highlight),mix(.67,.196,highlight),lightPaper);
   float grid = 1. - smoothstep(spot-aa,spot+aa,grain);
   float band = panel(vPoint.y-vPoint.x*.28-shift*.61-.11,.048,.29);
@@ -107,3 +113,22 @@ void main() {
   #include <colorspace_fragment>
 }
 `;
+
+export function createReflection() {
+  const glass = new Vector3();
+  function apply(shader: WebGLProgramParametersWithUniforms) {
+    shader.uniforms.uGlass = { value: glass };
+    const header = "uniform vec3 uGlass;\nvarying vec2 vGlass;\n";
+    shader.vertexShader = header + shader.vertexShader.replace("#include <project_vertex>", `
+      #include <project_vertex>
+      vGlass = (mvPosition.xy - vec2(uGlass.x, modelViewMatrix[3].y)) * uGlass.y;
+    `);
+    shader.fragmentShader = header + shader.fragmentShader.replace("#include <opaque_fragment>", `
+      float contact = 1. - smoothstep(.35, 1.12, abs(vGlass.x));
+      float reflection = contact * smoothstep(-.58, -.21, vGlass.y);
+      diffuseColor.a *= 1. - reflection * uGlass.z * mix(.18, .35, diffuseColor.r);
+      #include <opaque_fragment>
+    `);
+  }
+  return { glass, apply };
+}

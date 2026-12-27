@@ -11,14 +11,21 @@ import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { caseStudyStage } from "@/lib/caseStudyStage";
 import { sweepUniforms } from "@/lib/themeSweep";
-import { crystalFragment, crystalVertex } from "./crystal";
+import { type createReflection, crystalFragment, crystalVertex } from "./crystal";
 import { surnameFit, surnameTravel } from "./motion";
 
 const C = OFFSET.skull;
 const depthRatio = 1 + CONFIG.model.DEPTH_Z / CONFIG.scene.CAMERA_REST_Z;
 const pose = new Euler(C.pitch, C.yaw, C.roll, "ZXY");
 
-export function Skull({ intro, reduced, surnameY }: { intro: RefObject<number>; reduced: boolean; surnameY: number }) {
+interface SkullProps {
+  intro: RefObject<number>;
+  reduced: boolean;
+  surnameY: number;
+  reflection: ReturnType<typeof createReflection>;
+}
+
+export function Skull({ intro, reduced, surnameY, reflection }: SkullProps) {
   const { nodes } = useGLTF(CONFIG.model.MODEL_URL, "/draco/");
   const environment = useEnvironment({ files: CONFIG.workstation.ENVIRONMENT_URL });
   const edition = !!useFolioStudy()?.loopShader;
@@ -37,6 +44,7 @@ export function Skull({ intro, reduced, surnameY }: { intro: RefObject<number>; 
     uTitle: { value: new Vector2() },
     uWeave: { value: new Vector2() },
     uDissolve: { value: 0 },
+    uContact: { value: 0 },
     uInk: { value: edition ? 1 : 0 },
     shift: { value: 0 },
     illumination: { value: 0 },
@@ -52,7 +60,10 @@ export function Skull({ intro, reduced, surnameY }: { intro: RefObject<number>; 
     if (!object || !surface || !shader) return;
     const p = progressRef.current;
     object.visible = p < C.exit && caseStudyStage.dim < 1 && intro.current > OFFSET.intro.glass;
-    if (!object.visible) return;
+    if (!object.visible) {
+      reflection.glass.setScalar(0);
+      return;
+    }
     const t = MathUtils.smoothstep(intro.current, OFFSET.intro.glass, .94);
     const enter = 1 - (1 - t) ** 2;
     const leave = MathUtils.smoothstep(p, 0, C.exit);
@@ -71,8 +82,9 @@ export function Skull({ intro, reduced, surnameY }: { intro: RefObject<number>; 
     const lineSize = MathUtils.lerp(width * OFFSET.lastSize, titleSettledFontSize, surnameFit(p));
     const scale = height / surface.height * (1 - .34 * (1 - enter) + C.growth * turn);
     const centerY = top - height / 2 + C.lift * height * turn;
+    const skullX = centerX + width * C.travel * turn;
     object.position.set(
-      (centerX + width * C.travel * turn) * depthRatio,
+      skullX * depthRatio,
       (centerY - surface.center * scale) * depthRatio,
       -CONFIG.model.DEPTH_Z,
     );
@@ -84,6 +96,11 @@ export function Skull({ intro, reduced, surnameY }: { intro: RefObject<number>; 
     shader.uniforms.shift.value = motion * (.55 * aim.x + .14 * Math.sin(time) - (1 - enter));
     shader.uniforms.illumination.value = MathUtils.smoothstep(t, 0, .35) *
       (1 - MathUtils.smoothstep(p, C.fade, C.exit)) * (1 - caseStudyStage.dim);
+    const contact = MathUtils.smoothstep(p, ...OFFSET.contact);
+    const bottom = centerY - surface.height * scale / 2;
+    const overlap = MathUtils.smoothstep((lineY - bottom) / lineSize, ...OFFSET.overlapEm);
+    shader.uniforms.uContact.value = contact;
+    reflection.glass.set(skullX, 1 / lineSize, contact * overlap * shader.uniforms.illumination.value);
   }, -2);
 
   if (!surface) return null;

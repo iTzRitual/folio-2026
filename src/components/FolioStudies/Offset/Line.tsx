@@ -20,6 +20,7 @@ type LineProps = {
   to?: Placement;
   intro: RefObject<number>;
   reduced: boolean;
+  reflection?: MeshBasicMaterial["onBeforeCompile"];
   children: string;
 };
 
@@ -32,7 +33,7 @@ const colors: Record<LineProps["kind"], ThemeRole> = {
   hint: "textHint",
 };
 
-export function Line({ kind, from, to = from, intro, reduced, children }: LineProps) {
+export function Line({ kind, from, to = from, intro, reduced, reflection, children }: LineProps) {
   const { progressRef } = useHeroTransition();
   const { pxTo3DWidth, titleFontSize, viewport } = useHeroLayout();
   const group = useRef<Group>(null);
@@ -44,6 +45,8 @@ export function Line({ kind, from, to = from, intro, reduced, children }: LinePr
   const sticky = kind === "sticky";
   const right = sticky || kind === "hint";
   const size = name ? titleFontSize : from[2];
+  const [roleStart, roleEnd] = OFFSET.roles;
+  const roleTravel = size * OFFSET.roleTravelEm;
   const tracking = name ? OFFSET.tracking : CONFIG.professionLabel.LETTER_SPACING;
   const color = useSweptColor(colors[kind], group, useCallback(hex => {
     material.current?.color.set(hex);
@@ -73,7 +76,7 @@ export function Line({ kind, from, to = from, intro, reduced, children }: LinePr
     const delay = first ? OFFSET.intro.first : name ? OFFSET.intro.last : OFFSET.intro.copy;
     const entry = MathUtils.clamp((intro.current - delay) / OFFSET.intro.reveal, 0, 1);
     const lift = reduced ? 0 : (1 - entry) ** 4;
-    const fade = sticky ? MathUtils.smoothstep(p, .63, .97) : name ? 1 :
+    const fade = sticky ? MathUtils.smoothstep(p, roleStart, roleEnd) : name ? 1 :
       1 - MathUtils.smoothstep(p, 0, kind === "role" ? .32 : .26);
     const alpha = (1 - caseStudyStage.dim) * fade * MathUtils.smoothstep(entry, 0, .32);
     object.visible = alpha > 0;
@@ -88,7 +91,7 @@ export function Line({ kind, from, to = from, intro, reduced, children }: LinePr
     const fit = first ? travel : surnameFit(p);
     const scale = MathUtils.lerp(from[2], to[2], fit) / size;
     const arc = kind === "last" && !reduced ? from[2] * OFFSET.nameArc * (p * (1 - p)) ** 2 : 0;
-    const slide = sticky && !reduced ? -(1 - fade) * viewport.width * OFFSET.roleTravel : arc;
+    const slide = sticky && !reduced ? -(1 - fade) * roleTravel : arc;
     const rise = reduced || sticky || name ? 0 : p * viewport.height * .44;
     object.position.set(
       MathUtils.lerp(from[0], to[0], fit) + slide,
@@ -119,7 +122,7 @@ export function Line({ kind, from, to = from, intro, reduced, children }: LinePr
         renderOrder={CONFIG.detailsCurl.ABOVE_EDGE_FADE_RENDER_ORDER}
       >
         {children}
-        <meshBasicMaterial ref={material} transparent color={color} depthWrite={false} />
+        <meshBasicMaterial ref={material} transparent color={color} depthWrite={false} onBeforeCompile={reflection} />
       </Text>
       <PortfolioHtml className="pointer-events-none">
         <div

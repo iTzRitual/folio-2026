@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { CONFIG } from "@/config/constants";
 import { OFFSET } from "@/config/studyOffset";
 import { useAnimationContext } from "@/context/AnimationContext";
@@ -10,6 +10,7 @@ import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { heroContent } from "@/data/content";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { IS_REPEAT_VISIT } from "@/lib/visitSession";
+import { createReflection } from "./crystal";
 import { Line } from "./Line";
 import { Skull } from "./Skull";
 
@@ -23,6 +24,7 @@ export default function Offset() {
   const { startTrigger } = useAnimationContext();
   const { progressRef, loopProgressRef } = useHeroTransition();
   const reduced = usePrefersReducedMotion();
+  const reflection = useMemo(() => createReflection(), []);
   const intro = useRef(0);
 
   useFrame((_, delta) => {
@@ -53,13 +55,13 @@ export default function Offset() {
 
   return (
     <>
-      <Skull {...props} surnameY={lastBase + lastSize * OFFSET.karlaBaseline} />
+      <Skull {...props} reflection={reflection} surnameY={lastBase + lastSize * OFFSET.karlaBaseline} />
       <Line {...props} kind="first"
         from={[leftX - firstSize * OFFSET.karlaBearing, firstBase + firstSize * OFFSET.karlaBaseline, firstSize]}
         to={[stickyX, stickyY, titleSettledFontSize]}>
         {first}
       </Line>
-      <Line {...props} kind="last"
+      <Line {...props} kind="last" reflection={reflection.apply}
         from={[leftX + width * OFFSET.inset - lastSize * OFFSET.karlaBearing, lastBase + lastSize * OFFSET.karlaBaseline, lastSize]}
         to={[stickyX + titleSettledFontSize * firstAdvance, stickyY, titleSettledFontSize]}>
         {last}
