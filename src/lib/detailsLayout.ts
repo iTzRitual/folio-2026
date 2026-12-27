@@ -180,6 +180,10 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
     };
 }
 
+export function desktopSheetTop(viewportHeight: number, marginY: number) {
+    return viewportHeight / 2 - marginY * CONFIG.detailsLayout.SECTION_TOP_OFF_MULT;
+}
+
 export function detailsEntryOffset(viewportHeight: number, progress: number) {
     const { SECTION_TRAVEL_MULT, TARGET_BASE_Y_MULT } = CONFIG.detailsLayout;
     return viewportHeight * (SECTION_TRAVEL_MULT + TARGET_BASE_Y_MULT) * (1 - progress);

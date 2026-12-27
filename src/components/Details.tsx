@@ -26,6 +26,7 @@ import {
 import {
   headingBlockHeight,
   calculateDetailsLayout,
+  desktopSheetTop,
   detailsEntryOffset,
 } from "@/lib/detailsLayout";
 import {
@@ -111,7 +112,7 @@ export function Details({
   const quietCopy = !!direction && editedPacing && !prefersReducedMotion;
   const sectionTop = mobile.compact
     ? viewport.height / 2 - mobile.sheetTop * pxTo3DHeight - targetBaseY
-    : viewport.height / 2 - marginY * CONFIG.detailsLayout.SECTION_TOP_OFF_MULT;
+    : desktopSheetTop(viewport.height, marginY);
 
   const sectionY = (key: DetailsSectionKey) => {
     const offsets = layout.sections[key];

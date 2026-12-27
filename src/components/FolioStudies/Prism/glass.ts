@@ -16,6 +16,7 @@ uniform sampler2D uFront;
 uniform sampler2D uBack;
 uniform sampler2D uTitle;
 uniform sampler2D uEnvironment;
+uniform float uPageTop;
 uniform vec3 uInk;
 uniform vec4 uLetterBox;
 uniform vec2 uLight;
@@ -86,7 +87,8 @@ void main() {
   vec2 uv = q + .5;
   vec4 front = texture2D(uFront, uv);
   float coverage = smoothstep(.01,.46,front.a);
-  float a = coverage * uPresence;
+  float gate = smoothstep(.012,.14,vScreen.y - uPageTop);
+  float a = coverage * uPresence * gate;
   a *= mix(1., smoothstep(-.0008,.0008,abs(abs(layer)-cut) - uCut * .36), open);
 
   vec2 beam = vec2(dot(p,slide),layer);
@@ -100,8 +102,8 @@ void main() {
   vec3 split = spectrum(arc * 94. - 1.8);
   float outside = 1. - smoothstep(.24,.50, length(p));
   float letter = 1. - smoothstep(.21, .58, abs(p.y * uLetterBox.w + uLetterBox.y - .5));
-  float field = uBloom * outside * (1. - glyph(p)) * (1. - letter * .45);
-  vec3 glow = (pool * .084 + .26 * blaze + .32 * hair) * mix(vec3(1.), split, .43);
+  float field = uBloom * outside * (1. - glyph(p)) * (1. - letter * .45) * gate;
+  vec3 glow = (pool * .034 + .068 * blaze + .13 * hair) * mix(vec3(.74,.87,1.), split, .16) * (1. - .83 * open);
   vec3 shade = mix(vec3(.012,.019,.032), vec3(-.34,-.29,-.25),light) * halo;
   vec3 floorLight = max(vec3(0.), paper + shade + glow * (.91 + uFlash + .78*light));
   if (a < .001) {
@@ -145,11 +147,13 @@ void main() {
     glass = mix(glass, reflected, fresnel);
     glass += spectrum(11.*r.x+9.*r.y+depth*4.) * stress * (.015 + rim*.062);
     glass += glow * (.32 + .55 * caustic);
-    glass += open * (border * 1.26 + .34*exp(-seam*78.)) * mix(vec3(.44,.8,1.),vec3(1.,.84,.5), step(.0,band));
+    glass += open * (border * .74 + .14*exp(-seam*78.)) * mix(vec3(.58,.8,1.),vec3(1.,.88,.715), step(.0,band));
     vec3 clearGlass = mix(paper, uInk, ink) * mix(vec3(1.), tint, .4);
     vec3 highlights = min(glass * .16, vec3(.085));
     vec3 focused = clearGlass * .86 + highlights;
-    glass = mix(glass, focused, letter * .85);
+    float align = smoothstep(.002,.047,uCut);
+    focused = mix(focused, mix(paper, uInk, glyph(p)), align * .82);
+    glass = mix(glass, focused, letter * mix(.85,.98,align));
     float alpha = a + (1.-a)*field;
     gl_FragColor = vec4(mix(floorLight,glass,a/max(alpha,.001)), alpha);
   }

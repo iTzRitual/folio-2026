@@ -20,6 +20,7 @@ import { useSweptColor } from "@/context/ThemeContext";
 import { heroContent } from "@/data/content";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { caseStudyStage } from "@/lib/caseStudyStage";
+import { desktopSheetTop, detailsEntryOffset } from "@/lib/detailsLayout";
 import { sweepUniforms } from "@/lib/themeSweep";
 import type { OutlinedText } from "@/lib/troikaText";
 import { Caption } from "./Caption";
@@ -48,6 +49,7 @@ export default function Prism() {
       uEnvironment: { value: environment },
       uInk: { value: new Color() },
       uLetterBox: { value: new Vector4() },
+      uPageTop: { value: 0 },
       uLight: { value: new Vector2() },
       uCut: { value: 0 },
       uPresence: { value: 0 },
@@ -59,7 +61,7 @@ export default function Prism() {
   useEffect(() => () => optics.dispose(), [optics]);
   useEffect(() => () => glass.dispose(), [glass]);
 
-  const { viewport, leftX, titleFontSize, titleY, pxTo3DWidth, viewportMinDimension } = useHeroLayout();
+  const { viewport, leftX, titleFontSize, titleY, pxTo3DWidth, viewportMinDimension, marginY } = useHeroLayout();
   const { startTrigger } = useAnimationContext();
   const { progressRef, revealProgressRef, loopProgressRef } = useHeroTransition();
   const { pointerRef } = useSceneMotion();
@@ -124,10 +126,10 @@ export default function Prism() {
     const pitch = -my * PRISM.pointerPitch;
     const yaw = PRISM.yaw + mx * PRISM.pointerYaw + angle;
     optics.capture(gl, text, pitch, yaw, PRISM.roll - .1 * angle, resolution);
-    const zoom = 1 - .24 * intro - .13 * arrival - (reduced ? 0 : .67 * depart);
+    const zoom = 1 - .24 * intro - .13 * arrival - (reduced ? 0 : PRISM.exitZoom * depart);
     const size = viewportMinDimension * PRISM.skullHeight * PRISM.fieldWidth * zoom;
-    const sx = viewport.height * mx * PRISM.pointerTravel;
-    const sy = viewport.height * (.5 - PRISM.skullCenter + my * PRISM.pointerTravel * .5 + lift * .135 - intro * .07);
+    const sx = viewport.height * (mx * PRISM.pointerTravel + PRISM.exitTravel * lift);
+    const sy = viewport.height * (.5 - PRISM.skullCenter + my * PRISM.pointerTravel * .5 + lift * PRISM.exitLift - intro * .07);
     sheet.position.set(sx * depth, sy * depth, CONFIG.model.DEPTH_Z);
     sheet.scale.setScalar(size * depth);
 
@@ -135,6 +137,8 @@ export default function Prism() {
     const h = titleFontSize * scale * PRISM.titlePadding;
     const u = sheet.material.uniforms;
     u.uInk.value.copy(material.color);
+    u.uPageTop.value = .5 + CONFIG.detailsLayout.TARGET_BASE_Y_MULT
+      + (desktopSheetTop(viewport.height, marginY) - detailsEntryOffset(viewport.height, p)) / viewport.height;
     u.uLetterBox.value.set(
       .5 + (sx - group.position.x) / w,
       .5 + (sy - group.position.y + titleFontSize * scale / 2) / h,
@@ -143,10 +147,10 @@ export default function Prism() {
     );
     const drift = reduced ? 0 : Math.sin(clock.elapsedTime * CONFIG.model.IDLE_ROTATION_SPEED);
     u.uLight.value.set(mx * .12 + drift * .038, my * .12);
-    u.uCut.value = reduced ? 0 : PRISM.splitDistance * (smoothstep(p, .09, .58) + intro * .78);
+    u.uCut.value = reduced ? 0 : PRISM.splitDistance * (smoothstep(p, PRISM.splitStart, PRISM.splitEnd) + intro * .78);
     const fade = reduced ? smoothstep(p, 0, end) : smoothstep(p, .49, PRISM.exitEnd);
     u.uPresence.value = state.presence * smoothstep(state.intro, 0, .28) * (1 - fade);
-    u.uBloom.value = state.presence * smoothstep(state.intro, 0, .4) * (1 - smoothstep(p, reduced ? 0 : .5, end));
+    u.uBloom.value = state.presence * smoothstep(state.intro, 0, .4) * (1 - smoothstep(p, reduced ? 0 : .18, end));
     u.uFlash.value = reduced ? 0 : intro + 4 * depart * (1 - depart);
   }, -2);
 
