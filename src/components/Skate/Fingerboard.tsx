@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Group } from "three";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
-import { acquireRootScrollLock, rootScrollLock } from "@/lib/rootScrollLock";
+import { acquireRootScrollLock, rootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
 import { skateAudio, type SkateAudio } from "@/lib/skate/audio";
 import styles from "../Workstation/sceneAction.module.css";
 import { SceneAction } from "../Workstation/SceneAction";
@@ -14,8 +14,9 @@ const loadSession = () => import("./Session");
 export type SkateFraming = RefObject<{ active: boolean; zoom: number; focused: boolean }>;
 type Session = Awaited<ReturnType<typeof loadSession>>["Session"];
 
-export function Fingerboard({ framing, portrait, supportY }: {
+export function Fingerboard({ framing, portrait, supportY, lockRef }: {
   framing: SkateFraming; portrait: boolean; supportY: number;
+  lockRef?: RefObject<RootScrollLockLease | null>;
 }) {
   const button = useRef<HTMLButtonElement>(null);
   const anchor = useRef<Group>(null);
@@ -53,12 +54,14 @@ export function Fingerboard({ framing, portrait, supportY }: {
       if (event.key === "Escape") close();
     }, { signal: pending.signal });
     const lease = acquireRootScrollLock(window.scrollY, { preventNativeScroll: true });
+    if (lockRef) lockRef.current = lease;
     let audio: SkateAudio | undefined;
     try { audio = skateAudio(); } catch {}
     const cancel = () => {
       stopLoading();
       cleanup.current = undefined;
       audio?.close();
+      if (lockRef?.current === lease) lockRef.current = null;
       lease.release();
     };
     cleanup.current = cancel;

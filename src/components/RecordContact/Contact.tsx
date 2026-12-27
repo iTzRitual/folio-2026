@@ -51,6 +51,7 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
 }) {
   const room = useRef<HTMLDivElement>(null);
   const travel = useRef<HTMLDivElement>(null);
+  const deskLock = useRef<RootScrollLockLease | null>(null);
   const phoneLock = useRef<RootScrollLockLease | null>(null);
   const pathname = usePathname();
   const reduced = usePrefersReducedMotion();
@@ -65,7 +66,7 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
     if (reduced || !lenis) window.scrollTo({ top: stops[stage], behavior: "instant" });
     else moveScene(lenis, stops, stage);
   }, [reduced, lenisRef]);
-  const value = useMemo(() => ({ ...journey, visit }), [journey, visit]);
+  const value = useMemo(() => ({ ...journey, visit, deskLock }), [journey, visit]);
   useLenis(stop.nativeScroll);
 
   useLayoutEffect(() => {
@@ -111,10 +112,11 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
       if (previous.desk !== stops.desk || previous.cv !== stops.cv || previous.bio !== stops.bio) {
         const lenis = lenisRef.current?.lenis;
         const resize = activeTravel(lenis);
-        const destination = phoneLock.current ? "cv" : anchor;
+        const destination = phoneLock.current ? "cv" : deskLock.current ? "desk" : anchor;
         if (resize && !rootScrollLock.active) {
           resize(stops);
         } else if (destination) {
+          deskLock.current?.update(stops.desk);
           phoneLock.current?.update(stops.cv);
           window.scrollTo({ top: stops[destination], behavior: "instant" });
           lenis?.resize();

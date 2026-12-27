@@ -138,23 +138,31 @@ const mist = `
   outgoingLight = mix(outgoingLight, studioVoid, night * (1. - above * nearWall));
 `;
 
-export function createSunshaft(gl: WebGLRenderer, room: Group, portrait: boolean) {
+export function sunshaftUniforms() {
+  return {
+    viewToWindow: new Uniform(new Matrix4()),
+    duskRadiance: new Uniform(new Color()),
+    duskDirection: new Uniform(new Vector3()),
+    duskDepth: new Uniform<DepthTexture | null>(null),
+    duskTexel: new Uniform(1),
+    desktopY: new Uniform(0),
+    night: new Uniform(1),
+    studioVoid: new Uniform(new Color(falloff.color)),
+  };
+}
+
+export function createSunshaft(gl: WebGLRenderer, room: Group, portrait: boolean, uniforms: ReturnType<typeof sunshaftUniforms>) {
   const window = room.getObjectByName("Window");
   if (!window) return;
   room.updateWorldMatrix(true, true);
   const resolution = portrait ? sun.mobileResolution : sun.resolution;
   const shadow = windowDepth(gl, room, window, resolution);
-  const viewToWindow = new Uniform(new Matrix4());
-  const duskRadiance = new Uniform(new Color());
-  const duskDirection = new Uniform(new Vector3());
-  const duskDepth = new Uniform(shadow.depthTexture);
-  const duskTexel = new Uniform(1 / resolution);
-  const desktopY = new Uniform(0);
-  const night = new Uniform(1);
-  const studioVoid = new Uniform(new Color(falloff.color));
+  const { viewToWindow, duskRadiance, duskDirection, duskDepth, duskTexel, desktopY, night } = uniforms;
+  duskDepth.value = shadow.depthTexture;
+  duskTexel.value = 1 / resolution;
   return {
     apply(shader: WebGLProgramParametersWithUniforms) {
-      Object.assign(shader.uniforms, { viewToWindow, duskRadiance, duskDirection, duskDepth, duskTexel, desktopY, night, studioVoid });
+      Object.assign(shader.uniforms, uniforms);
       shader.fragmentShader = declarations + shader.fragmentShader
         .replace("#include <lights_fragment_begin>", `#include <lights_fragment_begin>\n${direct}`)
         .replace("#include <opaque_fragment>", `${mist}\n#include <opaque_fragment>`);
@@ -168,6 +176,9 @@ export function createSunshaft(gl: WebGLRenderer, room: Group, portrait: boolean
       const palette = sun[studioSky(lighting)];
       duskRadiance.value.set(palette.color).multiplyScalar(palette.strength * lighting.windowLight / CONFIG.workstation.WINDOW_LIGHT);
     },
-    dispose() { shadow.dispose(); },
+    dispose() {
+      if (duskDepth.value === shadow.depthTexture) duskDepth.value = null;
+      shadow.dispose();
+    },
   };
 }

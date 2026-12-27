@@ -13,7 +13,7 @@ export const KLODZKO = {
   length, depth, unit,
   origin: { x: right - length * unit, z: back },
   bounds: { left, right, back: desk.back + desk.endBevel, front: back + depth * unit },
-  overview: { angle: .81, yaw: .28, center: .27, width: .92, height: .78, start: .25, end: .83 },
+  overview: { angle: .81, yaw: .28, center: .27, width: .92, height: .78, wallTop: 2.44, tiltLead: 2.4, end: .69 },
   spawn: { x: 6.7, z: 6.65 },
   hip: {
     toe: 3.95, entry: .66, exit: .315, radius: 1.65, run: 2.36, height: 1.1,

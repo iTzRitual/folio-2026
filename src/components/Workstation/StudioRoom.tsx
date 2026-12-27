@@ -5,7 +5,7 @@ import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import type { CRTDisplayHandle } from "../CRTDisplay";
 import { crtBounce } from "./crtLight";
-import { createSunshaft } from "./sunshaft";
+import { createSunshaft, sunshaftUniforms } from "./sunshaft";
 import { scheduleWork, warmWorkstation } from "./prepareWorkstation";
 import { finishStudio } from "./studioSurfaces";
 
@@ -53,11 +53,12 @@ export function StudioRoom({ room, screen, portrait, deskY, children }: Props) {
   const gl = useThree(state => state.gl);
   const surfaces = useRef<Surfaces | null>(null);
   const sun = useRef<ReturnType<typeof createSunshaft>>(undefined);
+  const sunlight = useMemo(() => sunshaftUniforms(), []);
   const bounce = useMemo(() => crtBounce(deskY), [deskY]);
   useLayoutEffect(() => {
     const root = room.current;
     if (!root) return;
-    const beam = createSunshaft(gl, root, portrait);
+    const beam = createSunshaft(gl, root, portrait, sunlight);
     sun.current = beam;
     const finishes = finishStudio(root, shader => {
       bounce.apply(shader);
@@ -70,7 +71,7 @@ export function StudioRoom({ room, screen, portrait, deskY, children }: Props) {
       finishes.dispose();
       beam?.dispose();
     };
-  }, [gl, room, portrait, workstation, lighting.mode, lighting.sky, bounce]);
+  }, [gl, room, portrait, workstation, lighting.mode, lighting.sky, bounce, sunlight]);
   function lightView(camera: Camera) {
     const root = room.current;
     const texture = screen.current?.light;

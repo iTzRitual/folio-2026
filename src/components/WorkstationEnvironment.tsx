@@ -74,7 +74,7 @@ export function WorkstationEnvironment({ width, portrait, framing }: { width: nu
     </MusicCabinet>
     <WallProxies supportY={supportY} portrait={portrait} />
     <Block name="Floor" size={[CONFIG.workstation.WALL_SIZE.x, 0.04, 6]} position={[0, supportY - 0.74, 0]} color="#51554f" />
-    <Fingerboard key={String(portrait)} framing={framing} portrait={portrait} supportY={supportY} />
+    <Fingerboard framing={framing} portrait={portrait} supportY={supportY} lockRef={journey?.deskLock} />
     <WorkstationLighting power={lamp.power} supportY={supportY} scale={scale} portrait={portrait} deskWidth={deskWidth} deskDepth={deskDepth} models={resources} />
   </group>;
 }

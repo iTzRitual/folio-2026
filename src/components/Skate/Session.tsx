@@ -1,6 +1,6 @@
 import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BackSide, Group, Matrix4, PerspectiveCamera, Vector3, WebGLRenderTarget } from "three";
 import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
@@ -83,6 +83,7 @@ function cameraRig(run: SkateSession) {
       }
       lens.update(b, dt);
       root.updateWorldMatrix(true, false);
+      if (!sceneMatrix.equals(root.matrixWorld)) feed.dirty = true;
       const world = sceneMatrix.copy(root.matrixWorld);
       const period = 1 / (focused ? focusedRate : frameRate);
       interval += dt;
@@ -122,14 +123,14 @@ export function Session({ portrait, audio, close }: {
   const renderer = useThree(state => state.gl);
   const screen = useStudioScreen();
   const reduced = usePrefersReducedMotion();
-  const run = useMemo(() => new SkateSession(portrait, audio), [portrait, audio]);
+  const [run] = useState(() => new SkateSession(portrait, audio));
   const rig = useMemo(() => cameraRig(run), [run]);
   const trail = useMemo(() => createPointerTrail(), []);
   const tablet = useThree(state => portrait ? tabletFactor(state.size.width / state.size.height) : 0);
 
   useLayoutEffect(() => {
-    run.game.park.setTablet(tablet);
-  }, [run, tablet]);
+    run.game.park.setDesk(portrait, tablet);
+  }, [run, portrait, tablet]);
 
   useLayoutEffect(() => {
     trail.prepare(renderer, camera);
@@ -156,9 +157,8 @@ export function Session({ portrait, audio, close }: {
     const delta = Math.min(dt, SKATE.ride.maxFrame);
     run.update(delta, reduced);
     if (run.leaving && !run.time.current) return close();
-    const time = run.time.current / dropDuration;
     rig.update(camera, root.current, run.paused ? 0 : delta);
-    screen?.current?.setCameraFeed(time > .25 ? rig.feed : null);
+    screen?.current?.setCameraFeed(rig.feed);
   }, .6);
 
   return <group ref={root}>

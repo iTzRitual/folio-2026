@@ -2,6 +2,7 @@ import { createContext, type ReactNode, type RefObject } from "react";
 import type { BufferGeometry, Mesh, PerspectiveCamera, Texture } from "three";
 import type { getCRTReferenceFrame } from "@/lib/crtScreen";
 import type { RecordPlayer } from "@/lib/recordPlayer";
+import type { RootScrollLockLease } from "@/lib/rootScrollLock";
 import type { LoopView } from "@/components/Workstation/LoopView";
 import type { RecordFrame } from "@/config/recordFrame";
 import type { DebugSettings } from "@/config/debugSettings";
@@ -9,6 +10,7 @@ import type { DebugSettings } from "@/config/debugSettings";
 export type Journey = {
   frame: (camera: PerspectiveCamera, crt: ReturnType<typeof getCRTReferenceFrame>, settings: DebugSettings, width: number, portrait: boolean, delta: number) => void;
   visit?: (stage: "desk" | "cv") => void;
+  deskLock?: RefObject<RootScrollLockLease | null>;
   contact?: {
     seek: (progress: number) => void;
     setFraming: (frame: RecordFrame) => void;

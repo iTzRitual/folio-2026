@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3 } from "three";
 import { klodzkoGeometry } from "@/components/Skate/KlodzkoGeometry";
+import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
 import { SKATE_PARK } from "@/config/skatePark";
 import { lineFrame, makeGrindLines } from "@/lib/skate/edges";
@@ -10,6 +11,7 @@ import { boundary, H, X, Z } from "@/lib/skate/klodzkoPlan";
 import { createOverview } from "@/lib/skate/overview";
 import { createPark } from "@/lib/skate/park";
 import { supportPose } from "@/lib/skate/support";
+import { frameMobileMonitor } from "@/lib/workstationFrame";
 
 const near = (a: number, b: number, tolerance = 1e-6) =>
   assert(Math.abs(a - b) <= tolerance, `Expected ${b}, measured ${a}`);
@@ -51,8 +53,8 @@ for (const rail of park.rails) for (const [u, y] of rail.profile!) {
   ray.ray.origin.set(Math.max(rail.x1 + 1e-5, Math.min(rail.x2 - 1e-5, u)), 1, rail.z1);
   near(ray.intersectObject(metal, false)[0].point.y, y, 1e-5);
 }
-for (const aspect of [9 / 16, 4 / 3, 16 / 9, 21 / 9]) {
-  const view = new PerspectiveCamera(50, aspect, .01, 100);
+for (const aspect of [360 / 800, 390 / 844, 9 / 16, 4 / 3, 16 / 9, 21 / 9]) {
+  const view = new PerspectiveCamera(aspect < 1 ? 75 : 50, aspect, .01, 100);
   const world = new Matrix4().makeRotationY(.2).setPosition(0, -.5, -2);
   overview(view, world, 0);
   assert(view.position.length() === 0);
@@ -63,6 +65,35 @@ for (const aspect of [9 / 16, 4 / 3, 16 / 9, 21 / 9]) {
   for (const [x, z] of boundary) {
     const p = new Vector3(x, park.groundHeight(x, z), z).applyMatrix4(world).project(view);
     assert(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) <= 1, `Park clipped at ${aspect}`);
+  }
+}
+for (const aspect of [320 / 940, 360 / 800, 390 / 844, 9 / 16]) {
+  const view = new PerspectiveCamera(75, aspect, .01, 100);
+  const { MONITOR_POSITION, PLANE_Z, CRT_SCREEN_CLEARANCE } = CONFIG.workstation;
+  const world = new Matrix4().makeTranslation(-MONITOR_POSITION.x, -.281, PLANE_Z - MONITOR_POSITION.z - CRT_SCREEN_CLEARANCE);
+  const target = new Vector3();
+  for (let i = 0; i <= 40; i++) {
+    const zoom = Math.max(0, i / 20 - 1);
+    frameMobileMonitor(view, target, .352, zoom);
+    view.lookAt(target);
+    overview(view, world, i / 20, zoom);
+    view.updateMatrixWorld();
+    const wall = new Vector3(-1.35, 2.5, -.7).applyMatrix4(world).project(view);
+    assert(wall.y > 1, `Visible sky over the wall at ${aspect}, frame ${i}`);
+  }
+}
+for (const portrait of [true, false]) {
+  const { ramps, rails, terrain } = park;
+  park.setDesk(portrait, .4);
+  const resized = createPark(portrait, .4);
+  assert.equal(park.ramps, ramps);
+  assert.equal(park.rails, rails);
+  assert.equal(park.terrain, terrain);
+  assert.deepEqual(park.solids, resized.solids);
+  assert.deepEqual(park.tunnel, resized.tunnel);
+  assert.deepEqual(park.monitor, resized.monitor);
+  for (let x = -.9; x < .96; x += .061) for (let z = -.51; z < .36; z += .057) {
+    near(park.groundHeight(x, z), resized.groundHeight(x, z));
   }
 }
 for (const geometry of [base, ...stages]) geometry.dispose();

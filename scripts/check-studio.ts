@@ -10,7 +10,7 @@ import { createPaperSurface } from "@/components/RecordContact/paper";
 import { crtBounce } from "@/components/Workstation/crtLight";
 import { applyDeskFinish } from "@/components/Workstation/deskFinishes";
 import { subjectRoots } from "@/components/Workstation/prepareWorkstation";
-import { createSunshaft, sunlightProjection } from "@/components/Workstation/sunshaft";
+import { createSunshaft, sunlightProjection, sunshaftUniforms } from "@/components/Workstation/sunshaft";
 import { CONFIG } from "@/config/constants";
 import { DEBUG_DEFAULTS } from "@/config/debugSettings";
 import { finishStudio } from "@/components/Workstation/studioSurfaces";
@@ -120,7 +120,8 @@ const renderer = {
   setRenderTarget() {}, clearDepth() {}, render() {},
 } as unknown as WebGLRenderer;
 windowFrame.position.set(-1, .6, -.35);
-const beam = createSunshaft(renderer, room, false);
+const sunlight = sunshaftUniforms();
+const beam = createSunshaft(renderer, room, false, sunlight);
 assert.ok(beam);
 beam.apply(program);
 const paperHand = gripMaterial("paper");
@@ -205,7 +206,19 @@ for (const view of [camera, new Camera()]) {
   assert.ok(projected.sub(inWindow).length() < 1e-6);
   assert.ok(panel.sub(point).length() < 1e-6);
 }
+const originalDepth = program.uniforms.duskDepth.value;
 beam.dispose();
+assert.equal(program.uniforms.duskDepth.value, null);
+const portraitBeam = createSunshaft(renderer, room, true, sunlight);
+assert.ok(portraitBeam);
+assert.ok(program.uniforms.duskDepth.value && program.uniforms.duskDepth.value !== originalDepth);
+assert.equal(program.uniforms.duskTexel.value, 1 / CONFIG.workstation.SUNSET.mobileResolution);
+camera.position.set(1, 2, 3);
+camera.updateMatrixWorld();
+portraitBeam.update(camera, DEBUG_DEFAULTS.lighting, CONFIG.workstation.WINDOW_POSITION.y);
+const afterResize = world.clone().applyMatrix4(camera.matrixWorldInverse).applyMatrix4(program.uniforms.viewToWindow.value);
+assert.ok(afterResize.sub(inWindow).length() < 1e-6);
+portraitBeam.dispose();
 for (const depth of [0, range * .5, range]) {
   const x = travel[0] * depth;
   const y = centerY + travel[1] * depth;

@@ -12,6 +12,7 @@ const right = new Vector3(forward, 0, yaw);
 const above = new Vector3(yaw * sin, cos, -forward * sin);
 const back = new Vector3(-yaw * cos, sin, forward * cos);
 const center = new Vector3(centerX, 0, overview.center);
+const wall = new Vector3(bounds.left, overview.wallTop, bounds.back).sub(center);
 
 const limits = [
   ...westRim.map(([x, z]) => new Vector3(x, H(hip.height), z)),
@@ -33,7 +34,7 @@ export function createOverview() {
   const eye = new Vector3(), target = new Vector3();
   const axes = new Matrix4(), rotation = new Quaternion();
   return (view: PerspectiveCamera, world: Matrix4, time: number, handheldFocus = 0) => {
-    const t = MathUtils.smootherstep(time, overview.start, overview.end) * (1 - MathUtils.smootherstep(handheldFocus, 0, 1));
+    const t = MathUtils.smootherstep(time, 0, overview.end) * (1 - MathUtils.smootherstep(handheldFocus, 0, 1));
     if (!t) return;
     const lens = Math.tan(view.getEffectiveFOV() * Math.PI / 360);
     const horizontal = lens * view.aspect * overview.width;
@@ -46,12 +47,14 @@ export function createOverview() {
       bottom = Math.max(bottom, z * vertical - y);
     }
     const distance = Math.max((left + rightmost) / (2 * horizontal), (top + bottom) / (2 * vertical));
-    const dy = MathUtils.clamp(0, top - distance * vertical, distance * vertical - bottom);
+    const ceiling = above.dot(wall) - lens * (distance - back.dot(wall));
+    const dy = MathUtils.clamp(Math.min(0, ceiling), top - distance * vertical, distance * vertical - bottom);
     target.copy(center).addScaledVector(right, (rightmost - left) / 2).addScaledVector(above, dy);
     eye.copy(target).addScaledVector(back, distance).applyMatrix4(world);
     target.applyMatrix4(world);
     rotation.setFromRotationMatrix(axes.lookAt(eye, target, up));
+    const lead = MathUtils.clamp(-dy * overview.tiltLead / distance, 0, 1);
     view.position.lerp(eye, t);
-    view.quaternion.slerp(rotation, t);
+    view.quaternion.slerp(rotation, t + lead * t * (1 - t));
   };
 }

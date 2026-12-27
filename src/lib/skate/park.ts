@@ -66,7 +66,7 @@ export function insideSolid(solid: Solid, x: number, z: number) {
     && Math.abs(dx * solid.sin + dz * solid.cos) <= solid.halfZ;
 }
 
-export function createPark(portrait: boolean, tablet = 0, build: (context: CourseContext) => Course = createKlodzko) {
+function createDesk(portrait: boolean, tablet: number) {
   const { desk, keyboard, roof } = SKATE_PARK;
   const w = CONFIG.workstation;
   const keyX = w.KEYBOARD_POSITION.x + (portrait ? CONFIG.mobile.DESK.KEYBOARD_OFFSET_X : 0);
@@ -86,10 +86,6 @@ export function createPark(portrait: boolean, tablet = 0, build: (context: Cours
     tablet = value;
     solids.splice(0, solids.length, ...createSolids(portrait, tablet));
   }
-  const { terrainBack, ...course } = build({ portrait, keyX, cabinet, tunnel, roofSurface });
-  const { ramps } = course;
-  const terrain = terrainBack === undefined ? undefined : { back: terrainBack, surfaces: terrainContacts(ramps) };
-
   function isRoof(x: number, z: number) {
     const dx = x - w.MONITOR_POSITION.x, dz = z - w.MONITOR_POSITION.z;
     const depth = dx * s + dz * c;
@@ -117,8 +113,7 @@ export function createPark(portrait: boolean, tablet = 0, build: (context: Cours
     if (squared <= (corner - bevel) ** 2) return w.MOUSE_PAD_THICKNESS;
     return w.MOUSE_PAD_THICKNESS - bevelHeight * (1 - (corner - Math.sqrt(squared)) / bevel);
   }
-  function groundHeight(x: number, z: number, ceiling = Infinity, riding?: Ramp) {
-    if (terrain && z >= terrain.back) return groundAt(ramps, x, z, ceiling, riding);
+  function deskHeight(x: number, z: number, ceiling: number) {
     const keys = keyboardHeight(x, z);
     let y = keys && keys <= ceiling ? keys : padHeight(x, z);
     if (isRoof(x, z)) {
@@ -131,13 +126,32 @@ export function createPark(portrait: boolean, tablet = 0, build: (context: Cours
       if (solid.surface === "roof" && isRoof(x, z)) continue;
       y = solid.top;
     }
+    return y;
+  }
+  return { portrait, keyX, walls, solids, monitor, setTablet, roof, tunnel, cabinet, isRoof,
+    roofSurface, deskHeight, keyboardHeight };
+}
+
+export function createPark(portrait: boolean, tablet = 0, build: (context: CourseContext) => Course = createKlodzko) {
+  const desk = createDesk(portrait, tablet);
+  const { terrainBack, ...course } = build(desk);
+  const { ramps } = course;
+  const terrain = terrainBack === undefined ? undefined : { back: terrainBack, surfaces: terrainContacts(ramps) };
+  const park = { ...course, ...desk, terrain, setDesk, supported, groundHeight };
+
+  function setDesk(vertical: boolean, factor: number) {
+    if (vertical === park.portrait) park.setTablet(factor);
+    else Object.assign(park, createDesk(vertical, factor));
+  }
+  function groundHeight(x: number, z: number, ceiling = Infinity, riding?: Ramp) {
+    if (terrain && z >= terrain.back) return groundAt(ramps, x, z, ceiling, riding);
+    const y = park.deskHeight(x, z, ceiling);
     return terrain ? y : Math.max(y, groundAt(ramps, x, z, ceiling, riding));
   }
   function supported(x: number, z: number) {
-    return course.supported(x, z) || contains(cabinet, x, z);
+    return course.supported(x, z) || contains(park.cabinet, x, z);
   }
-  return { ...course, terrain, portrait, keyX, walls, solids, monitor, setTablet, roof, tunnel, cabinet, isRoof,
-    roofSurface, supported, groundHeight, keyboardHeight };
+  return park;
 }
 
 export type Park = ReturnType<typeof createPark>;
