@@ -1,6 +1,6 @@
 import { useContext, useLayoutEffect, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { MathUtils, NoToneMapping, Uniform, type Texture } from "three";
+import { MathUtils, NoToneMapping } from "three";
 import { CONFIG } from "@/config/constants";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
@@ -39,22 +39,18 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
   const { progressRef, revealProgressRef, loopProgressRef, loopVariant } = useHeroTransition();
   const study = useFolioStudy();
   const loopShader = study?.loopShader && !mobileComposition(size.width, size.height).compact ? study.loopShader : undefined;
-  const links = useContext(SceneJourneyContext)?.contact?.links;
+  const journey = useContext(SceneJourneyContext);
+  const links = loopShader ? journey?.contact?.links : undefined;
   const motion = useSceneMotion();
   const reducedMotion = usePrefersReducedMotion();
 
   useLayoutEffect(() => {
-    const pipeline = new PortfolioEffectPipeline(gl, scene, camera, loopShader);
+    const pipeline = new PortfolioEffectPipeline(gl, scene, camera, loopShader?.source);
     if (loopShader) {
-      const print = new Uniform<Texture | null>(null);
-      pipeline.loop.uniforms.set("uPrint", print);
-      pipeline.loop.dispatchEvent({ type: "change" });
-      void import("../FolioStudies/Imprint/registration").then(({ ImprintRegistration }) => {
-        if (pipelineRef.current !== pipeline) return;
-        loopView.imprint = new ImprintRegistration(
-          camera, pipeline.loop.uniforms.get("uTitle")!.value, pipeline.loop.uniforms.get("uPlate")!.value, print, links,
-        );
-      });
+      const { uniforms } = pipeline.loop;
+      loopView.imprint = new loopShader.Registration(
+        camera, uniforms.get("uTitle")!.value, uniforms.get("uPlate")!.value, uniforms.get("uPrint")!, links,
+      );
     }
     pipelineRef.current = pipeline;
     const toneMapping = gl.toneMapping;

@@ -35,6 +35,7 @@ export class ScrollLoopEffect extends Effect {
       ]),
     });
     if (shader) {
+      this.uniforms.set("uPrint", new Uniform(null));
       this.uniforms.set("uTitle", new Uniform(new Vector4()));
       this.uniforms.set("uLetterpress", new Uniform(null));
       this.uniforms.set("uPlate", new Uniform(new Vector4()));
