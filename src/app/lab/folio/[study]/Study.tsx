@@ -1,11 +1,13 @@
 "use client";
 
+import { lazy } from "react";
 import { FolioStudyContext, type FolioStudy } from "@/context/FolioStudyContext";
 import Home from "../../../page";
 import type { StudyId } from "./studies";
 
 const studies: Record<StudyId, FolioStudy> = {
   solo: { hideOrbit: true },
+  prism: { Hero: lazy(() => import("@/components/FolioStudies/Prism")) },
 };
 
 export function Study({ id }: { id: StudyId }) {

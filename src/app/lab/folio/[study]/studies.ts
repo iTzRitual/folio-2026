@@ -1,2 +1,2 @@
-export const studyIds = ["solo"] as const;
+export const studyIds = ["solo", "prism"] as const;
 export type StudyId = typeof studyIds[number];
