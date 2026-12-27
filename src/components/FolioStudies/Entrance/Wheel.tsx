@@ -5,7 +5,7 @@ import { OFFSET } from "@/config/studyOffset";
 import { SIGNATURE } from "@/config/studySignature";
 import { heroContent } from "@/data/content";
 import type { OpeningProps } from "./index";
-import { mix, smooth, typeset } from "./signature";
+import { mix, smooth, typeset, type SignatureLayout } from "./signature";
 import { useOpeningFrame } from "./useOpeningFrame";
 import { numeral, wheelPose } from "./wheelPose";
 import css from "./Signature.module.css";
@@ -36,7 +36,7 @@ export default function Wheel(props: OpeningProps) {
   const dial = useRef<SVGGElement>(null);
   const paper = useRef<HTMLDivElement>(null);
   const surface = useRef<SVGSVGElement>(null);
-  const state = useRef({ value: 0, width: -1, height: -1, time: 0, progress: -1 });
+  const state = useRef({ value: 0, layout: null as SignatureLayout | null, time: 0, progress: -1 });
 
   useOpeningFrame(props, travel.end, ({ layout, loading, elapsed, reveal }) => {
     const prev = state.current;
@@ -44,7 +44,7 @@ export default function Wheel(props: OpeningProps) {
     const next = mix(prev.value, target, -Math.expm1(-(elapsed - prev.time) / spec.settleMs));
     const value = target === 100 || target - next < .013 ? target : next;
     prev.time = elapsed;
-    const resize = prev.width !== layout.width || prev.height !== layout.height;
+    const resize = prev.layout !== layout;
     if (!resize && !reveal && prev.progress === loading && prev.value === value) return;
 
     const frame = wheelPose(layout, loading, reveal);
@@ -61,8 +61,7 @@ export default function Wheel(props: OpeningProps) {
     svg.style.opacity = String(1 - smooth(reveal, ...travel.ink));
     paper.current!.style.opacity = String(1 - smooth(reveal, ...travel.paper));
     prev.value = value;
-    prev.width = layout.width;
-    prev.height = layout.height;
+    prev.layout = layout;
     prev.progress = loading;
   });
 
