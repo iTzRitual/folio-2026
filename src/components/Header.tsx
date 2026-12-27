@@ -1,11 +1,13 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
+import { useContext, useRef } from "react";
 import type { Group } from "three";
 import { caseStudyStage } from "@/lib/caseStudyStage";
 import { mobileComposition } from "@/lib/mobileComposition";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
+import { useFolioStudy } from "@/context/FolioStudyContext";
+import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useAnimationContext } from "@/context/AnimationContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
@@ -24,6 +26,17 @@ export function Header() {
 
   const contentWidth = viewport.width - 2 * marginX;
   const mobile = mobileComposition(size.width, size.height);
+  const journey = useContext(SceneJourneyContext);
+  const visit = useFolioStudy()?.portrait && !mobile.compact && journey?.visit;
+  const pending = useRef<{ from: Element; until: number } | null>(null);
+  const openPaper = () => {
+    if (!visit) return;
+    const from = document.activeElement;
+    pending.current = from?.matches(":focus-visible")
+      ? { from, until: performance.now() + CONFIG.workstation.REST.VISIT_SECONDS * 2000 }
+      : null;
+    visit("cv");
+  };
   const calculatedFontSize = mobile.compact
     ? Math.max(13, Math.min(18, size.width * .0365)) * pxTo3DWidth
     : contentWidth * fontSize;
@@ -33,6 +46,15 @@ export function Header() {
   const root = useRef<Group>(null);
   useFrame(() => {
     if (root.current) root.current.visible = !mobile.compact || caseStudyStage.dim < .1;
+    if (!pending.current) return;
+    const { from, until } = pending.current;
+    const links = journey?.contact?.links.current;
+    if (!visit || performance.now() > until || (document.activeElement !== from && document.activeElement !== document.body)) {
+      pending.current = null;
+    } else if (links && !links.hidden && !links.inert) {
+      pending.current = null;
+      links.querySelector<HTMLAnchorElement>("a[download]")?.focus({ preventScroll: true });
+    }
   });
 
   const slots = CONFIG.header.SLOT_TS.map(
@@ -78,14 +100,15 @@ export function Header() {
         delay={delayAt(3)}
       />}
       <HeaderItem
-        text={headerContent.contact.label}
+        text={visit ? headerContent.contact.cvLabel : headerContent.contact.label}
         position={[slots[4], 0, 0]}
         anchorX="right"
         calculatedFontSize={calculatedFontSize}
         pixelFontSize={pixelFontSize}
         startTrigger={startTrigger}
         delay={delayAt(4)}
-        href={headerContent.contact.href}
+        href={visit ? undefined : headerContent.contact.href}
+        onActivate={visit ? openPaper : undefined}
       />
     </group>
   );

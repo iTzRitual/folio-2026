@@ -22,6 +22,7 @@ export const headerContent = {
     timeZone: "Europe/Warsaw",
     contact: {
         label: "Contact",
+        cvLabel: "CV & Contact",
         href: "mailto:hello@natanmokrzycki.com",
     },
 } as const;
