@@ -1,5 +1,5 @@
 import { KLODZKO as site } from "@/config/skateKlodzko";
-import { atDepth, clip, east, H, join, mini, outline, radialBump, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
+import { atDepth, clip, east, H, join, mini, outline, radialBump, streetlights, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
 import type { Bend, Course, Edge, PlanPoint, Point, Profile, Rail, Ramp } from "./course";
 
 const { length, depth, unit, origin, end, hip, dome, roller, pyramid, plaza } = site;
@@ -190,6 +190,7 @@ export function createKlodzko(): Course {
   ];
   return {
     ramps, rails, edges, boosts: [], supported: outline, wallRide: () => false, bounds: site.bounds,
+    fixtures: streetlights,
     onTerrain: (x, z) => z >= origin.z || x >= ribbon.left,
     spawn: { x: X(site.spawn.x), z: Z(site.spawn.z), yaw: 0 },
     gaps: [{ name: "Kłodzko Three", left: X(start - stairs.count * stairs.tread), right: X(start),

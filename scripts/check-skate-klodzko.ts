@@ -311,6 +311,15 @@ for (const direction of [1, -1]) {
   assert.equal(advance(32), "ride");
   assert((board.z - Z(0)) * direction < -H(.6));
 }
+assert.equal(park.fixtures?.length, 3);
+for (const pole of park.fixtures!) {
+  assert(pole.right < X(35) && pole.top < alcove.ceiling);
+  near(park.groundHeight(pole.x, pole.z), pole.bottom);
+  start(X(33.9), pole.z, 0);
+  assert.equal(advance(38), "ride");
+  near(board.x + SKATE_PARK.boardLength / 2, pole.left, .002);
+  near(board.vx, 0);
+}
 const lip = park.edges!.find(e => e.name === "Corner Coping")!;
 assert(lip.trace);
 near(lip.trace[0][0], alcove.back);

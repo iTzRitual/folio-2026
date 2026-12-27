@@ -9,6 +9,16 @@ export const H = (y: number) => y * unit;
 export const point = (x: number, z: number): PlanPoint => [X(x), Z(z)];
 const epsilon = 1e-9;
 
+export const streetlights = site.lighting.stations.map(z => {
+  const x = X(length - site.lighting.inset), y = H(end.height);
+  const half = H(site.lighting.radius);
+  return {
+    name: "Streetlight", x, z: Z(z), bottom: y, top: y + H(site.lighting.height),
+    cos: 1, sin: 0, halfX: half, halfZ: half,
+    left: x - half, right: x + half, back: Z(z) - half, front: Z(z) + half,
+  };
+});
+
 function corner(side: number, x: number, z: number, m1: number, m2: number, radius: number) {
   const scale1 = Math.hypot(1, m1), scale2 = Math.hypot(1, m2);
   const a = -Math.atan(m1), b = -Math.atan(m2);

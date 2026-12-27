@@ -120,6 +120,10 @@ const renderer = {
   setRenderTarget() {}, clearDepth() {}, render() {},
 } as unknown as WebGLRenderer;
 windowFrame.position.set(-1, .6, -.35);
+const sideWall = new Group();
+sideWall.name = "RightSideWall";
+sideWall.position.x = CONFIG.workstation.RIGHT_WALL_X + CONFIG.workstation.WALL_SIZE.z / 2;
+room.add(sideWall);
 const sunlight = sunshaftUniforms();
 const beam = createSunshaft(renderer, room, false, sunlight);
 assert.ok(beam);
@@ -206,6 +210,15 @@ for (const view of [camera, new Camera()]) {
   assert.ok(projected.sub(inWindow).length() < 1e-6);
   assert.ok(panel.sub(point).length() < 1e-6);
 }
+assert.equal(sunlight.wallExtension.value, 0);
+const wallX = sideWall.position.x;
+sideWall.position.x += .38;
+beam.update(camera, DEBUG_DEFAULTS.lighting, CONFIG.workstation.WINDOW_POSITION.y);
+assert(sunlight.wallExtension.value >= sideWall.position.x - windowFrame.position.x
+  - CONFIG.workstation.WALL_SIZE.z / 2 - CONFIG.workstation.STUDIO_VOID.sideStart - 1e-8);
+sideWall.position.x = wallX;
+beam.update(camera, DEBUG_DEFAULTS.lighting, CONFIG.workstation.WINDOW_POSITION.y);
+assert.equal(sunlight.wallExtension.value, 0);
 const originalDepth = program.uniforms.duskDepth.value;
 beam.dispose();
 assert.equal(program.uniforms.duskDepth.value, null);

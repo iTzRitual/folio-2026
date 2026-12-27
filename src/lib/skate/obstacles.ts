@@ -151,7 +151,7 @@ export class Obstacles {
   resolve(park: Park, b: Board, hull: BoardHull, previous: Previous): boolean {
     if (b.mode === "fall" || b.mode === "bail" || b.wallRide) return false;
     if (this.objects[0] !== park.solids[0]) {
-      this.objects = [...park.solids, ...railParts(park)];
+      this.objects = [...park.solids, ...(park.fixtures ?? []), ...railParts(park)];
       this.contacts.clear();
     }
     const pose = b.support;

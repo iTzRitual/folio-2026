@@ -25,6 +25,11 @@ export const KLODZKO = {
     wall, lead: .4, ceiling: .82, overrun: .66, open: .31, rear: "#777c76",
     back: CONFIG.workstation.WINDOW_POSITION.z - .07 + CONFIG.workstation.WALL_SIZE.z / 2,
   },
+  lighting: {
+    stations: [-8.85, -.3, 8.25], inset: .24, height: 4.65, reach: 1.65, radius: .134,
+    color: "#ffe0b6", housing: "#50575d", power: 23, range: 10.4, penumbra: .64, spread: 1.02,
+    rise: .32, stagger: .058, warm: .21, day: .08,
+  },
   origin: { x: right - length * unit, z: back },
   bounds: { left, right, back: desk.back + desk.endBevel, front: back + depth * unit },
   overview: { angle: .81, yaw: .28, center: .27, width: .92, height: .78, wallTop: 2.44, tiltLead: 2.4, end: .69 },

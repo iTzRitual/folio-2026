@@ -1,7 +1,7 @@
 import { CanvasTexture } from "three";
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import type { Course, PlanPoint } from "@/lib/skate/course";
-import { east, H, join, mini, rampRows, west, X, Z } from "@/lib/skate/klodzkoPlan";
+import { east, H, join, mini, rampRows, streetlights, west, X, Z } from "@/lib/skate/klodzkoPlan";
 import { railSections } from "@/lib/skate/railSections";
 import { groundAt } from "@/lib/skate/terrain";
 
@@ -102,6 +102,15 @@ export function concreteMap(park: Course) {
     pen.lineWidth = width;
     trace(post ? [[x, z], offset(x, y1 + height / 2)] : [offset(x1, y1), offset(x2, y2)]);
     pen.stroke();
+  }
+  for (const { x, z, halfX } of streetlights) {
+    const radius = halfX * 3;
+    const shade = pen.createRadialGradient(x, z, halfX, x, z, radius);
+    shade.addColorStop(0, "rgba(10,12,24,.75)");
+    shade.addColorStop(.4, "rgba(10,12,24,.15)");
+    shade.addColorStop(1, "transparent");
+    pen.fillStyle = shade;
+    pen.fillRect(x - radius, z - radius, radius * 2, radius * 2);
   }
   const texture = new CanvasTexture(panel);
   texture.anisotropy = 4;

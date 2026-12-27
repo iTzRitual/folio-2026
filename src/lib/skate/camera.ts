@@ -14,6 +14,9 @@ function blocked(park: Park, x: number, y: number, z: number) {
   for (const prop of park.solids) {
     if (y < prop.top && y > prop.bottom && insideSolid(prop, x, z)) return true;
   }
+  if (park.fixtures) for (const prop of park.fixtures) {
+    if (y < prop.top && y > prop.bottom && insideSolid(prop, x, z)) return true;
+  }
   for (const ramp of park.ramps) {
     if (!contains(ramp, x, z)) continue;
     const h = rampHeight(ramp, x, z);

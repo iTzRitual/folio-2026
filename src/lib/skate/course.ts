@@ -1,3 +1,5 @@
+import type { Solid } from "./solids";
+
 export type Point = readonly [distance: number, height: number];
 export type Profile = readonly Point[];
 export type PlanPoint = readonly [x: number, z: number];
@@ -50,6 +52,7 @@ export type Course = {
   ramps: Ramp[];
   rails: Rail[];
   edges?: Edge[];
+  fixtures?: readonly Solid[];
   onTerrain?: (x: number, z: number) => boolean;
   gaps: (ParkBox & { name: string; points: number; leftMargin?: number })[];
   boosts: (ParkBox & { vx: number; vz: number })[];

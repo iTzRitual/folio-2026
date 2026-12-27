@@ -72,6 +72,7 @@ const declarations = `
   uniform float duskTexel;
   uniform vec3 studioVoid;
   uniform float desktopY;
+  uniform float wallExtension;
   uniform float night;
   const vec2 openingHalf = vec2(${w}, ${h});
   const float beamRange = ${sun.range};
@@ -134,7 +135,8 @@ const mist = `
   float haze = dust(beamSpace(viewer), beam, length(beamPoint - viewer)) * ${sun.density};
   outgoingLight += duskRadiance * haze;
   float above = smoothstep(${falloff.end}, ${falloff.start}, beamPoint.y - desktopY);
-  float nearWall = 1. - smoothstep(${falloff.sideStart}, ${falloff.sideEnd}, abs(beamPoint.x));
+  float lateral = max(-beamPoint.x, beamPoint.x - wallExtension);
+  float nearWall = 1. - smoothstep(${falloff.sideStart}, ${falloff.sideEnd}, lateral);
   outgoingLight = mix(outgoingLight, studioVoid, night * (1. - above * nearWall));
 `;
 
@@ -146,6 +148,7 @@ export function sunshaftUniforms() {
     duskDepth: new Uniform<DepthTexture | null>(null),
     duskTexel: new Uniform(1),
     desktopY: new Uniform(0),
+    wallExtension: new Uniform(0),
     night: new Uniform(1),
     studioVoid: new Uniform(new Color(falloff.color)),
   };
@@ -154,6 +157,9 @@ export function sunshaftUniforms() {
 export function createSunshaft(gl: WebGLRenderer, room: Group, portrait: boolean, uniforms: ReturnType<typeof sunshaftUniforms>) {
   const window = room.getObjectByName("Window");
   if (!window) return;
+  const side = room.getObjectByName("RightSideWall");
+  const { RIGHT_WALL_X, WALL_SIZE } = CONFIG.workstation;
+  const closed = RIGHT_WALL_X + WALL_SIZE.z / 2;
   room.updateWorldMatrix(true, true);
   const resolution = portrait ? sun.mobileResolution : sun.resolution;
   const shadow = windowDepth(gl, room, window, resolution);
@@ -172,6 +178,9 @@ export function createSunshaft(gl: WebGLRenderer, room: Group, portrait: boolean
       viewToWindow.value.copy(window.matrixWorld).invert().multiply(camera.matrixWorld);
       duskDirection.value.set(-dx, -dy, -1).transformDirection(window.matrixWorld).transformDirection(camera.matrixWorldInverse);
       night.value = Number(lighting.mode === "night");
+      const depth = Math.max(0, (side?.position.x ?? closed) - closed);
+      const shade = Math.max(0, RIGHT_WALL_X - window.position.x - falloff.sideStart);
+      uniforms.wallExtension.value = depth + shade * Math.min(1, depth / WALL_SIZE.z);
       desktopY.value = -sillHeight;
       const palette = sun[studioSky(lighting)];
       duskRadiance.value.set(palette.color).multiplyScalar(palette.strength * lighting.windowLight / CONFIG.workstation.WINDOW_LIGHT);

@@ -10,6 +10,7 @@ import { useStudioSubject } from "../Workstation/StudioRoom";
 import { Alcove } from "./Alcove";
 import { concreteMap } from "./Concrete";
 import { klodzkoGeometry } from "./KlodzkoGeometry";
+import { Streetlights } from "./Streetlights";
 
 const noRaycast = () => null;
 const { drop } = SKATE_PARK;
@@ -51,6 +52,7 @@ export function SkatePark({ park, time }: { park: Park; time: Clock }) {
   }, .62);
   return <group ref={group} name="DeskSkatepark">
     <Alcove time={time} />
+    <Streetlights time={time} />
     <group ref={panel} position-z={KLODZKO.seam}>
       <mesh geometry={base} position-z={-KLODZKO.seam} raycast={noRaycast}>
         <meshStandardMaterial vertexColors map={map} roughness={1} />
