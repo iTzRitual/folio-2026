@@ -20,7 +20,7 @@ const left = parkEnd - span;
 const seam = desk.front - desk.endBevel;
 const back = seam + SKATE_PARK.boardLength * .62;
 const megaFoot = -6.62;
-const gallery = { left: 7.75, front: -2.575, height: 13.25, thickness: .45, wall: 11.2, run: 3, rise: 2, web: .14 };
+const gallery = { left: 13.5, front: -2.575, height: 13.25, thickness: .45, run: 3, rise: 2, web: .14 };
 const { ARTWORK_PORTRAIT_POSITION, ARTWORK_PORTRAIT_SIZE, ARTWORK_RONALDO_SIZE } = CONFIG.workstation;
 const frameTop = Math.min(ARTWORK_PORTRAIT_POSITION.y + ARTWORK_PORTRAIT_SIZE.y / 2, (gallery.height - gallery.thickness) * unit - .04);
 

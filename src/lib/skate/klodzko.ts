@@ -187,11 +187,10 @@ export function createKlodzko(): Course {
     const angle = PI / 2 * t;
     return [lipZ + upper.run * (1 - cos(angle)), upper.height + upper.rise * (1 - sin(angle))];
   });
-  const transfer = add(1, "bank", "z", topCurve, upper.wall, mega.left, { ...raised, quarter: true });
+  const transfer = add(1, "bank", "z", topCurve, upper.left, mega.left, { ...raised, quarter: true });
   coping("Gallery Coping", transfer);
-  add(1, "deck", "z", flat(rearWall, lipZ, copingHeight), upper.wall, mega.left, raised);
-  add(1, "deck", "z", flat(entryZ, upper.front, upper.height), upper.wall, mega.left, raised);
-  add(1, "deck", "z", flat(rearWall, upper.front, upper.height), upper.left, upper.wall, raised);
+  add(1, "deck", "z", flat(rearWall, lipZ, copingHeight), upper.left, mega.left, raised);
+  add(1, "deck", "z", flat(entryZ, upper.front, upper.height), upper.left, mega.left, raised);
   const [vertStart, vertEnd] = end.vert;
   add(1, "bank", "x", rollIn(end.channel), end.width, vertStart);
   add(1, "bank", "x", rollIn(end.bank), vertEnd, depth);
