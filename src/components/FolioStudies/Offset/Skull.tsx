@@ -1,11 +1,12 @@
-import { useGLTF } from "@react-three/drei";
+import { useEnvironment, useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
-import { Euler, MathUtils, Mesh, type Group, type ShaderMaterial } from "three";
+import { Euler, MathUtils, Mesh, Vector2, type Group, type ShaderMaterial } from "three";
 import { polishedSurface } from "../surface";
 import { CONFIG } from "@/config/constants";
 import { OFFSET } from "@/config/studyOffset";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { caseStudyStage } from "@/lib/caseStudyStage";
@@ -14,13 +15,15 @@ import { crystalFragment, crystalVertex } from "./crystal";
 import { surnameFit, surnameTravel } from "./motion";
 
 const C = OFFSET.skull;
-const depthRatio = 1 - CONFIG.model.DEPTH_Z / CONFIG.scene.CAMERA_REST_Z;
+const depthRatio = 1 + CONFIG.model.DEPTH_Z / CONFIG.scene.CAMERA_REST_Z;
 const pose = new Euler(C.pitch, C.yaw, C.roll, "ZXY");
 
 export function Skull({ intro, reduced, surnameY }: { intro: RefObject<number>; reduced: boolean; surnameY: number }) {
   const { nodes } = useGLTF(CONFIG.model.MODEL_URL, "/draco/");
+  const environment = useEnvironment({ files: CONFIG.workstation.ENVIRONMENT_URL });
+  const edition = !!useFolioStudy()?.loopShader;
   const { x, y, z } = useDebugSettings().skullRotation;
-  const { leftX, rightX, viewport, titleSettledBottomY, titleSettledFontSize } = useHeroLayout();
+  const { leftX, rightX, viewport, size, titleSettledBottomY, titleSettledFontSize } = useHeroLayout();
   const { progressRef } = useHeroTransition();
   const mesh = useRef<Group>(null);
   const material = useRef<ShaderMaterial>(null);
@@ -30,9 +33,14 @@ export function Skull({ intro, reduced, surnameY }: { intro: RefObject<number>; 
   useEffect(() => () => surface?.shape.dispose(), [surface]);
   const uniforms = useMemo(() => ({
     ...sweepUniforms,
+    uEnvironment: { value: environment },
+    uTitle: { value: new Vector2() },
+    uWeave: { value: new Vector2() },
+    uDissolve: { value: 0 },
+    uInk: { value: edition ? 1 : 0 },
     shift: { value: 0 },
     illumination: { value: 0 },
-  }), []);
+  }), [environment, edition]);
   const width = rightX - leftX;
   const height = Math.min(width * C.widthLimit, viewport.height * C.height);
   const centerX = leftX + width * C.center;
@@ -59,24 +67,23 @@ export function Skull({ intro, reduced, surnameY }: { intro: RefObject<number>; 
     const pitch = C.pitch - motion * (C.cursor * aim.y + C.drift * Math.cos(time));
     const roll = C.roll + motion * C.drift * Math.sin(time * 1.4);
     const turn = reduced ? 0 : leave;
-    const upperEdge = MathUtils.lerp(surnameY, titleSettledBottomY + titleSettledFontSize, surnameTravel(p))
-      - .09 * MathUtils.lerp(width * OFFSET.lastSize, titleSettledFontSize, surnameFit(p));
-    const room = top - upperEdge - viewport.height * C.gutter;
-    const target = height * (1 - .35 * leave);
-    const blend = Math.max(0, 1 - Math.abs(target - room) / (height * .12));
-    const size = Math.min(target, room) - height * .03 * blend * blend;
-    const scale = size / surface.height * (1 - .34 * (1 - enter));
-    const centerY = top - size / 2;
+    const lineY = MathUtils.lerp(surnameY, titleSettledBottomY + titleSettledFontSize, surnameTravel(p));
+    const lineSize = MathUtils.lerp(width * OFFSET.lastSize, titleSettledFontSize, surnameFit(p));
+    const scale = height / surface.height * (1 - .34 * (1 - enter) + C.growth * turn);
+    const centerY = top - height / 2 + C.lift * height * turn;
     object.position.set(
       (centerX + width * C.travel * turn) * depthRatio,
       (centerY - surface.center * scale) * depthRatio,
-      CONFIG.model.DEPTH_Z,
+      -CONFIG.model.DEPTH_Z,
     );
     object.scale.setScalar(scale * depthRatio);
     object.rotation.set(pitch, yaw + C.turnOut * turn, roll + .28 * turn, "ZXY");
+    shader.uniforms.uWeave.value.set(size.width / C.engraving, size.height / C.engraving);
+    shader.uniforms.uTitle.value.set(.5 + lineY / viewport.height, lineSize / viewport.height);
+    shader.uniforms.uDissolve.value = leave;
     shader.uniforms.shift.value = motion * (.55 * aim.x + .14 * Math.sin(time) - (1 - enter));
     shader.uniforms.illumination.value = MathUtils.smoothstep(t, 0, .35) *
-      (1 - MathUtils.smoothstep(p, .13, C.exit)) * (1 - caseStudyStage.dim);
+      (1 - MathUtils.smoothstep(p, C.fade, C.exit)) * (1 - caseStudyStage.dim);
   }, -2);
 
   if (!surface) return null;

@@ -1,3 +1,4 @@
+import { radiance } from "../environment";
 import { SWEEP_GLSL } from "@/lib/themeSweep";
 
 export const vertexShader = `
@@ -34,11 +35,7 @@ float panel(vec2 p, vec2 extent, float softness) {
   return 1. - smoothstep(-softness, softness, max(d.x, d.y));
 }
 
-vec3 environment(vec3 r) {
-  vec2 uv = vec2(atan(r.z, r.x) * .159155 + .5, asin(clamp(r.y, -1., 1.)) * .31831 + .5);
-  vec3 radiance = texture2D(uEnvironment, uv).rgb;
-  return radiance / (.42 + radiance);
-}
+${radiance}
 
 vec3 studio(vec3 r, float key) {
   vec2 a = r.xy - uLight;

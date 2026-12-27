@@ -1,4 +1,5 @@
 import { SWEEP_GLSL } from "@/lib/themeSweep";
+import { radiance } from "../environment";
 
 export const crystalVertex = `
 varying vec3 vNormalView;
@@ -23,6 +24,13 @@ varying vec3 vPoint;
 varying vec2 vScreen;
 uniform float illumination;
 uniform float shift;
+uniform sampler2D uEnvironment;
+uniform vec2 uTitle;
+uniform vec2 uWeave;
+uniform float uDissolve;
+uniform float uInk;
+
+${radiance}
 
 float panel(float distance, float width, float feather) {
   return 1. - smoothstep(width, width + feather, abs(distance));
@@ -57,12 +65,13 @@ void main() {
   float sky = smoothstep(-.4,1.,n.y + .32 * vPoint.y);
   vec3 bg = themeSweptColor(vScreen);
   vec3 smoke = mix(vec3(.002,.003,.006),vec3(.02,.031,.061),sky);
-  vec3 light = studio(r) * (.32 + .65 * fresnel);
-  vec3 caustic = studio(inner) * vec3(.055,.105,.25);
+  vec3 city = environment(r);
+  vec3 light = studio(r) * (.326 + .67 * fresnel) + (.16 + .28 * fresnel) * city * city;
+  vec3 caustic = studio(inner) * vec3(.061,.098,.153) + environment(inner) * vec3(.055,.066,.087);
   float vein = inner.y + .28 * inner.x - .4;
   vec3 glint = 1. - smoothstep(.015,.11,abs(vein + vec3(.024,0.,-.024)));
-  vec3 body = smoke + caustic + bg * vec3(.048,.078,.115) * (.12 + sky)
-    + glint * vec3(.103,.163,.34) * smoothstep(-.15,.84,inner.z);
+  vec3 body = smoke + caustic + bg * vec3(.186,.22,.28) * (.14 + sky)
+    + glint * vec3(.103,.163,.243) * smoothstep(-.15,.84,inner.z);
   float socket = smoothstep(-.04,.22, vPoint.z) * (.28 + .72 * smoothstep(-.8, .45, n.y));
   float cut = r.x - r.y * .32 - .67;
   vec3 spectrum = 1. - smoothstep(.014,.081,abs(cut + vec3(.026,0.,-.026)));
@@ -72,9 +81,28 @@ void main() {
   float sheen = panel(r.y - .4 * r.x - .55, .012,.046) * (1. - smoothstep(-.8,-.4,r.z));
   vec3 color = (body + light) * mix(.03,.94,depth * socket) + fresnel * vec3(.126,.19,.28);
   color += edge * (.14 + socket) + vec3(.29,.48,.96) * sheen;
-  color += vec3(.036,.122,.36) * bounce * depth * (.35 + .65 * facing);
-  color += vec3(.40,.54,.79) * (1. - .58 * bg.r) * crown * smoothstep(.14,.66,vPoint.y);
-  color = mix(bg, color, illumination);
+  color += vec3(.027,.069,.142) * bounce * depth * (.35 + .65 * facing);
+  color += vec3(.29,.44,.69) * (1. - .58 * bg.r) * crown * smoothstep(.14,.66,vPoint.y);
+  float face = max(0.,dot(n,normalize(vec3(-.72,.59,.22))));
+  color += vec3(.127,.151,.237) * pow(face,1.8) * depth;
+  float luminance = dot(color,vec3(.2126,.7152,.0722));
+  float distanceToInk = (vScreen.y - uTitle.x) / uTitle.y;
+  float mask = smoothstep(-.24,.084,distanceToInk);
+  vec2 raster = vScreen * uWeave;
+  float grain = length(fract(raster)-.5);
+  float aa = clamp(fwidth(raster.x)*.46,.05,.256);
+  float lightPaper = smoothstep(.08,.72,bg.r);
+  float highlight = smoothstep(.005,.5,luminance);
+  float spot = mix(mix(.122,.616,highlight),mix(.67,.196,highlight),lightPaper);
+  float grid = 1. - smoothstep(spot-aa,spot+aa,grain);
+  float band = panel(vPoint.y-vPoint.x*.28-shift*.61-.11,.048,.29);
+  float print = mix(0.,.34+.31*band,uInk);
+  float etch = mix(print,.84,smoothstep(.13,.74,uDissolve));
+  vec3 silver = mix(vec3(.44,.67,.95),vec3(.99,.96,.93),smoothstep(.06,.38,luminance));
+  vec3 screen = mix(bg,silver,grid*smoothstep(.002,.25,luminance));
+  screen = mix(screen,mix(bg,color*.82,grid),lightPaper);
+  color = mix(color,screen,etch);
+  color = mix(bg,color,illumination*mask);
   gl_FragColor = vec4(color,1.);
   #include <colorspace_fragment>
 }
