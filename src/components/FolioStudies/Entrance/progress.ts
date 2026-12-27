@@ -1,0 +1,29 @@
+import { ENTRANCE } from "@/config/studyEntrance";
+
+export function openingProgress() {
+  let assets = 0;
+  let workstation = 0;
+  let shown = 0;
+  function advance(value: number, next: number) {
+    return Number.isFinite(next) ? Math.min(1, Math.max(value, next)) : value;
+  }
+  return {
+    advanceAssets(value: number) {
+      assets = advance(assets, value);
+    },
+    advanceWorkstation(value: number) {
+      workstation = advance(workstation, value);
+    },
+    step(ms: number, ready: boolean) {
+      const dt = Math.max(0, Math.min(ENTRANCE.frameLimitMs, ms));
+      if (ready && workstation === 1) {
+        shown = Math.min(1, shown + dt / ENTRANCE.completionMs);
+      } else {
+        const { weights } = ENTRANCE;
+        const target = assets * weights.assets + (ready ? weights.scene : 0) + workstation * weights.workstation;
+        shown += Math.max(0, Math.min(ENTRANCE.completeAt, target) - shown) * -Math.expm1(-dt / ENTRANCE.followMs);
+      }
+      return shown;
+    },
+  };
+}

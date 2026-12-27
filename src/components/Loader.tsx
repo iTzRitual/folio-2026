@@ -9,10 +9,11 @@ export interface LoaderHandle {
   advanceWorkstation(progress: number): void;
 }
 
-interface LoaderProps {
+export interface LoaderProps {
   ref: Ref<LoaderHandle>;
   ready: boolean;
   onComplete: () => void;
+  onPresent?: () => void;
 }
 
 const digits = Array.from({ length: 101 }, (_, n) => String(n).padStart(3, "0"));

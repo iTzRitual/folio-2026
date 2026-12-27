@@ -3,6 +3,7 @@
 import { createContext, useContext, type ComponentType } from "react";
 import type { Texture } from "three";
 import type { CvFilmProps } from "@/components/ProjectDirections/types";
+import type { LoaderProps } from "@/components/Loader";
 import type { DetailsLayout, PortraitLayoutOptions } from "@/lib/detailsLayout";
 import type { RelayState } from "@/components/FolioStudies/Relay/state";
 import type { portraitCopyLead } from "@/components/FolioStudies/Portrait/motion";
@@ -13,6 +14,8 @@ import type imprint from "@/components/FolioStudies/Imprint";
 type StudyFilm = ComponentType<CvFilmProps & { layout: DetailsLayout }>;
 
 export interface FolioStudy {
+  Loading?: ComponentType<LoaderProps>;
+  entryProgress?: { read(): number; publish(value: number): void };
   Hero?: ComponentType;
   MobileModel?: ComponentType;
   Film?: StudyFilm;

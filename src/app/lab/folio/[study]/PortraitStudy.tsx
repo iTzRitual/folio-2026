@@ -6,7 +6,7 @@ import { portraitCopyLead } from "@/components/FolioStudies/Portrait/motion";
 import { PORTRAIT } from "@/config/studyPortrait";
 import { FolioStudyContext, type FolioStudy } from "@/context/FolioStudyContext";
 
-const study: FolioStudy = {
+export const portraitStudy: FolioStudy = {
   Hero: lazy(() => import("@/components/FolioStudies/Offset")),
   Film: lazy(() => import("@/components/FolioStudies/Optic")),
   loopShader: imprint,
@@ -20,5 +20,5 @@ const study: FolioStudy = {
 };
 
 export default function PortraitStudy({ children }: PropsWithChildren) {
-  return <FolioStudyContext.Provider value={study}>{children}</FolioStudyContext.Provider>;
+  return <FolioStudyContext.Provider value={portraitStudy}>{children}</FolioStudyContext.Provider>;
 }

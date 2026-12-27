@@ -1,0 +1,96 @@
+.sheet {
+  position: fixed;
+  inset: 0;
+  overflow: clip;
+  isolation: isolate;
+}
+
+.paper {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+}
+
+.plate {
+  --side: min(57vw, 52.86vh);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--side);
+  height: var(--side);
+  transform: translate(-50%, -50%);
+}
+
+.stamp,
+.layer,
+.sweep {
+  position: absolute;
+  inset: 0;
+}
+
+.stamp {
+  will-change: transform, opacity;
+}
+
+.layer {
+  mask: var(--drawing) center / contain no-repeat;
+  background-color: var(--text-primary);
+}
+
+.sketch {
+  --drawing: url("/folio-studies/contour.webp");
+  clip-path: inset(var(--edge, 0%) 0 0 0);
+  opacity: .46;
+}
+
+.ink {
+  --drawing: url("/folio-studies/print.webp");
+  clip-path: inset(0 0 calc(100% - var(--edge, 0%)) 0);
+}
+
+.sweep {
+  mask: url("/folio-studies/print.webp") center / contain no-repeat;
+}
+
+.wash {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: -100%;
+  background: linear-gradient(transparent 90%, #94bdef 98.6%, #e1fbff);
+  transform: translateY(var(--edge, 0%));
+}
+
+.carrier {
+  position: absolute;
+  inset: 0;
+  transform: translateY(var(--edge, 0%));
+}
+
+.leader {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: .27em;
+  right: 88%;
+  transform: translateY(-50%);
+  font-size: clamp(24px, calc(var(--side) * .115), 80px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.065em;
+  line-height: 1;
+}
+
+.leader::after {
+  content: "";
+  height: 1px;
+  width: .84em;
+  background: var(--text-primary);
+  opacity: .65;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    display: none;
+  }
+}

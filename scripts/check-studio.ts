@@ -6,6 +6,7 @@ import {
   type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from "three";
 import { gripMaterial } from "@/components/Hands/material";
+import { openingProgress } from "@/components/FolioStudies/Entrance/progress";
 import { createPaperSurface } from "@/components/RecordContact/paper";
 import { crtBounce } from "@/components/Workstation/crtLight";
 import { applyDeskFinish } from "@/components/Workstation/deskFinishes";
@@ -443,3 +444,32 @@ function checkDeskRedraw() {
 
 checkDeskRedraw();
 console.log("PASS: stationary desk redraw, immediate camera invalidation, CRT updates and render state restoration.");
+
+for (const fps of [15, 30, 60, 120]) {
+  const clock = openingProgress();
+  const frame = 1000 / fps;
+  assert.equal(clock.step(frame, false), 0);
+  clock.advanceAssets(.68);
+  const first = clock.step(frame, false);
+  assert.ok(first > 0 && first < .68);
+  clock.advanceAssets(.2);
+  clock.advanceAssets(Infinity);
+  clock.advanceWorkstation(.99999);
+  let last = first;
+  for (let i = 0; i < fps * 5; i++) {
+    const progress = clock.step(frame, true);
+    assert.ok(progress >= last && progress < 1);
+    last = progress;
+  }
+  clock.advanceWorkstation(1);
+  clock.advanceWorkstation(0);
+  for (let i = 0; i < fps; i++) clock.step(frame, true);
+  assert.equal(clock.step(frame, true), 1);
+  const cached = openingProgress();
+  cached.advanceAssets(1);
+  cached.advanceWorkstation(1);
+  for (let i = 0; i < fps * 3; i++) assert.ok(cached.step(frame, false) < 1);
+  for (let i = 0; i < fps; i++) cached.step(frame, true);
+  assert.equal(cached.step(frame, true), 1);
+}
+console.log("PASS: entrance progress waits for both scene and workstation and remains monotonic across rates.");

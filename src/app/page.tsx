@@ -54,6 +54,8 @@ export default function Home() {
     const advanceWorkstation = useCallback((value: number) => loaderRef.current?.advanceWorkstation(value), []);
     const advanceAssets = useCallback((value: number) => loaderRef.current?.advanceAssets(value), []);
     const [removeLoader, setRemoveLoader] = useState(false);
+    const [presenting, setPresenting] = useState(false);
+    const present = useCallback(() => setPresenting(true), []);
     const inputMode = useInputMode();
     const prefersReducedMotion = usePrefersReducedMotion();
     const pathname = usePathname();
@@ -62,6 +64,7 @@ export default function Home() {
     const [previewVariant, setPreviewVariant] = useState<LoopVariant>(CONFIG.scrollLoop.DEFAULT);
     const variant = preview ? previewVariant : CONFIG.scrollLoop.DEFAULT;
     const study = useFolioStudy();
+    const Opening = study?.Loading ?? Loader;
     const withContact = !!study || preview || isDebug || pathname === "/" || pathname === "/lab/messages" || pathname === "/lab/hands" || pathname.startsWith("/projects/");
     const loopEnabled = withContact && (!prefersReducedMotion || preview);
     const fontsReady = useFontsReady();
@@ -109,16 +112,17 @@ export default function Home() {
                         <div className="relative w-full min-h-screen overflow-x-hidden bg-(--bg)">
                             <div className="fixed inset-0 z-0 pointer-events-none">
                                 {!removeLoader && (
-                                    <Loader
+                                    <Opening
                                         ref={loaderRef}
                                         ready={status === "ready" && fontsReady}
+                                        onPresent={present}
                                         onComplete={() => setRemoveLoader(true)}
                                     />
                                 )}
                                 <div className="w-full h-full pointer-events-auto">
                                     <SceneBoundary onFailure={fail}>
                                         <DynamicScene
-                                            startAnimation={removeLoader}
+                                            startAnimation={presenting || removeLoader}
                                             onWorkstationProgress={advanceWorkstation}
                                             onAssetProgress={advanceAssets}
                                             inputMode={inputMode}

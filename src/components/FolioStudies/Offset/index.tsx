@@ -5,6 +5,7 @@ import { useMemo, useRef } from "react";
 import { CONFIG } from "@/config/constants";
 import { OFFSET } from "@/config/studyOffset";
 import { useAnimationContext } from "@/context/AnimationContext";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { heroContent } from "@/data/content";
@@ -26,6 +27,7 @@ export default function Offset() {
   const reduced = usePrefersReducedMotion();
   const reflection = useMemo(() => createReflection(), []);
   const intro = useRef(0);
+  const publication = useFolioStudy()?.entryProgress;
 
   useFrame((_, delta) => {
     if (!startTrigger) intro.current = 0;
@@ -33,6 +35,7 @@ export default function Offset() {
       const advance = Math.min(delta, .07) / duration;
       intro.current = reduced || loopProgressRef.current > 0
         ? 1 : Math.min(1, Math.max(progressRef.current * 4, intro.current + advance));
+      publication?.publish(intro.current);
     }
   }, -3);
 
