@@ -3,6 +3,9 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { Group, Vector3 } from "three";
+import { useFolioStudy } from "@/context/FolioStudyContext";
+import { useHeroLayout } from "@/context/HeroLayoutContext";
+import { mobileComposition } from "@/lib/mobileComposition";
 import { caseStudyStage } from "@/lib/caseStudyStage";
 import {
     curlAngle,
@@ -10,12 +13,17 @@ import {
     curlRiseOpacity,
 } from "@/lib/detailsCurl";
 
+export function useReadingReveal() {
+    const reading = useFolioStudy()?.reading;
+    const { size } = useHeroLayout();
+    return reading && !mobileComposition(size.width, size.height).compact ? reading : undefined;
+}
+
 export function useCurlFade<T extends HTMLElement = HTMLDivElement>(
-    applyOpacity: (opacity: number, visibility: number, delta: number) => void,
+    applyOpacity: (visibility: number, delta: number) => void,
 ) {
     const groupRef = useRef<Group>(null);
     const twinRef = useRef<T>(null);
-    const revealedRef = useRef(false);
     const twinHiddenRef = useRef(false);
     const worldPosition = useRef(new Vector3());
 
@@ -29,7 +37,7 @@ export function useCurlFade<T extends HTMLElement = HTMLDivElement>(
             curlRiseOpacity(worldPosition.current.y),
             curlDropOpacity(worldPosition.current.y),
         );
-        applyOpacity(revealedRef.current ? fade : 0, fade, delta);
+        applyOpacity(fade, delta);
 
         // A case study flies the camera off the sheet, which lands these twins
         // over copy they have nothing to do with — still selectable, and in a
@@ -46,5 +54,5 @@ export function useCurlFade<T extends HTMLElement = HTMLDivElement>(
         }
     });
 
-    return { groupRef, twinRef, revealedRef };
+    return { groupRef, twinRef };
 }

@@ -26,7 +26,7 @@ import {
 } from "@/lib/textBounds";
 import { CurlRevealBlock } from "./CurlRevealBlock";
 import { LinkButtonPlate } from "./LinkButtonPlate";
-import { useCurlFade } from "./useCurlFade";
+import { useCurlFade, useReadingReveal } from "./useCurlFade";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 import { mixHex } from "@/lib/oklab";
 
@@ -126,18 +126,26 @@ export function DetailsLink({
   }, []);
   const hoveredRef = useRef(false);
   const plateShownRef = useRef(false);
+  const reading = useReadingReveal();
+  const plateElapsed = useRef(0);
   const restHexRef = useRef("");
   const activeHexRef = useRef("");
   const activeCursorRef = useRef(0);
 
-  const { groupRef, twinRef, revealedRef } = useCurlFade<HTMLDivElement>(
-    (opacity) => {
-      const shown = plateShownRef.current ? 1 : 0;
+  const { groupRef, twinRef } = useCurlFade<HTMLDivElement>(
+    (visibility, delta) => {
+      let shown = plateShownRef.current ? 1 : 0;
+      if (reading && !plateShownRef.current && startTrigger &&
+        (plateElapsed.current > 0 || visibility >= CONFIG.detailsReveal.MIN_VISIBLE_OPACITY)) {
+        plateElapsed.current += Math.min(delta, CONFIG.detailsReveal.MAX_FRAME_DELTA);
+        shown = reading.plateOpacity(plateElapsed.current);
+        plateShownRef.current = shown === 1;
+      }
       if (materialRef.current) materialRef.current.opacity = shown;
       if (arrowRef.current) arrowRef.current.opacity = shown;
       if (plateRef.current) plateRef.current.opacity = shown;
 
-      const interactive = opacity > CONFIG.detailsLink.INTERACT_MIN_OPACITY;
+      const interactive = plateShownRef.current && visibility > CONFIG.detailsLink.INTERACT_MIN_OPACITY;
       if (interactive === interactiveRef.current) return;
       interactiveRef.current = interactive;
       if (actionContainerRef.current) actionContainerRef.current.inert = !interactive;
@@ -247,11 +255,11 @@ export function DetailsLink({
       const pos = groupRef.current.position;
       const x = position[0] + (preview.active ? offset : 0);
       pos.x = REDUCED_MOTION_QUERY?.matches ? x : THREE.MathUtils.damp(pos.x, x, CONFIG.detailsLayout.PROJECT_ROW_EASE, delta);
-      if (preview.inactiveOpacity !== undefined && plateRef.current && plateShownRef.current) {
+      if (preview.inactiveOpacity !== undefined && plateRef.current && (plateShownRef.current || reading)) {
         const emphasis = THREE.MathUtils.smoothstep(pos.x - position[0], 0, offset);
         const { light, dark } = preview.inactiveOpacity;
         const rest = THREE.MathUtils.lerp(light, dark, plateRef.current.color.r);
-        plateRef.current.opacity = THREE.MathUtils.lerp(rest, 1, emphasis);
+        plateRef.current.opacity *= THREE.MathUtils.lerp(rest, 1, emphasis);
       }
     }
     const wanted = focusedRef.current && !preview ? 1 : 0;
@@ -313,9 +321,8 @@ export function DetailsLink({
   );
 
   const handleHalfway = useCallback(() => {
-    revealedRef.current = true;
     plateShownRef.current = true;
-  }, [revealedRef]);
+  }, []);
 
   const xAlignClass = useMemo(() => {
     if (anchorX === "left") return "left-0";
@@ -546,7 +553,7 @@ export function DetailsLink({
       </group>
       </group>
 
-      {buttonBounds && (
+      {buttonBounds && !reading && (
           <CurlRevealBlock
             bounds={buttonBounds}
             color={revealColor}

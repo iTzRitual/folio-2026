@@ -5,6 +5,8 @@ import type { Texture } from "three";
 import type { CvFilmProps } from "@/components/ProjectDirections/types";
 import type { DetailsLayout, PortraitLayoutOptions } from "@/lib/detailsLayout";
 import type { RelayState } from "@/components/FolioStudies/Relay/state";
+import type { createReadingSampling } from "@/components/Effects/CustomAberrationReading";
+import type { readingReveal } from "@/components/DetailsScene/ReadingReveal";
 import type imprint from "@/components/FolioStudies/Imprint";
 
 type StudyFilm = ComponentType<CvFilmProps & { layout: DetailsLayout }>;
@@ -21,6 +23,7 @@ export interface FolioStudy {
   hideOrbit?: boolean;
   hideMobileOrbit?: boolean;
   steadyTitle?: boolean;
+  reading?: typeof readingReveal & { createSampling: typeof createReadingSampling };
 }
 
 export const FolioStudyContext = createContext<FolioStudy | null>(null);

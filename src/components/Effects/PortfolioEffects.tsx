@@ -1,4 +1,4 @@
-import { useContext, useLayoutEffect, useRef, type RefObject } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { MathUtils, NoToneMapping } from "three";
 import { CONFIG } from "@/config/constants";
@@ -6,6 +6,7 @@ import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { mobileComposition } from "@/lib/mobileComposition";
+import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 import { useSceneMotion } from "@/context/SceneMotionContext";
@@ -34,12 +35,14 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
 }) {
   const pipelineRef = useRef<PortfolioEffectPipeline | null>(null);
   const { gl, scene, camera, size, viewport } = useThree();
-  const { headerExclusion, scrollBlur } = useDebugSettings();
+  const { headerExclusion, scrollBlur, header } = useDebugSettings();
+  const layout = useHeroLayout();
   const { inputMode, qualityTier } = useSceneCapabilities();
   const { progressRef, revealProgressRef, loopProgressRef, loopVariant } = useHeroTransition();
   const study = useFolioStudy();
   const desktopStudy = study && !mobileComposition(size.width, size.height).compact ? study : undefined;
   const loopShader = desktopStudy?.loopShader;
+  const sampling = useMemo(() => desktopStudy?.reading?.createSampling(), [desktopStudy]);
   const journey = useContext(SceneJourneyContext);
   const links = loopShader ? journey?.contact?.links : undefined;
   const motion = useSceneMotion();
@@ -83,29 +86,33 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
     const enabled = !looping && !workstationSurfaceActive && qualityTier !== "low" && !reducedMotion;
     pipeline.header.configure(headerExclusion.strength, headerExclusion.threshold, headerExclusion.softness);
     const effect = pipeline.aberration;
-    effect.setTaps(Math.min(scrollBlur.taps, affordableTaps(size.width, size.height), inputMode === "coarse" ? CONFIG.customAberration.SCROLL_TAPS_COARSE : CONFIG.customAberration.SCROLL_TAPS));
+    const taps = inputMode === "coarse" ? CONFIG.customAberration.SCROLL_TAPS_COARSE : CONFIG.customAberration.SCROLL_TAPS;
+    effect.setTaps(Math.min(scrollBlur.taps, affordableTaps(size.width, size.height), taps), sampling);
     const aspect = size.width / size.height;
     effect.setGrid(CONFIG.customAberration.COLUMNS, CONFIG.customAberration.COLUMNS / aspect, aspect);
     const reading = desktopStudy?.steadyTitle ? 1 : MathUtils.smoothstep(progressRef.current, 0, 1);
     const { x, y } = motion.pointerVelocityRef.current;
     const limit = CONFIG.customAberration.READING_POINTER_LIMIT_PX;
     const gain = MathUtils.lerp(1, limit / Math.hypot(limit, x * size.width, y * size.height), reading);
+    const pointerIntensity = !workstationSurfaceActive && inputMode === "fine" ? motion.pointerIntensityRef.current : 0;
     effect.setPointer(
       motion.pointerRef.current,
-      !workstationSurfaceActive && inputMode === "fine" ? motion.pointerIntensityRef.current : 0,
+      pointerIntensity,
       workstationSurfaceActive ? 0 : x * gain,
       workstationSurfaceActive ? 0 : y * gain,
     );
     const intensity = inputMode === "coarse" ? CONFIG.customAberration.SCROLL_INTENSITY_COARSE : 1;
+    const split = scrollBlur.split * intensity * MathUtils.lerp(1, CONFIG.customAberration.READING_SPLIT_MULT, reading);
     effect.setScroll(
       workstationSurfaceActive ? 0 : motion.scrollVelocityRef.current,
       scrollBlur.blur * intensity,
-      scrollBlur.split * intensity * MathUtils.lerp(1, CONFIG.customAberration.READING_SPLIT_MULT, reading),
+      split,
       scrollBlur.vignetteXWeight,
       scrollBlur.vignetteInner,
       scrollBlur.vignetteOuter,
       scrollBlur.vignetteFloor,
     );
+    if (enabled) sampling?.update(layout, header.fontSize, progressRef.current, motion, gain * pointerIntensity, split);
     const autoClear = gl.autoClear;
     gl.autoClear = true;
     try {

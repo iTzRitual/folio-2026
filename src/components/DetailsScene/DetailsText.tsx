@@ -10,7 +10,7 @@ import { useSweptColor, type ThemeRole } from "@/context/ThemeContext";
 import { applyCurlShader } from "@/lib/detailsCurl";
 import { readTextBounds, sameTextBounds, type TextBounds } from "@/lib/textBounds";
 import { CurlRevealBlock } from "./CurlRevealBlock";
-import { useCurlFade } from "./useCurlFade";
+import { useCurlFade, useReadingReveal } from "./useCurlFade";
 
 interface DetailsTextProps {
   text: string;
@@ -60,10 +60,24 @@ export function DetailsText({
   const shownRef = useRef(false);
   const [bounds, setBounds] = useState<TextBounds | null>(null);
 
+  const reading = useReadingReveal();
+  const reveal = useMemo(() => reading?.createInk(), [reading]);
   const elapsed = useRef(0);
-  const { groupRef, twinRef, revealedRef } = useCurlFade((_, visible, delta) => {
+  const { groupRef, twinRef } = useCurlFade((visible, delta) => {
     const ink = materialRef.current;
     if (!ink) return;
+    if (reveal && !shownRef.current) {
+      if (!startTrigger || !bounds || (visible === 0 && !elapsed.current)) return;
+      if (elapsed.current > 0 || visible >= CONFIG.detailsReveal.MIN_VISIBLE_OPACITY) {
+        elapsed.current += Math.min(delta, CONFIG.detailsReveal.MAX_FRAME_DELTA);
+      }
+      ink.opacity = 1;
+      shownRef.current = reveal.expose(
+        bounds, calculatedFontSize / pixelFontSize, direction === "rightToLeft",
+        role === "textPrimary", delay, elapsed.current,
+      );
+      return;
+    }
     if (!quiet || shownRef.current) {
       ink.opacity = shownRef.current ? 1 : 0;
       return;
@@ -81,6 +95,7 @@ export function DetailsText({
   const handleSync = (mesh: Mesh) => {
     const measured = readTextBounds(mesh);
     if (measured) {
+      reveal?.measure(mesh, text);
       setBounds((current) =>
         sameTextBounds(current, measured) ? current : measured,
       );
@@ -105,9 +120,8 @@ export function DetailsText({
   );
 
   const handleHalfway = useCallback(() => {
-    revealedRef.current = true;
     shownRef.current = true;
-  }, [revealedRef]);
+  }, []);
 
   const xAlignClass = useMemo(() => {
     if (anchorX === "left") return "left-0";
@@ -135,15 +149,16 @@ export function DetailsText({
       >
         {text}
         <meshBasicMaterial
+          key={reveal ? "reading" : "block"}
           ref={materialRef}
           transparent
           opacity={0}
           color={color}
-          onBeforeCompile={applyCurlShader}
+          onBeforeCompile={reveal?.compile ?? applyCurlShader}
         />
       </Text>
 
-      {bounds && !quiet && (
+      {bounds && !quiet && !reveal && (
         <CurlRevealBlock
           bounds={bounds}
           color={revealColor}

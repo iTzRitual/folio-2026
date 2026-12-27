@@ -1,3 +1,4 @@
+import type { ReadingSampling } from "./CustomAberrationReading";
 import { Effect, EffectAttribute } from "postprocessing";
 import { Uniform, Vector2, Vector4 } from "three";
 import { CONFIG } from "../../config/constants";
@@ -13,9 +14,7 @@ const {
   SCROLL_VIGNETTE_OUTER,
 } = CONFIG.customAberration;
 
-const buildFragmentShader = (taps: number) => `
-${buildCustomAberrationProgram(taps)}
-
+const defaultSampling = `
 vec4 inputSample(vec2 uv) {
     return texture2D(inputBuffer, uv);
 }
@@ -25,8 +24,13 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
 }
 `;
 
+const buildFragmentShader = (taps: number, sampling = defaultSampling) => `
+${buildCustomAberrationProgram(taps)}
+${sampling}`;
+
 export class CustomAberrationEffect extends Effect {
   private taps: number;
+  private sampling?: ReadingSampling;
   private readonly mouseUniform: Uniform<Vector2>;
   private readonly intensityUniform: Uniform<number>;
   private readonly gridSizeUniform: Uniform<Vector2>;
@@ -82,11 +86,14 @@ export class CustomAberrationEffect extends Effect {
     this.taps = taps;
   }
 
-  setTaps(taps: number) {
+  setTaps(taps: number, sampling?: ReadingSampling) {
     const next = Math.max(2, Math.round(taps));
-    if (next === this.taps) return;
+    if (next === this.taps && sampling === this.sampling) return;
+    if (sampling) this.uniforms.set("u_readingSampling", sampling.uniform);
+    else this.uniforms.delete("u_readingSampling");
+    this.sampling = sampling;
     this.taps = next;
-    this.setFragmentShader(buildFragmentShader(next));
+    this.setFragmentShader(buildFragmentShader(next, sampling?.source));
     this.setChanged();
   }
 
