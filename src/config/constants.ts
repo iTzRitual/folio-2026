@@ -412,6 +412,7 @@ export const CONFIG = {
       terracotta: { repeat: [1.75, .85], bump: .28, roughness: .4, contrast: .225 },
     },
     CONTACT_VH: 137,
+    DESK_STOP: { WHEEL_IDLE_MS: 160, ARRIVAL_FRACTION: .025, TOUCH_INERTIA_MS: 1300 },
     REST: { THRESHOLD: .35, IDLE_MS: 240, MIN_SECONDS: .31, TRAVEL_SECONDS: .74, VISIT_SECONDS: 1.65 },
     TV_FOCUS: {
       ENTER_SECONDS: .78, EXIT_SECONDS: .62, READY: .998,

@@ -78,6 +78,7 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
   const activeCV = `!!document.querySelector('[role=group][aria-label=Contact]:not([inert]):not([hidden]) a[download]') && ${paper}.querySelector('img')?.naturalWidth > 0 && ${paper}.style.getPropertyValue('--projection').startsWith('matrix(')`;
   const actions = `${paper}.querySelector('a[download]').parentElement`;
   const wheel = deltaY => send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 120, y: 120, deltaX: 0, deltaY });
+  const touch = (type, y) => send("Input.dispatchTouchEvent", { type, touchPoints: y ? [{ x: 90, y }] : [] });
   if (new URL(url).pathname === "/") {
     await wait("document.querySelector('.js-only-app')?.dataset.rendererStatus === 'ready' && !document.querySelector('[data-loader-count]') && document.fonts.status === 'loaded'");
     assert.equal(await evaluate("!!document.querySelector('[data-loop-controls]')"), false);
@@ -102,11 +103,12 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
       const { x, y, width, height } = ${tv}.getBoundingClientRect();
       return { x: x + width / 2, y: y + height / 2 };
     })()`);
-    const escape = async () => {
+    const press = async (key, windowsVirtualKeyCode) => {
       for (const type of ["keyDown", "keyUp"]) {
-        await send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+        await send("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode });
       }
     };
+    const escape = () => press("Escape", 27);
     const hint = "document.querySelector('[role=tooltip][data-open]')";
     assert.ok(await evaluate(`(() => {
       const host = ${tv}.closest(".workstation-control-overlay").parentElement;
@@ -159,7 +161,7 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     await at(desk);
     await wait(`!!${tv}`);
     await send("Emulation.setTouchEmulationEnabled", { enabled: false });
-    await send("Emulation.setDeviceMetricsOverride", { width: 844, height: 720, mobile: false, deviceScaleFactor: 1 });
+    await send("Emulation.setDeviceMetricsOverride", { width: 900, height: 880, mobile: false, deviceScaleFactor: 1 });
     await wait(`${deskPosition} > ${limit} && Math.abs(scrollY - ${deskPosition}) <= 1 && !!${tv}`);
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, mobile: false, deviceScaleFactor: 1 });
     await wait(`${deskPosition} === ${desk} && Math.abs(scrollY - ${desk}) <= 1 && !!${tv}`);
@@ -223,11 +225,45 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     await wait(activeCV);
     assert.equal(await evaluate(mask), "none");
     await checkActions();
+    await wheel(desk - contact - 200);
+    await wait(`scrollY < ${desk + 16}`);
+    for (const delta of [-460, -310, -190, -125, -92, -54, -32, -19, -10, -5, -2]) await wheel(delta);
+    await wait(`scrollY < ${desk + 2}`);
+    await wait('!document.documentElement.classList.contains("lenis-scrolling")');
+    assert.ok(Math.abs(await evaluate("scrollY") - desk) <= 1, "A fast return from the CV stops at the workstation despite wheel inertia");
+    await wait(`!!${tv} && ${paper}.hidden`);
+    await capture("desk-return");
+    await wheel(-920);
+    await wait(`scrollY < ${desk - 500}`);
+    await wheel(limit);
+    await at(desk);
+    await wheel(limit);
+    await at(contact);
+    await wait(activeCV);
+    await send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    const swipe = async () => {
+      await touch("touchStart", 65);
+      for (const y of [165, 295, 450, 640]) {
+        await touch("touchMove", y);
+        await evaluate("new Promise(requestAnimationFrame)");
+      }
+      await touch("touchEnd");
+    };
+    await swipe();
+    await wait(`scrollY < ${desk + 2}`);
+    await wait('!document.documentElement.classList.contains("lenis-scrolling")');
+    assert.ok(Math.abs(await evaluate("scrollY") - desk) <= 1, "A single swipe back from the CV stops at the workstation");
+    await wait(`!!${tv} && ${paper}.hidden`);
+    await swipe();
+    await wait(`scrollY < ${desk - 200}`);
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await press("End", 35);
+    await wait(activeCV);
     assert.equal(await evaluate("document.querySelector('.js-only-app canvas').getContext('webgl2').getError()"), 0);
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await wait(`!document.querySelector('[data-loop-distance]') && ${activeCV}`);
     await checkActions();
-    return "PASS: fast scrolling completes the lift before the wave, the homepage stops at the workstation and CV, wraps to the hero, restores controls in reverse and ends at contact for reduced motion.";
+    return "PASS: the homepage stops at the desk from either direction, handles wheel and touch momentum, wraps through the CV and keeps contact usable with reduced motion.";
   }
   await wait("!!document.querySelector('[data-loop-controls]') && scrollY > 0 && document.fonts.status === 'loaded'");
   if (process.env.LOOP_FRAMES) await new Promise(resolve => setTimeout(resolve, 4500));
@@ -312,7 +348,6 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     await writeFile(path.join(directory, `mobile-${index}.jpg`), Buffer.from(mobile, "base64"));
   }
   await evaluate("window.loopTest.sample(1)");
-  const touch = (type, y) => send("Input.dispatchTouchEvent", { type, touchPoints: y ? [{ x: 90, y }] : [] });
   await touch("touchStart", 210);
   for (let y = 230; y <= 450; y += 20) await touch("touchMove", y);
   await touch("touchEnd");

@@ -1,23 +1,33 @@
 import type Lenis from "lenis";
 import type { VirtualScrollData } from "lenis";
+import { CONFIG } from "@/config/constants";
 import { PickupGate, wrapScroll } from "@/lib/scrollLoop";
 import { rootScrollLock } from "@/lib/rootScrollLock";
+
+const { DESK_STOP } = CONFIG.workstation;
 
 export function createDeskStop() {
   let top = Infinity;
   let contact = Infinity;
-  let touchStop = Infinity;
+  let touchMin = -Infinity;
+  let touchMax = Infinity;
   let previousY = 0;
   let lastWheel = -Infinity;
   let previousDelta = 0;
   let heldAt = -Infinity;
+  let lastReturn: number | undefined;
   let touchUntil = 0;
   let approaching = false;
   let pickup: { progress: number } | undefined;
   const gate = new PickupGate();
 
+  function cameraReturning() {
+    return (pickup?.progress ?? 0) > DESK_STOP.ARRIVAL_FRACTION;
+  }
+
   function resetGesture() {
     heldAt = -Infinity;
+    lastReturn = undefined;
     touchUntil = 0;
     approaching = false;
   }
@@ -47,16 +57,36 @@ export function createDeskStop() {
   function virtualScroll(data: VirtualScrollData, lenis?: Lenis) {
     const { event, deltaY } = data;
     if (event.target instanceof Element && event.target.closest("[data-lenis-prevent]")) return true;
-    if (event.type !== "wheel" || event.ctrlKey || !Number.isFinite(top) || rootScrollLock.active) return true;
+    if (event.type !== "wheel" || !deltaY || event.ctrlKey || !Number.isFinite(top) || rootScrollLock.active) return true;
+    touchUntil = 0;
     const limit = lenis?.options.infinite ? lenis.limit : 0;
-    const target = wrapScroll(lenis?.targetScroll ?? window.scrollY, limit);
-    if (deltaY <= 0 || Math.abs(data.deltaX) > deltaY) {
-      if (deltaY < 0 && limit && lenis && pickup) {
-        data.deltaY -= gate.reverseOffset(lenis.scroll, lenis.targetScroll - lenis.animatedScroll, pickup.progress);
+    const raw = lenis?.targetScroll ?? window.scrollY;
+    if (deltaY < 0) {
+      const offset = limit && lenis && pickup
+        ? gate.reverseOffset(lenis.scroll, raw - lenis.animatedScroll, pickup.progress)
+        : 0;
+      const target = wrapScroll(raw - offset, limit);
+      const arriving = (lenis?.scroll ?? window.scrollY) - top > (contact - top) * DESK_STOP.ARRIVAL_FRACTION;
+      const momentum = lastReturn !== undefined && (arriving || event.timeStamp - lastReturn < DESK_STOP.WHEEL_IDLE_MS);
+      if (target === top && !offset && (momentum || cameraReturning())) {
+        lastReturn = event.timeStamp;
+        event.preventDefault();
+        return false;
       }
+      reset();
+      data.deltaY -= offset;
+      if (target > top && Math.round(target + deltaY) <= top) {
+        data.deltaY = top - target - offset;
+        lastReturn = event.timeStamp;
+      }
+      return true;
+    }
+    lastReturn = undefined;
+    if (Math.abs(data.deltaX) > deltaY) {
       reset();
       return true;
     }
+    const target = wrapScroll(raw, limit);
     const now = performance.now();
     const renewed = now-lastWheel > 125 || (deltaY > previousDelta * 1.45 && deltaY > 8);
     const sustained = now-heldAt > 130 && deltaY >= previousDelta && deltaY > 4;
@@ -77,13 +107,16 @@ export function createDeskStop() {
 
   function touch(event: TouchEvent) {
     reset();
+    if (event.touches.length !== 1 || rootScrollLock.active) return;
     if (event.target instanceof Element && event.target.closest("[data-lenis-prevent]")) return;
-    touchStop = window.scrollY < top - 1 ? top : contact;
-    if (event.touches.length === 1 && window.scrollY < touchStop - 1) touchUntil = Infinity;
+    const start = window.scrollY;
+    touchMin = start > top + 1 || (start >= top - 1 && cameraReturning()) ? top : -Infinity;
+    touchMax = start < top - 1 ? top : start < contact - 1 ? contact : Infinity;
+    touchUntil = Infinity;
   }
 
   function end() {
-    if (touchUntil) touchUntil = performance.now() + 1300;
+    if (touchUntil) touchUntil = performance.now() + DESK_STOP.TOUCH_INERTIA_MS;
   }
 
   function listen(hand?: { progress: number }) {
@@ -122,11 +155,13 @@ export function createDeskStop() {
       onArrival();
       approaching = false;
     }
-    if (touching && previousY < touchStop - .5 && y >= touchStop - .5) heldAt = now;
-    if (touching && y > touchStop && now-heldAt < 850) {
-      if (lenis) lenis.scrollTo(touchStop, { immediate: true });
-      else window.scrollTo({ top: touchStop, behavior: "instant" });
-      y = touchStop;
+    if (touching && !rootScrollLock.active) {
+      const stop = Math.max(touchMin, Math.min(touchMax, y));
+      if (y !== stop) {
+        if (lenis) lenis.scrollTo(stop, { immediate: true });
+        else window.scrollTo({ top: stop, behavior: "instant" });
+        y = stop;
+      }
     }
     previousY = y;
     return y;
