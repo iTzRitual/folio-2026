@@ -1,3 +1,4 @@
+import { APERTURE } from "@/config/studyAperture";
 import { OFFSET } from "@/config/studyOffset";
 import { mix, smooth, type SignatureLayout } from "../Entrance/signature";
 
@@ -45,10 +46,10 @@ export function compose(progress: number, t: number, hero: ReturnType<typeof des
   const open = smooth(p, -.08, .53);
   const split = smooth(p, .26, .53);
   const unfold = smooth(p, .51, 1.04);
-  const first = smooth(t, lead, .404);
-  const last = smooth(t, lead + .032, .455);
+  const first = smooth(t, lead, APERTURE.settle[0]);
+  const last = smooth(t, lead + .032, APERTURE.settle[1]);
   const pan = smooth(t, lead, .39);
-  const close = smooth(t, .3, .511);
+  const close = smooth(t, ...APERTURE.shutter);
 
   const type = .74 + .1 * open;
   const gutter = .18 * type;
@@ -70,10 +71,10 @@ export function compose(progress: number, t: number, hero: ReturnType<typeof des
   const moonX = -.405 * open;
   const moonY = -.52 * (1 - smooth(p, -.07, .285)) - .126;
   const lake = Math.max(2.49 + .43 * open + 1.36 * unfold, h * 2);
-  const coast = mix(4.46 + .74 * unfold, hero.glass * 4.15, pan);
+  const coast = mix(4.46 + .74 * unfold, hero.glass * APERTURE.zoom, pan);
   const focus = smooth(p, .48, 1);
-  const eyeX = mix((moonX + .13 * coast) * (1 - focus), -.067 * hero.glass, pan);
-  const eyeY = mix(moonY + .025 * coast, 0, pan);
+  const eyeX = mix((moonX + .13 * coast) * (1 - focus), APERTURE.eyeOffset[0] * hero.glass, pan);
+  const eyeY = mix(moonY + .025 * coast, APERTURE.eyeOffset[1] * hero.glass, pan);
   const upperY = hero.baseline + hero.first * lift(t, OFFSET.intro.first);
   const lowerY = hero.second + hero.last * lift(t, OFFSET.intro.last);
 
@@ -85,8 +86,8 @@ export function compose(progress: number, t: number, hero: ReturnType<typeof des
     coast: exposure(eyeX, eyeY, coast, sx, sy),
     cut: p >= .398 ? 1 : 0,
     shutter: `inset(${close * 50}% ${close ** 3 * 12}% round .16em)`,
-    glint: smooth(t, .333, .48),
-    density: 1 - smooth(t, .413, .507),
-    fade: 1 - smooth(t, .428, .563),
+    glint: smooth(t, .333, .48) * APERTURE.flare,
+    density: 1 - smooth(t, ...APERTURE.photo),
+    fade: 1 - smooth(t, ...APERTURE.page),
   };
 }

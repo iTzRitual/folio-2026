@@ -32,6 +32,7 @@ export function Skull({ intro, reduced, surnameY, reflection }: SkullProps) {
   const study = useFolioStudy();
   const edition = !!study?.loopShader;
   const glint = study?.entryProgress?.glint;
+  const silhouette = study?.entryProgress?.silhouette;
   const { x, y, z } = useDebugSettings().skullRotation;
   const { leftX, rightX, viewport, size, titleSettledBottomY, titleSettledFontSize } = useHeroLayout();
   const { progressRef } = useHeroTransition();
@@ -78,9 +79,15 @@ export function Skull({ intro, reduced, surnameY, reflection }: SkullProps) {
     const aim = tilt.current;
     aim.x = MathUtils.damp(aim.x, MathUtils.clamp(pointer.x, -1, 1), response, dt);
     aim.y = MathUtils.damp(aim.y, MathUtils.clamp(pointer.y, -1, 1), response, dt);
-    const yaw = C.yaw + motion * (C.cursor * aim.x + C.drift * Math.sin(time) + C.turnIn * (1 - enter));
-    const pitch = C.pitch - motion * (C.cursor * aim.y + C.drift * Math.cos(time));
-    const roll = C.roll + motion * C.drift * Math.sin(time * 1.4);
+    let yaw = C.yaw + motion * (C.cursor * aim.x + C.drift * Math.sin(time) + C.turnIn * (1 - enter));
+    let pitch = C.pitch - motion * (C.cursor * aim.y + C.drift * Math.cos(time));
+    let roll = C.roll + motion * C.drift * Math.sin(time * 1.4);
+    if (silhouette && !reduced && intro.current < silhouette.release[1]) {
+      const release = MathUtils.smoothstep(intro.current, ...silhouette.release);
+      yaw = MathUtils.lerp(silhouette.yaw, yaw, release);
+      pitch = MathUtils.lerp(silhouette.pitch, pitch, release);
+      roll = MathUtils.lerp(silhouette.roll, roll, release);
+    }
     const turn = reduced ? 0 : leave;
     const lineY = MathUtils.lerp(surnameY, titleSettledBottomY + titleSettledFontSize, surnameTravel(p));
     const lineSize = MathUtils.lerp(width * OFFSET.lastSize, titleSettledFontSize, surnameFit(p));

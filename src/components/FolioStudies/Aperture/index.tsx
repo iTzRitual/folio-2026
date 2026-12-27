@@ -1,10 +1,13 @@
 "use client";
 
+import Image from "next/image";
 import { useRef } from "react";
 import { preload } from "react-dom";
 import { ENTRANCE } from "@/config/studyEntrance";
+import { APERTURE } from "@/config/studyAperture";
 import { OFFSET } from "@/config/studyOffset";
-import { heroContent } from "@/data/content";
+import { PORTRAIT } from "@/config/studyPortrait";
+import { bioImage, heroContent } from "@/data/content";
 import type { OpeningProps } from "../Entrance";
 import { typeset, type SignatureLayout } from "../Entrance/signature";
 import { useOpeningFrame } from "../Entrance/useOpeningFrame";
@@ -14,10 +17,18 @@ import css from "./Aperture.module.css";
 const [firstName, surname] = heroContent.title.split(" ");
 const initial = compose(0, 0, destination(typeset(16, 10)));
 const tracking = `${OFFSET.tracking}em`;
+const { image, crop } = APERTURE;
+const [eyeX, eyeY] = PORTRAIT.eyes;
+const portrait = {
+  width: `${100 * image.width / crop.width}%`,
+  left: `${50 - 100 * eyeX * image.width / crop.width}%`,
+  top: `${50 - 100 * (1 - eyeY) * image.height / crop.height}%`,
+  transformOrigin: `${eyeX * 100}% ${(1 - eyeY) * 100}%`,
+};
 
 export default function Aperture(props: OpeningProps) {
   preload("/folio-studies/aperture/lake.webp", { as: "image", fetchPriority: "low" });
-  preload("/folio-studies/aperture/shore.webp", { as: "image", fetchPriority: "low" });
+  preload(bioImage.src, { as: "image", crossOrigin: "anonymous", fetchPriority: "low" });
   const paper = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLSpanElement>(null);
   const last = useRef<HTMLSpanElement>(null);
@@ -61,7 +72,10 @@ export default function Aperture(props: OpeningProps) {
       </div>
       <div ref={lens} className={css.lens} style={{ transform: initial.lens, clipPath: initial.shutter }}>
         <div ref={lake} className={css.lake} style={{ transform: initial.lake }} />
-        <div ref={coast} className={css.coast} style={{ transform: initial.coast }} />
+        <div ref={coast} className={css.coast} style={{ transform: initial.coast }}>
+          <Image unoptimized loading="eager" crossOrigin="anonymous" alt="" src={bioImage.src}
+            style={portrait} width={image.width} height={image.height} />
+        </div>
         <div ref={light} className={css.light} />
       </div>
     </div>

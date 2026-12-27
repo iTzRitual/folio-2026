@@ -57,26 +57,26 @@
   height: 2.5em;
   margin-top: -1.25em;
   opacity: 0;
+  overflow: hidden;
   transition: opacity 115ms ease-out;
 }
 
-.lake::before, .coast::before {
-  content: "";
+.lake::before, .coast img {
   position: absolute;
-  inset: 0;
-  background: var(--shot) center / cover no-repeat;
   animation: develop 180ms ease-out, drift 5.5s ease-in-out infinite alternate;
-  transform-origin: 37% 46%;
 }
 
 .lake::before {
-  --shot: url("/folio-studies/aperture/lake.webp");
+  content: "";
+  inset: 0;
+  background: url("/folio-studies/aperture/lake.webp") center / cover no-repeat;
   animation-direction: normal, alternate-reverse;
   transform-origin: 41.9% 30%;
 }
 
-.coast::before {
-  --shot: url("/folio-studies/aperture/shore.webp");
+.coast img {
+  max-width: none;
+  height: auto;
 }
 
 .light {

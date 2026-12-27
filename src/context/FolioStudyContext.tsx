@@ -20,6 +20,7 @@ export interface FolioStudy {
     publish(value: number): void;
     handoff?: { first: number; last: number };
     glint?: readonly [number, number];
+    silhouette?: { yaw: number; pitch: number; roll: number; release: readonly [number, number] };
   };
   Hero?: ComponentType;
   MobileModel?: ComponentType;

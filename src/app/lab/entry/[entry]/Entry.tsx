@@ -7,6 +7,7 @@ import { Entrance } from "@/components/FolioStudies/Entrance";
 import Print from "@/components/FolioStudies/Entrance/Print";
 import Wheel from "@/components/FolioStudies/Entrance/Wheel";
 import Foil from "@/components/FolioStudies/Foil";
+import { APERTURE } from "@/config/studyAperture";
 import { FOIL } from "@/config/studyFoil";
 import { SIGNATURE } from "@/config/studySignature";
 import { FolioStudyContext, type FolioStudy } from "@/context/FolioStudyContext";
@@ -34,6 +35,7 @@ export function Entry({ id }: { id: EntryId }) {
       publish: (value: number) => { clock.current = value; },
       handoff: id === "wheel" || id === "foil" ? signature : undefined,
       glint: id === "foil" ? FOIL.glint.glass : undefined,
+      silhouette: id === "aperture" ? APERTURE.silhouette : undefined,
     },
   }), [id]);
   return (
