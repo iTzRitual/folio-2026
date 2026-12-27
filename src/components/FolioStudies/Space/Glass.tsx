@@ -71,7 +71,7 @@ export function Glass({ frame, reduced }: GlassProps) {
     const node = head.current;
     const f = frame.current;
     if (!node || !f || !surface || !shader.current) return;
-    node.visible = f.progress < close.end && f.alpha > 0 && f.entry > 0;
+    node.visible = f.progress < close.disappear && f.alpha > 0 && f.entry > 0;
     if (!node.visible) return;
     const target = aim.current;
     const dt = Math.min(delta, .07);
@@ -105,7 +105,7 @@ export function Glass({ frame, reduced }: GlassProps) {
     u.uLight.value.set(light, target.y * motion);
     u.uTime.value = target.time;
     u.uMotion.value = motion;
-    u.uPresence.value = f.alpha * smoothstep(f.entry, 0, .48) * (1 - smoothstep(f.progress, close.fade, close.end));
+    u.uPresence.value = f.alpha * smoothstep(f.entry, 0, .48) * (1 - smoothstep(f.progress, close.fade, close.disappear));
   }, -2);
 
   if (!surface || !map) return null;

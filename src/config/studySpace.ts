@@ -29,7 +29,8 @@ export const SPACE = {
   close: {
     start: .035,
     end: .695,
-    fade: .415,
+    fade: .335,
+    disappear: .545,
     labels: .38,
     stack: .69,
     alignRole: .51,
