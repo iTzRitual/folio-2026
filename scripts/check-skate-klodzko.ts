@@ -197,7 +197,11 @@ for (const aspect of [320 / 940, 390 / 844, 3 / 4, 16 / 9, 21 / 9]) {
       rig.frame(view, world, 1, 0, reduced);
       const eye = view.position.clone().applyMatrix4(world.clone().invert());
       const crossing = new Vector3(x, rider.y, z).lerp(eye, (x - X(alcove.wall)) / (x - eye.x));
-      assert(crossing.y < alcove.ceiling && crossing.z < park.bounds.front + alcove.overrun);
+      assert(crossing.z < park.bounds.front + alcove.overrun && crossing.z > alcove.back);
+      if (rider.y < H(end.height) + .25) assert(crossing.y < alcove.ceiling);
+      view.updateMatrixWorld();
+      const visible = project(x);
+      assert(Math.abs(visible.x) < .96 && Math.abs(visible.y) < .96);
     }
   }
   view.position.set(0, 0, 0);
@@ -296,7 +300,7 @@ advance(90);
 assert(!trick("Kłodzko Three"));
 
 for (const [x, z, heading, speed, height] of [
-  [6.7, 6.65, 0, 0, 1.5], [28, 11.3, 0, .7, 1.88], [25.9, -9, 0, .7, 1.5], [22, 5.4, -Math.PI / 2, .45, .94],
+  [6.7, 6.65, 0, 0, 1.5], [28, 11.3, 0, .7, 1.88], [25.9, -5.5, 0, .7, 1.5], [22, 5.4, -Math.PI / 2, .45, .94],
 ]) {
   start(X(x), Z(z), heading, speed);
   input.set("grind", true);
@@ -339,7 +343,7 @@ for (const pole of park.fixtures!) {
 }
 const lip = park.edges!.find(e => e.name === "Corner Coping")!;
 assert(lip.trace);
-near(lip.trace[0][0], alcove.back);
+near(lip.trace[0][0], Z(mega.foot));
 near(lip.trace[0][1], CONFIG.workstation.RIGHT_WALL_X);
 near(lip.trace.at(-1)![0], Z(end.width));
 for (const [z, x] of lip.trace.slice(1, -1)) {
@@ -352,7 +356,8 @@ for (let z = alcove.back + .001; z < Z(.1); z += .0129) {
     const [hit] = ray.intersectObjects(pavement, false);
     const y = park.groundHeight(x, z);
     if (y > 0) near(hit.point.y, y, H(.003));
-    if (x >= X(31.3) && (x < X(mega.left) || x > X(mega.right) || z > Z(mega.foot))) near(y, H(end.height));
+    if (x >= X(31.3) && z > Z(mega.foot)) near(y, H(end.height));
+    if (x > X(alcove.wall) && z < Z(mega.foot)) near(y, park.groundHeight(X(35), z));
   }
 }
 for (const [x, z] of mini.turn.rows(H(end.run))) {
@@ -364,10 +369,20 @@ for (const [x, z] of mini.turn.rows(H(end.run))) {
   assert(board.vy > .5);
   near(board.y, H(end.height));
 }
-for (const z of [-.61, -.49, -.25]) {
+near(X(mega.left), CONFIG.workstation.RIGHT_WALL_X);
+near(X(mega.right), park.bounds.right);
+for (const z of [-.61, -.49, -.41]) {
+  start(X(26.3), z, 0, .74);
+  for (let i = 0; i < 80; i++) {
+    advance(1);
+    assert(board.x <= X(mega.left) && board.mode === "ride");
+  }
+  assert(board.vx < 0);
+}
+for (const z of [-.25, -.15]) {
   start(X(31.5), z, 0);
   assert.equal(advance(160), "ride");
-  near(board.x + SKATE_PARK.boardLength / 2, z < Z(mega.foot) ? X(mega.left) : park.bounds.right, .002);
+  near(board.x + SKATE_PARK.boardLength / 2, park.bounds.right, .002);
   near(board.vx, 0);
   near(board.y, H(end.height));
   start(X(26.3), z, 0, .74);

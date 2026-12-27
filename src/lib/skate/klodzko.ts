@@ -112,18 +112,14 @@ export function createKlodzko(): Course {
   const ribbon = add(1, "bank", "x", arc(mini.toe, end.run, end.height), rearWall, mini.cz, { quarter: true });
   add(1, "bank", "x", endCurve, mini.cz, 0, { bend: mini.turn, local: true });
   const corner: PlanPoint[] = [
-    [ribbon.right, ribbon.back], ...mini.turn.rows(H(end.run)).slice(0, -1),
+    [ribbon.right, Z(mega.foot)], ...mini.turn.rows(H(end.run)).slice(0, -1),
     ...hipEnd.bend!.rows(H(end.run)).slice(0, -1), [tall.right, tall.front],
   ];
   contour("Corner Coping", tall, -1, corner, "coping");
   const eastLip = corner.map(([, z]): Point => [(z - origin.z) / unit, end.height]);
-  eastLip[0] = [mega.foot, end.height];
   add(1, "deck", "z", eastLip, end.toe, deckEnd, {
     bend: clip(v => atDepth(corner, v), () => X(deckEnd), "z"),
   });
-  const sideDeck = flat(rearWall, mega.foot, end.height);
-  add(1, "deck", "z", sideDeck, site.alcove.wall, mega.left);
-  add(1, "deck", "z", sideDeck, mega.right, deckEnd);
   const lipZ = (megaLip - origin.z) / unit;
   const bigWall = samples(mega.segments, t => {
     const angle = PI / 2 * t;

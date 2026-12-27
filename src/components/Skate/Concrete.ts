@@ -51,7 +51,6 @@ export function concreteMap(park: Course) {
   const { mega } = site;
   const joint = (mini.cz + rear) / 2;
   seam(mini.toe, joint, mega.left, joint);
-  seam(mega.right, joint, alcove.deckEnd, joint);
   seam(mini.toe, mini.cz, alcove.deckEnd, mini.cz);
   for (const z of [mega.foot, rear + (mega.foot - rear) * .32, rear + (mega.foot - rear) * .7]) {
     seam(mega.left, z, mega.right, z);

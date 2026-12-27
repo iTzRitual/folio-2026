@@ -19,6 +19,7 @@ const parkEnd = desk.right + (length - wall) * unit;
 const left = parkEnd - span;
 const seam = desk.front - desk.endBevel;
 const back = seam + SKATE_PARK.boardLength * .62;
+const megaFoot = -6.62;
 
 export const KLODZKO = {
   length, depth, unit, recess, seam,
@@ -27,13 +28,13 @@ export const KLODZKO = {
     back: CONFIG.workstation.WINDOW_POSITION.z - .07 + CONFIG.workstation.WALL_SIZE.z / 2,
   },
   lighting: {
-    stations: [-8.85, -.3, 8.25], inset: .24, height: 4.65, reach: 1.65, radius: .134,
+    stations: [megaFoot + .72, -.3, 8.25], inset: .24, height: 4.65, reach: 1.65, radius: .134,
     color: "#ffe0b6", housing: "#50575d", power: 23, range: 10.4, penumbra: .64, spread: 1.02,
     rise: .32, stagger: .058, warm: .21, day: .08,
   },
   mega: {
-    left: 32.13, right: 36.35, foot: -6.62, rise: 7.35, segments: 72,
-    nitro: { inset: .48, gap: .55, length: 4.65, arrows: 4, color: "#e1ff52", asphalt: "#30323d", pace: 1.65 },
+    left: wall, right: deckEnd, foot: megaFoot, rise: 7.35, segments: 72,
+    nitro: { width: 3.26, gap: .55, length: 4.65, paint: "/textures/skate-arrow.webp" },
   },
   origin: { x: parkEnd - length * unit, z: back },
   bounds: { left, right: desk.right + recess, back: desk.back + desk.endBevel, front: back + depth * unit },

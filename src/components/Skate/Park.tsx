@@ -5,13 +5,12 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { MathUtils, type BufferGeometry, type Group, type Mesh, type Texture } from "three";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
-import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { PARK_LANDINGS, type Park } from "@/lib/skate/park";
 import { useStudioSubject } from "../Workstation/StudioRoom";
 import { Alcove } from "./Alcove";
 import { concreteMap } from "./Concrete";
 import { klodzkoGeometry } from "./KlodzkoGeometry";
-import { createNitroSurface } from "./NitroStrip";
+import { createNitroSurface, loadNitroMap } from "./NitroStrip";
 import { Streetlights } from "./Streetlights";
 
 const noRaycast = () => null;
@@ -19,13 +18,9 @@ const { drop } = SKATE_PARK;
 type Clock = RefObject<number>;
 
 function NitroStrip() {
-  const strip = useMemo(() => createNitroSurface(), []);
-  const phase = useRef(strip.material.uniforms.phase);
-  const reduced = usePrefersReducedMotion();
-  useFrame(({ clock }) => {
-    phase.current.value = reduced ? 0 : clock.elapsedTime * KLODZKO.mega.nitro.pace % 1;
-  });
+  const strip = useMemo(() => createNitroSurface(loadNitroMap()), []);
   useEffect(() => () => {
+    strip.material.map?.dispose();
     strip.geometry.dispose();
     strip.material.dispose();
   }, [strip]);

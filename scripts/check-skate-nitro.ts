@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { Matrix4, PerspectiveCamera, Vector3 } from "three";
+import { Matrix4, PerspectiveCamera, Texture, Vector3 } from "three";
 import { createNitroSurface } from "@/components/Skate/NitroStrip";
 import { SKATE } from "@/config/skate";
 import { KLODZKO } from "@/config/skateKlodzko";
@@ -18,7 +18,8 @@ const events: SkateEvent[] = [];
 const game = new SkateGame(false, event => events.push(event));
 const { board, input, park } = game;
 const hull = new BoardHull();
-const pad = createNitroSurface();
+const pad = createNitroSurface(new Texture());
+assert(pad.material.transparent && pad.material.emissive.getHex() === 0);
 assert.deepEqual(park.boosts, [nitroStrip]);
 assert(left > X(mega.left) && right < X(mega.right) && back > Z(mega.foot));
 assert.equal(pad.geometry.parameters.width, right - left);

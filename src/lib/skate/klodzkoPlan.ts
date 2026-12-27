@@ -11,9 +11,10 @@ export const point = (x: number, z: number): PlanPoint => [X(x), Z(z)];
 const epsilon = 1e-9;
 
 const { mega } = site;
+const center = (mega.left + mega.right) / 2;
 export const megaLip = site.bounds.back + SKATE.ride.wallClearance;
 export const nitroStrip = {
-  left: X(mega.left + mega.nitro.inset), right: X(mega.right - mega.nitro.inset),
+  left: X(center - mega.nitro.width / 2), right: X(center + mega.nitro.width / 2),
   back: Z(mega.foot + mega.nitro.gap), front: Z(mega.foot + mega.nitro.gap + mega.nitro.length),
   vx: 0, vz: -1, nitroHeight: H(end.height),
 };
