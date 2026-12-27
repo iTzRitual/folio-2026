@@ -329,19 +329,8 @@ export function calculateDetailsLayout({
         cursors[column] = top + height + sectionGap;
     };
 
-    place("skills", "right");
-    for (const key of WIDE_STACKED_SECTION_KEYS) {
-        if (key !== "projects" || cvProjects) {
-            place(key, "left");
-            continue;
-        }
-        const top = Math.max(cursors.left, offsets.skills.bottomY + sectionGap);
-        const bottomY = top + projectHeight + projectStage.travel;
-        offsets.projects = { headingY: top, bodyY: top + projectStage.first, bottomY };
-        cursors.left = bottomY + sectionGap;
-    }
-
-    if (cvProjects) {
+    const placeCvProjects = () => {
+        place("projects", "left");
         const { CENTER, SIDE_GAP, WIDTH } = CONFIG.cvProjects;
         const { BUTTON_PAD_X_EM, ARROW_GAP_MULT, ARROW_SIZE_MULT } = CONFIG.detailsLink;
         const measure = (text: string) => measureTextWidth(text, bodyFontSize, L.LETTER_SPACING, fontsReady);
@@ -361,13 +350,33 @@ export function calculateDetailsLayout({
         projectStage.previewX = Math.min(right - space, Math.max(left + space, contentWidth / 2 + viewportWidth * CENTER));
         projectStage.previewTop = first + projectLineHeight * (projectsData.length - 1) / 2;
         projectStage.previewWidth = width;
-        projectStage.previewEnd = offsets.achievements.headingY - offsets.projects.headingY - bodyLineHeight;
+        const lastRow = first + projectLineHeight * (projectsData.length - 1);
+        const lastFrame = lastRow - projectLineHeight / 2 + width / CONFIG.projectPreview.ASPECT
+            + bodyFontSize * CONFIG.cvProjects.FOLD_GAP_EM;
+        projectStage.previewEnd = Math.max(cursors.left - offsets.projects.headingY - bodyLineHeight, lastFrame);
+        cursors.left = offsets.projects.headingY + projectStage.previewEnd + bodyLineHeight;
         projectStage.block = block;
         projectStage.first = first;
         projectStage.rowWidth = rowWidth;
         projectStage.fontSize = bodyFontSize;
         projectStage.step = projectLineHeight;
         projectStage.travel = 0;
+    };
+
+    place("skills", "right");
+    for (const key of WIDE_STACKED_SECTION_KEYS) {
+        if (key === "projects" && cvProjects) {
+            placeCvProjects();
+            continue;
+        }
+        if (key !== "projects") {
+            place(key, "left");
+            continue;
+        }
+        const top = Math.max(cursors.left, offsets.skills.bottomY + sectionGap);
+        const bottomY = top + projectHeight + projectStage.travel;
+        offsets.projects = { headingY: top, bodyY: top + projectStage.first, bottomY };
+        cursors.left = bottomY + sectionGap;
     }
 
     const detailsHeight = Math.max(

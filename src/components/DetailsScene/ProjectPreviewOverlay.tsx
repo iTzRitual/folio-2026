@@ -342,7 +342,7 @@ function ensureLoopVideo() {
  * hundred milliseconds to decode one, which lands inside the plate's own
  * entrance, and the still has to cover that gap.
  */
-export function useProjectLoopTexture(src: string | undefined) {
+export function useProjectLoopTexture(src: string | undefined, delay: number = CONFIG.projectPreview.PLAY_DELAY_MS) {
     // Which source has a frame on the texture, rather than a ready flag: the
     // answer is then derived per render, so switching projects un-readies the
     // loop without anything having to write the flag back.
@@ -375,7 +375,7 @@ export function useProjectLoopTexture(src: string | undefined) {
             if (video.src !== url) video.src = url;
             document.addEventListener("visibilitychange", updatePlayback);
             updatePlayback();
-        }, video.src === url ? 0 : CONFIG.projectPreview.PLAY_DELAY_MS);
+        }, video.src === url ? 0 : delay);
 
         return () => {
             window.clearTimeout(timer);
@@ -385,7 +385,7 @@ export function useProjectLoopTexture(src: string | undefined) {
             document.removeEventListener("visibilitychange", updatePlayback);
             video.pause();
         };
-    }, [request]);
+    }, [request, delay]);
 
     return request && loaded === request ? loopVideoTexture : null;
 }

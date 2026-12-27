@@ -8,8 +8,8 @@ import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useSweptColor } from "@/context/ThemeContext";
 import { cvPreviewActions, cvProjectNames, projectsData } from "@/data/content";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
-import { cvFilmTop, pointAtProject, releaseProjectFocus, type CvSelection } from "@/lib/cvPreview";
-import { applyCurlShader, curlUniforms } from "@/lib/detailsCurl";
+import { advanceCvSignal, cvSignal, fitCvFilm, pointAtProject, releaseProjectFocus, type CvSelection } from "@/lib/cvPreview";
+import { curlUniforms } from "@/lib/detailsCurl";
 import type { DetailsLayout } from "@/lib/detailsLayout";
 import { createPreviewHud } from "@/lib/projectOrbitHud";
 import { hasCyberFrame, projectProjection } from "@/lib/projectGallery";
@@ -39,7 +39,6 @@ function createFilmShader(frame: ReturnType<typeof createPreviewHud> | null) {
   return {
     prepare(shader: WebGLProgramParametersWithUniforms) {
       if (frame) shader.uniforms.uPreviewHud = { value: frame.texture };
-      applyCurlShader(shader);
       setup(shader);
     },
     background(hex: string) {
@@ -50,7 +49,7 @@ function createFilmShader(frame: ReturnType<typeof createPreviewHud> | null) {
       u.uPreviewReveal.value = reveal;
       u.uPreviewGlitch.value = glitch;
       u.uPreviewBend.value.set(-dx * width * P.BEND_MULT, -dy * height * P.BEND_MULT);
-      u.uPreviewSplit.value.set(dx * P.ABERRATION_MULT, dy * P.ABERRATION_MULT);
+      u.uPreviewSplit.value.set(dx * C.CHROMATIC_SPLIT, dy * C.CHROMATIC_SPLIT);
     },
   };
 }
@@ -65,15 +64,17 @@ interface CvFilmProps {
 }
 
 export function CvFilm({ stage, active, selection, link, from, origin }: CvFilmProps) {
-  const { pxTo3DWidth: unit } = useHeroLayout();
+  const { viewport, pxTo3DWidth: unit } = useHeroLayout();
   const reduced = usePrefersReducedMotion();
   const project = projectsData[active];
   const stills = useProjectPreviewTextures();
-  const video = useProjectLoopTexture(reduced ? undefined : project?.loop);
+  const [playing, setPlaying] = useState(false);
+  const video = useProjectLoopTexture(!reduced && playing ? project?.loop : undefined, C.SWITCH_SECONDS * 1000);
   const map = video ?? (project && stills[project.preview]);
   const group = useRef<Group>(null);
   const material = useRef<MeshBasicMaterial>(null);
-  const motion = useRef({ active: -1, entry: 0, change: 0, x: 0, y: 0 });
+  const signal = useRef(cvSignal());
+  const motion = useRef({ x: 0, y: 0, cursor: new Vector2(), velocity: new Vector2(), scroll: 0 });
   const [frame] = useState(() => hasCyberFrame(window.location.search) ? createPreviewHud() : null);
   const shader = useMemo(() => createFilmShader(frame), [frame]);
   useEffect(() => () => frame?.texture.dispose(), [frame]);
@@ -95,8 +96,12 @@ export function CvFilm({ stage, active, selection, link, from, origin }: CvFilmP
   useFrame(({ clock, pointer }, dt) => {
     const node = group.current;
     const m = motion.current;
+    const fx = signal.current;
     if (!node || !project || !map || width <= 0) {
-      m.active = -1;
+      if (fx.index >= 0) {
+        signal.current = cvSignal();
+        setPlaying(false);
+      }
       return;
     }
     const manual = selection.current.manualAt !== null && !selection.current.focused;
@@ -104,34 +109,40 @@ export function CvFilm({ stage, active, selection, link, from, origin }: CvFilmP
     const limit = height * C.MAX_SHIFT;
     const targetY = reduced ? 0 : MathUtils.clamp(((stage.rows - 1) / 2 - active) * stage.step * C.FOLLOW_Y * unit, -limit, limit);
     const step = Math.min(dt, CONFIG.detailsReveal.MAX_FRAME_DELTA);
-    if (active !== m.active) {
-      if (m.active < 0) {
-        m.x = targetX;
-        m.y = targetY;
-        m.entry = 0;
-      }
-      m.active = active;
-      m.change = 0;
+    if (fx.index < 0) {
+      m.x = targetX;
+      m.y = targetY;
+      m.scroll = origin.current;
+      m.cursor.copy(pointer);
+      m.velocity.set(0, 0);
     }
-    m.entry = reduced ? 1 : Math.min(1, m.entry + step / C.ENTER_SECONDS);
-    m.change = reduced ? 1 : Math.min(1, m.change + step / C.SWITCH_SECONDS);
     m.x = reduced ? 0 : MathUtils.damp(m.x, targetX, P.VELOCITY_SMOOTHING, step);
     m.y = reduced ? 0 : MathUtils.damp(m.y, targetY, P.VELOCITY_SMOOTHING, step);
-    const top = cvFilmTop(stage, stage.previewTop - (m.y + height / 2) / unit, height / unit,
-      (origin.current - curlUniforms.uCurlFoldY.value) / unit,
-      (origin.current - curlUniforms.uCurlBottomY.value) / unit);
-    node.position.set(stage.previewX * unit + m.x, -top * unit - height / 2, 0);
-    node.scale.setScalar(1 - (1 - C.SCALE_FROM) * (1 - m.entry) ** 3);
-    const glitch = Math.max((1 - m.entry) ** 2, (manual ? .9 : .45) * (1 - m.change) ** 2);
-    const velocity = P.VELOCITY_SMOOTHING / P.VELOCITY_FULL_SCALE;
-    shader.draw(clock.elapsedTime, 1 - (1 - m.entry) ** 3, glitch,
-      MathUtils.clamp((targetX - m.x) * velocity / width, -1, 1),
-      MathUtils.clamp((targetY - m.y) * velocity / height, -1, 1), width, height);
-    if (link.current) {
-      const y = origin.current + node.position.y;
-      const hidden = y > curlUniforms.uCurlFoldY.value || y < curlUniforms.uCurlBottomY.value;
-      link.current.toggleAttribute("hidden", hidden);
-    }
+    const fold = (origin.current - curlUniforms.uCurlFoldY.value) / unit;
+    const bottom = (origin.current - curlUniforms.uCurlBottomY.value) / unit;
+    const fit = fitCvFilm(stage, stage.previewTop - (m.y + height / 2) / unit, height / unit, fold, bottom);
+    const effect = advanceCvSignal(fx, active, !!video, fit.room / stage.fontSize, step, reduced);
+    node.visible = effect.reveal > 0;
+    const play = fx.visible || node.visible;
+    if (playing !== play) setPlaying(play);
+    link.current?.toggleAttribute("hidden", !fx.visible || !node.visible);
+    node.position.set(stage.previewX * unit + m.x, -fit.top * unit - height / 2, 0);
+    node.scale.setScalar(effect.scale);
+
+    const travel = 2 * (origin.current - m.scroll) / viewport.height;
+    const seconds = Math.max(dt, 1e-4);
+    m.velocity.set(
+      MathUtils.damp(m.velocity.x, manual ? (pointer.x - m.cursor.x) / seconds : 0, P.VELOCITY_SMOOTHING, step),
+      MathUtils.damp(m.velocity.y, ((manual ? pointer.y - m.cursor.y : 0) + travel) / seconds, P.VELOCITY_SMOOTHING, step),
+    );
+    m.scroll = origin.current;
+    m.cursor.copy(pointer);
+    const scale = reduced || !fx.visible ? 0 : 1 / P.VELOCITY_FULL_SCALE;
+    const clearance = Math.min(fit.top - fold, bottom - fit.top - height / unit);
+    const maxY = MathUtils.clamp(clearance * unit / (height * (P.BEND_MULT + C.CHROMATIC_SPLIT)), 0, 1);
+    shader.draw(clock.elapsedTime, effect.reveal, effect.glitch,
+      MathUtils.clamp(m.velocity.x * scale, -1, 1),
+      MathUtils.clamp(m.velocity.y * scale, -maxY, maxY), width, height);
   });
 
   if (!project || !map || width <= 0) return null;

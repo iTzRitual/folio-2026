@@ -3,7 +3,7 @@ import { Euler, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { projectsData } from "@/data/content";
 import { calculateDetailsLayout, calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
-import { advanceCvSelection, createCvSelection, cvFilmTop, cvLead, pointAtProject, releaseProjectFocus } from "@/lib/cvPreview";
+import { advanceCvSelection, advanceCvSignal, createCvSelection, cvLead, cvSignal, fitCvFilm, pointAtProject, releaseProjectFocus } from "@/lib/cvPreview";
 import { calculateHeroSafeZone } from "@/lib/heroSafeZone";
 import { advanceEntrance, galleryExposure, hasCyberFrame, previewPacing, projectDirection } from "@/lib/projectGallery";
 import { createProjectFrame } from "@/lib/projectFrame";
@@ -41,11 +41,16 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
         const height = stage.previewWidth * scale / CONFIG.projectPreview.ASPECT;
         const end = sections.achievements.headingY - sections.projects.headingY;
         const natural = stage.previewTop - height / 2;
-        assert.equal(cvFilmTop(stage, natural, height, -pitch, end + pitch), natural);
+        assert.equal(fitCvFilm(stage, natural, height, -pitch, end + pitch).top, natural);
         for (const fold of [0, pitch / 2, pitch, stage.block]) {
-            const top = cvFilmTop(stage, natural, height, fold, fold + viewportHeight);
-            assert.ok(top + height < end);
-            if (fold + height + layout.bodyLineHeight < stage.previewEnd!) assert.ok(top > fold);
+            const { top, room } = fitCvFilm(stage, natural, height, fold, fold + viewportHeight);
+            const signal = cvSignal();
+            advanceCvSignal(signal, 4, true, room / stage.fontSize, 1 / 60, false);
+            if (signal.visible) {
+                assert.ok(top > fold && top + height <= end - layout.bodyLineHeight + 1e-6);
+            } else {
+                assert.ok(room < stage.fontSize);
+            }
         }
     }
     assert.deepEqual(sections.experience, original.sections.experience);
@@ -61,6 +66,39 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
 }
 
 for (const fps of [24, 60, 120]) {
+    const signal = cvSignal();
+    const tick = (index: number, video: boolean, room = 1) =>
+        advanceCvSignal(signal, index, video, room, 1 / fps, false);
+    assert.deepEqual(tick(0, false), { scale: CONFIG.cvProjects.SCALE_FROM, reveal: 0, glitch: 1 });
+    for (let i = 0; i < fps; i++) tick(0, false);
+    assert.deepEqual(tick(0, false), { scale: 1, reveal: 1, glitch: 0 });
+    assert.equal(tick(1, false).glitch, 1);
+    assert.ok(tick(1, false).glitch < 1);
+    assert.equal(tick(1, true).glitch, 1);
+    for (let i = 0; i < fps; i++) tick(1, true);
+    assert.equal(tick(1, true).glitch, 0);
+    tick(1, true, -.05);
+    assert.equal(signal.visible, false);
+    tick(1, true, .01);
+    assert.equal(signal.visible, false);
+    assert.equal(tick(1, true).glitch, 1);
+    assert.equal(tick(1, true, -2).reveal, 0);
+    assert.deepEqual(advanceCvSignal(signal, 4, false, 1, 1 / fps, true), { scale: 1, reveal: 1, glitch: 0 });
+
+    const reversal = cvSignal();
+    const turn = (room: number) => advanceCvSignal(reversal, 0, true, room, 1 / fps, false);
+    turn(1);
+    for (let i = 0; i < fps * .07; i++) turn(1);
+    const partial = reversal.reveal;
+    assert.ok(partial > 0 && partial < 1);
+    assert.equal(turn(-.1).reveal, partial);
+    for (let i = 0; i < fps * .04; i++) turn(-.1);
+    const remaining = reversal.reveal;
+    assert.ok(remaining > 0 && remaining < partial);
+    assert.equal(turn(1).reveal, remaining);
+    assert.equal(turn(-2).reveal, 0);
+    assert.equal(turn(.01).reveal, 0);
+
     const nav = createCvSelection();
     const update = (row: number) => advanceCvSelection(nav, row, projectsData.length, 1 / fps);
     const settle = (row: number) => {

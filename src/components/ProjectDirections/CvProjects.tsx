@@ -34,7 +34,7 @@ export default function CvProjects({ layout, leftX, top, startTrigger, headingGr
     const distance = detailsScrollRef.current - layout.sections.projects.headingY;
     const topY = viewport.height / 2 + (distance - stage.topInset) * unit;
     origin.current = topY;
-    const bottomY = topY - (stage.previewEnd ?? stage.block) * unit;
+    const bottomY = topY - stage.block * unit;
     const visible = startTrigger && progressRef.current >= 1 && revealProgressRef.current <= 0
       && topY > curlUniforms.uCurlBottomY.value
       && bottomY < curlUniforms.uCurlFoldY.value + curlUniforms.uCurlFadeEndRise.value;
