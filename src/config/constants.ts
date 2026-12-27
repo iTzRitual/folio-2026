@@ -984,6 +984,8 @@ export const CONFIG = {
     IMAGE_SEGMENTS: 24,
   },
   projectFlight: {
+    DEPTH: .021,
+    LIP: .0048,
     TURN: 1.33,
     RADIUS: .69,
     RISE: .205,

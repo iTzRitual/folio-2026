@@ -21,6 +21,7 @@ import {
 import { caseStudyStage } from "@/lib/caseStudyStage";
 import { curlUniforms } from "@/lib/detailsCurl";
 import { projectLinkTransform, projectPlayback, projectPose } from "@/lib/projectFlight";
+import { createProjectFrame, filmVisibility, frameFragment, frameVertex } from "@/lib/projectFrame";
 import { projectGlitchShader } from "@/lib/projectGlitch";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
@@ -131,10 +132,8 @@ const FRAGMENT_DEFS =
     /* glsl */ `
 uniform vec2 uPreviewRadiusUv;
 uniform vec3 uFilmTint;
-uniform vec4 uFilmBox;
-uniform vec4 uFilmFold;
+${filmVisibility}
 uniform vec2 uFilmLight;
-varying vec3 vFilmPosition;
 uniform vec2 uPreviewSplit;
 uniform float uPreviewGlitch;
 uniform float uPreviewReveal;
@@ -223,13 +222,7 @@ const FRAGMENT_ALPHA = /* glsl */ `
   diffuseColor.a *= dot(previewMask, vec3(1.0 / 3.0));
 
   if (uFilmBox.w > 0.0) {
-    vec2 screen = vFilmPosition.xy * (uFilmFold.z / max(.001, vFilmPosition.z));
-    vec2 local = (screen - uFilmBox.xy) / uFilmBox.z;
-    float clearTop = 1.0 - smoothstep(uFilmFold.x, uFilmFold.y, screen.y);
-    float clearSide = smoothstep(-.69, -.55, local.x);
-    float clearText = 1.0 - smoothstep(.34, uFilmFold.w, abs(local.y));
-    diffuseColor.a *= mix(1.0, clearTop * clearSide * clearText, uFilmBox.w);
-
+    diffuseColor.a *= filmVisibility();
     vec2 p = vPreviewWin - .5;
     float edgeLight = .5 + .5 * sin(p.x * 6.0 + p.y * 3.0 + uFilmLight.x * 2.0);
     float rim = 1.0 - previewWindow(p * vec2(1.006, 1.0096) + .5);
@@ -395,6 +388,7 @@ function useProjectLoopTexture(src: string | undefined) {
 }
 
 type ProjectPanel = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+type ProjectFrame = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
 export function ProjectPreviewOverlay() {
     const { viewport, size } = useThree();
@@ -434,6 +428,10 @@ export function ProjectPreviewOverlay() {
     const width = reel.compact ? viewport.width * reel.previewWidth / size.width
         : viewport.width * cfg.WIDTH_FRACTION * tuning.sizeMult;
     const height = width / cfg.ASPECT;
+    const frameGeometry = useMemo(() => createProjectFrame(width), [width]);
+    useEffect(() => () => frameGeometry.dispose(), [frameGeometry]);
+    const frames = useRef<(ProjectFrame | null)[]>([]);
+    const frameUniforms = useMemo(() => projectsData.map(() => ({ ...previewUniforms, uOpacity: { value: 0 } })), []);
     const bleedSpanX = 1 + 2 * cfg.GLITCH_BLEED[0];
     const bleedSpanY = 1 + 2 * cfg.GLITCH_BLEED[1];
     const plateWidth = width * bleedSpanX;
@@ -579,6 +577,12 @@ export function ProjectPreviewOverlay() {
             panel.rotation.set(pose.pitch, pose.yaw, pose.roll, "YXZ");
             panel.material.opacity = values.opacity * pose.opacity;
             panel.renderOrder = cfg.RENDER_ORDER - Math.abs(offset);
+            const frame = frames.current[i];
+            if (frame) {
+                frame.visible = !placed;
+                frame.renderOrder = panel.renderOrder - .001;
+                frame.material.uniforms.uOpacity.value = panel.material.opacity * values.reveal;
+            }
             if (i === cursor.index && Math.abs(offset) < F.LINK_RANGE) hit = pose;
         }
         if (link) {
@@ -683,6 +687,12 @@ export function ProjectPreviewOverlay() {
                                 opacity={0} depthTest={false} depthWrite={false}
                                 onBeforeCompile={applyShader}
                             />
+                            <mesh geometry={frameGeometry} raycast={() => null}
+                                ref={(frame: ProjectFrame | null) => { frames.current[index] = frame; }}>
+                                <shaderMaterial vertexShader={frameVertex} fragmentShader={frameFragment}
+                                    uniforms={frameUniforms[index]}
+                                    transparent depthWrite={false} depthTest={false} toneMapped={false} />
+                            </mesh>
                         </mesh>
                     );
                 })}

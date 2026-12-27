@@ -4,11 +4,25 @@ import { CONFIG } from "@/config/constants";
 import { projectsData } from "@/data/content";
 import { calculateDetailsLayout } from "@/lib/detailsLayout";
 import { calculateHeroSafeZone } from "@/lib/heroSafeZone";
+import { createProjectFrame } from "@/lib/projectFrame";
 import { mobileComposition } from "@/lib/mobileComposition";
 import { createProjectFlight, advanceProjectFlight, projectPlayback, projectPose } from "@/lib/projectFlight";
 import { checkDetailsLayout, detailsLayoutViewports } from "./details-layout-contract";
 
 console.log(checkDetailsLayout());
+
+const frame = createProjectFrame(1);
+frame.computeBoundingBox();
+const span = frame.boundingBox!.getSize(new Vector3());
+const { LIP, DEPTH } = CONFIG.projectFlight;
+assert.ok(Math.abs(span.x - 1 - 2 * LIP) < 1e-6);
+assert.ok(Math.abs(span.y - 1 / CONFIG.projectPreview.ASPECT - 2 * LIP) < 1e-6);
+assert.ok(Math.abs(span.z - DEPTH) < 1e-6 && frame.boundingBox!.max.z <= 0);
+for (let i = 0; i < frame.attributes.normal.count; i++) {
+    const n = new Vector3().fromBufferAttribute(frame.attributes.normal, i);
+    assert.ok(Math.abs(n.length() - 1) < 1e-5, "The rounded edge has valid normals around its entire perimeter");
+}
+frame.dispose();
 
 const last = projectsData.length - 1;
 for (const hz of [24, 60, 120]) {
