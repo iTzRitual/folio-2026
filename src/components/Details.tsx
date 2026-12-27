@@ -6,6 +6,7 @@ import { FeaturedProjects } from "./DetailsScene/FeaturedProjects";
 import { ProjectPreviewOverlay } from "./DetailsScene/ProjectPreviewOverlay";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { Group, MathUtils } from "three";
@@ -89,17 +90,20 @@ export function Details({
   const mobile = mobileComposition(size.width, size.height);
   const direction = mobile.compact ? null : projectDirection(search);
   const editedPacing = previewPacing(search);
+  const study = useFolioStudy();
+  const portrait = prefersReducedMotion ? undefined : study?.portrait;
   const layout = useMemo(
     () =>
       calculateDetailsLayout({
         viewportWidth: size.width,
         viewportHeight: size.height,
+        portrait,
         editedPacing,
         cvProjects: direction === "cv",
         bioVariant,
         fontsReady,
       }),
-    [size.width, size.height, bioVariant, fontsReady, editedPacing, direction],
+    [size.width, size.height, bioVariant, fontsReady, editedPacing, direction, portrait],
   );
 
   const headingSize = layout.headingFontSize * pxTo3DWidth;
@@ -149,6 +153,10 @@ export function Details({
 
   const leftX = heroLeft - layout.sideOutset * pxTo3DWidth;
   const rightX = heroRight + layout.sideOutset * pxTo3DWidth;
+  const experienceInset = useMemo(
+    () => mobile.compact ? 0 : study?.experienceInset?.(layout, fontsReady) ?? 0,
+    [study, layout, fontsReady, mobile.compact],
+  );
   const bodyColumnX = leftX + layout.bodyColumnOffset * pxTo3DWidth;
   const rightTitleX = rightX - layout.skillsInset * pxTo3DWidth;
 
@@ -297,7 +305,7 @@ export function Details({
         items={experienceItems}
         headingX={leftX}
         headingY={sectionY("experience").headingY}
-        bodyX={bodyColumnX}
+        bodyX={bodyColumnX - experienceInset * pxTo3DWidth}
         bodyY={sectionY("experience").bodyY}
         bodyAnchorX="left"
         direction="leftToRight"
@@ -378,6 +386,7 @@ export function Details({
         heading={DETAILS_SECTION_HEADINGS.bio}
         quietCopy={quietCopy}
         lines={layout.bioLines}
+        showImage={!layout.portrait}
         imageX={leftX + layout.bioImageXOffset * pxTo3DWidth}
         imageY={sectionTop - layout.bioImageY * pxTo3DHeight}
         headingX={leftX + layout.bioTextOffset * pxTo3DWidth}

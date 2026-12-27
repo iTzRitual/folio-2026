@@ -9,6 +9,7 @@ import { bioImage } from "@/data/content";
 interface BioSectionProps {
     heading: string;
     lines: readonly string[];
+    showImage: boolean;
     imageX: number;
     imageY: number;
     headingX: number;
@@ -28,6 +29,7 @@ interface BioSectionProps {
 export const BioSection = memo(function BioSection({
     heading,
     lines,
+    showImage,
     imageX,
     imageY,
     headingX,
@@ -63,7 +65,7 @@ export const BioSection = memo(function BioSection({
                 letterSpacing={CONFIG.detailsLayout.LETTER_SPACING}
             />
 
-            <Suspense fallback={null}>
+            {showImage && <Suspense fallback={null}>
                 <AnimatedRevealImage
                     src={bioImage.src}
                     width={imageWidth}
@@ -77,7 +79,7 @@ export const BioSection = memo(function BioSection({
                     stagger={CONFIG.detailsTimings.BODY_STAGGER_STEP}
                     startTrigger={startTrigger}
                 />
-            </Suspense>
+            </Suspense>}
 
             {lines.map((line, index) =>
                 line === "" ? null : (

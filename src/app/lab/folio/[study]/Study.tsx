@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, useMemo } from "react";
+import { lazy, useMemo, type ComponentType, type PropsWithChildren } from "react";
 import type { Texture } from "three";
 import { FolioStudyContext, type FolioStudy } from "@/context/FolioStudyContext";
 import imprint from "@/components/FolioStudies/Imprint";
@@ -10,12 +10,16 @@ import type { StudyId } from "./studies";
 const Offset = lazy(() => import("@/components/FolioStudies/Offset"));
 const Optic = lazy(() => import("@/components/FolioStudies/Optic"));
 
-const studies: Record<StudyId, FolioStudy> = {
+type StudyProvider = { Provider: ComponentType<PropsWithChildren> };
+
+const studies: Record<StudyId, FolioStudy | StudyProvider> = {
   solo: { hideOrbit: true },
   prism: { Hero: lazy(() => import("@/components/FolioStudies/Prism")) },
   offset: { Hero: Offset },
   optic: { Film: Optic },
   imprint: { Hero: Offset, Film: Optic, loopShader: imprint },
+  portrait: { Provider: lazy(() => import("./PortraitStudy")) },
+  relay: { Provider: lazy(() => import("./RelayStudy")) },
   phosphor: { Hero: lazy(() => import("@/components/FolioStudies/Phosphor")) },
 };
 
@@ -23,6 +27,8 @@ export function Study({ id }: { id: StudyId }) {
   const study = useMemo(() => id === "phosphor"
     ? { ...studies[id], posters: new Map<string, Texture>() }
     : studies[id], [id]);
+
+  if ("Provider" in study) return <study.Provider><Home /></study.Provider>;
 
   return (
     <FolioStudyContext.Provider value={study}>

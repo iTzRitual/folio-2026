@@ -13,7 +13,14 @@ void main() {
 }
 `;
 
-export const opticFragment = `
+const exposureOnly = `
+vec3 develop(vec2 p, vec2 split, vec2 pixel, out float ridge) {
+  return exposure(p, split, pixel, ridge);
+}
+`;
+
+export function opticGlass(develop = exposureOnly) {
+  return `
 varying vec2 vPoint;
 uniform sampler2D uFrom;
 uniform sampler2D uTo;
@@ -127,7 +134,9 @@ vec3 studio(vec2 p, vec2 edge, vec3 ray, float wall, float depth, vec2 aim, floa
   return lightBox;
 }
 
-void main() {
+${develop}
+
+vec4 glassColor(vec2 size, float pan, float cornerRadius, float matte) {
   float aa = max(fwidth(vPoint.y), .0005);
   float daylight = smoothstep(.13, .78, uBg.r);
   float roll = (1. - pow(1. - uOpen, 3.)) * mix(.66, 1., uClearance);
@@ -137,12 +146,12 @@ void main() {
   float time = uTime * ${OPTIC.DRIFT};
   vec2 aim = uAim + vec2(.38 * sin(time), .31 * sin(.83 * time + .7)) * uMotion;
   aim += vec2(.32 * pulse - rise, .36 * swing + .52 * uTravel - rise);
-  vec2 bounds = vec2(span.x * .5 - .23 * pow(1. - uOpen, 4.), .5 - .445 * rise);
+  vec2 bounds = size * .5 - vec2(.23 * pow(1. - uOpen, 4.), .445 * rise);
   vec2 p = vPoint;
   p.y -= rise * (.066 - p.x * .049) + .004 * swing * p.x;
   p.x *= 1. + crown * sq(p.y / bounds.y) + .022 * rise * p.y;
   p.y *= 1. + crown * sq(p.x / bounds.x);
-  float r = min(radius + rise * .04, bounds.y);
+  float r = min(cornerRadius + rise * .04, bounds.y);
   float tear = tracking(p, pulse + rise);
   float nearEdge = smoothstep(-.12, -.014, abs(p.x) - bounds.x);
   p.x -= ${OPTIC.TEAR} * tear * (.12 + nearEdge * (.88 + .5 * pulse));
@@ -152,9 +161,7 @@ void main() {
   float cover = smoothstep(-.6 * aa, .6 * aa, depth);
   float shadow = mix(.29, .15, daylight) * lobe(min(0., depth + .005 - .012 * p.y), .018);
   if (cover == 0.) {
-    gl_FragColor = vec4(vec3(.002), shadow * roll * uClearance);
-    #include <colorspace_fragment>
-    return;
+    return vec4(vec3(.002), shadow * roll * uClearance);
   }
 
   vec2 edge = sign(p) * (max(q.x, q.y) > 0. ? normalize(corner) : vec2(step(q.y, q.x), step(q.x, q.y)));
@@ -168,10 +175,10 @@ void main() {
   vec2 glass = p + (lens.xy / -lens.z - p * .092) * (.05 + rise * .12);
   vec2 image = glass * (vec2(1.044, 1.055) + .008 * dot(p, p) + .042 * rise);
   image.y /= (.43 + roll * .57);
-  image += .002 * aim + vec2(0., .007 * swing);
+  image += .002 * aim + vec2(pan, .007 * swing);
   vec2 split = edge * (.007 * bevel * bevel) + vec2((.0007 + .0025 * nearEdge) * tear, .0011 * uTravel);
   float ridge;
-  vec3 media = exposure(image, split, aa / span, ridge);
+  vec3 media = develop(image, split, aa / span, ridge);
   float aperture = smoothstep(.01, .5, uOpen);
   float light = lobe(p.x - .38 * p.y - mix(-1.28, 1.34, uOpen), .16);
   float fresnel = pow(1. - max(0., dot(eye, normal)), 3.);
@@ -186,7 +193,15 @@ void main() {
   float glint = lobe(p.y + .56 * uDirection, .19) * lobe(p.x + .71, .15);
   surface += vec3(.76, .9, 1.) * glint * wall * lobe(uChange - .17, .082) * pulse;
   surface += abs(tear) * wall * .14;
-  gl_FragColor = sRGBTransferEOTF(vec4(clamp(surface, 0., 1.), cover * smoothstep(0., .1, uOpen) * uClearance));
+  float alpha = cover * smoothstep(0., .1, uOpen) * uClearance;
+  return sRGBTransferEOTF(vec4(clamp(mix(surface, media, matte), 0., 1.), alpha));
+}
+`;
+}
+
+export const opticFragment = opticGlass() + `
+void main() {
+  gl_FragColor = glassColor(span, 0., radius, 0.);
   #include <colorspace_fragment>
 }
 `;

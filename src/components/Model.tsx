@@ -37,6 +37,7 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
   const study = useFolioStudy();
   const desktop = !!study && !mobileComposition(size.width, size.height).compact;
   if (desktop && study.Hero) return null;
+  if (!desktop && study?.MobileModel) return <study.MobileModel />;
   return <PortfolioModel isDebug={isDebug} hideOrbit={desktop && study.hideOrbit} />;
 }
 

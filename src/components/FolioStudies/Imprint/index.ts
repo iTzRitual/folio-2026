@@ -5,13 +5,22 @@ import { ImprintRegistration } from "./registration";
 import { mobileComposition } from "@/lib/mobileComposition";
 
 const {
-  transfer, press, push, clear, enlarge, first, last, live, edge,
+  transfer, press, push, clear, enlarge, live, edge,
   stock, relief, overscan, spread, print, type, karla, fadeDelay, signature,
 } = IMPRINT;
 const { GRIP_Y, GRIP_INSET, GRIP_PRINT_RADIUS, GRIP_PRINT_FEATHER } = CONFIG.workstation.PAPER;
 const pitch = sheetWidth * paperHeight / (sheetHeight * paperWidth);
 
-const imprint = `
+type Interval = readonly [number, number];
+
+interface SignatureTiming {
+  first: Interval;
+  last: Interval;
+  rise?: Interval;
+}
+
+export function createImprint({ first, last, rise }: SignatureTiming = IMPRINT) {
+  const source = `
 uniform sampler2D uRoom;
 uniform sampler2D uPrint;
 uniform sampler2D uLetterpress;
@@ -138,7 +147,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   vec2 first = mix(start, top, grow) - firstSize * vec2(${karla.first}, ${karla.cap});
   vec2 last = mix(next, bottom, grow) - lastSize * vec2(${karla.last}, ${karla.cap});
   first = mix(first, uTitle.xy - origin, a);
-  last = mix(last, uPlate.xy - origin, b);
+  last = mix(last, uPlate.xy - origin, ${!rise ? "b" : `vec2(b, smoothstep(${rise.join(", ")}, t))`});
   firstSize = mix(firstSize, vec2(uTitle.z), a);
   lastSize = mix(lastSize, vec2(uPlate.z), b);
 
@@ -166,12 +175,13 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
 }
 `;
 
-const loop = {
-  source: imprint,
-  Registration: ImprintRegistration,
-  contactHold(width: number, height: number) {
-    return mobileComposition(width, height).compact ? undefined : IMPRINT.holdViewports;
-  },
-};
+  return {
+    source,
+    Registration: ImprintRegistration,
+    contactHold(width: number, height: number) {
+      return mobileComposition(width, height).compact ? undefined : IMPRINT.holdViewports;
+    },
+  };
+}
 
-export default loop;
+export default createImprint();

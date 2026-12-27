@@ -2,17 +2,29 @@ import { SRGBColorSpace, Vector2, VideoTexture, type Texture } from "three";
 import { OPTIC } from "@/config/studyOptic";
 import { projectsData } from "@/data/content";
 
-function startLoop(index: number) {
+function createPlayer(index: number) {
   const video = document.createElement("video");
   video.muted = true;
   video.playsInline = true;
   video.loop = true;
   video.src = projectsData[index].loop;
+  return video;
+}
+
+function releasePlayer(video: HTMLVideoElement) {
+  video.pause();
+  video.removeAttribute("src");
+  video.load();
+}
+
+function startLoop(index: number, prepared?: HTMLVideoElement) {
+  const video = prepared ?? createPlayer(index);
   const texture = new VideoTexture(video);
   texture.colorSpace = SRGBColorSpace;
 
+  let held = false;
   function playback() {
-    if (document.hidden) video.pause();
+    if (held || document.hidden) video.pause();
     else void video.play().catch(() => {});
   }
 
@@ -20,15 +32,21 @@ function startLoop(index: number) {
   document.addEventListener("visibilitychange", playback);
   return {
     texture,
+    hold(pause: boolean) {
+      if (pause === held) return;
+      held = pause;
+      playback();
+    },
     dispose() {
       document.removeEventListener("visibilitychange", playback);
-      video.pause();
       texture.dispose();
-      video.removeAttribute("src");
-      video.load();
+      if (prepared) video.pause();
+      else releasePlayer(video);
     },
   };
 }
+
+type PreparedPlayer = { index: number; video: HTMLVideoElement };
 
 function clip(index: number, poster: Texture, elapsed = 0) {
   let loop: ReturnType<typeof startLoop> | undefined;
@@ -36,9 +54,14 @@ function clip(index: number, poster: Texture, elapsed = 0) {
     index,
     poster,
     live: 0,
-    sample(dt: number) {
+    hold(pause: boolean) {
+      loop?.hold(pause);
+    },
+    sample(dt: number, prepared?: PreparedPlayer) {
       elapsed += dt;
-      if (!loop && elapsed >= OPTIC.PLAY_AFTER) loop = startLoop(index);
+      if (!loop && elapsed >= OPTIC.PLAY_AFTER) {
+        loop = startLoop(index, prepared?.index === index ? prepared.video : undefined);
+      }
       if (loop?.texture.image.error) this.live = 0;
       else if (loop && this.live < 1 && loop.texture.image.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
         if (this.live === 0) loop.texture.needsUpdate = true;
@@ -67,6 +90,22 @@ export function createReel() {
   let change = 0;
   let requested = -1;
   let held = 0;
+  let prepared: PreparedPlayer | undefined;
+
+  function preload(index: number) {
+    const video = createPlayer(index);
+    video.preload = "auto";
+    prepared = { index, video };
+    return () => {
+      if (prepared?.video === video) prepared = undefined;
+      releasePlayer(video);
+    };
+  }
+
+  function hold(pause: boolean) {
+    current?.hold(pause);
+    next?.hold(pause);
+  }
 
   function clear() {
     current?.dispose();
@@ -84,7 +123,9 @@ export function createReel() {
     return next && change >= .5 ? next : current;
   }
 
-  function advance(active: number, poster: Texture | undefined, dt: number, reduced: boolean, pressed: boolean) {
+  function advance(
+    active: number, poster: Texture | undefined, dt: number, reduced: boolean, pressed: boolean, scrollAdvance = 0,
+  ) {
     if (pressed && current) return dominant()?.index ?? null;
 
     if (reduced) {
@@ -102,7 +143,7 @@ export function createReel() {
     }
     held = requested === active ? held + dt : 0;
     requested = active;
-    if (!next && current.index !== active && poster && held >= OPTIC.PLAY_AFTER) {
+    if (!next && current.index !== active && poster && (scrollAdvance > 0 || held >= OPTIC.PLAY_AFTER)) {
       next = clip(active, poster, held);
       uniforms.uDirection.value = Math.sign(active - current.index);
     }
@@ -110,7 +151,7 @@ export function createReel() {
       const retarget = current.index !== active && next.index !== active;
       const reverse = current.index === active || (retarget && change < .5);
       const duration = retarget ? OPTIC.RETARGET_SECONDS : OPTIC.CHANGE_SECONDS;
-      change += (reverse ? -dt : dt) / duration;
+      change += (reverse ? -1 : 1) * Math.max(dt / duration, scrollAdvance);
       if (change >= 1 || change <= 0) {
         if (reverse) next.dispose();
         else {
@@ -122,8 +163,8 @@ export function createReel() {
       }
     }
 
-    uniforms.uFrom.value = current.sample(dt);
-    uniforms.uTo.value = next?.sample(dt) ?? null;
+    uniforms.uFrom.value = current.sample(dt, prepared);
+    uniforms.uTo.value = next?.sample(dt, prepared) ?? null;
     uniforms.uPrintA.value = current.live > 0 && current.live < 1 ? current.poster : null;
     uniforms.uPrintB.value = next && next.live > 0 && next.live < 1 ? next.poster : null;
     uniforms.uVideos.value.set(current.live, next?.live ?? 0);
@@ -131,5 +172,5 @@ export function createReel() {
     return dominant()?.index ?? null;
   }
 
-  return { uniforms, advance, clear };
+  return { uniforms, advance, clear, hold, preload };
 }

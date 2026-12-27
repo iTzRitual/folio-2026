@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Color, MathUtils, Vector2, type Group } from "three";
 import { useProjectPreviewTextures } from "@/components/DetailsScene/ProjectPreviewOverlay";
 import { PortfolioHtml } from "@/components/PortfolioHtml";
@@ -33,7 +33,21 @@ function syncFilmLink(anchor: HTMLAnchorElement, index: number) {
   anchor.dataset.projectFilm = project.slug;
 }
 
-function createOptic() {
+export function updateFilmLink(anchor: HTMLAnchorElement | null, displayed: number | null, visible: boolean, scale: number) {
+  if (!anchor) return;
+  if (displayed !== null) syncFilmLink(anchor, displayed);
+  anchor.toggleAttribute("hidden", displayed === null || !visible);
+  const zoom = scale === 1 ? "" : String(Math.round(scale * 10000) / 10000);
+  if (anchor.style.scale !== zoom) anchor.style.setProperty("scale", zoom);
+}
+
+export function filmClearance(stage: CvFilmProps["stage"], fold: number, height: number) {
+  const gap = stage.fontSize * C.FOLD_GAP_EM;
+  const available = (stage.previewEnd ?? stage.block) - fold - gap - height * OPTIC.MIN_FOLD_SCALE;
+  return MathUtils.smoothstep(Math.min(stage.block - fold, available), 0, stage.step * OPTIC.EXIT_ROWS);
+}
+
+export function createOptic() {
   const reel = createReel();
   const uniforms = {
     ...reel.uniforms,
@@ -65,12 +79,10 @@ function createOptic() {
   };
 }
 
-export default function Optic({ stage, active, selection, link, from, origin }: CvFilmProps) {
+export function useOptic({ stage, selection, link, origin }: CvFilmProps, group: RefObject<Group | null>) {
   const { viewport, pxTo3DWidth: unit } = useHeroLayout();
   const reduced = usePrefersReducedMotion();
-  const project = projectsData[active];
   const stills = useProjectPreviewTextures();
-  const group = useRef<Group>(null);
   const motion = useRef({ x: 0, y: 0, scroll: 0, open: 0, visible: false });
   const [{ reel, uniforms, draw, background }] = useState(createOptic);
   const bg = useSweptColor("bg", group, background);
@@ -79,16 +91,16 @@ export default function Optic({ stage, active, selection, link, from, origin }: 
 
   const width = stage.previewWidth;
   const height = width / P.ASPECT;
-  useFrame(({ pointer }, delta) => {
-    const node = group.current;
-    const m = motion.current;
-    if (!node || !project || width <= 0) {
-      if (m.open > 0) reel.clear();
-      m.open = 0;
-      m.visible = false;
-      return;
-    }
 
+  function close() {
+    const m = motion.current;
+    if (m.open > 0) reel.clear();
+    m.open = 0;
+    m.visible = false;
+  }
+
+  function sample(active: number, pointer: Vector2, delta: number, continuation?: (fold: number) => number) {
+    const m = motion.current;
     const anchor = link.current;
     const pressed = anchor?.matches(":active") ?? false;
     const dt = Math.min(delta, CONFIG.detailsReveal.MAX_FRAME_DELTA);
@@ -106,29 +118,74 @@ export default function Optic({ stage, active, selection, link, from, origin }: 
     const bottom = (origin.current - curlUniforms.uCurlBottomY.value) / unit;
     const fit = fitCvFilm(stage, stage.previewTop - m.y - height / 2, height, fold, bottom);
     const room = Math.min(stage.block - fold, bottom - stage.first, fit.room + height * (1 - OPTIC.MIN_FOLD_SCALE));
-    const gap = stage.fontSize * C.FOLD_GAP_EM;
-    const available = (stage.previewEnd ?? stage.block) - fold - gap - height * OPTIC.MIN_FOLD_SCALE;
-    const clearance = MathUtils.smoothstep(Math.min(stage.block - fold, available), 0, stage.step * OPTIC.EXIT_ROWS);
+    const minimum = continuation?.(fold) ?? 0;
+    const clearance = Math.max(minimum, filmClearance(stage, fold, height));
     const scale = clamp(1 + fit.room / height, 0, 1);
     m.visible = room >= (m.visible ? 0 : stage.fontSize * C.REENTRY_GAP_EM);
     const target = Number(m.visible);
     const advance = m.visible ? dt / OPTIC.OPEN_SECONDS : -dt / C.EXIT_SECONDS;
     m.open = reduced || room < -stage.fontSize ? target : clamp(m.open + advance, 0, 1);
-    node.scale.setScalar(scale);
-    node.position.set((stage.previewX + m.x) * unit, -(fit.top + height * scale / 2) * unit, 0);
-
-    const speed = 2 * (origin.current - m.scroll) / (viewport.height * Math.max(delta, .0001));
+    m.open = Math.max(minimum, m.open);
+    const travel = origin.current - m.scroll;
+    const speed = 2 * travel / (viewport.height * Math.max(delta, .0001));
     m.scroll = origin.current;
     draw(m.open, clearance, pointer, speed, dt, reduced, rest);
-    const displayed = m.open > 0 ? reel.advance(active, stills[project.preview], dt, reduced, pressed) : null;
+    return {
+      x: stage.previewX + m.x, top: fit.top, scale, fold, origin: origin.current / unit,
+      dt, pressed, scrollRows: Math.abs(travel) / (stage.step * unit), open: m.open, visible: m.visible && clearance > 0,
+    };
+  }
+
+  return { uniforms, sample, close, reel, stills, reduced };
+}
+
+export function OpticLink({ stage, active, selection, link, from }: Omit<CvFilmProps, "origin">) {
+  if (!projectsData[active]) return null;
+  const width = stage.previewWidth;
+  const height = width / P.ASPECT;
+  return (
+    <PortfolioHtml center style={{ pointerEvents: "none" }}>
+      <a
+        ref={link}
+        className="scene-focus block pointer-events-auto cursor-pointer"
+        style={{ width: width * projectProjection, aspectRatio: P.ASPECT, borderRadius: height * OPTIC.RADIUS * projectProjection }}
+        hidden
+        aria-keyshortcuts="ArrowLeft"
+        onFocus={() => pointAtProject(selection.current, selection.current.active, true)}
+        onBlur={() => releaseProjectFocus(selection.current)}
+        onKeyDown={(event) => {
+          const row = from.current;
+          if (event.key !== "ArrowLeft" || !row) return;
+          if (row.dataset.featuredProject !== projectsData[selection.current.active]?.slug) return;
+          event.preventDefault();
+          row.focus({ preventScroll: true });
+        }}
+        target="_blank"
+        rel="noopener noreferrer"
+      />
+    </PortfolioHtml>
+  );
+}
+
+export default function Optic(props: CvFilmProps) {
+  const { stage, active, link } = props;
+  const { pxTo3DWidth: unit } = useHeroLayout();
+  const group = useRef<Group>(null);
+  const { uniforms, sample, close, reel, stills, reduced } = useOptic(props, group);
+  const project = projectsData[active];
+  const width = stage.previewWidth;
+  const height = width / P.ASPECT;
+
+  useFrame(({ pointer }, delta) => {
+    const node = group.current;
+    if (!node || !project || width <= 0) return close();
+    const { x, top, scale, dt, open, visible, pressed } = sample(active, pointer, delta);
+    node.scale.setScalar(scale);
+    node.position.set(x * unit, -(top + height * scale / 2) * unit, 0);
+    const displayed = open > 0 ? reel.advance(active, stills[project.preview], dt, reduced, pressed) : null;
     node.visible = displayed !== null;
-    if (m.open === 0 && uniforms.uFrom.value) reel.clear();
-    if (anchor) {
-      if (displayed !== null) syncFilmLink(anchor, displayed);
-      anchor.toggleAttribute("hidden", !node.visible || !m.visible || clearance === 0);
-      const zoom = scale === 1 ? "" : String(Math.round(scale * 10000) / 10000);
-      if (anchor.style.scale !== zoom) anchor.style.setProperty("scale", zoom);
-    }
+    if (open === 0 && uniforms.uFrom.value) reel.clear();
+    updateFilmLink(link.current, displayed, visible, scale);
   });
 
   if (!project || width <= 0) return null;
@@ -146,26 +203,7 @@ export default function Optic({ stage, active, selection, link, from, origin }: 
           toneMapped={false}
         />
       </mesh>
-      <PortfolioHtml center style={{ pointerEvents: "none" }}>
-        <a
-          ref={link}
-          className="scene-focus block pointer-events-auto cursor-pointer"
-          style={{ width: width * projectProjection, aspectRatio: P.ASPECT, borderRadius: height * OPTIC.RADIUS * projectProjection }}
-          hidden
-          aria-keyshortcuts="ArrowLeft"
-          onFocus={() => pointAtProject(selection.current, selection.current.active, true)}
-          onBlur={() => releaseProjectFocus(selection.current)}
-          onKeyDown={(event) => {
-            const row = from.current;
-            if (event.key !== "ArrowLeft" || !row) return;
-            if (row.dataset.featuredProject !== projectsData[selection.current.active]?.slug) return;
-            event.preventDefault();
-            row.focus({ preventScroll: true });
-          }}
-          target="_blank"
-          rel="noopener noreferrer"
-        />
-      </PortfolioHtml>
+      <OpticLink {...props} />
     </group>
   );
 }

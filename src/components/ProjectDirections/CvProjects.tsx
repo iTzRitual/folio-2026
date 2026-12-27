@@ -25,7 +25,7 @@ import { CvFilm } from "./CvFilm";
 export default function CvProjects({ layout, leftX, top, startTrigger, headingGroupRef }: FeaturedProjectsProps) {
   const { size, viewport, pxTo3DWidth: unit } = useHeroLayout();
   const study = useFolioStudy();
-  const Film = study?.Film ?? CvFilm;
+  const Film = (layout.portrait && study?.portrait ? study.portrait.Film : study?.Film) ?? CvFilm;
   const { detailsScrollRef, progressRef, revealProgressRef } = useHeroTransition();
   const { projectStage: stage, projectLineHeight: pitch } = layout;
   const [active, setActive] = useState(-1);
@@ -99,7 +99,7 @@ export default function CvProjects({ layout, leftX, top, startTrigger, headingGr
         bodyLineHeight={pitch * unit}
         pxTo3DWidth={unit}
       />
-      <Film stage={stage} active={active} selection={selection} link={film} from={from} origin={origin} />
+      <Film layout={layout} stage={stage} active={active} selection={selection} link={film} from={from} origin={origin} />
     </group>
   );
 }

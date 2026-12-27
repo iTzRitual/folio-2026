@@ -55,6 +55,7 @@ export interface DetailsLayout {
     sideOutset: number;
     skillsInset: number;
     bioLines: string[];
+    portrait?: { sheetWidth: number; copyRight: number };
     bioImageWidth: number;
     bioImageHeight: number;
     bioImageXOffset: number;
@@ -70,6 +71,11 @@ export interface DetailsLayout {
     overflow: number;
 }
 
+export interface PortraitLayoutOptions {
+    gap: number;
+    minGutterEm: number;
+}
+
 interface DetailsLayoutInput {
     viewportWidth: number;
     viewportHeight: number;
@@ -77,6 +83,7 @@ interface DetailsLayoutInput {
     fontsReady?: boolean;
     editedPacing?: boolean;
     cvProjects?: boolean;
+    portrait?: PortraitLayoutOptions;
 }
 
 export function headingLines(heading: string): string[] {
@@ -196,6 +203,7 @@ export function calculateDetailsLayout({
     fontsReady = false,
     editedPacing = false,
     cvProjects = false,
+    portrait: portraitOptions,
 }: DetailsLayoutInput): DetailsLayout {
     if (mobileComposition(viewportWidth, viewportHeight).compact) {
         return mobileDetailsLayout(viewportWidth, viewportHeight, bioVariant, fontsReady);
@@ -339,6 +347,7 @@ export function calculateDetailsLayout({
         cursors[column] = top + height + sectionGap;
     };
 
+    let portrait: DetailsLayout["portrait"];
     const placeCvProjects = () => {
         place("projects", "left");
         const { CENTER, SIDE_GAP, WIDTH } = CONFIG.cvProjects;
@@ -373,6 +382,18 @@ export function calculateDetailsLayout({
         projectStage.fontSize = bodyFontSize;
         projectStage.step = projectLineHeight;
         projectStage.travel = 0;
+
+        if (portraitOptions && width > 0) {
+            const button = bodyFontSize * (BUTTON_PAD_X_EM + ARROW_GAP_MULT + ARROW_SIZE_MULT);
+            const copyRight = bodyColumnOffset + Math.max(
+                ...sectionLines.achievements.map(line => measure(line) + button),
+                ...sectionLines.education.map(measure),
+                ...sectionLines.courses.map(measure),
+            );
+            if (contentWidth - copyRight > bodyFontSize * portraitOptions.minGutterEm) {
+                portrait = { sheetWidth: contentWidth, copyRight };
+            }
+        }
     };
 
     place("skills", "right");
@@ -400,7 +421,7 @@ export function calculateDetailsLayout({
     const bioStep = editedPacing
         ? Math.min(viewportHeight, usableHeight + Math.max(sectionGap, viewportHeight * CONFIG.projectGallery.BIO_GAP))
         : viewportHeight;
-    const bioTopY = detailsOverflow + bioStep;
+    const bioTopY = detailsOverflow + bioStep + (portrait && portraitOptions ? viewportHeight * portraitOptions.gap : 0);
     const bioTextY = bioTopY + headingFontSize * L.BIO_CONTENT_TOP_MULT;
 
     const bioHeight = Math.max(
@@ -428,6 +449,7 @@ export function calculateDetailsLayout({
         sideOutset,
         skillsInset,
         bioLines,
+        portrait,
         bioImageWidth,
         bioImageHeight,
         bioImageXOffset: 0,

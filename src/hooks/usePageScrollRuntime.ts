@@ -40,24 +40,44 @@ export function usePageScrollRuntime({
   removeLoader,
   prefersReducedMotion,
 }: PageScrollRuntimeOptions) {
+  const study = useFolioStudy();
+  const contactHold = study?.loopShader?.contactHold;
+  const portrait = prefersReducedMotion ? undefined : study?.portrait;
+  const previousPortrait = useRef(portrait);
   const lenisRef = useRef<LenisRef>(null);
-  const contactHold = useFolioStudy()?.loopShader?.contactHold;
   const loaderScrollLeaseRef = useRef<RootScrollLockLease | null>(null);
   const [overflowViewports, setOverflowViewports] = useState(0);
 
   useEffect(() => {
     if (!enabled) return;
-    const update = () =>
-      setOverflowViewports(
-        calculateDetailsOverflowViewports({
-          viewportWidth: window.innerWidth,
-          viewportHeight: window.innerHeight,
-          editedPacing: previewPacing(window.location.search),
-          cvProjects: projectDirection(window.location.search) === "cv",
-          bioVariant,
-          fontsReady,
-        }),
-      );
+    const update = () => {
+      const input = {
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        editedPacing: previewPacing(window.location.search),
+        cvProjects: projectDirection(window.location.search) === "cv",
+        portrait,
+        bioVariant,
+        fontsReady,
+      };
+      const next = calculateDetailsOverflowViewports(input);
+      if (previousPortrait.current !== portrait && !rootScrollLock.active) {
+        const previous = calculateDetailsOverflowViewports({ ...input, portrait: previousPortrait.current });
+        const height = input.viewportHeight;
+        const before = scrollTimeline(height, previous, false).revealStart;
+        const after = scrollTimeline(height, next, false).revealStart;
+        const start = Math.min(before, after) - height / 2;
+        if (previous !== next && window.scrollY > start) {
+          const progress = Math.min(1, (window.scrollY - start) / (before - start));
+          const top = Math.round(window.scrollY + progress * (after - before));
+          const lenis = lenisRef.current?.lenis;
+          if (lenis) lenis.scrollTo(top, { immediate: true });
+          else window.scrollTo({ top, behavior: "instant" });
+        }
+      }
+      previousPortrait.current = portrait;
+      setOverflowViewports(next);
+    };
 
     update();
 
@@ -72,7 +92,7 @@ export function usePageScrollRuntime({
       window.clearTimeout(debounce);
       window.removeEventListener("resize", onResize);
     };
-  }, [enabled, bioVariant, fontsReady]);
+  }, [enabled, bioVariant, fontsReady, portrait]);
 
   useEffect(() => {
     lenisRef.current?.lenis?.resize();
