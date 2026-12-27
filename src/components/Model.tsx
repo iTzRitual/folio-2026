@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { useAnimationContext } from "@/context/AnimationContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
@@ -32,6 +33,14 @@ const FOLD_CLIP_PLANES = [FOLD_CLIP];
 useGLTF.setDecoderPath("/draco/");
 
 export default function Model({ isDebug }: { isDebug: boolean }) {
+  const { size } = useHeroLayout();
+  const study = useFolioStudy();
+  const desktop = !!study && !mobileComposition(size.width, size.height).compact;
+  if (desktop && study.Hero) return null;
+  return <PortfolioModel isDebug={isDebug} hideOrbit={desktop && study.hideOrbit} />;
+}
+
+function PortfolioModel({ isDebug, hideOrbit }: { isDebug: boolean; hideOrbit?: boolean }) {
   const animGroupRef = useRef<THREE.Group>(null);
   const transitionScaleGroupRef = useRef<THREE.Group>(null);
   const orbitAnchorRef = useRef<THREE.Group>(null);
@@ -239,7 +248,7 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
   return (
     <group>
       <group ref={orbitAnchorRef}>
-        {surface && <ProjectOrbit colliderRef={orbitCollider} entranceProgressRef={entranceProgressRef} skullGeometry={surface} skullRef={skullSurfaceRef} />}
+        {!hideOrbit && surface && <ProjectOrbit colliderRef={orbitCollider} entranceProgressRef={entranceProgressRef} skullGeometry={surface} skullRef={skullSurfaceRef} />}
       </group>
       <group position={[0, 0.1, CONFIG.model.DEPTH_Z]} ref={animGroupRef}>
         <group ref={transitionScaleGroupRef}>

@@ -6,6 +6,7 @@ import { useLenis, type LenisRef } from "lenis/react";
 import type { DeskStop } from "./deskStop";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { SceneJourneyContext, type Journey } from "@/context/SceneJourneyContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { LOOP_VIEWPORTS } from "@/lib/scrollLoop";
@@ -56,7 +57,8 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
   const pathname = usePathname();
   const reduced = usePrefersReducedMotion();
   const previewMessages = pathname === "/lab/messages" || pathname === "/lab/hands";
-  const messages = previewMessages || pathname === "/" || pathname === "/debug";
+  const study = useFolioStudy();
+  const messages = !!study || previewMessages || pathname === "/" || pathname === "/debug";
   const journey = useMemo(() => createRecordJourney(reduced, messages), [reduced, messages]);
   const visit = useCallback((stage: "desk" | "cv") => {
     const spacer = travel.current;

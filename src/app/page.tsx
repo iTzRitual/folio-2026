@@ -16,6 +16,7 @@ import { usePageScrollRuntime } from "@/hooks/usePageScrollRuntime";
 import { pageScrollEasing } from "@/lib/pageScrollMotion";
 import type { LoopVariant } from "@/lib/scrollLoop";
 import { useTheme } from "@/context/ThemeContext";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useSceneRecovery } from "@/hooks/useSceneRecovery";
 import { createDeskStop } from "@/components/RecordContact/deskStop";
 import { RecordContact } from "@/components/RecordContact/Contact";
@@ -60,7 +61,8 @@ export default function Home() {
     const preview = process.env.NODE_ENV === "development" && pathname === "/lab/loops";
     const [previewVariant, setPreviewVariant] = useState<LoopVariant>(CONFIG.scrollLoop.DEFAULT);
     const variant = preview ? previewVariant : CONFIG.scrollLoop.DEFAULT;
-    const withContact = preview || isDebug || pathname === "/" || pathname === "/lab/messages" || pathname === "/lab/hands" || pathname.startsWith("/projects/");
+    const study = useFolioStudy();
+    const withContact = !!study || preview || isDebug || pathname === "/" || pathname === "/lab/messages" || pathname === "/lab/hands" || pathname.startsWith("/projects/");
     const loopEnabled = withContact && (!prefersReducedMotion || preview);
     const fontsReady = useFontsReady();
     const themeContext = useTheme();

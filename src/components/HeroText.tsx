@@ -7,6 +7,7 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group } from "three";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useAnimationContext } from "@/context/AnimationContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { heroContent } from "@/data/content";
@@ -19,10 +20,13 @@ const LABEL_EXIT_END = CONFIG.heroText.LABEL_EXIT_END;
 
 export function HeroText() {
   const { size } = useHeroLayout();
-  return mobileComposition(size.width, size.height).compact ? <MobileHero /> : <DesktopHero />;
+  const study = useFolioStudy();
+  if (mobileComposition(size.width, size.height).compact) return <MobileHero />;
+  const Hero = study?.Hero ?? DesktopHero;
+  return <Hero />;
 }
 
-function DesktopHero() {
+export function DesktopHero() {
   const {
     viewport,
     pxTo3DWidth,
