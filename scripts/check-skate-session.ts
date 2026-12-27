@@ -5,6 +5,8 @@ import "./check-skate-drive";
 import "./check-skate-pump";
 import "./check-skate-drop";
 import "./check-skate-transition";
+import "./check-skate-respawn";
+import "./check-skate-marker";
 import "./check-skate-grind";
 import "./check-skate-slide";
 import "./check-skate-spin";

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import type { SkateFlick } from "@/lib/skate/input";
-import { rampSlope } from "@/lib/skate/park";
+import { contains, rampSlope } from "@/lib/skate/park";
 import { angleTo } from "@/lib/skate/ride";
 
 const { ride } = SKATE;
@@ -222,10 +222,17 @@ for (const portrait of [false, true]) {
     assert(events.at(-1)?.type === "bail" && events.filter(e => e.type === "bail").length === 1);
     assert(!events.some(e => e.type === "pop" || e.type === "trick"));
     until(() => b.mode === "ride", 3);
-    const restart = game.checkpoint ?? spawn;
-    near(b.x, restart.x);
-    near(b.z, restart.z);
-    near(b.y, game.checkpoint?.y ?? 0);
+    if (west) {
+      assert(game.checkpoint);
+      near(b.x, game.checkpoint.x);
+      near(b.z, game.checkpoint.z);
+      near(b.y, game.checkpoint.y);
+    } else {
+      assert.equal(game.checkpoint, null);
+      assert(Math.abs(b.x - start.x) < .02 && b.z < bounds.front && b.z > spawn.z);
+      assert(!game.park.boosts.some(zone => contains(zone, b.x, b.z)));
+      near(b.y, game.park.groundHeight(b.x, b.z, b.y + .001));
+    }
     assert.equal(b.fallTime, 0);
     assert.equal(b.speed, 0);
     assert.equal(events.at(-1)?.type, "reset");

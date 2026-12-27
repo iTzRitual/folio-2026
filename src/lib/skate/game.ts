@@ -13,6 +13,7 @@ import { angleTo, axle, ride, spawnBoard, Trucks, underMonitor, type SkateBoard 
 import { contact, landing, slopeAt, slopeFrame, tangentVelocity } from "./surface";
 import { BOARD_SHAPE, supportPose, surfacePose } from "./support";
 import { sweptLanding } from "./terrainCollision";
+import { SafePositions, type Checkpoint } from "./respawn";
 import { SkateRoutes } from "./routes";
 import { lineFrame, makeGrindLines, type GrindLine } from "./edges";
 import { advanceGrind, catchGrind, engageGrind, steerOff, type Grind } from "./grind";
@@ -27,7 +28,6 @@ export type SkateEvent =
   | { type: "pop" | "grind" | "manual" };
 
 type Rail = Park["rails"][number];
-type Checkpoint = Readonly<Pick<SkateBoard, "x" | "y" | "z" | "heading">>;
 type Attempt = { flick: SkateFlick; nose: boolean };
 type Takeoff = "pop" | "coast" | "drop";
 type Flight = {
@@ -58,6 +58,7 @@ export class SkateGame {
   private readonly routes: SkateRoutes;
   private readonly trucks = new Trucks();
   private readonly contacts = new DeckContacts();
+  private readonly safePositions = new SafePositions();
   private saved: Checkpoint | null = null;
   private landing: number | null = null;
   private remainder = 0;
@@ -103,7 +104,18 @@ export class SkateGame {
     this.saved = null;
   }
 
-  reset(fallEnd?: number) {
+  reset() {
+    this.safePositions.reset();
+    this.restart(this.saved);
+  }
+
+  private retry(fallEnd?: number) {
+    const point = this.saved ?? this.safePositions.last(this.park);
+    this.restart(point, fallEnd);
+    if (!this.saved) this.input.waitForRelease();
+  }
+
+  private restart(point: Checkpoint | null, fallEnd?: number) {
     this.input.clear(true);
     this.trucks.reset();
     this.routes.reset();
@@ -117,9 +129,9 @@ export class SkateGame {
     this.lockout = this.holdTicks = this.buffer = this.bailTime = 0;
     this.stance = this.bank = this.slideAngle = 0;
     this.crosswise = this.manualLock = false;
-    if (this.saved) {
-      const { y, heading } = this.saved;
-      Object.assign(this.board, this.saved, { yaw: heading, ground: y });
+    if (point) {
+      const { y, heading } = point;
+      Object.assign(this.board, point, { yaw: heading, ground: y });
       this.pose();
     }
     this.emit(fallEnd === undefined ? { type: "reset" } : { type: "reset", fallEnd });
@@ -140,7 +152,7 @@ export class SkateGame {
 
   private step() {
     const { board: b, input } = this;
-    if (input.pressed("reset")) return this.reset();
+    if (input.pressed("reset")) return this.retry();
     if (b.mode === "fall") return this.fall();
     if (b.mode === "bail") return this.recover();
     const compressed = b.crouch;
@@ -189,7 +201,10 @@ export class SkateGame {
     if (this.flight) this.fly(this.flight);
     else if (this.jump) {
       if (this.jump.landed) {
-        if (this.jump.stop(b, input)) this.jump = null;
+        if (this.jump.stop(b)) {
+          this.jump = null;
+          input.waitForRelease();
+        }
       } else if (this.jump.approach(b)) this.launch("coast", b.vy, this.jump.ramp, b.vy / b.vx);
     } else if (this.rail) this.grind(this.rail);
     else if (b.wallRide) this.wall();
@@ -215,6 +230,7 @@ export class SkateGame {
       this.landing = null;
       this.launch("drop", Math.min(0, b.vy));
     }
+    this.safePositions.record(this.park, b);
     const route = this.routes.update(b);
     if (route) {
       this.emit({ type: "trick", ...route, route: true });
@@ -671,7 +687,7 @@ export class SkateGame {
   private fall() {
     const b = this.board;
     b.fallTime += dt;
-    if (b.fallTime >= b.fallEnd + SKATE.fall.duration - SKATE.fall.end) return this.reset(b.fallEnd);
+    if (b.fallTime >= b.fallEnd + SKATE.fall.duration - SKATE.fall.end) return this.retry(b.fallEnd);
     b.x += b.vx * dt;
     b.z += b.vz * dt;
     b.y += b.vy * dt - .5 * ride.gravity * dt ** 2;

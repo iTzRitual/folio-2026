@@ -224,7 +224,7 @@ function Controls({ pad, touch }: DeviceMode) {
     <dl>{rows.map(([action, key, button]) => <div key={action}>
       <dt>{action}</dt><dd>{pad ? button : key}</dd>
     </div>)}</dl>
-    <p>Set a marker before an obstacle. Retry to start from that spot until you clear it.</p>
+    <p>Retry returns you to the last safe spot. Set a marker to return to the red X instead.</p>
   </>;
 }
 

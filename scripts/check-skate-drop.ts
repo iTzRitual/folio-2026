@@ -122,7 +122,12 @@ for (const fps of [10, 30, 60, 120]) {
   game.update(tick);
   assert(!input.onLip());
   assert.equal(game.board.mode, "ride");
-  assert.equal(board.x, game.park.spawn.x);
+  assert(board.x > game.park.spawn.x && board.x < game.park.bounds.right);
+  assert.equal(board.y, 0);
+  assert.equal(board.speed, 0);
+  input.set("reset", false);
+  input.set("up", false);
+  input.set("up", true);
   for (let i = 0; i < 450 && board.y < .09; i++) game.update(tick);
   input.set("grind", true);
   game.update(tick);

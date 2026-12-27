@@ -2,7 +2,6 @@ import { MathUtils } from "three";
 import { SKATE_COLLISION } from "@/config/skateCollision";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { profileHeight } from "./course";
-import type { SkateInput } from "./input";
 import { contains, insideSolid, type Park, type Ramp } from "./park";
 import { angleTo, ride, type SkateBoard } from "./ride";
 
@@ -85,7 +84,7 @@ export class GalleryJump {
 
   get landed() { return this.touch !== null; }
 
-  stop(b: SkateBoard, input: SkateInput) {
+  stop(b: SkateBoard) {
     const touch = this.touch!;
     touch.age += tick;
     const remaining = Math.max(0, 1 - touch.age / brakeTime);
@@ -96,6 +95,6 @@ export class GalleryJump {
     b.speed = Math.hypot(b.vx, b.vz);
     b.braking = remaining > 0;
     b.boost = MathUtils.damp(b.boost, 0, 7, tick);
-    return !b.braking && (input.z >= -ride.push.release || input.pressed("up") || input.charging || input.trick);
+    return !b.braking;
   }
 }

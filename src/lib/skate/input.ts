@@ -27,6 +27,7 @@ export class SkateInput {
   private steer = 0;
   private drive = 0;
   private forward = false;
+  private blockedDrive = 0;
   private pressedAt = 0;
   private releasedAt = -Infinity;
   private nextPush = 0;
@@ -53,7 +54,9 @@ export class SkateInput {
     const left = this.spinKeys.has("left") || (this.spinUntil.get("left") ?? 0) > this.tick;
     return Number(right) - Number(left) || this.steer;
   }
-  get z() { return Number(this.wants("down")) - Number(this.wants("up")) || this.drive; }
+  private get heldDrive() { return Number(this.held("down")) - Number(this.held("up")) || this.drive; }
+  get z() { return this.blockedDrive ? 0 : Number(this.wants("down")) - Number(this.wants("up")) || this.drive; }
+
   get push() { return this.impulse; }
   get trick() { return this.queue[0]?.trick ?? null; }
   get charging() { return this.held("jump") || this.held("nose"); }
@@ -61,6 +64,14 @@ export class SkateInput {
   get nose() { return this.queue[0]?.nose ?? this.held("nose"); }
   get railWeight() { return this.charging ? this.weight : 0; }
   get grindReleased() { return this.letGo; }
+
+  waitForRelease() {
+    this.until.delete("up");
+    this.until.delete("down");
+    this.blockedDrive = Math.sign(this.heldDrive);
+    this.impulse = 0;
+    this.pressedAt = this.releasedAt = -Infinity;
+  }
 
   aimRail(x: number, y: number, threshold: number) {
     this.weight = Math.abs(y) >= threshold && Math.abs(x) <= Math.abs(y) * SKATE_GRIND.weightCone ? -Math.sign(y) : 0;
@@ -73,6 +84,8 @@ export class SkateInput {
   }
 
   private pedal() {
+    if (this.heldDrive * this.blockedDrive > 0) return;
+    this.blockedDrive = 0;
     const active = this.held("up") || -this.drive >= (this.forward ? timing.release : timing.engage);
     if (this.held("down") || this.held("brake") || this.drive > timing.release) {
       this.forward = active;
@@ -196,6 +209,7 @@ export class SkateInput {
   }
 
   clear(keepDrive = false, keepReplay = false) {
+    this.blockedDrive = 0;
     this.letGo = false;
     if (!keepReplay || this.trace.phase !== "released") this.trace.clear();
     if (keepDrive) {

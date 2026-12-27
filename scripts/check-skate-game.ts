@@ -384,11 +384,16 @@ for (const portrait of [false, true]) {
   tap("KeyR");
   run(tick);
   assert.equal(events.at(-1)?.type, "reset");
-  assert.equal(board.x, game.park.spawn.x);
+  const approach = board.x;
+  assert(approach > game.park.spawn.x && approach < game.park.rails[0].x1);
   assert.equal(board.z, game.park.spawn.z);
   assert(input.held("up") && !input.wants("grind"));
   run(tick);
-  assert(board.x > game.park.spawn.x && board.vx > 0);
+  assert.equal(board.x, approach);
+  key("KeyW", false);
+  key("KeyW", true);
+  run(tick);
+  assert(board.x > approach && board.vx > 0);
   dispose();
 }
 

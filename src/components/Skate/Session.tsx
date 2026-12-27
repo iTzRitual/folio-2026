@@ -15,6 +15,7 @@ import { useStudioScreen } from "../Workstation/StudioRoom";
 import { SkateHud } from "./Hud";
 import { createScoreboard } from "./Scoreboard";
 import { Board } from "./Board";
+import { Marker } from "./Marker";
 import { createPointerTrail } from "./PointerTrail";
 import { Sparks } from "./Sparks";
 import { SkatePark } from "./Park";
@@ -171,6 +172,7 @@ export function Session({ portrait, audio, close }: {
     </mesh>
     <SkatePark park={run.game.park} board={run.game.board} time={run.time} portrait={portrait} />
     <Board run={run} reduced={reduced} feed={rig.feed} />
+    <Marker game={run.game} feed={rig.feed} />
     {!reduced && <Sparks run={run} />}
     <Html calculatePosition={origin} onOcclude={() => {}} wrapperClass="workstation-control-overlay" zIndexRange={[6, 6]}>
       <SkateHud run={run} trail={trail} />

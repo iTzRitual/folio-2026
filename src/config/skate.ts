@@ -3,6 +3,7 @@ import { SKATE_PARK } from "./skatePark";
 export const SKATE = {
   pad: { deadZone: .17, pull: .62, release: .32, side: .84, diagonal: .34, scoop: .68, windowMs: 135 },
   sparks: { count: 18, life: .145, rate: 104 },
+  respawn: { sampleTime: .05, clearance: .65, capacity: 12, spacing: .5 },
   fall: {
     duration: .93, start: .065, end: .45, flakes: 1050, pitch: 3.8, roll: 1.65,
     drift: .14, life: .47, depth: .43, rebuild: .52, gatherSpeed: .18, maxFlakePixels: 7,
