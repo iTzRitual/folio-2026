@@ -4,7 +4,7 @@ import { useFrame, useLoader } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { BackSide, ShaderMaterial } from "three";
 import { CONFIG } from "@/config/constants";
-import { studioSky } from "@/config/debugSettings";
+import { studioSky, type DebugSettings } from "@/config/debugSettings";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { WorkstationTextureLoader } from "../Workstation/WorkstationTextureLoader";
@@ -48,10 +48,22 @@ const fragmentShader = `
   }
 `;
 
+const valleyMaps = [valley.src, lake.src];
+const windowMaps = {
+  moon: [moonlit.src, lake.src],
+  sunset: valleyMaps,
+  day: valleyMaps,
+};
+
+export function preloadWindow(lighting: DebugSettings["lighting"]) {
+  useLoader.preload(WorkstationTextureLoader, windowMaps[studioSky(lighting)]);
+}
+
 export function WindowLandscape() {
   const { lighting } = useDebugSettings();
-  const night = studioSky(lighting) === "moon";
-  const [map, mask] = useLoader(WorkstationTextureLoader, [night ? moonlit.src : valley.src, lake.src]);
+  const sky = studioSky(lighting);
+  const night = sky === "moon";
+  const [map, mask] = useLoader(WorkstationTextureLoader, windowMaps[sky]);
   const material = useRef<ShaderMaterial>(null);
   const reduced = usePrefersReducedMotion();
   const uniforms = useMemo(() => ({

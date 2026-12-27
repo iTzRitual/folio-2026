@@ -8,7 +8,7 @@ import { HeroText } from "./HeroText";
 import { Header } from "./Header";
 import { HeroLayoutProvider } from "../context/HeroLayoutProvider";
 import { PortfolioEffects } from "./Effects/PortfolioEffects";
-import { Stats, PerformanceMonitor, useEnvironment, useGLTF, useProgress } from "@react-three/drei";
+import { Stats, PerformanceMonitor, useEnvironment, useGLTF, useProgress, useTexture } from "@react-three/drei";
 import { Details } from "./Details";
 import { CurlEdgeFade } from "./DetailsScene/CurlEdgeFade";
 import { CaseStudyScene } from "./DetailsScene/CaseStudyScene";
@@ -37,17 +37,25 @@ import { SceneMotionProvider } from "@/context/SceneMotionContext";
 import { SceneVisibilityContext } from "@/context/SceneVisibilityContext";
 import { OrbitSignalContext, useOrbitSignal } from "@/context/OrbitSignalContext";
 import { portraitDesk } from "@/lib/mobileComposition";
+import { SceneJourneyContext } from "@/context/SceneJourneyContext";
+import { bioImage, PROJECT_ORBIT_MEDIA } from "@/data/content";
+import { LINK_ARROW_URL } from "@/hooks/useColorTexture";
+import { preloadSleeve } from "./RecordContact/Sleeve";
+import { preloadWindow } from "./WindowLandscape";
 
 const W = CONFIG.workstation;
 const roomModels = [
   W.KEYBOARD_MODEL_URL, W.DESK_MODEL_URL, W.TURNTABLE_MODEL_URL, W.SPEAKER_MODEL_URL,
-  W.CABINET_MODEL_URL, W.CONTROLLER_MODEL_URL, W.SKATEBOARD_MODEL_URL,
+  W.CABINET_MODEL_URL, W.SKATEBOARD_MODEL_URL,
   W.MOUSE_MODEL_URL, W.MOUSE_PAD_MODEL_URL, W.WINDOW_MODEL_URL,
 ];
 
 if (typeof window !== "undefined") {
   useGLTF.preload(CONFIG.model.MODEL_URL);
-  useGLTF.preload(CONFIG.workstation.CRT_MODEL_URL);
+  useTexture.preload(PROJECT_ORBIT_MEDIA.preview);
+  useTexture.preload(LINK_ARROW_URL);
+  useTexture.preload(bioImage.src);
+  useGLTF.preload(W.CRT_MODEL_URL);
   useEnvironment.preload({ files: CONFIG.workstation.ENVIRONMENT_URL });
   if (portraitDesk(window.innerWidth, window.innerHeight)) {
     useGLTF.preload(CONFIG.mobile.DESK.HEADPHONES_URL);
@@ -56,6 +64,7 @@ if (typeof window !== "undefined") {
     }
   } else {
     useGLTF.preload(W.HEADPHONES_MODEL_URL);
+    useGLTF.preload(W.CONTROLLER_MODEL_URL);
   }
   if (W.LIGHTING_MODE === "day") useLoader.preload(WorkstationTextureLoader, CONFIG.mobile.DESK.FLOOR_URL);
   for (const url of roomModels) useGLTF.preload(url);
@@ -188,6 +197,14 @@ export default function Scene({
 }) {
   const eventWrapperRef = useRef<HTMLDivElement>(null!);
   const sceneVisible = useContext(SceneVisibilityContext);
+  const journey = useContext(SceneJourneyContext);
+  const { lighting } = debugSettings;
+  useEffect(() => {
+    if (journey?.skyline) useLoader.preload(WorkstationTextureLoader, W.WINDOW_VIEW.url);
+    else preloadWindow(lighting);
+    if (journey?.contact) preloadSleeve(Boolean(journey.contact.messages));
+  }, [journey, lighting]);
+
   useEffect(() => {
     if (startAnimation || !onAssetProgress) return;
     const report = ({ loaded, total }: ReturnType<typeof useProgress.getState>) => {

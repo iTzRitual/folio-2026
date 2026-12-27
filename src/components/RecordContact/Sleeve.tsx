@@ -1,6 +1,7 @@
 "use client";
 
 import { useFrame, useLoader } from "@react-three/fiber";
+import { useGLTF } from "@react-three/drei";
 import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
 import { MathUtils, Matrix4, TextureLoader, type Mesh, type Group, type Object3D } from "three";
 import type { Journey } from "@/context/SceneJourneyContext";
@@ -22,6 +23,14 @@ import { createVinyl } from "./vinyl";
 const record = CONFIG.workstation.VINYL;
 const flat = -Math.PI / 2;
 const ContactPhone = lazy(() => import("./ContactPhone"));
+const sleeveMaps = [contactSheet.pages[0], record.LABEL];
+
+export function preloadSleeve(withPhone: boolean) {
+  useLoader.preload(WorkstationTextureLoader, sleeveMaps);
+  useLoader.preload(TextureLoader, record.GROOVES);
+  useGLTF.preload(CONFIG.workstation.PAPER.HAND_URL);
+  if (withPhone) useGLTF.preload(CONFIG.mobile.PHONE.MODEL_URL);
+}
 
 function pixelPlane(w: number, h: number, px: number, py: number) {
   return new Matrix4().set(
@@ -50,8 +59,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const { workstation: w } = useDebugSettings();
   const { x, y, z } = w.turntablePosition;
   const arm = useMemo(() => model.getObjectByName("Tonearm_Pivot"), [model]);
-  const ink = useLoader(WorkstationTextureLoader, contactSheet.pages[0]);
-  const label = useLoader(WorkstationTextureLoader, record.LABEL);
+  const [ink, label] = useLoader(WorkstationTextureLoader, sleeveMaps);
   const grooves = useLoader(TextureLoader, record.GROOVES);
   const vinyl = useMemo(() => createVinyl(label, grooves), [label, grooves]);
   const stock = useMemo(() => paperTexture(), []);
