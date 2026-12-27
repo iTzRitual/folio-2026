@@ -1,7 +1,9 @@
 const desk = { left: -.65, right: 1.25, back: -.6995, front: .1195, thickness: .0448, endBevel: .00364, sideBevel: .008 };
 
+const boardLength = .062;
+
 export const SKATE_PARK = {
-  boardLength: .072,
+  boardLength, scale: boardLength / .072,
   landings: [.37, .465, .56, .655, .75, .845],
   drop: { height: .58, duration: .37, rebound: .105, bounce: .008, tilt: .06 },
   desk,

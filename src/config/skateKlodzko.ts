@@ -4,13 +4,27 @@ import { SKATE_PARK } from "./skatePark";
 const { desk } = SKATE_PARK;
 const { CABINET_POSITION, CABINET_SIZE } = CONFIG.workstation;
 const length = 35, depth = 14;
-const left = CABINET_POSITION.x - CABINET_SIZE.x / 2;
-const right = desk.right - desk.sideBevel;
-const unit = (right - left) / (length + 2.6);
-const back = desk.front - desk.endBevel;
+const span = (desk.right - desk.sideBevel - (CABINET_POSITION.x - CABINET_SIZE.x / 2)) * SKATE_PARK.scale;
+const unit = span / (length + 2.6);
+const end = {
+  toe: 31.8, corner: 3.6, skew: .79, radius: .38, run: 1.72, height: 1.5, width: 8.86,
+  channel: { run: 2.08, height: 1.24, entry: .58, lip: .18 },
+  bank: { run: 2.45, height: 1.05, entry: .25, lip: .1 },
+  vert: [10.52, 12.22], vertRun: 1.86, vertHeight: 1.88, platform: .34,
+} as const;
+const wall = end.toe - end.skew * end.corner;
+const recess = (length - wall) * unit;
+const right = desk.right + recess;
+const left = right - span;
+const seam = desk.front - desk.endBevel;
+const back = seam + SKATE_PARK.boardLength * .62;
 
 export const KLODZKO = {
-  length, depth, unit,
+  length, depth, unit, recess, seam,
+  alcove: {
+    wall, lead: .4, ceiling: .82, overrun: .66, open: .31, rear: "#777c76",
+    back: CONFIG.workstation.WINDOW_POSITION.z - .07 + CONFIG.workstation.WALL_SIZE.z / 2,
+  },
   origin: { x: right - length * unit, z: back },
   bounds: { left, right, back: desk.back + desk.endBevel, front: back + depth * unit },
   overview: { angle: .81, yaw: .28, center: .27, width: .92, height: .78, wallTop: 2.44, tiltLead: 2.4, end: .69 },
@@ -19,6 +33,7 @@ export const KLODZKO = {
     lead: .27, reach: .15, tracking: 11, anticipation: 6, lift: 6.5, framing: 3.8,
     ground: .79, air: .31, rise: .47, biasX: .24, biasY: .31,
     safeX: .66, safeY: .55, screenX: .81, screenY: .9,
+    portrait: .52, portraitYaw: .48,
     wallStart: .65, wallEnd: 1.4, wallYaw: .32, wallAngle: .56,
     deskStart: .43, deskEnd: -.66, deskDistance: 1.56, deskAngle: .54,
   },
@@ -28,12 +43,7 @@ export const KLODZKO = {
     copingEnd: 5.95, mellowAt: 7.4,
     pocket: [8.25, 10.25], inset: .82, pad: [7.28, 11.28], padDepth: .9, padRise: .17,
   },
-  end: {
-    toe: 31.8, corner: 3.6, skew: .79, radius: .38, run: 1.72, height: 1.5, width: 8.86,
-    channel: { run: 2.08, height: 1.24, entry: .58, lip: .18 },
-    bank: { run: 2.45, height: 1.05, entry: .25, lip: .1 },
-    vert: [10.52, 12.22], vertRun: 1.86, vertHeight: 1.88, platform: .34,
-  },
+  end,
   dome: { x: 28.05, z: 6.5, radius: 1.55, height: .34 },
   roller: { left: 9.25, right: 12.65, z: 2.62, width: .82, height: .34 },
   pyramid: { left: 17.85, right: 22.9, z: 3.14, width: .82, height: .42, shoulder: .48 },

@@ -367,7 +367,7 @@ export class SkateGame {
       && b.x > west.left - axle && b.z >= west.back && b.z <= west.front && b.vy < 0 && b.y <= west.profile[0][1])
       b.x = west.left;
     const supported = park.supported(b.x, b.z);
-    b.ground = !supported ? 0 : park.terrain && b.z >= park.terrain.back
+    b.ground = !supported ? 0 : park.terrain?.includes(b.x, b.z)
       ? sweptLanding(park.ramps, b, x, before, z)
       : park.groundHeight(b.x, b.z, Math.max(before, b.y) + SKATE_COLLISION.step, surface);
     const touching = supported && b.y <= b.ground;

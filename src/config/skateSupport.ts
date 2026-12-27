@@ -2,7 +2,7 @@ import { SKATE_PARK } from "./skatePark";
 
 const unit = SKATE_PARK.boardLength / 72;
 export const BOARD_SHAPE = {
-  halfLength: 36 * unit, halfWidth: 9.41367 * unit, top: 4.3121 * unit, bottom: -7.41318 * unit,
+  unit, halfLength: 36 * unit, halfWidth: 9.41367 * unit, top: 4.3121 * unit, bottom: -7.41318 * unit,
   clearance: 7.31147 * unit,
   front: 22.51763 * unit, rear: -20.59459 * unit, frontY: -4.78533 * unit, rearY: -4.9984 * unit,
   track: 7.602485 * unit, radius: 2.41491 * unit, wheelWidth: 2.86211 * unit, shoulder: .71553 * unit,

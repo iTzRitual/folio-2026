@@ -12,6 +12,11 @@ const epsilon = 1e-9;
 function corner(side: number, x: number, z: number, m1: number, m2: number, radius: number) {
   const scale1 = Math.hypot(1, m1), scale2 = Math.hypot(1, m2);
   const a = -Math.atan(m1), b = -Math.atan(m2);
+  const stations = Array.from({ length: 45 }, (_, i) => i / 44);
+  if (a * b < 0) {
+    const extreme = a / (a - b);
+    if (!stations.some(t => Math.abs(t - extreme) < epsilon)) stations.splice(Math.ceil(extreme * 44), 0, extreme);
+  }
   const cz = z + side * radius * (scale1 - scale2) / (m1 - m2);
   const cx = x + m1 * (cz - z) - side * radius * scale1;
   const az = -side * m1 / scale1, bz = -side * m2 / scale2;
@@ -55,7 +60,7 @@ function corner(side: number, x: number, z: number, m1: number, m2: number, radi
             const z = end * i / divisions;
             rows.push(point(at(d, z), z));
           }
-          for (let i = 0; i <= 44; i++) rows.push(radial(d, i / 44));
+          for (const t of stations) rows.push(radial(d, t));
         } else rows.push(last(d, from));
         const [x, z] = rows.at(-1)!;
         const [ex, ez] = to === null ? point(at(d, limit), limit) : last(d, to);
@@ -65,13 +70,46 @@ function corner(side: number, x: number, z: number, m1: number, m2: number, radi
       },
     };
   }
-  return { radial, at, sweep, last, az, bz, cz };
+  return { radial, at, sweep, last, az, bz, cz, frame };
 }
 
 const intersection = hip.exit * depth / (hip.entry + hip.exit);
 export const west = corner(-1, hip.toe - hip.entry * intersection, intersection, -hip.entry, hip.exit, hip.radius);
 export const east = corner(1, end.toe, end.corner, end.skew, 0, end.radius);
 export const join = east.cz;
+
+function alcoveTurn() {
+  const { wall, lead } = site.alcove;
+  const angle = Math.atan(end.skew);
+  const radius = (end.run - lead * end.skew) / (1 - Math.cos(angle));
+  const toe = wall - end.run;
+  const cx = toe + radius, cz = -lead - radius * Math.sin(angle);
+  const turn: Bend = {
+    frame(x, z) {
+      const dx = X(cx) - x, dz = z - Z(cz);
+      if (dz <= 0) return { u: x - X(toe), dx: 1, dz: 0 };
+      if (dz >= end.skew * dx) return east.frame(x, z);
+      const distance = Math.hypot(dx, dz);
+      return { u: H(radius) - distance, dx: dx / distance, dz: -dz / distance };
+    },
+    includes(x, z) {
+      return x >= atDepth(start, z) - epsilon && x <= atDepth(lip, z) + epsilon;
+    },
+    rows(u) {
+      const r = radius - u / unit;
+      const path = Array.from({ length: 65 }, (_, i) => {
+        const a = angle * i / 64;
+        return point(cx - r * Math.cos(a), cz + r * Math.sin(a));
+      });
+      path.push(point(east.at(u / unit, 0), 0));
+      return path;
+    },
+  };
+  const start = turn.rows(0), lip = turn.rows(H(end.run));
+  return { toe, cz, turn };
+}
+
+export const mini = alcoveTurn();
 const near = hip.toe / Math.hypot(1, hip.entry);
 const far = hip.toe / Math.hypot(1, hip.exit);
 const perimeterA = west.cz + (hip.radius + near) * west.az;

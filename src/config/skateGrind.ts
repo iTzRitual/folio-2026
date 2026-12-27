@@ -1,3 +1,5 @@
+import { SKATE_PARK } from "./skatePark";
+
 export const SKATE_GRIND = {
   railRadius: .017,
   edgeRadius: .0075,
@@ -11,7 +13,7 @@ export const SKATE_GRIND = {
   weightCone: .46,
   truckPitch: .24,
   slidePitch: .285,
-  slideReach: .03,
+  slideReach: .03 * SKATE_PARK.scale,
   slideCapture: 30,
   capture: 46,
   drag: .085,

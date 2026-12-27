@@ -286,7 +286,7 @@ for (const pad of [false, true]) {
           if (i === 27) assert(gap < .0004, trick + " floats above the bar by " + gap);
         }
         assert(Math.abs(Math.cos(board.yaw) ** 2 - Number(!slide)) < .02);
-        if (slide) assert(Math.abs(board.z - rail.z1) > .027);
+        if (slide) assert(Math.abs(board.z - rail.z1) > BOARD_LENGTH * .375);
         else assert(Math.abs(board.z - rail.z1) < .001);
         assert.equal(Math.sign(board.pitch), weight * (move === "shove" ? 1 : -1));
         until(() => board.mode === "ride", trick + " exit");

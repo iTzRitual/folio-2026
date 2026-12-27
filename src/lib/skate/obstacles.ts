@@ -186,7 +186,8 @@ export class Obstacles {
       b.vz = Math.max(0, b.vz);
       moved = true;
     }
-    const right = pose.x + hull.maxX - CONFIG.workstation.RIGHT_WALL_X + skin;
+    const wall = park.terrain ? park.bounds.right : CONFIG.workstation.RIGHT_WALL_X;
+    const right = pose.x + hull.maxX - wall + skin;
     if (right > 0 && (park.terrain || !park.ramps.some(part => part.right === park.bounds.right && part.axis === "x" &&
       b.z >= part.back && b.z <= part.front))) {
       pose.x -= right;

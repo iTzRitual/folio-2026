@@ -7,6 +7,7 @@ import { KLODZKO } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
 import { PARK_LANDINGS, type Park } from "@/lib/skate/park";
 import { useStudioSubject } from "../Workstation/StudioRoom";
+import { Alcove } from "./Alcove";
 import { concreteMap } from "./Concrete";
 import { klodzkoGeometry } from "./KlodzkoGeometry";
 
@@ -49,8 +50,9 @@ export function SkatePark({ park, time }: { park: Park; time: Clock }) {
     panel.current.scale.z = t;
   }, .62);
   return <group ref={group} name="DeskSkatepark">
-    <group ref={panel} position-z={KLODZKO.origin.z}>
-      <mesh geometry={base} position-z={-KLODZKO.origin.z} raycast={noRaycast}>
+    <Alcove time={time} />
+    <group ref={panel} position-z={KLODZKO.seam}>
+      <mesh geometry={base} position-z={-KLODZKO.seam} raycast={noRaycast}>
         <meshStandardMaterial vertexColors map={map} roughness={1} />
       </mesh>
     </group>

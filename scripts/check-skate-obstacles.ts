@@ -108,7 +108,7 @@ for (const [portrait, tablet] of [[false, 0], [true, 0], [true, 1]] as const) {
     const { start, advance, b, park } = run(portrait, tablet);
     start(park.keyX, park.spawn.z, -Math.PI / 2);
     advance(80);
-    near(b.z, -.075, .001);
+    near(b.z + BOARD_SHAPE.halfLength, -.039, .001);
     near(b.y, 0);
     assert(b.speed < .01);
   }
@@ -189,7 +189,7 @@ for (const [x, z] of [[.055, -.375], [.51, -.56]]) {
 {
   const park = testPark(false), b = spawnBoard(park);
   const hull = new BoardHull(), obstacles = new Obstacles();
-  Object.assign(b, { mode: "air", x: .055, z: -.36, y: .007, vy: .25 });
+  Object.assign(b, { mode: "air", x: .055, z: -.36, y: park.tunnel.height - BOARD_SHAPE.top - BOARD_SHAPE.clearance + .001, vy: .25 });
   Object.assign(b.support, { x: b.x, y: b.y + BOARD_SHAPE.clearance, z: b.z });
   hull.update(b.support);
   assert(!obstacles.resolve(park, b, hull, { ...b, y: .005 }));

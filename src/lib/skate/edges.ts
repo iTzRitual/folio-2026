@@ -155,7 +155,14 @@ export function makeGrindLines(park: Park): GrindLine[] {
     return rail.profile ? path(source, rail.profile) : level(source, rail.x1, rail.x2, rail.y, park);
   });
   if (park.edges) {
-    for (const { profile, ...edge } of park.edges) lines.push(path(edge, profile));
+    for (const { profile, ...edge } of park.edges) {
+      const start = park.bounds.back + reach;
+      if (edge.axis === "z" && edge.trace && profile[0][0] < start) {
+        const trim = (points: Ramp["profile"]): Ramp["profile"] =>
+          [[start, interpolate(points, start)], ...points.filter(([z]) => z > start)];
+        lines.push(path({ ...edge, trace: trim(edge.trace) }, trim(profile)));
+      } else lines.push(path(edge, profile));
+    }
     return lines;
   }
   for (const ramp of park.ramps) {

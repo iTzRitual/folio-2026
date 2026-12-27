@@ -50,7 +50,7 @@ export type Course = {
   ramps: Ramp[];
   rails: Rail[];
   edges?: Edge[];
-  terrainBack?: number;
+  onTerrain?: (x: number, z: number) => boolean;
   gaps: (ParkBox & { name: string; points: number; leftMargin?: number })[];
   boosts: (ParkBox & { vx: number; vz: number })[];
   supported(x: number, z: number): boolean;

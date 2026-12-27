@@ -60,7 +60,7 @@ function railLift(line: GrindLine, b: Contact, heading: number, pitch: number) {
   for (const [x, y] of BOARD_SHAPE.hangers) seat(x, y, inset);
   const end = Math.sign(-offset * dx) || 1;
   if (dx) seat(Math.max(casting.rear, Math.min(casting.front, -offset / (dx * c))), -maple, tread);
-  for (const [x, width, low] of SKATE_COLLISION.deckSections) seat(end * x / 1000, low / 1000, width / 1000);
+  for (const [x, width, low] of SKATE_COLLISION.deckSections) seat(end * x * BOARD_SHAPE.unit, low * BOARD_SHAPE.unit, width * BOARD_SHAPE.unit);
   return lift;
 }
 

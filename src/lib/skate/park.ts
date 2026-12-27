@@ -134,9 +134,9 @@ function createDesk(portrait: boolean, tablet: number) {
 
 export function createPark(portrait: boolean, tablet = 0, build: (context: CourseContext) => Course = createKlodzko) {
   const desk = createDesk(portrait, tablet);
-  const { terrainBack, ...course } = build(desk);
+  const { onTerrain, ...course } = build(desk);
   const { ramps } = course;
-  const terrain = terrainBack === undefined ? undefined : { back: terrainBack, surfaces: terrainContacts(ramps) };
+  const terrain = onTerrain ? { includes: onTerrain, surfaces: terrainContacts(ramps) } : undefined;
   const park = { ...course, ...desk, terrain, setDesk, supported, groundHeight };
 
   function setDesk(vertical: boolean, factor: number) {
@@ -144,7 +144,7 @@ export function createPark(portrait: boolean, tablet = 0, build: (context: Cours
     else Object.assign(park, createDesk(vertical, factor));
   }
   function groundHeight(x: number, z: number, ceiling = Infinity, riding?: Ramp) {
-    if (terrain && z >= terrain.back) return groundAt(ramps, x, z, ceiling, riding);
+    if (terrain?.includes(x, z)) return groundAt(ramps, x, z, ceiling, riding);
     const y = park.deskHeight(x, z, ceiling);
     return terrain ? y : Math.max(y, groundAt(ramps, x, z, ceiling, riding));
   }

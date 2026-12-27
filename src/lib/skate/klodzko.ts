@@ -1,5 +1,5 @@
 import { KLODZKO as site } from "@/config/skateKlodzko";
-import { atDepth, clip, east, H, join, outline, radialBump, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
+import { atDepth, clip, east, H, join, mini, outline, radialBump, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
 import type { Bend, Course, Edge, PlanPoint, Point, Profile, Rail, Ramp } from "./course";
 
 const { length, depth, unit, origin, end, hip, dome, roller, pyramid, plaza } = site;
@@ -107,11 +107,17 @@ export function createKlodzko(): Course {
   const endCurve = arc(0, end.run, end.height);
   const hipEnd = add(1, "bank", "x", endCurve, 0, join, { bend: east.sweep(0, end.run, null, null, join), local: true });
   const tall = add(1, "bank", "x", arc(end.toe, end.run, end.height), join, end.width, { quarter: true });
-  const corner = [...hipEnd.bend!.rows(H(end.run)).slice(0, -1), [tall.right, tall.front] as const];
+  const rearWall = (site.alcove.back - origin.z) / unit;
+  const ribbon = add(1, "bank", "x", arc(mini.toe, end.run, end.height), rearWall, mini.cz, { quarter: true });
+  add(1, "bank", "x", endCurve, mini.cz, 0, { bend: mini.turn, local: true });
+  const corner: PlanPoint[] = [
+    [ribbon.right, ribbon.back], ...mini.turn.rows(H(end.run)).slice(0, -1),
+    ...hipEnd.bend!.rows(H(end.run)).slice(0, -1), [tall.right, tall.front],
+  ];
   contour("Corner Coping", tall, -1, corner, "coping");
   const eastLip = corner.map(([, z]): Point => [(z - origin.z) / unit, end.height]);
   add(1, "deck", "z", eastLip, end.toe, length, {
-    bend: clip(v => X(east.at(end.run, (v - origin.z) / unit)), () => X(length), "z"),
+    bend: clip(v => atDepth(corner, v), () => X(length), "z"),
   });
   const [vertStart, vertEnd] = end.vert;
   add(1, "bank", "x", rollIn(end.channel), end.width, vertStart);
@@ -184,7 +190,7 @@ export function createKlodzko(): Course {
   ];
   return {
     ramps, rails, edges, boosts: [], supported: outline, wallRide: () => false, bounds: site.bounds,
-    terrainBack: origin.z,
+    onTerrain: (x, z) => z >= origin.z || x >= ribbon.left,
     spawn: { x: X(site.spawn.x), z: Z(site.spawn.z), yaw: 0 },
     gaps: [{ name: "Kłodzko Three", left: X(start - stairs.count * stairs.tread), right: X(start),
       back: Z(stairs.back), front: Z(stairs.front), points: 240 }],

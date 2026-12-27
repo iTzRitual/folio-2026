@@ -1,3 +1,4 @@
+import { SKATE_PARK } from "@/config/skatePark";
 import { testPark } from "./skate-test-park";
 import assert from "node:assert/strict";
 import { DeckContacts } from "@/lib/skate/collision";
@@ -73,7 +74,7 @@ for (const portrait of [false, true]) {
           if (!advance(ramp) || (b[axis ? "z" : "x"] - line) * side < -.09) break;
         }
         if (!move && index === 8) {
-          assert(b.z > line + .032 && Math.abs(b.vz) < .02 && b.y === 0, "The bank stops the nose before the trucks enter");
+          assert(b.z > line + .032 * SKATE_PARK.scale && Math.abs(b.vz) < .02 && b.y === 0, "The bank stops the nose before the trucks enter");
           input.set("up", false);
           input.set("down", true);
           const z = b.z;
@@ -101,10 +102,11 @@ for (const portrait of [false, true]) {
   const park = testPark(false);
   const contacts = new DeckContacts();
   const b = spawnBoard(park);
-  Object.assign(b, { x: -.59157, y: .00197, z: -.42551, ground: .00197 });
+  const inset = .036 - BOARD_SHAPE.halfLength;
+  Object.assign(b, { x: -.59157 - inset, y: .00197, z: -.42551, ground: .00197 });
   contacts.begin(b);
-  Object.assign(b, { x: -.59751, y: 0, z: -.42314, ground: 0, vx: -.73043, vz: .28355 });
-  Object.assign(b.support, { x: -.59774, y: .00799, z: -.42314, yaw: 3.5596, pitch: -.03107, roll: .00632 });
+  Object.assign(b, { x: -.59751 - inset, y: 0, z: -.42314, ground: 0, vx: -.73043, vz: .28355 });
+  Object.assign(b.support, { x: -.59774 - inset, y: .00799, z: -.42314, yaw: 3.5596, pitch: -.03107, roll: .00632 });
   assert(!contacts.resolve(park, b));
   assert(b.z < -.425 && Math.abs(b.vz) < 1e-8, "The record sleeve stops the outside wheels");
   assert(interference(park.ramps[4], b.support) < .001, "A stop at the record sleeve keeps the wheels above the quarter");
@@ -120,10 +122,11 @@ for (const portrait of [false, true]) {
   Object.assign(b.support, { x: 1.01078, y: .03453, z: -.50378, yaw: 7.42417, pitch: .20931, roll: .01079 });
   assert(!contacts.resolve(park, b));
   assert(b.z === -.50516 && b.y < .02737, "A truck grazing the underside of a rail can keep moving forward");
-  Object.assign(b, { x: .69097, y: .05922, z: .16315, ground: .05922 });
+  const spine = (x: number) => .656 + (x - .656) * SKATE_PARK.scale;
+  Object.assign(b, { x: spine(.69097), y: .05922, z: .16315, ground: .05922 });
   contacts.begin(b);
-  Object.assign(b, { x: .68421, y: .06029, z: .1662, ground: .0531, vx: -.81216, vy: .117, vz: .3656 });
-  Object.assign(b.support, { x: .68032, y: .06632, z: .1676, yaw: 3.48672, pitch: -.60061, roll: 4.36014 });
+  Object.assign(b, { x: spine(.68421), y: .06029, z: .1662, ground: .0531, vx: -.81216, vy: .117, vz: .3656 });
+  Object.assign(b.support, { x: spine(.68032), y: .06632, z: .1676, yaw: 3.48672, pitch: -.60061, roll: 4.36014 });
   assert(!contacts.resolve(park, b));
   assert(Math.abs(b.support.x - b.x) < .008, "The two faces of a spine cannot shift a flipping deck to opposite sides");
   for (const ramp of park.ramps.slice(10)) assert(interference(ramp, b.support) < .001);
@@ -133,9 +136,9 @@ for (const portrait of [false, true]) {
   const park = testPark(false);
   const contacts = new DeckContacts();
   const b = spawnBoard(park);
-  Object.assign(b, { x: -.15647, z: -.11517, heading: -7.61691, yaw: -7.61691 });
+  Object.assign(b, { x: -.15247, z: -.11517, heading: -7.61691, yaw: -7.61691 });
   contacts.begin(b);
-  Object.assign(b, { x: -.15518, z: -.1098, vx: .15569, vz: .64438 });
+  Object.assign(b, { x: -.15118, z: -.1098, vx: .15569, vz: .64438 });
   supportPose(park, b, b.yaw, 0, 0, undefined, b.support);
   assert(!contacts.resolve(park, b));
   assert(b.z === -.1098 && !b.vx && b.vz > .64, "Contact along the underside must not eject the tail out of the side");

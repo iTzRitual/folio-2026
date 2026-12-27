@@ -10,7 +10,7 @@ import { lineFrame, makeGrindLines } from "@/lib/skate/edges";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import { advanceGrind, catchGrind, engageGrind } from "@/lib/skate/grind";
 import { BoardHull } from "@/lib/skate/hull";
-import { boundary, H, west, X, Z } from "@/lib/skate/klodzkoPlan";
+import { boundary, H, mini, west, X, Z } from "@/lib/skate/klodzkoPlan";
 import { createDeskCamera, createOverview } from "@/lib/skate/overview";
 import { createPark } from "@/lib/skate/park";
 import { supportPose } from "@/lib/skate/support";
@@ -25,17 +25,26 @@ const pavement = [base, ...stages.slice(0, -1)].map(geometry => new Mesh(geometr
 const ray = new Raycaster(new Vector3(0, 1, 0), new Vector3(0, -1, 0));
 const overview = createOverview();
 
-near(X(35), SKATE_PARK.desk.right - SKATE_PARK.desk.sideBevel);
-near(Z(0), SKATE_PARK.desk.front - SKATE_PARK.desk.endBevel);
+const { alcove, end } = KLODZKO;
+near(X(alcove.wall), CONFIG.workstation.RIGHT_WALL_X);
+near(X(35), CONFIG.workstation.RIGHT_WALL_X + KLODZKO.recess);
+near(KLODZKO.seam, SKATE_PARK.desk.front - SKATE_PARK.desk.endBevel);
+assert(Z(0) - (CONFIG.workstation.KEYBOARD_POSITION.z + SKATE_PARK.keyboard.depth / 2) > SKATE_PARK.boardLength);
+for (const x of [-.61, -.2, .14, .5, 1]) {
+  const z = (Z(0) + KLODZKO.seam) / 2;
+  ray.ray.origin.set(x, 1, z);
+  near(ray.intersectObject(pavement[0], false)[0].point.y, 0);
+  assert(park.supported(x, z));
+}
 near((X(35) - X(0)) / (Z(14) - Z(0)), 2.5);
 assert.equal(park.boosts.length, 0);
-assert(park.ramps.every(ramp => ramp.back >= Z(0) - 1e-8 && ramp.front <= Z(14) + 1e-8));
+assert(park.ramps.every(ramp => (ramp.back >= Z(0) - 1e-8 || ramp.left >= X(mini.toe) - 1e-8) && ramp.front <= Z(14) + 1e-8));
 assert.deepEqual(park.rails.map(rail => rail.name), ["Flat Rail", "Pad Rail", "A-Frame Rail", "Down Rail"]);
 assert(!park.supported(X(-1), Z(.2)));
 assert(park.supported(X(-2), Z(5)));
 assert(!park.supported(X(-2), Z(12)));
 assert(!park.supported(X(15), Z(14.01)));
-assert(!park.supported(X(7.8), Z(-.1)));
+assert(!park.supported(SKATE_PARK.desk.left - .01, Z(-.1)));
 
 for (const [x, z, y] of [
   [7, 6, 0], [10.26, 10.64, .18], [10.81, 10.64, .36], [11.4, 10.64, .54],
@@ -147,14 +156,18 @@ for (const aspect of [320 / 940, 390 / 844, 3 / 4, 16 / 9, 21 / 9]) {
   render();
   near(initial.distanceTo(view.position), 0);
   near(rotation.angleTo(view.quaternion), 0);
+  rider.x = MONITOR_POSITION.x - SKATE.ride.turbo;
+  rig.update(rider, 0, true);
+  render();
+  const approach = view.position.clone();
   rider.vx = SKATE.ride.turbo;
-  for (let i = 0; i < 80; i++) {
+  for (let i = 0; i < 60; i++) {
     rider.x += rider.vx / 60;
     rig.update(rider, 1 / 60);
     render();
   }
   const moving = render(), movingX = project(rider.x).x;
-  assert(initial.distanceTo(view.position) > .4);
+  assert(approach.distanceTo(view.position) > .4);
   rider.vx = 0;
   rig.update(rider, 0, true);
   assert(moving < render());
@@ -165,7 +178,7 @@ for (const aspect of [320 / 940, 390 / 844, 3 / 4, 16 / 9, 21 / 9]) {
   rig.update(rider, .1);
   rig.frame(view, world, 1, 0, false);
   near(before.distanceTo(view.position), 0);
-  for (const [x, z] of [...boundary, [0, -.68], [1.18, -.4], [-.55, .1]]) {
+  for (const [x, z] of [...boundary, [0, -.68], [1.18, -.4], [-.55, .1], [park.bounds.right, .1], [park.bounds.right, Z(14)]]) {
     const y = park.groundHeight(x, z);
     Object.assign(rider, { x, z, y, ground: y, vx: 0, mode: "ride" });
     rig.update(rider, 1 / 30, true);
@@ -232,13 +245,13 @@ for (const line of lines) for (const sign of [-1, 1]) {
   const at = sign < 0 ? line.end - .003 : line.start + .003;
   const { dx, dz, cross } = lineFrame(line, at);
   const heading = Math.atan2(-sign * dz, sign * dx);
-  start(line.axis === "x" ? at : cross, line.axis === "z" ? at : cross, heading);
+  start(line.axis === "x" ? at : cross, line.axis === "z" ? at : cross, heading, line.length > 1 ? .64 : .42);
   Object.assign(board, { mode: "air", vy: -.45, y: line.heightAt(at) + .001 });
   const grind = catchGrind(lines, board, input, false);
   assert(grind && grind.line === line, `Missed ${line.name} in direction ${sign}`);
   engageGrind(grind, board, game.park);
   let exit;
-  for (let i = 0; i < 320 && !exit; i++) {
+  for (let i = 0; i < 550 && !exit; i++) {
     exit = advanceGrind(grind, board, input, game.park);
     const along = board[line.axis];
     const frame = lineFrame(line, along);
@@ -267,7 +280,7 @@ advance(90);
 assert(!trick("Kłodzko Three"));
 
 for (const [x, z, heading, speed, height] of [
-  [6.7, 6.65, 0, 0, 1.5], [28, 11.3, 0, .7, 1.88], [22, 5.4, -Math.PI / 2, .45, .94],
+  [6.7, 6.65, 0, 0, 1.5], [28, 11.3, 0, .7, 1.88], [25.9, -9, 0, .7, 1.5], [22, 5.4, -Math.PI / 2, .45, .94],
 ]) {
   start(X(x), Z(z), heading, speed);
   input.set("grind", true);
@@ -294,9 +307,54 @@ for (const portrait of [false, true]) {
 }
 
 for (const direction of [1, -1]) {
-  start(X(15), Z(direction * .7), direction * Math.PI / 2);
+  start(X(24.8), Z(direction * .7), direction * Math.PI / 2);
   assert.equal(advance(32), "ride");
   assert((board.z - Z(0)) * direction < -H(.6));
+}
+const lip = park.edges!.find(e => e.name === "Corner Coping")!;
+assert(lip.trace);
+near(lip.trace[0][0], alcove.back);
+near(lip.trace[0][1], CONFIG.workstation.RIGHT_WALL_X);
+near(lip.trace.at(-1)![0], Z(end.width));
+for (const [z, x] of lip.trace.slice(1, -1)) {
+  ray.ray.origin.set(x, 1, z);
+  near(ray.intersectObject(metal, false)[0].point.y, H(end.height + KLODZKO.coping * .6), 1e-5);
+}
+for (let z = alcove.back + .001; z < Z(.1); z += .0129) {
+  for (let x = X(mini.toe) + .001; x < X(35); x += .007) {
+    ray.ray.origin.set(x, 1, z);
+    const [hit] = ray.intersectObjects(pavement, false);
+    const y = park.groundHeight(x, z);
+    if (y > 0) near(hit.point.y, y, H(.003));
+    if (x >= X(31.3)) near(y, H(end.height));
+  }
+}
+for (const [x, z] of mini.turn.rows(H(end.run))) {
+  const { dx, dz } = mini.turn.frame(x, z);
+  const approach = H(end.run + .7);
+  start(x - approach * dx, z - approach * dz, Math.atan2(-dz, dx), .72);
+  for (let i = 0; i < 80 && board.mode === "ride"; i++) advance(1);
+  assert.equal(board.mode, "air");
+  assert(board.vy > .5);
+  near(board.y, H(end.height));
+}
+for (const z of [-.61, -.49, -.25]) {
+  start(X(31.5), z, 0);
+  assert.equal(advance(90), "ride");
+  near(board.x + SKATE_PARK.boardLength / 2, X(35), .002);
+  near(board.vx, 0);
+  near(board.y, H(end.height));
+  start(X(26.3), z, 0, .74);
+  for (let i = 0; i < 80 && board.mode === "ride"; i++) game.update(SKATE.ride.tick);
+  assert.equal(board.mode, "air");
+  assert(board.vy > .15);
+  near(board.y, H(end.height));
+}
+for (const dir of [-1, 1]) {
+  start(X(34.15), Z(dir * 6), Math.PI / 2 * dir);
+  assert.equal(advance(226), "ride");
+  assert((board.z - Z(0)) * dir < -H(5));
+  near(board.y, H(end.height));
 }
 start(X(24.4), Z(13.2), -Math.PI / 2);
 assert.equal(advance(44), "fall");

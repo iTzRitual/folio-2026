@@ -89,11 +89,11 @@ class Model {
     geometry.computeVertexNormals();
     const normals = geometry.getAttribute("normal"), colors = geometry.getAttribute("color");
     const uv = new Float32Array(normals.count * 2);
-    const { bounds, origin } = site;
+    const { bounds, alcove } = site;
     for (let i = 0; i < normals.count; i++) {
       if (normals.getY(i) > 0) {
         uv[2 * i] = (this.positions[3 * i] - bounds.left) / (bounds.right - bounds.left);
-        uv[2 * i + 1] = (bounds.front - this.positions[3 * i + 2]) / (bounds.front - origin.z);
+        uv[2 * i + 1] = (bounds.front - this.positions[3 * i + 2]) / (bounds.front - alcove.back);
       }
       const light = 1.06 + normals.getX(i) * -.4 - normals.getZ(i) * .28;
       colors.setXYZ(i, colors.getX(i) * light, colors.getY(i) * light, colors.getZ(i) * light);
@@ -106,6 +106,12 @@ class Model {
 }
 
 function slab(model: Model) {
+  const { origin } = site;
+  const left = desk.left + desk.sideBevel;
+  model.box([
+    new Vector3(left, 0, site.seam), new Vector3(left, 0, origin.z),
+    new Vector3(desk.right, 0, origin.z), new Vector3(desk.right, 0, site.seam),
+  ], desk.thickness, paint.base, paint.base);
   const polygon = boundary.map(([x, z]) => new Vector2(x, z));
   const top = boundary.map(p => vertex(p, 0));
   const bottom = top.map(p => p.clone().setY(-desk.thickness));

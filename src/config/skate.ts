@@ -1,3 +1,5 @@
+import { SKATE_PARK } from "./skatePark";
+
 export const SKATE = {
   pad: { deadZone: .17, pull: .62, release: .32, side: .84, diagonal: .34, scoop: .68, windowMs: 135 },
   sparks: { count: 18, life: .145, rate: 104 },
@@ -52,8 +54,8 @@ export const SKATE = {
     },
     crouch: { compress: .18, release: .14, extraPop: .03 },
     dropIn: {
-      alignment: .88, mount: .27, commit: .21, angle: .56, pivot: .0305,
-      tailRise: .00156, noseRise: .00193, rollOff: -.6, seat: .18,
+      alignment: .88, mount: .27, commit: .21, angle: .56, pivot: .0305 * SKATE_PARK.scale,
+      tailRise: .00156 * SKATE_PARK.scale, noseRise: .00193 * SKATE_PARK.scale, rollOff: -.6, seat: .18,
     },
     steerWindow: .026,
     holdWindow: .17,

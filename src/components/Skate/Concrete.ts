@@ -1,22 +1,22 @@
 import { CanvasTexture } from "three";
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import type { Course, PlanPoint } from "@/lib/skate/course";
-import { east, H, join, rampRows, west, X, Z } from "@/lib/skate/klodzkoPlan";
+import { east, H, join, mini, rampRows, west, X, Z } from "@/lib/skate/klodzkoPlan";
 import { railSections } from "@/lib/skate/railSections";
 import { groundAt } from "@/lib/skate/terrain";
 
-const { concrete, bounds, plaza, roller, pyramid, dome, end, unit, depth, origin } = site;
+const { alcove, concrete, bounds, plaza, roller, pyramid, dome, end, unit, depth, origin } = site;
 const { left, right, front } = bounds;
 
 export function concreteMap(park: Course) {
   const panel = document.createElement("canvas");
   panel.width = site.shadow.resolution;
-  panel.height = Math.round(panel.width * (front - origin.z) / (right - left));
+  panel.height = Math.round(panel.width * (front - alcove.back) / (right - left));
   const pen = panel.getContext("2d", { alpha: false })!;
   pen.fillStyle = "#fff";
   pen.fillRect(0, 0, panel.width, panel.height);
   const scale = panel.width / (right - left);
-  pen.setTransform(scale, 0, 0, scale, -left * scale, -origin.z * scale);
+  pen.setTransform(scale, 0, 0, scale, -left * scale, -alcove.back * scale);
   pen.lineCap = "round";
   pen.lineJoin = "round";
   pen.lineWidth = H(site.joint);
@@ -44,6 +44,12 @@ export function concreteMap(park: Course) {
     trace(corner.sweep(0, run, null, null, stop).rows(0));
     pen.stroke();
   }
+  const rear = (alcove.back - origin.z) / unit;
+  seam(mini.toe, rear, mini.toe, mini.cz);
+  trace(mini.turn.rows(0));
+  pen.stroke();
+  for (const z of [(mini.cz + rear) / 2, mini.cz]) seam(mini.toe, z, site.length, z);
+  seam(alcove.wall, 0, site.length, 0);
   seam(end.toe, join, end.toe, depth);
   for (const [i, z] of [join, end.width, ...end.vert].entries()) seam(end.toe, z, i ? site.length : end.toe + end.run, z);
   for (const point of [west.last(0, site.hip.pocket[0]), west.last(0, site.hip.pocket[1])]) {

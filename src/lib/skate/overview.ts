@@ -26,7 +26,7 @@ const limits = [
   new Vector3(X(length), H(end.height), Z(0)),
   new Vector3(X(end.toe + end.vertRun + end.platform), H(end.vertHeight), Z(end.vert[1])),
   new Vector3(bounds.left, 0, bounds.back),
-  new Vector3(bounds.right, 0, bounds.back),
+  new Vector3(bounds.right, H(end.height), bounds.back),
   new Vector3(0, SKATE_PARK.roof.height, SKATE_PARK.roof.back),
 ].map(point => {
   point.sub(center);
@@ -103,7 +103,8 @@ export function createDeskCamera() {
     if (!t || !ready) return;
     const wall = smoothstep(rider.x, follow.wallStart, follow.wallEnd);
     const desk = smoothstep(-rider.z, -follow.deskStart, -follow.deskEnd);
-    const yaw = lerp(follow.yaw, follow.wallYaw, wall);
+    const narrow = 1 - smoothstep(view.aspect, follow.portrait, 1);
+    const yaw = lerp(follow.yaw, lerp(follow.wallYaw, follow.portraitYaw, narrow), wall);
     const angle = lerp(lerp(follow.angle, follow.deskAngle, desk), follow.wallAngle, wall);
     across.set(Math.cos(yaw), 0, Math.sin(yaw));
     eye.set(-across.z * Math.cos(angle), Math.sin(angle), across.x * Math.cos(angle));
@@ -131,7 +132,9 @@ export function createDeskCamera() {
       (top - y + z * by) / (hy + by), (bottom + y + z * by) / (hy + by));
     const dx = (distance - z) * bx, dy = (distance - z) * by;
     const pan = lead.dot(across) + (right - left) * .5 * follow.biasX;
-    const tilt = lead.dot(rise) + distance * lens * follow.biasY;
+    offset.set(Math.tan(angle) < lens ? bounds.right : bounds.left, overview.wallTop, bounds.back).sub(rider);
+    const ceiling = offset.dot(rise) - lens * (distance - offset.dot(eye));
+    const tilt = Math.min(lead.dot(rise) + distance * lens * follow.biasY, ceiling);
     target.copy(rider)
       .addScaledVector(across, clamp(pan, Math.max(right - distance * hx, x - dx), Math.min(distance * hx - left, x + dx)))
       .addScaledVector(rise, clamp(tilt, Math.max(top - distance * hy, y - dy), Math.min(distance * hy - bottom, y + dy)));

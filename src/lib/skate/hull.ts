@@ -14,15 +14,15 @@ function silhouette() {
         for (let j = 1; j < (u - start) / 2; j++) {
           const t = j * 2 / (u - start);
           for (const v of [-1, 1]) {
-            const z = v * (width + (w - width) * t) / 1000;
-            shape.push(sign * (start + 2 * j) / 1000, (bottom + (low - bottom) * t) / 1000, z);
-            shape.push(sign * (start + 2 * j) / 1000, (top + (high - top) * t) / 1000, z);
+            const z = v * (width + (w - width) * t) * board.unit;
+            shape.push(sign * (start + 2 * j) * board.unit, (bottom + (low - bottom) * t) * board.unit, z);
+            shape.push(sign * (start + 2 * j) * board.unit, (top + (high - top) * t) * board.unit, z);
           }
         }
       }
       for (const v of [-1, 0, 1]) {
-        shape.push(sign * u / 1000, low / 1000, v * w / 1000);
-        shape.push(sign * u / 1000, high / 1000, v * w / 1000);
+        shape.push(sign * u * board.unit, low * board.unit, v * w * board.unit);
+        shape.push(sign * u * board.unit, high * board.unit, v * w * board.unit);
       }
     }
     const axle = sign > 0 ? board.front : board.rear;

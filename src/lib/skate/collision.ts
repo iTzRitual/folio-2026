@@ -84,7 +84,7 @@ export class DeckContacts {
           }
           b.ground = ground;
         }
-        if (!pass && b.z + hull.maxZ >= park.terrain.back && b.mode !== "grind" && this.followSurface(park, b)) continue;
+        if (!pass && park.terrain.includes(b.x + hull.maxX, b.z + hull.maxZ) && b.mode !== "grind" && this.followSurface(park, b)) continue;
       } else for (const ramp of park.ramps) {
         const pose = b.support;
         if (pose.x + hull.maxX < ramp.left || pose.x + hull.minX > ramp.right ||
