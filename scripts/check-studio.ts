@@ -7,6 +7,9 @@ import {
 } from "three";
 import { gripMaterial } from "@/components/Hands/material";
 import { openingProgress } from "@/components/FolioStudies/Entrance/progress";
+import { typeset } from "@/components/FolioStudies/Entrance/signature";
+import { numeral, wheelPose } from "@/components/FolioStudies/Entrance/wheelPose";
+import { SIGNATURE } from "@/config/studySignature";
 import { createPaperSurface } from "@/components/RecordContact/paper";
 import { crtBounce } from "@/components/Workstation/crtLight";
 import { applyDeskFinish } from "@/components/Workstation/deskFinishes";
@@ -473,3 +476,26 @@ for (const fps of [15, 30, 60, 120]) {
   assert.equal(cached.step(frame, true), 1);
 }
 console.log("PASS: entrance progress waits for both scene and workstation and remains monotonic across rates.");
+
+for (const [width, height] of [[1152, 864], [1360, 850], [1920, 1080], [2560, 1080]]) {
+  const layout = typeset(width, height);
+  const { first, last, ink } = SIGNATURE.travel;
+  const rest = wheelPose(layout, 1, 1);
+  assert.equal(wheelPose(layout, 1, first[1]).first, rest.first);
+  assert.equal(wheelPose(layout, 1, last[1]).last, rest.last);
+  assert.ok(Math.max(first[1], last[1]) <= ink[0]);
+  assert.equal(wheelPose(layout, 1, ink[0]).spread, 0);
+  const dial = rest.height;
+  for (let value = 0; value <= 100; value++) {
+    for (let row = -2; row <= 2; row++) {
+      const expected = value + row;
+      const glyphs = [0, 1, 2].map(column => numeral(value, dial, column, row));
+      if (expected < 0 || expected > 100) assert.ok(glyphs.every(g => g === null));
+      else {
+        assert.equal(glyphs.map(g => g?.char).join(""), String(expected).padStart(3, "0"));
+        assert.ok(glyphs.every(g => g && (row === 0 ? g.opacity === 1 : g.opacity < .4)));
+      }
+    }
+  }
+}
+console.log("PASS: the wheel displays consecutive values and transfers both words before fading.");

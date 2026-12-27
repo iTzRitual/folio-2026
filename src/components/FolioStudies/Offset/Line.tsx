@@ -5,6 +5,7 @@ import { MathUtils, type Group, type MeshBasicMaterial } from "three";
 import { PortfolioHtml } from "@/components/PortfolioHtml";
 import { CONFIG, FONTS } from "@/config/constants";
 import { OFFSET } from "@/config/studyOffset";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useSweptColor, type ThemeRole } from "@/context/ThemeContext";
@@ -42,6 +43,8 @@ export function Line({ kind, from, to = from, intro, reduced, reflection, childr
   const text = useRef<OutlinedText & { outlineOpacity: number; clipRect: number[] }>(null);
   const first = kind === "first";
   const name = first || kind === "last";
+  const handoff = useFolioStudy()?.entryProgress?.handoff;
+  const transfer = name && handoff ? first ? handoff.first : handoff.last : undefined;
   const sticky = kind === "sticky";
   const right = sticky || kind === "hint";
   const size = name ? titleFontSize : from[2];
@@ -74,7 +77,9 @@ export function Line({ kind, from, to = from, intro, reduced, reflection, childr
     last.dim = caseStudyStage.dim;
     last.intro = intro.current;
     const delay = first ? OFFSET.intro.first : name ? OFFSET.intro.last : OFFSET.intro.copy;
-    const entry = MathUtils.clamp((intro.current - delay) / OFFSET.intro.reveal, 0, 1);
+    const entry = transfer === undefined
+      ? MathUtils.clamp((intro.current - delay) / OFFSET.intro.reveal, 0, 1)
+      : Number(intro.current >= transfer || reduced);
     const lift = reduced ? 0 : (1 - entry) ** 4;
     const fade = sticky ? MathUtils.smoothstep(p, roleStart, roleEnd) : name ? 1 :
       1 - MathUtils.smoothstep(p, 0, kind === "role" ? .32 : .26);

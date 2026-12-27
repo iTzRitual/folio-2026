@@ -15,7 +15,11 @@ type StudyFilm = ComponentType<CvFilmProps & { layout: DetailsLayout }>;
 
 export interface FolioStudy {
   Loading?: ComponentType<LoaderProps>;
-  entryProgress?: { read(): number; publish(value: number): void };
+  entryProgress?: {
+    read(): number;
+    publish(value: number): void;
+    handoff?: { first: number; last: number };
+  };
   Hero?: ComponentType;
   MobileModel?: ComponentType;
   Film?: StudyFilm;

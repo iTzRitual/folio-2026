@@ -1,26 +1,33 @@
 "use client";
 
 import { useMemo, useRef } from "react";
-import { FolioStudyContext, type FolioStudy } from "@/context/FolioStudyContext";
 import { Entrance } from "@/components/FolioStudies/Entrance";
 import Print from "@/components/FolioStudies/Entrance/Print";
+import Wheel from "@/components/FolioStudies/Entrance/Wheel";
+import { SIGNATURE } from "@/config/studySignature";
+import { FolioStudyContext, type FolioStudy } from "@/context/FolioStudyContext";
 import { portraitStudy } from "../../folio/[study]/PortraitStudy";
 import Home from "../../../page";
+import type { EntryId } from "./entries";
 
-const print: FolioStudy = {
-  ...portraitStudy,
-  Loading: props => <Entrance {...props} Visual={Print} />,
+const openings: Record<EntryId, NonNullable<FolioStudy["Loading"]>> = {
+  print: props => <Entrance {...props} Visual={Print} />,
+  wheel: props => <Entrance {...props} Visual={Wheel} />,
 };
 
-export function Entry() {
+const signature = { first: SIGNATURE.travel.first[1], last: SIGNATURE.travel.last[1] };
+
+export function Entry({ id }: { id: EntryId }) {
   const clock = useRef(0);
   const study = useMemo(() => ({
-    ...print,
+    ...portraitStudy,
+    Loading: openings[id],
     entryProgress: {
       read: () => clock.current,
       publish: (value: number) => { clock.current = value; },
+      handoff: id === "wheel" ? signature : undefined,
     },
-  }), []);
+  }), [id]);
   return (
     <FolioStudyContext.Provider value={study}>
       <Home />
