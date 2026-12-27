@@ -88,7 +88,7 @@ export async function checkModelBrowser(devtools, sessionId, base) {
   await wait(value => value.quality === "high" && value.fragment?.rest === topology.rest, "high during held pointer");
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 840, y: 500, button: "left", buttons: 0, clickCount: 1 });
   assert.equal((await state()).fragment.geometry, topology.geometry, "Pointer movement and quality changes must retain topology");
-  for (const command of ["hide", "details", "reveal"]) {
+  for (const command of ["hide", "details", "reveal", "study"]) {
     await click(command);
     const started = await state();
     await wait(value => value.frame > started.frame + 5, command);

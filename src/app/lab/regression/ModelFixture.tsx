@@ -9,6 +9,7 @@ import { CONFIG } from "@/config/constants";
 import { HeroLayoutProvider } from "@/context/HeroLayoutProvider";
 import { HeroTransitionContextProvider, type HeroTransitionContextType } from "@/context/HeroTransitionContext";
 import type { SceneQualityTier } from "@/lib/responsiveScene";
+import { caseStudyStage } from "@/lib/caseStudyStage";
 import { SceneCapabilitiesProvider } from "@/context/SceneCapabilitiesContext";
 
 function ModelProbe({ output }: { output: RefObject<HTMLOutputElement | null> }) {
@@ -98,9 +99,15 @@ export default function ModelFixture({ initialQuality = "balanced" }: { initialQ
     loopProgressRef,
     modelAnchorRef,
   }), []);
-  const stage = (progress: number, reveal: number) => {
+  useLayoutEffect(() => () => {
+    caseStudyStage.open = false;
+    caseStudyStage.dim = 0;
+  }, []);
+  const stage = (progress: number, reveal: number, study = false) => {
     progressRef.current = progress;
     revealProgressRef.current = reveal;
+    caseStudyStage.open = study;
+    caseStudyStage.dim = study ? 1 : 0;
   };
   return (
     <main className="h-screen bg-black">
@@ -114,6 +121,7 @@ export default function ModelFixture({ initialQuality = "balanced" }: { initialQ
         <button data-command="ribbon" onClick={() => stage(CONFIG.heroAssembly.UNFOLD_END, 0)}>Ribbon</button>
         <button data-command="details" onClick={() => stage(0.95, 0)}>Details</button>
         <button data-command="reveal" onClick={() => stage(1, 0.8)}>Reveal</button>
+        <button data-command="study" onClick={() => stage(0, 0, true)}>Study</button>
         <output ref={output} data-quality={quality} data-started={started} data-samples={quality === "low" ? CONFIG.model.TRANSMISSION_SAMPLES_LOW : CONFIG.model.TRANSMISSION_SAMPLES} />
       </div>
       <Canvas camera={{ fov: CONFIG.scene.CAMERA_FOV, position: [0, 0, CONFIG.scene.CAMERA_REST_Z] }} gl={{ antialias: false }}>

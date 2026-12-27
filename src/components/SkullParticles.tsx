@@ -153,10 +153,10 @@ export function SkullParticles({
       size.height * gl.getPixelRatio();
     const state = pointer.current;
     const active =
+      running &&
       state.inside &&
       inputMode === "fine" &&
       !reducedMotion &&
-      settings.scale > 0 &&
       returning === 0 &&
       progressRef.current <= CONFIG.model.INTERACTION_LOCK_EPSILON &&
       revealProgressRef.current === 0 &&

@@ -9,6 +9,7 @@ import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { useAnimationContext } from "@/context/AnimationContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
+import { caseStudyStage } from "@/lib/caseStudyStage";
 import { curlScrimCoverY } from "@/lib/detailsCurl";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { CONFIG } from "../config/constants";
@@ -123,7 +124,7 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
 
   useFrame((state, delta) => {
     const scrollProgress = THREE.MathUtils.clamp(progressRef.current, 0, 1);
-    const workstationRevealed = revealProgressRef.current > 0.001;
+    const portfolioVisible = revealProgressRef.current <= 0.001 && caseStudyStage.dim < 1;
     const inDetails = scrollProgress >= CONFIG.model.DETAILS_POPUP_START;
     const assembly = heroAssemblyAt(scrollProgress, prefersReducedMotion, mobile.compact && !mobile.horizontal);
     const returning = loopProgressRef.current;
@@ -159,7 +160,7 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
     const foldDepthScale = modelViewport.height / viewport.height;
 
     if (orbitAnchorRef.current && animGroupRef.current) {
-      orbitAnchorRef.current.visible = !workstationRevealed && assembly.orbitOpacity > 0;
+      orbitAnchorRef.current.visible = portfolioVisible && assembly.orbitOpacity > 0;
       const orbitLift = mobile.compact && mobile.horizontal && !prefersReducedMotion
         ? -landscapeOrbitDrop(scrollProgress, size.width / size.height)
         : assembly.orbitLift;
@@ -177,7 +178,7 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
         : CLIP_DISABLED;
 
     if (animGroupRef.current) {
-      animGroupRef.current.visible = !workstationRevealed && (inDetails || assembly.opacity > 0);
+      animGroupRef.current.visible = portfolioVisible && (inDetails || assembly.opacity > 0);
       const heroYCurrent = placement.y * modelViewport.height;
       const detailsTargetY =
         modelAnchorRef.current.yFraction * modelViewport.height;
