@@ -75,6 +75,10 @@ function launch(fps: number, angle: number, stick: boolean) {
       screen.updateMatrixWorld();
       point.copy(board.support).project(screen);
       assert(Math.abs(point.x) < .91 && Math.abs(point.y) < .86);
+      if (board.support.y > H(mega.rise)) {
+        const t = Math.max(0, (alcove.back + alcove.trim.depth - board.support.z) / (screen.position.z - board.support.z));
+        assert(board.support.y + t * (screen.position.y - board.support.y) < alcove.ceiling - .01);
+      }
     }
   }
   assert(fast > nitro.speed * .98 && takeoff > 1.65);

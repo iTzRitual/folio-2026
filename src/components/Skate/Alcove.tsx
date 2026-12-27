@@ -8,7 +8,7 @@ import { Block } from "../WorkstationPrimitives";
 
 const { alcove, recess, bounds } = KLODZKO;
 const { RIGHT_WALL_X, RIGHT_WALL_DEPTH, RIGHT_WALL_COLOR, WALL_SIZE } = CONFIG.workstation;
-const { ceiling, sill } = alcove;
+const { ceiling, sill, trim } = alcove;
 const front = bounds.front + alcove.overrun;
 
 function movePanel(room: Object3D) {
@@ -35,8 +35,8 @@ export function Alcove({ time }: { time: RefObject<number> }) {
   const back = workstation.windowPosition.z - .07 + WALL_SIZE.z / 2;
   const end = back - WALL_SIZE.z + RIGHT_WALL_DEPTH;
   const base = .5 - WALL_SIZE.y / 2;
-  const depth = front - back;
-  const center = (back + front) / 2;
+  const depth = front - back - trim.depth;
+  const center = front - depth / 2;
 
   useLayoutEffect(() => {
     let room: Object3D | null = opening.current;
@@ -60,6 +60,7 @@ export function Alcove({ time }: { time: RefObject<number> }) {
 
   return <group name="SkateAlcove" ref={opening} position-x={RIGHT_WALL_X}>
     <group name="RearWallOpening" position-x={recess / 2}>
+      <Block size={[recess, trim.height, trim.depth]} position={[0, ceiling + trim.height / 2, back + trim.depth / 2]} color={trim.color} />
       <mesh position={[0, ceiling, center]} rotation-x={Math.PI / 2}>
         <planeGeometry args={[recess, depth]} />
         <meshStandardMaterial color={RIGHT_WALL_COLOR} roughness={.95} />

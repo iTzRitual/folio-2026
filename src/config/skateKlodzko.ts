@@ -25,6 +25,7 @@ export const KLODZKO = {
   length, depth, unit, recess, seam,
   alcove: {
     wall, deckEnd, lead: .4, ceiling: 1.2, sill: -desk.thickness, overrun: 1.06, open: .31, rear: "#777c76",
+    trim: { depth: .025, height: .038, color: "#b3b1a3" },
     back: CONFIG.workstation.WINDOW_POSITION.z - .07 + CONFIG.workstation.WALL_SIZE.z / 2,
   },
   lighting: {
