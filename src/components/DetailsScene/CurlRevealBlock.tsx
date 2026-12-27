@@ -12,6 +12,10 @@ import { useFrame } from "@react-three/fiber";
 import { Vector2, Vector3, type Mesh, type MeshBasicMaterial } from "three";
 import { curlDropOpacity, curlRiseOpacity } from "@/lib/detailsCurl";
 import { CONFIG } from "@/config/constants";
+import { STUDY_REVEAL } from "@/config/studyReveal";
+import { useFolioStudy } from "@/context/FolioStudyContext";
+import { useHeroLayout } from "@/context/HeroLayoutContext";
+import { mobileComposition } from "@/lib/mobileComposition";
 import { roundedCurlShader } from "@/lib/revealBlockShader";
 import type { TextBounds } from "@/lib/textBounds";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
@@ -45,6 +49,8 @@ interface CurlRevealBlockProps {
 }
 
 const ease = gsap.parseEase("power4.inOut");
+const cover = gsap.parseEase("power2.inOut");
+const clear = gsap.parseEase("power2.in");
 
 export function CurlRevealBlock(props: CurlRevealBlockProps) {
     // The wipe is one-shot. Leaving the mesh in the graph afterwards keeps it
@@ -68,6 +74,12 @@ function LineWipe({
     renderOrder = 0,
 }: CurlRevealBlockProps & { finish: (done: true) => void }) {
     const prefersReducedMotion = usePrefersReducedMotion();
+    const study = useFolioStudy();
+    const { size } = useHeroLayout();
+    const brisk = !!(study?.Hero || study?.Film) && !mobileComposition(size.width, size.height).compact;
+    const lead = brisk ? Math.min(delay * STUDY_REVEAL.lead, STUDY_REVEAL.maxDelay) : delay;
+    const write = brisk ? Math.min(duration, STUDY_REVEAL.cover) : duration;
+    const erase = brisk ? Math.min(duration, STUDY_REVEAL.uncover) : duration;
     const meshRef = useRef<Mesh>(null);
     const playhead = useRef({ waiting: 0, elapsed: 0, revealed: false });
     const center = useMemo(() => new Vector3(), []);
@@ -98,14 +110,16 @@ function LineWipe({
 
         if (!prefersReducedMotion && state.elapsed === 0) {
             state.waiting += dt;
-            if (state.waiting < delay) return;
+            if (state.waiting < lead) return;
             if (!mesh.parent?.visible) return;
             mesh.getWorldPosition(center);
             if (curlDropOpacity(center.y) < settings.MIN_VISIBLE_OPACITY || curlRiseOpacity(center.y) <= 0) return;
         }
 
         state.elapsed += dt;
-        const phase = prefersReducedMotion ? 2 : state.elapsed / duration;
+        const phase = prefersReducedMotion ? 2 : state.elapsed < write
+            ? state.elapsed / write
+            : 1 + (state.elapsed - write) / erase;
         if (!state.revealed && phase >= 1) {
             state.revealed = true;
             onHalfway();
@@ -117,7 +131,8 @@ function LineWipe({
         }
 
         const fromLeft = (direction === "leftToRight") === (phase < 1);
-        const scale = ease(phase < 1 ? phase : 2 - phase);
+        const curve = brisk ? (phase < 1 ? cover : clear) : ease;
+        const scale = curve(phase < 1 ? phase : 2 - phase);
         mesh.scale.x = Math.max(scale, .0001);
         mesh.position.x = leftEdge + width * (fromLeft ? scale / 2 : 1 - scale / 2);
         mesh.visible = true;
