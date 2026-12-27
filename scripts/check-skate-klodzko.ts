@@ -1,3 +1,4 @@
+import "./check-park-builder";
 import "./check-skate-nitro";
 import assert from "node:assert/strict";
 import { Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3 } from "three";
