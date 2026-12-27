@@ -11,6 +11,7 @@ import { typeset } from "@/components/FolioStudies/Entrance/signature";
 import { numeral, wheelPose } from "@/components/FolioStudies/Entrance/wheelPose";
 import { billboard, foilPose, followReflection, plate } from "@/components/FolioStudies/Foil/motion";
 import { FOIL } from "@/config/studyFoil";
+import { powerPose, scanPosition } from "@/components/FolioStudies/Power/motion";
 import { SIGNATURE } from "@/config/studySignature";
 import { createPaperSurface } from "@/components/RecordContact/paper";
 import { crtBounce } from "@/components/Workstation/crtLight";
@@ -579,6 +580,23 @@ for (const fps of [30, 60, 90, 144]) {
   assert.equal(followReflection(value, .2, frame), value);
 }
 console.log("PASS: reflection travel remains bounded through a stall and cannot reverse.");
+
+for (const [width, height] of [[980, 768], [1201, 1200], [1360, 850], [1920, 820], [3440, 1080]]) {
+  const layout = typeset(width, height);
+  assert.deepEqual(powerPose(layout, SIGNATURE.travel.first[1]).first, layout.first);
+  assert.deepEqual(powerPose(layout, SIGNATURE.travel.last[1]).last, layout.last);
+  let scan = scanPosition(0);
+  for (let frame = 0; frame <= 180; ++frame) {
+    const t = frame / 180;
+    const { first: a, last: b } = powerPose(layout, t);
+    const gapX = b.x + b.size * FOIL.last.bearing - a.x - a.size * (FOIL.first.bearing + FOIL.first.width);
+    const gapY = b.y - b.size * FOIL.last.top - a.y - a.size * (FOIL.first.height - FOIL.first.top);
+    assert.ok(Math.max(gapX, gapY) > 0);
+    assert.ok(scanPosition(t) >= scan);
+    scan = scanPosition(t);
+  }
+}
+console.log("PASS: the CRT scan advances while the full name unfolds without overlaps.");
 
 const delayedIntro = openingHandoff(.49);
 for (const phase of [.05, .09, .18, .24, .3, .32, .36, .44]) {

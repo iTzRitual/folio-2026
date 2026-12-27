@@ -1,0 +1,232 @@
+.sheet {
+  --halo: #7abeff;
+  --warm: #ff826c;
+  --cool: #6bc7ff;
+  --phosphor: #d7edff;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  user-select: none;
+}
+
+:global([data-theme="light"]) .sheet {
+  --halo: #466eb1;
+  --warm: #d44926;
+  --cool: #236fd5;
+  --phosphor: #1a304a;
+}
+
+.paper,
+.screen,
+.type,
+.field svg,
+.gate,
+.signal,
+.sync,
+.retrace,
+.line,
+.spot {
+  position: absolute;
+  inset: 0;
+}
+
+.paper,
+.gate,
+.retrace {
+  background: var(--bg);
+}
+
+.screen {
+  display: grid;
+  place-items: center;
+  font-family: var(--font-karla), sans-serif;
+  font-weight: 800;
+  font-kerning: normal;
+  text-rendering: geometricPrecision;
+}
+
+.sheet svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-linejoin: round;
+}
+
+.field {
+  position: relative;
+  width: var(--plate);
+  overflow: hidden;
+}
+
+.gate {
+  overflow: hidden;
+}
+
+.warm {
+  color: var(--warm);
+  opacity: .76;
+  transform: scale(.996, .984);
+}
+
+.cool {
+  color: var(--cool);
+  opacity: .94;
+  transform: scale(1.005, 1.022);
+}
+
+.video {
+  color: var(--phosphor);
+}
+
+.retrace {
+  clip-path: inset(0 0 97.7%);
+  color: var(--text-primary);
+}
+
+.beam {
+  position: absolute;
+  inset: 0;
+  width: calc(var(--plate) * var(--span));
+  height: 6px;
+  margin: auto;
+  opacity: 0;
+}
+
+.line,
+.spot {
+  margin: auto;
+  border-radius: 100%;
+  background: currentColor;
+  box-shadow:
+    0 0 3px 1px var(--halo),
+    0 0 11px 1px var(--halo),
+    0 0 36px 2px var(--halo);
+}
+
+.line {
+  height: 2px;
+  border-radius: 2px;
+}
+
+.spot {
+  width: 5px;
+  height: 5px;
+}
+
+.spot::before {
+  content: "";
+  position: absolute;
+  width: 23vmin;
+  height: 12vmin;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, var(--halo), transparent);
+  opacity: .23;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .screen:not([data-locked]) {
+    animation: vertical calc(var(--power-on) * .9) cubic-bezier(.39, 0, .56, 1) calc(var(--power-on) * .4) backwards;
+  }
+
+  .screen:not([data-locked]) + .beam {
+    opacity: 1;
+  }
+
+  .line {
+    animation: horizontal var(--power-on) linear both;
+  }
+
+  .spot {
+    animation: cathode var(--power-on) ease-out both;
+  }
+
+  .gate,
+  .signal,
+  .retrace svg {
+    transition: transform 68ms cubic-bezier(.18, .54, .38, 1);
+  }
+
+  .sync {
+    animation: sync var(--power-on) ease-out calc(var(--power-on) * .42) backwards;
+  }
+
+  .warm,
+  .cool {
+    animation: converge calc(var(--power-on) * 4) ease-out calc(var(--power-on) * .42) backwards;
+  }
+
+  .cool {
+    animation-name: focus;
+  }
+
+  .retrace {
+    animation: track 2.8s ease-in-out infinite;
+  }
+}
+
+@keyframes cathode {
+  0% { opacity: .35; transform: scale(.45); }
+  12% { opacity: 1; transform: scale(1.2); }
+  49%, 100% { opacity: 0; transform: scale(.65); }
+}
+
+@keyframes horizontal {
+  0%, 12% {
+    opacity: 0;
+    transform: scale(.004, 1.5);
+    animation-timing-function: cubic-bezier(.43, .04, .19, 1);
+  }
+  20% { opacity: 1; }
+  42% { transform: scale(1, 1); }
+  47% { opacity: .98; }
+  67%, 100% { opacity: 0; transform: scale(.97, 3.2); }
+}
+
+@keyframes vertical {
+  0% { opacity: 0; transform: scale(1, .014) skewX(-9deg); }
+  10% { opacity: 1; }
+  44% { transform: scale(.992, 1.083) skewX(1.45deg); }
+  68% { transform: scale(1.002, .978) skewX(-.34deg); }
+  87% { transform: scale(.9996, 1.004) skewX(.04deg); }
+  100% { transform: scale(1, 1) skewX(0deg); }
+}
+
+@keyframes sync {
+  0% { transform: translateX(.2%); }
+  21% { transform: translateX(-.18%); }
+  28% { transform: translateX(1.28%); }
+  46% { transform: translateX(-.34%); }
+  67% { transform: translateX(.08%); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes converge {
+  0% { transform: scale(.965, .56); }
+  8% { transform: scale(.983, .916); }
+  13.5% { transform: scale(1.003, 1.011); }
+  22% { transform: scale(.991, .962); }
+}
+
+@keyframes focus {
+  0% { transform: scale(1.035, 1.58); }
+  8% { transform: scale(1.014, 1.11); }
+  13.5% { transform: scale(.998, .995); }
+  22% { transform: scale(1.01, 1.047); }
+}
+
+@keyframes track {
+  0%, 100% { transform: translateX(-.32%); }
+  47% { transform: translateX(.1%); }
+  56% { transform: translateX(.16%); }
+  72% { transform: translateX(-.24%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    display: none;
+  }
+}
