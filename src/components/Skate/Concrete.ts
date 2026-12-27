@@ -55,7 +55,7 @@ export function concreteMap(park: Course) {
   pen.stroke();
   seam(mini.toe, mega.foot, mega.left, mega.foot);
   seam(mini.toe, mini.cz, alcove.deckEnd, mini.cz);
-  for (const z of [mega.foot, rear + (mega.foot - rear) * .32, rear + (mega.foot - rear) * .7]) {
+  for (const z of [mega.foot, pipe.wall + (mega.foot - pipe.wall) * .32, pipe.wall + (mega.foot - pipe.wall) * .7]) {
     seam(mega.left, z, mega.right, z);
   }
   pen.fillStyle = concrete.edge;

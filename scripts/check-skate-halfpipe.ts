@@ -23,7 +23,7 @@ assert.equal(walls.length, 2);
 assert(walls[0].left > park.solids.find(s => s.name === "RightSpeaker")!.right);
 for (const solid of park.solids) {
   if (solid.bottom >= high) continue;
-  assert(solid.right < X(pipe.west) || solid.left > X(mega.left) || solid.back >= Z(halfpipe.front));
+  assert(solid.right < X(pipe.west) || solid.left > X(mega.left) || solid.back >= Z(halfpipe.front) || solid.front <= Z(pipe.rear));
 }
 for (const wall of walls) {
   const values = wall.profile.map(p => p[1]);

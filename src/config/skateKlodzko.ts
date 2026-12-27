@@ -26,8 +26,7 @@ const lanes = [
 ] as const;
 const laneWidth = 2.42;
 const gallery = { left: 13.5, front: lanes[1].z + laneWidth / 2, height: 13.25, thickness: .45, run: 3, rise: 2, web: .14 };
-const { ARTWORK_PORTRAIT_POSITION, ARTWORK_PORTRAIT_SIZE, ARTWORK_RONALDO_SIZE } = CONFIG.workstation;
-const frameTop = Math.min(ARTWORK_PORTRAIT_POSITION.y + ARTWORK_PORTRAIT_SIZE.y / 2, (gallery.height - gallery.thickness) * unit - .04);
+const { ARTWORK_PORTRAIT_POSITION, ARTWORK_PORTRAIT_SIZE, ARTWORK_RONALDO_POSITION, ARTWORK_RONALDO_SIZE } = CONFIG.workstation;
 
 export const KLODZKO = {
   length, depth, unit, recess, seam,
@@ -52,13 +51,13 @@ export const KLODZKO = {
     sill: { x: -.075, z: .079 }, vinyl: { x: -.008, z: .088 },
   },
   hanging: {
-    portrait: frameTop - ARTWORK_PORTRAIT_SIZE.y / 2,
-    ronaldo: frameTop - ARTWORK_RONALDO_SIZE.y / 2,
+    portrait: Math.min(ARTWORK_PORTRAIT_POSITION.y, (gallery.height - gallery.thickness) * unit - .04 - ARTWORK_PORTRAIT_SIZE.y / 2),
     mobilePortrait: (gallery.height + gallery.rise) * unit + ARTWORK_PORTRAIT_SIZE.y / 2 + .04,
     mobileBoard: CONFIG.workstation.SKATEBOARD_POSITION.y,
   },
   halfpipe: {
     left: 19.96, apron: .86, inset: .68, front: -9.38, floor: .028,
+    trim: { depth: .4, top: ARTWORK_RONALDO_POSITION.y - ARTWORK_RONALDO_SIZE.y / 2 - .003 },
     radius: 2.52, height: 3.72, segments: 56, shoulder: 44,
   },
   origin: { x: parkEnd - length * unit, z: back },

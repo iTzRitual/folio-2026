@@ -4,6 +4,7 @@ import { SKATE_PARK } from "@/config/skatePark";
 import { SKATE_SOLIDS as shapes } from "@/config/skateSolids";
 import { grooveYaw } from "@/lib/recordPlayer";
 import { mobileSpeakers } from "@/lib/workstationFrame";
+import { pipeTrim } from "./klodzkoPlan";
 
 export type Solid = {
   name: string;
@@ -123,9 +124,10 @@ export function createSolids(portrait: boolean, tablet = 0, gallery = false): So
     };
     const shift = tablet * mobile.FRAME_OFFSET_TABLET;
     frame("RonaldoArtwork", portrait ? { ...mobile.RONALDO_FRAME, x: mobile.RONALDO_FRAME.x + shift }
-      : { ...w.ARTWORK_RONALDO_POSITION, y: hanging.ronaldo }, w.ARTWORK_RONALDO_SIZE);
+      : w.ARTWORK_RONALDO_POSITION, w.ARTWORK_RONALDO_SIZE);
     frame("PortraitArtwork", portrait ? { ...mobile.PORTRAIT_FRAME, x: mobile.PORTRAIT_FRAME.x + shift, y: hanging.mobilePortrait }
       : { ...w.ARTWORK_PORTRAIT_POSITION, y: hanging.portrait }, w.ARTWORK_PORTRAIT_SIZE);
+    group("HalfpipeTrim", { x: 0, y: 0, z: 0 })([pipeTrim.left, pipeTrim.right, pipeTrim.back, pipeTrim.front, 0, pipeTrim.height]);
   }
   const deck = group("WallSkateboard", portrait
     ? { ...mobile.BOARD, y: gallery ? hanging.mobileBoard : mobile.BOARD.y } : w.SKATEBOARD_POSITION);

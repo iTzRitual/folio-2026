@@ -635,7 +635,7 @@ export const CONFIG = {
     ARTWORK_PORTRAIT_URL: "/media/workstation/artwork-portrait.webp",
     ARTWORK_RONALDO_URL: "/media/workstation/artwork-ronaldo.webp",
     ARTWORK_PORTRAIT_POSITION: { x: 0.77, y: 0.72, z: -0.692 },
-    ARTWORK_RONALDO_POSITION: { x: 1.08, y: 0.7365, z: -0.692 },
+    ARTWORK_RONALDO_POSITION: { x: 1.08, y: 0.41, z: -0.692 },
     ARTWORK_PORTRAIT_SIZE: { x: 0.3, y: 0.42 },
     ARTWORK_RONALDO_SIZE: { x: 0.28, y: 0.387 },
     ARTWORK_ROTATION: { portrait: 0, ronaldo: 0 },

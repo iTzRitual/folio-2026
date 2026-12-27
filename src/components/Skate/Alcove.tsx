@@ -4,6 +4,7 @@ import { MathUtils, type Group, type Object3D } from "three";
 import { CONFIG } from "@/config/constants";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
+import { pipeTrim } from "@/lib/skate/klodzkoPlan";
 import { Block } from "../WorkstationPrimitives";
 
 const { alcove, recess, bounds, hanging } = KLODZKO;
@@ -24,10 +25,7 @@ function movePanel(room: Object3D, portrait: boolean) {
   if (portrait) {
     lift("PortraitArtwork", hanging.mobilePortrait);
     lift("WallSkateboard", hanging.mobileBoard);
-  } else {
-    lift("PortraitArtwork", hanging.portrait);
-    lift("RonaldoArtwork", hanging.ronaldo);
-  }
+  } else lift("PortraitArtwork", hanging.portrait);
   const lighting = room.getObjectByName("RoomLighting");
   let shadow = lighting?.getObjectByName("Shadow_side");
   let shadowX = shadow?.position.x ?? 0;
@@ -73,6 +71,9 @@ export function Alcove({ time, portrait }: { time: RefObject<number>; portrait: 
   }, .62);
 
   return <group name="SkateAlcove" ref={opening} position-x={RIGHT_WALL_X}>
+    <Block name="HalfpipeTrim" color={CONFIG.workstation.WALL_COLOR}
+      position={[(pipeTrim.left + pipeTrim.right) / 2 - RIGHT_WALL_X, pipeTrim.height / 2, (pipeTrim.back + pipeTrim.front) / 2]}
+      size={[pipeTrim.right - pipeTrim.left, pipeTrim.height, pipeTrim.front - pipeTrim.back]} />
     <group name="RearWallOpening" position-x={recess / 2}>
       <Block size={[recess, trim.height, trim.depth]} position={[0, ceiling + trim.height / 2, back + trim.depth / 2]} color={trim.color} />
       <mesh position={[0, ceiling, center]} rotation-x={Math.PI / 2}>

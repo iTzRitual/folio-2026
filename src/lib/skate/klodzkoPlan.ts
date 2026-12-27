@@ -143,12 +143,18 @@ function alcoveTurn() {
 
 export const mini = alcoveTurn();
 const { halfpipe } = site;
+const rear = (alcove.back - origin.z) / unit;
 export const pipe = {
   west: halfpipe.left - halfpipe.apron,
   east: alcove.wall - halfpipe.inset,
   leftToe: halfpipe.left + halfpipe.radius,
   rightToe: alcove.wall - halfpipe.inset - halfpipe.radius,
-  rear: (alcove.back - origin.z) / unit,
+  rear: rear + halfpipe.trim.depth,
+  wall: rear,
+};
+export const pipeTrim = {
+  left: X(pipe.west), right: X(mega.left - mezzanine.web),
+  back: alcove.back, front: Z(pipe.rear), height: halfpipe.trim.top,
 };
 const near = hip.toe / Math.hypot(1, hip.entry);
 const far = hip.toe / Math.hypot(1, hip.exit);

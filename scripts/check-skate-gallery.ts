@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3 } from "three";
 import { klodzkoGeometry } from "@/components/Skate/KlodzkoGeometry";
+import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { SkateCamera } from "@/lib/skate/camera";
 import { contains, rampHeight } from "@/lib/skate/course";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import { BoardHull } from "@/lib/skate/hull";
-import { gallery, H, megaLip, pipe, X, Z } from "@/lib/skate/klodzkoPlan";
+import { gallery, H, megaLip, pipe, pipeTrim, X, Z } from "@/lib/skate/klodzkoPlan";
 import { createPark } from "@/lib/skate/park";
 import { supportPose } from "@/lib/skate/support";
 
@@ -35,11 +36,30 @@ for (const setup of [park, createPark(true), createPark(true, 1)]) {
     if (piece.name === "WallSkateboard") assert(piece.top < gallery.bottom);
     if (!piece.name.endsWith("Artwork")) continue;
     assert(piece.top < gallery.bottom || piece.bottom > lip);
-    if (piece.name === "RonaldoArtwork") assert(piece.bottom > H(halfpipe.height) + SKATE.ride.clearance);
+    if (piece.name === "RonaldoArtwork") {
+      const { ARTWORK_RONALDO_POSITION, ARTWORK_RONALDO_SIZE } = CONFIG.workstation;
+      const position = setup.portrait ? CONFIG.mobile.DESK.RONALDO_FRAME : ARTWORK_RONALDO_POSITION;
+      near(piece.bottom, position.y - ARTWORK_RONALDO_SIZE.y / 2);
+      near(piece.front, position.z + .012);
+      assert(piece.bottom > pipeTrim.height);
+    }
+    for (const ramp of setup.ramps) {
+      if (ramp.base[0] || ramp.left >= piece.right || ramp.right <= piece.left || ramp.front <= piece.back) continue;
+      assert(ramp.back > piece.front || ramp.profile.every(([, y]) => y + SKATE.ride.clearance < piece.bottom));
+    }
   }
 }
 
 const model = klodzkoGeometry(park);
+const frame = park.solids.find(s => s.name === "RonaldoArtwork")!;
+near(frame.x, CONFIG.workstation.ARTWORK_RONALDO_POSITION.x);
+for (const stage of [model.stages[1], model.stages.at(-1)!]) {
+  const vertices = stage.getAttribute("position");
+  for (let i = 0; i < vertices.count; i++) {
+    if (vertices.getX(i) < frame.left || vertices.getX(i) > frame.right) continue;
+    assert(vertices.getZ(i) > frame.front, "The concrete and coping must drop in front of the frame");
+  }
+}
 const mesh = new Mesh(model.gallery, new MeshBasicMaterial());
 const upper = new Mesh(model.rooftop, mesh.material);
 const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
