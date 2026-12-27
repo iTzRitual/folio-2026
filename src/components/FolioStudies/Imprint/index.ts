@@ -2,6 +2,7 @@ import { IMPRINT } from "@/config/studyImprint";
 import { CONFIG } from "@/config/constants";
 import { paperHeight, paperWidth, sheetHeight, sheetWidth } from "@/components/RecordContact/letterPose";
 import { ImprintRegistration } from "./registration";
+import { mobileComposition } from "@/lib/mobileComposition";
 
 const {
   transfer, press, push, clear, enlarge, first, last, live, edge,
@@ -165,6 +166,12 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
 }
 `;
 
-const loop = { source: imprint, Registration: ImprintRegistration };
+const loop = {
+  source: imprint,
+  Registration: ImprintRegistration,
+  contactHold(width: number, height: number) {
+    return mobileComposition(width, height).compact ? undefined : IMPRINT.holdViewports;
+  },
+};
 
 export default loop;

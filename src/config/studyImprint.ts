@@ -1,7 +1,8 @@
 export const IMPRINT = {
-  transfer: [.012, .075],
-  press: [.079, .17],
-  push: [.075, .455],
+  holdViewports: .06,
+  transfer: [.005, .051],
+  press: [.053, .16],
+  push: [.048, .455],
   clear: [.124, .232],
   enlarge: [.17, .488],
   first: [.395, .703],

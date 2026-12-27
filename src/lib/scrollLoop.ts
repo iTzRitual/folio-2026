@@ -20,14 +20,14 @@ export function loopFromId(id: string | null) {
 const C = CONFIG.scrollLoop;
 export const LOOP_VIEWPORTS = C.CONTACT_HOLD_VIEWPORTS + C.TRANSITION_VIEWPORTS;
 
-export function scrollTimeline(height: number, overflowViewports: number, loop: boolean) {
+export function scrollTimeline(height: number, overflowViewports: number, loop: boolean, hold: number = C.CONTACT_HOLD_VIEWPORTS) {
   const transition = height * (CONFIG.scrollTimeline.VIEWPORTS - 1);
   const details = height * overflowViewports;
   const revealStart = transition + details;
   const reveal = height * CONFIG.workstation.REVEAL_VIEWPORTS;
   const desk = revealStart + reveal;
   const contact = desk + height * CONFIG.workstation.CONTACT_VH / 100;
-  const loopStart = contact + height * C.CONTACT_HOLD_VIEWPORTS;
+  const loopStart = contact + height * hold;
   const limit = Math.round(contact + (loop ? height * LOOP_VIEWPORTS : 0));
   return { transition, details, revealStart, reveal, desk, contact, loopStart, limit };
 }

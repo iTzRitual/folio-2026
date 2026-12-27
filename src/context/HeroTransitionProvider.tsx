@@ -1,7 +1,8 @@
 import { useRef, type RefObject, type ReactNode } from "react";
 import { HeroTransitionContextProvider } from "@/context/HeroTransitionContext";
 import { CONFIG } from "@/config/constants";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useLenis } from "lenis/react";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { rootScrollLock } from "@/lib/rootScrollLock";
@@ -21,6 +22,8 @@ export function HeroTransitionProvider({
   loopVariant,
 }: HeroTransitionProviderProps) {
   const lenis = useLenis();
+  const size = useThree(state => state.size);
+  const contactHold = useFolioStudy()?.loopShader?.contactHold(size.width, size.height);
   const reducedMotion = usePrefersReducedMotion();
   const progressRef = useRef(0);
   const detailsScrollRef = useRef(0);
@@ -34,7 +37,7 @@ export function HeroTransitionProvider({
   });
 
   useFrame((_, delta) => {
-    const timeline = scrollTimeline(window.innerHeight, detailsOverflowViewports, !!loopVariant);
+    const timeline = scrollTimeline(window.innerHeight, detailsOverflowViewports, !!loopVariant, contactHold);
     const scroll = rootScrollLock.active ? rootScrollLock.y : lenis?.limit ? lenis.scroll : window.scrollY;
     const limit = lenis?.limit || timeline.limit;
     const returning = loopVariant && workstationReady.current && limit > 0

@@ -8,6 +8,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { previewPacing, projectDirection } from "@/lib/projectGallery";
 import { calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
 import { scrollTimeline } from "@/lib/scrollLoop";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import {
   acquireRootScrollLock,
   rootScrollLock,
@@ -40,6 +41,7 @@ export function usePageScrollRuntime({
   prefersReducedMotion,
 }: PageScrollRuntimeOptions) {
   const lenisRef = useRef<LenisRef>(null);
+  const contactHold = useFolioStudy()?.loopShader?.contactHold;
   const loaderScrollLeaseRef = useRef<RootScrollLockLease | null>(null);
   const [overflowViewports, setOverflowViewports] = useState(0);
 
@@ -143,6 +145,7 @@ export function usePageScrollRuntime({
     };
     const unsubscribe = subscribeRootScrollLock(syncLock);
     syncLock();
+    let width = 0;
     let height = 0;
     let loopStart = 0;
     const update = (time: number) => {
@@ -164,9 +167,10 @@ export function usePageScrollRuntime({
       const target = instance.targetScroll;
       instance.raf(time * 1000);
       if (loopEnabled && onLoopFrame) {
-        if (height !== window.innerHeight) {
+        if (height !== window.innerHeight || width !== window.innerWidth) {
+          width = window.innerWidth;
           height = window.innerHeight;
-          loopStart = scrollTimeline(height, overflowViewports, true).loopStart;
+          loopStart = scrollTimeline(height, overflowViewports, true, contactHold?.(width, height)).loopStart;
         }
         onLoopFrame(instance, from, target, loopStart);
       }
@@ -179,7 +183,7 @@ export function usePageScrollRuntime({
       if (wasLocked) activeInstance?.start();
       gsap.ticker.remove(update);
     };
-  }, [enabled, removeLoader, prefersReducedMotion, loopEnabled, onLoopFrame, overflowViewports]);
+  }, [enabled, removeLoader, prefersReducedMotion, loopEnabled, onLoopFrame, overflowViewports, contactHold]);
 
   useEffect(() => {
     if ("scrollRestoration" in window.history) {
