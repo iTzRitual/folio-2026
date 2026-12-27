@@ -72,16 +72,16 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
   useLenis(stop.nativeScroll);
 
   useLayoutEffect(() => {
-    if (!previewMessages || !ready) return;
+    if (!ready || !(previewMessages || (study?.loopShader && location.hash === "#cv"))) return;
     const frame = requestAnimationFrame(() => {
       const spacer = travel.current!;
-      const end = spacer.offsetTop + spacer.offsetHeight - window.innerHeight;
+      const end = sceneStops(spacer).cv;
       const lenis = lenisRef.current?.lenis;
       if (lenis) lenis.scrollTo(end, { immediate: true });
       else window.scrollTo(0, end);
     });
     return () => cancelAnimationFrame(frame);
-  }, [previewMessages, ready, lenisRef]);
+  }, [previewMessages, ready, lenisRef, study]);
 
   useLayoutEffect(() => {
     const spacer = travel.current!;
