@@ -4,13 +4,12 @@ import { SKATE_COLLISION as tuning } from "@/config/skateCollision";
 import { SKATE_PARK } from "@/config/skatePark";
 import { SKATE_SOLIDS as shapes } from "@/config/skateSolids";
 import { BOARD_SHAPE } from "@/config/skateSupport";
-import { profileHeight, type Profile } from "./course";
+import { profileHeight, type Profile, type Solid } from "./course";
 import type { BoardHull } from "./hull";
 import { contains, insideSolid, type Park } from "./park";
 import { railSections } from "./railSections";
 import { contact } from "./surface";
 import type { SkateBoard as Board } from "./ride";
-import type { Solid } from "./solids";
 
 type Previous = Pick<Board, "x" | "y" | "z" | "ground" | "mode" | "heading" | "yaw">;
 type Obstacle = Solid & { rail?: boolean; slope?: number; profile?: Profile };

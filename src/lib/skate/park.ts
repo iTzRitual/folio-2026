@@ -1,8 +1,8 @@
 import { CONFIG } from "@/config/constants";
 import { groundAt, terrainContacts } from "./terrain";
-import { contains, type Course, type ParkBox, type Ramp } from "./course";
+import { contains, type Course, type ParkBox, type Ramp, type Solid } from "./course";
 import { createKlodzko } from "./klodzko";
-import { createSolids, type Solid } from "./solids";
+import { createSolids } from "./solids";
 import { SKATE_PARK } from "@/config/skatePark";
 
 export const BOARD_LENGTH = SKATE_PARK.boardLength;

@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { Box3, Matrix4, Vector3 } from "three";
 import { CONFIG } from "../src/config/constants";
 import { SKATE_PARK } from "../src/config/skatePark";
-import { createSolids, type Solid } from "../src/lib/skate/solids";
+import type { Solid } from "../src/lib/skate/course";
+import { createSolids } from "../src/lib/skate/solids";
 
 const w = CONFIG.workstation, mobile = CONFIG.mobile.DESK;
 const near = (a: number, b: number) => assert(Math.abs(a - b) < 1e-7, `Expected ${b}, measured ${a}`);

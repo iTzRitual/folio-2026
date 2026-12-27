@@ -4,24 +4,8 @@ import { SKATE_PARK } from "@/config/skatePark";
 import { SKATE_SOLIDS as shapes } from "@/config/skateSolids";
 import { grooveYaw } from "@/lib/recordPlayer";
 import { mobileSpeakers } from "@/lib/workstationFrame";
+import type { Solid } from "./course";
 import { pipeTrim } from "./klodzkoPlan";
-
-export type Solid = {
-  name: string;
-  x: number;
-  z: number;
-  halfX: number;
-  halfZ: number;
-  cos: number;
-  sin: number;
-  bottom: number;
-  top: number;
-  left: number;
-  right: number;
-  back: number;
-  front: number;
-  surface?: "roof" | "keys" | "sill" | "vinyl";
-};
 
 type Position = { x: number; y: number; z: number };
 type Box = readonly [left: number, right: number, back: number, front: number, bottom: number, top: number];

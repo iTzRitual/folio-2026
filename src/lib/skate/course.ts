@@ -1,5 +1,3 @@
-import type { Solid } from "./solids";
-
 export type Point = readonly [distance: number, height: number];
 export type Profile = readonly Point[];
 export type PlanPoint = readonly [x: number, z: number];
@@ -9,6 +7,19 @@ export type Bend = {
   frame(x: number, z: number): Frame;
   includes(x: number, z: number): boolean;
   rows(u: number): readonly PlanPoint[];
+};
+
+export type Solid = ParkBox & {
+  name: string;
+  x: number;
+  z: number;
+  halfX: number;
+  halfZ: number;
+  cos: number;
+  sin: number;
+  bottom: number;
+  top: number;
+  surface?: "roof" | "keys" | "sill" | "vinyl";
 };
 
 export type Ramp = ParkBox & {
