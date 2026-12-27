@@ -41,7 +41,7 @@ export default function Model({ isDebug }: { isDebug: boolean }) {
   return <PortfolioModel isDebug={isDebug} hideOrbit={desktop ? study.hideOrbit : study?.hideMobileOrbit} />;
 }
 
-function PortfolioModel({ isDebug, hideOrbit }: { isDebug: boolean; hideOrbit?: boolean }) {
+export function PortfolioModel({ isDebug, hideOrbit, turn }: { isDebug: boolean; hideOrbit?: boolean; turn?: THREE.Euler }) {
   const animGroupRef = useRef<THREE.Group>(null);
   const transitionScaleGroupRef = useRef<THREE.Group>(null);
   const orbitAnchorRef = useRef<THREE.Group>(null);
@@ -218,6 +218,7 @@ function PortfolioModel({ isDebug, hideOrbit }: { isDebug: boolean; hideOrbit?: 
     }
 
     if (transitionScaleGroupRef.current) {
+      if (turn) transitionScaleGroupRef.current.rotation.copy(turn);
       const currentScale = teleported
         ? 0
         : transitionScaleGroupRef.current.scale.x;
@@ -269,6 +270,7 @@ function PortfolioModel({ isDebug, hideOrbit }: { isDebug: boolean; hideOrbit?: 
                 )}
                 {debug.skullAppearance.mode !== "glass" && (
                   <SkullParticles
+                    scatterOnHover={!turn}
                     entranceRef={animGroupRef}
                     orbitCollider={orbitCollider}
                     fragments={debug.skullAppearance.mode === "fragments"}

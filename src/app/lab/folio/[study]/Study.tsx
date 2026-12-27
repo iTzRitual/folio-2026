@@ -14,6 +14,11 @@ type StudyProvider = { Provider: ComponentType<PropsWithChildren> };
 
 const studies: Record<StudyId, FolioStudy | StudyProvider> = {
   solo: { hideOrbit: true },
+  axis: {
+    Hero: lazy(() => import("@/components/FolioStudies/Axis")),
+    hideMobileOrbit: true,
+    steadyTitle: true,
+  },
   prism: { Hero: lazy(() => import("@/components/FolioStudies/Prism")) },
   offset: { Hero: Offset },
   obrys: {

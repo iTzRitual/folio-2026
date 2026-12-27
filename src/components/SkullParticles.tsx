@@ -19,12 +19,14 @@ export function SkullParticles({
   lowQuality,
   clippingPlanes,
   fragments = false,
+  scatterOnHover = true,
   orbitCollider,
   entranceRef,
 }: {
   entranceRef: RefObject<THREE.Group | null>;
   orbitCollider: RefObject<ProjectOrbitCollider>;
   fragments?: boolean;
+  scatterOnHover?: boolean;
   source: THREE.Object3D;
   lowQuality: boolean;
   clippingPlanes: THREE.Plane[];
@@ -88,6 +90,7 @@ export function SkullParticles({
   }, [gl, source, cells, pointCount, clippingPlanes, fragmentGeometry, fragmentUniforms]);
 
   useLayoutEffect(() => {
+    if (!scatterOnHover) return;
     const state = pointer.current;
     const move = (event: PointerEvent) => {
       if (event.pointerType === "touch") return;
@@ -110,8 +113,9 @@ export function SkullParticles({
       window.removeEventListener("pointermove", move);
       window.removeEventListener("blur", leave);
       document.documentElement.removeEventListener("pointerleave", leave);
+      leave();
     };
-  }, [gl]);
+  }, [gl, scatterOnHover]);
 
   useFrame(({ camera, size }, delta) => {
     const particles = simulation.current;
