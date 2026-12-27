@@ -86,6 +86,7 @@ export function Details({
   const achievementsHeadingRef = useRef<Group>(null);
   const educationHeadingRef = useRef<Group>(null);
   const coursesHeadingRef = useRef<Group>(null);
+  const bioRef = useRef<Group>(null);
   const [search] = useState(() => typeof window !== "undefined" ? window.location.search : "");
   const mobile = mobileComposition(size.width, size.height);
   const direction = mobile.compact ? null : projectDirection(search);
@@ -182,6 +183,13 @@ export function Details({
     }
 
     const foldY = curlUniforms.uCurlFoldY.value;
+    const bioLift = layout.portrait && portrait ? portrait.copyLead(
+      layout,
+      size.height,
+      (viewport.height / 2 - groupY - sectionTop) / pxTo3DHeight + layout.sections.bio.headingY,
+      (viewport.height / 2 - foldY) / pxTo3DHeight,
+    ) * pxTo3DHeight : 0;
+    if (bioRef.current) bioRef.current.position.y = bioLift;
 
     const stickHeading = (
       headingGroup: Group | null,
@@ -250,7 +258,8 @@ export function Details({
       if (revealedRef.current[key]) continue;
 
       const worldY =
-        groupY + sectionTop - (key === "bio" && mobile.compact ? layout.bioImageY : layout.sections[key].headingY) * pxTo3DHeight;
+        groupY + sectionTop + (key === "bio" ? bioLift : 0)
+        - (key === "bio" && mobile.compact ? layout.bioImageY : layout.sections[key].headingY) * pxTo3DHeight;
 
       if (worldY > revealEdge) {
         revealedRef.current[key] = true;
@@ -383,6 +392,7 @@ export function Details({
       />
 
       <BioSection
+        groupRef={bioRef}
         heading={DETAILS_SECTION_HEADINGS.bio}
         quietCopy={quietCopy}
         lines={layout.bioLines}

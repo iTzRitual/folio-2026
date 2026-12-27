@@ -2,6 +2,7 @@ import { lazy, type PropsWithChildren } from "react";
 import { createReadingSampling } from "@/components/Effects/CustomAberrationReading";
 import { readingReveal } from "@/components/DetailsScene/ReadingReveal";
 import imprint from "@/components/FolioStudies/Imprint";
+import { portraitCopyLead } from "@/components/FolioStudies/Portrait/motion";
 import { PORTRAIT } from "@/config/studyPortrait";
 import { FolioStudyContext, type FolioStudy } from "@/context/FolioStudyContext";
 
@@ -12,6 +13,7 @@ const study: FolioStudy = {
   reading: { ...readingReveal, createSampling: createReadingSampling },
   portrait: {
     Film: lazy(() => import("@/components/FolioStudies/Portrait")),
+    copyLead: portraitCopyLead,
     gap: PORTRAIT.gap,
     minGutterEm: PORTRAIT.minGutterEm,
   },

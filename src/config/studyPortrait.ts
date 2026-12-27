@@ -16,6 +16,8 @@ export const PORTRAIT = {
   panorama: .414,
   sweep: .46,
   close: .485,
+  copyTravel: .57,
+  copyLead: .82,
   eyes: [.551, .61],
   detail: [.819, .555],
   detailZoom: .685,

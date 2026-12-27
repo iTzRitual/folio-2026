@@ -1,12 +1,14 @@
 "use client";
 
-import { memo, Suspense } from "react";
+import { memo, Suspense, type RefObject } from "react";
+import type { Group } from "three";
 import { DetailsText } from "./DetailsText";
 import { AnimatedRevealImage } from "./AnimatedRevealImage";
 import { CONFIG, FONTS } from "@/config/constants";
 import { bioImage } from "@/data/content";
 
 interface BioSectionProps {
+    groupRef: RefObject<Group | null>;
     heading: string;
     lines: readonly string[];
     showImage: boolean;
@@ -27,6 +29,7 @@ interface BioSectionProps {
 }
 
 export const BioSection = memo(function BioSection({
+    groupRef,
     heading,
     lines,
     showImage,
@@ -46,7 +49,7 @@ export const BioSection = memo(function BioSection({
     quietCopy,
 }: BioSectionProps) {
     return (
-        <>
+        <group ref={groupRef}>
             <DetailsText
                 text={heading}
                 position={[headingX, headingY, 0]}
@@ -106,6 +109,6 @@ export const BioSection = memo(function BioSection({
                     />
                 ),
             )}
-        </>
+        </group>
     );
 });

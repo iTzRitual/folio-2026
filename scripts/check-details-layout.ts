@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { Euler, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { PORTRAIT } from "@/config/studyPortrait";
-import { portraitFrame } from "@/components/FolioStudies/Portrait/motion";
+import { portraitCopyLead, portraitFrame } from "@/components/FolioStudies/Portrait/motion";
 import { projectsData } from "@/data/content";
 import { calculateDetailsLayout, calculateDetailsOverflowViewports, detailsEntryOffset } from "@/lib/detailsLayout";
 import { advanceCvSelection, advanceCvSignal, createCvSelection, cvLead, cvSignal, fitCvFilm, pointAtProject, releaseProjectFocus } from "@/lib/cvPreview";
@@ -111,6 +111,18 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
         }
     }
     assert.equal(develop, 1);
+    const rest = stage.topInset + portrait.bioImageY - portrait.overflow;
+    let previous = Infinity;
+    let lift = 0;
+    for (let heading = viewportHeight; heading > rest; heading -= 2) {
+        const lead = portraitCopyLead(portrait, viewportHeight, heading, stage.topInset);
+        const adjusted = heading - lead;
+        assert.ok(adjusted <= previous && adjusted >= rest);
+        previous = adjusted;
+        lift = Math.max(lift, lead);
+    }
+    assert.ok(lift > 0);
+    assert.equal(portraitCopyLead(portrait, viewportHeight, rest, stage.topInset), 0);
 }
 assert.ok(portraitViewports > 0);
 

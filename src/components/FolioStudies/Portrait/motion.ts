@@ -13,6 +13,20 @@ interface FilmFrame {
   origin: number;
 }
 
+function panoramaBottom(height: number, fold: number, width: number) {
+  return Math.min(height * P.base, fold + width * P.maxDrop);
+}
+
+export function portraitCopyLead(layout: DetailsLayout, height: number, heading: number, fold: number) {
+  if (!layout.portrait) return 0;
+  const { topInset, fontSize } = layout.projectStage;
+  const rest = topInset + layout.bioImageY - layout.overflow;
+  const start = panoramaBottom(height, fold, layout.portrait.sheetWidth) + fontSize * P.clearanceEm;
+  if (heading >= start || heading <= rest) return 0;
+  const progress = smoothstep(start - heading, 0, (start - rest) * P.copyTravel);
+  return (heading - rest) * P.copyLead * progress;
+}
+
 export function portraitFrame(layout: DetailsLayout, height: number, film: FilmFrame) {
   const { projectStage: stage, sections, portrait, bioImageWidth, bioImageHeight } = layout;
   if (!portrait) return;
@@ -30,7 +44,8 @@ export function portraitFrame(layout: DetailsLayout, height: number, film: FilmF
   const unfold = smoothstep(fold, turnEnd, turnEnd + stage.step * P.unfoldRows);
   const sideWidth = Math.min(sheetWidth * P.gutterWidth, sheetWidth - copyRight - clearance);
   const sideHeight = Math.min(filmHeight, height * P.gutterHeight);
-  const base = Math.min(film.origin + height * (P.base - .5), fold + sheetWidth * P.maxDrop);
+  const top = film.origin - height / 2;
+  const base = top + panoramaBottom(height, fold - top, sheetWidth);
   const pass = sections.courses.bottomY - start + clearance + sideHeight - (base - fold);
   const arrive = layout.bioImageY - start - clearance - (base - fold);
   const glide = smoothstep(fold, turnEnd, pass);

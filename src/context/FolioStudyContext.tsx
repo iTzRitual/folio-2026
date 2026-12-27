@@ -5,6 +5,7 @@ import type { Texture } from "three";
 import type { CvFilmProps } from "@/components/ProjectDirections/types";
 import type { DetailsLayout, PortraitLayoutOptions } from "@/lib/detailsLayout";
 import type { RelayState } from "@/components/FolioStudies/Relay/state";
+import type { portraitCopyLead } from "@/components/FolioStudies/Portrait/motion";
 import type { createReadingSampling } from "@/components/Effects/CustomAberrationReading";
 import type { readingReveal } from "@/components/DetailsScene/ReadingReveal";
 import type imprint from "@/components/FolioStudies/Imprint";
@@ -15,7 +16,7 @@ export interface FolioStudy {
   Hero?: ComponentType;
   MobileModel?: ComponentType;
   Film?: StudyFilm;
-  portrait?: PortraitLayoutOptions & { Film: StudyFilm };
+  portrait?: PortraitLayoutOptions & { Film: StudyFilm; copyLead: typeof portraitCopyLead };
   relay?: RelayState;
   experienceInset?: (layout: DetailsLayout, ready: boolean) => number;
   posters?: Map<string, Texture>;
