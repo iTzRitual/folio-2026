@@ -72,6 +72,7 @@ interface DetailsLayoutInput {
     viewportHeight: number;
     bioVariant?: BioVariant;
     fontsReady?: boolean;
+    editedPacing?: boolean;
 }
 
 export function headingLines(heading: string): string[] {
@@ -180,6 +181,7 @@ export function calculateDetailsLayout({
     viewportHeight,
     bioVariant = DEFAULT_BIO_VARIANT,
     fontsReady = false,
+    editedPacing = false,
 }: DetailsLayoutInput): DetailsLayout {
     if (mobileComposition(viewportWidth, viewportHeight).compact) {
         return mobileDetailsLayout(viewportWidth, viewportHeight, bioVariant, fontsReady);
@@ -341,7 +343,10 @@ export function calculateDetailsLayout({
     );
     const detailsOverflow = Math.max(0, detailsHeight - usableHeight);
 
-    const bioTopY = detailsOverflow + viewportHeight;
+    const bioStep = editedPacing
+        ? Math.min(viewportHeight, usableHeight + Math.max(sectionGap, viewportHeight * CONFIG.projectGallery.BIO_GAP))
+        : viewportHeight;
+    const bioTopY = detailsOverflow + bioStep;
     const bioTextY = bioTopY + headingFontSize * L.BIO_CONTENT_TOP_MULT;
 
     const bioHeight = Math.max(
@@ -386,19 +391,9 @@ export function calculateDetailsLayout({
     };
 }
 
-export function calculateDetailsOverflowViewports({
-    viewportWidth,
-    viewportHeight,
-    bioVariant,
-    fontsReady,
-}: DetailsLayoutInput): number {
+export function calculateDetailsOverflowViewports(input: DetailsLayoutInput): number {
+    const { viewportHeight } = input;
     if (viewportHeight <= 0) return 0;
-
-    const { overflow } = calculateDetailsLayout({
-        viewportWidth,
-        viewportHeight,
-        bioVariant,
-        fontsReady,
-    });
+    const { overflow } = calculateDetailsLayout(input);
     return overflow / viewportHeight;
 }

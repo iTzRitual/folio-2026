@@ -5,6 +5,7 @@ import type Lenis from "lenis";
 import type { LenisRef } from "lenis/react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { previewPacing } from "@/lib/projectGallery";
 import { calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
 import { scrollTimeline } from "@/lib/scrollLoop";
 import {
@@ -49,6 +50,7 @@ export function usePageScrollRuntime({
         calculateDetailsOverflowViewports({
           viewportWidth: window.innerWidth,
           viewportHeight: window.innerHeight,
+          editedPacing: previewPacing(window.location.search),
           bioVariant,
           fontsReady,
         }),

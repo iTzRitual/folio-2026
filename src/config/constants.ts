@@ -992,6 +992,11 @@ export const CONFIG = {
     SIGNAL_INK: "#ff6253",
     SIGNAL_PAPER: "#bb2b20",
     ROW_WIPE: .32,
+    BIO_GAP: .18,
+    HEADING_WIPE: .26,
+    COPY_DELAY_LIMIT: .13,
+    COPY_DELAY_MULT: .25,
+    COPY_FADE: .28,
   },
   projectFlight: {
     DEPTH: .021,

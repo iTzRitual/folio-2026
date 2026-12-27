@@ -7,6 +7,10 @@ export function projectDirection(search: string) {
 
 export type ProjectDirection = ReturnType<typeof projectDirection>;
 
+export function previewPacing(search: string) {
+  return projectDirection(search) !== null && new URLSearchParams(search).get("pace") === "edit";
+}
+
 const G = CONFIG.projectGallery;
 const { CAMERA_REST_Z, DETAILS_GROUP_Z } = CONFIG.scene;
 export const projectProjection = CAMERA_REST_Z / (CAMERA_REST_Z - DETAILS_GROUP_Z);

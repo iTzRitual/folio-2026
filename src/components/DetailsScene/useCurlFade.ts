@@ -11,7 +11,7 @@ import {
 } from "@/lib/detailsCurl";
 
 export function useCurlFade<T extends HTMLElement = HTMLDivElement>(
-    applyOpacity: (opacity: number) => void,
+    applyOpacity: (opacity: number, visibility: number, delta: number) => void,
 ) {
     const groupRef = useRef<Group>(null);
     const twinRef = useRef<T>(null);
@@ -19,7 +19,7 @@ export function useCurlFade<T extends HTMLElement = HTMLDivElement>(
     const twinHiddenRef = useRef(false);
     const worldPosition = useRef(new Vector3());
 
-    useFrame(() => {
+    useFrame((_, delta) => {
         const group = groupRef.current;
         if (!group) return;
 
@@ -29,7 +29,7 @@ export function useCurlFade<T extends HTMLElement = HTMLDivElement>(
             curlRiseOpacity(worldPosition.current.y),
             curlDropOpacity(worldPosition.current.y),
         );
-        applyOpacity(revealedRef.current ? fade : 0);
+        applyOpacity(revealedRef.current ? fade : 0, fade, delta);
 
         // A case study flies the camera off the sheet, which lands these twins
         // over copy they have nothing to do with — still selectable, and in a

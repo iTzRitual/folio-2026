@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { Euler, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { projectsData } from "@/data/content";
-import { calculateDetailsLayout } from "@/lib/detailsLayout";
+import { calculateDetailsLayout, calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
 import { calculateHeroSafeZone } from "@/lib/heroSafeZone";
-import { advanceEntrance, galleryExposure, projectDirection } from "@/lib/projectGallery";
+import { advanceEntrance, galleryExposure, previewPacing, projectDirection } from "@/lib/projectGallery";
 import { createProjectFrame } from "@/lib/projectFrame";
 import { mobileComposition } from "@/lib/mobileComposition";
 import { createProjectFlight, advanceProjectFlight, projectOffset, projectPlayback, projectPose } from "@/lib/projectFlight";
@@ -32,6 +32,21 @@ for (const signal of [false, true]) {
         }
         assert.equal(t, 1, "A visible film finishes opening even when the scroll pauses or reverses");
     }
+}
+
+assert.equal(previewPacing("?pace=edit"), false);
+assert.equal(previewPacing("?gallery=b&pace=edit"), true);
+for (const [viewportWidth, viewportHeight] of [[1280, 800], [1920, 1080], [1024, 560], [920, 740]]) {
+    const input = { viewportWidth, viewportHeight };
+    const original = calculateDetailsLayout(input);
+    const edited = { ...input, editedPacing: true };
+    const layout = calculateDetailsLayout(edited);
+    assert.deepEqual(layout.sections.projects, original.sections.projects);
+    assert.deepEqual(layout.sections.courses, original.sections.courses);
+    assert.ok(layout.sections.bio.headingY < original.sections.bio.headingY);
+    assert.ok(layout.sections.bio.headingY >= layout.sections.courses.bottomY + viewportHeight * CONFIG.projectGallery.BIO_GAP - .01);
+    assert.ok(layout.contentHeight <= layout.overflow + layout.usableHeight + 1e-6);
+    assert.ok(Math.abs(calculateDetailsOverflowViewports(edited) * viewportHeight - layout.overflow) < 1e-6);
 }
 
 const frame = createProjectFrame(1);

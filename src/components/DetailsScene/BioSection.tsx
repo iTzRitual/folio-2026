@@ -22,6 +22,7 @@ interface BioSectionProps {
     bodyLineHeight: number;
     pxTo3DWidth: number;
     startTrigger: boolean;
+    quietCopy?: boolean;
 }
 
 export const BioSection = memo(function BioSection({
@@ -40,6 +41,7 @@ export const BioSection = memo(function BioSection({
     bodyLineHeight,
     pxTo3DWidth,
     startTrigger,
+    quietCopy,
 }: BioSectionProps) {
     return (
         <>
@@ -54,6 +56,7 @@ export const BioSection = memo(function BioSection({
                 fontWeightClass="font-light"
                 role="textPrimary"
                 startTrigger={startTrigger}
+                duration={quietCopy ? CONFIG.projectGallery.HEADING_WIPE : undefined}
                 delay={CONFIG.detailsTimings.HEADING_DELAY}
                 direction="leftToRight"
                 lineHeight={1}
@@ -80,6 +83,7 @@ export const BioSection = memo(function BioSection({
                 line === "" ? null : (
                     <DetailsText
                         key={index}
+                        quiet={quietCopy}
                         text={line}
                         position={[textX, textY - index * bodyLineHeight, 0]}
                         anchorX="left"

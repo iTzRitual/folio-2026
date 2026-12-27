@@ -53,6 +53,7 @@ interface DetailsLinkProps {
   role: ThemeRole;
   startTrigger: boolean;
   delay?: number;
+  duration?: number;
   direction?: "leftToRight" | "rightToLeft";
   lineHeight?: number;
   letterSpacing?: number;
@@ -76,6 +77,7 @@ export function DetailsLink({
   role,
   startTrigger,
   delay = 0,
+  duration = CONFIG.copy.DURATION,
   direction = "leftToRight",
   lineHeight = 1,
   letterSpacing = -0.03,
@@ -526,7 +528,7 @@ export function DetailsLink({
             cornerRadius={buttonRadius}
             direction={direction}
             delay={delay}
-            duration={CONFIG.copy.DURATION}
+            duration={duration}
             startTrigger={startTrigger}
             materialRef={blockMaterialRef}
             onHalfway={handleHalfway}

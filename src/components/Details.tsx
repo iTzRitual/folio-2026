@@ -1,6 +1,6 @@
 "use client";
 
-import { projectDirection, type ProjectDirection } from "@/lib/projectGallery";
+import { previewPacing, projectDirection } from "@/lib/projectGallery";
 import { mobileComposition } from "@/lib/mobileComposition";
 import { FeaturedProjects } from "./DetailsScene/FeaturedProjects";
 import { ProjectPreviewOverlay } from "./DetailsScene/ProjectPreviewOverlay";
@@ -82,15 +82,18 @@ export function Details({
   const achievementsHeadingRef = useRef<Group>(null);
   const educationHeadingRef = useRef<Group>(null);
   const coursesHeadingRef = useRef<Group>(null);
+  const [search] = useState(() => typeof window !== "undefined" ? window.location.search : "");
+  const editedPacing = previewPacing(search);
   const layout = useMemo(
     () =>
       calculateDetailsLayout({
         viewportWidth: size.width,
         viewportHeight: size.height,
+        editedPacing,
         bioVariant,
         fontsReady,
       }),
-    [size.width, size.height, bioVariant, fontsReady],
+    [size.width, size.height, bioVariant, fontsReady, editedPacing],
   );
 
   const headingSize = layout.headingFontSize * pxTo3DWidth;
@@ -101,9 +104,8 @@ export function Details({
     viewport.height * CONFIG.detailsLayout.SECTION_TRAVEL_MULT;
   const targetBaseY = viewport.height * CONFIG.detailsLayout.TARGET_BASE_Y_MULT;
   const mobile = mobileComposition(size.width, size.height);
-  const [demo] = useState<ProjectDirection>(() =>
-    typeof window !== "undefined" ? projectDirection(window.location.search) : null);
-  const direction = mobile.compact ? null : demo;
+  const direction = mobile.compact ? null : projectDirection(search);
+  const quietCopy = !!direction && editedPacing && !prefersReducedMotion;
   const sectionTop = mobile.compact
     ? viewport.height / 2 - mobile.sheetTop * pxTo3DHeight - targetBaseY
     : viewport.height / 2 - marginY * CONFIG.detailsLayout.SECTION_TOP_OFF_MULT;
@@ -321,6 +323,7 @@ export function Details({
 
       <DetailsSection
         heading={DETAILS_SECTION_HEADINGS.achievements}
+        quietCopy={quietCopy}
         items={awardItems}
         headingX={leftX}
         headingY={sectionY("achievements").headingY}
@@ -337,6 +340,7 @@ export function Details({
 
       <DetailsSection
         heading={DETAILS_SECTION_HEADINGS.education}
+        quietCopy={quietCopy}
         items={educationItems}
         headingX={leftX}
         headingY={sectionY("education").headingY}
@@ -352,6 +356,7 @@ export function Details({
 
       <DetailsSection
         heading={DETAILS_SECTION_HEADINGS.courses}
+        quietCopy={quietCopy}
         items={coursesItems}
         headingX={leftX}
         headingY={sectionY("courses").headingY}
@@ -367,6 +372,7 @@ export function Details({
 
       <BioSection
         heading={DETAILS_SECTION_HEADINGS.bio}
+        quietCopy={quietCopy}
         lines={layout.bioLines}
         imageX={leftX + layout.bioImageXOffset * pxTo3DWidth}
         imageY={sectionTop - layout.bioImageY * pxTo3DHeight}

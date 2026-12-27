@@ -30,6 +30,7 @@ interface DetailsSectionProps {
     startTrigger: boolean;
     staggerStep: number;
     headingGroupRef?: RefObject<Group | null>;
+    quietCopy?: boolean;
 }
 
 export const DetailsSection = memo(function DetailsSection({
@@ -49,6 +50,7 @@ export const DetailsSection = memo(function DetailsSection({
     startTrigger,
     staggerStep,
     headingGroupRef,
+    quietCopy,
 }: DetailsSectionProps) {
 
     return (
@@ -74,6 +76,7 @@ export const DetailsSection = memo(function DetailsSection({
                         fontWeightClass="font-light"
                         role="textPrimary"
                         startTrigger={startTrigger}
+                        duration={quietCopy ? CONFIG.projectGallery.HEADING_WIPE : undefined}
                         delay={CONFIG.detailsTimings.HEADING_DELAY}
                         direction={direction}
                         lineHeight={1}
@@ -116,10 +119,11 @@ export const DetailsSection = memo(function DetailsSection({
                         key={`${heading}-${index}`}
                         href={item.href}
                         rowPitchEm={bodyLineHeight / bodyFontSize}
+                        duration={quietCopy ? CONFIG.projectGallery.ROW_WIPE : undefined}
                         {...shared}
                     />
                 ) : (
-                    <DetailsText key={`${heading}-${index}`} {...shared} />
+                    <DetailsText key={`${heading}-${index}`} quiet={quietCopy} {...shared} />
                 );
             })}
         </>

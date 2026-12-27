@@ -23,7 +23,9 @@ interface DetailsTextProps {
   fontWeightClass: "font-light" | "font-black";
   role: ThemeRole;
   startTrigger: boolean;
+  quiet?: boolean;
   delay?: number;
+  duration?: number;
   direction?: "leftToRight" | "rightToLeft";
   lineHeight?: number;
   letterSpacing?: number;
@@ -43,7 +45,9 @@ export function DetailsText({
   fontWeightClass,
   role,
   startTrigger,
+  quiet,
   delay = 0,
+  duration = CONFIG.copy.DURATION,
   direction = "leftToRight",
   lineHeight = 1,
   letterSpacing = -0.03,
@@ -56,10 +60,22 @@ export function DetailsText({
   const shownRef = useRef(false);
   const [bounds, setBounds] = useState<TextBounds | null>(null);
 
-  const { groupRef, twinRef, revealedRef } = useCurlFade(() => {
-    if (materialRef.current) {
-      materialRef.current.opacity = shownRef.current ? 1 : 0;
+  const elapsed = useRef(0);
+  const { groupRef, twinRef, revealedRef } = useCurlFade((_, visible, delta) => {
+    const ink = materialRef.current;
+    if (!ink) return;
+    if (!quiet || shownRef.current) {
+      ink.opacity = shownRef.current ? 1 : 0;
+      return;
     }
+    if (!startTrigger || visible < CONFIG.detailsReveal.MIN_VISIBLE_OPACITY) return;
+    const pace = CONFIG.projectGallery;
+    elapsed.current += Math.min(delta, CONFIG.detailsReveal.MAX_FRAME_DELTA);
+    const after = CONFIG.detailsTimings.HEADING_DELAY + pace.HEADING_WIPE +
+      Math.min(delay * pace.COPY_DELAY_MULT, pace.COPY_DELAY_LIMIT);
+    const t = THREE.MathUtils.clamp((elapsed.current - after) / pace.COPY_FADE, 0, 1);
+    ink.opacity = 1 - (1 - t) ** 3;
+    if (t === 1) shownRef.current = true;
   });
 
   const handleSync = (mesh: Mesh) => {
@@ -127,7 +143,7 @@ export function DetailsText({
         />
       </Text>
 
-      {bounds && (
+      {bounds && !quiet && (
         <CurlRevealBlock
           bounds={bounds}
           color={revealColor}
@@ -137,7 +153,7 @@ export function DetailsText({
           }
           direction={direction}
           delay={delay}
-          duration={CONFIG.copy.DURATION}
+          duration={duration}
           startTrigger={startTrigger}
           materialRef={blockMaterialRef}
           onHalfway={handleHalfway}
