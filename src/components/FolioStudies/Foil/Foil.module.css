@@ -1,0 +1,41 @@
+.sheet, .paper, .type, .light, .light canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.sheet {
+  user-select: none;
+  color: var(--text-primary);
+}
+
+.paper {
+  background: var(--bg);
+}
+
+.type {
+  font-family: var(--font-karla), sans-serif;
+  font-weight: 800;
+  stroke-linejoin: round;
+  text-rendering: geometricPrecision;
+}
+
+:global([data-theme="light"]) .type stop {
+  stop-opacity: .72;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .type {
+    animation: expose 520ms cubic-bezier(.17,.78,.26,1) backwards;
+  }
+
+  .light canvas {
+    animation: expose 250ms ease-out backwards;
+  }
+}
+
+@keyframes expose {
+  from { opacity: 0; }
+}

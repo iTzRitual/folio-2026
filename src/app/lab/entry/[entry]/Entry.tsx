@@ -6,6 +6,7 @@ import Arrival from "@/components/FolioStudies/Arrival";
 import { Entrance } from "@/components/FolioStudies/Entrance";
 import Print from "@/components/FolioStudies/Entrance/Print";
 import Wheel from "@/components/FolioStudies/Entrance/Wheel";
+import Foil from "@/components/FolioStudies/Foil";
 import { SIGNATURE } from "@/config/studySignature";
 import { FolioStudyContext, type FolioStudy } from "@/context/FolioStudyContext";
 import { portraitStudy } from "../../folio/[study]/PortraitStudy";
@@ -17,6 +18,7 @@ const openings: Record<EntryId, NonNullable<FolioStudy["Loading"]>> = {
   arrival: props => <Entrance {...props} Visual={Arrival} />,
   aperture: props => <Entrance {...props} Visual={Aperture} />,
   wheel: props => <Entrance {...props} Visual={Wheel} />,
+  foil: props => <Entrance {...props} Visual={Foil} />,
 };
 
 const signature = { first: SIGNATURE.travel.first[1], last: SIGNATURE.travel.last[1] };
@@ -29,7 +31,7 @@ export function Entry({ id }: { id: EntryId }) {
     entryProgress: {
       read: () => clock.current,
       publish: (value: number) => { clock.current = value; },
-      handoff: id === "wheel" ? signature : undefined,
+      handoff: id === "wheel" || id === "foil" ? signature : undefined,
     },
   }), [id]);
   return (

@@ -9,6 +9,8 @@ import { gripMaterial } from "@/components/Hands/material";
 import { openingHandoff, openingProgress } from "@/components/FolioStudies/Entrance/progress";
 import { typeset } from "@/components/FolioStudies/Entrance/signature";
 import { numeral, wheelPose } from "@/components/FolioStudies/Entrance/wheelPose";
+import { billboard, foilPose, plate } from "@/components/FolioStudies/Foil/motion";
+import { FOIL } from "@/config/studyFoil";
 import { SIGNATURE } from "@/config/studySignature";
 import { createPaperSurface } from "@/components/RecordContact/paper";
 import { crtBounce } from "@/components/Workstation/crtLight";
@@ -499,6 +501,35 @@ for (const [width, height] of [[1152, 864], [1360, 850], [1920, 1080], [2560, 10
   }
 }
 console.log("PASS: the wheel displays consecutive values and transfers both words before fading.");
+
+for (const [width, height] of [[1024, 730], [1152, 864], [1360, 850], [1920, 820], [2560, 1080], [3440, 1080]]) {
+  const layout = typeset(width, height);
+  const { first, last } = SIGNATURE.travel;
+  const start = billboard(layout);
+  assert.deepEqual(foilPose(layout, 0), start);
+  assert.deepEqual(foilPose(layout, first[1]).first, layout.first);
+  assert.deepEqual(foilPose(layout, last[1]).last, layout.last);
+  const [, top, , upperHeight] = plate(start.first, FOIL.first);
+  const [, below, , lowerHeight] = plate(start.last, FOIL.last);
+  const firstBottom = start.first.y + start.first.size * (FOIL.first.height - FOIL.first.top);
+  const lastTop = start.last.y - start.last.size * FOIL.last.top;
+  assert.ok(top >= 0 && below + lowerHeight <= height);
+  assert.ok(firstBottom <= top + upperHeight && top + upperHeight < lastTop && below <= lastTop);
+  let prev = start;
+  for (let frame = 0; frame <= 180; frame++) {
+    const pose = foilPose(layout, frame / 180);
+    const { first: a, last: b } = pose;
+    assert.ok(a.size <= prev.first.size + 1e-8 && b.size <= prev.last.size + 1e-8);
+    assert.ok(a.y + a.size * (FOIL.first.height - FOIL.first.top) < b.y - b.size * FOIL.last.top);
+    for (const key of ["first", "last"] as const) {
+      const { x, size } = pose[key];
+      const left = x + size * FOIL[key].bearing;
+      assert.ok(left > 0 && left + size * FOIL[key].width < width);
+    }
+    prev = pose;
+  }
+}
+console.log("PASS: foil names stay separated and match both WebGL anchors before the handoff.");
 
 const delayedIntro = openingHandoff(.49);
 for (const phase of [.05, .09, .18, .24, .3, .32, .36, .44]) {
