@@ -3,12 +3,14 @@
 import { useMemo, useRef } from "react";
 import Aperture from "@/components/FolioStudies/Aperture";
 import Arrival from "@/components/FolioStudies/Arrival";
+import Dot from "@/components/FolioStudies/Dot";
 import { Entrance } from "@/components/FolioStudies/Entrance";
 import Print from "@/components/FolioStudies/Entrance/Print";
 import Wheel from "@/components/FolioStudies/Entrance/Wheel";
 import Foil from "@/components/FolioStudies/Foil";
 import Power from "@/components/FolioStudies/Power";
 import { APERTURE } from "@/config/studyAperture";
+import { DOT } from "@/config/studyDot";
 import { FOIL } from "@/config/studyFoil";
 import { SIGNATURE } from "@/config/studySignature";
 import { FolioStudyContext, type FolioStudy } from "@/context/FolioStudyContext";
@@ -23,9 +25,16 @@ const openings: Record<EntryId, NonNullable<FolioStudy["Loading"]>> = {
   wheel: props => <Entrance {...props} Visual={Wheel} />,
   foil: props => <Entrance {...props} Visual={Foil} />,
   power: props => <Entrance {...props} Visual={Power} />,
+  dot: props => <Entrance {...props} Visual={Dot} />,
 };
 
 const signature = { first: SIGNATURE.travel.first[1], last: SIGNATURE.travel.last[1] };
+const transfers: Partial<Record<EntryId, typeof DOT.handoff | typeof signature>> = {
+  foil: signature,
+  power: signature,
+  wheel: signature,
+  dot: DOT.handoff,
+};
 
 export function Entry({ id }: { id: EntryId }) {
   const clock = useRef(0);
@@ -35,7 +44,7 @@ export function Entry({ id }: { id: EntryId }) {
     entryProgress: {
       read: () => clock.current,
       publish: (value: number) => { clock.current = value; },
-      handoff: id === "wheel" || id === "foil" || id === "power" ? signature : undefined,
+      handoff: transfers[id],
       glint: id === "foil" ? FOIL.glint.glass : undefined,
       silhouette: id === "aperture" ? APERTURE.silhouette : undefined,
     },

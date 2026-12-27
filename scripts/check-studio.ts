@@ -12,6 +12,8 @@ import { numeral, wheelPose } from "@/components/FolioStudies/Entrance/wheelPose
 import { billboard, foilPose, followReflection, plate } from "@/components/FolioStudies/Foil/motion";
 import { FOIL } from "@/config/studyFoil";
 import { powerPose, scanPosition } from "@/components/FolioStudies/Power/motion";
+import { DOT } from "@/config/studyDot";
+import { dotPose, positions } from "@/components/FolioStudies/Dot/motion";
 import { SIGNATURE } from "@/config/studySignature";
 import { createPaperSurface } from "@/components/RecordContact/paper";
 import { crtBounce } from "@/components/Workstation/crtLight";
@@ -597,6 +599,28 @@ for (const [width, height] of [[980, 768], [1201, 1200], [1360, 850], [1920, 820
   }
 }
 console.log("PASS: the CRT scan advances while the full name unfolds without overlaps.");
+
+for (const [width, height] of [[1024, 768], [1360, 850], [1920, 820], [2560, 1080]]) {
+  const layout = typeset(width, height);
+  const rest = dotPose(layout, 1, 0, 1);
+  const landing = dotPose(layout, 1, 900, DOT.handoff.last);
+  assert.deepEqual(rest, landing);
+  assert.equal(landing.x, positions[1].at(-1)! + DOT.dot.x);
+  assert.equal(landing.foot, DOT.dot.foot);
+  assert.equal(landing.squeeze, 1);
+  assert.equal(landing.weight, 1);
+  assert.equal(dotPose(layout, 1, 0, DOT.handoff.first).first, rest.first);
+  const stroke = SIGNATURE.ink * DOT.em / SIGNATURE.em / 2;
+  for (const support of DOT.supports) {
+    const visit = support.hit + (support.leave - support.hit) * DOT.lead;
+    const phase = dotPose(layout, 1, 0, visit);
+    const scale = 1 - support.depth / support.top;
+    const ink = stroke * (scale + phase.weight * phase.squeeze);
+    assert.ok(Math.abs(phase.foot - support.top * scale - ink) < .001);
+    assert.ok(Math.abs(phase.x - positions[1][support.index] - support.center) < 70);
+  }
+}
+console.log("PASS: the travelling dot meets each compressed letter and lands on the final stem.");
 
 const delayedIntro = openingHandoff(.49);
 for (const phase of [.05, .09, .18, .24, .3, .32, .36, .44]) {

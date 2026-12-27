@@ -1,0 +1,46 @@
+.sheet, .paper {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+}
+
+.paper {
+  background: var(--bg);
+}
+
+.type {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  height: auto;
+  overflow: visible;
+  color: var(--text-primary);
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-linejoin: round;
+}
+
+.point {
+  --glass: #b6d2fb;
+  color: color-mix(in srgb, var(--glass) var(--dot-accent, 100%), var(--text-primary));
+  fill: currentColor;
+  stroke: currentColor;
+}
+
+:global([data-theme="light"]) .point {
+  --glass: #234678;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .letter {
+    transform-origin: 0 0;
+    animation: unfold var(--duration) cubic-bezier(.19,.83,.25,1.08) backwards;
+  }
+}
+
+@keyframes unfold {
+  from {
+    transform: scaleY(var(--fold));
+  }
+}
