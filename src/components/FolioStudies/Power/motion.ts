@@ -32,14 +32,20 @@ export function plateTransform({ cx, cy }: SignatureLayout) {
 
 type Word = SignatureLayout["first"];
 
-export function powerPose(layout: SignatureLayout, reveal: number, loading = 1) {
+export function advanceSplit(split: number, loading: number, ms: number) {
+  const target = smooth(loading, ...travel.lead);
+  const step = Math.min(travel.maxStep, Math.max(0, ms) / travel.leadMs);
+  return Math.max(split, Math.min(target, split + step));
+}
+
+export function powerPose(layout: SignatureLayout, reveal: number, split = 1) {
   const { cx, cy } = layout;
   const size = Math.min(cx * 2, layout.height * width / height) * face;
   const x = cx - size * (inkWidth / 2 + OFFSET.karlaBearing);
-  const lead = travel.overlap * smooth(loading, ...travel.lead);
+  const lead = travel.overlap * split;
 
   function phase([start, end]: readonly [number, number]) {
-    return smooth(lead + reveal * (1 - lead / end), start, end);
+    return mix(smooth(lead, start, end), 1, smooth(reveal, start, end));
   }
 
   function place(target: Word, left: number, t: number, vertical: number, direction: number): Word {

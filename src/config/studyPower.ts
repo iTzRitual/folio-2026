@@ -8,7 +8,9 @@ export const POWER = {
   sweep: [.035, .165],
   pitch: .023,
   travel: {
-    lead: [.72, 1],
+    lead: [.54, .96],
+    leadMs: 182,
+    maxStep: .105,
     overlap: .098,
     lift: 1.85,
     drop: 1.56,

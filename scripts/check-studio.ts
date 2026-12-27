@@ -11,7 +11,7 @@ import { typeset } from "@/components/FolioStudies/Entrance/signature";
 import { numeral, wheelPose } from "@/components/FolioStudies/Entrance/wheelPose";
 import { billboard, foilPose, followReflection, plate } from "@/components/FolioStudies/Foil/motion";
 import { FOIL } from "@/config/studyFoil";
-import { powerPose, scanPosition } from "@/components/FolioStudies/Power/motion";
+import { advanceSplit, powerPose, scanPosition } from "@/components/FolioStudies/Power/motion";
 import { POWER } from "@/config/studyPower";
 import { DOT } from "@/config/studyDot";
 import { GLYPH_EM, positions } from "@/config/studyLetterforms";
@@ -594,7 +594,7 @@ for (const [width, height] of [[980, 768], [1201, 1200], [1360, 850], [1920, 820
   const ignition = powerPose(layout, 0, 0);
   const split = powerPose(layout, 0, 1);
   assert.equal(ignition.first.y, ignition.last.y);
-  assert.deepEqual(powerPose(layout, 0, POWER.travel.lead[0]), ignition);
+  assert.equal(advanceSplit(0, POWER.travel.lead[0], 300), 0);
   assert.ok(split.first.y < ignition.first.y && split.last.y > ignition.last.y);
   assert.ok(scanPosition(1) < scanPosition(1, POWER.sweep[1]));
   assert.ok(scanPosition(1, POWER.sweep[1]) <= 100);
@@ -609,8 +609,24 @@ for (const [width, height] of [[980, 768], [1201, 1200], [1360, 850], [1920, 820
     assert.ok(scanPosition(loading, reveal) >= scan);
     scan = scanPosition(loading, reveal);
   }
+  for (const ms of [1000 / 120, 1000 / 60, 1000 / 30, 200]) {
+    let split = 0;
+    for (let frame = 0; frame < 32; frame++) {
+      const next = advanceSplit(split, 1, ms);
+      assert.ok(next >= split && next - split <= POWER.travel.maxStep + 1e-8);
+      assert.equal(advanceSplit(next, .12, ms), next);
+      const a = powerPose(layout, 0, split);
+      const b = powerPose(layout, 0, next);
+      assert.ok(Math.abs(a.first.y - b.first.y) < height * .006);
+      assert.ok(Math.abs(a.last.y - b.last.y) < height * .006);
+      assert.deepEqual(powerPose(layout, SIGNATURE.travel.first[1], next).first, layout.first);
+      assert.deepEqual(powerPose(layout, SIGNATURE.travel.last[1], next).last, layout.last);
+      split = next;
+    }
+    assert.equal(split, 1);
+  }
 }
-console.log("PASS: the CRT scan finishes across the splitting name without overlaps.");
+console.log("PASS: the CRT scan overlaps a bounded title split even as asset progress jumps.");
 
 for (const [width, height] of [[1024, 768], [1360, 850], [1920, 820], [2560, 1080]]) {
   const layout = typeset(width, height);

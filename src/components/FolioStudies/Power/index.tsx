@@ -8,7 +8,7 @@ import { SIGNATURE } from "@/config/studySignature";
 import type { OpeningProps } from "../Entrance";
 import { smooth, type SignatureLayout } from "../Entrance/signature";
 import { useOpeningFrame } from "../Entrance/useOpeningFrame";
-import { field, first, last, opening, plateTransform, powerPose, printWord, scanPosition } from "./motion";
+import { advanceSplit, field, first, last, opening, plateTransform, powerPose, printWord, scanPosition } from "./motion";
 import css from "./Power.module.css";
 
 const { em, ink, travel } = SIGNATURE;
@@ -35,9 +35,9 @@ export default function Power(props: OpeningProps) {
   const gate = useRef<HTMLDivElement>(null);
   const signal = useRef<HTMLDivElement>(null);
   const trace = useRef<SVGSVGElement>(null);
-  const previous = useRef({ layout: null as SignatureLayout | null, edge: initial, reveal: 0, loading: 0 });
+  const previous = useRef({ layout: null as SignatureLayout | null, edge: initial, reveal: 0, elapsed: 0, split: 0 });
 
-  useOpeningFrame(props, travel.end, ({ layout, loading, reveal }) => {
+  useOpeningFrame(props, travel.end, ({ layout, elapsed, loading, reveal }) => {
     const prev = previous.current;
     const edge = scanPosition(loading, reveal);
     if (reveal <= POWER.sweep[1] && Math.abs(prev.edge - edge) >= .01) {
@@ -48,15 +48,17 @@ export default function Power(props: OpeningProps) {
       prev.edge = edge;
     }
 
-    if (!reveal && loading <= POWER.travel.lead[0]) return;
+    const split = advanceSplit(prev.split, loading, elapsed - prev.elapsed);
+    prev.elapsed = elapsed;
+    if (!reveal && !split) return;
     if (prev.layout !== layout) plate.current!.setAttribute("transform", plateTransform(layout));
-    else if (prev.reveal === reveal && prev.loading === loading) return;
+    else if (prev.reveal === reveal && prev.split === split) return;
 
-    const frame = powerPose(layout, reveal, loading);
+    const frame = powerPose(layout, reveal, split);
     given.current!.setAttribute("transform", printWord(frame.first));
     family.current!.setAttribute("transform", printWord(frame.last));
     prev.layout = layout;
-    prev.loading = loading;
+    prev.split = split;
     if (prev.reveal === reveal) return;
 
     if (prev.reveal < POWER.sweep[1]) {
