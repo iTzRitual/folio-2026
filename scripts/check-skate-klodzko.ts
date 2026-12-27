@@ -3,6 +3,7 @@ import { Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3
 import { klodzkoGeometry } from "@/components/Skate/KlodzkoGeometry";
 import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
+import { KLODZKO } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
 import { contains, rampHeight, rampSlope } from "@/lib/skate/course";
 import { lineFrame, makeGrindLines } from "@/lib/skate/edges";
@@ -39,6 +40,7 @@ assert(!park.supported(X(7.8), Z(-.1)));
 for (const [x, z, y] of [
   [7, 6, 0], [10.26, 10.64, .18], [10.81, 10.64, .36], [11.4, 10.64, .54],
   [10.95, 1, .34], [20.375, 2, .42], [16, 8.87, .41], [21, 13.5, 1.03],
+  [33.92, 9.61, 1.24], [35, 9.61, 1.24], [34.3, 13.5, 1.05], [35, 13.5, 1.05],
   [22, 9.8, .94], [28.05, 6.5, .34], [33.8, 11.5, 1.88], [34.5, 5, 1.5], [-2, 5, 1.1],
 ]) near(park.groundHeight(X(x), Z(z)), H(y));
 
@@ -51,6 +53,23 @@ for (let x = -2.52; x < 35; x += .893) {
   }
 }
 const metal = new Mesh(stages.at(-1), material);
+const pocket = park.edges!.find(edge => edge.name === "Pocket Coping")!;
+assert.equal(pocket.kind, "coping");
+assert(pocket.trace && pocket.trace.length > 10);
+for (const [z, x] of pocket.trace.slice(1, -1)) {
+  ray.ray.origin.set(x, 1, z);
+  near(ray.intersectObject(metal, false)[0].point.y, H(1.1 + KLODZKO.coping * .6), 1e-5);
+  assert(rampSlope(pocket.ramp, x, z) > 3);
+}
+const bankSlope = (x: number, z: number) => {
+  const part = park.ramps.find(r => contains(r, X(x), Z(z)))!;
+  return rampSlope(part, X(x), Z(z));
+};
+assert(bankSlope(33.3, 9.6) > bankSlope(33.3, 13.5) * 1.5);
+assert(bankSlope(32.1, 9.6) < bankSlope(32.1, 13.5));
+near(bankSlope(34, 9.6), 0);
+assert(bankSlope(34, 13.5) > .3);
+near(bankSlope(34.4, 13.5), 0);
 for (const rail of park.rails) for (const [u, y] of rail.profile!) {
   ray.ray.origin.set(Math.max(rail.x1 + 1e-5, Math.min(rail.x2 - 1e-5, u)), 1, rail.z1);
   near(ray.intersectObject(metal, false)[0].point.y, y, 1e-5);
@@ -185,7 +204,7 @@ function advance(ticks: number) {
   return board.mode;
 }
 
-assert.equal(lines.length, 18);
+assert.equal(lines.length, 19);
 for (const line of lines) for (const sign of [-1, 1]) {
   const at = sign < 0 ? line.end - .003 : line.start + .003;
   const { dx, dz, cross } = lineFrame(line, at);

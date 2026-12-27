@@ -24,12 +24,14 @@ export const KLODZKO = {
   },
   spawn: { x: 6.7, z: 6.65 },
   hip: {
-    toe: 3.95, entry: .66, exit: .315, radius: 1.65, run: 2.36, height: 1.1,
+    toe: 3.95, entry: .66, exit: .315, radius: 1.65, run: 2.36, height: 1.1, arc: 1.44,
     pocket: [8.25, 10.25], inset: .82, pad: [7.28, 11.28], padDepth: .9, padRise: .17,
   },
   end: {
     toe: 31.8, corner: 3.6, skew: .79, radius: .38, run: 1.72, height: 1.5, width: 8.86,
-    bank: 1.14, vert: [10.52, 12.22], vertRun: 1.86, vertHeight: 1.88, platform: .34,
+    channel: { run: 2.08, height: 1.24, entry: .58, lip: .18 },
+    bank: { run: 2.45, height: 1.05, entry: .25, lip: .1 },
+    vert: [10.52, 12.22], vertRun: 1.86, vertHeight: 1.88, platform: .34,
   },
   dome: { x: 28.05, z: 6.5, radius: 1.55, height: .34 },
   roller: { left: 9.25, right: 12.65, z: 2.62, width: .82, height: .34 },
@@ -49,6 +51,6 @@ export const KLODZKO = {
   concrete: {
     flat: "#b1afae", bank: "#cccac9", deck: "#c5c4c5", wall: "#898889",
     tread: "#c4c2c1", joint: "#88888b", base: "#444445", lip: "#dad9d7",
-    steel: "#25262b", edge: "#4b4d55",
+    steel: "#25262b", edge: "#4b4d55", pipe: "#83858c",
   },
 } as const;

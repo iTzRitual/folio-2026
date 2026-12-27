@@ -21,7 +21,7 @@ const limits = [
   ...westRim.map(([x, z]) => new Vector3(x, H(hip.height), z)),
   new Vector3(X(0), -SKATE_PARK.desk.thickness, Z(depth)),
   new Vector3(X(length), -SKATE_PARK.desk.thickness, Z(depth)),
-  new Vector3(X(length), H(end.bank), Z(depth)),
+  new Vector3(X(length), H(end.bank.height), Z(depth)),
   new Vector3(X(length), H(end.height), Z(end.width)),
   new Vector3(X(length), H(end.height), Z(0)),
   new Vector3(X(end.toe + end.vertRun + end.platform), H(end.vertHeight), Z(end.vert[1])),

@@ -51,7 +51,7 @@ function corner(side: number, x: number, z: number, m1: number, m2: number, radi
         const rows: PlanPoint[] = [];
         if (from === null) {
           rows.push(point(at(d, 0), 0));
-          for (let i = 0; i <= 28; i++) rows.push(radial(d, i / 28));
+          for (let i = 0; i <= 44; i++) rows.push(radial(d, i / 44));
         } else rows.push(last(d, from));
         rows.push(to === null ? point(at(d, limit), limit) : last(d, to));
         return rows;

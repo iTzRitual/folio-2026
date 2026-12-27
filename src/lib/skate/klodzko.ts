@@ -10,9 +10,19 @@ function samples(count: number, at: (t: number) => Point) {
   return Array.from({ length: count + 1 }, (_, i) => at(i / count));
 }
 
-function arc(start: number, run: number, height: number) {
-  const angle = Math.min(PI * .497, 2 * Math.atan2(height, run));
+function arc(start: number, run: number, height: number, angle = Math.min(PI * .497, 2 * Math.atan2(height, run))) {
   return samples(48, t => [start + run * sin(angle * t) / sin(angle), height * (1 - cos(angle * t)) / (1 - cos(angle))]);
+}
+
+function rollIn({ run, height, entry, lip }: typeof end.channel | typeof end.bank): Profile {
+  const slope = height / (1 - (entry + lip) / 2);
+  const face = samples(40, t => {
+    const y = t < entry ? slope * t * t / (2 * entry)
+      : t > 1 - lip ? height - slope * (1 - t) ** 2 / (2 * lip)
+        : slope * (t - entry / 2);
+    return [end.toe + t * run, y];
+  });
+  return [...face, [length, height]];
 }
 
 function flat(a: number, b: number, height: number): Profile {
@@ -66,7 +76,8 @@ export function createKlodzko(): Course {
   const returnWall = samples(40, t => [hip.run * t, hip.height * t * t * (2 - t)]);
   const westSweep = (from: number | null, to: number | null, start = 0, stop: number = hip.run) =>
     ({ bend: west.sweep(start, stop, from, to, depth), local: true });
-  add(0, "bank", "x", returnWall, 0, depth, westSweep(null, mouth));
+  const pocket = add(0, "bank", "x", arc(0, hip.run, hip.height, hip.arc), 0, depth, westSweep(null, mouth));
+  contour("Pocket Coping", pocket, 1, west.sweep(0, hip.run, null, hip.pad[0], depth).rows(H(hip.run)), "coping");
   add(0, "bank", "x", returnWall, 0, depth, westSweep(exit, null));
   add(0, "bank", "x", arc(hip.inset, hip.run - hip.inset, hip.height), 0, depth, westSweep(mouth, exit, hip.inset));
   const crestPath = west.sweep(0, hip.run, null, null, depth).rows(H(hip.run));
@@ -91,14 +102,13 @@ export function createKlodzko(): Course {
     bend: clip(v => X(east.at(end.run, (v - origin.z) / unit)), () => X(length), "z"),
   });
   const [vertStart, vertEnd] = end.vert;
-  const rollIn = samples(32, t => [end.toe + (length - end.toe) * t, end.bank * t * t * (2 - t)]);
-  add(1, "bank", "x", rollIn, end.width, vertStart);
-  add(1, "bank", "x", rollIn, vertEnd, depth);
+  add(1, "bank", "x", rollIn(end.channel), end.width, vertStart);
+  add(1, "bank", "x", rollIn(end.bank), vertEnd, depth);
   const vert = add(1, "bank", "x", arc(end.toe, end.vertRun, end.vertHeight), vertStart, vertEnd, { quarter: true });
   coping("Extension Coping", vert);
   const vertLip = end.toe + end.vertRun;
   add(1, "deck", "x", flat(vertLip, vertLip + end.platform, end.vertHeight), vertStart, vertEnd);
-  add(1, "bank", "x", [[vertLip + end.platform, end.bank], [length, end.bank]], vertStart, vertEnd);
+  add(1, "deck", "z", [[vertStart, end.channel.height], [vertEnd, end.bank.height]], vertLip + end.platform, length);
 
   add(2, "bank", "x", samples(32, t => [dome.radius * t, dome.height * (1 - cos(PI * t)) / 2]),
     0, depth, { bend: radialBump(), local: true });

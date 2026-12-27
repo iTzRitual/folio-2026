@@ -57,22 +57,27 @@ class Model {
     this.quad(bottom[0], bottom[3], bottom[2], bottom[1], side);
   }
 
-  pipe(a: Vector3, b: Vector3, radius: number) {
-    const axis = b.clone().sub(a);
-    if (axis.lengthSq() < 1e-12) return;
-    axis.normalize();
-    const u = new Vector3().crossVectors(up, axis).normalize();
-    const v = new Vector3().crossVectors(axis, u);
-    const count = 10;
-    for (let i = 0; i <= count; i++) {
-      const phase = i / count * Math.PI * 2;
-      const delta = u.clone().multiplyScalar(radius * Math.cos(phase)).addScaledVector(v, radius * Math.sin(phase));
-      const k = this.add(a.clone().add(delta), paint.steel);
-      this.add(b.clone().add(delta), paint.steel);
-      if (i) {
-        this.triangle(k - 2, k, k + 1);
-        this.triangle(k - 2, k + 1, k - 1);
+  pipe(rim: Vector3[], radius: number, color: string) {
+    const count = 12;
+    const axis = new Vector3(), across = new Vector3();
+    const first = this.positions.length / 3;
+    for (let i = 0; i < rim.length; i++) {
+      axis.subVectors(rim[Math.min(i + 1, rim.length - 1)], rim[Math.max(0, i - 1)]).normalize();
+      across.crossVectors(up, axis).normalize();
+      for (let j = 0; j < count; j++) {
+        const angle = j * Math.PI * 2 / count;
+        const p = rim[i].clone().addScaledVector(across, radius * Math.cos(angle)).addScaledVector(up, radius * Math.sin(angle));
+        const k = this.add(p, color);
+        if (!i) continue;
+        const next = j + 1 === count ? k - j : k + 1;
+        this.triangle(k - count, next - count, next);
+        this.triangle(k - count, next, k);
       }
+    }
+    const last = first + (rim.length - 1) * count;
+    for (let j = 1; j < count - 1; j++) {
+      this.triangle(first, first + j + 1, first + j);
+      this.triangle(last, last + j, last + j + 1);
     }
   }
 
@@ -170,7 +175,7 @@ function hardware(model: Model, course: Course) {
       const cross = edge.trace?.[i][1] ?? edge.cross;
       return edge.axis === "x" ? new Vector3(s, y - radius * .4, cross) : new Vector3(cross, y - radius * .4, s);
     });
-    for (let i = 1; i < rim.length; i++) model.pipe(rim[i - 1], rim[i], radius);
+    model.pipe(rim, radius, edge.inside === 1 ? paint.pipe : paint.steel);
   }
   const ground = (x: number, z: number) => groundAt(course.ramps, x, z);
   for (const rail of course.rails) for (const tube of railSections(rail, ground)) {
