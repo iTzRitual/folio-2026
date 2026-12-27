@@ -88,7 +88,7 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
     const inRoom = preview || messages;
     const active = inRoom && !reduced;
     const detach = active ? stop.listen(preview ? undefined : journey.contact) : undefined;
-    const release = active ? settleScroll(spacer, () => lenisRef.current?.lenis) : undefined;
+    const release = active ? settleScroll(spacer, () => lenisRef.current?.lenis, stop.cameraReturning) : undefined;
     const arrive = () => {
       if (journey.contact) journey.contact.arrival = 0;
     };

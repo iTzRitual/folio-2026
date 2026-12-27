@@ -161,7 +161,7 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     await at(desk);
     await wait(`!!${tv}`);
     await send("Emulation.setTouchEmulationEnabled", { enabled: false });
-    await send("Emulation.setDeviceMetricsOverride", { width: 900, height: 880, mobile: false, deviceScaleFactor: 1 });
+    await send("Emulation.setDeviceMetricsOverride", { width: 1200, height: 1150, mobile: false, deviceScaleFactor: 1 });
     await wait(`${deskPosition} > ${limit} && Math.abs(scrollY - ${deskPosition}) <= 1 && !!${tv}`);
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, mobile: false, deviceScaleFactor: 1 });
     await wait(`${deskPosition} === ${desk} && Math.abs(scrollY - ${desk}) <= 1 && !!${tv}`);
@@ -225,13 +225,17 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     await wait(activeCV);
     assert.equal(await evaluate(mask), "none");
     await checkActions();
+    const expectReturn = async input => {
+      await wait(`scrollY < ${desk + 2}`);
+      await wait('!document.documentElement.classList.contains("lenis-scrolling")');
+      const y = await evaluate("scrollY");
+      assert.ok(Math.abs(y - desk) <= 1, `${input} from the CV stopped at ${y}, expected the desk at ${desk}`);
+      await wait(`!!${tv} && ${paper}.hidden`);
+    };
     await wheel(desk - contact - 200);
     await wait(`scrollY < ${desk + 16}`);
     for (const delta of [-460, -310, -190, -125, -92, -54, -32, -19, -10, -5, -2]) await wheel(delta);
-    await wait(`scrollY < ${desk + 2}`);
-    await wait('!document.documentElement.classList.contains("lenis-scrolling")');
-    assert.ok(Math.abs(await evaluate("scrollY") - desk) <= 1, "A fast return from the CV stops at the workstation despite wheel inertia");
-    await wait(`!!${tv} && ${paper}.hidden`);
+    await expectReturn("Wheel momentum");
     await capture("desk-return");
     await wheel(-920);
     await wait(`scrollY < ${desk - 500}`);
@@ -250,20 +254,34 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
       await touch("touchEnd");
     };
     await swipe();
-    await wait(`scrollY < ${desk + 2}`);
-    await wait('!document.documentElement.classList.contains("lenis-scrolling")');
-    assert.ok(Math.abs(await evaluate("scrollY") - desk) <= 1, "A single swipe back from the CV stops at the workstation");
-    await wait(`!!${tv} && ${paper}.hidden`);
+    await expectReturn("A swipe");
     await swipe();
     await wait(`scrollY < ${desk - 200}`);
     await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await press("End", 35);
+    await wait(activeCV);
+    const pageUp = (type, autoRepeat = false) => send("Input.dispatchKeyEvent", {
+      type, key: "PageUp", code: "PageUp", windowsVirtualKeyCode: 33, autoRepeat,
+    });
+    await pageUp("keyDown");
+    for (let i = 0; i < 4; i++) {
+      await new Promise(resolve => setTimeout(resolve, 150));
+      await pageUp("keyDown", true);
+    }
+    await expectReturn("Holding Page Up");
+    await pageUp("keyDown", true);
+    await pageUp("keyUp");
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await at(desk);
+    await press("PageUp", 33);
+    await wait(`scrollY < ${desk - 200}`);
     await press("End", 35);
     await wait(activeCV);
     assert.equal(await evaluate("document.querySelector('.js-only-app canvas').getContext('webgl2').getError()"), 0);
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await wait(`!document.querySelector('[data-loop-distance]') && ${activeCV}`);
     await checkActions();
-    return "PASS: the homepage stops at the desk from either direction, handles wheel and touch momentum, wraps through the CV and keeps contact usable with reduced motion.";
+    return "PASS: wheel, touch and keyboard gestures stop at the workstation, the page wraps through the CV and contact stays usable with reduced motion.";
   }
   await wait("!!document.querySelector('[data-loop-controls]') && scrollY > 0 && document.fonts.status === 'loaded'");
   if (process.env.LOOP_FRAMES) await new Promise(resolve => setTimeout(resolve, 4500));

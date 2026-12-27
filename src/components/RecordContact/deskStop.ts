@@ -167,7 +167,7 @@ export function createDeskStop() {
     return y;
   }
 
-  return { virtualScroll, measure, listen, read, afterScroll, nativeScroll };
+  return { virtualScroll, measure, listen, read, afterScroll, nativeScroll, cameraReturning };
 }
 
 export type DeskStop = ReturnType<typeof createDeskStop>;

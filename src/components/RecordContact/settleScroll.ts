@@ -59,7 +59,11 @@ export function restingScroll(target: number, direction: number, start: number, 
   return target < a + (b - a) * threshold ? a : b;
 }
 
-export function settleScroll(spacer: HTMLElement, getLenis: () => Lenis | undefined = () => undefined) {
+export function settleScroll(
+  spacer: HTMLElement,
+  getLenis: () => Lenis | undefined = () => undefined,
+  cameraReturning?: () => boolean,
+) {
   const signal = new AbortController();
   const options = { passive: true, signal: signal.signal };
   let timer = 0;
@@ -130,18 +134,32 @@ export function settleScroll(spacer: HTMLElement, getLenis: () => Lenis | undefi
     else if (getLenis()?.isScrolling !== "smooth") schedule();
   }, options);
   window.addEventListener("keydown", event => {
-    if (event.metaKey || event.ctrlKey || event.altKey || rootScrollLock.active || nested(event)) return;
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || rootScrollLock.active || nested(event)) return;
     if (!["ArrowDown", "ArrowUp", "PageDown", "PageUp", " ", "Home", "End"].includes(event.key)) return;
     if (event.target instanceof Element && event.target.closest("a, button, input, textarea, select, [contenteditable]")) return;
     cancel();
+    const lenis = getLenis();
+    const up = event.key === "ArrowUp" || event.key === "PageUp" || (event.key === " " && event.shiftKey);
+    if (up && lenis) {
+      const stops = sceneStops(spacer);
+      const distance = lenis.scroll - stops.desk;
+      const fromCV = distance > 1 && lenis.scroll <= stops.cv + 1;
+      if (fromCV || (Math.abs(distance) <= 1 && (event.repeat || cameraReturning?.()))) {
+        event.preventDefault();
+        if (fromCV && !(activeTravel(lenis) && lenis.direction < 0)) {
+          const fraction = distance / (stops.cv - stops.desk);
+          moveScene(lenis, stops, "desk", REST.MIN_SECONDS + (REST.VISIT_SECONDS - REST.MIN_SECONDS) * fraction);
+        }
+        return;
+      }
+    }
     step = event.key === "ArrowDown" || event.key === "ArrowUp";
     direction = step ? (event.key === "ArrowDown" ? 1 : -1) : 0;
-    const lenis = getLenis();
     if (lenis?.isScrolling === "smooth") {
       lenis.stop();
       lenis.start();
     }
-  }, options);
+  }, { signal: signal.signal });
   window.addEventListener("resize", schedule, options);
   return () => {
     signal.abort();
