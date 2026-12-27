@@ -18,13 +18,14 @@ export function useStudioScreen() {
   return useContext(StudioScreen);
 }
 
-export function useStudioSubject(subject: Object3D | RefObject<Object3D | null>) {
+export function useStudioSubject(subject: Object3D | RefObject<Object3D | null>, warmup: "auto" | "manual" = "auto") {
   const surfaces = useContext(StudioMaterials);
   const getScene = useThree(state => state.get);
   useLayoutEffect(() => {
     const model = "current" in subject ? subject.current : subject;
     if (!model || !surfaces) return;
     const release = surfaces.current?.add(model);
+    if (warmup === "manual") return release;
     let cancel = scheduleWork(() => {
       const room = surfaces.current?.room;
       if (!room) return;
@@ -37,7 +38,7 @@ export function useStudioSubject(subject: Object3D | RefObject<Object3D | null>)
       cancel();
       release?.();
     };
-  }, [surfaces, subject, getScene]);
+  }, [surfaces, subject, getScene, warmup]);
 }
 
 type Props = {

@@ -21,7 +21,7 @@ export function Fingerboard({ framing, portrait, supportY, lockRef }: {
   const button = useRef<HTMLButtonElement>(null);
   const anchor = useRef<Group>(null);
   const target = useMemo(() => actionProjection("Skateboard_Deck"), []);
-  const [session, setSession] = useState<{ View: Session; audio?: SkateAudio }>();
+  const [session, setSession] = useState<{ View: Session; audio?: SkateAudio; ready: () => void }>();
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const cleanup = useRef<() => void>(undefined);
@@ -68,10 +68,12 @@ export function Fingerboard({ framing, portrait, supportY, lockRef }: {
     try {
       const { Session } = await loadSession();
       if (cleanup.current !== cancel) return;
-      stopLoading();
-      setLoading(false);
       setFailed(false);
-      setSession({ View: Session, audio });
+      setSession({ View: Session, audio, ready() {
+        if (cleanup.current !== cancel) return;
+        stopLoading();
+        setLoading(false);
+      } });
     } catch {
       if (cleanup.current !== cancel) return;
       close();
@@ -85,6 +87,6 @@ export function Fingerboard({ framing, portrait, supportY, lockRef }: {
         onPointerEnter={() => void loadSession().catch(() => {})} onClick={launch} />
       {loading && <button className={styles.back} type="button" onClick={close}>Loading park · Cancel</button>}
     </Html>
-    {session && <session.View audio={session.audio} portrait={portrait} close={close} />}
+    {session && <session.View ready={session.ready} audio={session.audio} portrait={portrait} close={close} />}
   </group>;
 }

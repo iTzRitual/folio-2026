@@ -78,7 +78,7 @@ function Drop({ time, index, geometry, map, rider, rooftop, paint }: {
 export function SkatePark({ park, time, board, portrait }: { park: Park; time: Clock; board: SkateBoard; portrait: boolean }) {
   const group = useRef<Group>(null);
   const panel = useRef<Group>(null);
-  useStudioSubject(group);
+  useStudioSubject(group, "manual");
   const map = useMemo(() => concreteMap(park), [park]);
   const { base, stages, gallery: upper, rooftop } = useMemo(() => klodzkoGeometry(park), [park]);
   const floor = useMemo(() => galleryMap(), []);

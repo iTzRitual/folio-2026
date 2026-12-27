@@ -168,12 +168,30 @@ assert.equal(light.parent, lighting);
   } });
   const commands: string[] = [];
   let target: WebGLRenderTarget | null = null;
+  const cached = {};
+  const programs: { program?: object }[] = [{ program: cached }];
+  let parallel = false;
+  let ready = false;
   const gl = {
+    info: { programs },
+    getContext: () => ({
+      isContextLost: () => false,
+      getExtension: () => parallel ? { COMPLETION_STATUS_KHR: 0x91b1 } : null,
+      getProgramParameter(program: object, key: number) {
+        assert(program && program !== cached);
+        assert.equal(key, 0x91b1);
+        commands.push("poll");
+        return ready;
+      },
+    }),
     getRenderTarget: () => target,
     getActiveCubeFace: () => 0,
     getActiveMipmapLevel: () => 0,
     setRenderTarget(next: WebGLRenderTarget | null) { target = next; },
-    compile() { commands.push("compile"); },
+    compile() {
+      commands.push("compile");
+      programs.push({ program: {} });
+    },
     render(scene: Scene) {
       assert(target);
       assert(scene.children.every(child => !child.frustumCulled));
@@ -202,6 +220,23 @@ assert.equal(light.parent, lighting);
     prepare();
     while (pending.size) tick();
     assert.deepEqual(commands, ["compile", "compile", "draw", "0.5", "draw", "1", "complete"]);
+    parallel = true;
+    commands.length = 0;
+    const stop = prepare();
+    tick();
+    tick();
+    assert.deepEqual(commands, ["compile", "compile", "poll"]);
+    stop();
+    assert.equal(pending.size, 0);
+    commands.length = 0;
+    prepare();
+    tick();
+    programs.at(-1)!.program = undefined;
+    tick();
+    assert.deepEqual(commands, ["compile", "compile", "poll"]);
+    ready = true;
+    while (pending.size) tick();
+    assert.deepEqual(commands, ["compile", "compile", "poll", "poll", "draw", "0.5", "draw", "1", "complete"]);
   } finally {
     Reflect.deleteProperty(globalThis, "window");
   }

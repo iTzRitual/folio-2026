@@ -543,6 +543,8 @@ export const CONFIG = {
       SHADOW_END: .48,
     },
     WARMUP_BATCH_SIZE: 24,
+    SHADER_POLL_MS: 16,
+    SHADER_TIMEOUT_MS: 1250,
     REVEAL_CATCH_UP_SECONDS: 0.45,
     CRT_MODEL_URL: roomModel("crt-monitor"),
     KEYBOARD_MODEL_URL: roomModel("keyboard"),

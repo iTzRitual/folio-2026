@@ -20,6 +20,26 @@ export function subjectRoots(room: Group, subject: Object3D) {
   return roots;
 }
 
+export function compilePrograms(gl: WebGLRenderer, batches: readonly Scene[], camera: Camera) {
+  const programs = gl.info.programs;
+  const start = programs?.length ?? 0;
+  for (const batch of batches) gl.compile(batch, camera);
+  const context = gl.getContext();
+  const parallel = context.getExtension("KHR_parallel_shader_compile");
+  if (!parallel || !programs) return () => true;
+  const pending = programs.slice(start);
+  const deadline = performance.now() + CONFIG.workstation.SHADER_TIMEOUT_MS;
+  return () => {
+    if (performance.now() >= deadline || context.isContextLost()) return true;
+    while (pending.length) {
+      const program = pending[pending.length - 1].program as WebGLProgram | undefined;
+      if (program && !context.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) return false;
+      pending.pop();
+    }
+    return true;
+  };
+}
+
 interface WarmupOptions {
   subject?: Object3D;
   portfolio?: { page: Group; portrait: Object3D; desktop: Scene };
@@ -75,7 +95,7 @@ export function warmWorkstation({ gl, camera, world, surface, subject, portfolio
     batches.length = 0;
   };
   let index = 0;
-  let primed = false;
+  let linked: (() => boolean) | undefined;
   let timer: number;
   const step = () => {
     const previous = gl.getRenderTarget();
@@ -83,9 +103,11 @@ export function warmWorkstation({ gl, camera, world, surface, subject, portfolio
     const mip = gl.getActiveMipmapLevel();
     try {
       gl.setRenderTarget(target);
-      if (!primed) {
-        for (const batch of batches) gl.compile(batch, camera);
-        primed = true;
+      if (!linked) {
+        linked = compilePrograms(gl, batches, camera);
+      } else if (!linked()) {
+        timer = window.setTimeout(step, CONFIG.workstation.SHADER_POLL_MS);
+        return;
       } else {
         const batch = batches[index];
         const culled = batch.children.filter(object => object instanceof Mesh && object.frustumCulled);

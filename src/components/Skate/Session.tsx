@@ -20,6 +20,7 @@ import { Marker } from "./Marker";
 import { createPointerTrail } from "./PointerTrail";
 import { Sparks } from "./Sparks";
 import { SkatePark } from "./Park";
+import { preparePark } from "./preparePark";
 import { occludes } from "./Sightline";
 
 const { dropDuration } = SKATE.presentation;
@@ -120,12 +121,14 @@ function cameraRig(run: SkateSession) {
   };
 }
 
-export function Session({ portrait, audio, close }: {
-  portrait: boolean; audio?: SkateAudio; close: () => void;
+export function Session({ portrait, audio, ready, close }: {
+  portrait: boolean; audio?: SkateAudio; ready: () => void; close: () => void;
 }) {
   const root = useRef<Group>(null);
   const camera = useThree(state => state.camera);
   const renderer = useThree(state => state.gl);
+  const world = useThree(state => state.scene);
+  const [prepared, setPrepared] = useState(false);
   const screen = useStudioScreen();
   const reduced = usePrefersReducedMotion();
   const [run] = useState(() => new SkateSession(portrait, audio));
@@ -146,19 +149,28 @@ export function Session({ portrait, audio, close }: {
   }, 2);
 
   useLayoutEffect(() => {
+    if (!root.current) return;
+    return preparePark(renderer, camera, world, root.current, rig.feed.target, () => setPrepared(true));
+  }, [renderer, camera, world, rig]);
+
+  useLayoutEffect(() => {
+    if (!prepared) return;
+    ready();
+    return run.bind();
+  }, [prepared, ready, run]);
+
+  useLayoutEffect(() => {
     const display = screen?.current;
-    const unbind = run.bind();
     return () => {
-      unbind();
       display?.setCameraFeed(null);
       rig.feed.hud.dispose();
       rig.feed.replay.texture.dispose();
       rig.feed.target.dispose();
     };
-  }, [run, rig, screen]);
+  }, [rig, screen]);
 
   useFrame((_, dt) => {
-    if (!root.current || !(camera instanceof PerspectiveCamera)) return;
+    if (!prepared || !root.current || !(camera instanceof PerspectiveCamera)) return;
     const delta = Math.min(dt, SKATE.ride.maxFrame);
     run.update(delta, reduced);
     if (run.leaving && !run.time.current) return close();
@@ -166,7 +178,7 @@ export function Session({ portrait, audio, close }: {
     screen?.current?.setCameraFeed(rig.feed);
   }, .6);
 
-  return <group ref={root}>
+  return <group ref={root} visible={prepared}>
     <mesh name="SkateVoid" position-y={voidSize / 2 + CONFIG.workstation.STUDIO_VOID.end} renderOrder={.5} raycast={() => null}>
       <boxGeometry args={[voidSize, voidSize, voidSize]} />
       <shaderMaterial {...mistBackground} side={BackSide} depthWrite={false} toneMapped={false} />
@@ -175,8 +187,8 @@ export function Session({ portrait, audio, close }: {
     <Board run={run} reduced={reduced} feed={rig.feed} />
     <Marker game={run.game} feed={rig.feed} />
     {!reduced && <Sparks run={run} />}
-    <Html calculatePosition={origin} onOcclude={() => {}} wrapperClass="workstation-control-overlay" zIndexRange={[6, 6]}>
+    {prepared && <Html calculatePosition={origin} onOcclude={() => {}} wrapperClass="workstation-control-overlay" zIndexRange={[6, 6]}>
       <SkateHud run={run} trail={trail} />
-    </Html>
+    </Html>}
   </group>;
 }
