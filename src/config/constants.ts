@@ -345,6 +345,14 @@ export const CONFIG = {
       end: -.57,
       sideStart: 1.48,
       sideEnd: 2.45,
+      mist: {
+        horizon: "#404d67",
+        chase: [1.12, 3.08],
+        opacity: .64,
+        left: [1.46, 2.21],
+        top: [1.22, 2.13],
+        front: [1.05, 1.95],
+      },
     },
     BLIND: {
       width: .807,

@@ -14,6 +14,7 @@ import { createSunshaft, sunlightProjection, sunshaftUniforms } from "@/componen
 import { CONFIG } from "@/config/constants";
 import { DEBUG_DEFAULTS } from "@/config/debugSettings";
 import { finishStudio } from "@/components/Workstation/studioSurfaces";
+import { mistBackground, mistRadiance, mistVisibility } from "@/lib/studioMist";
 import { WorkstationRedraw } from "@/components/Workstation/WorkstationRedraw";
 import { createMonitorState } from "@/lib/monitorState";
 
@@ -128,6 +129,10 @@ const sunlight = sunshaftUniforms();
 const beam = createSunshaft(renderer, room, false, sunlight);
 assert.ok(beam);
 beam.apply(program);
+assert(program.fragmentShader.includes(mistRadiance));
+assert(program.fragmentShader.includes(mistVisibility));
+assert(mistBackground.fragmentShader.includes(mistRadiance));
+assert.match(program.fragmentShader, /mistColor\(direction\)[\s\S]*#include <colorspace_fragment>/);
 const paperHand = gripMaterial("paper");
 const phoneHand = gripMaterial("phone");
 const hands = new Group();
@@ -211,14 +216,23 @@ for (const view of [camera, new Camera()]) {
   assert.ok(panel.sub(point).length() < 1e-6);
 }
 assert.equal(sunlight.wallExtension.value, 0);
+assert.equal(sunlight.mistFrame.value.z, 0);
 const wallX = sideWall.position.x;
+sideWall.position.x += CONFIG.workstation.WALL_SIZE.z / 2;
+beam.update(camera, DEBUG_DEFAULTS.lighting, CONFIG.workstation.WINDOW_POSITION.y);
+assert(Math.abs(sunlight.mistFrame.value.z - .5) < 1e-6);
 sideWall.position.x += .38;
 beam.update(camera, DEBUG_DEFAULTS.lighting, CONFIG.workstation.WINDOW_POSITION.y);
+assert.deepEqual(sunlight.mistFrame.value.toArray(), [windowFrame.position.x, windowFrame.position.z, 1, 0]);
+beam.update(camera, DEBUG_DEFAULTS.lighting, CONFIG.workstation.WINDOW_POSITION.y, true);
+assert.equal(sunlight.mistFrame.value.w, CONFIG.workstation.STUDIO_VOID.mist.opacity);
 assert(sunlight.wallExtension.value >= sideWall.position.x - windowFrame.position.x
   - CONFIG.workstation.WALL_SIZE.z / 2 - CONFIG.workstation.STUDIO_VOID.sideStart - 1e-8);
 sideWall.position.x = wallX;
 beam.update(camera, DEBUG_DEFAULTS.lighting, CONFIG.workstation.WINDOW_POSITION.y);
 assert.equal(sunlight.wallExtension.value, 0);
+assert.equal(sunlight.mistFrame.value.z, 0);
+assert.equal(sunlight.mistFrame.value.w, 0);
 const originalDepth = program.uniforms.duskDepth.value;
 beam.dispose();
 assert.equal(program.uniforms.duskDepth.value, null);

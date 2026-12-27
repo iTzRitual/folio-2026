@@ -4,6 +4,7 @@ import {
   Vector3, Vector4, WebGLRenderTarget, type Object3D, type WebGLRenderer,
 } from "three";
 import { CONFIG } from "@/config/constants";
+import { mistVisibility } from "./studioMist";
 
 const settings = CONFIG.workstation.LIGHT_SHADOW;
 
@@ -21,6 +22,7 @@ export type ShadowLights = {
   window: Vector3;
   power: Uniform<number>;
   sky: Uniform<number>;
+  sunlight: { viewToWindow: Uniform<Matrix4>; desktopY: Uniform<number>; mistFrame: Uniform<Vector4> };
 };
 
 const projectVertex = `
@@ -60,9 +62,12 @@ const projectFragment = `
 
 const planeVertex = `
   varying vec2 vUv;
+  varying vec3 vEye;
   void main() {
     vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+    vec4 point = modelViewMatrix * vec4(position, 1.);
+    vEye = point.xyz;
+    gl_Position = projectionMatrix * point;
   }
 `;
 
@@ -101,6 +106,8 @@ const filterFragment = `
 `;
 
 const shadeFragment = `
+  ${mistVisibility}
+  varying vec3 vEye;
   uniform sampler2D mask;
   uniform float power;
   uniform float sky;
@@ -110,7 +117,12 @@ const shadeFragment = `
     float warm = power * shade.a;
     vec3 blocked = sky * shade.g * vec3(1.04, 1., .96) * (1. - .76 * warm)
       + warm * shade.b * vec3(1., .86, .59);
-    gl_FragColor = vec4((1. - shade.r) * (1. - min(blocked, vec3(.89))), 1.);
+    vec3 shadow = (1. - shade.r) * (1. - min(blocked, vec3(.89)));
+    if (mistFrame.z > 0.) {
+      vec3 p = (viewToWindow * vec4(vEye, 1.)).xyz;
+      shadow = mix(vec3(1.), shadow, studioVisibility(p, length(p - viewToWindow[3].xyz)));
+    }
+    gl_FragColor = vec4(shadow, 1.);
   }
 `;
 
@@ -131,6 +143,7 @@ function collectCasters(sources: ShadowSurface["casters"], material: ShaderMater
 }
 
 export function bakeWorkstationShadows(gl: WebGLRenderer, room: Object3D, surfaces: ShadowSurface[], lights: ShadowLights) {
+  const { viewToWindow, desktopY, mistFrame } = lights.sunlight;
   const group = new Group();
   const camera = new Camera();
   const toPlane = new Matrix4();
@@ -199,7 +212,7 @@ export function bakeWorkstationShadows(gl: WebGLRenderer, room: Object3D, surfac
       filter.uniforms.edges.value = surface.edges ?? new Vector4(0, 0, 0, 0);
       filter.uniforms.opening.value = surface.opening ?? new Vector4(0, 0, 0, 0);
       const mesh = new Mesh(new PlaneGeometry(extent.x, extent.y), new ShaderMaterial({
-        uniforms: { mask: new Uniform(target.texture), power: lights.power, sky: lights.sky },
+        uniforms: { mask: new Uniform(target.texture), power: lights.power, sky: lights.sky, viewToWindow, desktopY, mistFrame },
         transparent: true, depthWrite: false, toneMapped: false,
         blending: MultiplyBlending, premultipliedAlpha: true,
         vertexShader: planeVertex, fragmentShader: shadeFragment,

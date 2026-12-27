@@ -12,6 +12,7 @@ import { finishStudio } from "./studioSurfaces";
 type Surfaces = ReturnType<typeof finishStudio>;
 const StudioMaterials = createContext<RefObject<Surfaces | null> | null>(null);
 const StudioScreen = createContext<RefObject<CRTDisplayHandle | null> | null>(null);
+export const StudioLighting = createContext<ReturnType<typeof sunshaftUniforms> | null>(null);
 
 export function useStudioScreen() {
   return useContext(StudioScreen);
@@ -72,21 +73,23 @@ export function StudioRoom({ room, screen, portrait, deskY, children }: Props) {
       beam?.dispose();
     };
   }, [gl, room, portrait, workstation, lighting.mode, lighting.sky, bounce, sunlight]);
-  function lightView(camera: Camera) {
+  function lightView(camera: Camera, chase = false) {
     const root = room.current;
     const texture = screen.current?.light;
     const exit = journey?.contact?.exitView;
     if (!root || (!root.parent?.visible && !exit) || !texture) return;
-    sun.current?.update(camera, lighting, workstation.windowPosition.y);
+    sun.current?.update(camera, lighting, workstation.windowPosition.y, chase);
     const monitor = root.getObjectByName("CRTMonitor");
     if (monitor) bounce.update(camera, root, monitor.scale.x, texture, lighting.mode);
   }
   useFrame(() => {
     const feed = screen.current?.cameraFeed;
-    if (feed?.dirty) lightView(feed.camera);
+    if (feed?.dirty) lightView(feed.camera, true);
   }, .7);
   useFrame(({ camera }) => lightView(journey?.contact?.exitView?.camera ?? camera), .8);
   return <StudioMaterials value={surfaces}>
-    <StudioScreen value={screen}><group ref={room}>{children}</group></StudioScreen>
+    <StudioScreen value={screen}>
+      <StudioLighting value={sunlight}><group ref={room}>{children}</group></StudioLighting>
+    </StudioScreen>
   </StudioMaterials>;
 }

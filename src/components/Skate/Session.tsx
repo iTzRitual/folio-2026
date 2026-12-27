@@ -12,6 +12,7 @@ import { BOARD_LENGTH } from "@/lib/skate/park";
 import { tabletFactor } from "@/lib/workstationFrame";
 import { SkateSession } from "@/lib/skate/session";
 import { useStudioScreen } from "../Workstation/StudioRoom";
+import { mistBackground } from "@/lib/studioMist";
 import { SkateHud } from "./Hud";
 import { createScoreboard } from "./Scoreboard";
 import { Board } from "./Board";
@@ -168,7 +169,7 @@ export function Session({ portrait, audio, close }: {
   return <group ref={root}>
     <mesh name="SkateVoid" position-y={voidSize / 2 + CONFIG.workstation.STUDIO_VOID.end} renderOrder={.5} raycast={() => null}>
       <boxGeometry args={[voidSize, voidSize, voidSize]} />
-      <meshBasicMaterial color={CONFIG.workstation.STUDIO_VOID.color} side={BackSide} depthWrite={false} fog={false} toneMapped={false} />
+      <shaderMaterial {...mistBackground} side={BackSide} depthWrite={false} toneMapped={false} />
     </mesh>
     <SkatePark park={run.game.park} board={run.game.board} time={run.time} portrait={portrait} />
     <Board run={run} reduced={reduced} feed={rig.feed} />

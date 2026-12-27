@@ -1,10 +1,11 @@
 import {
   Camera, Color, DepthTexture, DoubleSide, Group, LessEqualCompare, LinearFilter, Matrix4, Mesh, MeshDepthMaterial,
-  MeshStandardMaterial, RedFormat, Scene, Uniform, UnsignedIntType, Vector3, WebGLRenderTarget,
+  MeshStandardMaterial, RedFormat, Scene, Uniform, UnsignedIntType, Vector3, Vector4, WebGLRenderTarget,
   type Object3D, type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from "three";
 import { CONFIG } from "@/config/constants";
 import { studioSky, type DebugSettings } from "@/config/debugSettings";
+import { mistRadiance, mistVisibility, roomMist } from "@/lib/studioMist";
 
 const sun = CONFIG.workstation.SUNSET;
 const blind = CONFIG.workstation.BLIND;
@@ -65,13 +66,12 @@ function windowDepth(gl: WebGLRenderer, room: Group, window: Object3D, resolutio
 }
 
 const declarations = `
-  uniform mat4 viewToWindow;
+  ${mistVisibility}
   uniform vec3 duskDirection;
   uniform vec3 duskRadiance;
   uniform highp sampler2DShadow duskDepth;
   uniform float duskTexel;
   uniform vec3 studioVoid;
-  uniform float desktopY;
   uniform float wallExtension;
   uniform float night;
   const vec2 openingHalf = vec2(${w}, ${h});
@@ -132,12 +132,13 @@ const direct = `
 
 const mist = `
   vec3 viewer = viewToWindow[3].xyz;
-  float haze = dust(beamSpace(viewer), beam, length(beamPoint - viewer)) * ${sun.density};
+  float eyeDistance = length(beamPoint - viewer);
+  float haze = dust(beamSpace(viewer), beam, eyeDistance) * ${sun.density};
   outgoingLight += duskRadiance * haze;
   float above = smoothstep(${falloff.end}, ${falloff.start}, beamPoint.y - desktopY);
   float lateral = max(-beamPoint.x, beamPoint.x - wallExtension);
   float nearWall = 1. - smoothstep(${falloff.sideStart}, ${falloff.sideEnd}, lateral);
-  outgoingLight = mix(outgoingLight, studioVoid, night * (1. - above * nearWall));
+  outgoingLight = mix(outgoingLight, studioVoid, night * (1. - mistFrame.z) * (1. - above * nearWall));
 `;
 
 export function sunshaftUniforms() {
@@ -151,6 +152,7 @@ export function sunshaftUniforms() {
     wallExtension: new Uniform(0),
     night: new Uniform(1),
     studioVoid: new Uniform(new Color(falloff.color)),
+    mistFrame: new Uniform(new Vector4(0, 0, 0, 0)),
   };
 }
 
@@ -169,18 +171,21 @@ export function createSunshaft(gl: WebGLRenderer, room: Group, portrait: boolean
   return {
     apply(shader: WebGLProgramParametersWithUniforms) {
       Object.assign(shader.uniforms, uniforms);
-      shader.fragmentShader = declarations + shader.fragmentShader
+      shader.fragmentShader = declarations + mistRadiance + shader.fragmentShader
         .replace("#include <lights_fragment_begin>", `#include <lights_fragment_begin>\n${direct}`)
-        .replace("#include <opaque_fragment>", `${mist}\n#include <opaque_fragment>`);
+        .replace("#include <opaque_fragment>", `${mist}\n#include <opaque_fragment>`)
+        .replace("#include <colorspace_fragment>", `${roomMist}\n#include <colorspace_fragment>`);
     },
-    update(camera: Camera, lighting: DebugSettings["lighting"], sillHeight: number) {
+    update(camera: Camera, lighting: DebugSettings["lighting"], sillHeight: number, chase = false) {
       window.updateWorldMatrix(true, false);
       viewToWindow.value.copy(window.matrixWorld).invert().multiply(camera.matrixWorld);
       duskDirection.value.set(-dx, -dy, -1).transformDirection(window.matrixWorld).transformDirection(camera.matrixWorldInverse);
       night.value = Number(lighting.mode === "night");
       const depth = Math.max(0, (side?.position.x ?? closed) - closed);
       const shade = Math.max(0, RIGHT_WALL_X - window.position.x - falloff.sideStart);
-      uniforms.wallExtension.value = depth + shade * Math.min(1, depth / WALL_SIZE.z);
+      const opening = Math.min(1, depth / WALL_SIZE.z);
+      uniforms.wallExtension.value = depth + shade * opening;
+      uniforms.mistFrame.value.set(window.position.x, window.position.z, opening, chase ? falloff.mist.opacity : 0);
       desktopY.value = -sillHeight;
       const palette = sun[studioSky(lighting)];
       duskRadiance.value.set(palette.color).multiplyScalar(palette.strength * lighting.windowLight / CONFIG.workstation.WINDOW_LIGHT);

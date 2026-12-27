@@ -1,13 +1,14 @@
 "use client";
 
 import { useThree } from "@react-three/fiber";
-import { createContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Box3, Group, Light, Matrix4, Mesh, Uniform, Vector2, Vector3, Vector4, type Object3D } from "three";
 import { CONFIG } from "@/config/constants";
 import { studioSky, type DebugSettings } from "@/config/debugSettings";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { bakeWorkstationShadows, type ShadowSurface } from "@/lib/workstationShadow";
 import { tabletFactor } from "@/lib/workstationFrame";
+import { StudioLighting } from "./Workstation/StudioRoom";
 
 const w = CONFIG.workstation;
 export const LampPowerContext = createContext<((power: number) => void) | null>(null);
@@ -105,6 +106,7 @@ export function WorkstationLighting({ scale, power, portrait, supportY, deskWidt
   scale: number; power: Uniform<number>; portrait: boolean;
 }) {
   const { workstation, lighting } = useDebugSettings();
+  const sunlight = useContext(StudioLighting);
   const { mode, windowLight, fillLight } = lighting;
   const palette = w.LIGHT_ROOM[studioSky(lighting)];
   const { gl, scene, invalidate } = useThree();
@@ -145,14 +147,14 @@ export function WorkstationLighting({ scale, power, portrait, supportY, deskWidt
   useEffect(() => {
     const target = group.current;
     const room = target?.parent;
-    if (!room || !target) return;
+    if (!room || !target || !sunlight) return;
     let shadows: ReturnType<typeof bakeWorkstationShadows> | undefined;
     const id = requestAnimationFrame(() => {
       room.parent?.updateWorldMatrix(true, true);
       const surfaces = shadowSurfaces(room, workstation, { supportY, deskWidth, deskDepth, models });
       const base = room.getObjectByName("DeskLamp");
       const lamp = base && room.worldToLocal(base.localToWorld(new Vector3(0, w.LEVITATING_LAMP.BULB_HEIGHT + w.LEVITATING_LAMP.LIGHT_HEIGHT, 0)));
-      shadows = bakeWorkstationShadows(gl, room, surfaces, { window: windowPosition, lamp, sky, power });
+      shadows = bakeWorkstationShadows(gl, room, surfaces, { window: windowPosition, lamp, sky, power, sunlight });
       target.add(shadows.group);
       invalidate();
     });
@@ -162,7 +164,7 @@ export function WorkstationLighting({ scale, power, portrait, supportY, deskWidt
       target.remove(shadows.group);
       shadows.dispose();
     };
-  }, [gl, workstation, windowPosition, mode, portrait, tablet, supportY, deskWidth, deskDepth, models, sky, power, invalidate]);
+  }, [gl, workstation, windowPosition, mode, portrait, tablet, supportY, deskWidth, deskDepth, models, sky, power, sunlight, invalidate]);
 
   return <group name="RoomLighting" ref={group}>
     <hemisphereLight color={palette.sky} groundColor={palette.bounce}
