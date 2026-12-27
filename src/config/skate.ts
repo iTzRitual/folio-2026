@@ -88,6 +88,7 @@ export const SKATE = {
     switchSpeed: .135,
     uphillAssist: .88,
     pump: { leverage: .12, maxGain: .34, feedback: .4, minAcceleration: .18 },
+    halfpipe: { limit: 1.48, friction: .19, leverage: .15, maxGain: .53, pushGrade: .18, align: .4, tracking: 7 },
     highSpeedTurn: .71,
     carveSpeed: .22,
     steerRelease: 17,

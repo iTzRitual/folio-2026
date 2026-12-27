@@ -1,3 +1,4 @@
+import "./check-skate-halfpipe";
 import "./check-park-builder";
 import "./check-skate-nitro";
 import assert from "node:assert/strict";
@@ -12,7 +13,7 @@ import { lineFrame, makeGrindLines } from "@/lib/skate/edges";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import { advanceGrind, catchGrind, engageGrind } from "@/lib/skate/grind";
 import { BoardHull } from "@/lib/skate/hull";
-import { boundary, H, mini, west, X, Z } from "@/lib/skate/klodzkoPlan";
+import { boundary, H, mini, pipe, west, X, Z } from "@/lib/skate/klodzkoPlan";
 import { createDeskCamera, createOverview } from "@/lib/skate/overview";
 import { createPark } from "@/lib/skate/park";
 import { supportPose } from "@/lib/skate/support";
@@ -43,7 +44,7 @@ for (const x of [-.61, -.2, .14, .5, 1]) {
 }
 near((X(35) - X(0)) / (Z(14) - Z(0)), 2.5);
 assert.equal(park.boosts.length, 1);
-assert(park.ramps.every(ramp => (ramp.back >= Z(0) - 1e-8 || ramp.left >= X(mini.toe) - 1e-8) && ramp.front <= Z(14) + 1e-8));
+assert(park.ramps.every(ramp => (ramp.back >= Z(0) - 1e-8 || ramp.left >= X(pipe.west) - 1e-8) && ramp.front <= Z(14) + 1e-8));
 assert.deepEqual(park.rails.map(rail => rail.name), ["Flat Rail", "Pad Rail", "A-Frame Rail", "Down Rail"]);
 assert(!park.supported(X(-1), Z(.2)));
 assert(park.supported(X(-2), Z(5)));
@@ -261,7 +262,7 @@ for (const [x, z] of rim) {
 }
 assert(lipSpeeds[0] > lipSpeeds.at(-1)! * 1.7);
 
-assert.equal(lines.length, 19);
+assert.equal(lines.length, 21);
 for (const line of lines) for (const sign of [-1, 1]) {
   const at = sign < 0 ? line.end - .003 : line.start + .003;
   const { dx, dz, cross } = lineFrame(line, at);
@@ -345,7 +346,7 @@ for (const pole of park.fixtures!) {
 const lip = park.edges!.find(e => e.name === "Corner Coping")!;
 assert(lip.trace);
 near(lip.trace[0][0], Z(mega.foot));
-near(lip.trace[0][1], CONFIG.workstation.RIGHT_WALL_X);
+near(lip.trace[0][1], X(pipe.east));
 near(lip.trace.at(-1)![0], Z(end.width));
 for (const [z, x] of lip.trace.slice(1, -1)) {
   ray.ray.origin.set(x, 1, z);

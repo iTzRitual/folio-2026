@@ -1,7 +1,7 @@
 import { CanvasTexture } from "three";
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import type { Course, PlanPoint } from "@/lib/skate/course";
-import { east, H, join, mini, rampRows, streetlights, west, X, Z } from "@/lib/skate/klodzkoPlan";
+import { east, H, join, mini, pipe, rampRows, streetlights, west, X, Z } from "@/lib/skate/klodzkoPlan";
 import { railSections } from "@/lib/skate/railSections";
 import { groundAt } from "@/lib/skate/terrain";
 
@@ -44,13 +44,16 @@ export function concreteMap(park: Course) {
     trace(corner.sweep(0, run, null, null, stop).rows(0));
     pen.stroke();
   }
-  const rear = (alcove.back - origin.z) / unit;
-  seam(mini.toe, rear, mini.toe, mini.cz);
+  const { mega, halfpipe } = site;
+  const { rear, leftToe, rightToe } = pipe;
+  const center = (rear + halfpipe.front) / 2;
+  seam(pipe.west, center, mega.left, center);
+  for (const x of [leftToe, rightToe]) seam(x, rear, x, halfpipe.front);
+  seam(rightToe, halfpipe.front, mega.left, halfpipe.front);
+  seam(mini.toe, mega.foot, mini.toe, mini.cz);
   trace(mini.turn.rows(0));
   pen.stroke();
-  const { mega } = site;
-  const joint = (mini.cz + rear) / 2;
-  seam(mini.toe, joint, mega.left, joint);
+  seam(mini.toe, mega.foot, mega.left, mega.foot);
   seam(mini.toe, mini.cz, alcove.deckEnd, mini.cz);
   for (const z of [mega.foot, rear + (mega.foot - rear) * .32, rear + (mega.foot - rear) * .7]) {
     seam(mega.left, z, mega.right, z);

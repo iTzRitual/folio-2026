@@ -90,7 +90,7 @@ export function landing(b: Position & Velocity, ramp?: Ramp) {
   const velocity = b.vx * dx + b.vz * dz;
   const impact = Math.abs(b.vy - velocity * slope) / scale;
   const tangent = (velocity + b.vy * slope) / scale;
-  const speed = slope ? limitSpeed(tangent) : tangent;
+  const speed = slope && !ramp?.halfpipe ? limitSpeed(tangent) : tangent;
   const delta = speed / scale - velocity;
   b.vx += dx * delta;
   b.vz += dz * delta;

@@ -37,6 +37,10 @@ export const KLODZKO = {
     left: wall, right: deckEnd, foot: megaFoot, rise: 7.35, segments: 72,
     nitro: { width: 3.26, gap: .55, length: 4.65, paint: "/textures/skate-arrow.webp" },
   },
+  halfpipe: {
+    left: 19.96, apron: .86, inset: .68, front: -9.38, floor: .028,
+    radius: 2.52, height: 3.72, segments: 56, shoulder: 44,
+  },
   origin: { x: parkEnd - length * unit, z: back },
   bounds: { left, right: desk.right + recess, back: desk.back + desk.endBevel, front: back + depth * unit },
   overview: { angle: .81, yaw: .28, center: .27, width: .92, height: .78, wallTop: 2.44, tiltLead: 2.4, end: .69 },

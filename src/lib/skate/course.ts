@@ -17,6 +17,7 @@ export type Ramp = ParkBox & {
   profile: Profile;
   base: readonly number[];
   drop: number;
+  halfpipe?: boolean;
   bend?: Bend;
   transition?: { heights: readonly number[]; blend(frame: Frame, z: number): number };
   finish?: "bank" | "deck" | "tread" | "wall" | "flat";

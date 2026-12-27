@@ -1,8 +1,9 @@
 import { KLODZKO as site } from "@/config/skateKlodzko";
-import { atDepth, clip, east, H, join, megaLip, mini, nitroStrip, outline, radialBump, streetlights, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
+import { atDepth, clip, east, H, join, megaLip, mini, nitroStrip, outline, pipe, radialBump, streetlights, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
+import { profileHeight } from "./course";
 import type { Bend, Course, Edge, PlanPoint, Point, Profile, Rail, Ramp } from "./course";
 
-const { depth, unit, origin, end, hip, dome, roller, pyramid, plaza, mega } = site;
+const { depth, unit, origin, end, hip, dome, roller, pyramid, plaza, mega, halfpipe } = site;
 const { deckEnd } = site.alcove;
 const { stairs, hubba, quarter, ledge, block } = plaza;
 const { sin, cos, PI } = Math;
@@ -28,6 +29,29 @@ function rollIn({ run, height, entry, lip }: typeof end.channel | typeof end.ban
 
 function flat(a: number, b: number, height: number): Profile {
   return [[a, height], [b, height]];
+}
+
+function pipeCurve(side: 1 | -1) {
+  const { floor, radius, height, segments } = halfpipe;
+  const toe = side > 0 ? pipe.rightToe : pipe.leftToe;
+  const turn = PI / 2 - PI / segments;
+  const curve = samples(segments, t => [toe + side * radius * sin(t * turn), floor + radius * (1 - cos(t * turn))]);
+  curve.push([side > 0 ? pipe.east : halfpipe.left, height]);
+  return side > 0 ? curve : curve.reverse();
+}
+
+function shoulderBlend(z: number) {
+  const t = Math.max(0, Math.min(1, (z - Z(halfpipe.front)) / H(mega.foot - halfpipe.front)));
+  return t * t * (3 - 2 * t);
+}
+
+function shoulderProfile(high: Profile, low: Profile) {
+  const stations = [...new Set([...high, ...low].map(([x]) => x))].sort((a, b) => a - b);
+  const profile = stations.map((x): Point => [x, profileHeight(high, x)]);
+  const heights = stations.map(x => H(x <= low[0][0] ? 0 : profileHeight(low, x)));
+  const bend = clip(() => Z(halfpipe.front), () => Z(mega.foot), "x");
+  bend.rows = x => samples(halfpipe.shoulder, t => [x, Z(halfpipe.front + t * (mega.foot - halfpipe.front))]);
+  return { profile, bend, heights };
 }
 
 function scale(p: Profile, axis: Ramp["axis"] | "local") {
@@ -67,9 +91,11 @@ export function createKlodzko(): Course {
     edges.push({ name, ramp, axis: "z", cross: trace[0][1], trace, profile, inside, kind });
   }
   function coping(name: string, ramp: Ramp) {
-    const [cross, y] = ramp.profile.at(-1)!;
+    const first = ramp.profile[0], last = ramp.profile.at(-1)!;
+    const inside = first[1] > last[1] ? 1 : -1;
+    const [cross, y] = inside === 1 ? first : last;
     const axis = ramp.axis === "x" ? "z" : "x";
-    edges.push({ name, axis, inside: -1, ramp, cross, kind: "coping",
+    edges.push({ name, axis, inside, ramp, cross, kind: "coping",
       profile: axis === "x" ? flat(ramp.left, ramp.right, y) : flat(ramp.back, ramp.front, y) });
   }
 
@@ -108,8 +134,27 @@ export function createKlodzko(): Course {
   const endCurve = arc(0, end.run, end.height);
   const hipEnd = add(1, "bank", "x", endCurve, 0, join, { bend: east.sweep(0, end.run, null, null, join), local: true });
   const tall = add(1, "bank", "x", arc(end.toe, end.run, end.height), join, end.width, { quarter: true });
-  const rearWall = (site.alcove.back - origin.z) / unit;
-  const ribbon = add(1, "bank", "x", arc(mini.toe, end.run, end.height), rearWall, mini.cz, { quarter: true });
+  const { rear: rearWall, leftToe, rightToe } = pipe;
+  const { front: mouthZ, floor } = halfpipe;
+  const eastCurve = pipeCurve(1);
+  const first = add(1, "bank", "x", pipeCurve(-1), rearWall, mouthZ, { quarter: true });
+  const second = add(1, "bank", "x", eastCurve, rearWall, mouthZ, { quarter: true });
+  const bed = add(1, "bank", "x", flat(leftToe, rightToe, floor), rearWall, mouthZ);
+  first.halfpipe = second.halfpipe = bed.halfpipe = true;
+  coping("West Vert", first);
+  coping("East Vert", second);
+  add(1, "deck", "x", flat(pipe.west, halfpipe.left, halfpipe.height), rearWall, mouthZ);
+  const short = arc(mini.toe, end.run, end.height);
+  const wing = shoulderProfile(eastCurve, short);
+  const shoulder = add(1, "bank", "x", wing.profile, mouthZ, mega.foot, { bend: wing.bend });
+  shoulder.halfpipe = true;
+  shoulder.transition = { heights: wing.heights, blend: (_, z) => shoulderBlend(z) };
+  const taper = samples(halfpipe.shoulder, t => {
+    const z = mouthZ + t * (mega.foot - mouthZ);
+    return [z, halfpipe.height + (end.height - halfpipe.height) * shoulderBlend(Z(z))];
+  });
+  add(1, "deck", "z", [[rearWall, halfpipe.height], ...taper], pipe.east, mega.left);
+  const ribbon = add(1, "bank", "x", short, mega.foot, mini.cz, { quarter: true });
   add(1, "bank", "x", endCurve, mini.cz, 0, { bend: mini.turn, local: true });
   const corner: PlanPoint[] = [
     [ribbon.right, Z(mega.foot)], ...mini.turn.rows(H(end.run)).slice(0, -1),
@@ -201,7 +246,8 @@ export function createKlodzko(): Course {
     ceiling: { ...site.bounds, left: X(site.alcove.wall), back: site.alcove.back,
       front: site.bounds.front + site.alcove.overrun, height: site.alcove.ceiling },
     fixtures: streetlights,
-    onTerrain: (x, z) => z >= origin.z || x >= ribbon.left,
+    onTerrain: (x, z) => z >= origin.z || x >= ribbon.left ||
+      (x >= X(pipe.west) && z <= Z(mouthZ)) || (x >= X(rightToe) && z <= Z(mega.foot)),
     spawn: { x: X(site.spawn.x), z: Z(site.spawn.z), yaw: 0 },
     gaps: [{ name: "Kłodzko Three", left: X(start - stairs.count * stairs.tread), right: X(start),
       back: Z(stairs.back), front: Z(stairs.front), points: 240 }],

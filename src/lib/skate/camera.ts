@@ -57,6 +57,15 @@ export class SkateCamera {
     const gap = transition.approach;
     let framing = 0;
     for (const ramp of this.park.ramps) {
+      if (ramp.halfpipe && !ramp.transition && contains(ramp, b.x, b.z)) {
+        const [start] = ramp.profile, end = ramp.profile.at(-1)!;
+        const bend = Math.sign(end[1] - start[1]);
+        const distance = (b.x - ramp.left) / (ramp.right - ramp.left);
+        const angle = (Math.PI / 2 - transition.angle) * (bend > 0 ? distance : 1 - distance);
+        this.profile = Math.PI / 2 - angle * bend;
+        framing = 1;
+        break;
+      }
       if (ramp.kind !== "quarter" && ramp.kind !== "wall") continue;
       const rear = ramp.axis === "z";
       const first = ramp.profile[0], last = ramp.profile.at(-1)!;

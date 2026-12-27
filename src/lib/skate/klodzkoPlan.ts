@@ -101,9 +101,10 @@ export const join = east.cz;
 function alcoveTurn() {
   const { wall, lead } = site.alcove;
   const angle = Math.atan(end.skew);
-  const radius = (end.run - lead * end.skew) / (1 - Math.cos(angle));
-  const toe = wall - end.run;
-  const cx = toe + radius, cz = -lead - radius * Math.sin(angle);
+  const cz = -lead - (end.run - lead * end.skew) / Math.tan(angle / 2);
+  const radius = (end.run + site.halfpipe.inset + cz * end.skew) / (1 - 1 / Math.cos(angle));
+  const toe = wall - site.halfpipe.inset - end.run;
+  const cx = toe + radius;
   const turn: Bend = {
     frame(x, z) {
       const dx = X(cx) - x, dz = z - Z(cz);
@@ -130,6 +131,14 @@ function alcoveTurn() {
 }
 
 export const mini = alcoveTurn();
+const { halfpipe } = site;
+export const pipe = {
+  west: halfpipe.left - halfpipe.apron,
+  east: alcove.wall - halfpipe.inset,
+  leftToe: halfpipe.left + halfpipe.radius,
+  rightToe: alcove.wall - halfpipe.inset - halfpipe.radius,
+  rear: (alcove.back - origin.z) / unit,
+};
 const near = hip.toe / Math.hypot(1, hip.entry);
 const far = hip.toe / Math.hypot(1, hip.exit);
 const perimeterA = west.cz + (hip.radius + near) * west.az;

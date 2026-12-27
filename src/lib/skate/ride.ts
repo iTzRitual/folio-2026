@@ -147,11 +147,17 @@ export class Trucks {
     return false;
   }
 
-  private steer(b: SkateBoard, control: number, rate: number) {
+  private steer(b: SkateBoard, control: number, rate: number, channel = false) {
     const response = control ? ride.rotation : ride.steerRelease;
     this.angular = damp(this.angular, -control * rate, response, dt);
     if (Math.abs(this.angular) < .001) this.angular = 0;
-    const turn = this.angular * dt;
+    let turn = this.angular * dt;
+    if (channel && !control && !b.sliding && !b.braking) {
+      const { align, tracking } = ride.halfpipe;
+      const offset = b.heading - Math.round(b.heading / Math.PI) * Math.PI;
+      const weight = 1 - MathUtils.smoothstep(Math.abs(offset), align / 2, align);
+      turn -= offset * weight * damp(0, 1, tracking * Math.min(1, b.speed / ride.cruise), dt);
+    }
     b.heading += turn;
     return turn;
   }
@@ -159,6 +165,7 @@ export class Trucks {
   roll(b: SkateBoard, input: SkateInput, park: Park, extension: number) {
     const ramp = contact(park, b);
     const { vx, vz, u, dx, dz, slope, scale } = tangentVelocity(ramp, b);
+    const pipe = ramp?.halfpipe;
     const forward = Math.cos(b.heading), across = Math.sin(b.heading);
     let longitudinal = vx * forward - vz * across;
     const lateral = vx * across + vz * forward;
@@ -166,18 +173,20 @@ export class Trucks {
     const drift = brake && Math.abs(input.x) > .3 && b.speed >= (b.sliding ? .1 : ride.slideSpeed);
     if (drift && this.skid && this.skid.angle * input.x < 0) this.skid = null;
     else this.settleSlide();
-    b.braking = !!this.skid || brake || input.z * longitudinal > .02;
+    const rollback = pipe && longitudinal < 0 && input.z < 0;
+    b.braking = !!this.skid || brake || (!rollback && input.z * longitudinal > .02);
     b.sliding = !!this.skid || drift;
     longitudinal = this.push(b, input, longitudinal);
     const throttle = this.carry ? 1 : -input.z;
     const belt = this.nitro(b, park);
     b.nitro = belt || (b.nitro && longitudinal > ride.turbo + ride.boostGain);
     const drive = this.drive(b, throttle, park);
-    const target = belt ? ride.nitro.speed : drive;
+    const coast = rollback || (pipe && Math.abs(slope) > ride.halfpipe.pushGrade);
+    const target = belt ? ride.nitro.speed : coast ? 0 : drive;
     const speed = Math.abs(longitudinal);
     const steer = lerp(ride.pivot, ride.turn, clamp(speed / ride.carveSpeed, 0, 1));
     const stability = lerp(1, ride.highSpeedTurn, MathUtils.smoothstep(speed, ride.cruise, ride.turbo));
-    const turn = this.steer(b, input.x, underMonitor(park, b) ? ride.tunnelTurn : b.sliding ? SKATE_SLIDE.steerRate : steer * stability);
+    const turn = this.steer(b, input.x, underMonitor(park, b) ? ride.tunnelTurn : b.sliding ? SKATE_SLIDE.steerRate : steer * stability, pipe);
 
     const gravity = ride.gravity * slope / scale;
     const along = forward * dx - across * dz;
@@ -190,18 +199,21 @@ export class Trucks {
     } else {
       const power = belt ? ride.nitro.acceleration : ride.acceleration * (1 + b.boost);
       const smooth = ramp?.kind === "quarter" || ramp?.kind === "wall";
-      const drag = (ride.rolling + ride.resistance * speed ** 2) * (smooth ? ride.rampDrag : 1) / scale;
+      const friction = pipe ? ride.halfpipe.friction : smooth ? ride.rampDrag : 1;
+      const drag = (ride.rolling + ride.resistance * speed ** 2) * friction / scale;
       const pushing = speed < Math.abs(target);
       const rollingUp = longitudinal * target > 0;
       const effortRatio = rollingUp ? Math.abs(throttle) * MathUtils.smoothstep(speed, .03, .17) : 0;
       const effort = pushing ? power * Math.min(1, 2 / scale) : drag;
       if (pushing || !this.carry || speed > ride.push.maxSpeed) longitudinal = approach(longitudinal, target, dt * effort);
       const uphill = gravity * along * target > 0;
-      const assist = uphill && !b.nitro ? (ramp?.kind === "bridge" ? Math.abs(throttle) : ride.uphillAssist * effortRatio) : 0;
-      if (extension > 0 && ramp && b.mode === "ride" && speed < ride.turbo) {
-        const load = Math.min(ride.pump.maxGain, curvatureAt(ramp, b) * ride.pump.leverage);
+      const assist = uphill && !b.nitro && !pipe ? (ramp?.kind === "bridge" ? Math.abs(throttle) : ride.uphillAssist * effortRatio) : 0;
+      const pumpLimit = pipe ? ride.halfpipe.limit : ride.turbo;
+      if (extension > 0 && ramp && b.mode === "ride" && speed < pumpLimit) {
+        const { maxGain, leverage } = pipe ? ride.halfpipe : ride.pump;
+        const load = Math.min(maxGain, curvatureAt(ramp, b) * leverage);
         const gain = load * along ** 2 * extension / scale;
-        const impulse = Math.min(ride.turbo - speed, speed * gain);
+        const impulse = Math.min(pumpLimit - speed, speed * gain);
         longitudinal += Math.sign(longitudinal) * impulse;
         if (impulse > ride.pump.minAcceleration * dt) b.pumpTime = ride.pump.feedback;
       }
@@ -210,7 +222,8 @@ export class Trucks {
     }
     let slip = (lateral + longitudinal * Math.sin(turn) * .32 - gravity * side * dt) * Math.exp(-ride.grip * dt);
     if (!longitudinal && Math.abs(slip) < 1e-6) slip = 0;
-    const limit = b.nitro ? ride.nitro.speed : Math.min(ride.turbo + ride.boostGain, Math.max(ride.turbo, Math.abs(target), speed));
+    const limit = b.nitro ? ride.nitro.speed : pipe ? ride.halfpipe.limit :
+      Math.min(ride.turbo + ride.boostGain, Math.max(ride.turbo, Math.abs(target), speed));
     longitudinal = clamp(longitudinal, -limit, limit);
     b.vx = longitudinal * Math.cos(b.heading) + slip * Math.sin(b.heading);
     b.vz = -longitudinal * Math.sin(b.heading) + slip * Math.cos(b.heading);
@@ -219,6 +232,8 @@ export class Trucks {
     const correction = path ? path.position - u - velocity * dt : 0;
     let x = b.x + b.vx * dt + dx * correction;
     let z = b.z + b.vz * dt + dz * correction;
+    const vert = pipe && ramp.kind === "quarter" && path?.release !== undefined;
+    if (vert) x = path.position;
     if (ramp?.bend && path && slope > 0 && velocity > 0) {
       const end = ramp.profile.at(-1)![0];
       const frame = ramp.bend.frame(x, z);
@@ -235,10 +250,10 @@ export class Trucks {
     const grade = launch?.slope ?? slopeAt(next, b);
     const frame = slopeFrame(launch?.ramp ?? next, b);
     const normal = b.vx * frame.dx + b.vz * frame.dz;
-    const horizontal = normal / Math.hypot(1, grade);
+    const horizontal = vert ? 0 : normal / Math.hypot(1, grade);
     b.vx += frame.dx * (horizontal - normal);
     b.vz += frame.dz * (horizontal - normal);
-    b.vy = horizontal * grade;
+    b.vy = vert ? Math.abs(normal) : horizontal * grade;
     b.speed = Math.hypot(b.vx, b.vy, b.vz);
     return launch;
   }

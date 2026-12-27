@@ -591,7 +591,8 @@ export class SkateGame {
       const pop = kind === "pop" ? (nose ? -1 : 1) * tricks.tilt * Math.sin(Math.min(1, time * ride.gravity / rise) * Math.PI) : 0;
       const orientation = Math.cos(b.heading - heading);
       const descent = b.vy < 0 ? 1 - smootherstep(b.y - b.ground, 0, axle * 2) : 0;
-      const exit = angle * orientation + pop * Math.cos(angle);
+      const level = this.flight.face?.halfpipe && rise > 0 ? smootherstep(Math.abs(b.vy) / rise, 0, 1) : 1;
+      const exit = angle * orientation * level + pop * Math.cos(angle);
       const ground = surfacePose(park, b, b.heading, support);
       pitch = lerp(exit + (nose ? -1 : 1) * (this.flip?.tuck ?? 0), ground.pitch, descent);
       roll = ground.roll * descent;
