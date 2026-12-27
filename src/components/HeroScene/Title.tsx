@@ -1,4 +1,5 @@
-import { Text, Html } from "@react-three/drei";
+import { Text } from "@react-three/drei";
+import { PortfolioHtml } from "../PortfolioHtml";
 import { useFrame } from "@react-three/fiber";
 import { AnimatedRevealText } from "../AnimatedRevealText";
 import {
@@ -409,7 +410,7 @@ export function Title({
           />
         </Text>
 
-        <Html as="div" className="m-0 p-0 pointer-events-auto">
+        <PortfolioHtml as="div" className="m-0 p-0 pointer-events-auto">
           <div className="flex -translate-x-1/2">
             <div
               ref={htmlDivRef}
@@ -433,7 +434,7 @@ export function Title({
               </AnimatedRevealText>
             </div>
           </div>
-        </Html>
+        </PortfolioHtml>
       </group>
 
       <group

@@ -57,6 +57,7 @@ import type { LoopView } from "./Workstation/LoopView";
 import type { WorkstationRedraw } from "./Workstation/WorkstationRedraw";
 import { StudioRoom } from "./Workstation/StudioRoom";
 import { WorkstationEnvironment } from "./WorkstationEnvironment";
+import { HiddenOverlayRoot } from "./PortfolioHtml";
 import {
   CRTDisplay,
   type CRTDisplayHandle,
@@ -1447,7 +1448,11 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
             if (desktopController.activeApp) animateWindowTo(desktopController.activeApp, 1);
           }} />
       )}
-      <group ref={pageGroupRef}><Suspense fallback={null}>{children}</Suspense></group>
+      <group ref={pageGroupRef}>
+        <HiddenOverlayRoot value={hiddenOverlayRoot}>
+          <Suspense fallback={null}>{children}</Suspense>
+        </HiddenOverlayRoot>
+      </group>
 
       <group
         ref={surfaceGroupRef}

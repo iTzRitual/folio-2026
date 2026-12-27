@@ -1,6 +1,6 @@
 "use client";
 
-import { Html } from "@react-three/drei";
+import { PortfolioHtml } from "../PortfolioHtml";
 import { useFrame } from "@react-three/fiber";
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { Group } from "three";
@@ -56,11 +56,11 @@ export function ReadingPath({ children, layout }: { children: ReactNode; layout:
   );
 }
 
-type SheetHtmlProps = Pick<ComponentProps<typeof Html>, "position" | "center" | "className" | "children">;
+type SheetHtmlProps = Pick<ComponentProps<typeof PortfolioHtml>, "position" | "center" | "className" | "children">;
 
 export function SheetHtml({ center, position, className, children }: SheetHtmlProps) {
   const unit = useContext(Projection);
-  if (!unit) return <Html center={center} position={position} className={className}>{children}</Html>;
+  if (!unit) return <PortfolioHtml center={center} position={position} className={className}>{children}</PortfolioHtml>;
   return <ProjectedHtml center={center} position={position} className={className} unit={unit}>{children}</ProjectedHtml>;
 }
 
@@ -69,12 +69,12 @@ function ProjectedHtml({ center, position, className, children, unit }: SheetHtm
   const project = useMemo(() => sheetProjection(unit), [unit]);
 
   return (
-    <Html position={position} calculatePosition={(object, camera, size) => project(object, camera, size, view.current)}>
+    <PortfolioHtml position={position} calculatePosition={(object, camera, size) => project(object, camera, size, view.current)}>
       <div ref={view} style={{ transformOrigin: "0 0", width: "max-content", pointerEvents: "none" }}>
         <div className={className} style={center ? { transform: "translate(-50%, -50%)" } : undefined}>
           {children}
         </div>
       </div>
-    </Html>
+    </PortfolioHtml>
   );
 }

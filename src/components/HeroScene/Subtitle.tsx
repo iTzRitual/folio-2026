@@ -1,4 +1,5 @@
-import { Text, Html } from "@react-three/drei";
+import { Text } from "@react-three/drei";
+import { PortfolioHtml } from "../PortfolioHtml";
 import { AnimatedRevealText } from "../AnimatedRevealText";
 import { useCallback, useRef } from "react";
 import * as THREE from "three";
@@ -58,7 +59,7 @@ export function Subtitle({
         />
       </Text>
 
-      <Html
+      <PortfolioHtml
         as="div"
         className="-translate-x-1/2 -translate-y-full whitespace-nowrap text-center m-0 p-0 text-red-500/0 pointer-events-auto font-karla font-extrabold leading-none"
         style={{
@@ -80,7 +81,7 @@ export function Subtitle({
             {children}
           </p>
         </AnimatedRevealText>
-      </Html>
+      </PortfolioHtml>
     </group>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useMemo, useRef, type RefObject } from "react";
-import { Html, Text } from "@react-three/drei";
+import { Text } from "@react-three/drei";
+import { PortfolioHtml } from "../PortfolioHtml";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { CONFIG, FONTS } from "@/config/constants";
@@ -276,7 +277,7 @@ export function CaseStudyCopy({
               fixed pixel offsets puts them all where their glyphs are, at a
               React root instead of thirty.
             */}
-            <Html as="div" className="left-0 top-0">
+            <PortfolioHtml as="div" className="left-0 top-0">
                 <div
                     ref={twinRef}
                     data-case-study-copy
@@ -303,7 +304,7 @@ export function CaseStudyCopy({
                         </p>
                     ))}
                 </div>
-            </Html>
+            </PortfolioHtml>
         </group>
     );
 }

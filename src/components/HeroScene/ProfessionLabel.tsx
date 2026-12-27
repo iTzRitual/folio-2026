@@ -1,4 +1,5 @@
-import { Text, Html } from "@react-three/drei";
+import { Text } from "@react-three/drei";
+import { PortfolioHtml } from "../PortfolioHtml";
 import { useFrame } from "@react-three/fiber";
 import { useCallback, useMemo, useRef, type MutableRefObject } from "react";
 import { AnimatedRevealText } from "../AnimatedRevealText";
@@ -196,7 +197,7 @@ export function ProfessionLabel({
           />
         </Text>
 
-        <Html
+        <PortfolioHtml
           as="div"
           className={`
             pointer-events-auto whitespace-nowrap m-0 p-0 text-red-500/0 font-karla font-light leading-none
@@ -223,7 +224,7 @@ export function ProfessionLabel({
               </p>
             </AnimatedRevealText>
           </div>
-        </Html>
+        </PortfolioHtml>
       </group>
 
       <mesh position={[lineX, position[1], position[2]]} ref={lineMeshRef}>

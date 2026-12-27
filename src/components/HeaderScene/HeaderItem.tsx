@@ -1,6 +1,7 @@
 "use client";
 
-import { Html, Text } from "@react-three/drei";
+import { Text } from "@react-three/drei";
+import { PortfolioHtml } from "../PortfolioHtml";
 import { useFrame } from "@react-three/fiber";
 import { useCallback, useEffect, useRef } from "react";
 import gsap from "gsap";
@@ -196,7 +197,7 @@ export function HeaderItem({
         />
       </Text>
 
-      <Html
+      <PortfolioHtml
         as="div"
         className="pointer-events-none"
         zIndexRange={[CONFIG.header.HTML_Z_INDEX, CONFIG.header.HTML_Z_INDEX]}
@@ -233,7 +234,7 @@ export function HeaderItem({
             {twinBody}
           </div>
         )}
-      </Html>
+      </PortfolioHtml>
     </group>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useRef, type RefObject } from "react";
-import { Html, Text } from "@react-three/drei";
+import { Text } from "@react-three/drei";
+import { PortfolioHtml } from "../PortfolioHtml";
 import { useFrame } from "@react-three/fiber";
 import type * as THREE from "three";
 import { CONFIG, FONTS } from "@/config/constants";
@@ -186,7 +187,7 @@ export function CaseStudyReturn({
                     />
                 </Text>
 
-                <Html
+                <PortfolioHtml
                     as="div"
                     className="left-0 top-0"
                 >
@@ -232,7 +233,7 @@ export function CaseStudyReturn({
                             {cfg.RETURN_HINT}
                         </span>
                     </div>
-                </Html>
+                </PortfolioHtml>
             </group>
         </group>
     );

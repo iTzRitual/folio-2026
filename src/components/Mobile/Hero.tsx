@@ -1,4 +1,5 @@
-import { Html, Text } from "@react-three/drei";
+import { Text } from "@react-three/drei";
+import { PortfolioHtml } from "../PortfolioHtml";
 import { useFrame } from "@react-three/fiber";
 import { useCallback, useRef } from "react";
 import { MathUtils, type Group, type MeshBasicMaterial } from "three";
@@ -61,7 +62,7 @@ function Line({ text, from, to, delay, right = false, role = "textPrimary", ligh
         {text}
         <meshBasicMaterial ref={material} color={color} transparent opacity={0} depthWrite={false} />
       </Text>
-      <Html className="pointer-events-none">
+      <PortfolioHtml className="pointer-events-none">
         <div ref={twin} className={`origin-top-left font-karla whitespace-nowrap leading-none text-transparent ${light ? "font-light" : "font-extrabold"}`}
           style={{ fontSize: font, letterSpacing: `${spacing}em` }}>
           <AnimatedRevealText startTrigger={startTrigger} delay={delay}
@@ -71,7 +72,7 @@ function Line({ text, from, to, delay, right = false, role = "textPrimary", ligh
             {title && !right ? <h1 aria-label={heroContent.title}>{text}</h1> : <p aria-hidden={title}>{text}</p>}
           </AnimatedRevealText>
         </div>
-      </Html>
+      </PortfolioHtml>
     </group>
   );
 }
@@ -177,12 +178,12 @@ function ScrollMark() {
           </mesh>
         ))}
       </group>
-      <Html center position={[rightX - 18 * unit, -viewport.height * .412, 0]}>
+      <PortfolioHtml center position={[rightX - 18 * unit, -viewport.height * .412, 0]}>
         <button ref={action} aria-label={heroContent.scrollHint}
           className="scene-focus size-12 cursor-pointer" onClick={() => {
             window.scrollTo({ top: innerHeight * (CONFIG.scrollTimeline.VIEWPORTS - 1), behavior: reduced ? "instant" : "smooth" });
           }} />
-      </Html>
+      </PortfolioHtml>
       <group ref={roles} position={[rightX, viewport.height / 2 - (masthead + signature * .5) * unit, 0]}>
         {heroContent.professions.map((label, index) => (
           <Text key={label} font={FONTS.karlaLight} fontSize={text} anchorX="right" anchorY="middle"
