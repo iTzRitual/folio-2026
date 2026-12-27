@@ -30,7 +30,7 @@ interface TitleProps {
   scrollProgressRef: MutableRefObject<number>;
   transitionStart: number;
   transitionEnd: number;
-  stackedFontSize: number;
+  stackedFontSize?: number;
 }
 
 export function Title({
@@ -463,45 +463,47 @@ export function Title({
           />
         </Text>
 
-        <group ref={stackedGroupRef} position={[viewportWidth * 0.08, 0, 0]}>
-          <Text
-            renderOrder={CONFIG.detailsCurl.ABOVE_EDGE_FADE_RENDER_ORDER}
-            anchorX="right"
-            anchorY="bottom"
-            fontSize={stackedFontSize}
-            font={FONTS.karlaLight}
-            lineHeight={1}
-            letterSpacing={-0.02}
-            position={[0, stackedFontSize * 0.1, 0]}
-          >
-            Frontend Engineer
-            <meshBasicMaterial
-              ref={stackedTopRef}
-              transparent
-              opacity={0}
-              color={stackedColor}
-            />
-          </Text>
+        {stackedFontSize !== undefined && (
+          <group ref={stackedGroupRef} position={[viewportWidth * 0.08, 0, 0]}>
+            <Text
+              renderOrder={CONFIG.detailsCurl.ABOVE_EDGE_FADE_RENDER_ORDER}
+              anchorX="right"
+              anchorY="bottom"
+              fontSize={stackedFontSize}
+              font={FONTS.karlaLight}
+              lineHeight={1}
+              letterSpacing={-0.02}
+              position={[0, stackedFontSize * 0.1, 0]}
+            >
+              Frontend Engineer
+              <meshBasicMaterial
+                ref={stackedTopRef}
+                transparent
+                opacity={0}
+                color={stackedColor}
+              />
+            </Text>
 
-          <Text
-            renderOrder={CONFIG.detailsCurl.ABOVE_EDGE_FADE_RENDER_ORDER}
-            anchorX="right"
-            anchorY="top"
-            fontSize={stackedFontSize}
-            font={FONTS.karlaLight}
-            lineHeight={1}
-            letterSpacing={-0.02}
-            position={[0, -stackedFontSize * 0.1, 0]}
-          >
-            Creative Technologist
-            <meshBasicMaterial
-              ref={stackedBottomRef}
-              transparent
-              opacity={0}
-              color={stackedColor}
-            />
-          </Text>
-        </group>
+            <Text
+              renderOrder={CONFIG.detailsCurl.ABOVE_EDGE_FADE_RENDER_ORDER}
+              anchorX="right"
+              anchorY="top"
+              fontSize={stackedFontSize}
+              font={FONTS.karlaLight}
+              lineHeight={1}
+              letterSpacing={-0.02}
+              position={[0, -stackedFontSize * 0.1, 0]}
+            >
+              Creative Technologist
+              <meshBasicMaterial
+                ref={stackedBottomRef}
+                transparent
+                opacity={0}
+                color={stackedColor}
+              />
+            </Text>
+          </group>
+        )}
       </group>
     </group>
   );

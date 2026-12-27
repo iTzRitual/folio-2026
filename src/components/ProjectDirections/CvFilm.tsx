@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { MathUtils, Vector2, Vector3, type Group, type MeshBasicMaterial, type WebGLProgramParametersWithUniforms } from "three";
 import { CONFIG } from "@/config/constants";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useSweptColor } from "@/context/ThemeContext";
 import { cvPreviewActions, cvProjectNames, projectsData } from "@/data/content";
@@ -82,6 +83,12 @@ export function CvFilm({ stage, active, selection, link, from, origin }: CvFilmP
   const reduced = usePrefersReducedMotion();
   const project = projectsData[active];
   const stills = useProjectPreviewTextures();
+  const posters = useFolioStudy()?.posters;
+  useLayoutEffect(() => {
+    if (!posters) return;
+    for (const [url, texture] of Object.entries(stills)) posters.set(url, texture);
+    return () => posters.clear();
+  }, [posters, stills]);
   const [playing, setPlaying] = useState(false);
   const video = useProjectLoopTexture(!reduced && playing ? project?.loop : undefined);
   const map = video ?? (project && stills[project.preview]);

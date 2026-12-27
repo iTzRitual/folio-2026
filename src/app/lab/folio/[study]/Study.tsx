@@ -1,22 +1,31 @@
 "use client";
 
-import { lazy } from "react";
+import { lazy, useMemo } from "react";
+import type { Texture } from "three";
 import { FolioStudyContext, type FolioStudy } from "@/context/FolioStudyContext";
 import imprint from "@/components/FolioStudies/Imprint";
 import Home from "../../../page";
 import type { StudyId } from "./studies";
 
+const Offset = lazy(() => import("@/components/FolioStudies/Offset"));
+const Optic = lazy(() => import("@/components/FolioStudies/Optic"));
+
 const studies: Record<StudyId, FolioStudy> = {
   solo: { hideOrbit: true },
   prism: { Hero: lazy(() => import("@/components/FolioStudies/Prism")) },
-  offset: { Hero: lazy(() => import("@/components/FolioStudies/Offset")) },
-  optic: { Film: lazy(() => import("@/components/FolioStudies/Optic")) },
+  offset: { Hero: Offset },
+  optic: { Film: Optic },
   imprint: { loopShader: imprint },
+  phosphor: { Hero: lazy(() => import("@/components/FolioStudies/Phosphor")) },
 };
 
 export function Study({ id }: { id: StudyId }) {
+  const study = useMemo(() => id === "phosphor"
+    ? { ...studies[id], posters: new Map<string, Texture>() }
+    : studies[id], [id]);
+
   return (
-    <FolioStudyContext.Provider value={studies[id]}>
+    <FolioStudyContext.Provider value={study}>
       <Home />
     </FolioStudyContext.Provider>
   );

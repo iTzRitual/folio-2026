@@ -26,6 +26,40 @@ export function HeroText() {
   return <Hero />;
 }
 
+export function DesktopTitle({ ownLabels = false }: { ownLabels?: boolean }) {
+  const { viewport, marginX, titleY, titleFontSize, pxTo3DWidth } = useHeroLayout();
+  const { startTrigger } = useAnimationContext();
+  const { progressRef } = useHeroTransition();
+  const titleGroupRef = useRef<Group>(null);
+  const titlePixelFontSize = titleFontSize / pxTo3DWidth;
+  const professionFontSize = (viewport.width - 2 * marginX) * CONFIG.heroLayout.PROFESSION_FONT_SIZE;
+
+  useFrame(() => {
+    if (titleGroupRef.current) {
+      titleGroupRef.current.position.y = heroTextOffsets(progressRef.current, viewport.height).title;
+    }
+  });
+
+  return (
+    <group position={[0, 0, 0]} ref={titleGroupRef}>
+      <Title
+        startTrigger={startTrigger}
+        viewportWidth={viewport.width}
+        marginX={marginX}
+        y={titleY}
+        calculatedFontSize={titleFontSize}
+        pixelFontSize={titlePixelFontSize}
+        scrollProgressRef={progressRef}
+        transitionStart={LABEL_EXIT_START}
+        transitionEnd={LABEL_EXIT_END}
+        stackedFontSize={ownLabels ? undefined : professionFontSize}
+      >
+        {heroContent.title}
+      </Title>
+    </group>
+  );
+}
+
 export function DesktopHero() {
   const {
     viewport,
@@ -37,12 +71,9 @@ export function DesktopHero() {
     rightX,
     row3TopY,
     row3BottomY,
-    titleFontSize,
-    titleY,
   } = useHeroLayout();
   const { startTrigger } = useAnimationContext();
   const { progressRef } = useHeroTransition();
-  const titleGroupRef = useRef<Group>(null);
   const subtitleGroupRef = useRef<Group>(null);
   const heroGroupRef = useRef<Group>(null);
 
@@ -50,9 +81,6 @@ export function DesktopHero() {
     const heroExit = progressRef.current;
     const offsets = heroTextOffsets(heroExit, viewport.height);
 
-    if (titleGroupRef.current) {
-      titleGroupRef.current.position.y = offsets.title;
-    }
     // A case study reached through its own URL opens over an unscrolled hero,
     // which the flight would otherwise magnify into the frame around the
     // opening image. The title looks after itself; the rest of the hero has
@@ -69,8 +97,6 @@ export function DesktopHero() {
     }
   });
 
-  const titlePixelFontSize = titleFontSize / pxTo3DWidth;
-
   const subtitleY = viewport.height / 2 - marginY;
   const contentWidth = viewport.width - 2 * marginX;
   const subtitleFontSize = contentWidth * CONFIG.heroLayout.SUBTITLE_FONT_SIZE;
@@ -83,22 +109,7 @@ export function DesktopHero() {
   const professionExitDistance = viewport.width * CONFIG.heroLayout.PROFESSION_EXIT_DISTANCE;
   return (
     <>
-      <group position={[0, 0, 0]} ref={titleGroupRef}>
-        <Title
-          startTrigger={startTrigger}
-          viewportWidth={viewport.width}
-          marginX={marginX}
-          y={titleY}
-          calculatedFontSize={titleFontSize}
-          pixelFontSize={titlePixelFontSize}
-          scrollProgressRef={progressRef}
-          transitionStart={LABEL_EXIT_START}
-          transitionEnd={LABEL_EXIT_END}
-          stackedFontSize={professionFontSize}
-        >
-          {heroContent.title}
-        </Title>
-      </group>
+      <DesktopTitle />
       <group position={[0, 0, 0]} ref={subtitleGroupRef}>
         <Subtitle
           startTrigger={startTrigger}
