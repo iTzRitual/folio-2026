@@ -6,6 +6,7 @@ import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { CONFIG } from "@/config/constants";
+import { OPTIC } from "@/config/studyOptic";
 import { projectsData } from "@/data/content";
 import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
 import { detailsEntryOffset } from "@/lib/detailsLayout";
@@ -23,7 +24,8 @@ import { CvFilm } from "./CvFilm";
 
 export default function CvProjects({ layout, leftX, top, startTrigger, headingGroupRef }: FeaturedProjectsProps) {
   const { size, viewport, pxTo3DWidth: unit } = useHeroLayout();
-  const Film = useFolioStudy()?.Film ?? CvFilm;
+  const study = useFolioStudy();
+  const Film = study?.Film ?? CvFilm;
   const { detailsScrollRef, progressRef, revealProgressRef } = useHeroTransition();
   const { projectStage: stage, projectLineHeight: pitch } = layout;
   const [active, setActive] = useState(-1);
@@ -60,6 +62,7 @@ export default function CvProjects({ layout, leftX, top, startTrigger, headingGr
     preview: {
       slug: item.slug,
       active: active === index,
+      inactiveOpacity: study?.Film ? OPTIC.INACTIVE_OPACITY : undefined,
       onPointerMove(event: PointerEvent) {
         if (event.eventPhase === 0 || event.pointerType !== "mouse" || event.buttons) return;
         const before = selection.current.active;

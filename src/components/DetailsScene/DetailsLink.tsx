@@ -43,6 +43,7 @@ const REDUCED_MOTION_QUERY =
 export interface ProjectLinkPreview {
   slug: string;
   active: boolean;
+  inactiveOpacity?: { light: number; dark: number };
   onPointerMove: (event: PointerEvent) => void;
   onFocusChange: (focused: boolean) => void;
   focusFilm: (from: HTMLAnchorElement) => void;
@@ -242,10 +243,16 @@ export function DetailsLink({
 
   useFrame((_, delta) => {
     if (preview && groupRef.current) {
-      const offset = preview.active ? calculatedFontSize * CONFIG.cvProjects.ACTIVE_OFFSET : 0;
+      const offset = calculatedFontSize * CONFIG.cvProjects.ACTIVE_OFFSET;
       const pos = groupRef.current.position;
-      const x = position[0] + offset;
+      const x = position[0] + (preview.active ? offset : 0);
       pos.x = REDUCED_MOTION_QUERY?.matches ? x : THREE.MathUtils.damp(pos.x, x, CONFIG.detailsLayout.PROJECT_ROW_EASE, delta);
+      if (preview.inactiveOpacity !== undefined && plateRef.current && plateShownRef.current) {
+        const emphasis = THREE.MathUtils.smoothstep(pos.x - position[0], 0, offset);
+        const { light, dark } = preview.inactiveOpacity;
+        const rest = THREE.MathUtils.lerp(light, dark, plateRef.current.color.r);
+        plateRef.current.opacity = THREE.MathUtils.lerp(rest, 1, emphasis);
+      }
     }
     const wanted = focusedRef.current && !preview ? 1 : 0;
     const step = delta / CONFIG.header.HOVER_DURATION;

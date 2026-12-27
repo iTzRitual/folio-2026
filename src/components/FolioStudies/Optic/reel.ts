@@ -30,9 +30,8 @@ function startLoop(index: number) {
   };
 }
 
-function clip(index: number, poster: Texture) {
+function clip(index: number, poster: Texture, elapsed = 0) {
   let loop: ReturnType<typeof startLoop> | undefined;
-  let elapsed = 0;
   return {
     index,
     poster,
@@ -65,11 +64,15 @@ export function createReel() {
   let current: ReturnType<typeof clip> | undefined;
   let next: ReturnType<typeof clip> | undefined;
   let change = 0;
+  let requested = -1;
+  let held = 0;
 
   function clear() {
     current?.dispose();
     next?.dispose();
     current = next = undefined;
+    requested = -1;
+    held = 0;
     uniforms.uFrom.value = uniforms.uTo.value = null;
     uniforms.uPrintA.value = uniforms.uPrintB.value = null;
     uniforms.uChange.value = change = 0;
@@ -87,8 +90,10 @@ export function createReel() {
       if (!poster) return false;
       current = clip(active, poster);
     }
-    if (!next && current.index !== active && poster) {
-      next = clip(active, poster);
+    held = requested === active ? held + dt : 0;
+    requested = active;
+    if (!next && current.index !== active && poster && held >= OPTIC.PLAY_AFTER) {
+      next = clip(active, poster, held);
       uniforms.uDirection.value = Math.sign(active - current.index);
     }
     if (next) {
