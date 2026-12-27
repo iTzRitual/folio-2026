@@ -186,8 +186,23 @@ for (const axis of ["x", "y", "z"]) {
   assert(Math.abs(cabinetSize[axis] - C.CABINET_SIZE[axis]) < 1e-6, `Cabinet preserves ${axis} size`);
 }
 assert(Math.abs(cabinetBounds.max.y) < 1e-6, "Cabinet top preserves turntable support height");
-assert(musicCabinet.getObjectByName("The Prodigy - Invaders Must Die"), "Cabinet includes the featured sleeve artwork");
-assert(musicCabinet.getObjectByName("Photographic collection spines"), "Cabinet includes photographic spines");
+const shelfPart = name => {
+  const part = musicCabinet.getObjectByName(name);
+  assert(part, `Cabinet includes ${name}`);
+  const bounds = new THREE.Box3().setFromObject(part, true);
+  assert(bounds.min.x > .012 && bounds.max.x < .417, `${name} fits between the divider and right wall`);
+  assert(bounds.min.y >= -.379001 && bounds.max.y < -.024, `${name} clears the shelves`);
+  assert(bounds.min.z > -.253 && bounds.max.z <= .249, `${name} fits within the shelf depth`);
+  return bounds;
+};
+const bindings = shelfPart("Photographic collection spines");
+const jackets = shelfPart("Sleeve folded paper edges");
+const sleeveArt = shelfPart("The Prodigy - Invaders Must Die");
+const pressedLP = shelfPart("Pressed twelve inch vinyl");
+assert(Math.abs(jackets.min.y + .379) < 1e-6, "The collection rests on the shelf");
+assert(bindings.max.z - bindings.min.z > .02, "The spines have individual seating depths");
+assert(pressedLP.max.z - sleeveArt.max.z > .05, "An exposed arc of vinyl emerges from the open sleeve");
+assert(pressedLP.max.y < sleeveArt.max.y && pressedLP.min.y > jackets.min.y, "The record sits inside the jacket");
 const point = p => new THREE.Vector3(p.x, p.y, p.z);
 const workstation = { monitorPosition: C.MONITOR_POSITION, monitorYaw: C.MONITOR_YAW, deskPosition: C.DESK_POSITION };
 const settings = { workstation, sceneFraming: { cameraEnd: C.CAMERA_END, cameraTarget: C.CAMERA_TARGET, cameraCurve: C.CAMERA_CURVE, arcStart: C.CAMERA_ARC_START, maxZoomOut: C.CAMERA_MAX_ZOOM_OUT } };
