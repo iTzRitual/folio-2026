@@ -117,7 +117,7 @@ npm run dev
 
 ### Resource loading
 
-1. The first screen starts the skull, CRT geometry and environment map together. While the loader is visible, the canvas renders on demand. The counter advances as the renderer, fonts and scenes become ready.
+1. The first screen starts the skull, CRT geometry and environment map together. While the loader is visible, the canvas renders on demand. The counter estimates progress between asset updates, speeding up as resources arrive. It reserves 100 for when the fonts, hero and first complete workstation frame are ready.
 2. The room requests its models and shared textures alongside the portfolio. Separate suspense boundaries let the workstation mount while the hero content loads. GPU preparation runs in batches. On every visit the loader releases scrolling after the first complete workstation frame. Repeat visits use a shorter counter and a single exit fade.
 3. The warmup draws the bio portrait with the portfolio lighting, fills the CRT buffer and renders a workstation frame with the final camera and antialiasing settings. Each sample count keeps its own geometry buffer. The CRT adjusts its drawing area inside the allocated buffer as the camera moves. Project video starts when its orbit becomes active. PlayStation clips and editor source files load when their respective inputs or apps are selected.
 

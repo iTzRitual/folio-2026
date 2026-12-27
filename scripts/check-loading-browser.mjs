@@ -73,16 +73,18 @@ export async function checkLoadingBrowser(devtools, sessionId, base) {
   };
   await send("Page.enable");
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `(${observeLoader.toString()})()` });
-  for (const reduced of [false, true]) {
+  for (const { hold, reduced = false } of [{}, { hold: true }, { hold: true, reduced: true }]) {
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" }] });
-    if (reduced) {
-      await send("Page.addScriptToEvaluateOnNewDocument", { source: `(${holdRoomModel.toString()})()` });
-    }
+    const delay = hold && await send("Page.addScriptToEvaluateOnNewDocument", { source: `(${holdRoomModel.toString()})()` });
     await send("Page.navigate", { url: new URL("/", base).href });
-    if (reduced) {
+    if (delay) {
       await wait(`typeof window.releaseRoomModel === 'function' && !!document.querySelector('[data-renderer-status="ready"]')`);
+      await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: delay.identifier });
       await wait("window.loadingSample.values.some(value => value >= 60)");
-      await evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+      const start = await evaluate("window.loadingSample.values.at(-1)");
+      await evaluate("new Promise(resolve => setTimeout(resolve, 2200))");
+      const progress = await evaluate(`window.loadingSample.values.filter(value => value > ${start})`);
+      assert(progress.length >= Math.min(3, 99 - start), `Counter stopped at ${start} while waiting for a model: ${progress}`);
       assert(await evaluate("window.loadingSample.values.at(-1) < 100"), "A held model keeps progress below 100");
       assert.equal(await evaluate("window.loadingSample.exit"), 0, "A pending room model keeps the repeat loader open");
       await evaluate("window.releaseRoomModel()");

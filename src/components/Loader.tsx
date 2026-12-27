@@ -16,6 +16,12 @@ interface LoaderProps {
 }
 
 const digits = Array.from({ length: 101 }, (_, n) => String(n).padStart(3, "0"));
+const position = (value: number) => `translateY(-${value}em)`;
+const estimates = digits.slice(0, -1).map((_, value) => ({
+  transform: position(value),
+  offset: Math.log(100 / (100 - value)) / Math.log(100),
+  easing: "step-end",
+}));
 
 export function Loader({ ref, ready, onComplete }: LoaderProps) {
   const counterRef = useRef<HTMLDivElement>(null);
@@ -34,13 +40,11 @@ export function Loader({ ref, ready, onComplete }: LoaderProps) {
       advanceWorkstation: value => advance("workstation", value),
     };
   }, []);
-  const target = useEffectEvent(() => {
+  const pace = useEffectEvent(() => {
     const { assets, workstation } = progress.current;
-    const { HYDRATED, ASSETS_LOADED, FIRST_FRAME } = CONFIG.loader;
-    if (ready && workstation === 1) return 100;
-    const loaded = workstation > 0 ? 1 : assets;
-    const scene = ready ? FIRST_FRAME : HYDRATED + (ASSETS_LOADED - HYDRATED) * loaded;
-    return Math.min(99, Math.floor(scene + (100 - FIRST_FRAME) * workstation));
+    const { ASSET_BOOST, SCENE_BOOST, ROOM_BOOST } = CONFIG.loader;
+    if (ready && workstation === 1) return 0;
+    return 1 + assets * ASSET_BOOST + (ready ? SCENE_BOOST : 0) + workstation * ROOM_BOOST;
   });
   const finish = useEffectEvent(onComplete);
 
@@ -49,6 +53,7 @@ export function Loader({ ref, ready, onComplete }: LoaderProps) {
     const block = blockRef.current!;
     const viewport = windowRef.current!;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const revealTime = reduced ? 0 : 1000 * (IS_REPEAT_VISIT ? CONFIG.loader.REVEAL_DURATION_REPEAT : CONFIG.loader.REVEAL_DURATION);
     const countTime = 1000 * (IS_REPEAT_VISIT ? CONFIG.loader.ODOMETER_DURATION_REPEAT : CONFIG.loader.ODOMETER_DURATION);
     let cancelled = false;
     let animation: Animation | undefined;
@@ -61,45 +66,51 @@ export function Loader({ ref, ready, onComplete }: LoaderProps) {
     };
     const wipe = (origin: string, from: number, to: number) => {
       block.style.transformOrigin = origin;
-      return move(block, `scaleX(${from})`, `scaleX(${to})`, (IS_REPEAT_VISIT ? CONFIG.loader.REVEAL_DURATION_REPEAT : CONFIG.loader.REVEAL_DURATION) * 1000, "cubic-bezier(.76,0,.24,1)");
+      return move(block, `scaleX(${from})`, `scaleX(${to})`, revealTime, "cubic-bezier(.76,0,.24,1)");
     };
     const count = async () => {
-      const start = performance.now();
+      const { ESTIMATE_MS, FINISH_STEP_MS, MAX_FINISH_MS, PULSE_DELAY_MS, PULSE_MS, PULSE_OPACITY } = CONFIG.loader;
+      const start = performance.now() + revealTime;
+      const estimate = counter.animate(estimates, { delay: revealTime, duration: ESTIMATE_MS, fill: "both" });
+      const pulse = reduced ? undefined : counter.animate([{ opacity: 1 }, { opacity: PULSE_OPACITY }], {
+        delay: PULSE_DELAY_MS, duration: PULSE_MS, direction: "alternate", iterations: Infinity, easing: "ease-in-out",
+      });
       let shown = 0;
-      const pace = () => {
-        if (reduced || !animation) return;
-        const { ASSETS_LOADED, PENDING_STEP_MS, FINISH_STEP_MS } = CONFIG.loader;
-        const pending = Math.min(1, (100 - target()) / (100 - ASSETS_LOADED));
-        const remaining = countTime - (performance.now() - start);
-        const step = Math.max(FINISH_STEP_MS, remaining / (100 - shown), PENDING_STEP_MS * pending ** 2);
-        animation.updatePlaybackRate(1 / step);
-      };
-      while (!cancelled && shown < 100) {
-        const next = target();
-        if (next > shown) {
-          const steps = next - shown;
-          const moving = move(counter, `translateY(-${shown}em)`, `translateY(-${next}em)`, steps, `steps(${steps}, end)`);
-          wake.current = pace;
-          pace();
-          await moving;
-          shown = next;
-        } else {
-          await new Promise<void>(resolve => { wake.current = resolve; });
-        }
+      try {
+        await wipe("left", 1, 0);
+        if (cancelled) return;
+        await new Promise<void>(resolve => {
+          wake.current = () => {
+            const rate = pace();
+            if (cancelled || rate === 0) resolve();
+            else if (estimate.playState !== "finished" && rate !== estimate.playbackRate) estimate.updatePlaybackRate(rate);
+          };
+          wake.current();
+        });
+        if (cancelled) return;
+        const progress = estimate.effect?.getComputedTiming().progress ?? 0;
+        shown = estimates.findLastIndex(frame => frame.offset <= progress);
+      } finally {
         wake.current = null;
+        estimate.cancel();
+        pulse?.cancel();
       }
+      const steps = 100 - shown;
+      const remaining = countTime - (performance.now() - start);
+      const duration = Math.max(remaining, Math.min(MAX_FINISH_MS, steps * FINISH_STEP_MS));
+      await move(counter, position(shown), position(100), duration, `steps(${steps}, end)`);
     };
     const run = async () => {
       await wipe("right", 0, 1);
+      if (cancelled) return;
       viewport.style.opacity = "1";
-      await wipe("left", 1, 0);
       await count();
       if (cancelled) return;
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       if (cancelled) return;
       if (IS_REPEAT_VISIT) {
         animation = viewport.animate([{ opacity: 1 }, { opacity: 0 }], {
-          duration: reduced ? 0 : CONFIG.loader.REVEAL_DURATION_REPEAT * 1000,
+          duration: revealTime,
           fill: "forwards",
         });
         await animation.finished;
