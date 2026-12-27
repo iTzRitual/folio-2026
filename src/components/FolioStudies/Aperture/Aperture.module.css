@@ -1,0 +1,112 @@
+.sheet {
+  position: fixed;
+  inset: 0;
+  overflow: clip;
+  isolation: isolate;
+  font-size: min(10vw, 16vh);
+  color: var(--text-primary);
+}
+
+.paper {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+}
+
+.word, .lens, .lake, .coast {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  will-change: transform;
+}
+
+.word {
+  transform-origin: top left;
+  font-size: 2em;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  -webkit-text-stroke: .012em;
+  animation: divide .64s cubic-bezier(.22, .72, .12, 1) both;
+}
+
+.word + .word {
+  --side: -1;
+}
+
+.lens {
+  margin: -1em -2em;
+  width: 4em;
+  height: 2em;
+  overflow: hidden;
+  background: linear-gradient(110deg, #1a2841 6%, #6793d9 35%, #d2f3ff 47%, #668dc2 57%, #202c41 92%);
+  animation: open .64s cubic-bezier(.22, .72, .12, 1);
+}
+
+.lake, .coast {
+  width: 4em;
+  margin-left: -2em;
+}
+
+.lake {
+  height: 3.2em;
+  margin-top: -1.6em;
+}
+
+.coast {
+  height: 2.5em;
+  margin-top: -1.25em;
+  opacity: 0;
+  transition: opacity 115ms ease-out;
+}
+
+.lake::before, .coast::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--shot) center / cover no-repeat;
+  animation: develop 180ms ease-out, drift 5.5s ease-in-out infinite alternate;
+  transform-origin: 37% 46%;
+}
+
+.lake::before {
+  --shot: url("/folio-studies/aperture/lake.webp");
+  animation-direction: normal, alternate-reverse;
+  transform-origin: 41.9% 30%;
+}
+
+.coast::before {
+  --shot: url("/folio-studies/aperture/shore.webp");
+}
+
+.light {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 34% 50%, #fff, #bce2fff2 14%, #607ecc80 45%, transparent 76%);
+  opacity: 0;
+}
+
+@keyframes open {
+  from { clip-path: inset(0 47% round .16em); }
+  to { clip-path: inset(0 0 round .16em); }
+}
+
+@keyframes divide {
+  from { translate: calc(.206em * var(--side, 1)) 0; }
+  to { translate: 0; }
+}
+
+@keyframes develop {
+  from { opacity: 0; }
+}
+
+@keyframes drift {
+  from { transform: scale(1); }
+  to { transform: scale(1.16); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    display: none;
+  }
+}
