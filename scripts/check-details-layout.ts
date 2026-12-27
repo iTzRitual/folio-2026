@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { Euler, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { projectsData } from "@/data/content";
-import { calculateDetailsLayout, calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
+import { calculateDetailsLayout, calculateDetailsOverflowViewports, detailsEntryOffset } from "@/lib/detailsLayout";
 import { advanceCvSelection, advanceCvSignal, createCvSelection, cvLead, cvSignal, fitCvFilm, pointAtProject, releaseProjectFocus } from "@/lib/cvPreview";
 import { calculateHeroSafeZone } from "@/lib/heroSafeZone";
 import { advanceEntrance, cvFilmStyle, galleryExposure, hasCyberFrame, previewPacing, projectDirection } from "@/lib/projectGallery";
@@ -43,6 +43,22 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     assert.equal(projects.filter(label => label.includes("Litepaper")).length, 1);
     assert.equal(stage.travel, 0);
     assert.ok(stage.previewWidth > 0);
+    const { TARGET_BASE_Y_MULT, SECTION_TRAVEL_MULT } = CONFIG.detailsLayout;
+    for (const t of [0, .6, .99, 1]) {
+        const previous = viewportHeight * (-SECTION_TRAVEL_MULT + t * (SECTION_TRAVEL_MULT + TARGET_BASE_Y_MULT));
+        assert.ok(Math.abs(TARGET_BASE_Y_MULT * viewportHeight - detailsEntryOffset(viewportHeight, t) - previous) < 1e-6);
+    }
+    const { RADIUS_MULT, MAX_ANGLE } = CONFIG.detailsCurl;
+    const bottom = viewportHeight * (1 - RADIUS_MULT * Math.sin(MAX_ANGLE)) - stage.topInset - sections.projects.headingY;
+    const filmHeight = stage.previewWidth / CONFIG.projectPreview.ASPECT;
+    const first = fitCvFilm(stage, stage.previewTop - filmHeight / 2, filmHeight, -sections.projects.headingY, bottom);
+    assert.ok(first.top + sections.projects.headingY >= sections.experience.bottomY - 1e-6);
+    if (viewportHeight >= 540) {
+        const entry = cvSignal();
+        advanceCvSignal(entry, 0, first.room / stage.fontSize, 1 / 60, false);
+        assert.equal(entry.visible, true, `First project fits when the hero settles at ${viewportWidth} × ${viewportHeight}`);
+        assert.ok(first.top + filmHeight <= bottom);
+    }
     for (const scale of [1, CONFIG.cvProjects.HUD.MEDIA_WIDTH / CONFIG.projectOrbit.HUD.MEDIA_SCALE]) {
         const height = stage.previewWidth * scale / CONFIG.projectPreview.ASPECT;
         const end = sections.achievements.headingY - sections.projects.headingY;

@@ -7,6 +7,7 @@ import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { CONFIG } from "@/config/constants";
 import { projectsData } from "@/data/content";
 import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
+import { detailsEntryOffset } from "@/lib/detailsLayout";
 import { curlUniforms } from "@/lib/detailsCurl";
 import {
   advanceCvSelection,
@@ -31,11 +32,12 @@ export default function CvProjects({ layout, leftX, top, startTrigger, headingGr
   const lead = cvLead(stage, size.height);
 
   useFrame((_, dt) => {
-    const distance = detailsScrollRef.current - layout.sections.projects.headingY;
+    const scroll = detailsScrollRef.current - detailsEntryOffset(size.height, progressRef.current);
+    const distance = scroll - layout.sections.projects.headingY;
     const topY = viewport.height / 2 + (distance - stage.topInset) * unit;
     origin.current = topY;
     const bottomY = topY - stage.block * unit;
-    const visible = startTrigger && progressRef.current >= 1 && revealProgressRef.current <= 0
+    const visible = startTrigger && revealProgressRef.current <= 0
       && topY > curlUniforms.uCurlBottomY.value
       && bottomY < curlUniforms.uCurlFoldY.value + curlUniforms.uCurlFadeEndRise.value;
     if (!visible) {

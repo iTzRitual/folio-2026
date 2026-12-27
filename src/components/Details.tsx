@@ -26,6 +26,7 @@ import {
 import {
   headingBlockHeight,
   calculateDetailsLayout,
+  detailsEntryOffset,
 } from "@/lib/detailsLayout";
 import {
   DETAILS_SECTION_HEADINGS,
@@ -151,8 +152,7 @@ export function Details({
   const rightTitleX = rightX - layout.skillsInset * pxTo3DWidth;
 
   useFrame((state) => {
-    const baseY =
-      -sectionTravel + (sectionTravel + targetBaseY) * progressRef.current;
+    const baseY = targetBaseY - detailsEntryOffset(viewport.height, progressRef.current);
     const groupY = baseY + detailsScrollRef.current * pxTo3DHeight;
 
     if (rootGroupRef.current) {

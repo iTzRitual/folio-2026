@@ -15,7 +15,7 @@ export function fitCvFilm(
   bottom: number,
 ) {
   const margin = stage.fontSize * C.FOLD_GAP_EM;
-  const earliest = Math.max(-stage.first, fold + margin);
+  const earliest = Math.max(stage.previewStart ?? -stage.first, fold + margin);
   const latest = Math.min(stage.previewEnd ?? stage.block, bottom - margin) - height;
   const room = latest - earliest;
   const top = Math.max(earliest, Math.min(latest, natural));

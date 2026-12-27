@@ -43,6 +43,7 @@ export interface DetailsLayout {
         step: number;
         travel: number;
         previewWidth: number;
+        previewStart?: number;
         previewEnd?: number;
         rowWidth: number;
         fontSize: number;
@@ -179,6 +180,11 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
     };
 }
 
+export function detailsEntryOffset(viewportHeight: number, progress: number) {
+    const { SECTION_TRAVEL_MULT, TARGET_BASE_Y_MULT } = CONFIG.detailsLayout;
+    return viewportHeight * (SECTION_TRAVEL_MULT + TARGET_BASE_Y_MULT) * (1 - progress);
+}
+
 export function calculateDetailsLayout({
     viewportWidth,
     viewportHeight,
@@ -190,7 +196,7 @@ export function calculateDetailsLayout({
     if (mobileComposition(viewportWidth, viewportHeight).compact) {
         return mobileDetailsLayout(viewportWidth, viewportHeight, bioVariant, fontsReady);
     }
-    const { marginX, marginY } = calculateHeroSafeZone({
+    const { marginX, marginY, extraMarginX } = calculateHeroSafeZone({
         viewportWidth,
         viewportHeight,
     });
@@ -337,19 +343,21 @@ export function calculateDetailsLayout({
         const rowWidth = Math.max(...cvProjectNames.map(measure))
             + bodyFontSize * (BUTTON_PAD_X_EM * 2 + ARROW_GAP_MULT + ARROW_SIZE_MULT);
         const left = bodyColumnOffset + rowWidth;
+        const start = offsets.experience.bottomY;
         const right = contentWidth - sectionLines.skills.reduce((occupied, skill, index) => {
             const lower = offsets.skills.bodyY + (index + 1) * bodyLineHeight;
-            if (lower < offsets.projects.headingY - bodyLineHeight) return occupied;
+            if (lower < start - bodyFontSize * CONFIG.cvProjects.FOLD_GAP_EM) return occupied;
             return Math.max(occupied, measure(skill));
         }, 0);
         const first = bodyTopOffset + bodyFontSize / 2;
         const block = offsets.projects.bottomY - offsets.projects.headingY;
-        const width = Math.max(0, Math.min(viewportWidth * WIDTH, (right - left) / (1 + SIDE_GAP * 2),
+        const width = Math.max(0, Math.min((viewportWidth - 2 * extraMarginX) * WIDTH, (right - left) / (1 + SIDE_GAP * 2),
             (block - bodyLineHeight) * CONFIG.projectPreview.ASPECT));
         const space = width * (.5 + SIDE_GAP);
         projectStage.previewX = Math.min(right - space, Math.max(left + space, contentWidth / 2 + viewportWidth * CENTER));
         projectStage.previewTop = first + projectLineHeight * (projectsData.length - 1) / 2;
         projectStage.previewWidth = width;
+        projectStage.previewStart = start - offsets.projects.headingY;
         const lastRow = first + projectLineHeight * (projectsData.length - 1);
         const lastFrame = lastRow - projectLineHeight / 2 + width / CONFIG.projectPreview.ASPECT
             + bodyFontSize * CONFIG.cvProjects.FOLD_GAP_EM;
