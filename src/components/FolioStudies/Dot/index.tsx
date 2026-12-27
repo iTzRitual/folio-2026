@@ -1,13 +1,14 @@
 "use client";
 
 import { useRef, type CSSProperties } from "react";
-import { DOT, outlines } from "@/config/studyDot";
+import { DOT } from "@/config/studyDot";
+import { GLYPH_EM, outlines, positions } from "@/config/studyLetterforms";
 import { SIGNATURE } from "@/config/studySignature";
 import { heroContent } from "@/data/content";
 import type { OpeningProps } from "../Entrance";
 import { smooth, typeset, type SignatureLayout } from "../Entrance/signature";
 import { useOpeningFrame } from "../Entrance/useOpeningFrame";
-import { dotPose, positions } from "./motion";
+import { dotPose } from "./motion";
 import css from "./Dot.module.css";
 
 const [first, last] = heroContent.title.split(" ");
@@ -77,7 +78,7 @@ export default function Dot(props: OpeningProps) {
           "--fold": DOT.fold,
         } as CSSProperties}
         viewBox={view(board.width)}
-        strokeWidth={SIGNATURE.ink * DOT.em / SIGNATURE.em}
+        strokeWidth={SIGNATURE.ink * GLYPH_EM / SIGNATURE.em}
       >
         <g ref={given} transform={opening.first}>
           {Array.from(first, (char, i) => letter(char, 0, i))}

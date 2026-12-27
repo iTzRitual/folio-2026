@@ -1,16 +1,14 @@
-import { DOT as d, origins } from "@/config/studyDot";
+import { DOT as d } from "@/config/studyDot";
 import { SIGNATURE } from "@/config/studySignature";
-import { OFFSET } from "@/config/studyOffset";
+import { GLYPH_EM, positions } from "@/config/studyLetterforms";
 import { mix, range, smooth, type SignatureLayout } from "../Entrance/signature";
 
-const tracking = OFFSET.tracking * d.em;
-export const positions = origins.map(row => row.map((x, i) => x + i * tracking));
 const stops = d.supports.map(stop => ({
   ...stop,
   x: positions[1][stop.index] + stop.center,
 }));
 const stem = stops[stops.length - 1];
-const stroke = SIGNATURE.ink * d.em / SIGNATURE.em / 2;
+const stroke = SIGNATURE.ink * GLYPH_EM / SIGNATURE.em / 2;
 const arch = (t: number) => 4 * t * (1 - t);
 
 function compression(t: number, hit: number, leave: number) {
@@ -32,8 +30,8 @@ function lettering(row: number, index: number, scale: number) {
 export function dotPose(layout: SignatureLayout, loading: number, elapsed: number, t: number) {
   const { first, last, width, cx } = layout;
   const left = cx - width / 2;
-  const a = first.size / d.em;
-  const b = last.size / d.em;
+  const a = first.size / GLYPH_EM;
+  const b = last.size / GLYPH_EM;
   const openA = 1 - smooth(t, ...d.closeFirst);
   const openB = 1 - smooth(t, ...d.closeLast);
   const roll = d.roll;

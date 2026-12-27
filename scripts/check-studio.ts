@@ -13,7 +13,10 @@ import { billboard, foilPose, followReflection, plate } from "@/components/Folio
 import { FOIL } from "@/config/studyFoil";
 import { powerPose, scanPosition } from "@/components/FolioStudies/Power/motion";
 import { DOT } from "@/config/studyDot";
-import { dotPose, positions } from "@/components/FolioStudies/Dot/motion";
+import { GLYPH_EM, positions } from "@/config/studyLetterforms";
+import { dotPose } from "@/components/FolioStudies/Dot/motion";
+import { composition as filmComposition, frameTime } from "@/components/FolioStudies/FilmType/motion";
+import { FILM_TYPE } from "@/config/studyFilmType";
 import { SIGNATURE } from "@/config/studySignature";
 import { createPaperSurface } from "@/components/RecordContact/paper";
 import { crtBounce } from "@/components/Workstation/crtLight";
@@ -610,7 +613,7 @@ for (const [width, height] of [[1024, 768], [1360, 850], [1920, 820], [2560, 108
   assert.equal(landing.squeeze, 1);
   assert.equal(landing.weight, 1);
   assert.equal(dotPose(layout, 1, 0, DOT.handoff.first).first, rest.first);
-  const stroke = SIGNATURE.ink * DOT.em / SIGNATURE.em / 2;
+  const stroke = SIGNATURE.ink * GLYPH_EM / SIGNATURE.em / 2;
   for (const support of DOT.supports) {
     const visit = support.hit + (support.leave - support.hit) * DOT.lead;
     const phase = dotPose(layout, 1, 0, visit);
@@ -621,6 +624,37 @@ for (const [width, height] of [[1024, 768], [1360, 850], [1920, 820], [2560, 108
   }
 }
 console.log("PASS: the travelling dot meets each compressed letter and lands on the final stem.");
+
+const reelDuration = FILM_TYPE.shots.reduce((ms, shot) => ms + shot.duration, 0);
+const exposure = 1000 / FILM_TYPE.fps;
+assert.equal(frameTime(exposure * .99), 0);
+assert.equal(frameTime(exposure * 1.01), exposure);
+for (const [width, height] of [[1024, 1024], [1360, 850], [1920, 820], [3200, 1080]]) {
+  const layout = typeset(width, height);
+  const { travel } = SIGNATURE;
+  const open = filmComposition(layout, 0, 0);
+  assert.equal(open.weight, FILM_TYPE.weight);
+  assert.deepEqual([open.film, open.paper, open.ink], [1, 1, 1]);
+  assert.deepEqual(filmComposition(layout, reelDuration, 0), open);
+  const end = filmComposition(layout, reelDuration, travel.end);
+  assert.deepEqual([end.film, end.paper, end.ink], [0, 0, 0]);
+  assert.equal(end.weight, SIGNATURE.ink * GLYPH_EM / SIGNATURE.em);
+  for (const side of ["first", "last"] as const) {
+    const word = layout[side];
+    const size = word.size / GLYPH_EM;
+    const target = [word.x, word.y, size, -size];
+    const frame = filmComposition(layout, frameTime(2630), travel[side][1]);
+    const values = frame[side].match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g)!.map(Number);
+    assert.equal(values.length, target.length);
+    values.forEach((value, i) => assert.ok(Math.abs(value - target[i]) < 1e-8));
+    assert.equal(frame[side], end[side]);
+  }
+  for (let ms = 0; ms <= reelDuration + exposure; ms += exposure) {
+    const sample = filmComposition(layout, frameTime(ms), FILM_TYPE.wind[1] / 2);
+    assert.doesNotMatch(sample.image + sample.gate, /NaN|Infinity/);
+  }
+}
+console.log("PASS: the film loops at its own rate and both words align before the ink fades.");
 
 const delayedIntro = openingHandoff(.49);
 for (const phase of [.05, .09, .18, .24, .3, .32, .36, .44]) {

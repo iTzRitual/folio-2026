@@ -7,6 +7,7 @@ import Dot from "@/components/FolioStudies/Dot";
 import { Entrance } from "@/components/FolioStudies/Entrance";
 import Print from "@/components/FolioStudies/Entrance/Print";
 import Wheel from "@/components/FolioStudies/Entrance/Wheel";
+import FilmType from "@/components/FolioStudies/FilmType";
 import Foil from "@/components/FolioStudies/Foil";
 import Power from "@/components/FolioStudies/Power";
 import { APERTURE } from "@/config/studyAperture";
@@ -26,11 +27,13 @@ const openings: Record<EntryId, NonNullable<FolioStudy["Loading"]>> = {
   foil: props => <Entrance {...props} Visual={Foil} />,
   power: props => <Entrance {...props} Visual={Power} />,
   dot: props => <Entrance {...props} Visual={Dot} />,
+  film: props => <Entrance {...props} Visual={FilmType} />,
 };
 
 const signature = { first: SIGNATURE.travel.first[1], last: SIGNATURE.travel.last[1] };
 const transfers: Partial<Record<EntryId, typeof DOT.handoff | typeof signature>> = {
   foil: signature,
+  film: signature,
   power: signature,
   wheel: signature,
   dot: DOT.handoff,

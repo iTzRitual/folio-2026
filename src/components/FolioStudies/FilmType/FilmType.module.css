@@ -1,0 +1,39 @@
+.sheet, .paper, .type {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  user-select: none;
+}
+
+.paper {
+  background: var(--bg);
+}
+
+.projection {
+  opacity: .58;
+}
+
+:global([data-theme="light"]) .projection {
+  opacity: .47;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .word {
+    transform-box: fill-box;
+    transform-origin: 0 0;
+    animation: unfold var(--duration) cubic-bezier(.2,.8,.25,1) backwards;
+  }
+
+  g:last-child > .word {
+    transform-origin: 0 100%;
+    animation-delay: var(--delay);
+  }
+}
+
+@keyframes unfold {
+  from {
+    transform: scaleY(var(--fold));
+  }
+}
