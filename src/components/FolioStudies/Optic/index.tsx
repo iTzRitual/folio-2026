@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Color, MathUtils, Vector2, type Group } from "three";
 import { useProjectPreviewTextures } from "@/components/DetailsScene/ProjectPreviewOverlay";
 import { PortfolioHtml } from "@/components/PortfolioHtml";
-import type { CvFilmProps } from "@/components/ProjectDirections/CvFilm";
+import type { CvFilmProps } from "@/components/ProjectDirections/types";
 import { CONFIG } from "@/config/constants";
 import { OPTIC } from "@/config/studyOptic";
 import { useHeroLayout } from "@/context/HeroLayoutContext";

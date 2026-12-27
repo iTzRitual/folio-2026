@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MathUtils, Vector2, Vector3, type Group, type MeshBasicMaterial, type WebGLProgramParametersWithUniforms } from "three";
 import { CONFIG } from "@/config/constants";
 import { useFolioStudy } from "@/context/FolioStudyContext";
@@ -10,9 +10,9 @@ import { useSweptColor } from "@/context/ThemeContext";
 import { cvPreviewActions, cvProjectNames, projectsData } from "@/data/content";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { cvFilmEdge } from "@/lib/cvFilmEdge";
-import { advanceCvSignal, cvSignal, fitCvFilm, pointAtProject, releaseProjectFocus, type CvSelection } from "@/lib/cvPreview";
+import { advanceCvSignal, cvSignal, fitCvFilm, pointAtProject, releaseProjectFocus } from "@/lib/cvPreview";
 import { curlUniforms } from "@/lib/detailsCurl";
-import type { DetailsLayout } from "@/lib/detailsLayout";
+import type { CvFilmProps } from "./types";
 import { createPreviewHud } from "@/lib/projectOrbitHud";
 import { cvFilmStyle, projectProjection } from "@/lib/projectGallery";
 import { PortfolioHtml } from "../PortfolioHtml";
@@ -67,15 +67,6 @@ function createFilmShader(frame: ReturnType<typeof createPreviewHud> | null) {
       u.uPreviewSplit.value.set(dx * C.CHROMATIC_SPLIT, dy * C.CHROMATIC_SPLIT);
     },
   };
-}
-
-export interface CvFilmProps {
-  stage: DetailsLayout["projectStage"];
-  active: number;
-  selection: RefObject<CvSelection>;
-  origin: RefObject<number>;
-  link: RefObject<HTMLAnchorElement | null>;
-  from: RefObject<HTMLAnchorElement | null>;
 }
 
 export function CvFilm({ stage, active, selection, link, from, origin }: CvFilmProps) {

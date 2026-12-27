@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 import type { Group } from "three";
+import type { CvSelection } from "@/lib/cvPreview";
 import type { DetailsLayout } from "@/lib/detailsLayout";
 import type { ProjectDirection } from "@/lib/projectGallery";
 
@@ -11,6 +12,15 @@ export interface FeaturedProjectsProps {
     top: number;
     leftX: number;
     startTrigger: boolean;
+}
+
+export interface CvFilmProps {
+    stage: DetailsLayout["projectStage"];
+    active: number;
+    selection: RefObject<CvSelection>;
+    origin: RefObject<number>;
+    link: RefObject<HTMLAnchorElement | null>;
+    from: RefObject<HTMLAnchorElement | null>;
 }
 
 export interface GalleryFrame {

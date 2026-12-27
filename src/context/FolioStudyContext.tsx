@@ -2,7 +2,7 @@
 
 import { createContext, useContext, type ComponentType } from "react";
 import type { Texture } from "three";
-import type { CvFilmProps } from "@/components/ProjectDirections/CvFilm";
+import type { CvFilmProps } from "@/components/ProjectDirections/types";
 
 export interface FolioStudy {
   Hero?: ComponentType;
