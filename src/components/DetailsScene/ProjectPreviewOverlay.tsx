@@ -20,7 +20,7 @@ import {
 } from "@/data/content";
 import { caseStudyStage } from "@/lib/caseStudyStage";
 import { curlUniforms } from "@/lib/detailsCurl";
-import { projectLinkTransform, projectPlayback, projectPose } from "@/lib/projectFlight";
+import { projectLinkTransform, projectOffset, projectPlayback, projectPose } from "@/lib/projectFlight";
 import { createProjectFrame, filmVisibility, frameFragment, frameVertex } from "@/lib/projectFrame";
 import { projectGlitchShader } from "@/lib/projectGlitch";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
@@ -396,7 +396,7 @@ export function ProjectPreviewOverlay() {
     const { progressRef, revealProgressRef } = useHeroTransition();
     const prefersReducedMotion = usePrefersReducedMotion();
     const debug = useDebugSettings();
-    const linkRef = useRef<HTMLAnchorElement>(null);
+    const links = useRef<HTMLDivElement>(null);
     const textures = useProjectPreviewTextures();
     const hoveredPreview = useHoveredPreview();
     const openIndex = useOpenCaseStudy();
@@ -521,12 +521,12 @@ export function ProjectPreviewOverlay() {
             ? control.width / width
             : values.scale * (placed ? 1 : targetWidth / width));
 
-        const nextLoop = projectPlayback(playingIndex, cursor.index, cursor.flight.focus);
+        const nextLoop = projectPlayback(playingIndex, cursor.index, cursor.flight);
         if (nextLoop !== playingIndex) setPlayingIndex(nextLoop);
         group.visible = values.opacity > 1e-3;
-        const link = linkRef.current;
+        const clip = links.current;
         if (!group.visible) {
-            if (link) link.hidden = true;
+            if (clip) clip.hidden = true;
             move.pointer.copy(state.pointer);
             move.velocity.set(0, 0);
             move.scrollY = scrollY;
@@ -543,7 +543,7 @@ export function ProjectPreviewOverlay() {
         const F = CONFIG.projectFlight;
         const still = prefersReducedMotion || placed || openIndex !== null;
         const focus = openIndex ?? (cursor.flight.focus >= 0 ? cursor.flight.focus : move.focus);
-        const speed = Math.min(1, Math.abs(focus - move.focus) / Math.max(dt * 6, .001));
+        const speed = cursor.keyboard || still ? 0 : Math.min(1, Math.abs(focus - move.focus) / Math.max(dt * 6, .001));
         move.focus = focus;
         const usePointer = !still && !reel.compact;
         const pointerX = (state.pointer.x * viewport.width / 2 - cursor.x) / targetWidth;
@@ -556,22 +556,43 @@ export function ProjectPreviewOverlay() {
         previewUniforms.uFilmFold.value.set(fold, fold + .84 * radius, cameraDistance, reel.compact ? .39 : .55);
         previewUniforms.uFilmBox.value.set(cursor.x, cursor.y, targetWidth, placed ? 0 : 1);
         previewUniforms.uFilmLight.value.set(.42 + move.aim.x * .27 - speed * .74, .0008 + speed * .024);
-        const low = Math.floor(focus);
-        const high = Math.min(low + 1, tints.length - 1);
-        previewUniforms.uFilmTint.value.lerpColors(tints[low], tints[high], focus - low);
+        const pair = openIndex === null && cursor.flight.shortcut;
+        const low = pair ? pair.from : Math.floor(focus);
+        const high = pair ? pair.to : Math.min(low + 1, tints.length - 1);
+        const mix = pair ? Math.abs(projectOffset(cursor.flight, low)) : focus - low;
+        previewUniforms.uFilmTint.value.lerpColors(tints[low], tints[high], mix);
         const halo = glow.current;
         if (halo) {
             halo.visible = !placed;
             halo.material.uniforms.uStrength.value = values.opacity * (.83 + speed * .17);
         }
 
-        let hit: ReturnType<typeof projectPose> | undefined;
+        const lens = CONFIG.scene.CAMERA_REST_Z * units;
+        const px = Math.round(targetWidth * values.scale * lens / cameraDistance * 100) / 100;
+        if (clip) {
+            const hidden = placed || !active || values.opacity < F.LINK_OPACITY || progressRef.current < .99 ||
+                revealProgressRef.current > .001 || caseStudyStage.progress > .001;
+            if (clip.hidden !== hidden) clip.hidden = hidden;
+            const height = px / cfg.ASPECT;
+            if (clip.style.width !== `${px}px`) {
+                clip.style.width = `${px}px`;
+                clip.style.height = `${height}px`;
+            }
+            const top = Math.max(-height / 2, height / 2 + (cursor.y - fold) * lens / cameraDistance);
+            const mask = `inset(${Math.ceil(top)}px -50% -50%)`;
+            if (clip.style.clipPath !== mask) clip.style.clipPath = mask;
+        }
+
         for (let i = 0; i < panels.current.length; i++) {
             const panel = panels.current[i];
             if (!panel) continue;
-            const offset = i - focus;
+            const offset = pair ? projectOffset(cursor.flight, i) : i - focus;
             panel.visible = Math.abs(offset) < F.HIDE_AT && !!panel.material.map;
-            if (!panel.visible) continue;
+            const link = clip?.children[i] as HTMLAnchorElement | undefined;
+            if (!panel.visible) {
+                if (link && !link.hidden) link.hidden = true;
+                continue;
+            }
             const pose = projectPose(offset, move.aim.x, move.aim.y, reel.compact, still);
             panel.position.set(pose.x * width, pose.y * width, pose.z * width);
             panel.rotation.set(pose.pitch, pose.yaw, pose.roll, "YXZ");
@@ -583,26 +604,15 @@ export function ProjectPreviewOverlay() {
                 frame.renderOrder = panel.renderOrder - .001;
                 frame.material.uniforms.uOpacity.value = panel.material.opacity * values.reveal;
             }
-            if (i === cursor.index && Math.abs(offset) < F.LINK_RANGE) hit = pose;
-        }
-        if (link) {
-            const clipped = cursor.y > fold + targetWidth * .2 || cursor.y < -viewport.height / 2 - targetWidth * .2;
-            const hidden = !hit || clipped || placed || !active || values.opacity < .5 || progressRef.current < .99 ||
-                revealProgressRef.current > .001 || caseStudyStage.progress > .001;
-            if (link.inert !== hidden) link.inert = hidden;
-            if (link.hidden !== hidden) link.hidden = hidden;
-            if (!hidden && hit) {
-                const lens = CONFIG.scene.CAMERA_REST_Z * units;
-                const px = Math.round(targetWidth * values.scale * lens / cameraDistance * 100) / 100;
-                if (link.style.width !== `${px}px`) {
-                    link.style.width = `${px}px`;
-                    link.style.height = `${px / cfg.ASPECT}px`;
-                }
-                const height = px / cfg.ASPECT;
-                const top = Math.max(-height / 2, height / 2 + (cursor.y - fold) * lens / cameraDistance);
-                const clip = link.parentElement;
-                if (clip) clip.style.clipPath = `inset(${Math.ceil(top)}px -50% -50%)`;
-                link.style.transform = projectLinkTransform(hit, px, lens);
+            if (link) {
+                const center = cursor.y + pose.y * targetWidth * cameraDistance / (cameraDistance - pose.z * targetWidth);
+                const hidden = panel.material.opacity < F.LINK_OPACITY || center > fold || center < -viewport.height / 2;
+                if (link.hidden !== hidden) link.hidden = hidden;
+                if (hidden) continue;
+                const transform = projectLinkTransform(pose, px, lens);
+                if (link.style.transform !== transform) link.style.transform = transform;
+                const order = String(Math.round(panel.renderOrder * 1000));
+                if (link.style.zIndex !== order) link.style.zIndex = order;
             }
         }
 
@@ -699,11 +709,16 @@ export function ProjectPreviewOverlay() {
             </group>
 
             {project && openIndex === null && (
-                <PortfolioHtml center>
-                    <div className="pointer-events-none">
-                        <a ref={linkRef} data-project-preview={project.slug} className="scene-focus pointer-events-auto cursor-pointer block"
-                            aria-label={`Play ${project.title} preview`} href={project.loop} target="_blank"
-                            rel="noopener noreferrer" />
+                <PortfolioHtml center style={{ pointerEvents: "none" }}>
+                    <div ref={links} className="relative pointer-events-none">
+                        {projectsData.map(item => (
+                            <a key={item.slug} data-project-film={item.slug} hidden
+                                data-project-preview={item === project ? item.slug : undefined}
+                                tabIndex={item === project ? 0 : -1}
+                                className="scene-focus pointer-events-auto cursor-pointer absolute inset-0"
+                                aria-label={`Play ${item.title} preview`} href={item.loop} target="_blank"
+                                rel="noopener noreferrer" />
+                        ))}
                     </div>
                 </PortfolioHtml>
             )}

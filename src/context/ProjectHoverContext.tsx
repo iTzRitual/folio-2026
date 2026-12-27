@@ -23,6 +23,7 @@ interface ProjectCursor {
   index: number;
   progress: number;
   manual: boolean;
+  keyboard: boolean;
   flight: ReturnType<typeof createProjectFlight>;
 }
 
@@ -39,12 +40,12 @@ export function ProjectHoverProvider({ children }: { children: ReactNode }) {
   const [preview, setPreview] = useState<string | null>(null);
   const reduced = usePrefersReducedMotion();
   const reelRef = useRef({
-    x: 0, y: 0, width: 0, index: -1, progress: 0, manual: false, flight: createProjectFlight(),
+    x: 0, y: 0, width: 0, index: -1, progress: 0, manual: false, keyboard: false, flight: createProjectFlight(),
   });
 
   useFrame((_, dt) => {
-    const { index, progress, manual, flight } = reelRef.current;
-    if (index >= 0 || flight.focus >= 0) advanceProjectFlight(flight, index, progress, manual, reduced, dt);
+    const { index, progress, manual, keyboard, flight } = reelRef.current;
+    if (index >= 0 || flight.focus >= 0) advanceProjectFlight(flight, index, progress, manual, reduced || keyboard, dt);
   }, -1);
 
   const actions = useMemo<ProjectHoverActions>(() => {
@@ -59,6 +60,7 @@ export function ProjectHoverProvider({ children }: { children: ReactNode }) {
       const manual = selection.focus >= 0 ? selection.focus : selection.pointer;
       const next = selection.scroll < 0 || manual < 0 ? selection.scroll : manual;
       reelRef.current.manual = manual >= 0;
+      reelRef.current.keyboard = selection.focus >= 0;
       if (next === reelRef.current.index) return;
       reelRef.current.index = next;
       setPreview(projectsData[next]?.preview ?? null);

@@ -3,37 +3,80 @@ import { CONFIG } from "@/config/constants";
 
 const F = CONFIG.projectFlight;
 
-export function createProjectFlight() {
-  return { focus: -1, progress: -1, idle: 0 };
+interface ProjectFlight {
+  focus: number;
+  progress: number;
+  idle: number;
+  manual: boolean;
+  shortcut: { from: number; to: number } | null;
 }
 
-type Flight = ReturnType<typeof createProjectFlight>;
+export function createProjectFlight(): ProjectFlight {
+  return { focus: -1, progress: -1, idle: 0, manual: false, shortcut: null };
+}
+
+export function projectOffset(flight: ProjectFlight, index: number) {
+  const { focus, shortcut } = flight;
+  if (!shortcut) return index - focus;
+  if (index !== shortcut.from && index !== shortcut.to) return Infinity;
+  return (index - focus) / Math.abs(shortcut.to - shortcut.from);
+}
+
+function retarget(flight: ProjectFlight, index: number) {
+  const pair = flight.shortcut;
+  if (pair?.to === index) return;
+  if (pair?.from === index) {
+    flight.shortcut = { from: pair.to, to: index };
+    return;
+  }
+  const from = pair ? (Math.abs(projectOffset(flight, pair.to)) < .5 ? pair.to : pair.from)
+    : Math.round(flight.focus);
+  const remaining = projectOffset(flight, from);
+  const skip = Math.abs(index - from) > 1;
+  flight.shortcut = skip ? { from, to: index } : null;
+  if (pair || skip) {
+    const t = Math.max(0, -remaining * Math.sign(index - from));
+    flight.focus = MathUtils.lerp(from, index, t);
+  }
+}
 
 export function advanceProjectFlight(
-  flight: Flight,
+  flight: ProjectFlight,
   index: number,
   progress: number,
   manual: boolean,
-  reduced: boolean,
+  instant: boolean,
   delta: number,
 ) {
   const dt = Math.min(delta, CONFIG.detailsReveal.MAX_FRAME_DELTA);
-  const step = Math.floor(progress);
-  const scrub = step + MathUtils.smootherstep(progress - step, F.LINGER, 1 - F.LINGER);
+  const direct = manual || flight.manual || flight.shortcut !== null;
+  flight.manual = manual;
   flight.idle = Math.abs(progress - flight.progress) > .0001 ? 0 : flight.idle + dt;
   flight.progress = progress;
-  const settle = MathUtils.smootherstep(flight.idle, F.SETTLE_START, F.SETTLE_END);
-  const target = manual ? index : MathUtils.lerp(scrub, index, settle);
 
-  if (index < 0 || flight.focus < 0 || reduced) flight.focus = index;
-  else if (Math.abs(flight.focus - target) < .0005) flight.focus = target;
-  else flight.focus = MathUtils.damp(flight.focus, target, F.TRAVEL_EASE, dt);
+  if (index < 0 || flight.focus < 0 || instant) {
+    flight.focus = index;
+    flight.shortcut = null;
+    return;
+  }
+  if (direct) retarget(flight, index);
+  const step = Math.floor(progress);
+  const scrub = step + MathUtils.smootherstep(progress - step, F.LINGER, 1 - F.LINGER);
+  const settle = MathUtils.smootherstep(flight.idle, F.SETTLE_START, F.SETTLE_END);
+  const target = direct ? index : MathUtils.lerp(scrub, index, settle);
+  const rate = direct ? F.POINTER_TRAVEL_EASE : F.TRAVEL_EASE;
+  if (Math.abs(flight.focus - target) < .0005) {
+    flight.focus = target;
+    flight.shortcut = null;
+  } else {
+    flight.focus = MathUtils.damp(flight.focus, target, rate, dt);
+  }
 }
 
-export function projectPlayback(playing: number, index: number, focus: number) {
-  if (index < 0 || focus < 0) return -1;
-  if (playing >= 0 && Math.abs(playing - focus) < F.HIDE_AT) return playing;
-  return Math.abs(index - focus) <= 1 - F.HIDE_AT ? index : -1;
+export function projectPlayback(playing: number, index: number, flight: ProjectFlight) {
+  if (index < 0 || flight.focus < 0) return -1;
+  if (playing >= 0 && Math.abs(projectOffset(flight, playing)) < F.HIDE_AT) return playing;
+  return Math.abs(projectOffset(flight, index)) <= 1 - F.HIDE_AT ? index : -1;
 }
 
 export function projectPose(offset: number, x: number, y: number, compact: boolean, still: boolean) {

@@ -36,6 +36,26 @@ export function FeaturedProjects({ layout, leftX, top, startTrigger }: FeaturedP
 
   useEffect(() => resetHoveredPreview, [resetHoveredPreview]);
 
+  useEffect(() => {
+    const clear = () => selectProject("pointer", -1);
+    const move = (event: PointerEvent) => {
+      const cursor = reelRef.current;
+      if (!cursor.manual || event.pointerType !== "mouse") return;
+      if (event.target instanceof Element && event.target.closest("[data-project-film]")) return;
+      const margin = CONFIG.projectFlight.HOVER_MARGIN_PX;
+      const y = (viewport.height / 2 - cursor.y) / unit - stage.previewTop;
+      const x = (viewport.width / 2 + leftX) / unit;
+      if (event.clientY < y - margin || event.clientY > y + stage.block + margin ||
+        event.clientX < x - margin || event.clientX > viewport.width / unit - x + margin) clear();
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    document.documentElement.addEventListener("pointerleave", clear);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      document.documentElement.removeEventListener("pointerleave", clear);
+    };
+  }, [leftX, reelRef, selectProject, stage, unit, viewport]);
+
   useFrame(() => {
     if (!group.current) return;
     const distance = detailsScrollRef.current - layout.sections.projects.headingY;

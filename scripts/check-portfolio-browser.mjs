@@ -74,7 +74,8 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
     const preview = "document.querySelector('[data-project-preview]:not([hidden])')";
     for (const index of [0, 1, 2, 3, 4, 3, 2, 1, 0]) {
       await evaluate(`scrollTo(0, ${Math.round(baseY + layout.projectStage.step * index)})`);
-      await waitFor(`${preview}?.dataset.projectPreview === ${JSON.stringify(slugs[index])}`, "automatic preview " + index);
+      await waitFor(`${preview}?.dataset.projectPreview === ${JSON.stringify(slugs[index])} &&
+        ${preview}.getBoundingClientRect().width > ${layout.projectStage.previewWidth * .8}`, "automatic preview " + index);
       await waitFor("document.querySelector('[data-featured-project][data-active=true]')?.getBoundingClientRect().width > 0", "visible project " + index);
       await frames();
       const bounds = await evaluate(`(() => {
@@ -107,6 +108,27 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
       await frames();
       await frames();
     }
+    if (!scenario.reduced) {
+      const pair = await evaluate(`(async () => {
+        for (let frame = 0; frame < 60; frame++) {
+          scrollTo(0, ${Math.round(baseY + layout.projectStage.step * .5)} + frame % 2);
+          await new Promise(requestAnimationFrame);
+          const films = [...document.querySelectorAll("[data-project-film]:not([hidden])")];
+          if (films.length !== 2) continue;
+          const shots = films.map(film => {
+            const rect = film.getBoundingClientRect();
+            const top = document.elementFromPoint(rect.x + rect.width * .5, rect.y + rect.height * .5);
+            return [film.dataset.projectFilm, top === film, film.href];
+          });
+          if (shots.every(([, hit]) => hit)) return shots;
+        }
+        return [];
+      })()`);
+      assert.deepEqual(pair.map(([slug]) => slug), slugs.slice(0, 2), "Each film owns its projected hit area mid-flight");
+      assert.notEqual(pair[0][2], pair[1][2]);
+      await evaluate(`scrollTo(0, ${Math.round(baseY)})`);
+      await waitFor("document.querySelectorAll('[data-project-film]:not([hidden])').length === 1", "resting film");
+    }
     const selector = '[data-featured-project="galactic-reborn"]';
     const link = `document.querySelector(${JSON.stringify(selector)})`;
     const point = await evaluate(`(() => {
@@ -119,6 +141,8 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
     await frames();
     assert.equal(await evaluate(`${preview}?.dataset.projectPreview`), "galactic-reborn");
     await screenshot(scenario.name + "-projects");
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
+    await waitFor(`${preview}?.dataset.projectPreview === "magscan"`, "scroll selection returns when leaving the gallery");
     await evaluate(`document.addEventListener("click", event => {
       const item = event.target.closest("a");
       if (!item) return;

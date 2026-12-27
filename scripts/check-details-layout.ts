@@ -6,7 +6,7 @@ import { calculateDetailsLayout } from "@/lib/detailsLayout";
 import { calculateHeroSafeZone } from "@/lib/heroSafeZone";
 import { createProjectFrame } from "@/lib/projectFrame";
 import { mobileComposition } from "@/lib/mobileComposition";
-import { createProjectFlight, advanceProjectFlight, projectPlayback, projectPose } from "@/lib/projectFlight";
+import { createProjectFlight, advanceProjectFlight, projectOffset, projectPlayback, projectPose } from "@/lib/projectFlight";
 import { checkDetailsLayout, detailsLayoutViewports } from "./details-layout-contract";
 
 console.log(checkDetailsLayout());
@@ -48,6 +48,12 @@ for (const hz of [24, 60, 120]) {
     assert.equal(flight.focus, 1, "A stop partway through a transition settles on the selected film");
     tick(last, .52, true);
     assert.ok(flight.focus > 1 && flight.focus < last);
+    for (let i = 2; i < last; i++) {
+        assert.ok(Math.abs(projectOffset(flight, i)) >= 1, "Pointer jumps skip intermediate films");
+    }
+    const before = projectOffset(flight, last);
+    advanceProjectFlight(flight, 1, .52, true, false, 0);
+    assert.equal(projectOffset(flight, last), before, "A pointer reversal preserves the film's position");
     for (let frame = 0; frame < hz; frame++) tick(0, .52, true);
     assert.equal(flight.focus, 0, "A pointer reversal cancels the previous flight");
     tick(last, 0, true, true);
@@ -61,13 +67,14 @@ for (const dir of [1, -1]) {
     const current = dir === 1 ? 1 : 2;
     const next = current + dir;
     let playing = -1;
+    const flight = createProjectFlight();
     for (let i = 0; i <= 101; i++) {
-        const focus = current + dir * i / 101;
-        playing = projectPlayback(playing, i < 50 ? current : next, focus);
+        flight.focus = current + dir * i / 101;
+        playing = projectPlayback(playing, i < 50 ? current : next, flight);
         assert.equal(playing, i / 101 < CONFIG.projectFlight.HIDE_AT ? current : next,
             "The live film stays on its surface until that surface leaves view");
     }
-    assert.equal(projectPlayback(playing, -1, -1), -1);
+    assert.equal(projectPlayback(playing, -1, flight), -1);
 }
 
 for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {

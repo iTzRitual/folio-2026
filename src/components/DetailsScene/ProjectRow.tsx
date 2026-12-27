@@ -13,6 +13,7 @@ import { useProjectHoverActions } from "@/context/ProjectHoverContext";
 import { useSweptColor, type ThemeRole } from "@/context/ThemeContext";
 import { projectsData } from "@/data/content";
 import type { DetailsLayout } from "@/lib/detailsLayout";
+import { projectOffset } from "@/lib/projectFlight";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { caseStudyStage } from "@/lib/caseStudyStage";
 import { applyCurlShader, curlAngle, curlDropOpacity } from "@/lib/detailsCurl";
@@ -59,6 +60,10 @@ export function ProjectRow({ index, stage, pitch, startTrigger }: ProjectRowProp
   }, []));
   const { rowWidth: width, fontSize } = stage;
   const { annotation, prefix, noteSize, titleSpan, focusSize, extraWidth } = stage.type[index];
+  const revealNow = () => {
+    shown.current = true;
+    if (mask.current) mask.current.visible = false;
+  };
   const layout = CONFIG.detailsLayout;
   const size = fontSize * unit;
   const line = width * unit;
@@ -80,7 +85,7 @@ export function ProjectRow({ index, stage, pitch, startTrigger }: ProjectRowProp
     const cursor = reelRef.current;
     const active = cursor.index === index;
     const visible = startTrigger && (row.parent?.visible ?? true);
-    const enabled = visible && shown.current && progressRef.current >= .99 && revealProgressRef.current <= .001 &&
+    const enabled = visible && progressRef.current >= .99 && revealProgressRef.current <= .001 &&
       caseStudyStage.progress < .001 && curlAngle(y) === 0 && curlDropOpacity(y) > .6;
     if (target.inert === enabled) target.inert = !enabled;
     if (target.hidden === enabled) target.hidden = !enabled;
@@ -90,8 +95,8 @@ export function ProjectRow({ index, stage, pitch, startTrigger }: ProjectRowProp
     if (!visible) return;
     const linger = layout.PROJECT_TITLE_LINGER;
     const weight = cursor.manual ? Number(active) :
-      1 - MathUtils.smoothstep(Math.abs(cursor.flight.focus - index), linger, 1 - linger);
-    const amount = strength.current = reduced ? Number(active) :
+      1 - MathUtils.smoothstep(Math.abs(projectOffset(cursor.flight, index)), linger, 1 - linger);
+    const amount = strength.current = reduced || cursor.keyboard ? Number(active) :
       MathUtils.damp(strength.current, weight, layout.PROJECT_ROW_EASE, dt);
     const scale = MathUtils.lerp(1, focusSize / fontSize, amount);
     if (copy.current) copy.current.visible = shown.current;
@@ -146,11 +151,15 @@ export function ProjectRow({ index, stage, pitch, startTrigger }: ProjectRowProp
       <PortfolioHtml center position={[line / 2, 0, 0]}>
         <div ref={links} className="flex pointer-events-auto font-karla font-light text-transparent"
           style={{ width, height: pitch, fontSize }}
+          onPointerDown={revealNow}
           onPointerMove={event => {
             if (event.pointerType === "mouse") selectProject("pointer", index);
           }}
           onFocus={event => {
-            if (event.target.matches(":focus-visible")) selectProject("focus", index);
+            if (event.target.matches(":focus-visible")) {
+              revealNow();
+              selectProject("focus", index);
+            }
           }}
           onBlur={() => selectProject("focus", -1)}>
           <a data-featured-project={item.slug} className="scene-focus flex flex-1 items-center cursor-pointer"
