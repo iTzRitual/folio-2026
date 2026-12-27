@@ -72,7 +72,7 @@ export const SKATE = {
     clearance: .025,
     curb: .011,
     manualAngle: .23,
-    lean: .25,
+    trucks: { maxSteer: .235, leanRatio: .36 },
     rotation: 10,
     grindSpeed: .12,
     lockout: .16,

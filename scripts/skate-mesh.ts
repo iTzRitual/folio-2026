@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Euler, Matrix4, Quaternion, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, Euler, Group, Matrix4, Mesh, Quaternion, Vector3, type Object3D } from "three";
 import { CONFIG } from "@/config/constants";
 import { BOARD_LENGTH, profileSegment, type Ramp } from "@/lib/skate/park";
 import type { SupportPose } from "@/lib/skate/support";
 
 export const points: Vector3[] = [];
 export const wheels: Vector3[][] = [];
+export const boardModel = new Group();
 const rotation = new Euler(0, 0, 0, "YZX");
 export const matrix = (pose: SupportPose) =>
   new Matrix4().makeRotationFromEuler(rotation.set(pose.roll, pose.yaw, pose.pitch)).setPosition(pose.x, pose.y, pose.z);
@@ -45,16 +46,30 @@ export function barClearance(pose: SupportPose, cross: "x" | "z", center: number
   const scale = BOARD_LENGTH / SKATEBOARD_SIZE.length;
   const base = new Matrix4().makeRotationFromEuler(new Euler(Math.PI / 2, Math.PI / 2, 0, "YXZ"))
     .scale(new Vector3(scale, scale, scale));
-  function visit(index: number, parent: Matrix4) {
+  base.decompose(boardModel.position, boardModel.quaternion, boardModel.scale);
+  function visit(index: number, parent: Matrix4, group: Object3D) {
     const node = model.nodes[index];
-    const transform = parent.clone().multiply(new Matrix4().compose(
-      new Vector3(...node.translation ?? []), new Quaternion(...node.rotation ?? []), new Vector3(...node.scale ?? [1, 1, 1])));
+    const local = new Matrix4().compose(new Vector3(...node.translation ?? []),
+      new Quaternion(...node.rotation ?? []), new Vector3(...node.scale ?? [1, 1, 1]));
+    const transform = parent.clone().multiply(local);
+    const object = node.mesh === undefined ? new Group() : new Mesh(new BufferGeometry());
+    object.name = node.name;
+    local.decompose(object.position, object.quaternion, object.scale);
+    group.add(object);
     const wheel = node.name.startsWith("Wheel_") ? [] as Vector3[] : undefined;
     if (wheel) wheels.push(wheel);
     for (const part of model.meshes[node.mesh]?.primitives ?? []) {
       const a = model.accessors[part.attributes.POSITION], v = model.bufferViews[a.bufferView];
       assert.equal(a.componentType, 5126);
       const offset = end + 8 + (v.byteOffset ?? 0) + (a.byteOffset ?? 0);
+      if (object instanceof Mesh) {
+        const idx = model.accessors[part.indices];
+        assert.equal(idx.componentType, 5123);
+        const indices = end + 8 + (model.bufferViews[idx.bufferView].byteOffset ?? 0) + (idx.byteOffset ?? 0);
+        const data = new Float32Array(file.buffer, file.byteOffset + offset, a.count * 3);
+        object.geometry.setAttribute("position", new BufferAttribute(data, 3));
+        object.geometry.setIndex(new BufferAttribute(new Uint16Array(file.buffer, file.byteOffset + indices, idx.count), 1));
+      }
       for (let i = 0; i < a.count; i++) {
         const p = offset + i * (v.byteStride ?? 12);
         const point = new Vector3(file.readFloatLE(p), file.readFloatLE(p + 4), file.readFloatLE(p + 8)).applyMatrix4(transform);
@@ -62,7 +77,7 @@ export function barClearance(pose: SupportPose, cross: "x" | "z", center: number
         wheel?.push(point);
       }
     }
-    for (const child of node.children ?? []) visit(child, transform);
+    for (const child of node.children ?? []) visit(child, transform, object);
   }
-  for (const root of model.scenes[model.scene ?? 0].nodes) visit(root, base);
+  for (const root of model.scenes[model.scene ?? 0].nodes) visit(root, base, boardModel);
 }

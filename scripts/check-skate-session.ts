@@ -1,4 +1,5 @@
 import "./check-skate-klodzko";
+import "./check-skate-trucks";
 import { testPark } from "./skate-test-park";
 import "./check-skate-drive";
 import "./check-skate-pump";

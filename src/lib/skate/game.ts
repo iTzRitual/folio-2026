@@ -68,7 +68,6 @@ export class SkateGame {
   private switchRequest: "pending" | "coasting" | null = null;
   private crosswise = false;
   private bank = 0;
-  private carve = 0;
   private slideAngle = 0;
   private skid = 0;
   private slideImpact = 0;
@@ -113,7 +112,7 @@ export class SkateGame {
     this.switchRequest = null;
     this.skid = this.slideImpact = this.transferTime = 0;
     this.lockout = this.holdTicks = this.buffer = this.bailTime = 0;
-    this.stance = this.bank = this.carve = this.slideAngle = 0;
+    this.stance = this.bank = this.slideAngle = 0;
     this.crosswise = this.manualLock = false;
     if (this.saved) {
       const { y, heading } = this.saved;
@@ -314,7 +313,7 @@ export class SkateGame {
     if (release && canStall(release.ramp, b, input)) {
       this.trucks.reset();
       this.pending = this.transfer = this.switchRequest = null;
-      this.slideAngle = this.carve = this.bank = 0;
+      this.slideAngle = b.steer = this.bank = 0;
       this.stall = new DropIn(release.ramp, b, park);
       this.stance = this.stall.stance;
       this.stall.advance(b, input);
@@ -573,8 +572,7 @@ export class SkateGame {
     const forward = Math.cos(this.stance);
     let pitch = 0;
     let roll = 0;
-    const weight = this.input.x * ride.lean * Math.min(1, b.speed / ride.cruise);
-    this.carve = damp(this.carve, weight, ride.rotation, dt);
+    b.steer = this.trucks.axleAngle(b) * forward;
     const sideways = b.sliding ? -Math.sign(this.input.x) * ride.slideAngle
       : (this.rail?.side ?? 0) * Math.PI / 2;
     this.slideAngle = this.trucks.landingAngle ?? damp(this.slideAngle, sideways, 24, dt);
@@ -595,9 +593,8 @@ export class SkateGame {
     } else {
       const manual = b.mode === "manual" ? ride.manualAngle : 0;
       const load = (this.input.nose ? -1 : 1) * b.charge * ride.chargeAngle;
-      const lean = this.rail ? 0 : this.carve * Math.cos(this.slideAngle);
       const tilt = manual + load + (this.rail?.tilt ?? 0);
-      supportPose(park, b, b.yaw, tilt * forward, lean * forward, this.rail?.line, support);
+      supportPose(park, b, b.yaw, tilt * forward, 0, this.rail?.line, support);
       b.pitch = support.pitch;
       b.yaw = support.yaw;
       this.bank = b.roll = support.roll;
@@ -623,6 +620,7 @@ export class SkateGame {
     const b = this.board;
     this.flight = this.pending = this.flip = this.transfer = null;
     b.mode = "fall";
+    b.steer = 0;
     const distance = SKATE.fall.depth + b.y;
     const time = (Math.sqrt(b.vy ** 2 + 2 * ride.gravity * distance) + b.vy) / ride.gravity;
     b.fallEnd = Math.min(SKATE.fall.end, time);
@@ -653,6 +651,7 @@ export class SkateGame {
     this.bailTime = this.bank = this.slideAngle = 0;
     this.landing = null;
     b.mode = "bail";
+    b.steer = 0;
     b.y = b.ground;
     b.vx = b.vy = b.vz = b.speed = b.boost = b.crouch = b.pumpTime = 0;
     this.emit({ type: "bail" });

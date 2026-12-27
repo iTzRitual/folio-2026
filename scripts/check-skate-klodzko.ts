@@ -237,7 +237,7 @@ for (const [x, z, heading, speed, pop, flick, turns] of [
     const p = board.support;
     assert(Math.hypot(p.x - px, p.y - py, p.z - pz) < .016, `Deck jumped at ${x},${z} tick ${i}`);
     if (board.z >= Z(0)) assert(board.y >= game.park.groundHeight(board.x, board.z) - .0003);
-    hull.update(p);
+    hull.update(p, board.steer);
     for (const ramp of game.park.ramps) {
       if (p.x + hull.maxX < ramp.left || p.x + hull.minX > ramp.right ||
         p.z + hull.maxZ < ramp.back || p.z + hull.minZ > ramp.front) continue;

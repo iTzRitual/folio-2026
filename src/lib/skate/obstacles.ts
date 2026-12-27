@@ -254,7 +254,7 @@ export class Obstacles {
             const angle = Math.atan2(Math.min(rise, BOARD_SHAPE.halfWidth * 2), span);
             pose.pitch -= angle * along;
             pose.roll += angle * across;
-            hull.update(pose);
+            hull.update(pose, b.steer);
             pose.y = Math.max(pose.y, b.ground - hull.low);
             this.pivoted = true;
             if (!this.overlap(s, b, hull, park) || !this.sample) continue;
@@ -297,7 +297,7 @@ export class Obstacles {
         const turn = Math.max(-SKATE.ride.turn, Math.min(SKATE.ride.turn, yaw)) * SKATE.ride.tick;
         b.heading = previous.heading + turn;
         b.yaw = pose.yaw = previous.yaw + turn;
-        hull.update(pose);
+        hull.update(pose, b.steer);
       }
     }
     if (moved) {

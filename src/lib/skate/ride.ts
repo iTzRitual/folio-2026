@@ -17,7 +17,7 @@ type AirTurn = { kind: "pop" | "coast" | "drop"; time: number; heading: number }
 export function spawnBoard({ spawn }: Park) {
   return {
     support: { ...spawn, y: BOARD_SHAPE.clearance as number, pitch: 0, roll: 0 },
-    ...spawn, heading: spawn.yaw, pitch: 0, roll: 0, ground: 0, y: 0,
+    ...spawn, heading: spawn.yaw, pitch: 0, roll: 0, steer: 0, ground: 0, y: 0,
     vx: 0, vy: 0, vz: 0, speed: 0, charge: 0, crouch: 0, boost: 0, pumpTime: 0, braking: false,
     mode: "ride" as Mode, wallRide: false, sliding: false, fallTime: 0, fallEnd: SKATE.fall.end as number,
   };
@@ -55,6 +55,15 @@ export class Trucks {
   }
 
   get landingAngle() { return this.skid?.angle; }
+
+  axleAngle(b: SkateBoard) {
+    if (b.sliding || b.wallRide || (b.mode !== "ride" && b.mode !== "manual")) return 0;
+    const along = b.vx * Math.cos(b.heading) - b.vz * Math.sin(b.heading);
+    const halfBase = (BOARD_SHAPE.front - BOARD_SHAPE.rear) / 2;
+    const angle = Math.atan(-this.angular * halfBase / Math.max(ride.carveSpeed, b.speed));
+    const limit = ride.trucks.maxSteer;
+    return clamp(angle, -limit, limit) * (along < -ride.switchSpeed ? -1 : 1);
+  }
 
   get skidWeight() {
     if (!this.skid) return 1;

@@ -9,6 +9,7 @@ import type { SkateSession } from "@/lib/skate/session";
 import type { CameraFeed } from "../CRTDisplay";
 import { WorkstationAsset } from "../WorkstationAsset";
 import { deckDissolve } from "./Dissolve";
+import { createTruckRig } from "./TruckRig";
 
 const scale = BOARD_LENGTH / CONFIG.workstation.SKATEBOARD_SIZE.length;
 const { clearance } = BOARD_SHAPE;
@@ -33,10 +34,20 @@ export function Board({ run, reduced, feed }: { run: SkateSession; reduced: bool
   const gl = useThree(state => state.gl);
   const scene = useThree(state => state.scene);
   const deck = useRef<Group>(null);
+  const trucks = useRef<ReturnType<typeof createTruckRig>>(undefined);
   const shadow = useRef<Mesh<PlaneGeometry, ShaderMaterial>>(null);
   const primed = useRef(false);
   const ground = useMemo(() => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 }), []);
   const dust = useMemo(() => reduced ? null : deckDissolve(), [reduced]);
+  useLayoutEffect(() => {
+    if (!deck.current) return;
+    const rig = createTruckRig(deck.current);
+    trucks.current = rig;
+    return () => {
+      rig?.dispose();
+      trucks.current = undefined;
+    };
+  }, []);
   useLayoutEffect(() => {
     if (!deck.current || !dust) return;
     primed.current = false;
@@ -76,6 +87,7 @@ export function Board({ run, reduced, feed }: { run: SkateSession; reduced: bool
     const bounce = MathUtils.clamp((time - .885) / .115, 0, 1);
     const fall = .47 * (1 - t * t) + .014 * Math.sin(bounce * Math.PI);
     const body = deck.current;
+    trucks.current?.turn(b.steer);
     body.visible = t > 0;
     body.rotation.set(b.roll + (1 - t) * Math.PI * 2, b.yaw, b.pitch + (1 - t) * .44, "YZX");
     body.position.set(b.x, b.y + fall, b.z);

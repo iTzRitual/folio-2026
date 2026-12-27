@@ -57,7 +57,7 @@ export class DeckContacts {
     const { hull } = this;
     const { vx, vy, vz } = b;
     if (b.mode === "bail" || b.wallRide) return false;
-    hull.update(b.support);
+    hull.update(b.support, b.steer);
     for (let pass = 0; pass < tuning.passes; pass++) {
       const { x, z } = b;
       const { x: px, y: py, z: pz } = b.support;
