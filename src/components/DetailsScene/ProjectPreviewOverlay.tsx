@@ -137,6 +137,9 @@ const VERTEX_BEND = /* glsl */ `
 const FRAGMENT_DEFS =
     /* glsl */ `
 uniform vec2 uPreviewRadiusUv;
+#ifdef CV_HUD
+uniform sampler2D uPreviewHud;
+#endif
 #ifdef PROJECT_SIGNAL
 uniform float uSignal;
 uniform vec3 uSignalInk;
@@ -187,6 +190,12 @@ const FRAGMENT_MAP = /* glsl */ `
 #ifdef USE_MAP
 {
   vec2 uv = vPreviewWin - vec2(previewSlice(), 0.0);
+  #ifdef CV_HUD
+    vec4 panel = texture2D(uPreviewHud, uv);
+    vec2 edge = abs(uv - .5);
+    panel.a *= 1.0 - step(.5, max(edge.x, edge.y));
+    uv = (uv - .5) / vec2(CV_MEDIA_WIDTH, CV_MEDIA_HEIGHT) + .5;
+  #endif
   vec4 previewSample = texture2D(map, uv);
   float mask = previewWindow(uv);
   previewMask = vec3(mask);
@@ -201,6 +210,11 @@ const FRAGMENT_MAP = /* glsl */ `
   }
   #ifdef DECODE_VIDEO_TEXTURE
     previewSample = sRGBTransferEOTF(previewSample);
+  #endif
+  #ifdef CV_HUD
+    previewSample.rgb = mix(panel.rgb, previewSample.rgb, previewMask);
+    previewCover = max(previewCover, panel.a);
+    previewMask = vec3(previewCover);
   #endif
   diffuseColor *= previewSample;
 }

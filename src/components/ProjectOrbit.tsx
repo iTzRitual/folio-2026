@@ -1,7 +1,7 @@
 import { mobileComposition } from "@/lib/mobileComposition";
 import { useColorTexture } from "@/hooks/useColorTexture";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Box3, BufferGeometry, DoubleSide, Group, MathUtils, Matrix4, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, Vector4, VideoTexture } from "three";
 import { CONFIG } from "@/config/constants";
 import { PROJECT_ORBIT_MEDIA } from "@/data/content";
@@ -14,6 +14,7 @@ import { caseStudyStage } from "@/lib/caseStudyStage";
 import { projectOrbitCollisionShape, type ProjectOrbitCollider } from "@/lib/projectOrbitCollision";
 import { projectOrbitEntranceAt } from "@/lib/projectOrbitEntrance";
 import { useProjectOrbitDrag } from "@/hooks/useProjectOrbitDrag";
+import { hasCyberFrame } from "@/lib/projectGallery";
 import { createProjectOrbitHud } from "@/lib/projectOrbitHud";
 import { useOrbitSignal } from "@/context/OrbitSignalContext";
 import { heroAssemblyAt } from "@/lib/heroAssembly";
@@ -44,6 +45,7 @@ export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, 
   const reducedMotion = usePrefersReducedMotion();
   const videoAllowed = !reducedMotion && qualityTier !== "low";
   const signal = useOrbitSignal();
+  const [framed] = useState(() => typeof window !== "undefined" && hasCyberFrame(window.location.search));
   const skullBounds = useMemo(() => {
     skullGeometry.computeBoundingBox();
     const bounds = skullGeometry.boundingBox!;
@@ -86,6 +88,7 @@ export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, 
         uHudMap: { value: hudTexture },
         uHudStyle: { value: 0 },
         uHudDetail: { value: 0 },
+        uHudPanel: { value: C.HUD.PANEL_OPACITY },
         uVideo: { value: false },
         uCover: { value: posterCover },
         uAspect: { value: PROJECT_ORBIT_ASPECT },
@@ -182,8 +185,10 @@ export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, 
     const assembly = heroAssemblyAt(progressRef.current, reducedMotion, compact && !horizontal);
     const exit = 1 - assembly.orbitOpacity;
     const present = startTrigger && revealProgressRef.current === 0 && !caseStudyStage.open;
-    currentMaterial.uniforms.uContentOpacity.value = MathUtils.lerp(settings.contentOpacity, 1, assembly.unfold);
-    currentMaterial.uniforms.uFrontOpacity.value = MathUtils.lerp(settings.frontOpacity, 1, assembly.unfold);
+    const frame = framed && !compact && settings.style === "cyberpunk" ? CONFIG.cvProjects.HUD : null;
+    currentMaterial.uniforms.uHudPanel.value = frame?.ORBIT_PANEL ?? C.HUD.PANEL_OPACITY;
+    currentMaterial.uniforms.uContentOpacity.value = MathUtils.lerp(frame?.ORBIT_CONTENT ?? settings.contentOpacity, 1, assembly.unfold);
+    currentMaterial.uniforms.uFrontOpacity.value = MathUtils.lerp(frame?.ORBIT_FRONT ?? settings.frontOpacity, 1, assembly.unfold);
     currentMaterial.uniforms.uFadeReach.value = settings.fadeReach;
     currentMaterial.uniforms.uGlow.value = settings.glow;
     currentMaterial.uniforms.uHudStyle.value = settings.style === "cyberpunk" ? 1 : 0;

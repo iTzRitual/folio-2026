@@ -5,7 +5,7 @@ import { projectsData } from "@/data/content";
 import { calculateDetailsLayout, calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
 import { advanceCvSelection, createCvSelection, cvLead, pointAtProject, releaseProjectFocus } from "@/lib/cvPreview";
 import { calculateHeroSafeZone } from "@/lib/heroSafeZone";
-import { advanceEntrance, galleryExposure, previewPacing, projectDirection } from "@/lib/projectGallery";
+import { advanceEntrance, galleryExposure, hasCyberFrame, previewPacing, projectDirection } from "@/lib/projectGallery";
 import { createProjectFrame } from "@/lib/projectFrame";
 import { mobileComposition } from "@/lib/mobileComposition";
 import { createProjectFlight, advanceProjectFlight, projectOffset, projectPlayback, projectPose } from "@/lib/projectFlight";
@@ -18,6 +18,10 @@ assert.equal(projectDirection("?gallery=toString"), null);
 assert.equal(projectDirection("?motion=spiral"), null);
 assert.equal(projectDirection("?gallery=b&pace=edit"), "b");
 assert.equal(projectDirection("?gallery=cv"), "cv");
+assert.equal(hasCyberFrame("?gallery=cv&frame=cyber"), true);
+for (const query of ["", "?frame=cyber", "?gallery=cv", "?gallery=c&frame=cyber", "?gallery=cv&frame=other"]) {
+    assert.equal(hasCyberFrame(query), false);
+}
 for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     const input = { viewportWidth, viewportHeight };
     const original = calculateDetailsLayout(input);

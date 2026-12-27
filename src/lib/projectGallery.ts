@@ -7,6 +7,10 @@ export function projectDirection(search: string) {
 
 export type ProjectDirection = ReturnType<typeof projectDirection>;
 
+export function hasCyberFrame(search: string) {
+  return projectDirection(search) === "cv" && new URLSearchParams(search).get("frame") === "cyber";
+}
+
 export function previewPacing(search: string) {
   return projectDirection(search) !== null && new URLSearchParams(search).get("pace") === "edit";
 }

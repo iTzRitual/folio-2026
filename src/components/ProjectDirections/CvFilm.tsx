@@ -1,17 +1,18 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { MathUtils, Vector2, type Group, type MeshBasicMaterial, type WebGLProgramParametersWithUniforms } from "three";
 import { CONFIG } from "@/config/constants";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useSweptColor } from "@/context/ThemeContext";
-import { projectsData } from "@/data/content";
+import { cvPreviewActions, cvProjectNames, projectsData } from "@/data/content";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { pointAtProject, releaseProjectFocus, type CvSelection } from "@/lib/cvPreview";
 import { applyCurlShader, curlUniforms } from "@/lib/detailsCurl";
 import type { DetailsLayout } from "@/lib/detailsLayout";
-import { projectProjection } from "@/lib/projectGallery";
+import { createPreviewHud } from "@/lib/projectOrbitHud";
+import { hasCyberFrame, projectProjection } from "@/lib/projectGallery";
 import { PortfolioHtml } from "../PortfolioHtml";
 import {
   createPreviewUniforms,
@@ -23,7 +24,13 @@ import {
 const C = CONFIG.cvProjects;
 const P = CONFIG.projectPreview;
 
-function createFilmShader() {
+const frameDefines = {
+  CV_HUD: 1,
+  CV_MEDIA_WIDTH: C.HUD.MEDIA_WIDTH,
+  CV_MEDIA_HEIGHT: CONFIG.projectOrbit.HUD.MEDIA_SCALE,
+};
+
+function createFilmShader(frame: ReturnType<typeof createPreviewHud> | null) {
   const u = createPreviewUniforms();
   u.uFilmBox.value.set(0, 0, 1, 0);
   u.uPreviewBleed.value.set(...C.BLEED);
@@ -31,6 +38,7 @@ function createFilmShader() {
   const setup = previewShader({ value: new Vector2(C.RADIUS / P.ASPECT, C.RADIUS) }, u);
   return {
     prepare(shader: WebGLProgramParametersWithUniforms) {
+      if (frame) shader.uniforms.uPreviewHud = { value: frame.texture };
       applyCurlShader(shader);
       setup(shader);
     },
@@ -65,11 +73,19 @@ export function CvFilm({ stage, active, selection, link, from }: CvFilmProps) {
   const group = useRef<Group>(null);
   const material = useRef<MeshBasicMaterial>(null);
   const motion = useRef({ active: -1, entry: 0, change: 0, x: 0, y: 0 });
-  const shader = useMemo(() => createFilmShader(), []);
+  const [frame] = useState(() => hasCyberFrame(window.location.search) ? createPreviewHud() : null);
+  const shader = useMemo(() => createFilmShader(frame), [frame]);
+  useEffect(() => () => frame?.texture.dispose(), [frame]);
+  useLayoutEffect(() => {
+    if (!frame || !project) return;
+    const game = "litepaper" in project;
+    frame.paint(active, game ? cvProjectNames[active] : project.title, game ? cvPreviewActions.litepaper : cvPreviewActions.video);
+  }, [active, frame, project]);
   const bg = useSweptColor("bg", group, shader.background);
   useLayoutEffect(() => shader.background(bg), [bg, shader]);
   const width = stage.previewWidth * unit;
-  const height = width / P.ASPECT;
+  const aspect = frame ? P.ASPECT * frameDefines.CV_MEDIA_HEIGHT / frameDefines.CV_MEDIA_WIDTH : P.ASPECT;
+  const height = width / aspect;
 
   useLayoutEffect(() => {
     if (material.current) material.current.needsUpdate = true;
@@ -124,6 +140,7 @@ export function CvFilm({ stage, active, selection, link, from }: CvFilmProps) {
         <meshBasicMaterial
           ref={material}
           map={map}
+          defines={frame ? frameDefines : undefined}
           transparent
           depthTest={false}
           depthWrite={false}
@@ -135,7 +152,7 @@ export function CvFilm({ stage, active, selection, link, from }: CvFilmProps) {
         <a
           ref={link}
           className="scene-focus block pointer-events-auto cursor-pointer"
-          style={{ width: stage.previewWidth * projectProjection, aspectRatio: P.ASPECT, borderRadius: C.RADIUS * stage.previewWidth / P.ASPECT }}
+          style={{ width: stage.previewWidth * projectProjection, aspectRatio: aspect, borderRadius: C.RADIUS * stage.previewWidth / aspect }}
           data-project-film={project.slug}
           aria-keyshortcuts="ArrowLeft"
           onFocus={() => pointAtProject(selection.current, active, true)}

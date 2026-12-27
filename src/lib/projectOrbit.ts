@@ -102,6 +102,7 @@ export const projectOrbitFragmentShader = `
   uniform sampler2D uHudMap;
   uniform float uHudStyle;
   uniform float uHudDetail;
+  uniform float uHudPanel;
   varying float vCardIndex;
   uniform vec2 uCover;
   uniform float uAspect;
@@ -167,7 +168,7 @@ export const projectOrbitFragmentShader = `
     float alpha = frameAlpha + contentAlpha * (1.0 - frameAlpha);
     vec3 frameColor = mix(tint, vec3(1.0), border * 0.35);
     frameColor = mix(frameColor, vec3(${CONFIG.projectOrbit.HUD.PRIMARY_LINEAR.join(", ")}), uHudStyle);
-    float panelAlpha = face * uHudStyle * ${CONFIG.projectOrbit.HUD.PANEL_OPACITY} * contentOpacity;
+    float panelAlpha = face * uHudStyle * uHudPanel * contentOpacity;
     vec3 body = color * brightness * scan * contentAlpha;
     float bodyAlpha = contentAlpha + panelAlpha * (1.0 - contentAlpha);
     body += vec3(0.015, 0.02, 0.028) * panelAlpha * (1.0 - contentAlpha);

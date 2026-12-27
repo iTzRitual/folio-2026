@@ -1002,6 +1002,15 @@ export const CONFIG = {
     GLITCH_SLICE: .065,
     GLITCH_SPLIT: .014,
     BLEED: [.17, .08] as [number, number],
+    HUD: {
+      RESOLUTION: 2,
+      MEDIA_WIDTH: .86,
+      OPACITY: .94,
+      INK: "#121620",
+      ORBIT_PANEL: .68,
+      ORBIT_CONTENT: .87,
+      ORBIT_FRONT: .48,
+    },
   },
   projectGallery: {
     ARRIVAL: 1.15,
