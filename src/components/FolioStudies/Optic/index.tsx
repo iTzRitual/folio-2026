@@ -22,6 +22,17 @@ const C = CONFIG.cvProjects;
 const P = CONFIG.projectPreview;
 const { damp, clamp } = MathUtils;
 
+function syncFilmLink(anchor: HTMLAnchorElement, index: number) {
+  const project = projectsData[index];
+  if (anchor.dataset.projectFilm === project.slug) return;
+  const litepaper = "litepaper" in project;
+  const title = litepaper ? "Open Galactic Reborn litepaper" : `Play ${project.title} preview`;
+  anchor.href = litepaper ? project.litepaper : project.loop;
+  anchor.title = title;
+  anchor.setAttribute("aria-label", title);
+  anchor.dataset.projectFilm = project.slug;
+}
+
 function createOptic() {
   const reel = createReel();
   const uniforms = {
@@ -76,14 +87,18 @@ export default function Optic({ stage, active, selection, link, from, origin }: 
       return;
     }
 
+    const anchor = link.current;
+    const pressed = anchor?.matches(":active") ?? false;
     const dt = Math.min(delta, CONFIG.detailsReveal.MAX_FRAME_DELTA);
     const manual = selection.current.manualAt !== null && !selection.current.focused;
     const shift = ((stage.rows - 1) / 2 - active) * stage.step * C.FOLLOW_Y;
     const x = manual && !reduced ? width * C.FOLLOW_X * pointer.x : 0;
     const y = reduced ? 0 : clamp(shift, -height * C.MAX_SHIFT, height * C.MAX_SHIFT);
     const rest = reduced || m.open === 0;
-    m.x = rest ? x : damp(m.x, x, P.VELOCITY_SMOOTHING, dt);
-    m.y = rest ? y : damp(m.y, y, P.VELOCITY_SMOOTHING, dt);
+    if (!pressed) {
+      m.x = rest ? x : damp(m.x, x, P.VELOCITY_SMOOTHING, dt);
+      m.y = rest ? y : damp(m.y, y, P.VELOCITY_SMOOTHING, dt);
+    }
 
     const fold = (origin.current - curlUniforms.uCurlFoldY.value) / unit;
     const bottom = (origin.current - curlUniforms.uCurlBottomY.value) / unit;
@@ -100,10 +115,11 @@ export default function Optic({ stage, active, selection, link, from, origin }: 
     const speed = 2 * (origin.current - m.scroll) / (viewport.height * Math.max(delta, .0001));
     m.scroll = origin.current;
     draw(m.open, pointer, speed, dt, reduced, rest);
-    node.visible = m.open > 0 && reel.advance(active, stills[project.preview], dt, reduced);
+    const displayed = m.open > 0 ? reel.advance(active, stills[project.preview], dt, reduced, pressed) : null;
+    node.visible = displayed !== null;
     if (m.open === 0 && uniforms.uFrom.value) reel.clear();
-    const anchor = link.current;
     if (anchor) {
+      if (displayed !== null) syncFilmLink(anchor, displayed);
       anchor.toggleAttribute("hidden", !node.visible || !m.visible);
       const zoom = scale === 1 ? "" : String(Math.round(scale * 10000) / 10000);
       if (anchor.style.scale !== zoom) anchor.style.setProperty("scale", zoom);
@@ -111,8 +127,6 @@ export default function Optic({ stage, active, selection, link, from, origin }: 
   });
 
   if (!project || width <= 0) return null;
-  const litepaper = "litepaper" in project;
-  const title = litepaper ? "Open Galactic Reborn litepaper" : `Play ${project.title} preview`;
   return (
     <group ref={group}>
       <mesh raycast={() => null} renderOrder={P.RENDER_ORDER}>
@@ -132,19 +146,17 @@ export default function Optic({ stage, active, selection, link, from, origin }: 
           ref={link}
           className="scene-focus block pointer-events-auto cursor-pointer"
           style={{ width: width * projectProjection, aspectRatio: P.ASPECT, borderRadius: height * OPTIC.RADIUS * projectProjection }}
-          data-project-film={project.slug}
+          hidden
           aria-keyshortcuts="ArrowLeft"
-          onFocus={() => pointAtProject(selection.current, active, true)}
+          onFocus={() => pointAtProject(selection.current, selection.current.active, true)}
           onBlur={() => releaseProjectFocus(selection.current)}
           onKeyDown={(event) => {
-            if (event.key === "ArrowLeft" && from.current?.dataset.featuredProject === project.slug) {
-              event.preventDefault();
-              from.current.focus({ preventScroll: true });
-            }
+            const row = from.current;
+            if (event.key !== "ArrowLeft" || !row) return;
+            if (row.dataset.featuredProject !== projectsData[selection.current.active]?.slug) return;
+            event.preventDefault();
+            row.focus({ preventScroll: true });
           }}
-          aria-label={title}
-          title={title}
-          href={litepaper ? project.litepaper : project.loop}
           target="_blank"
           rel="noopener noreferrer"
         />

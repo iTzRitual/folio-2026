@@ -39,7 +39,8 @@ function clip(index: number, poster: Texture, elapsed = 0) {
     sample(dt: number) {
       elapsed += dt;
       if (!loop && elapsed >= OPTIC.PLAY_AFTER) loop = startLoop(index);
-      if (loop && this.live < 1 && loop.texture.image.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+      if (loop?.texture.image.error) this.live = 0;
+      else if (loop && this.live < 1 && loop.texture.image.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
         if (this.live === 0) loop.texture.needsUpdate = true;
         this.live = Math.min(1, this.live + dt / OPTIC.DEVELOP_SECONDS);
       }
@@ -79,15 +80,24 @@ export function createReel() {
     uniforms.uVideos.value.set(0, 0);
   }
 
-  function advance(active: number, poster: Texture | undefined, dt: number, reduced: boolean) {
+  function dominant() {
+    return next && change >= .5 ? next : current;
+  }
+
+  function advance(active: number, poster: Texture | undefined, dt: number, reduced: boolean, pressed: boolean) {
+    if (pressed && current) return dominant()?.index ?? null;
+
     if (reduced) {
-      if (current) clear();
-      uniforms.uFrom.value = uniforms.uTo.value = poster ?? null;
-      return !!poster;
+      const shown = dominant();
+      if (requested !== -1) clear();
+      if (poster && current?.index !== active) current = clip(active, poster);
+      if (!current && shown) current = clip(shown.index, shown.poster);
+      uniforms.uFrom.value = uniforms.uTo.value = current?.poster ?? null;
+      return current?.index ?? null;
     }
 
     if (!current) {
-      if (!poster) return false;
+      if (!poster) return null;
       current = clip(active, poster);
     }
     held = requested === active ? held + dt : 0;
@@ -118,7 +128,7 @@ export function createReel() {
     uniforms.uPrintB.value = next && next.live > 0 && next.live < 1 ? next.poster : null;
     uniforms.uVideos.value.set(current.live, next?.live ?? 0);
     uniforms.uChange.value = change;
-    return true;
+    return dominant()?.index ?? null;
   }
 
   return { uniforms, advance, clear };
