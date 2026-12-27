@@ -19,6 +19,7 @@ export type Ramp = ParkBox & {
   drop: number;
   halfpipe?: boolean;
   mega?: boolean;
+  target?: "sill" | "vinyl";
   bend?: Bend;
   transition?: { heights: readonly number[]; blend(frame: Frame, z: number): number };
   finish?: "bank" | "deck" | "tread" | "wall" | "flat";
@@ -59,7 +60,7 @@ export type Course = {
   ceiling?: ParkBox & { height: number };
   onTerrain?: (x: number, z: number) => boolean;
   gaps: (ParkBox & { name: string; points: number; leftMargin?: number })[];
-  boosts: (ParkBox & { vx: number; vz: number; nitroHeight?: number })[];
+  boosts: (ParkBox & { vx: number; vz: number; nitroHeight?: number; target?: Ramp["target"] })[];
   supported(x: number, z: number): boolean;
   wallRide(x: number, z: number): boolean;
 };

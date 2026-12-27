@@ -41,20 +41,24 @@ for (const setup of [park, createPark(true), createPark(true, 1)]) {
 
 const model = klodzkoGeometry(park);
 const mesh = new Mesh(model.gallery, new MeshBasicMaterial());
+const upper = new Mesh(model.rooftop, mesh.material);
 const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
 for (let x = gallery.left + .002; x < gallery.right; x += .061) {
   for (let z = megaLip + .003; z < gallery.front; z += .047) {
     ray.ray.origin.set(x, lip + .2, z);
     const hits = ray.intersectObject(mesh, false);
     assert.equal(hits.length, 1);
-    near(hits[0].point.y, park.groundHeight(x, z));
+    const height = park.groundHeight(x, z);
+    const above = ray.intersectObject(upper, false);
+    if (height > hits[0].point.y + 1e-6) assert(above.some(hit => Math.abs(hit.point.y - height) < 1e-6));
+    else near(hits[0].point.y, height);
   }
 }
 ray.ray.origin.set(X(24), H(7), Z(-7));
 ray.ray.direction.set(0, 1, 0);
 near(ray.intersectObject(mesh, false)[0].point.y, gallery.bottom);
 mesh.material.dispose();
-for (const geometry of [model.base, ...model.stages, model.gallery]) geometry.dispose();
+for (const geometry of [model.base, ...model.stages, model.gallery, model.rooftop]) geometry.dispose();
 
 const lens = new PerspectiveCamera(55, 4 / 3, SKATE.camera.clip, 100);
 const point = new Vector3();
@@ -75,7 +79,7 @@ function transfer(turnTicks: number, stick: boolean) {
   events.length = 0;
   let pad = 0, contact = false, landed = false, dropped = false;
   const camera = new SkateCamera(park);
-  for (let i = 0; i < 1450; i++) {
+  for (let i = 0; i < 1550; i++) {
     const turn = i >= 690 && i < 690 + turnTicks;
     const drive = !turn;
     if (stick) input.stick(turn ? -1 : 0, drive ? -1 : 0);
@@ -93,7 +97,13 @@ function transfer(turnTicks: number, stick: boolean) {
     if (landed && board.z > gallery.front && board.y < gallery.bottom) dropped = true;
     if (pad) checkView(camera);
   }
-  assert(pad && contact && landed && dropped, `Transfer at ${turnTicks}, stick ${stick}`);
+  assert(pad && contact && landed, `Transfer at ${turnTicks}, stick ${stick}`);
+  if (turnTicks === 122) assert(dropped);
+  else {
+    assert.equal(board.ground, park.vinyl.top);
+    assert.equal(board.speed, 0);
+    assert.equal(events.filter(e => e.type === "trick" && e.name === "Needle Drop").length, 1);
+  }
   assert.equal(events.filter(e => e.type === "trick" && e.name === "Gallery Transfer").length, 1);
   assert(!events.some(e => e.type === "trick" && e.name === "Ceiling Tap"));
   assert(!events.some(e => e.type === "pop" || e.type === "bail"));

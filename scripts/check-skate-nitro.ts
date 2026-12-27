@@ -6,7 +6,7 @@ import { KLODZKO } from "@/config/skateKlodzko";
 import { SkateCamera } from "@/lib/skate/camera";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import { BoardHull } from "@/lib/skate/hull";
-import { H, megaLip, nitroStrip, X, Z } from "@/lib/skate/klodzkoPlan";
+import { galleryStrips, H, megaLip, nitroStrip, X, Z } from "@/lib/skate/klodzkoPlan";
 import { createDeskCamera } from "@/lib/skate/overview";
 import { BOARD_SHAPE, supportPose } from "@/lib/skate/support";
 
@@ -20,7 +20,7 @@ const { board, input, park } = game;
 const hull = new BoardHull();
 const pad = createNitroSurface(new Texture());
 assert(pad.material.transparent && pad.material.emissive.getHex() === 0);
-assert.deepEqual(park.boosts, [nitroStrip]);
+assert.deepEqual(park.boosts, [nitroStrip, ...galleryStrips]);
 assert.equal(left, X(mega.left));
 assert.equal(right, X(mega.right));
 assert(back > Z(mega.foot));

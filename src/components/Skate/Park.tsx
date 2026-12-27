@@ -11,27 +11,28 @@ import { gallery } from "@/lib/skate/klodzkoPlan";
 import { useStudioSubject } from "../Workstation/StudioRoom";
 import { Alcove } from "./Alcove";
 import { concreteMap } from "./Concrete";
+import { galleryMap, galleryReveal } from "./GalleryPark";
 import { klodzkoGeometry } from "./KlodzkoGeometry";
-import { createNitroSurface, loadNitroMap } from "./NitroStrip";
+import { createGalleryArrows, createNitroSurface, loadNitroMap } from "./NitroStrip";
 import { Streetlights } from "./Streetlights";
 
 const noRaycast = () => null;
 const { drop } = SKATE_PARK;
 type Clock = RefObject<number>;
 
-function NitroStrip() {
-  const strip = useMemo(() => createNitroSurface(loadNitroMap()), []);
+function NitroStrip({ paint, upper }: { paint: Texture; upper?: boolean }) {
+  const strip = useMemo(() => upper ? createGalleryArrows(paint) : createNitroSurface(paint), [paint, upper]);
   useEffect(() => () => {
-    strip.material.map?.dispose();
     strip.geometry.dispose();
     strip.material.dispose();
   }, [strip]);
   return <primitive object={strip} raycast={noRaycast} />;
 }
 
-function Drop({ time, index, geometry, map, rider }: {
-  time: Clock; index: number; geometry: BufferGeometry; map?: Texture; rider?: SkateBoard;
+function Drop({ time, index, geometry, map, rider, rooftop, paint }: {
+  time: Clock; index: number; geometry: BufferGeometry; map: Texture; rider?: SkateBoard; rooftop?: BufferGeometry; paint: Texture;
 }) {
+  const secrets = useRef<Mesh<BufferGeometry, MeshStandardMaterial>>(null);
   const body = useRef<Mesh<BufferGeometry, MeshStandardMaterial>>(null);
   const eye = useMemo(() => new Vector3(), []);
   const metal = index === PARK_LANDINGS.length - 1;
@@ -44,6 +45,12 @@ function Drop({ time, index, geometry, map, rider }: {
     body.current.position.y = drop.height * (1 - t * t) + drop.bounce * 4 * bounce * (1 - bounce);
     body.current.rotation.z = (index % 2 ? -1 : 1) * drop.tilt * (1 - t);
     if (rider && body.current.parent) {
+      if (rooftop && secrets.current) {
+        const amount = galleryReveal(rider);
+        secrets.current.visible = amount > 0;
+        secrets.current.material.opacity = amount;
+        secrets.current.material.depthWrite = amount === 1;
+      }
       body.current.parent.worldToLocal(camera.getWorldPosition(eye));
       const { bottom, left, right, back, front } = gallery;
       const y = bottom + body.current.position.y;
@@ -60,7 +67,11 @@ function Drop({ time, index, geometry, map, rider }: {
   }, .62);
   return <mesh ref={body} geometry={geometry} raycast={noRaycast}>
     <meshStandardMaterial transparent={!!rider} vertexColors map={index < 4 ? map ?? null : null} metalness={metal ? .3 : 0} roughness={metal ? .34 : 1} />
-    {index === 1 && <NitroStrip />}
+    {index === 1 && <NitroStrip paint={paint} />}
+    {rooftop && <mesh ref={secrets} geometry={rooftop} raycast={noRaycast} renderOrder={1}>
+      <meshStandardMaterial transparent vertexColors roughness={.95} map={map} />
+      <NitroStrip paint={paint} upper />
+    </mesh>}
   </mesh>;
 }
 
@@ -69,13 +80,18 @@ export function SkatePark({ park, time, board, portrait }: { park: Park; time: C
   const panel = useRef<Group>(null);
   useStudioSubject(group);
   const map = useMemo(() => concreteMap(park), [park]);
-  const { base, stages, gallery: upper } = useMemo(() => klodzkoGeometry(park), [park]);
+  const { base, stages, gallery: upper, rooftop } = useMemo(() => klodzkoGeometry(park), [park]);
+  const floor = useMemo(() => galleryMap(), []);
+  const paint = useMemo(() => loadNitroMap(), []);
   useEffect(() => () => {
     map.dispose();
     base.dispose();
     upper.dispose();
+    floor.dispose();
+    rooftop.dispose();
+    paint.dispose();
     for (const stage of stages) stage.dispose();
-  }, [base, map, stages, upper]);
+  }, [base, map, stages, upper, floor, rooftop, paint]);
   useFrame(() => {
     if (!panel.current) return;
     const t = MathUtils.smootherstep(time.current, 0, PARK_LANDINGS[0]);
@@ -90,7 +106,7 @@ export function SkatePark({ park, time, board, portrait }: { park: Park; time: C
         <meshStandardMaterial vertexColors map={map} roughness={1} />
       </mesh>
     </group>
-    {stages.map((geometry, index) => <Drop key={index} index={index} geometry={geometry} time={time} map={map} />)}
-    <Drop index={2} geometry={upper} time={time} rider={board} />
+    {stages.map((geometry, index) => <Drop key={index} index={index} geometry={geometry} time={time} map={map} paint={paint} />)}
+    <Drop index={2} geometry={upper} time={time} rider={board} map={floor} paint={paint} rooftop={rooftop} />
   </group>;
 }

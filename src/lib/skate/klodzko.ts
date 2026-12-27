@@ -1,5 +1,5 @@
 import { KLODZKO as site } from "@/config/skateKlodzko";
-import { atDepth, clip, east, gallery, H, join, megaLip, mini, nitroStrip, outline, pipe, radialBump, streetlights, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
+import { atDepth, clip, east, gallery, galleryStrips, H, join, megaLip, mini, nitroStrip, outline, pipe, radialBump, streetlights, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
 import { profileHeight } from "./course";
 import type { Bend, Course, Edge, PlanPoint, Point, Profile, Rail, Ramp } from "./course";
 
@@ -191,6 +191,13 @@ export function createKlodzko(): Course {
   coping("Gallery Coping", transfer);
   add(1, "deck", "z", flat(rearWall, lipZ, copingHeight), upper.left, mega.left, raised);
   add(1, "deck", "z", flat(entryZ, upper.front, upper.height), upper.left, mega.left, raised);
+  const { lanes, width, run: length } = site.transfers;
+  for (const { z, rise, target } of lanes) {
+    const curve = arc(0, length, rise).reverse().map(([u, y]): Point => [upper.left + (length - u), upper.height + y]);
+    const kicker = add(2, "bank", "x", curve, z - width / 2, z + width / 2, { base: gallery.top });
+    kicker.kind = "kicker";
+    kicker.target = target;
+  }
   const [vertStart, vertEnd] = end.vert;
   add(1, "bank", "x", rollIn(end.channel), end.width, vertStart);
   add(1, "bank", "x", rollIn(end.bank), vertEnd, depth);
@@ -261,7 +268,7 @@ export function createKlodzko(): Course {
     fence("Down Rail", 11.39, [[21.16, .95], [stop, .95], [right, .41]], 6, 0),
   ];
   return {
-    ramps, rails, edges, boosts: [nitroStrip], supported: outline, wallRide: () => false, bounds: site.bounds,
+    ramps, rails, edges, boosts: [nitroStrip, ...galleryStrips], supported: outline, wallRide: () => false, bounds: site.bounds,
     ceiling: { ...site.bounds, left: X(site.alcove.wall), back: site.alcove.back,
       front: site.bounds.front + site.alcove.overrun, height: site.alcove.ceiling },
     fixtures: streetlights, gallery,

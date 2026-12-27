@@ -2,6 +2,7 @@ import {
   Box3, Group, MathUtils, OrthographicCamera, PCFShadowMap, Plane, Raycaster, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import { PARK_BUILDER as config } from "@/config/parkBuilder";
+import { CONFIG } from "@/config/constants";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { emptyPlan, isDeck, makeItem, measure, nextId, type Piece, type Item, type Plan } from "@/lib/skate/blueprint";
 import { marker, sheet } from "./export";
@@ -10,7 +11,9 @@ import { buildSite } from "./site";
 
 const { view, zoom, colors } = config;
 const { origin, bounds, unit } = KLODZKO;
-const focus = new Vector3(((bounds.left + bounds.right) / 2 - origin.x) / unit, 2, ((bounds.back + bounds.front) / 2 - origin.z) / unit);
+const { CABINET_POSITION, CABINET_SIZE } = CONFIG.workstation;
+const left = CABINET_POSITION.x - CABINET_SIZE.x / 2;
+const focus = new Vector3(((left + bounds.right) / 2 - origin.x) / unit, view.height3D, ((bounds.back + bounds.front) / 2 - origin.z) / unit);
 const plane = new Plane(new Vector3(0, 1, 0), 0);
 type Entry = { item: Item; node: Group; screen: Vector2 };
 export type Mode = "3d" | "top" | "side";
@@ -73,7 +76,8 @@ export class Viewport {
     const top = mode === "top", side = mode === "side";
     const yaw = mode === "3d" ? this.yaw : 0;
     const pitch = top ? Math.PI / 2 : side ? 0 : this.pitch;
-    const w = mode === "3d" ? 50 : 42, h = top ? 28 : side ? 22 : 36;
+    const w = (bounds.right - left) / unit + (mode === "3d" ? view.orbitMargin : 0);
+    const h = top ? 30 : side ? 22 : view.span3D;
     const padding = Math.min(height * .22, 104);
     const fit = Math.max(w / (width * view.padding), h / (height - padding));
     this.span = fit / this.scale;

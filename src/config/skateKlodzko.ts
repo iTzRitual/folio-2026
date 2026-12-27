@@ -20,7 +20,12 @@ const left = parkEnd - span;
 const seam = desk.front - desk.endBevel;
 const back = seam + SKATE_PARK.boardLength * .62;
 const megaFoot = -6.62;
-const gallery = { left: 13.5, front: -2.575, height: 13.25, thickness: .45, run: 3, rise: 2, web: .14 };
+const lanes = [
+  { target: "sill", z: -8.91, rise: .47 },
+  { target: "vinyl", z: -6.4, rise: .42 },
+] as const;
+const laneWidth = 2.42;
+const gallery = { left: 13.5, front: lanes[1].z + laneWidth / 2, height: 13.25, thickness: .45, run: 3, rise: 2, web: .14 };
 const { ARTWORK_PORTRAIT_POSITION, ARTWORK_PORTRAIT_SIZE, ARTWORK_RONALDO_SIZE } = CONFIG.workstation;
 const frameTop = Math.min(ARTWORK_PORTRAIT_POSITION.y + ARTWORK_PORTRAIT_SIZE.y / 2, (gallery.height - gallery.thickness) * unit - .04);
 
@@ -41,6 +46,11 @@ export const KLODZKO = {
     nitro: { arrows: 3, gap: .26, length: 3.5, paint: "/textures/skate-arrow.webp" },
   },
   gallery,
+  transfers: {
+    lanes, run: 2.08, width: laneWidth, strip: 2.06, gap: .05, reveal: 2.4, resolution: 512,
+    cone: 1.06, brakeTime: .15,
+    sill: { x: -.075, z: .079 }, vinyl: { x: -.008, z: .088 },
+  },
   hanging: {
     portrait: frameTop - ARTWORK_PORTRAIT_SIZE.y / 2,
     ronaldo: frameTop - ARTWORK_RONALDO_SIZE.y / 2,

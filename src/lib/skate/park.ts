@@ -17,7 +17,7 @@ export type CourseContext = {
   roofSurface(x: number, z: number): number;
 };
 
-function obstacles(portrait: boolean, monitorBack: number) {
+function obstacles(portrait: boolean, monitorBack: number, vinylTop: number) {
   const w = CONFIG.workstation;
   const { MOUSE_OFFSET, SPEAKERS } = CONFIG.mobile.DESK;
   const mouse = w.MOUSE_POSITION;
@@ -37,7 +37,7 @@ function obstacles(portrait: boolean, monitorBack: number) {
     { name: "FeaturedRecord", left: -.65, right: -.622, back: -.416, front: -.094, height: .315 },
     cabinet,
     { name: "Turntable", left: x + player.left, right: x + player.right,
-      back: z + player.hinge, front: z + player.front, height: c.y + player.height },
+      back: z + player.hinge, front: z + player.front, height: vinylTop },
     { name: "DustCover", left: x + player.left, right: x + player.right,
       back: z + player.back, front: z + player.hinge, height: c.y + player.cover },
   ];
@@ -62,6 +62,7 @@ function obstacles(portrait: boolean, monitorBack: number) {
 export function insideSolid(solid: Solid, x: number, z: number) {
   if (!contains(solid, x, z)) return false;
   const dx = x - solid.x, dz = z - solid.z;
+  if (solid.surface === "vinyl") return dx * dx + dz * dz <= solid.halfX ** 2;
   return Math.abs(dx * solid.cos - dz * solid.sin) <= solid.halfX
     && Math.abs(dx * solid.sin + dz * solid.cos) <= solid.halfZ;
 }
@@ -78,9 +79,11 @@ function createDesk(portrait: boolean, tablet: number, gallery: boolean) {
   const back = desk.back + desk.endBevel;
   const { desktop, portrait: mobile, height, line } = SKATE_PARK.tunnel;
   const tunnel = { ...(portrait ? mobile : desktop), back, height, line };
-  const { walls, cabinet } = obstacles(portrait, tunnel.front);
   const solids = createSolids(portrait, tablet, gallery);
   const monitor = solids.find(s => s.surface === "roof")!;
+  const sill = solids.find(s => s.surface === "sill")!;
+  const vinyl = solids.find(s => s.surface === "vinyl")!;
+  const { walls, cabinet } = obstacles(portrait, tunnel.front, vinyl.top);
   function setTablet(value: number) {
     if (!portrait || tablet === value) return;
     tablet = value;
@@ -121,14 +124,14 @@ function createDesk(portrait: boolean, tablet: number, gallery: boolean) {
       if (top <= ceiling) y = top;
     }
     for (const solid of solids) {
-      if (ceiling === Infinity && solid.bottom > 0 && !solid.surface) continue;
+      if (ceiling === Infinity && solid.bottom > 0 && solid.surface !== "roof") continue;
       if (solid.surface === "keys" || solid.top <= y || solid.top > ceiling || !insideSolid(solid, x, z)) continue;
       if (solid.surface === "roof" && isRoof(x, z)) continue;
       y = solid.top;
     }
     return y;
   }
-  return { portrait, keyX, walls, solids, monitor, setTablet, roof, tunnel, cabinet, isRoof,
+  return { portrait, keyX, walls, solids, monitor, sill, vinyl, setTablet, roof, tunnel, cabinet, isRoof,
     roofSurface, deskHeight, keyboardHeight };
 }
 
@@ -155,8 +158,8 @@ export function createPark(portrait: boolean, tablet = 0, build: (context: Cours
     const y = park.deskHeight(x, z, ceiling);
     return terrain ? y : Math.max(y, groundAt(ramps, x, z, ceiling, riding));
   }
-  function supported(x: number, z: number) {
-    return course.supported(x, z) || contains(park.cabinet, x, z);
+  function supported(x: number, z: number, y = 0) {
+    return course.supported(x, z) || contains(park.cabinet, x, z) || (y >= park.sill.bottom && contains(park.sill, x, z));
   }
   return park;
 }

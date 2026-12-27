@@ -23,6 +23,12 @@ export const nitroStrip = {
   back: Z(mega.foot + mega.nitro.gap), front: Z(mega.foot + mega.nitro.gap + mega.nitro.length),
   vx: 0, vz: -1, nitroHeight: H(end.height),
 };
+const { lanes, width, run, gap, strip } = site.transfers;
+export const galleryStrips = lanes.map(({ z, target }) => ({
+  left: left + H(run + gap), right: left + H(run + gap + strip),
+  back: Z(z - width / 2), front: Z(z + width / 2),
+  vx: -1, vz: 0, nitroHeight: gallery.top, target,
+}));
 
 export const streetlights = site.lighting.stations.map(z => {
   const x = X(alcove.deckEnd - site.lighting.inset), y = H(end.height);

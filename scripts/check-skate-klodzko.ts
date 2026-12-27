@@ -1,4 +1,5 @@
 import "./check-skate-gallery";
+import "./check-skate-rooftop";
 import "./check-skate-halfpipe";
 import "./check-park-builder";
 import "./check-skate-nitro";
@@ -23,7 +24,7 @@ import { frameMobileMonitor } from "@/lib/workstationFrame";
 const near = (a: number, b: number, tolerance = 1e-6) =>
   assert(Math.abs(a - b) <= tolerance, `Expected ${b}, measured ${a}`);
 const park = createPark(false);
-const { base, stages, gallery } = klodzkoGeometry(park);
+const { base, stages, gallery, rooftop } = klodzkoGeometry(park);
 const material = new MeshBasicMaterial();
 const pavement = [base, ...stages.slice(0, -1)].map(geometry => new Mesh(geometry, material));
 const ray = new Raycaster(new Vector3(0, 1, 0), new Vector3(0, -1, 0));
@@ -44,7 +45,7 @@ for (const x of [-.61, -.2, .14, .5, 1]) {
   assert(park.supported(x, z));
 }
 near((X(35) - X(0)) / (Z(14) - Z(0)), 2.5);
-assert.equal(park.boosts.length, 1);
+assert.equal(park.boosts.length, 3);
 assert(park.ramps.every(ramp => (ramp.back >= Z(0) - 1e-8 || ramp.left >= X(ramp.base[0] ? KLODZKO.gallery.left : pipe.west) - 1e-8) && ramp.front <= Z(14) + 1e-8));
 assert.deepEqual(park.rails.map(rail => rail.name), ["Flat Rail", "Pad Rail", "A-Frame Rail", "Down Rail"]);
 assert(!park.supported(X(-1), Z(.2)));
@@ -225,7 +226,7 @@ for (const portrait of [true, false]) {
     near(park.groundHeight(x, z), resized.groundHeight(x, z));
   }
 }
-for (const geometry of [base, ...stages, gallery]) geometry.dispose();
+for (const geometry of [base, ...stages, gallery, rooftop]) geometry.dispose();
 material.dispose();
 
 const events: SkateEvent[] = [];

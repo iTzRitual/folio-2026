@@ -135,7 +135,7 @@ export class Trucks {
   private nitro(b: SkateBoard, park: Park) {
     if (b.braking || b.mode !== "ride") return false;
     for (const zone of park.boosts) {
-      if (zone.nitroHeight === undefined || !contains(zone, b.x, b.z) ||
+      if (zone.target || zone.nitroHeight === undefined || !contains(zone, b.x, b.z) ||
         Math.abs(b.ground - zone.nitroHeight) > SKATE_COLLISION.skin) continue;
       const { entry, cone } = ride.nitro;
       const facing = Math.cos(b.heading) * zone.vx - Math.sin(b.heading) * zone.vz;
@@ -282,7 +282,7 @@ export class Trucks {
     b.heading += this.angular * dt;
   }
 
-  fly(b: SkateBoard, input: SkateInput, park: Park, flight?: AirTurn) {
+  fly(b: SkateBoard, input: SkateInput, park: Park, flight?: AirTurn, guided = false) {
     this.settleSlide();
     this.carry = this.strength = this.padTime = 0;
     b.braking = b.nitro = false;
@@ -290,7 +290,7 @@ export class Trucks {
     const turn = input.spinX;
     if (flight && flight.kind !== "drop") this.spin(b, turn, flight);
     else this.steer(b, turn, ride.dropTurn);
-    const drift = -turn * dt * ride.airGrip;
+    const drift = guided ? 0 : -turn * dt * ride.airGrip;
     const vx = b.vx;
     b.vx = vx * Math.cos(drift) + b.vz * Math.sin(drift);
     b.vz = b.vz * Math.cos(drift) - vx * Math.sin(drift);

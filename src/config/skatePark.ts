@@ -19,7 +19,7 @@ export const SKATE_PARK = {
   bridge: { back: -.484, westFront: -.218, front: -.192, thickness: .009, landing: .4864, lip: .001 },
   foot: .0012,
   copingRadius: .0035,
-  turntable: { left: -.189, right: .189, back: -.23, front: .196, hinge: -.025, height: .077, cover: .382 },
+  turntable: { left: -.189, right: .189, back: -.23, front: .196, hinge: -.025, cover: .382 },
   keyboard: { width: .308, depth: .118, front: .0154, back: .0218 },
   pad: { width: .32, depth: .27, corner: .026, bevel: .00029, bevelHeight: .00023 },
 } as const;

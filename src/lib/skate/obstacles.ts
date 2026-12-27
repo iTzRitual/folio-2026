@@ -109,6 +109,7 @@ export class Obstacles {
     let maxU = -Infinity, maxV = -Infinity, maxX = -Infinity, maxZ = -Infinity;
     let low = Infinity, high = -Infinity;
     const keys = s.surface === "keys", roof = s.surface === "roof";
+    const disc = s.surface === "vinyl";
     const grade = s.slope ?? 0;
     const elevation = s.top - Math.abs(grade) * s.halfX;
     const level = s.profile ? profileHeight(s.profile, Math.max(s.left, Math.min(s.right, pose.x)))
@@ -129,14 +130,26 @@ export class Obstacles {
       minZ = Math.min(minZ, cross);
       maxZ = Math.max(maxZ, cross);
       if (Math.abs(u + a) > s.halfX || Math.abs(v + c) > s.halfZ) continue;
+      if (disc && (u + a) ** 2 + (v + c) ** 2 > s.halfX ** 2) continue;
       const surface = s.profile ? profileHeight(s.profile, pose.x + x)
         : grade ? elevation + grade * (u + a) : keys ? s.top - (s.halfZ + v + c) * keysSlope
         : roof && park.isRoof(pose.x + x, pose.z + z) ? park.roofSurface(pose.x + x, pose.z + z) : s.top;
       low = Math.min(low, y + level - surface);
       high = Math.max(high, grade ? y + elevation - surface : y);
     }
+    if (disc && low === Infinity) return false;
     const alignment = Math.abs(cos * s.cos + sin * s.sin), across = Math.abs(cos * s.sin - sin * s.cos);
     this.depth = Infinity;
+    if (disc) {
+      const length = Math.hypot(dx, dz);
+      if (length) {
+        let near = Infinity;
+        for (let i = 0; i < p.length; i += 3) near = Math.min(near, (p[i] * dx + p[i + 2] * dz) / length);
+        this.depth = s.halfX - length - near + skin;
+        this.nx = dx / length;
+        this.nz = dz / length;
+      }
+    }
     if (!this.axis(s.cos, -s.sin, u, s.halfX, minU, maxU)
       || !this.axis(s.sin, s.cos, v, s.halfZ, minV, maxV)
       || !this.axis(cos, -sin, dx * cos - dz * sin, s.halfX * alignment + s.halfZ * across, minX, maxX)

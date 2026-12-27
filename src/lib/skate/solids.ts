@@ -2,6 +2,7 @@ import { CONFIG } from "@/config/constants";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
 import { SKATE_SOLIDS as shapes } from "@/config/skateSolids";
+import { grooveYaw } from "@/lib/recordPlayer";
 import { mobileSpeakers } from "@/lib/workstationFrame";
 
 export type Solid = {
@@ -18,7 +19,7 @@ export type Solid = {
   right: number;
   back: number;
   front: number;
-  surface?: "roof" | "keys";
+  surface?: "roof" | "keys" | "sill" | "vinyl";
 };
 
 type Position = { x: number; y: number; z: number };
@@ -94,6 +95,16 @@ export function createSolids(portrait: boolean, tablet = 0, gallery = false): So
   const player = { x: cabinet.x + t.x, y: cabinet.y + t.y, z: cabinet.z + t.z };
   const table = group("Turntable", player, w.TURNTABLE_ROTATION.y, w.TURNTABLE_SCALE);
   for (const part of shapes.turntable) table(part);
+  const { CENTER: center, RADIUS: radius, PIVOT: pivot } = w.VINYL;
+  table([center.x - radius, center.x + radius, center.z - radius, center.z + radius,
+    shapes.turntable[0][5], center.y], "vinyl");
+  const yaw = w.TURNTABLE_ROTATION.y * radians;
+  const arm = group("Tonearm", {
+    x: player.x + (pivot.x * Math.cos(yaw) + pivot.z * Math.sin(yaw)) * w.TURNTABLE_SCALE,
+    y: player.y + pivot.y * w.TURNTABLE_SCALE,
+    z: player.z + (pivot.z * Math.cos(yaw) - pivot.x * Math.sin(yaw)) * w.TURNTABLE_SCALE,
+  }, (yaw + grooveYaw) / radians, w.TURNTABLE_SCALE);
+  for (const part of shapes.tonearm) arm(part);
   const cover = group("DustCover", player, w.TURNTABLE_ROTATION.y, w.TURNTABLE_SCALE);
   const lid = shapes.cover;
   const step = (lid.top - lid.bottom) / lid.slices;
@@ -103,7 +114,7 @@ export function createSolids(portrait: boolean, tablet = 0, gallery = false): So
     cover([-lid.halfWidth, lid.halfWidth, rear, nose, lid.bottom + step * i, lid.bottom + step * (i + 1)]);
   }
 
-  group("Window", w.WINDOW_POSITION)(shapes.sill);
+  group("Window", w.WINDOW_POSITION)(shapes.sill, "sill");
   group("SillPlant", w.PLANT_POSITION)(shapes.pot);
   const { hanging } = KLODZKO;
   if (gallery) {

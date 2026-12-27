@@ -92,8 +92,9 @@ export class SkateCamera {
     if (b.mode === "air" && b.vy < 0 && b.y > 0) {
       const speed = Math.sqrt(b.vy ** 2 + 2 * SKATE.ride.gravity * b.y);
       const time = (speed + b.vy) / SKATE.ride.gravity;
+      const x = b.x + b.vx * time, z = b.z + b.vz * time;
       if (time < Math.min(fall.anticipation, speed * fall.panTime) &&
-        (b.z + b.vz * time > park.bounds.front || b.x + b.vx * time < park.bounds.left - SKATE.ride.curb))
+        (z > park.bounds.front || x < park.bounds.left - SKATE.ride.curb) && !park.supported(x, z, b.y))
         return this.drop(b, -time);
     }
     const { transition } = follow;

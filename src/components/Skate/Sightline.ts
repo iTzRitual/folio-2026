@@ -7,6 +7,7 @@ type Occluder = Ramp | Park["walls"][number];
 export function occludes(occluder: Occluder, b: SkateBoard, eye: Vector3) {
   const y = b.y + .009;
   const wall = "height" in occluder;
+  if (wall && occluder.name === "DustCover") return false;
   if (!wall && contains(occluder, b.x, b.z) && b.ground >= rampHeight(occluder, b.x, b.z) - .001) return false;
   const height = wall ? occluder.height : .5;
   if (height <= y || eye.y <= y) return false;

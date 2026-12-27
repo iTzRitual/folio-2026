@@ -1,7 +1,7 @@
 import { BufferGeometry, Color, Float32BufferAttribute, ShapeUtils, Vector2, Vector3 } from "three";
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
-import { rampHeight, type Course, type PlanPoint, type Ramp } from "@/lib/skate/course";
+import { rampHeight, type Course, type ParkBox, type PlanPoint, type Ramp } from "@/lib/skate/course";
 import { boundary, H, perimeter, rampRows } from "@/lib/skate/klodzkoPlan";
 import { groundAt } from "@/lib/skate/terrain";
 import { railSections } from "@/lib/skate/railSections";
@@ -81,7 +81,7 @@ class Model {
     }
   }
 
-  geometry() {
+  geometry(area?: ParkBox) {
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new Float32BufferAttribute(this.positions, 3));
     geometry.setAttribute("color", new Float32BufferAttribute(this.colors, 3));
@@ -89,11 +89,12 @@ class Model {
     geometry.computeVertexNormals();
     const normals = geometry.getAttribute("normal"), colors = geometry.getAttribute("color");
     const uv = new Float32Array(normals.count * 2);
-    const { bounds, alcove } = site;
+    const bounds = area ?? site.bounds;
+    const back = area?.back ?? site.alcove.back;
     for (let i = 0; i < normals.count; i++) {
       if (normals.getY(i) > 0) {
         uv[2 * i] = (this.positions[3 * i] - bounds.left) / (bounds.right - bounds.left);
-        uv[2 * i + 1] = (bounds.front - this.positions[3 * i + 2]) / (bounds.front - alcove.back);
+        uv[2 * i + 1] = (bounds.front - this.positions[3 * i + 2]) / (bounds.front - back);
       }
       const light = 1.06 + normals.getX(i) * -.4 - normals.getZ(i) * .28;
       colors.setXYZ(i, colors.getX(i) * light, colors.getY(i) * light, colors.getZ(i) * light);
@@ -210,13 +211,18 @@ function hardware(model: Model, gallery: Model, course: Course) {
 export function klodzkoGeometry(course: Course) {
   const base = new Model();
   const gallery = new Model();
+  const rooftop = new Model();
   slab(base);
   if (course.gallery) gallerySlab(gallery, course.gallery);
   const stages = SKATE_PARK.landings.map(() => new Model());
   for (const ramp of course.ramps) {
-    if (ramp.base[0] && course.gallery) surface(gallery, ramp, course.gallery.top);
+    if (course.gallery && ramp.base[0] === course.gallery.top) surface(rooftop, ramp, course.gallery.top);
+    else if (ramp.base[0] && course.gallery) surface(gallery, ramp, course.gallery.top);
     else surface(stages[ramp.drop], ramp);
   }
   hardware(stages.at(-1)!, gallery, course);
-  return { base: base.geometry(), stages: stages.map(stage => stage.geometry()), gallery: gallery.geometry() };
+  return {
+    base: base.geometry(), stages: stages.map(stage => stage.geometry()),
+    gallery: gallery.geometry(course.gallery), rooftop: rooftop.geometry(course.gallery),
+  };
 }

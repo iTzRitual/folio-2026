@@ -17,7 +17,7 @@ const reachZ = Math.sqrt(arcRadius ** 2 - dy ** 2);
 const reach = Math.hypot(tip.x, reachZ);
 const toSpindle = Math.hypot(dx, dz);
 const swing = Math.acos((reach ** 2 + toSpindle ** 2 - vinyl.GROOVE_RADIUS ** 2) / (2 * reach * toSpindle));
-const grooveYaw = Math.atan2(dx, dz) + swing - Math.atan2(tip.x, reachZ);
+export const grooveYaw = Math.atan2(dx, dz) + swing - Math.atan2(tip.x, reachZ);
 
 export class RecordPlayer {
   button: HTMLButtonElement | null = null;

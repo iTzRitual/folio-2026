@@ -4,10 +4,12 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { concreteMap } from "@/components/Skate/Concrete";
+import { galleryMap } from "@/components/Skate/GalleryPark";
 import { klodzkoGeometry } from "@/components/Skate/KlodzkoGeometry";
-import { createNitroSurface, loadNitroMap } from "@/components/Skate/NitroStrip";
+import { createGalleryArrows, createNitroSurface, loadNitroMap } from "@/components/Skate/NitroStrip";
 import { streetlightModel } from "@/components/Skate/StreetlightModel";
 import { PARK_BUILDER } from "@/config/parkBuilder";
+import { CONFIG } from "@/config/constants";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
 import { gallery, streetlights, X, Z } from "@/lib/skate/klodzkoPlan";
@@ -57,18 +59,50 @@ function workstation(park: Park) {
   const plastic = new MeshStandardMaterial({ color: "#737677" });
   const black = new MeshStandardMaterial({ color: "#20242a" });
   const glass = new MeshStandardMaterial({ color: "#172023", roughness: .36 });
+  const ivory = new MeshStandardMaterial({ color: "#bbbcb2" });
+  const leaves = new MeshStandardMaterial({ color: "#536c58" });
+  const cover = new MeshStandardMaterial({ color: "#869fa2", transparent: true, opacity: .31, depthWrite: false });
   box(group, surface, desk.right - desk.left, desk.thickness, seam - desk.back,
     (desk.left + desk.right) / 2, -desk.thickness / 2, (seam + desk.back) / 2);
   for (const solid of park.solids) {
     const { name, halfX: x, halfZ: z, bottom, top, surface: face } = solid;
-    if (["Window", "WallSkateboard", "Turntable", "DustCover", "SillPlant", "SillBooks", "MusicCabinet"].includes(name)) continue;
+    if (name === "WallSkateboard" || name === "DustCover") continue;
     if (name === "CRTMonitor" && !face) continue;
     const h = top - bottom;
     const part = new Group();
     part.position.set(solid.x, bottom, solid.z);
     part.rotation.y = Math.atan2(solid.sin, solid.cos);
     group.add(part);
-    const chassis = new Mesh(new RoundedBoxGeometry(2 * x, h, 2 * z, 2, Math.min(.012, h / 5)), graphite);
+    if (name === "MusicCabinet") {
+      box(part, surface, 2 * x, desk.thickness, 2 * z, 0, h - desk.thickness / 2, 0);
+      continue;
+    }
+    if (face === "vinyl") {
+      const disc = new Mesh(new CylinderGeometry(x, x, h, 56), black);
+      disc.position.y = h / 2;
+      part.add(disc);
+      const label = CONFIG.workstation.VINYL.LABEL_RADIUS * CONFIG.workstation.TURNTABLE_SCALE;
+      const badge = new Mesh(new CylinderGeometry(label, label, .0005, 28), ivory);
+      badge.position.y = h;
+      part.add(badge);
+      continue;
+    }
+    if (name === "SillPlant") {
+      const pot = new Mesh(new CylinderGeometry(x, x * .76, h, 20), plastic);
+      pot.position.y = h / 2;
+      const plant = new Mesh(new CylinderGeometry(x * .74, x * .45, h, 9), leaves);
+      plant.position.y = h * 1.5;
+      part.add(pot, plant);
+      continue;
+    }
+    if (name === "Turntable" && bottom === park.cabinet.height) {
+      const lid = new Mesh(new RoundedBoxGeometry(x * 2, z * 2, .006, 2, .002), cover);
+      lid.rotation.x = -.436;
+      lid.position.set(0, h + z * Math.cos(lid.rotation.x), -z - z * Math.sin(lid.rotation.x));
+      part.add(lid);
+    }
+    const material = face === "sill" ? ivory : name === "Tonearm" || name === "Turntable" ? plastic : graphite;
+    const chassis = new Mesh(new RoundedBoxGeometry(2 * x, h, 2 * z, 2, Math.min(.012, h / 5, x, z)), material);
     chassis.position.y = h / 2;
     part.add(chassis);
     if (face === "roof") {
@@ -105,12 +139,13 @@ export function buildSite(refresh: () => void) {
   const grid = groundGrid();
   scene.add(grid, model);
   scene.background = new Color(colors.ground);
-  const { base, stages, gallery: galleryModel } = klodzkoGeometry(park);
+  const { base, stages, gallery: galleryModel, rooftop } = klodzkoGeometry(park);
   const map = concreteMap(park);
   const pavement = new MeshStandardMaterial({ vertexColors: true, roughness: .95 });
   const concrete = new MeshStandardMaterial({ vertexColors: true, map, roughness: .95 });
   const slab = new Mesh(base, concrete);
-  const upper = new Mesh(galleryModel, pavement);
+  const upper = new Mesh(galleryModel, new MeshStandardMaterial({ vertexColors: true, roughness: .95, map: galleryMap() }));
+  upper.add(new Mesh(rooftop, upper.material));
   obstacles.add(upper);
   const edge = (bounds.right - desk.right) / 2;
   box(flat, new MeshStandardMaterial({ color: KLODZKO.concrete.flat }), 2 * edge, desk.thickness, origin.z - alcove.back,
@@ -119,6 +154,7 @@ export function buildSite(refresh: () => void) {
   for (const [i, geometry] of stages.entries()) obstacles.add(new Mesh(geometry, i < 4 ? concrete : pavement));
   const paint = loadNitroMap(refresh);
   const strip = createNitroSurface(paint);
+  upper.add(createGalleryArrows(paint));
   obstacles.add(strip);
   const { body, lens } = streetlightModel();
   const stem = new MeshStandardMaterial({ color: KLODZKO.lighting.housing });

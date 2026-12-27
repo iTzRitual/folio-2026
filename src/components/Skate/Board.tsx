@@ -112,7 +112,7 @@ export function Board({ run, reduced, feed }: { run: SkateSession; reduced: bool
     }
     const distance = Math.max(0, b.y - b.ground + fall);
     const shade = shadow.current;
-    shade.visible = body.visible && !b.wallRide && park.supported(b.x, b.z);
+    shade.visible = body.visible && !b.wallRide && park.supported(b.x, b.z, b.y);
     if (!shade.visible) return;
     shade.position.set(b.x, b.ground + .0007, b.z);
     surfacePose(park, b, b.heading, ground);
