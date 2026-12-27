@@ -6,7 +6,7 @@ import {
   type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from "three";
 import { gripMaterial } from "@/components/Hands/material";
-import { openingProgress } from "@/components/FolioStudies/Entrance/progress";
+import { openingHandoff, openingProgress } from "@/components/FolioStudies/Entrance/progress";
 import { typeset } from "@/components/FolioStudies/Entrance/signature";
 import { numeral, wheelPose } from "@/components/FolioStudies/Entrance/wheelPose";
 import { SIGNATURE } from "@/config/studySignature";
@@ -499,3 +499,16 @@ for (const [width, height] of [[1152, 864], [1360, 850], [1920, 1080], [2560, 10
   }
 }
 console.log("PASS: the wheel displays consecutive values and transfers both words before fading.");
+
+const delayedIntro = openingHandoff(.49);
+for (const phase of [.05, .09, .18, .24, .3, .32, .36, .44]) {
+  assert.equal(delayedIntro(phase, 65), false);
+  assert.equal(delayedIntro(phase, 2900), false);
+}
+assert.equal(delayedIntro(.49, 16), true);
+const stalledIntro = openingHandoff(.7);
+assert.equal(stalledIntro(.05, 32), false);
+for (let frame = 0; frame < 60; frame++) assert.equal(stalledIntro(.05, 16), false);
+for (let frame = 0; frame < 150; frame++) stalledIntro(.05, 16);
+assert.equal(stalledIntro(.05, 16), true);
+console.log("PASS: a slow or suspended frame keeps the entrance in sync and a stalled clock releases it.");

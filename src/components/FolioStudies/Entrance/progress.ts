@@ -1,5 +1,17 @@
 import { ENTRANCE } from "@/config/studyEntrance";
 
+export function openingHandoff(end: number) {
+  let stationary = 0;
+  let previous = 0;
+  return (progress: number, ms: number) => {
+    stationary = progress > previous
+      ? 0
+      : stationary + Math.min(Math.max(0, ms), ENTRANCE.frameLimitMs);
+    previous = progress;
+    return progress >= end || stationary > ENTRANCE.stallMs;
+  };
+}
+
 export function openingProgress() {
   let assets = 0;
   let workstation = 0;

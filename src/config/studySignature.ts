@@ -8,7 +8,6 @@ export const SIGNATURE = {
     paper: [.24, .45],
     ink: [.653, .73],
     end: .74,
-    maxWaitMs: 3200,
   },
   wheel: {
     artboard: [1600, 900],

@@ -6,7 +6,7 @@ import { SIGNATURE } from "@/config/studySignature";
 import { heroContent } from "@/data/content";
 import type { OpeningProps } from "./index";
 import { mix, smooth, typeset } from "./signature";
-import { useSignature } from "./useSignature";
+import { useOpeningFrame } from "./useOpeningFrame";
 import { numeral, wheelPose } from "./wheelPose";
 import css from "./Signature.module.css";
 
@@ -38,7 +38,7 @@ export default function Wheel(props: OpeningProps) {
   const surface = useRef<SVGSVGElement>(null);
   const state = useRef({ value: 0, width: -1, height: -1, time: 0, progress: -1 });
 
-  useSignature(props, ({ layout, loading, elapsed, reveal }) => {
+  useOpeningFrame(props, travel.end, ({ layout, loading, elapsed, reveal }) => {
     const prev = state.current;
     const target = Math.floor(loading * 100);
     const next = mix(prev.value, target, -Math.expm1(-(elapsed - prev.time) / spec.settleMs));
