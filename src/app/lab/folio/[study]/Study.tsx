@@ -8,6 +8,7 @@ import type { StudyId } from "./studies";
 const studies: Record<StudyId, FolioStudy> = {
   solo: { hideOrbit: true },
   prism: { Hero: lazy(() => import("@/components/FolioStudies/Prism")) },
+  offset: { Hero: lazy(() => import("@/components/FolioStudies/Offset")) },
 };
 
 export function Study({ id }: { id: StudyId }) {
