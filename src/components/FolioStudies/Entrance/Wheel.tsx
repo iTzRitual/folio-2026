@@ -32,11 +32,14 @@ function digits(group: SVGGElement, value: number, height: number) {
 
 export default function Wheel(props: OpeningProps) {
   const given = useRef<SVGTextElement>(null);
-  const family = useRef<SVGTextElement>(null);
+  const family = useRef<SVGGElement>(null);
+  const outgoing = useRef<SVGTextElement>(null);
+  const incoming = useRef<SVGTextElement>(null);
+  const loose = useRef<SVGTextElement>(null);
   const dial = useRef<SVGGElement>(null);
   const paper = useRef<HTMLDivElement>(null);
   const surface = useRef<SVGSVGElement>(null);
-  const state = useRef({ value: 0, layout: null as SignatureLayout | null, time: 0, progress: -1 });
+  const state = useRef({ value: 0, layout: null as SignatureLayout | null, time: 0, progress: -1, released: false });
 
   useOpeningFrame(props, travel.end, ({ layout, loading, elapsed, reveal }) => {
     const prev = state.current;
@@ -53,6 +56,17 @@ export default function Wheel(props: OpeningProps) {
     if (resize) svg.setAttribute("viewBox", frame.view);
     given.current!.setAttribute("transform", frame.first);
     family.current!.setAttribute("transform", frame.last);
+    if (reveal > 0) {
+      if (!prev.released) {
+        meter.children[2].children[(spec.cells - 1) / 2].setAttribute("visibility", "hidden");
+        prev.released = true;
+      }
+      loose.current!.setAttribute("transform", frame.zero.transform);
+      loose.current!.style.opacity = String(frame.zero.opacity);
+      outgoing.current!.setAttribute("transform", frame.zero.transformO);
+      outgoing.current!.style.opacity = String(frame.zero.opacityO);
+      incoming.current!.style.opacity = String(frame.zero.ink);
+    }
     if (frame.spread > 0) {
       if (prev.value !== value || resize) digits(meter, value, frame.height);
       meter.setAttribute("transform", frame.dial);
@@ -87,8 +101,16 @@ export default function Wheel(props: OpeningProps) {
         </g>
         <g className={css.names} strokeWidth={ink} letterSpacing={OFFSET.tracking * em}>
           <g><text ref={given} transform={opening.first}>{first}</text></g>
-          <g><text ref={family} transform={opening.last}>{last}</text></g>
+          <g>
+            <g ref={family} data-surname={last} transform={opening.last}>
+              <text>{last[0]}</text>
+              <text ref={outgoing} x={0} transform={opening.zero.transformO}>{last[1]}</text>
+              <text ref={incoming} x={spec.exchange.letterX} opacity="0">{last[1]}</text>
+              <text x={spec.exchange.afterX}>{last.slice(2)}</text>
+            </g>
+          </g>
         </g>
+        <text ref={loose} className={css.wheel} textAnchor="middle" opacity="0" y={em * cap / 2}>0</text>
       </svg>
     </div>
   );

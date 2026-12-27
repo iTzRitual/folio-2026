@@ -502,6 +502,39 @@ for (const [width, height] of [[1152, 864], [1360, 850], [1920, 1080], [2560, 10
 }
 console.log("PASS: the wheel displays consecutive values and transfers both words before fading.");
 
+for (const [width, height] of [[1024, 840], [1024, 1024], [1360, 850], [1280, 720], [1680, 900], [1920, 1080], [3200, 1080]]) {
+  const layout = typeset(width, height);
+  const { exchange, columnWidth } = SIGNATURE.wheel;
+  const values = (transform: string) => transform.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g)!.map(Number);
+  const start = wheelPose(layout, 1, 0);
+  const [origin, center] = values(start.dial);
+  const [startX, startY] = values(start.zero.transform);
+  assert.ok(Math.abs(startX - origin - columnWidth * start.height) < .001);
+  assert.equal(startY, center);
+  let prev = start.zero;
+  for (let frame = 1; frame <= 128; frame++) {
+    const t = frame / 200;
+    const { zero, last } = wheelPose(layout, 1, t);
+    const [left, baseline, scale] = values(last);
+    const [x, y, sx, sy] = values(zero.transform);
+    const size = scale * SIGNATURE.em;
+    const pulse = sx * SIGNATURE.em * exchange.counter[0] / 2;
+    const half = sy * SIGNATURE.em * exchange.counter[1] / 2;
+    const vertical = y - half - baseline;
+    assert.ok(y + half < height);
+    assert.ok(Math.max(vertical, left + .0845 * size - x - pulse, x - pulse - left - .818 * size) > .04 * size);
+    assert.ok(Math.max(vertical, left + 1.5145 * size - x - pulse) > .04 * size);
+    assert.ok(zero.ink >= prev.ink && zero.opacityO <= prev.opacityO);
+    if (t >= exchange.enter[1]) {
+      assert.ok(Math.abs(x - left - 1.1665 * size) < .001);
+      assert.ok(Math.abs(y - baseline + .24625 * size) < .001);
+    }
+    prev = zero;
+  }
+  assert.deepEqual([prev.ink, prev.opacity, prev.opacityO], [1, 0, 0]);
+}
+console.log("PASS: the last zero clears the M and k, then lands on the lowercase o.");
+
 for (const [width, height] of [[1024, 730], [1152, 864], [1360, 850], [1920, 820], [2560, 1080], [3440, 1080]]) {
   const layout = typeset(width, height);
   const { first, last } = SIGNATURE.travel;
