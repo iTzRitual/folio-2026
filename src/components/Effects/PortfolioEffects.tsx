@@ -1,10 +1,10 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useContext, useLayoutEffect, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { MathUtils, NoToneMapping } from "three";
+import { MathUtils, NoToneMapping, Uniform, type Texture } from "three";
 import { CONFIG } from "@/config/constants";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
-import { useHeroLayout } from "@/context/HeroLayoutContext";
+import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { mobileComposition } from "@/lib/mobileComposition";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
@@ -39,16 +39,21 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
   const { progressRef, revealProgressRef, loopProgressRef, loopVariant } = useHeroTransition();
   const study = useFolioStudy();
   const loopShader = study?.loopShader && !mobileComposition(size.width, size.height).compact ? study.loopShader : undefined;
-  const layout = useHeroLayout();
+  const links = useContext(SceneJourneyContext)?.contact?.links;
   const motion = useSceneMotion();
   const reducedMotion = usePrefersReducedMotion();
 
   useLayoutEffect(() => {
     const pipeline = new PortfolioEffectPipeline(gl, scene, camera, loopShader);
     if (loopShader) {
+      const print = new Uniform<Texture | null>(null);
+      pipeline.loop.uniforms.set("uPrint", print);
+      pipeline.loop.dispatchEvent({ type: "change" });
       void import("../FolioStudies/Imprint/registration").then(({ ImprintRegistration }) => {
         if (pipelineRef.current !== pipeline) return;
-        loopView.imprint = new ImprintRegistration(pipeline.loop.uniforms.get("uPlate")!.value);
+        loopView.imprint = new ImprintRegistration(
+          camera, pipeline.loop.uniforms.get("uTitle")!.value, pipeline.loop.uniforms.get("uPlate")!.value, print, links,
+        );
       });
     }
     pipelineRef.current = pipeline;
@@ -66,18 +71,12 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
       camera.layers.mask = mask;
       pipeline.dispose();
     };
-  }, [gl, scene, camera, loopShader, loopView]);
+  }, [gl, scene, camera, loopShader, loopView, links]);
 
   useLayoutEffect(() => {
-    if (loopShader) {
-      const h = layout.viewport.height;
-      pipelineRef.current?.loop.uniforms.get("uTitle")!.value.set(
-        layout.marginX / h, .5 - layout.titleY / h, layout.titleSettledFontSize / h, layout.viewport.width / h,
-      );
-    }
     redraw?.invalidate();
     pipelineRef.current?.resize(size.width, size.height);
-  }, [gl, scene, camera, size.width, size.height, viewport.dpr, redraw, qualityTier, loopShader, layout]);
+  }, [gl, scene, camera, size.width, size.height, viewport.dpr, redraw, qualityTier, loopShader]);
 
   useFrame((_, delta) => {
     const pipeline = pipelineRef.current;

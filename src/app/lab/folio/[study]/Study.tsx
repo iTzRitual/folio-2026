@@ -15,7 +15,7 @@ const studies: Record<StudyId, FolioStudy> = {
   prism: { Hero: lazy(() => import("@/components/FolioStudies/Prism")) },
   offset: { Hero: Offset },
   optic: { Film: Optic },
-  imprint: { loopShader: imprint },
+  imprint: { Hero: Offset, Film: Optic, loopShader: imprint },
   phosphor: { Hero: lazy(() => import("@/components/FolioStudies/Phosphor")) },
 };
 

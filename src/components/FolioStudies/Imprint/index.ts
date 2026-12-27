@@ -1,132 +1,166 @@
 import { IMPRINT } from "@/config/studyImprint";
+import { CONFIG } from "@/config/constants";
+import { paperHeight, paperWidth, sheetHeight, sheetWidth } from "@/components/RecordContact/letterPose";
 
-const { transfer, firstName, unfold, expand, corner, spread, overscan, type } = IMPRINT;
+const {
+  transfer, press, push, clear, enlarge, first, last, live, edge,
+  stock, relief, overscan, spread, print, type, karla, fadeDelay, signature,
+} = IMPRINT;
+const { GRIP_Y, GRIP_INSET, GRIP_PRINT_RADIUS, GRIP_PRINT_FEATHER } = CONFIG.workstation.PAPER;
+const pitch = sheetWidth * paperHeight / (sheetHeight * paperWidth);
 
 const imprint = `
 uniform sampler2D uRoom;
+uniform sampler2D uPrint;
 uniform sampler2D uLetterpress;
 uniform vec4 uDriftFront;
 uniform vec4 uTitle;
 uniform vec4 uPlate;
 uniform float uProgress;
 
-float fibre(float x) {
-  vec3 p = fract(vec3(floor(x)) * vec3(.1031, .11369, .13787));
-  p += dot(p, p.yzx + 19.19);
-  return fract((p.x + p.y) * p.z) - .5;
+mat2 rotation(float angle) {
+  return mat2(cos(angle), sin(angle), -sin(angle), cos(angle));
 }
 
-float tooth(float x) {
-  return mix(fibre(x), fibre(x + 1.), smoothstep(0., 1., fract(x)));
+float glyph(vec2 position, float row, float bias) {
+  vec2 texel = vec2(position.x / ${type.width}., 1. - (position.y / ${type.row} + row) * .5);
+  float mask = texture2D(uLetterpress, texel, bias).a;
+  if (position.y < 0. || position.y > ${type.row} || position.x < 0. || position.x > ${type.width}.) return 0.;
+  return mask;
 }
 
-vec2 screenUv(vec2 p) {
-  return vec2(p.x / uTitle.w, 1. - p.y);
+vec3 desk(vec2 point) {
+  return texture2D(uRoom, vec2(point.x / uTitle.w, 1. - point.y)).rgb;
 }
 
-float glyph(vec2 p, float start, float end) {
-  vec2 texel = vec2((p.x + start + ${type.inset}) / ${type.width}, 1. - p.y / ${type.height});
-  float ink = texture2D(uLetterpress, texel, -.35).a;
-  if (p.y < .018 || p.y > 1.16 || p.x < -.095 || p.x > end) return 0.;
-  return ink;
+vec3 pageInk(vec3 stock, vec2 page, float opacity, float release) {
+  vec2 unit = page / vec2(${sheetWidth}., ${sheetHeight}.);
+  vec4 ink = texture2D(uPrint, vec2(unit.x, 1. - unit.y));
+  vec2 grip = unit * vec2(${paperWidth}, ${paperHeight}) - vec2(${GRIP_INSET}, ${paperHeight / 2 - GRIP_Y});
+  float exposed = smoothstep(${GRIP_PRINT_RADIUS}, ${GRIP_PRINT_RADIUS + GRIP_PRINT_FEATHER}, length(grip));
+  float amount = ink.a * mix(exposed, 1., release);
+  float coverage = amount * opacity / max(.0001, 1. - amount * (1. - opacity));
+  return pow(mix(pow(max(stock, vec3(0.)), vec3(1. / 2.2)), ink.rgb, coverage), vec3(2.2));
 }
 
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
   float t = uProgress;
-  if (t >= .945) {
+  if (t >= ${edge[1]} || (uPlate.w < .5 && t >= ${live[1]})) {
     outputColor = inputColor;
     return;
   }
-  vec3 room = texture2D(uRoom, uv).rgb;
-  if (t <= ${transfer[0]} || uPlate.z < .001) {
-    outputColor = vec4(room, 1.);
+  float aspect = uTitle.w;
+  float px = length(uDriftFront.zw);
+  if (t <= ${transfer[0]} || px <= 0. || aspect <= 0.) {
+    outputColor = texture2D(uRoom, uv);
     return;
   }
-  float aspect = uTitle.w;
+
   vec2 p = vec2(uv.x * aspect, 1. - uv.y);
   float aa = 1. / resolution.y;
-  float px = length(uDriftFront.zw);
-  float grow = smoothstep(${unfold.join(", ")}, t);
-  float open = smoothstep(${expand.join(", ")}, t);
-  float gather = smoothstep(.485, .745, t);
-  float settle = smoothstep(.528, .857, t);
-  float pickup = smoothstep(${transfer.join(", ")}, t);
-  float swell = 4. * grow * (1. - grow);
-  float roll = atan(uDriftFront.w, uDriftFront.z) * (1. - grow);
-  vec2 sheet = mat2(cos(roll), -sin(roll), sin(roll), cos(roll)) * (p - uPlate.xy);
-  vec2 range = sheet / uPlate.zw;
-  float bow = swell * (.011 * sin(5.3 * range.x - 3. * t) + .013 * range.x * range.x);
-  sheet.y -= bow;
-  float lift = smoothstep(.11, .26, t) * (1. - open);
-  float rough = lift * (.003 * tooth(74. * sheet.x) + .0018 * fibre(520. * sheet.x));
-  vec2 edge = min(sheet, uPlate.zw - sheet);
-  float distanceToEdge = min(edge.x, edge.y + rough);
-  float cover = smoothstep(-aa, aa, distanceToEdge);
-  float shade = lift * exp(-abs(distanceToEdge) * 55.);
-  room *= 1. - shade * .56;
-
-  vec3 base = texture2D(inputBuffer, vec2(.003, .003)).rgb;
-  bool dark = base.g < .4;
-  float run = sheet.x - .32 * sheet.y;
-  float fold = mix(-.56, aspect + .35, smoothstep(.18, .62, t));
-  float split = run - fold + .012 * tooth(sheet.y * 8.) + .003 * tooth(sheet.y * 70.);
-  float row = fibre(sheet.y * 166.);
-  float pulse = exp(-abs(split) * 23.);
-  float line = pulse * smoothstep(.31, .49, abs(row));
-  float slip = line * row * .032;
-  split += slip;
-  float reverse = 1. - smoothstep(-aa, aa, split);
-  float grain = fibre(dot(floor(p * resolution.y), vec2(1., 1777.)));
-  vec3 stock = vec3(.973 + grain * .049) * vec3(1., .996, .982);
-  vec3 paper = mix(stock, base, reverse);
-  vec3 pigment = mix(vec3(.019), dark ? vec3(1.) : vec3(.007), reverse);
-
-  float advance = 3.15;
-  float large = min(aspect * .184, .329);
-  float em = mix(mix(px * 32., large, grow), uTitle.z, gather);
-  vec2 origin = mix(vec2(6., 2.) * px, vec2((aspect * ${spread.width} - large * 4.72) * .5, (${spread.height} - large * 1.96) * .5), grow);
-  origin += vec2(${overscan.width / 2} * aspect, ${overscan.height / 2}) * open;
-  vec2 target = uTitle.xy - uPlate.xy;
-  vec2 first = vec2(mix(origin.x, target.x, gather), mix(origin.y, target.y, settle));
-  vec2 last = vec2(mix(origin.x, target.x + advance * uTitle.z, gather),
-    mix(origin.y + mix(29. * px, large * .87, grow), target.y, smoothstep(.484, .796, t)));
-  float press = exp(-abs(split) * 14.);
-  vec2 warped = sheet + vec2(slip + .016 * press, -.005 * press);
-  vec2 a = (warped - first) / em;
-  vec2 b = (warped - last) / em;
-  float pass = 1. - smoothstep(${corner.width}. * pickup - ${corner.fade}., ${corner.width}. * pickup, sheet.x / px);
-  float stamp = mix(pass, 1., smoothstep(${transfer[1]}, ${unfold[0]}, t));
-  float name = glyph(a, 0., 2.953) * smoothstep(${firstName.join(", ")}, t);
-  float surname = glyph(b, advance, 4.91) * stamp;
-  float ink = max(name, surname);
-  vec3 printColor = mix(paper, pigment, ink);
-  float crease = exp(-abs(split) * 150.);
-  printColor *= 1. - .32 * press - .27 * crease;
-  printColor += (.08 * pulse + .19 * crease) * (1. - reverse);
-  printColor += mix(vec3(.025,.39,.45), vec3(.95,.053,.025), step(0., row)) * line * .39;
-  printColor += lift * .024 * exp(-abs(distanceToEdge) * 220.);
-  vec3 field = mix(room, printColor, cover * smoothstep(${transfer[0]}, .026, t));
-
-  if (t <= .594) {
-    outputColor = vec4(field, 1.);
+  bool continuation = uPlate.w > .5;
+  float approach = smoothstep(${push.join(", ")}, t);
+  float angle = atan(uDriftFront.w, uDriftFront.z);
+  mat2 frame = rotation(angle * (1. - approach));
+  float margin = ${overscan} * max(1., aspect * .7);
+  float fullWidth = max(aspect, .82) + 2. * margin;
+  float width = mix(${sheetWidth}. * px, fullWidth, approach);
+  float scale = width / ${sheetWidth}.;
+  vec2 origin = mix(uDriftFront.xy, vec2((aspect - fullWidth) * .5, -${overscan}), approach);
+  float turn = smoothstep(${edge.join(", ")}, t);
+  float sweep = turn * (1. - turn) * 4.;
+  vec2 plane = transpose(frame) * (p - origin);
+  vec2 local = plane + vec2((width + .05) * turn + ${relief.roll} * sweep * (p.y - .5), ${relief.rise} * turn);
+  vec2 page = local / (scale * vec2(1., ${pitch}));
+  vec2 depth = min(local, vec2(width, width * ${paperHeight / paperWidth}) - local);
+  float edge = min(depth.x, depth.y);
+  float cover = smoothstep(-aa, aa, edge);
+  float curl = sweep * exp(-abs(width - local.x) * ${relief.falloff}.);
+  vec3 room = inputColor.rgb;
+  if (t < ${push[1]}) {
+    vec2 sampleAt = uDriftFront.xy + rotation(angle) * plane * (px / scale);
+    room = desk(sampleAt);
+    float pixel = scale / px * max(aa, aspect / float(textureSize(uRoom, 0).x));
+    float rim = (1. - smoothstep(pixel, 3. * pixel, abs(edge))) * smoothstep(.01, .12, approach);
+    if (rim > 0.) {
+      vec2 normal = depth.x < depth.y ? vec2(sign(.5 * width - local.x), 0.) : vec2(0., sign(.707 * width - local.y));
+      vec2 offset = rotation(angle) * normal * (px / scale);
+      vec3 outside = desk(sampleAt - offset * (edge + 1.6 * pixel));
+      vec3 inside = desk(sampleAt - offset * (edge - 1.6 * pixel));
+      room = mix(room, mix(outside, inside, cover), rim);
+    }
+    if (edge < -aa) {
+      vec2 blur = vec2(.0023, .0011) * approach;
+      vec2 axis = vec2(blur.y, -blur.x);
+      vec3 soft = desk(sampleAt + blur) + desk(sampleAt - blur) + desk(sampleAt + axis) + desk(sampleAt - axis);
+      outputColor = vec4(mix(room, soft * .25, .75 * smoothstep(-aa, 6. * pixel, -edge)), 1.);
+      return;
+    }
+  }
+  float stock = smoothstep(${stock}, ${push[1]}, t);
+  vec3 paper = mix(room, vec3(.976), stock);
+  float transfer = smoothstep(${transfer.join(", ")}, t);
+  float shade = 1. - ${relief.shade} * curl;
+  if (continuation) {
+    vec3 sheet = pageInk(paper, page, transfer, stock) * shade;
+    outputColor = vec4(mix(room, sheet, cover), 1.);
     return;
   }
-  float head = smoothstep(.594, .718, t);
-  float face = smoothstep(.685, .843, t);
-  float registerInk = smoothstep(.851, .917, t);
-  float bend = 1. - mix(head, face, smoothstep(.20, .365, p.y));
-  vec2 center = vec2(.5 * aspect, .49);
-  vec2 page = p + (p - center) * (.095 * bend);
-  page.y += .022 * bend;
-  float depth = mix(head, face, smoothstep(.224, .252, page.y));
-  float fringe = .004 * bend * depth;
-  vec3 hero = texture2D(inputBuffer, screenUv(page)).rgb;
-  hero.r = texture2D(inputBuffer, screenUv(page + vec2(fringe, 0.))).r;
-  hero.b = texture2D(inputBuffer, screenUv(page - vec2(fringe, 0.))).b;
-  float foot = smoothstep(uTitle.y - .006, uTitle.y + .008, page.y);
-  float exposed = depth * mix(1., registerInk, foot);
-  vec3 color = mix(field, hero, exposed * (1. - ink * (1. - registerInk)));
-  outputColor = vec4(color, 1.);
+
+  float press = smoothstep(${press.join(", ")}, t);
+  float pass = smoothstep(-2., 2., ${signature.right + 4}. * press - 4. - page.x);
+  float signature = step(page.x, ${signature.right}.) * step(page.y, ${signature.bottom}.);
+  float delay = smoothstep(122., 360., page.y) * ${fadeDelay};
+  float clear = smoothstep(${clear.join(", ")}, t - delay);
+  float field = 1. - mix(clear, pass, signature);
+  vec3 substrate = paper;
+  if (t < ${push[1]}) {
+    float neutral = 1. - smoothstep(.008, .041, abs(room.r - room.g));
+    vec3 blank = mix(paper, vec3(.976), neutral);
+    substrate = mix(blank, pageInk(paper, page, transfer, 0.), field);
+  }
+
+  float grow = smoothstep(${enlarge.join(", ")}, t);
+  float cap = ${print.height / karla.height * pitch} * scale;
+  vec2 start = vec2(${print.left}, ${print.top * pitch}) * scale;
+  vec2 next = start + vec2(0., ${print.pitch * pitch} * scale);
+  float span = min(width - 2. * margin * approach, aspect);
+  float em = min(span * ${spread.width}, ${spread.limit});
+  float left = .5 * (width - em * ${karla.extent});
+  vec2 top = vec2(left, ${spread.center} - em - origin.y);
+  vec2 bottom = top + vec2(0., em * ${spread.pitch});
+  float a = smoothstep(${first.join(", ")}, t);
+  float b = smoothstep(${last.join(", ")}, t);
+  vec2 firstSize = mix(vec2(${print.width / karla.n} * scale, cap), vec2(em * ${spread.first}), grow);
+  vec2 lastSize = mix(vec2(${print.lastWidth / karla.m} * scale, cap), vec2(em), grow);
+  vec2 first = mix(start, top, grow) - firstSize * vec2(${karla.first}, ${karla.cap});
+  vec2 last = mix(next, bottom, grow) - lastSize * vec2(${karla.last}, ${karla.cap});
+  first = mix(first, uTitle.xy - origin, a);
+  last = mix(last, uPlate.xy - origin, b);
+  firstSize = mix(firstSize, vec2(uTitle.z), a);
+  lastSize = mix(lastSize, vec2(uPlate.z), b);
+
+  vec2 signal = plane + vec2(${relief.bend}, ${relief.pinch} * (.5 - p.y)) * curl;
+  float n = glyph((signal - first) / firstSize, 0., 0.);
+  float m = glyph((signal - last) / lastSize, 1., 0.);
+  float ink = max(n, m) * mix(pass, 1., step(1., press));
+  ink += .78 * ink * (1. - ink) * (1. - grow);
+  float fringe = dFdx(ink) * curl * ${relief.fringe};
+  vec3 channels = clamp(ink + vec3(fringe, 0., -fringe), 0., 1.);
+  vec3 printColor = mix(substrate, vec3(.021), channels) * shade;
+  if (t < ${push[1]}) {
+    outputColor = vec4(mix(room, printColor, cover), 1.);
+    return;
+  }
+
+  vec3 base = texture2D(inputBuffer, vec2(.003)).rgb;
+  vec3 pigment = base.g < .4 ? vec3(1.) : vec3(.007);
+  float name = glyph((p - uTitle.xy) / uTitle.z, 0., 2.5);
+  float surname = glyph((p - uPlate.xy) / uPlate.z, 1., 2.5);
+  vec3 backdrop = mix(inputColor.rgb, base, smoothstep(0., .09, max(name, surname)));
+  vec3 hero = mix(backdrop, pigment, channels);
+  hero = mix(hero, inputColor.rgb, smoothstep(${live.join(", ")}, t));
+  outputColor = vec4(mix(hero, printColor, cover), 1.);
 }
 `;
 
