@@ -13,16 +13,17 @@ const end = {
   vert: [10.52, 12.22], vertRun: 1.86, vertHeight: 1.88, platform: .34,
 } as const;
 const wall = end.toe - end.skew * end.corner;
-const recess = (length - wall) * unit;
-const right = desk.right + recess;
-const left = right - span;
+const deckEnd = wall + (length - wall) * 1.5;
+const recess = (deckEnd - wall) * unit;
+const parkEnd = desk.right + (length - wall) * unit;
+const left = parkEnd - span;
 const seam = desk.front - desk.endBevel;
 const back = seam + SKATE_PARK.boardLength * .62;
 
 export const KLODZKO = {
   length, depth, unit, recess, seam,
   alcove: {
-    wall, lead: .4, ceiling: .82, overrun: .66, open: .31, rear: "#777c76",
+    wall, deckEnd, lead: .4, ceiling: 1.2, sill: -desk.thickness, overrun: 1.06, open: .31, rear: "#777c76",
     back: CONFIG.workstation.WINDOW_POSITION.z - .07 + CONFIG.workstation.WALL_SIZE.z / 2,
   },
   lighting: {
@@ -30,8 +31,8 @@ export const KLODZKO = {
     color: "#ffe0b6", housing: "#50575d", power: 23, range: 10.4, penumbra: .64, spread: 1.02,
     rise: .32, stagger: .058, warm: .21, day: .08,
   },
-  origin: { x: right - length * unit, z: back },
-  bounds: { left, right, back: desk.back + desk.endBevel, front: back + depth * unit },
+  origin: { x: parkEnd - length * unit, z: back },
+  bounds: { left, right: desk.right + recess, back: desk.back + desk.endBevel, front: back + depth * unit },
   overview: { angle: .81, yaw: .28, center: .27, width: .92, height: .78, wallTop: 2.44, tiltLead: 2.4, end: .69 },
   follow: {
     height: .79, width: .68, widen: .16, angle: .66, yaw: .135, reveal: .93, intro: .28,

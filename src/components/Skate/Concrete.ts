@@ -48,10 +48,10 @@ export function concreteMap(park: Course) {
   seam(mini.toe, rear, mini.toe, mini.cz);
   trace(mini.turn.rows(0));
   pen.stroke();
-  for (const z of [(mini.cz + rear) / 2, mini.cz]) seam(mini.toe, z, site.length, z);
-  seam(alcove.wall, 0, site.length, 0);
+  for (const z of [(mini.cz + rear) / 2, mini.cz]) seam(mini.toe, z, alcove.deckEnd, z);
+  seam(alcove.wall, 0, alcove.deckEnd, 0);
   seam(end.toe, join, end.toe, depth);
-  for (const [i, z] of [join, end.width, ...end.vert].entries()) seam(end.toe, z, i ? site.length : end.toe + end.run, z);
+  for (const [i, z] of [join, end.width, ...end.vert].entries()) seam(end.toe, z, i ? alcove.deckEnd : end.toe + end.run, z);
   for (const point of [west.last(0, site.hip.pocket[0]), west.last(0, site.hip.pocket[1])]) {
     const z = (point[1] - origin.z) / unit;
     seam(west.at(0, z), z, 0, z + .68);

@@ -2,7 +2,8 @@ import { KLODZKO as site } from "@/config/skateKlodzko";
 import { atDepth, clip, east, H, join, mini, outline, radialBump, streetlights, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
 import type { Bend, Course, Edge, PlanPoint, Point, Profile, Rail, Ramp } from "./course";
 
-const { length, depth, unit, origin, end, hip, dome, roller, pyramid, plaza } = site;
+const { depth, unit, origin, end, hip, dome, roller, pyramid, plaza } = site;
+const { deckEnd } = site.alcove;
 const { stairs, hubba, quarter, ledge, block } = plaza;
 const { sin, cos, PI } = Math;
 
@@ -22,7 +23,7 @@ function rollIn({ run, height, entry, lip }: typeof end.channel | typeof end.ban
         : slope * (t - entry / 2);
     return [end.toe + t * run, y];
   });
-  return [...face, [length, height]];
+  return [...face, [deckEnd, height]];
 }
 
 function flat(a: number, b: number, height: number): Profile {
@@ -116,8 +117,8 @@ export function createKlodzko(): Course {
   ];
   contour("Corner Coping", tall, -1, corner, "coping");
   const eastLip = corner.map(([, z]): Point => [(z - origin.z) / unit, end.height]);
-  add(1, "deck", "z", eastLip, end.toe, length, {
-    bend: clip(v => atDepth(corner, v), () => X(length), "z"),
+  add(1, "deck", "z", eastLip, end.toe, deckEnd, {
+    bend: clip(v => atDepth(corner, v), () => X(deckEnd), "z"),
   });
   const [vertStart, vertEnd] = end.vert;
   add(1, "bank", "x", rollIn(end.channel), end.width, vertStart);
@@ -126,7 +127,7 @@ export function createKlodzko(): Course {
   coping("Extension Coping", vert);
   const vertLip = end.toe + end.vertRun;
   add(1, "deck", "x", flat(vertLip, vertLip + end.platform, end.vertHeight), vertStart, vertEnd);
-  add(1, "deck", "z", [[vertStart, end.channel.height], [vertEnd, end.bank.height]], vertLip + end.platform, length);
+  add(1, "deck", "z", [[vertStart, end.channel.height], [vertEnd, end.bank.height]], vertLip + end.platform, deckEnd);
 
   add(2, "bank", "x", samples(32, t => [dome.radius * t, dome.height * (1 - cos(PI * t)) / 2]),
     0, depth, { bend: radialBump(), local: true });

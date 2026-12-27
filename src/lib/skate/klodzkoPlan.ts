@@ -2,7 +2,7 @@ import { KLODZKO as site } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
 import type { Bend, Frame, PlanPoint, Profile, Ramp } from "./course";
 
-const { unit, origin, depth, hip, end, length } = site;
+const { unit, origin, depth, hip, end, alcove } = site;
 export const X = (x: number) => origin.x + x * unit;
 export const Z = (z: number) => origin.z + z * unit;
 export const H = (y: number) => y * unit;
@@ -10,7 +10,7 @@ export const point = (x: number, z: number): PlanPoint => [X(x), Z(z)];
 const epsilon = 1e-9;
 
 export const streetlights = site.lighting.stations.map(z => {
-  const x = X(length - site.lighting.inset), y = H(end.height);
+  const x = X(alcove.deckEnd - site.lighting.inset), y = H(end.height);
   const half = H(site.lighting.radius);
   return {
     name: "Streetlight", x, z: Z(z), bottom: y, top: y + H(site.lighting.height),
@@ -198,7 +198,7 @@ export function stripBox(profile: Profile, bend: Bend) {
     back: Math.min(...zs) - epsilon, front: Math.max(...zs) + epsilon };
 }
 
-export const boundary = [...westRim, point(length, depth), point(length, 0)];
+export const boundary = [...westRim, point(alcove.deckEnd, depth), point(alcove.deckEnd, 0)];
 
 export function perimeter<T extends { x: number; z: number }>(rows: T[][]) {
   const first = rows[0], last = rows.at(-1)!;

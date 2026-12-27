@@ -8,7 +8,7 @@ import { Block } from "../WorkstationPrimitives";
 
 const { alcove, recess, bounds } = KLODZKO;
 const { RIGHT_WALL_X, RIGHT_WALL_DEPTH, RIGHT_WALL_COLOR, WALL_SIZE } = CONFIG.workstation;
-const { ceiling } = alcove;
+const { ceiling, sill } = alcove;
 const front = bounds.front + alcove.overrun;
 
 function movePanel(room: Object3D) {
@@ -61,7 +61,7 @@ export function Alcove({ time }: { time: RefObject<number> }) {
   return <group name="SkateAlcove" ref={opening} position-x={RIGHT_WALL_X}>
     <group name="RearWallOpening" position-x={recess / 2}>
       <Block size={[recess, top - ceiling, depth]} position={[0, (top + ceiling) / 2, center]} color={RIGHT_WALL_COLOR} />
-      <Block size={[recess, -base, bounds.front - back]} position={[0, base / 2, (back + bounds.front) / 2]} color={RIGHT_WALL_COLOR} />
+      <Block size={[recess, sill - base, bounds.front - back]} position={[0, (base + sill) / 2, (back + bounds.front) / 2]} color={RIGHT_WALL_COLOR} />
       <Block size={[recess, WALL_SIZE.y, end - front]} position={[0, .5, (front + end) / 2]} color={RIGHT_WALL_COLOR} />
       <Block size={[recess, WALL_SIZE.y, WALL_SIZE.z]} position={[0, .5, back - WALL_SIZE.z / 2]} color={alcove.rear} />
     </group>

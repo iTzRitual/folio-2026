@@ -6,7 +6,7 @@ import { SKATE_PARK } from "@/config/skatePark";
 import { H, westRim, X, Z } from "./klodzkoPlan";
 import type { SkateBoard } from "./ride";
 
-const { bounds, overview, end, depth, length, hip } = KLODZKO;
+const { bounds, overview, end, depth, hip } = KLODZKO;
 const up = new Vector3(0, 1, 0);
 const centerX = (bounds.left + bounds.right) / 2;
 const sin = Math.sin(overview.angle), cos = Math.cos(overview.angle);
@@ -20,10 +20,10 @@ const wall = new Vector3(bounds.left, overview.wallTop, bounds.back).sub(center)
 const limits = [
   ...westRim.map(([x, z]) => new Vector3(x, H(hip.height), z)),
   new Vector3(X(0), -SKATE_PARK.desk.thickness, Z(depth)),
-  new Vector3(X(length), -SKATE_PARK.desk.thickness, Z(depth)),
-  new Vector3(X(length), H(end.bank.height), Z(depth)),
-  new Vector3(X(length), H(end.height), Z(end.width)),
-  new Vector3(X(length), H(end.height), Z(0)),
+  new Vector3(bounds.right, -SKATE_PARK.desk.thickness, Z(depth)),
+  new Vector3(bounds.right, H(end.bank.height), Z(depth)),
+  new Vector3(bounds.right, H(end.height), Z(end.width)),
+  new Vector3(bounds.right, H(end.height), Z(0)),
   new Vector3(X(end.toe + end.vertRun + end.platform), H(end.vertHeight), Z(end.vert[1])),
   new Vector3(bounds.left, 0, bounds.back),
   new Vector3(bounds.right, H(end.height), bounds.back),

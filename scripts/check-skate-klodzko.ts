@@ -27,7 +27,10 @@ const overview = createOverview();
 
 const { alcove, end } = KLODZKO;
 near(X(alcove.wall), CONFIG.workstation.RIGHT_WALL_X);
-near(X(35), CONFIG.workstation.RIGHT_WALL_X + KLODZKO.recess);
+near(KLODZKO.recess, 1.5 * (X(35) - CONFIG.workstation.RIGHT_WALL_X));
+near(X(alcove.deckEnd), CONFIG.workstation.RIGHT_WALL_X + KLODZKO.recess);
+near(park.bounds.right, X(alcove.deckEnd));
+assert(alcove.sill <= -SKATE_PARK.desk.thickness);
 near(KLODZKO.seam, SKATE_PARK.desk.front - SKATE_PARK.desk.endBevel);
 assert(Z(0) - (CONFIG.workstation.KEYBOARD_POSITION.z + SKATE_PARK.keyboard.depth / 2) > SKATE_PARK.boardLength);
 for (const x of [-.61, -.2, .14, .5, 1]) {
@@ -53,7 +56,7 @@ for (const [x, z, y] of [
   [22, 9.8, .94], [28.05, 6.5, .34], [33.8, 11.5, 1.88], [34.5, 5, 1.5], [-2, 5, 1.1],
 ]) near(park.groundHeight(X(x), Z(z)), H(y));
 
-for (let x = -2.52; x < 35; x += .893) {
+for (let x = -2.52; x < alcove.deckEnd; x += .893) {
   for (let z = .127; z < 14; z += .579) {
     ray.ray.origin.set(X(x), 1, Z(z));
     const [hit] = ray.intersectObjects(pavement, false);
@@ -184,6 +187,18 @@ for (const aspect of [320 / 940, 390 / 844, 3 / 4, 16 / 9, 21 / 9]) {
     rig.update(rider, 1 / 30, true);
     render();
   }
+  const x = park.bounds.right - half;
+  for (const z of [park.bounds.back + half, Z(0), Z(end.width), park.bounds.front - half]) {
+    const ground = park.groundHeight(x, z);
+    Object.assign(rider, { x, z, y: ground + .24, ground, mode: "air" });
+    rig.update(rider, 0, true);
+    for (const reduced of [true, false]) {
+      rig.frame(view, world, 1, 0, reduced);
+      const eye = view.position.clone().applyMatrix4(world.clone().invert());
+      const crossing = new Vector3(x, rider.y, z).lerp(eye, (x - X(alcove.wall)) / (x - eye.x));
+      assert(crossing.y < alcove.ceiling && crossing.z < park.bounds.front + alcove.overrun);
+    }
+  }
   view.position.set(0, 0, 0);
   rig.frame(view, world, 1, 1, false);
   assert.equal(view.position.length(), 0);
@@ -313,9 +328,10 @@ for (const direction of [1, -1]) {
 }
 assert.equal(park.fixtures?.length, 3);
 for (const pole of park.fixtures!) {
-  assert(pole.right < X(35) && pole.top < alcove.ceiling);
+  assert(pole.left > X(35) && pole.right < park.bounds.right && pole.top < alcove.ceiling);
+  near(park.bounds.right - pole.x, H(KLODZKO.lighting.inset));
   near(park.groundHeight(pole.x, pole.z), pole.bottom);
-  start(X(33.9), pole.z, 0);
+  start(X(alcove.deckEnd - 1.1), pole.z, 0);
   assert.equal(advance(38), "ride");
   near(board.x + SKATE_PARK.boardLength / 2, pole.left, .002);
   near(board.vx, 0);
@@ -330,7 +346,7 @@ for (const [z, x] of lip.trace.slice(1, -1)) {
   near(ray.intersectObject(metal, false)[0].point.y, H(end.height + KLODZKO.coping * .6), 1e-5);
 }
 for (let z = alcove.back + .001; z < Z(.1); z += .0129) {
-  for (let x = X(mini.toe) + .001; x < X(35); x += .007) {
+  for (let x = X(mini.toe) + .001; x < park.bounds.right; x += .007) {
     ray.ray.origin.set(x, 1, z);
     const [hit] = ray.intersectObjects(pavement, false);
     const y = park.groundHeight(x, z);
@@ -349,8 +365,8 @@ for (const [x, z] of mini.turn.rows(H(end.run))) {
 }
 for (const z of [-.61, -.49, -.25]) {
   start(X(31.5), z, 0);
-  assert.equal(advance(90), "ride");
-  near(board.x + SKATE_PARK.boardLength / 2, X(35), .002);
+  assert.equal(advance(160), "ride");
+  near(board.x + SKATE_PARK.boardLength / 2, park.bounds.right, .002);
   near(board.vx, 0);
   near(board.y, H(end.height));
   start(X(26.3), z, 0, .74);
@@ -360,7 +376,7 @@ for (const z of [-.61, -.49, -.25]) {
   near(board.y, H(end.height));
 }
 for (const dir of [-1, 1]) {
-  start(X(34.15), Z(dir * 6), Math.PI / 2 * dir);
+  start(X(36), Z(dir * 6), Math.PI / 2 * dir);
   assert.equal(advance(226), "ride");
   assert((board.z - Z(0)) * dir < -H(5));
   near(board.y, H(end.height));
