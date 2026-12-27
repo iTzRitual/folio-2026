@@ -123,7 +123,6 @@ export function DetailsLink({
       if (materialRef.current) materialRef.current.opacity = shown;
       if (arrowRef.current) arrowRef.current.opacity = shown;
       if (plateRef.current) plateRef.current.opacity = shown;
-      if (blockMaterialRef.current) blockMaterialRef.current.opacity = 1;
 
       const interactive = opacity > CONFIG.detailsLink.INTERACT_MIN_OPACITY;
       if (interactive === interactiveRef.current) return;

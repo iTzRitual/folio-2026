@@ -8,8 +8,9 @@ import {
     type RefObject,
 } from "react";
 import gsap from "gsap";
-import { useGSAP } from "@gsap/react";
-import { Vector2, type Mesh, type MeshBasicMaterial } from "three";
+import { useFrame } from "@react-three/fiber";
+import { Vector2, Vector3, type Mesh, type MeshBasicMaterial } from "three";
+import { curlDropOpacity, curlRiseOpacity } from "@/lib/detailsCurl";
 import { CONFIG } from "@/config/constants";
 import { roundedCurlShader } from "@/lib/revealBlockShader";
 import type { TextBounds } from "@/lib/textBounds";
@@ -43,31 +44,34 @@ interface CurlRevealBlockProps {
     renderOrder?: number;
 }
 
-export function CurlRevealBlock({
+const ease = gsap.parseEase("power4.inOut");
+
+export function CurlRevealBlock(props: CurlRevealBlockProps) {
+    // The wipe is one-shot. Leaving the mesh in the graph afterwards keeps it
+    // in every frame's traversal and transparent sort for nothing.
+    const [spent, setSpent] = useState(false);
+    if (spent || !props.startTrigger) return null;
+    return <LineWipe {...props} finish={setSpent} />;
+}
+
+function LineWipe({
     bounds,
     color,
     cornerRadius,
     direction,
     delay,
     duration,
-    startTrigger,
+    finish,
     materialRef,
     onHalfway,
     segments = CONFIG.detailsReveal.BLOCK_SEGMENTS,
     renderOrder = 0,
-}: CurlRevealBlockProps) {
+}: CurlRevealBlockProps & { finish: (done: true) => void }) {
     const prefersReducedMotion = usePrefersReducedMotion();
     const meshRef = useRef<Mesh>(null);
-    const playedRef = useRef(false);
-    // The wipe is one-shot. Leaving the mesh in the graph afterwards keeps it
-    // in every frame's traversal and transparent sort for nothing.
-    const [spent, setSpent] = useState(false);
-    const onHalfwayRef = useRef(onHalfway);
+    const playhead = useRef({ waiting: 0, elapsed: 0, revealed: false });
+    const center = useMemo(() => new Vector3(), []);
     const radiusUv = useMemo(() => ({ value: new Vector2(1, 1) }), []);
-
-    useLayoutEffect(() => {
-        onHalfwayRef.current = onHalfway;
-    }, [onHalfway]);
 
     const { width, height, leftEdge, centerY } = useMemo(
         () => curlBlockRect(bounds),
@@ -85,92 +89,39 @@ export function CurlRevealBlock({
 
     const shader = useMemo(() => roundedCurlShader(radiusUv), [radiusUv]);
 
-    useGSAP(
-        () => {
-            const mesh = meshRef.current;
-            if (!mesh) return;
+    useFrame((_, delta) => {
+        const mesh = meshRef.current;
+        if (!mesh) return;
+        const state = playhead.current;
+        const settings = CONFIG.detailsReveal;
+        const dt = Math.min(delta, settings.MAX_FRAME_DELTA);
 
-            const growFromLeft = direction === "leftToRight";
-            const proxy = { s: 0 };
+        if (!prefersReducedMotion && state.elapsed === 0) {
+            state.waiting += dt;
+            if (state.waiting < delay) return;
+            if (!mesh.parent?.visible) return;
+            mesh.getWorldPosition(center);
+            if (curlDropOpacity(center.y) < settings.MIN_VISIBLE_OPACITY || curlRiseOpacity(center.y) <= 0) return;
+        }
 
-            const apply = (fromLeft: boolean) => {
-                mesh.scale.x = Math.max(proxy.s, 0.0001);
-                mesh.position.x = fromLeft
-                    ? leftEdge + (width * proxy.s) / 2
-                    : leftEdge + width - (width * proxy.s) / 2;
-            };
-
-            apply(growFromLeft);
+        state.elapsed += dt;
+        const phase = prefersReducedMotion ? 2 : state.elapsed / duration;
+        if (!state.revealed && phase >= 1) {
+            state.revealed = true;
+            onHalfway();
+        }
+        if (phase >= 2) {
             mesh.visible = false;
+            finish(true);
+            return;
+        }
 
-            if (!startTrigger || playedRef.current) return;
-            playedRef.current = true;
-
-            if (prefersReducedMotion) {
-                let fired = false;
-                const call = gsap.delayedCall(delay, () => {
-                    fired = true;
-                    onHalfwayRef.current();
-                    setSpent(true);
-                });
-
-                return () => {
-                    call.kill();
-                    if (!fired) playedRef.current = false;
-                };
-            }
-
-            const tl = gsap.timeline({
-                delay,
-                onStart: () => {
-                    mesh.visible = true;
-                },
-                onComplete: () => {
-                    mesh.visible = false;
-                    setSpent(true);
-                },
-            });
-
-            tl.to(proxy, {
-                s: 1,
-                duration,
-                ease: "power4.inOut",
-                onUpdate: () => apply(growFromLeft),
-            });
-            tl.call(() => onHalfwayRef.current());
-            tl.to(proxy, {
-                s: 0,
-                duration,
-                ease: "power4.inOut",
-                onUpdate: () => apply(!growFromLeft),
-            });
-
-            return () => {
-                const progress = tl.progress();
-                tl.kill();
-                mesh.visible = false;
-
-                if (progress === 0) {
-                    playedRef.current = false;
-                } else if (progress < 1) {
-                    onHalfwayRef.current();
-                }
-            };
-        },
-        {
-            dependencies: [
-                startTrigger,
-                delay,
-                duration,
-                direction,
-                width,
-                leftEdge,
-                prefersReducedMotion,
-            ],
-        },
-    );
-
-    if (spent) return null;
+        const fromLeft = (direction === "leftToRight") === (phase < 1);
+        const scale = ease(phase < 1 ? phase : 2 - phase);
+        mesh.scale.x = Math.max(scale, .0001);
+        mesh.position.x = leftEdge + width * (fromLeft ? scale / 2 : 1 - scale / 2);
+        mesh.visible = true;
+    });
 
     return (
         <mesh
@@ -185,7 +136,6 @@ export function CurlRevealBlock({
                 ref={materialRef}
                 color={color}
                 transparent
-                opacity={0}
                 onBeforeCompile={shader}
             />
         </mesh>

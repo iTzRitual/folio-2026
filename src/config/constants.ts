@@ -947,6 +947,8 @@ export const CONFIG = {
     BIO_REVEAL_BLOCK_RADIUS_PX: 8,
   },
   detailsReveal: {
+    MIN_VISIBLE_OPACITY: .86,
+    MAX_FRAME_DELTA: 1 / 15,
     BLOCK_WIDTH_MULT: 1.01,
     BLOCK_HEIGHT_MULT: 1.1,
     BLOCK_RADIUS_PX: 8,

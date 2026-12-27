@@ -60,7 +60,6 @@ export function DetailsText({
     if (materialRef.current) {
       materialRef.current.opacity = shownRef.current ? 1 : 0;
     }
-    if (blockMaterialRef.current) blockMaterialRef.current.opacity = 1;
   });
 
   const handleSync = (mesh: Mesh) => {
