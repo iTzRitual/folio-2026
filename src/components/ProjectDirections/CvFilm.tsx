@@ -68,7 +68,7 @@ function createFilmShader(frame: ReturnType<typeof createPreviewHud> | null) {
   };
 }
 
-interface CvFilmProps {
+export interface CvFilmProps {
   stage: DetailsLayout["projectStage"];
   active: number;
   selection: RefObject<CvSelection>;

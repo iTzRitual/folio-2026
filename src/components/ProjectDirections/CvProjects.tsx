@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef, useState } from "react";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { CONFIG } from "@/config/constants";
 import { projectsData } from "@/data/content";
 import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
@@ -22,6 +23,7 @@ import { CvFilm } from "./CvFilm";
 
 export default function CvProjects({ layout, leftX, top, startTrigger, headingGroupRef }: FeaturedProjectsProps) {
   const { size, viewport, pxTo3DWidth: unit } = useHeroLayout();
+  const Film = useFolioStudy()?.Film ?? CvFilm;
   const { detailsScrollRef, progressRef, revealProgressRef } = useHeroTransition();
   const { projectStage: stage, projectLineHeight: pitch } = layout;
   const [active, setActive] = useState(-1);
@@ -94,7 +96,7 @@ export default function CvProjects({ layout, leftX, top, startTrigger, headingGr
         bodyLineHeight={pitch * unit}
         pxTo3DWidth={unit}
       />
-      <CvFilm stage={stage} active={active} selection={selection} link={film} from={from} origin={origin} />
+      <Film stage={stage} active={active} selection={selection} link={film} from={from} origin={origin} />
     </group>
   );
 }

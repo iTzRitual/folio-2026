@@ -9,6 +9,7 @@ const studies: Record<StudyId, FolioStudy> = {
   solo: { hideOrbit: true },
   prism: { Hero: lazy(() => import("@/components/FolioStudies/Prism")) },
   offset: { Hero: lazy(() => import("@/components/FolioStudies/Offset")) },
+  optic: { Film: lazy(() => import("@/components/FolioStudies/Optic")) },
 };
 
 export function Study({ id }: { id: StudyId }) {

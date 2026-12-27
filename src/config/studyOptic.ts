@@ -1,0 +1,16 @@
+export const OPTIC = {
+  OPEN_SECONDS: .76,
+  CHANGE_SECONDS: .49,
+  RETARGET_SECONDS: .14,
+  PLAY_AFTER: .045,
+  DEVELOP_SECONDS: .16,
+  MIN_FOLD_SCALE: .6,
+  RADIUS: .145,
+  SHOULDER: .068,
+  CROWN: .012,
+  IOR: 1.49,
+  PAD: .085,
+  TRACKING: 7.5,
+  DRIFT: .67,
+  TEAR: .008,
+} as const;
