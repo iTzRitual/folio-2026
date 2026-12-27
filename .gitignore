@@ -44,6 +44,7 @@ next-env.d.ts
 raw/
 /public/source-manifest.json
 /public/source-manifest.version
+/public/glbs/packed/
 
 # local agent state
 .claude/skills/

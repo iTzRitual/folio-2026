@@ -121,6 +121,8 @@ npm run dev
 2. The room requests its models and shared textures alongside the portfolio. Separate suspense boundaries let the workstation mount while the hero content loads. GPU preparation runs in batches. On every visit the loader releases scrolling after the first complete workstation frame. Repeat visits use a shorter counter and a single exit fade.
 3. The warmup draws the bio portrait with the portfolio lighting, fills the CRT buffer and renders a workstation frame with the final camera and antialiasing settings. Each sample count keeps its own geometry buffer. The CRT adjusts its drawing area inside the allocated buffer as the camera moves. Project video starts when its orbit becomes active. PlayStation clips and editor source files load when their respective inputs or apps are selected.
 
+Production builds pack workstation geometry into versioned files under `public/glbs/packed/`. The build verifies the decoded positions, normals, UVs and indices byte for byte. Edit the original GLBs in `public/glbs/` and run `npm run build` to regenerate the packed files. Development and geometry tests use the originals.
+
 Run `npm run test:loading` to check the counter and immediate workstation entry on fresh and repeat visits. Run `python3 assets/optimize_workstation_textures.py` with Pillow installed to rebuild the lamp and record sleeve textures and optimize the color maps in the speaker, cabinet and energy can models.
 
 ### 🛠️ Developer Tools
