@@ -31,6 +31,10 @@ export const KLODZKO = {
     color: "#ffe0b6", housing: "#50575d", power: 23, range: 10.4, penumbra: .64, spread: 1.02,
     rise: .32, stagger: .058, warm: .21, day: .08,
   },
+  mega: {
+    left: 32.13, right: 36.35, foot: -6.62, rise: 7.35, segments: 72,
+    nitro: { inset: .48, gap: .55, length: 4.65, arrows: 4, color: "#e1ff52", asphalt: "#30323d", pace: 1.65 },
+  },
   origin: { x: parkEnd - length * unit, z: back },
   bounds: { left, right: desk.right + recess, back: desk.back + desk.endBevel, front: back + depth * unit },
   overview: { angle: .81, yaw: .28, center: .27, width: .92, height: .78, wallTop: 2.44, tiltLead: 2.4, end: .69 },

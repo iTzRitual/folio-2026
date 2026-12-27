@@ -1,4 +1,5 @@
 import { resolveTerrain } from "./terrainCollision";
+import { SKATE } from "@/config/skate";
 import { SKATE_COLLISION as tuning } from "@/config/skateCollision";
 import { BoardHull } from "./hull";
 import { Obstacles } from "./obstacles";
@@ -29,6 +30,7 @@ function headroom({ base, profile }: Ramp, i: number, y: number) {
 }
 
 export class DeckContacts {
+  ceilingHit = false;
   private readonly hull = new BoardHull();
   private readonly obstacles = new Obstacles();
   private readonly previous = { x: 0, y: 0, z: 0, ground: 0, deckX: 0, deckY: 0, deckZ: 0,
@@ -39,6 +41,7 @@ export class DeckContacts {
   }
 
   begin(b: SkateBoard) {
+    this.ceilingHit = false;
     this.obstacles.begin();
     const p = this.previous;
     p.x = b.x;
@@ -58,6 +61,16 @@ export class DeckContacts {
     const { vx, vy, vz } = b;
     if (b.mode === "bail" || b.wallRide) return false;
     hull.update(b.support, b.steer);
+    const roof = park.ceiling;
+    const pose = b.support;
+    if (roof && pose.y + hull.high > roof.height && pose.x + hull.maxX >= roof.left &&
+      pose.x + hull.minX <= roof.right && pose.z + hull.maxZ >= roof.back && pose.z + hull.minZ <= roof.front) {
+      const overlap = pose.y + hull.high - roof.height + tuning.skin;
+      pose.y -= overlap;
+      b.y -= overlap;
+      this.ceilingHit = b.vy > 0;
+      if (this.ceilingHit) b.vy *= -SKATE.ride.nitro.rebound;
+    }
     for (let pass = 0; pass < tuning.passes; pass++) {
       const { x, z } = b;
       const { x: px, y: py, z: pz } = b.support;

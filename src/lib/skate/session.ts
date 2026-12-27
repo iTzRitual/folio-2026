@@ -90,6 +90,7 @@ export class SkateSession {
     if (b.wallRide) return "Wallride";
     if (b.sliding) return "Slide";
     if (b.braking) return "Brake";
+    if (b.nitro) return "Nitro";
     if (b.pumpTime > 0) return "Pump";
     if (b.mode === "ride" && b.vy > 0 && !this.game.input.charging && !this.game.input.held("grind") &&
       contact(this.game.park, b)?.kind === "quarter") return `Hold ${grip} for drop in`;

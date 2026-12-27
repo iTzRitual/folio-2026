@@ -19,7 +19,7 @@ export function spawnBoard({ spawn }: Park) {
     support: { ...spawn, y: BOARD_SHAPE.clearance as number, pitch: 0, roll: 0 },
     ...spawn, heading: spawn.yaw, pitch: 0, roll: 0, steer: 0, ground: 0, y: 0,
     vx: 0, vy: 0, vz: 0, speed: 0, charge: 0, crouch: 0, boost: 0, pumpTime: 0, braking: false,
-    mode: "ride" as Mode, wallRide: false, sliding: false, fallTime: 0, fallEnd: SKATE.fall.end as number,
+    mode: "ride" as Mode, wallRide: false, sliding: false, nitro: false, fallTime: 0, fallEnd: SKATE.fall.end as number,
   };
 }
 
@@ -121,15 +121,30 @@ export class Trucks {
     if (this.lastPad >= 0 && !contains(park.boosts[this.lastPad], b.x, b.z)) this.lastPad = -1;
     this.padTime = throttle < 0 || b.braking || b.mode !== "ride" ? 0 : Math.max(0, this.padTime - dt);
     if (this.carry && this.lastPad < 0) {
-      this.lastPad = park.boosts.findIndex(zone => contains(zone, b.x, b.z)
+      this.lastPad = park.boosts.findIndex(zone => zone.nitroHeight === undefined && contains(zone, b.x, b.z)
         && b.vx * zone.vx + b.vz * zone.vz > .09
         && Math.cos(b.heading) * zone.vx - Math.sin(b.heading) * zone.vz > Math.cos(ride.boostCone)
         && b.y + ride.clearance >= park.groundHeight(b.x, b.z));
       if (this.lastPad >= 0) this.padTime = ride.boostTime;
     }
-    b.boost = damp(b.boost, Number(this.padTime > 0), this.padTime ? 9 : 7, dt);
+    b.boost = damp(b.boost, Number(this.padTime > 0 || b.nitro), this.padTime || b.nitro ? 9 : 7, dt);
     const max = throttle < 0 ? ride.reverse : this.padTime ? ride.turbo + ride.boostGain : ride.cruise;
     return throttle * max;
+  }
+
+  private nitro(b: SkateBoard, park: Park) {
+    if (b.braking || b.mode !== "ride") return false;
+    for (const zone of park.boosts) {
+      if (zone.nitroHeight === undefined || !contains(zone, b.x, b.z) ||
+        Math.abs(b.ground - zone.nitroHeight) > SKATE_COLLISION.skin) continue;
+      const { pull, entry, cone } = ride.nitro;
+      const delta = angleTo(b.heading, Math.atan2(-zone.vz, zone.vx));
+      if (Math.abs(delta) > cone || b.vx * zone.vx + b.vz * zone.vz < entry) continue;
+      this.angular *= Math.exp(-pull * dt);
+      b.heading += delta * (1 - Math.exp(-pull * dt));
+      return true;
+    }
+    return false;
   }
 
   private steer(b: SkateBoard, control: number, rate: number) {
@@ -155,7 +170,10 @@ export class Trucks {
     b.sliding = !!this.skid || drift;
     longitudinal = this.push(b, input, longitudinal);
     const throttle = this.carry ? 1 : -input.z;
-    const target = this.drive(b, throttle, park);
+    const belt = this.nitro(b, park);
+    b.nitro = belt || (b.nitro && longitudinal > ride.turbo + ride.boostGain);
+    const drive = this.drive(b, throttle, park);
+    const target = belt ? ride.nitro.speed : drive;
     const speed = Math.abs(longitudinal);
     const steer = lerp(ride.pivot, ride.turn, clamp(speed / ride.carveSpeed, 0, 1));
     const stability = lerp(1, ride.highSpeedTurn, MathUtils.smoothstep(speed, ride.cruise, ride.turbo));
@@ -170,7 +188,7 @@ export class Trucks {
       longitudinal = approach(longitudinal, 0, effort * dt / (brake ? 1 : scale));
       if (!brake) longitudinal -= gravity * along * dt;
     } else {
-      const power = ride.acceleration * (1 + b.boost);
+      const power = belt ? ride.nitro.acceleration : ride.acceleration * (1 + b.boost);
       const smooth = ramp?.kind === "quarter" || ramp?.kind === "wall";
       const drag = (ride.rolling + ride.resistance * speed ** 2) * (smooth ? ride.rampDrag : 1) / scale;
       const pushing = speed < Math.abs(target);
@@ -179,7 +197,7 @@ export class Trucks {
       const effort = pushing ? power * Math.min(1, 2 / scale) : drag;
       if (pushing || !this.carry || speed > ride.push.maxSpeed) longitudinal = approach(longitudinal, target, dt * effort);
       const uphill = gravity * along * target > 0;
-      const assist = uphill ? (ramp?.kind === "bridge" ? Math.abs(throttle) : ride.uphillAssist * effortRatio) : 0;
+      const assist = uphill && !b.nitro ? (ramp?.kind === "bridge" ? Math.abs(throttle) : ride.uphillAssist * effortRatio) : 0;
       if (extension > 0 && ramp && b.mode === "ride" && speed < ride.turbo) {
         const load = Math.min(ride.pump.maxGain, curvatureAt(ramp, b) * ride.pump.leverage);
         const gain = load * along ** 2 * extension / scale;
@@ -192,7 +210,7 @@ export class Trucks {
     }
     let slip = (lateral + longitudinal * Math.sin(turn) * .32 - gravity * side * dt) * Math.exp(-ride.grip * dt);
     if (!longitudinal && Math.abs(slip) < 1e-6) slip = 0;
-    const limit = Math.min(ride.turbo + ride.boostGain, Math.max(ride.turbo, Math.abs(target), speed));
+    const limit = b.nitro ? ride.nitro.speed : Math.min(ride.turbo + ride.boostGain, Math.max(ride.turbo, Math.abs(target), speed));
     longitudinal = clamp(longitudinal, -limit, limit);
     b.vx = longitudinal * Math.cos(b.heading) + slip * Math.sin(b.heading);
     b.vz = -longitudinal * Math.sin(b.heading) + slip * Math.cos(b.heading);
@@ -241,7 +259,7 @@ export class Trucks {
   fly(b: SkateBoard, input: SkateInput, park: Park, flight?: AirTurn) {
     this.settleSlide();
     this.carry = this.strength = this.padTime = 0;
-    b.braking = false;
+    b.braking = b.nitro = false;
     b.boost = damp(b.boost, 0, 6, dt);
     const turn = input.spinX;
     if (flight && flight.kind !== "drop") this.spin(b, turn, flight);

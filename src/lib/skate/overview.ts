@@ -27,6 +27,7 @@ const limits = [
   new Vector3(X(end.toe + end.vertRun + end.platform), H(end.vertHeight), Z(end.vert[1])),
   new Vector3(bounds.left, 0, bounds.back),
   new Vector3(bounds.right, H(end.height), bounds.back),
+  new Vector3(X(KLODZKO.mega.right), KLODZKO.alcove.ceiling, bounds.back),
   new Vector3(0, SKATE_PARK.roof.height, SKATE_PARK.roof.back),
 ].map(point => {
   point.sub(center);

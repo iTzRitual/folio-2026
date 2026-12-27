@@ -115,6 +115,9 @@ export class SkateCamera {
     this.arm = snap || allowed < this.arm ? allowed : damp(this.arm, allowed, 10, dt);
     const offset = (1 - this.arm) * follow.closeLift;
     chase.position.set(b.x + backX * this.arm, this.lift + rise + offset, b.z + backZ * this.arm);
+    if (park.ceiling && contains(park.ceiling, b.x, b.z)) {
+      chase.position.y = Math.min(chase.position.y, park.ceiling.height - SKATE.camera.clip * 2);
+    }
     const ahead = lerp(follow.lead, crouch.lead, low) * lerp(follow.closeLead, 1, this.arm ** 3) * (1 - this.vert * .95);
     const targetY = lerp(this.lift, b.y, follow.float) + follow.focus - this.vert * altitude * .34;
     chase.target.set(b.x + dx * ahead, targetY, b.z + dz * ahead);

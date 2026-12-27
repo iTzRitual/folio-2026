@@ -1,3 +1,4 @@
+import "./check-skate-nitro";
 import assert from "node:assert/strict";
 import { Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3 } from "three";
 import { klodzkoGeometry } from "@/components/Skate/KlodzkoGeometry";
@@ -25,7 +26,7 @@ const pavement = [base, ...stages.slice(0, -1)].map(geometry => new Mesh(geometr
 const ray = new Raycaster(new Vector3(0, 1, 0), new Vector3(0, -1, 0));
 const overview = createOverview();
 
-const { alcove, end } = KLODZKO;
+const { alcove, end, mega } = KLODZKO;
 near(X(alcove.wall), CONFIG.workstation.RIGHT_WALL_X);
 near(KLODZKO.recess, 1.5 * (X(35) - CONFIG.workstation.RIGHT_WALL_X));
 near(X(alcove.deckEnd), CONFIG.workstation.RIGHT_WALL_X + KLODZKO.recess);
@@ -40,7 +41,7 @@ for (const x of [-.61, -.2, .14, .5, 1]) {
   assert(park.supported(x, z));
 }
 near((X(35) - X(0)) / (Z(14) - Z(0)), 2.5);
-assert.equal(park.boosts.length, 0);
+assert.equal(park.boosts.length, 1);
 assert(park.ramps.every(ramp => (ramp.back >= Z(0) - 1e-8 || ramp.left >= X(mini.toe) - 1e-8) && ramp.front <= Z(14) + 1e-8));
 assert.deepEqual(park.rails.map(rail => rail.name), ["Flat Rail", "Pad Rail", "A-Frame Rail", "Down Rail"]);
 assert(!park.supported(X(-1), Z(.2)));
@@ -351,7 +352,7 @@ for (let z = alcove.back + .001; z < Z(.1); z += .0129) {
     const [hit] = ray.intersectObjects(pavement, false);
     const y = park.groundHeight(x, z);
     if (y > 0) near(hit.point.y, y, H(.003));
-    if (x >= X(31.3)) near(y, H(end.height));
+    if (x >= X(31.3) && (x < X(mega.left) || x > X(mega.right) || z > Z(mega.foot))) near(y, H(end.height));
   }
 }
 for (const [x, z] of mini.turn.rows(H(end.run))) {
@@ -366,7 +367,7 @@ for (const [x, z] of mini.turn.rows(H(end.run))) {
 for (const z of [-.61, -.49, -.25]) {
   start(X(31.5), z, 0);
   assert.equal(advance(160), "ride");
-  near(board.x + SKATE_PARK.boardLength / 2, park.bounds.right, .002);
+  near(board.x + SKATE_PARK.boardLength / 2, z < Z(mega.foot) ? X(mega.left) : park.bounds.right, .002);
   near(board.vx, 0);
   near(board.y, H(end.height));
   start(X(26.3), z, 0, .74);
@@ -376,7 +377,7 @@ for (const z of [-.61, -.49, -.25]) {
   near(board.y, H(end.height));
 }
 for (const dir of [-1, 1]) {
-  start(X(36), Z(dir * 6), Math.PI / 2 * dir);
+  start(X(36.75), Z(dir * 6), Math.PI / 2 * dir);
   assert.equal(advance(226), "ride");
   assert((board.z - Z(0)) * dir < -H(5));
   near(board.y, H(end.height));

@@ -44,6 +44,7 @@ type Flight = {
   styled: boolean;
   nose: boolean;
   quarterAir: boolean;
+  tapped?: boolean;
 };
 
 const { clamp, damp, lerp, smootherstep } = MathUtils;
@@ -184,6 +185,10 @@ export class SkateGame {
     if (!this.park.supported(b.x, b.z) && b.y <= 0) return this.leaveDesk();
     this.pose();
     if (this.contacts.resolve(this.park, b)) return this.bail();
+    if (this.contacts.ceilingHit && this.flight && !this.flight.tapped) {
+      this.flight.tapped = true;
+      this.emit({ type: "trick", name: "Ceiling Tap", points: ride.nitro.points });
+    }
     if (this.rail) {
       const { line, distance } = this.rail;
       const at = b[line.axis];
@@ -624,7 +629,7 @@ export class SkateGame {
     const distance = SKATE.fall.depth + b.y;
     const time = (Math.sqrt(b.vy ** 2 + 2 * ride.gravity * distance) + b.vy) / ride.gravity;
     b.fallEnd = Math.min(SKATE.fall.end, time);
-    b.wallRide = b.sliding = b.braking = false;
+    b.wallRide = b.sliding = b.braking = b.nitro = false;
     b.charge = b.boost = b.crouch = b.pumpTime = 0;
     this.emit({ type: "bail", offDesk: true });
   }
@@ -651,6 +656,7 @@ export class SkateGame {
     this.bailTime = this.bank = this.slideAngle = 0;
     this.landing = null;
     b.mode = "bail";
+    b.nitro = false;
     b.steer = 0;
     b.y = b.ground;
     b.vx = b.vy = b.vz = b.speed = b.boost = b.crouch = b.pumpTime = 0;

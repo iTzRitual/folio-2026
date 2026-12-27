@@ -1,4 +1,5 @@
 import { KLODZKO as site } from "@/config/skateKlodzko";
+import { SKATE } from "@/config/skate";
 import { SKATE_PARK } from "@/config/skatePark";
 import type { Bend, Frame, PlanPoint, Profile, Ramp } from "./course";
 
@@ -8,6 +9,14 @@ export const Z = (z: number) => origin.z + z * unit;
 export const H = (y: number) => y * unit;
 export const point = (x: number, z: number): PlanPoint => [X(x), Z(z)];
 const epsilon = 1e-9;
+
+const { mega } = site;
+export const megaLip = site.bounds.back + SKATE.ride.wallClearance;
+export const nitroStrip = {
+  left: X(mega.left + mega.nitro.inset), right: X(mega.right - mega.nitro.inset),
+  back: Z(mega.foot + mega.nitro.gap), front: Z(mega.foot + mega.nitro.gap + mega.nitro.length),
+  vx: 0, vz: -1, nitroHeight: H(end.height),
+};
 
 export const streetlights = site.lighting.stations.map(z => {
   const x = X(alcove.deckEnd - site.lighting.inset), y = H(end.height);

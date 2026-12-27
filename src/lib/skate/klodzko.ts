@@ -1,8 +1,8 @@
 import { KLODZKO as site } from "@/config/skateKlodzko";
-import { atDepth, clip, east, H, join, mini, outline, radialBump, streetlights, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
+import { atDepth, clip, east, H, join, megaLip, mini, nitroStrip, outline, radialBump, streetlights, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
 import type { Bend, Course, Edge, PlanPoint, Point, Profile, Rail, Ramp } from "./course";
 
-const { depth, unit, origin, end, hip, dome, roller, pyramid, plaza } = site;
+const { depth, unit, origin, end, hip, dome, roller, pyramid, plaza, mega } = site;
 const { deckEnd } = site.alcove;
 const { stairs, hubba, quarter, ledge, block } = plaza;
 const { sin, cos, PI } = Math;
@@ -117,9 +117,20 @@ export function createKlodzko(): Course {
   ];
   contour("Corner Coping", tall, -1, corner, "coping");
   const eastLip = corner.map(([, z]): Point => [(z - origin.z) / unit, end.height]);
+  eastLip[0] = [mega.foot, end.height];
   add(1, "deck", "z", eastLip, end.toe, deckEnd, {
     bend: clip(v => atDepth(corner, v), () => X(deckEnd), "z"),
   });
+  const sideDeck = flat(rearWall, mega.foot, end.height);
+  add(1, "deck", "z", sideDeck, site.alcove.wall, mega.left);
+  add(1, "deck", "z", sideDeck, mega.right, deckEnd);
+  const lipZ = (megaLip - origin.z) / unit;
+  const bigWall = samples(mega.segments, t => {
+    const angle = PI / 2 * t;
+    return [lipZ + (mega.foot - lipZ) * (1 - cos(angle)), end.height + mega.rise * (1 - sin(angle))];
+  });
+  add(1, "bank", "z", bigWall, mega.left, mega.right, { quarter: true });
+  add(1, "deck", "z", flat(rearWall, lipZ, end.height + mega.rise), mega.left, mega.right);
   const [vertStart, vertEnd] = end.vert;
   add(1, "bank", "x", rollIn(end.channel), end.width, vertStart);
   add(1, "bank", "x", rollIn(end.bank), vertEnd, depth);
@@ -190,7 +201,9 @@ export function createKlodzko(): Course {
     fence("Down Rail", 11.39, [[21.16, .95], [stop, .95], [right, .41]], 6, 0),
   ];
   return {
-    ramps, rails, edges, boosts: [], supported: outline, wallRide: () => false, bounds: site.bounds,
+    ramps, rails, edges, boosts: [nitroStrip], supported: outline, wallRide: () => false, bounds: site.bounds,
+    ceiling: { ...site.bounds, left: X(site.alcove.wall), back: site.alcove.back,
+      front: site.bounds.front + site.alcove.overrun, height: site.alcove.ceiling },
     fixtures: streetlights,
     onTerrain: (x, z) => z >= origin.z || x >= ribbon.left,
     spawn: { x: X(site.spawn.x), z: Z(site.spawn.z), yaw: 0 },

@@ -5,16 +5,32 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { MathUtils, type BufferGeometry, type Group, type Mesh, type Texture } from "three";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { PARK_LANDINGS, type Park } from "@/lib/skate/park";
 import { useStudioSubject } from "../Workstation/StudioRoom";
 import { Alcove } from "./Alcove";
 import { concreteMap } from "./Concrete";
 import { klodzkoGeometry } from "./KlodzkoGeometry";
+import { createNitroSurface } from "./NitroStrip";
 import { Streetlights } from "./Streetlights";
 
 const noRaycast = () => null;
 const { drop } = SKATE_PARK;
 type Clock = RefObject<number>;
+
+function NitroStrip() {
+  const strip = useMemo(() => createNitroSurface(), []);
+  const phase = useRef(strip.material.uniforms.phase);
+  const reduced = usePrefersReducedMotion();
+  useFrame(({ clock }) => {
+    phase.current.value = reduced ? 0 : clock.elapsedTime * KLODZKO.mega.nitro.pace % 1;
+  });
+  useEffect(() => () => {
+    strip.geometry.dispose();
+    strip.material.dispose();
+  }, [strip]);
+  return <primitive object={strip} raycast={noRaycast} />;
+}
 
 function Drop({ time, index, geometry, map }: { time: Clock; index: number; geometry: BufferGeometry; map: Texture }) {
   const body = useRef<Mesh>(null);
@@ -30,6 +46,7 @@ function Drop({ time, index, geometry, map }: { time: Clock; index: number; geom
   }, .62);
   return <mesh ref={body} geometry={geometry} raycast={noRaycast}>
     <meshStandardMaterial vertexColors map={index < 4 ? map : null} metalness={metal ? .3 : 0} roughness={metal ? .34 : 1} />
+    {index === 1 && <NitroStrip />}
   </mesh>;
 }
 

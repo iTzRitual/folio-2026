@@ -53,9 +53,10 @@ export type Course = {
   rails: Rail[];
   edges?: Edge[];
   fixtures?: readonly Solid[];
+  ceiling?: ParkBox & { height: number };
   onTerrain?: (x: number, z: number) => boolean;
   gaps: (ParkBox & { name: string; points: number; leftMargin?: number })[];
-  boosts: (ParkBox & { vx: number; vz: number })[];
+  boosts: (ParkBox & { vx: number; vz: number; nitroHeight?: number })[];
   supported(x: number, z: number): boolean;
   wallRide(x: number, z: number): boolean;
 };
