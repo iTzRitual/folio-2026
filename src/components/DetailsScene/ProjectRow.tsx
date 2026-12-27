@@ -24,6 +24,7 @@ interface ProjectRowProps {
   stage: DetailsLayout["projectStage"];
   pitch: number;
   startTrigger: boolean;
+  signal: boolean;
 }
 
 function useRowColor(role: ThemeRole, group: RefObject<Group | null>) {
@@ -35,7 +36,10 @@ function useRowColor(role: ThemeRole, group: RefObject<Group | null>) {
   return tone;
 }
 
-export function ProjectRow({ index, stage, pitch, startTrigger }: ProjectRowProps) {
+const lamp = new Color(CONFIG.projectGallery.SIGNAL_INK);
+const print = new Color(CONFIG.projectGallery.SIGNAL_PAPER);
+
+export function ProjectRow({ index, stage, pitch, startTrigger, signal }: ProjectRowProps) {
   const item = projectsData[index];
   const { pxTo3DWidth: unit } = useHeroLayout();
   const { progressRef, revealProgressRef } = useHeroTransition();
@@ -51,6 +55,7 @@ export function ProjectRow({ index, stage, pitch, startTrigger }: ProjectRowProp
   const ink = useRef<MeshBasicMaterial>(null);
   const block = useRef<MeshBasicMaterial>(null);
   const arrowInk = useRef<MeshBasicMaterial>(null);
+  const numberInk = useRef<MeshBasicMaterial>(null);
   const shown = useRef(false);
   const strength = useRef(0);
   const primary = useRowColor("textPrimary", group);
@@ -102,8 +107,10 @@ export function ProjectRow({ index, stage, pitch, startTrigger }: ProjectRowProp
     if (copy.current) copy.current.visible = shown.current;
     title.current?.scale.setScalar(scale);
     ink.current?.color.lerpColors(detail.current, primary.current, amount);
+    const accent = signal ? (primary.current.r > .5 ? lamp : print) : primary.current;
+    if (signal && numberInk.current) numberInk.current.color.lerpColors(detail.current, accent, amount);
     if (arrowInk.current) {
-      arrowInk.current.color.copy(primary.current);
+      arrowInk.current.color.copy(accent);
       arrowInk.current.opacity = amount;
     }
     const span = annotation ? width : prefix + (titleSpan + 1) * scale * fontSize;
@@ -115,7 +122,7 @@ export function ProjectRow({ index, stage, pitch, startTrigger }: ProjectRowProp
       <group ref={copy} visible={false}>
         <Text {...text} anchorX="left" fontSize={size * .72}>
           {String(index + 1).padStart(2, "0")}
-          <meshBasicMaterial {...material} />
+          <meshBasicMaterial ref={numberInk} {...material} />
         </Text>
         <group ref={title} position={[prefix * unit, 0, 0]}>
           <Text {...text} anchorX="left" font={FONTS.karlaExtraBold}
@@ -145,7 +152,7 @@ export function ProjectRow({ index, stage, pitch, startTrigger }: ProjectRowProp
         <CurlRevealBlock bounds={{ minX: 0, maxX: line, minY: -size * .52, maxY: size * .52 }}
           color={color} cornerRadius={CONFIG.detailsReveal.BLOCK_RADIUS_PX * unit}
           direction="leftToRight" delay={CONFIG.detailsTimings.BODY_DELAY + index * CONFIG.detailsTimings.BODY_STAGGER_STEP}
-          duration={layout.PROJECT_WIPE_DURATION} startTrigger={startTrigger} materialRef={block}
+          duration={signal ? CONFIG.projectGallery.ROW_WIPE : layout.PROJECT_WIPE_DURATION} startTrigger={startTrigger} materialRef={block}
           onHalfway={() => { shown.current = true; }} />
       </group>
       <PortfolioHtml center position={[line / 2, 0, 0]}>

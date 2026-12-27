@@ -22,6 +22,8 @@ import { caseStudyStage } from "@/lib/caseStudyStage";
 import { curlUniforms } from "@/lib/detailsCurl";
 import { projectLinkTransform, projectOffset, projectPlayback, projectPose } from "@/lib/projectFlight";
 import { createProjectFrame, filmVisibility, frameFragment, frameVertex } from "@/lib/projectFrame";
+import { advanceEntrance, galleryExposure, projectProjection } from "@/lib/projectGallery";
+import { projectSignal, signalDefines } from "@/lib/projectSignal";
 import { projectGlitchShader } from "@/lib/projectGlitch";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
@@ -40,6 +42,8 @@ import { CONFIG } from "@/config/constants";
  * uniforms.
  */
 const previewUniforms = {
+    uSignal: { value: 1 },
+    uSignalInk: { value: new THREE.Color(CONFIG.projectGallery.SIGNAL_INK) },
     uFilmTint: { value: new THREE.Color() },
     uFilmBox: { value: new THREE.Vector4() },
     uFilmFold: { value: new THREE.Vector4() },
@@ -131,6 +135,10 @@ const VERTEX_BEND = /* glsl */ `
 const FRAGMENT_DEFS =
     /* glsl */ `
 uniform vec2 uPreviewRadiusUv;
+#ifdef PROJECT_SIGNAL
+uniform float uSignal;
+uniform vec3 uSignalInk;
+#endif
 uniform vec3 uFilmTint;
 ${filmVisibility}
 uniform vec2 uFilmLight;
@@ -229,12 +237,15 @@ const FRAGMENT_ALPHA = /* glsl */ `
     max(past.x, past.y)
   );
   diffuseColor.a *= step(previewHash(vec2(previewBand(), 7.13)) * 0.9, uPreviewReveal);
+  ${projectSignal}
 }
 #include <opaque_fragment>
 `;
 
 function previewShader(radiusUv: { value: THREE.Vector2 }) {
     return (shader: THREE.WebGLProgramParametersWithUniforms) => {
+        shader.uniforms.uSignal = previewUniforms.uSignal;
+        shader.uniforms.uSignalInk = previewUniforms.uSignalInk;
         shader.uniforms.uFilmBox = previewUniforms.uFilmBox;
         shader.uniforms.uFilmFold = previewUniforms.uFilmFold;
         shader.uniforms.uFilmTint = previewUniforms.uFilmTint;
@@ -381,7 +392,7 @@ function useProjectLoopTexture(src: string | undefined) {
 type ProjectPanel = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
 type ProjectFrame = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
-export function ProjectPreviewOverlay() {
+export function ProjectPreviewOverlay({ signal }: { signal: boolean }) {
     const { viewport, size } = useThree();
     const reel = projectReel(size.width, size.height);
     const { progressRef, revealProgressRef } = useHeroTransition();
@@ -467,6 +478,7 @@ export function ProjectPreviewOverlay() {
         }, []),
     );
 
+    const entrance = useRef(0);
     const proxy = useRef({ reveal: 0, opacity: 0, scale: 1 });
     const motion = useRef({
         pointer: new THREE.Vector2(),
@@ -505,16 +517,29 @@ export function ProjectPreviewOverlay() {
         const units = size.width / viewport.width;
         const cameraDistance = CONFIG.scene.CAMERA_REST_Z - CONFIG.scene.DETAILS_GROUP_Z;
 
+        const boot = signal && !placed && openIndex === null;
+        if (boot) {
+            const film = targetWidth * units * projectProjection / cfg.ASPECT;
+            const y = size.height / 2 - cursor.y * units * projectProjection - film / 2;
+            const edge = size.height / 2 - curlUniforms.uCurlFoldY.value * units * projectProjection;
+            const visible = active ? galleryExposure(y, film, edge, size.height) : 0;
+            entrance.current = advanceEntrance(entrance.current, visible, delta, prefersReducedMotion || cursor.keyboard, true);
+        }
+        const phase = boot ? entrance.current : 1;
+        previewUniforms.uSignal.value = phase;
+        const lit = phase === 1 ? 1 : THREE.MathUtils.smoothstep(phase, .32, CONFIG.projectGallery.SIGNAL_SETTLE);
+        const scale = boot ? 1 : values.scale;
+        const opacity = boot ? Number(phase > 0) : values.opacity;
         if (placed) group.position.set(control.x, control.y, control.z);
         else group.position.set(cursor.x, cursor.y, CONFIG.scene.DETAILS_GROUP_Z);
         caseStudyStage.pose.copy(group.position);
         group.scale.setScalar(control.width > 0
             ? control.width / width
-            : values.scale * (placed ? 1 : targetWidth / width));
+            : scale * (placed ? 1 : targetWidth / width));
 
-        const nextLoop = projectPlayback(playingIndex, cursor.index, cursor.flight);
+        const nextLoop = phase > 0 ? projectPlayback(playingIndex, cursor.index, cursor.flight) : -1;
         if (nextLoop !== playingIndex) setPlayingIndex(nextLoop);
-        group.visible = values.opacity > 1e-3;
+        group.visible = opacity > 1e-3;
         const clip = links.current;
         if (!group.visible) {
             if (clip) clip.hidden = true;
@@ -555,13 +580,14 @@ export function ProjectPreviewOverlay() {
         const halo = glow.current;
         if (halo) {
             halo.visible = !placed;
-            halo.material.uniforms.uStrength.value = values.opacity * (.83 + speed * .17);
+            halo.material.uniforms.uStrength.value = opacity * lit * (.83 + speed * .17);
         }
 
         const lens = CONFIG.scene.CAMERA_REST_Z * units;
-        const px = Math.round(targetWidth * values.scale * lens / cameraDistance * 100) / 100;
+        const px = Math.round(targetWidth * scale * lens / cameraDistance * 100) / 100;
         if (clip) {
-            const hidden = placed || !active || values.opacity < F.LINK_OPACITY || progressRef.current < .99 ||
+            const hidden = placed || !active || opacity < F.LINK_OPACITY || progressRef.current < .99 ||
+                phase < CONFIG.projectGallery.SIGNAL_LINK_READY ||
                 revealProgressRef.current > .001 || caseStudyStage.progress > .001;
             if (clip.hidden !== hidden) clip.hidden = hidden;
             const height = px / cfg.ASPECT;
@@ -585,15 +611,22 @@ export function ProjectPreviewOverlay() {
                 continue;
             }
             const pose = projectPose(offset, move.aim.x, move.aim.y, reel.compact, still);
+            if (boot && phase < 1) {
+                pose.yaw *= lit;
+                pose.pitch *= lit;
+                pose.roll *= lit;
+                pose.z -= .21 * (1 - lit);
+            }
             panel.position.set(pose.x * width, pose.y * width, pose.z * width);
             panel.rotation.set(pose.pitch, pose.yaw, pose.roll, "YXZ");
-            panel.material.opacity = values.opacity * pose.opacity;
+            panel.material.opacity = opacity * pose.opacity;
             panel.renderOrder = cfg.RENDER_ORDER - Math.abs(offset);
             const frame = frames.current[i];
             if (frame) {
-                frame.visible = !placed;
+                frame.visible = !placed && phase > CONFIG.projectGallery.SIGNAL_LINK_READY;
                 frame.renderOrder = panel.renderOrder - .001;
-                frame.material.uniforms.uOpacity.value = panel.material.opacity * values.reveal;
+                frame.material.uniforms.uOpacity.value = panel.material.opacity * (boot
+                    ? THREE.MathUtils.smoothstep(phase, CONFIG.projectGallery.SIGNAL_LINK_READY, .94) : values.reveal);
             }
             if (link) {
                 const center = cursor.y + pose.y * targetWidth * cameraDistance / (cameraDistance - pose.z * targetWidth);
@@ -635,7 +668,7 @@ export function ProjectPreviewOverlay() {
         // Not the reveal: that one steps, and the bend would step with it.
         const presence = prefersReducedMotion
             ? 0
-            : values.opacity * control.follow * reach;
+            : opacity * control.follow * reach * lit;
         const travelX =
             THREE.MathUtils.clamp(
                 move.velocity.x / tuning.velocityFullScale,
@@ -656,10 +689,10 @@ export function ProjectPreviewOverlay() {
         );
         const split = usePointer ? tuning.aberrationMult : 0;
         previewUniforms.uPreviewSplit.value.set(travelX * split, travelY * split);
-        previewUniforms.uPreviewReveal.value = values.reveal;
+        previewUniforms.uPreviewReveal.value = boot ? 1 : values.reveal;
         previewUniforms.uPreviewGlitch.value = tuning.pinGlitch
             ? tuning.pinnedGlitch
-            : usePointer ? speed * .1 : 0;
+            : usePointer ? speed * .1 + (1 - lit) * .17 : 0;
         previewUniforms.uPreviewTime.value = state.clock.elapsedTime;
     });
 
@@ -683,6 +716,7 @@ export function ProjectPreviewOverlay() {
                             <planeGeometry args={[plateWidth, plateHeight, plateSegmentsX, plateSegmentsY]} />
                             <meshBasicMaterial
                                 map={texture ?? null} toneMapped={false} transparent
+                                defines={signal ? signalDefines : undefined}
                                 opacity={0} depthTest={false} depthWrite={false}
                                 onBeforeCompile={applyShader}
                             />

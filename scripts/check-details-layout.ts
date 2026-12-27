@@ -4,12 +4,35 @@ import { CONFIG } from "@/config/constants";
 import { projectsData } from "@/data/content";
 import { calculateDetailsLayout } from "@/lib/detailsLayout";
 import { calculateHeroSafeZone } from "@/lib/heroSafeZone";
+import { advanceEntrance, galleryExposure, projectDirection } from "@/lib/projectGallery";
 import { createProjectFrame } from "@/lib/projectFrame";
 import { mobileComposition } from "@/lib/mobileComposition";
 import { createProjectFlight, advanceProjectFlight, projectOffset, projectPlayback, projectPose } from "@/lib/projectFlight";
 import { checkDetailsLayout, detailsLayoutViewports } from "./details-layout-contract";
 
 console.log(checkDetailsLayout());
+
+assert.equal(projectDirection("?gallery=c#unknown"), null);
+assert.equal(projectDirection("?gallery=toString"), null);
+assert.equal(projectDirection("?motion=spiral"), null);
+assert.equal(projectDirection("?gallery=b&pace=edit"), "b");
+assert.equal(galleryExposure(850, 400, 250, 800), 0);
+assert.equal(galleryExposure(50, 400, 250, 800), .5);
+assert.equal(galleryExposure(700, 400, 250, 800), .25);
+for (const signal of [false, true]) {
+    const visible = signal ? CONFIG.projectGallery.SIGNAL_VISIBLE : CONFIG.projectGallery.ENTER_VISIBLE;
+    assert.equal(advanceEntrance(0, visible - .01, 1, false, signal), 0);
+    assert.equal(advanceEntrance(0, visible, 1 / 60, true, signal), 1);
+    assert.equal(advanceEntrance(1, 0, 1 / 60, false, signal), 0);
+    for (const fps of [30, 60, 120]) {
+        let t = advanceEntrance(0, visible, 1 / fps, false, signal);
+        assert.ok(t > 0 && t < 1);
+        for (let i = 1; i <= Math.ceil(CONFIG.projectGallery.ARRIVAL * fps); i++) {
+            t = advanceEntrance(t, visible / 2, 1 / fps, false, signal);
+        }
+        assert.equal(t, 1, "A visible film finishes opening even when the scroll pauses or reverses");
+    }
+}
 
 const frame = createProjectFrame(1);
 frame.computeBoundingBox();

@@ -1,5 +1,6 @@
 "use client";
 
+import { projectDirection, type ProjectDirection } from "@/lib/projectGallery";
 import { mobileComposition } from "@/lib/mobileComposition";
 import { FeaturedProjects } from "./DetailsScene/FeaturedProjects";
 import { ProjectPreviewOverlay } from "./DetailsScene/ProjectPreviewOverlay";
@@ -100,6 +101,9 @@ export function Details({
     viewport.height * CONFIG.detailsLayout.SECTION_TRAVEL_MULT;
   const targetBaseY = viewport.height * CONFIG.detailsLayout.TARGET_BASE_Y_MULT;
   const mobile = mobileComposition(size.width, size.height);
+  const [demo] = useState<ProjectDirection>(() =>
+    typeof window !== "undefined" ? projectDirection(window.location.search) : null);
+  const direction = mobile.compact ? null : demo;
   const sectionTop = mobile.compact
     ? viewport.height / 2 - mobile.sheetTop * pxTo3DHeight - targetBaseY
     : viewport.height / 2 - marginY * CONFIG.detailsLayout.SECTION_TOP_OFF_MULT;
@@ -312,7 +316,7 @@ export function Details({
         {...shared}
       />
 
-      <FeaturedProjects layout={layout} leftX={leftX} top={sectionY("projects").headingY}
+      <FeaturedProjects direction={direction} ready={startTrigger && fontsReady} layout={layout} leftX={leftX} top={sectionY("projects").headingY}
         startTrigger={startTrigger && !!revealed.projects} />
 
       <DetailsSection
@@ -384,7 +388,7 @@ export function Details({
   return (
     <>
       {content}
-      <ProjectPreviewOverlay />
+      {(!direction || direction === "a") && <ProjectPreviewOverlay signal={direction === "a"} />}
     </>
   );
 }

@@ -983,6 +983,16 @@ export const CONFIG = {
     ARROW_SEGMENTS: 4,
     IMAGE_SEGMENTS: 24,
   },
+  projectGallery: {
+    ARRIVAL: 1.15,
+    ENTER_VISIBLE: .44,
+    SIGNAL_VISIBLE: .59,
+    SIGNAL_LINK_READY: .68,
+    SIGNAL_SETTLE: .84,
+    SIGNAL_INK: "#ff6253",
+    SIGNAL_PAPER: "#bb2b20",
+    ROW_WIPE: .32,
+  },
   projectFlight: {
     DEPTH: .021,
     LIP: .0048,

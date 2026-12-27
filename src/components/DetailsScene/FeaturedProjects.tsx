@@ -1,7 +1,8 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
+import { useLenis } from "lenis/react";
 import { MathUtils, type Group } from "three";
 import { CONFIG, FONTS } from "@/config/constants";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
@@ -13,30 +14,58 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { curlUniforms } from "@/lib/detailsCurl";
 import type { DetailsLayout } from "@/lib/detailsLayout";
 import { projectScroll } from "@/lib/projectScroll";
+import { galleryExposure, projectProjection, type ProjectDirection } from "@/lib/projectGallery";
+import { scrollTimeline } from "@/lib/scrollLoop";
+import { PortfolioHtml } from "../PortfolioHtml";
+import type { StageDriver } from "../ProjectDirections/types";
 import { DetailsText } from "./DetailsText";
 import { ProjectRow } from "./ProjectRow";
 
+const GalleryLab = lazy(() => import("../ProjectDirections/GalleryLab"));
+
 interface FeaturedProjectsProps {
+  direction: ProjectDirection;
+  ready: boolean;
   layout: DetailsLayout;
   top: number;
   leftX: number;
   startTrigger: boolean;
 }
 
-export function FeaturedProjects({ layout, leftX, top, startTrigger }: FeaturedProjectsProps) {
-  const { viewport, pxTo3DWidth: unit } = useHeroLayout();
+export function FeaturedProjects({ layout, leftX, top, startTrigger, direction, ready }: FeaturedProjectsProps) {
+  const { viewport, size, pxTo3DWidth: unit } = useHeroLayout();
   const { detailsScrollRef, progressRef, revealProgressRef } = useHeroTransition();
   const { reelRef, selectProject, resetHoveredPreview } = useProjectHoverActions();
   const reduced = usePrefersReducedMotion();
   const group = useRef<Group>(null);
   const rows = useRef<(Group | null)[]>([]);
   const previous = useRef(-1);
+  const driverRef = useRef<StageDriver | null>(null);
+  const alternate = direction === "b" || direction === "c";
+  const height = layout.projectStage.block * projectProjection;
   const { projectStage: stage, projectLineHeight: pitch, headingFontSize: heading } = layout;
   const last = projectsData.length - 1;
+
+  const lenis = useLenis();
+  const visited = useRef(false);
+
+  useEffect(() => {
+    if (!direction || visited.current || location.hash !== "#projects") return;
+    if (!ready || (!lenis && !reduced)) return;
+    const frame = requestAnimationFrame(() => {
+      visited.current = true;
+      if (window.scrollY > 0) return;
+      const target = scrollTimeline(size.height, 0, false).transition + layout.sections.projects.headingY;
+      if (lenis) lenis.scrollTo(target, { immediate: true });
+      else window.scrollTo(0, target);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [direction, layout, lenis, ready, reduced, size.height]);
 
   useEffect(() => resetHoveredPreview, [resetHoveredPreview]);
 
   useEffect(() => {
+    if (alternate) return;
     const clear = () => selectProject("pointer", -1);
     const move = (event: PointerEvent) => {
       const cursor = reelRef.current;
@@ -54,9 +83,9 @@ export function FeaturedProjects({ layout, leftX, top, startTrigger }: FeaturedP
       window.removeEventListener("pointermove", move);
       document.documentElement.removeEventListener("pointerleave", clear);
     };
-  }, [leftX, reelRef, selectProject, stage, unit, viewport]);
+  }, [alternate, leftX, reelRef, selectProject, stage, unit, viewport]);
 
-  useFrame(() => {
+  useFrame((_, dt) => {
     if (!group.current) return;
     const distance = detailsScrollRef.current - layout.sections.projects.headingY;
     const { offset, index, progress } = projectScroll(distance, stage, pitch, last, previous.current);
@@ -71,6 +100,17 @@ export function FeaturedProjects({ layout, leftX, top, startTrigger }: FeaturedP
     const active = startTrigger && progressRef.current >= .99 && revealProgressRef.current <= .001 &&
       origin > -viewport.height / 2 && origin - stage.block * unit < curlUniforms.uCurlFoldY.value;
     previous.current = active ? index : -1;
+    if (alternate) {
+      const px = projectProjection / unit;
+      const y = size.height / 2 - origin * px;
+      const fold = size.height / 2 - curlUniforms.uCurlFoldY.value * px;
+      driverRef.current?.({
+        top: y, fold, index: previous.current, progress, dt,
+        visible: active ? galleryExposure(y, height, fold, size.height) : 0,
+        exit: MathUtils.clamp((distance - offset) / stage.block, 0, 1),
+      });
+      return;
+    }
     selectProject("scroll", previous.current);
 
     const start = MathUtils.clamp((reduced ? index : progress) - Math.floor((stage.rows - 1) / 2),
@@ -86,6 +126,19 @@ export function FeaturedProjects({ layout, leftX, top, startTrigger }: FeaturedP
     });
   }, -2);
 
+  if (alternate) {
+    return (
+      <group ref={group} position={[0, top, 0]}>
+        <PortfolioHtml center position={[0, -stage.block * unit / 2, 0]} style={{ pointerEvents: "none" }}>
+          <Suspense fallback={null}>
+            <GalleryLab direction={direction} width={-2 * leftX * projectProjection / unit}
+              height={height} reduced={reduced} driverRef={driverRef} />
+          </Suspense>
+        </PortfolioHtml>
+      </group>
+    );
+  }
+
   return (
     <group ref={group} position={[0, top, 0]}>
       <DetailsText text={DETAILS_SECTION_HEADINGS.projects} position={[leftX, 0, 0]}
@@ -95,7 +148,7 @@ export function FeaturedProjects({ layout, leftX, top, startTrigger }: FeaturedP
       {projectsData.map((item, index) => (
         <group key={item.slug} ref={node => { rows.current[index] = node; }}
           position={[leftX, -(stage.first + index * pitch) * unit, 0]}>
-          <ProjectRow index={index} stage={stage} pitch={pitch} startTrigger={startTrigger} />
+          <ProjectRow index={index} stage={stage} pitch={pitch} startTrigger={startTrigger} signal={direction === "a"} />
         </group>
       ))}
     </group>
