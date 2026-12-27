@@ -1,0 +1,135 @@
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--text-primary);
+}
+
+.paper {
+  position: absolute;
+  inset: 0 0 0 -35%;
+  background: linear-gradient(90deg, transparent, var(--bg) 25.9%);
+}
+
+.mark {
+  position: relative;
+  height: clamp(120px, 23vh, 300px);
+  aspect-ratio: 1169 / 1410;
+}
+
+.slot,
+.glyph {
+  position: absolute;
+  inset: 0;
+}
+
+.slot {
+  transform-origin: top left;
+}
+
+.glyph {
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  animation: rise 342ms cubic-bezier(.16,.83,.26,1) backwards;
+}
+
+.slot:last-child .glyph {
+  animation-delay: 48ms;
+}
+
+.grain {
+  position: absolute;
+  inset: 0;
+  mask: radial-gradient(circle, black 1.1px, transparent 1.52px) center / 3px 3px;
+}
+
+.grain::before {
+  content: "";
+  position: absolute;
+  inset: -65%;
+  background: repeating-radial-gradient(ellipse 42% 60% at 45% 88%,
+    currentColor, color-mix(in srgb, currentColor 32%, transparent) 25%,
+    color-mix(in srgb, currentColor 45%, transparent) 48%, currentColor 60%,
+    color-mix(in srgb, currentColor 35%, transparent) 66%, currentColor 85%, currentColor);
+  animation: sheen 3400ms ease-in-out infinite alternate;
+}
+
+@keyframes sheen {
+  from { transform: translate(-15%, 19%) rotate(9deg); }
+  to { transform: translate(15%, -19%) rotate(-24deg); }
+}
+
+.front {
+  position: absolute;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  top: -39%;
+  transform: translate3d(16%, 46%, 0);
+}
+
+.front::before {
+  content: "";
+  position: absolute;
+  inset: 0 -18%;
+  background: radial-gradient(ellipse 41% 48% at 48% 73%,
+    transparent 94%, #82c5fc24 96%, #fafbff5e 97%, #1a2c5336 97.7%, transparent 100%),
+    radial-gradient(ellipse 50% 65% at 50% 80%,
+    currentColor 79%, color-mix(in srgb, currentColor 86%, #6981a2) 85%,
+    #516888 87.6%, #92adc8 89%, #ececfd 90%, #e3f6ff 91%, #f9dfa6 91.8%, #bd765b 92.5%, #d3cbdd 92.8%,
+    #a09ba6 93.4%, #263149 94%, #313648 94.7%, #697ca8 95.1%, #bce7ff 95.6%,
+    #f6fdffaa 95.9%, #9dbbe533 97%, transparent 100%);
+  transform-origin: 50% 20%;
+  animation: light 2700ms ease-in-out infinite alternate;
+}
+
+.mark[data-ready="true"] .front {
+  animation: expose 165ms cubic-bezier(.27,.58,.34,1) forwards;
+}
+
+@keyframes expose {
+  to { transform: translate3d(-6%, -19%, 0); }
+}
+
+@keyframes light {
+  from { transform: translateX(-2%) rotate(-12deg); }
+  to { transform: translateX(3%) rotate(14deg); }
+}
+
+@keyframes rise {
+  from { transform: translateY(16%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.mark[data-ready="true"] .glyph::after {
+  content: "";
+  position: absolute;
+  inset: -10% -30%;
+  --from: -27%;
+  --to: 38%;
+  background: radial-gradient(ellipse 52% 145% at 75% 4%,
+    transparent 73%, #728bb422 80%, #b0d1ee7a 83%, #fffefacf 84%, #ba8f6680 85%,
+    #374456a3 86%, #556a8fbb 89%, #dcf4ff79 92%, #fff6 94%, transparent 100%);
+  animation: skim 372ms cubic-bezier(.28,.11,.44,.99) both;
+}
+
+.mark[data-ready="true"] .slot:last-child .glyph::after {
+  --from: -16%;
+  --to: 57%;
+  animation-delay: 52ms;
+}
+
+@keyframes skim {
+  from { transform: translateX(var(--from)); }
+  to { transform: translateX(var(--to)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glyph, .grain::before, .front::before, .mark[data-ready="true"] .glyph::after {
+    animation: none;
+  }
+}

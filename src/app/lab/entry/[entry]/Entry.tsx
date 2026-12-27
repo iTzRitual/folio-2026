@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef } from "react";
+import Arrival from "@/components/FolioStudies/Arrival";
 import { Entrance } from "@/components/FolioStudies/Entrance";
 import Print from "@/components/FolioStudies/Entrance/Print";
 import Wheel from "@/components/FolioStudies/Entrance/Wheel";
@@ -12,6 +13,7 @@ import type { EntryId } from "./entries";
 
 const openings: Record<EntryId, NonNullable<FolioStudy["Loading"]>> = {
   print: props => <Entrance {...props} Visual={Print} />,
+  arrival: props => <Entrance {...props} Visual={Arrival} />,
   wheel: props => <Entrance {...props} Visual={Wheel} />,
 };
 
