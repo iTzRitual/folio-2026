@@ -38,6 +38,7 @@ function createOptic() {
   const uniforms = {
     ...reel.uniforms,
     uOpen: { value: 0 },
+    uClearance: { value: 1 },
     uTime: { value: 0 },
     uMotion: { value: 0 },
     uAim: { value: new Vector2() },
@@ -47,8 +48,9 @@ function createOptic() {
   return {
     reel,
     uniforms,
-    draw(open: number, pointer: Vector2, speed: number, dt: number, reduced: boolean, rest: boolean) {
+    draw(open: number, clearance: number, pointer: Vector2, speed: number, dt: number, reduced: boolean, rest: boolean) {
       uniforms.uOpen.value = open;
+      uniforms.uClearance.value = clearance;
       const travel = uniforms.uTravel;
       const aim = uniforms.uAim.value;
       travel.value = rest ? 0 : damp(travel.value, clamp(speed / P.VELOCITY_FULL_SCALE, -1, 1), OPTIC.TRACKING, dt);
@@ -104,6 +106,9 @@ export default function Optic({ stage, active, selection, link, from, origin }: 
     const bottom = (origin.current - curlUniforms.uCurlBottomY.value) / unit;
     const fit = fitCvFilm(stage, stage.previewTop - m.y - height / 2, height, fold, bottom);
     const room = Math.min(stage.block - fold, bottom - stage.first, fit.room + height * (1 - OPTIC.MIN_FOLD_SCALE));
+    const gap = stage.fontSize * C.FOLD_GAP_EM;
+    const available = (stage.previewEnd ?? stage.block) - fold - gap - height * OPTIC.MIN_FOLD_SCALE;
+    const clearance = MathUtils.smoothstep(Math.min(stage.block - fold, available), 0, stage.step * OPTIC.EXIT_ROWS);
     const scale = clamp(1 + fit.room / height, 0, 1);
     m.visible = room >= (m.visible ? 0 : stage.fontSize * C.REENTRY_GAP_EM);
     const target = Number(m.visible);
@@ -114,13 +119,13 @@ export default function Optic({ stage, active, selection, link, from, origin }: 
 
     const speed = 2 * (origin.current - m.scroll) / (viewport.height * Math.max(delta, .0001));
     m.scroll = origin.current;
-    draw(m.open, pointer, speed, dt, reduced, rest);
+    draw(m.open, clearance, pointer, speed, dt, reduced, rest);
     const displayed = m.open > 0 ? reel.advance(active, stills[project.preview], dt, reduced, pressed) : null;
     node.visible = displayed !== null;
     if (m.open === 0 && uniforms.uFrom.value) reel.clear();
     if (anchor) {
       if (displayed !== null) syncFilmLink(anchor, displayed);
-      anchor.toggleAttribute("hidden", !node.visible || !m.visible);
+      anchor.toggleAttribute("hidden", !node.visible || !m.visible || clearance === 0);
       const zoom = scale === 1 ? "" : String(Math.round(scale * 10000) / 10000);
       if (anchor.style.scale !== zoom) anchor.style.setProperty("scale", zoom);
     }

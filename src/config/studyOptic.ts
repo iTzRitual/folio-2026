@@ -5,6 +5,7 @@ export const OPTIC = {
   PLAY_AFTER: .065,
   DEVELOP_SECONDS: .13,
   MIN_FOLD_SCALE: .6,
+  EXIT_ROWS: 2.15,
   RADIUS: .074,
   SHOULDER: .034,
   CROWN: .005,

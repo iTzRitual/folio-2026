@@ -23,6 +23,7 @@ uniform vec2 uVideos;
 uniform float uChange;
 uniform float uDirection;
 uniform float uOpen;
+uniform float uClearance;
 uniform float uTime;
 uniform float uMotion;
 uniform vec2 uAim;
@@ -129,7 +130,7 @@ vec3 studio(vec2 p, vec2 edge, vec3 ray, float wall, float depth, vec2 aim, floa
 void main() {
   float aa = max(fwidth(vPoint.y), .0005);
   float daylight = smoothstep(.13, .78, uBg.r);
-  float roll = 1. - pow(1. - uOpen, 3.);
+  float roll = (1. - pow(1. - uOpen, 3.)) * mix(.66, 1., uClearance);
   float rise = 1. - roll;
   float pulse = sin(uChange * 3.141593);
   float swing = sin(uChange * 6.283185) * uDirection;
@@ -151,7 +152,7 @@ void main() {
   float cover = smoothstep(-.6 * aa, .6 * aa, depth);
   float shadow = mix(.29, .15, daylight) * lobe(min(0., depth + .005 - .012 * p.y), .018);
   if (cover == 0.) {
-    gl_FragColor = vec4(vec3(.002), shadow * roll);
+    gl_FragColor = vec4(vec3(.002), shadow * roll * uClearance);
     #include <colorspace_fragment>
     return;
   }
@@ -185,7 +186,7 @@ void main() {
   float glint = lobe(p.y + .56 * uDirection, .19) * lobe(p.x + .71, .15);
   surface += vec3(.76, .9, 1.) * glint * wall * lobe(uChange - .17, .082) * pulse;
   surface += abs(tear) * wall * .14;
-  gl_FragColor = sRGBTransferEOTF(vec4(clamp(surface, 0., 1.), cover * smoothstep(0., .1, uOpen)));
+  gl_FragColor = sRGBTransferEOTF(vec4(clamp(surface, 0., 1.), cover * smoothstep(0., .1, uOpen) * uClearance));
   #include <colorspace_fragment>
 }
 `;
