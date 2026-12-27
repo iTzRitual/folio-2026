@@ -177,27 +177,18 @@ const FRAGMENT_MAP = /* glsl */ `
 #ifdef USE_MAP
 {
   vec2 uv = vPreviewWin - vec2(previewSlice(), 0.0);
-  vec2 profile = clamp(uv, 0.0, 1.0);
-  vec2 offset = vec2(
-    uPreviewSplit.x * sin(profile.y * 3.141592653589793)
-      + uPreviewGlitch * uPreviewGlitchParams.z,
-    uPreviewSplit.y * sin(profile.x * 3.141592653589793)
-  );
-
-  previewMask = vec3(
-    previewWindow(uv + offset),
-    previewWindow(uv),
-    previewWindow(uv - offset)
-  );
-  previewCover = max(previewMask.r, max(previewMask.g, previewMask.b));
-
-  vec4 centerSample = texture2D(map, uv);
-  vec4 previewSample = vec4(
-    texture2D(map, uv + offset).r,
-    centerSample.g,
-    texture2D(map, uv - offset).b,
-    centerSample.a
-  );
+  vec4 previewSample = texture2D(map, uv);
+  float mask = previewWindow(uv);
+  previewMask = vec3(mask);
+  previewCover = mask;
+  if (dot(abs(uPreviewSplit), vec2(1.0)) + uPreviewGlitch * uPreviewGlitchParams.z > 1e-5) {
+    vec2 offset = uPreviewSplit * sin(clamp(uv.yx, 0.0, 1.0) * 3.141592653589793);
+    offset.x += uPreviewGlitch * uPreviewGlitchParams.z;
+    previewMask.rb = vec2(previewWindow(uv + offset), previewWindow(uv - offset));
+    previewCover = max(previewMask.r, max(mask, previewMask.b));
+    previewSample.r = texture2D(map, uv + offset).r;
+    previewSample.b = texture2D(map, uv - offset).b;
+  }
   #ifdef DECODE_VIDEO_TEXTURE
     previewSample = sRGBTransferEOTF(previewSample);
   #endif
@@ -466,7 +457,7 @@ export function ProjectPreviewOverlay() {
     ]);
 
     const tints = useMemo(() => CONFIG.projectFlight.TINTS.map(tint => new THREE.Color(tint)), []);
-    const glow = useRef<THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>>(null);
+    const glow = useRef<THREE.Mesh<THREE.CircleGeometry, THREE.ShaderMaterial>>(null);
 
     useSweptColor(
         "bg",
@@ -663,14 +654,12 @@ export function ProjectPreviewOverlay() {
             -travelX * tuning.bendMult * width,
             -travelY * tuning.bendMult * height,
         );
-        previewUniforms.uPreviewSplit.value.set(
-            travelX * tuning.aberrationMult,
-            travelY * tuning.aberrationMult,
-        );
+        const split = usePointer ? tuning.aberrationMult : 0;
+        previewUniforms.uPreviewSplit.value.set(travelX * split, travelY * split);
         previewUniforms.uPreviewReveal.value = values.reveal;
         previewUniforms.uPreviewGlitch.value = tuning.pinGlitch
             ? tuning.pinnedGlitch
-            : still ? 0 : speed * .1;
+            : usePointer ? speed * .1 : 0;
         previewUniforms.uPreviewTime.value = state.clock.elapsedTime;
     });
 
@@ -680,8 +669,8 @@ export function ProjectPreviewOverlay() {
             position={[0, 0, CONFIG.scene.DETAILS_GROUP_Z]}
             visible={false}
         >
-            <mesh ref={glow} renderOrder={cfg.RENDER_ORDER - 2} raycast={() => null}>
-                <planeGeometry args={[width * 2, height * 2.4]} />
+            <mesh ref={glow} scale={[width * 2, height * 2.4, 1]} renderOrder={cfg.RENDER_ORDER - 2} raycast={() => null}>
+                <circleGeometry args={[.5, 32]} />
                 <shaderMaterial uniforms={glowUniforms} vertexShader={glowVertex} fragmentShader={glowFragment}
                     transparent depthTest={false} depthWrite={false} toneMapped={false} />
             </mesh>
