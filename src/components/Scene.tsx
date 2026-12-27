@@ -1,6 +1,7 @@
 "use client";
 
-import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
+import { Canvas, flushSync as flushScene, useFrame, useLoader, useThree } from "@react-three/fiber";
+import { flushSync as flushCanvas } from "react-dom";
 import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PMREMGenerator, WebGLRenderer, type WebGLRendererParameters } from "three";
 import Model from "./Model";
@@ -42,6 +43,12 @@ import { bioImage, PROJECT_ORBIT_MEDIA } from "@/data/content";
 import { LINK_ARROW_URL } from "@/hooks/useColorTexture";
 import { preloadSleeve } from "./RecordContact/Sleeve";
 import { preloadWindow } from "./WindowLandscape";
+
+const dprByTier = {
+  low: CONFIG.performanceMonitor.LOW_DPR,
+  balanced: CONFIG.performanceMonitor.BALANCED_DPR,
+  high: CONFIG.performanceMonitor.HIGH_DPR,
+} satisfies Record<SceneQualityTier, number>;
 
 const W = CONFIG.workstation;
 const roomModels = [
@@ -241,11 +248,6 @@ export default function Scene({
   }, [onFailure]);
 
   const [qualityTier, setQualityTier] = useState<SceneQualityTier>("balanced");
-  const dpr = qualityTier === "low"
-    ? CONFIG.performanceMonitor.LOW_DPR
-    : qualityTier === "balanced"
-      ? CONFIG.performanceMonitor.BALANCED_DPR
-      : CONFIG.performanceMonitor.HIGH_DPR;
   const qualityTierRef = useRef<SceneQualityTier>("balanced");
   const lastQualityChangeRef = useRef(0);
   const redraw = useMemo(() => isDebug ? null : new WorkstationRedraw(), [isDebug]);
@@ -272,7 +274,12 @@ export default function Scene({
 
     qualityTierRef.current = next;
     lastQualityChangeRef.current = now;
-    setQualityTier(next);
+    if (dprByTier[current] === dprByTier[next]) {
+      setQualityTier(next);
+      return;
+    }
+
+    flushScene(() => flushCanvas(() => setQualityTier(next)));
   };
 
   return (
@@ -287,7 +294,7 @@ export default function Scene({
         frameloop={startAnimation && sceneVisible ? "always" : "demand"}
         eventSource={eventWrapperRef}
         eventPrefix="client"
-        dpr={dpr}
+        dpr={dprByTier[qualityTier]}
         camera={{
           fov: CONFIG.scene.CAMERA_FOV,
           position: [0, 0, CONFIG.scene.CAMERA_REST_Z],
