@@ -11,10 +11,15 @@ export const point = (x: number, z: number): PlanPoint => [X(x), Z(z)];
 const epsilon = 1e-9;
 
 const { mega } = site;
-const center = (mega.left + mega.right) / 2;
 export const megaLip = site.bounds.back + SKATE.ride.wallClearance;
+const mezzanine = site.gallery;
+const left = X(mezzanine.left), right = X(mega.left), back = alcove.back, front = Z(mezzanine.front);
+export const gallery = {
+  name: "Gallery", left, right, back, front, top: H(mezzanine.height), bottom: H(mezzanine.height - mezzanine.thickness),
+  x: (left + right) / 2, z: (back + front) / 2, cos: 1, sin: 0, halfX: (right - left) / 2, halfZ: (front - back) / 2,
+};
 export const nitroStrip = {
-  left: X(center - mega.nitro.width / 2), right: X(center + mega.nitro.width / 2),
+  left: X(mega.left), right: X(mega.right),
   back: Z(mega.foot + mega.nitro.gap), front: Z(mega.foot + mega.nitro.gap + mega.nitro.length),
   vx: 0, vz: -1, nitroHeight: H(end.height),
 };

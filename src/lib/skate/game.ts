@@ -7,7 +7,7 @@ import { DeckContacts } from "./collision";
 import { canStall, DropIn } from "./dropIn";
 import { BoardFlip } from "./flip";
 import { SkateInput, type SkateFlick } from "./input";
-import { BOARD_LENGTH, createPark, type Park, type Ramp } from "./park";
+import { BOARD_LENGTH, contains, createPark, type Park, type Ramp } from "./park";
 import { angleTo, axle, ride, spawnBoard, Trucks, underMonitor, type SkateBoard } from "./ride";
 import { contact, landing, slopeAt, slopeFrame, tangentVelocity } from "./surface";
 import { BOARD_SHAPE, supportPose, surfacePose } from "./support";
@@ -372,9 +372,10 @@ export class SkateGame {
       && b.x > west.left - axle && b.z >= west.back && b.z <= west.front && b.vy < 0 && b.y <= west.profile[0][1])
       b.x = west.left;
     const supported = park.supported(b.x, b.z);
-    b.ground = !supported ? 0 : park.terrain?.includes(b.x, b.z)
-      ? sweptLanding(park.ramps, b, x, before, z)
-      : park.groundHeight(b.x, b.z, Math.max(before, b.y) + SKATE_COLLISION.step, surface);
+    const ceiling = Math.max(before, b.y) + SKATE_COLLISION.step;
+    const layer = park.terrain?.layer(b.x, b.z, ceiling);
+    b.ground = !supported ? 0 : layer ? sweptLanding(layer, b, x, before, z)
+      : park.groundHeight(b.x, b.z, ceiling, surface);
     const touching = supported && b.y <= b.ground;
     if (touching) b.y = b.ground;
     if (flight.kind === "pop" && !flight.overRail) {
@@ -393,6 +394,9 @@ export class SkateGame {
     if (flight.kind === "pop" && !flight.styled) this.scorePop(flight, stationary);
     if (flight.quarterAir && (flight.kind === "pop" || flight.styled))
       this.emit({ type: "trick", name: "Quarter Air", points: 220 });
+    const { gallery } = park;
+    if (gallery && flight.quarterAir && flight.x > gallery.right && contains(gallery, b.x, b.z) && b.ground >= gallery.top)
+      this.emit({ type: "trick", name: "Gallery Transfer", points: 650 });
     const halfTurns = Math.round(Math.abs(b.heading - flight.heading) / Math.PI);
     if (halfTurns && Math.abs(Math.abs(b.heading - flight.heading) - halfTurns * Math.PI) < .48)
       this.emit({ type: "trick", name: halfTurns * 180 + " Spin", points: halfTurns * 150, stationary });

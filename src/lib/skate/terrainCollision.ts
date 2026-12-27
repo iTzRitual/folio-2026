@@ -93,6 +93,7 @@ export function resolveTerrain(surfaces: Surface[], b: SkateBoard, hull: BoardHu
   const { support: p } = b;
   let moved = false;
   for (const { ramp, height, faces, ring } of surfaces) {
+    if (ramp.base[0] && b.y < ramp.base[0]) continue;
     if (p.y + hull.low >= height || p.x + hull.maxX < ramp.left - skin || p.x + hull.minX > ramp.right + skin ||
         p.z + hull.maxZ < ramp.back - skin || p.z + hull.minZ > ramp.front + skin) continue;
     const seated = b.mode !== "air" && contains(ramp, b.x, b.z) && Math.abs(rampHeight(ramp, b.x, b.z) - b.y) < 1e-6;

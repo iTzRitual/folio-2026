@@ -18,7 +18,7 @@ function blocked(park: Park, x: number, y: number, z: number) {
     if (y < prop.top && y > prop.bottom && insideSolid(prop, x, z)) return true;
   }
   for (const ramp of park.ramps) {
-    if (!contains(ramp, x, z)) continue;
+    if (y < ramp.base[0] || !contains(ramp, x, z)) continue;
     const h = rampHeight(ramp, x, z);
     if (y < h + .006 && (ramp.kind !== "bridge" || y > h - .02)) return true;
   }
@@ -57,6 +57,7 @@ export class SkateCamera {
     const gap = transition.approach;
     let framing = 0;
     for (const ramp of this.park.ramps) {
+      if (this.park.gallery && (b.y >= this.park.gallery.bottom) !== !!ramp.base[0] && contains(this.park.gallery, b.x, b.z)) continue;
       if (ramp.halfpipe && !ramp.transition && contains(ramp, b.x, b.z)) {
         const [start] = ramp.profile, end = ramp.profile.at(-1)!;
         const bend = Math.sign(end[1] - start[1]);
@@ -112,10 +113,14 @@ export class SkateCamera {
     const length = lerp(follow.distance, crouch.distance, low) + .018 * b.boost + this.vert * (transition.distance + altitude * .79);
     const backX = -dx * length - dz * this.sway;
     const backZ = -dz * length + dx * this.sway + (b.wallRide ? .088 : 0);
+    const roof = park.gallery && b.y < park.gallery.bottom && contains(park.gallery, b.x, b.z) ? park.gallery.bottom
+      : park.ceiling && contains(park.ceiling, b.x, b.z) ? park.ceiling.height : Infinity;
+    const headroom = roof - SKATE.camera.clip * 2;
+    const cameraY = Math.min(this.lift + rise, headroom);
     let allowed = 1;
     for (let i = 1; i <= 16; i++) {
       const t = i / 16;
-      const y = lerp(b.y + .012, this.lift + rise, t);
+      const y = lerp(Math.min(b.y + .012, headroom), cameraY, t);
       if (blocked(park, b.x + backX * t, y, b.z + backZ * t)) {
         allowed = (i - 1) / 16;
         break;
@@ -123,10 +128,7 @@ export class SkateCamera {
     }
     this.arm = snap || allowed < this.arm ? allowed : damp(this.arm, allowed, 10, dt);
     const offset = (1 - this.arm) * follow.closeLift;
-    chase.position.set(b.x + backX * this.arm, this.lift + rise + offset, b.z + backZ * this.arm);
-    if (park.ceiling && contains(park.ceiling, b.x, b.z)) {
-      chase.position.y = Math.min(chase.position.y, park.ceiling.height - SKATE.camera.clip * 2);
-    }
+    chase.position.set(b.x + backX * this.arm, Math.min(cameraY + offset, headroom), b.z + backZ * this.arm);
     const ahead = lerp(follow.lead, crouch.lead, low) * lerp(follow.closeLead, 1, this.arm ** 3) * (1 - this.vert * .95);
     const targetY = lerp(this.lift, b.y, follow.float) + follow.focus - this.vert * altitude * .34;
     chase.target.set(b.x + dx * ahead, targetY, b.z + dz * ahead);

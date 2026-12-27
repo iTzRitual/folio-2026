@@ -1,4 +1,5 @@
 import { CONFIG } from "@/config/constants";
+import { KLODZKO } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
 import { SKATE_SOLIDS as shapes } from "@/config/skateSolids";
 import { mobileSpeakers } from "@/lib/workstationFrame";
@@ -23,7 +24,7 @@ export type Solid = {
 type Position = { x: number; y: number; z: number };
 type Box = readonly [left: number, right: number, back: number, front: number, bottom: number, top: number];
 
-export function createSolids(portrait: boolean, tablet = 0): Solid[] {
+export function createSolids(portrait: boolean, tablet = 0, gallery = false): Solid[] {
   const w = CONFIG.workstation, mobile = CONFIG.mobile.DESK;
   const solids: Solid[] = [];
   const radians = Math.PI / 180;
@@ -104,7 +105,19 @@ export function createSolids(portrait: boolean, tablet = 0): Solid[] {
 
   group("Window", w.WINDOW_POSITION)(shapes.sill);
   group("SillPlant", w.PLANT_POSITION)(shapes.pot);
-  const deck = group("WallSkateboard", portrait ? mobile.BOARD : w.SKATEBOARD_POSITION);
+  const { hanging } = KLODZKO;
+  if (gallery) {
+    const frame = (name: string, point: Position, size: { x: number; y: number }) => {
+      group(name, point)([-size.x / 2, size.x / 2, -.007, .012, -size.y / 2, size.y / 2]);
+    };
+    const shift = tablet * mobile.FRAME_OFFSET_TABLET;
+    frame("RonaldoArtwork", portrait ? { ...mobile.RONALDO_FRAME, x: mobile.RONALDO_FRAME.x + shift }
+      : { ...w.ARTWORK_RONALDO_POSITION, y: hanging.ronaldo }, w.ARTWORK_RONALDO_SIZE);
+    frame("PortraitArtwork", portrait ? { ...mobile.PORTRAIT_FRAME, x: mobile.PORTRAIT_FRAME.x + shift, y: hanging.mobilePortrait }
+      : { ...w.ARTWORK_PORTRAIT_POSITION, y: hanging.portrait }, w.ARTWORK_PORTRAIT_SIZE);
+  }
+  const deck = group("WallSkateboard", portrait
+    ? { ...mobile.BOARD, y: gallery ? hanging.mobileBoard : mobile.BOARD.y } : w.SKATEBOARD_POSITION);
   for (const part of shapes.wallSkateboard) deck(part);
   return solids;
 }

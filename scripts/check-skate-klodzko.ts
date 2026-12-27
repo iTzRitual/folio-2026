@@ -1,3 +1,4 @@
+import "./check-skate-gallery";
 import "./check-skate-halfpipe";
 import "./check-park-builder";
 import "./check-skate-nitro";
@@ -22,7 +23,7 @@ import { frameMobileMonitor } from "@/lib/workstationFrame";
 const near = (a: number, b: number, tolerance = 1e-6) =>
   assert(Math.abs(a - b) <= tolerance, `Expected ${b}, measured ${a}`);
 const park = createPark(false);
-const { base, stages } = klodzkoGeometry(park);
+const { base, stages, gallery } = klodzkoGeometry(park);
 const material = new MeshBasicMaterial();
 const pavement = [base, ...stages.slice(0, -1)].map(geometry => new Mesh(geometry, material));
 const ray = new Raycaster(new Vector3(0, 1, 0), new Vector3(0, -1, 0));
@@ -44,7 +45,7 @@ for (const x of [-.61, -.2, .14, .5, 1]) {
 }
 near((X(35) - X(0)) / (Z(14) - Z(0)), 2.5);
 assert.equal(park.boosts.length, 1);
-assert(park.ramps.every(ramp => (ramp.back >= Z(0) - 1e-8 || ramp.left >= X(pipe.west) - 1e-8) && ramp.front <= Z(14) + 1e-8));
+assert(park.ramps.every(ramp => (ramp.back >= Z(0) - 1e-8 || ramp.left >= X(ramp.base[0] ? KLODZKO.gallery.left : pipe.west) - 1e-8) && ramp.front <= Z(14) + 1e-8));
 assert.deepEqual(park.rails.map(rail => rail.name), ["Flat Rail", "Pad Rail", "A-Frame Rail", "Down Rail"]);
 assert(!park.supported(X(-1), Z(.2)));
 assert(park.supported(X(-2), Z(5)));
@@ -224,7 +225,7 @@ for (const portrait of [true, false]) {
     near(park.groundHeight(x, z), resized.groundHeight(x, z));
   }
 }
-for (const geometry of [base, ...stages]) geometry.dispose();
+for (const geometry of [base, ...stages, gallery]) geometry.dispose();
 material.dispose();
 
 const events: SkateEvent[] = [];
@@ -232,11 +233,11 @@ const game = new SkateGame(false, event => events.push(event));
 const { input, board } = game;
 const lines = makeGrindLines(game.park);
 const trick = (name: string) => events.some(event => event.type === "trick" && event.name === name);
-function start(x: number, z: number, heading: number, speed = .42) {
+function start(x: number, z: number, heading: number, speed = .42, ceiling = park.gallery!.bottom) {
   input.clear();
   game.reset();
   events.length = 0;
-  const y = game.park.groundHeight(x, z);
+  const y = game.park.groundHeight(x, z, ceiling);
   Object.assign(board, { x, z, y, ground: y, heading, yaw: heading, speed,
     vx: Math.cos(heading) * speed, vz: -Math.sin(heading) * speed });
   supportPose(game.park, board, heading, 0, 0, undefined, board.support);
@@ -262,12 +263,12 @@ for (const [x, z] of rim) {
 }
 assert(lipSpeeds[0] > lipSpeeds.at(-1)! * 1.7);
 
-assert.equal(lines.length, 21);
+assert.equal(lines.length, 22);
 for (const line of lines) for (const sign of [-1, 1]) {
   const at = sign < 0 ? line.end - .003 : line.start + .003;
   const { dx, dz, cross } = lineFrame(line, at);
   const heading = Math.atan2(-sign * dz, sign * dx);
-  start(line.axis === "x" ? at : cross, line.axis === "z" ? at : cross, heading, line.length > 1 ? .64 : .42);
+  start(line.axis === "x" ? at : cross, line.axis === "z" ? at : cross, heading, line.length > 1 ? .64 : .42, line.heightAt(at) + .001);
   Object.assign(board, { mode: "air", vy: -.45, y: line.heightAt(at) + .001 });
   const grind = catchGrind(lines, board, input, false);
   assert(grind && grind.line === line, `Missed ${line.name} in direction ${sign}`);
@@ -356,7 +357,7 @@ for (let z = alcove.back + .001; z < Z(.1); z += .0129) {
   for (let x = X(mini.toe) + .001; x < park.bounds.right; x += .007) {
     ray.ray.origin.set(x, 1, z);
     const [hit] = ray.intersectObjects(pavement, false);
-    const y = park.groundHeight(x, z);
+    const y = park.groundHeight(x, z, x < X(mega.left) ? park.gallery!.bottom : Infinity);
     if (y > 0) near(hit.point.y, y, H(.003));
     if (x >= X(31.3) && z > Z(mega.foot)) near(y, H(end.height));
     if (x > X(alcove.wall) && z < Z(mega.foot)) near(y, park.groundHeight(X(35), z));
@@ -393,12 +394,16 @@ for (const z of [-.25, -.15]) {
   assert(board.vy > .15);
   near(board.y, H(end.height));
 }
-for (const dir of [-1, 1]) {
-  start(X(36.75), Z(dir * 6), Math.PI / 2 * dir);
-  assert.equal(advance(226), "ride");
-  assert((board.z - Z(0)) * dir < -H(5));
-  near(board.y, H(end.height));
-}
+start(X(36.75), Z(-6), -Math.PI / 2);
+assert.equal(advance(226), "ride");
+assert(board.z > Z(5) && !board.nitro);
+near(board.y, H(end.height));
+start(X(36.75), Z(6), Math.PI / 2);
+assert.equal(advance(175), "ride");
+assert(board.nitro && board.z < Z(-3) && board.z > Z(mega.foot));
+near(board.y, H(end.height));
+advance(180);
+assert(trick("Ceiling Tap") && board.vz > 0);
 start(X(24.4), Z(13.2), -Math.PI / 2);
 assert.equal(advance(44), "fall");
 start(X(8.5), Z(10.6), 0, .6);
@@ -446,6 +451,7 @@ for (const [x, z, heading, speed, pop, flick, turns] of [
     if (board.z >= Z(0)) assert(board.y >= game.park.groundHeight(board.x, board.z) - .0003);
     hull.update(p, board.steer);
     for (const ramp of game.park.ramps) {
+      if (p.y + hull.high <= ramp.base[0]) continue;
       if (p.x + hull.maxX < ramp.left || p.x + hull.minX > ramp.right ||
         p.z + hull.maxZ < ramp.back || p.z + hull.minZ > ramp.front) continue;
       for (let j = 0; j < hull.points.length; j += 3) {

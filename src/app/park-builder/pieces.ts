@@ -41,7 +41,7 @@ export function pieceShape({ type, width: w, depth: d, height: h }: Item, paint:
   };
 
   if (type === "nitro") {
-    const pad = createNitroSurface(paint);
+    const pad = createNitroSurface(paint, 1);
     pad.scale.set(w / pad.geometry.parameters.width, d / pad.geometry.parameters.height, 1);
     pad.position.set(0, .018, 0);
     root.add(pad);

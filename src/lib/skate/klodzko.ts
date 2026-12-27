@@ -1,5 +1,5 @@
 import { KLODZKO as site } from "@/config/skateKlodzko";
-import { atDepth, clip, east, H, join, megaLip, mini, nitroStrip, outline, pipe, radialBump, streetlights, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
+import { atDepth, clip, east, gallery, H, join, megaLip, mini, nitroStrip, outline, pipe, radialBump, streetlights, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
 import { profileHeight } from "./course";
 import type { Bend, Course, Edge, PlanPoint, Point, Profile, Rail, Ramp } from "./course";
 
@@ -68,7 +68,7 @@ function fence(name: string, z: number, p: Profile, posts: number, base: number,
 export function createKlodzko(): Course {
   const ramps: Ramp[] = [], edges: Edge[] = [];
   function add(drop: number, finish: Ramp["finish"], axis: Ramp["axis"], profile: Profile, min: number, max: number,
-    options: { rim?: Ramp["rim"]; bend?: Bend; local?: boolean; quarter?: boolean } = {}) {
+    options: { rim?: Ramp["rim"]; bend?: Bend; local?: boolean; quarter?: boolean; base?: number } = {}) {
     const { rim, bend } = options;
     const curve = scale(profile, options.local ? "local" : axis);
     const start = curve[0][0], stop = curve.at(-1)![0];
@@ -76,7 +76,7 @@ export function createKlodzko(): Course {
       ? { left: start, right: stop, back: Z(min), front: Z(max) }
       : { left: X(min), right: X(max), back: start, front: stop };
     const ramp: Ramp = { ...box, axis, kind: options.quarter ? "quarter" : "bank", drop,
-      profile: curve, base: curve.map(() => 0), finish, rim, bend };
+      profile: curve, base: curve.map(() => options.base ?? 0), finish, rim, bend };
     ramps.push(ramp);
     return ramp;
   }
@@ -153,7 +153,10 @@ export function createKlodzko(): Course {
     const z = mouthZ + t * (mega.foot - mouthZ);
     return [z, halfpipe.height + (end.height - halfpipe.height) * shoulderBlend(Z(z))];
   });
-  add(1, "deck", "z", [[rearWall, halfpipe.height], ...taper], pipe.east, mega.left);
+  const support = mega.left - site.gallery.web;
+  add(1, "deck", "z", flat(rearWall, mouthZ, halfpipe.height), pipe.east, support);
+  add(1, "deck", "z", flat(rearWall, mouthZ, site.gallery.height - site.gallery.thickness), support, mega.left);
+  add(1, "deck", "z", taper, pipe.east, mega.left);
   const ribbon = add(1, "bank", "x", short, mega.foot, mini.cz, { quarter: true });
   add(1, "bank", "x", endCurve, mini.cz, 0, { bend: mini.turn, local: true });
   const corner: PlanPoint[] = [
@@ -166,12 +169,29 @@ export function createKlodzko(): Course {
     bend: clip(v => atDepth(corner, v), () => X(deckEnd), "z"),
   });
   const lipZ = (megaLip - origin.z) / unit;
+  const upper = site.gallery;
+  const copingHeight = upper.height + upper.rise;
+  const extension = copingHeight - end.height - mega.rise;
+  const tangent = Math.tan(PI / (4 * mega.segments)) / mega.rise;
+  const run = (mega.foot - lipZ) / (1 + extension * tangent);
   const bigWall = samples(mega.segments, t => {
     const angle = PI / 2 * t;
-    return [lipZ + (mega.foot - lipZ) * (1 - cos(angle)), end.height + mega.rise * (1 - sin(angle))];
+    return [mega.foot - run * cos(angle), end.height + mega.rise * (1 - sin(angle))];
   });
-  add(1, "bank", "z", bigWall, mega.left, mega.right, { quarter: true });
-  add(1, "deck", "z", flat(rearWall, lipZ, end.height + mega.rise), mega.left, mega.right);
+  bigWall.unshift([lipZ, copingHeight]);
+  add(1, "bank", "z", bigWall, mega.left, mega.right, { quarter: true }).mega = true;
+  add(1, "deck", "z", flat(rearWall, lipZ, copingHeight), mega.left, mega.right);
+  const raised = { base: gallery.bottom };
+  const entryZ = lipZ + upper.run;
+  const topCurve = samples(48, t => {
+    const angle = PI / 2 * t;
+    return [lipZ + upper.run * (1 - cos(angle)), upper.height + upper.rise * (1 - sin(angle))];
+  });
+  const transfer = add(1, "bank", "z", topCurve, upper.wall, mega.left, { ...raised, quarter: true });
+  coping("Gallery Coping", transfer);
+  add(1, "deck", "z", flat(rearWall, lipZ, copingHeight), upper.wall, mega.left, raised);
+  add(1, "deck", "z", flat(entryZ, upper.front, upper.height), upper.wall, mega.left, raised);
+  add(1, "deck", "z", flat(rearWall, upper.front, upper.height), upper.left, upper.wall, raised);
   const [vertStart, vertEnd] = end.vert;
   add(1, "bank", "x", rollIn(end.channel), end.width, vertStart);
   add(1, "bank", "x", rollIn(end.bank), vertEnd, depth);
@@ -245,7 +265,7 @@ export function createKlodzko(): Course {
     ramps, rails, edges, boosts: [nitroStrip], supported: outline, wallRide: () => false, bounds: site.bounds,
     ceiling: { ...site.bounds, left: X(site.alcove.wall), back: site.alcove.back,
       front: site.bounds.front + site.alcove.overrun, height: site.alcove.ceiling },
-    fixtures: streetlights,
+    fixtures: streetlights, gallery,
     onTerrain: (x, z) => z >= origin.z || x >= ribbon.left ||
       (x >= X(pipe.west) && z <= Z(mouthZ)) || (x >= X(rightToe) && z <= Z(mega.foot)),
     spawn: { x: X(site.spawn.x), z: Z(site.spawn.z), yaw: 0 },

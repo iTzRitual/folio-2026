@@ -156,11 +156,15 @@ export class Viewport {
       const plates = Array.from(this.nodes.values()).filter(e => e.item.id && isDeck(e.item.type));
       const [hit] = this.ray.intersectObjects(plates.map(entry => entry.node));
       const support = plates.find(entry => entry.node === hit?.object.parent);
+      const upper = this.site.upperLevel(item.x, item.z);
       if (support && hit.point.y >= p.y - .01) {
         item.x = measure("x", hit.point.x, snap);
         item.z = measure("z", hit.point.z, snap);
         item.basis = "desk";
         item.lift = measure("lift", this.elevation(support.item));
+      } else if (upper !== undefined && p.y >= KLODZKO.gallery.height - .01) {
+        item.basis = "desk";
+        item.lift = measure("lift", upper);
       }
     }
     return item;
@@ -184,7 +188,7 @@ export class Viewport {
     if (this.mode === "side") return this.ray.ray.origin.clone().setZ(this.aim.z);
     if (elevation === undefined) {
       for (const hit of this.ray.intersectObject(this.site.model)) {
-        if (hit.object.parent?.visible && hit.object.parent.parent?.visible) return hit.point;
+        if (hit.object.visible && hit.object.parent?.visible && hit.object.parent.parent?.visible) return hit.point;
       }
     }
     plane.constant = -(elevation ?? 0);
@@ -230,10 +234,14 @@ export class Viewport {
     this.frame();
   }
 
-  set(plan: Plan, selected: number | null, grid: boolean) {
+  set(plan: Plan, selected: number | null, grid: boolean, upper: boolean) {
     this.selected = selected;
     this.site.grid.visible = grid;
     this.site.setBase(plan.base === "klodzko");
+    if (this.site.upper.visible !== upper) {
+      this.site.upper.visible = upper;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
     this.site.model.updateMatrixWorld();
     for (const id of this.nodes.keys()) if (!plan.items.some(item => item.id === id)) this.remove(id);
     for (const item of plan.items) {

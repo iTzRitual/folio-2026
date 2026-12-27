@@ -169,7 +169,7 @@ export function Session({ portrait, audio, close }: {
       <boxGeometry args={[voidSize, voidSize, voidSize]} />
       <meshBasicMaterial color={CONFIG.workstation.STUDIO_VOID.color} side={BackSide} depthWrite={false} fog={false} toneMapped={false} />
     </mesh>
-    <SkatePark park={run.game.park} time={run.time} />
+    <SkatePark park={run.game.park} board={run.game.board} time={run.time} portrait={portrait} />
     <Board run={run} reduced={reduced} feed={rig.feed} />
     {!reduced && <Sparks run={run} />}
     <Html calculatePosition={origin} onOcclude={() => {}} wrapperClass="workstation-control-overlay" zIndexRange={[6, 6]}>

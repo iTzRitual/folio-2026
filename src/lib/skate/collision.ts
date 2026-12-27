@@ -97,7 +97,7 @@ export class DeckContacts {
           }
           b.ground = ground;
         }
-        if (!pass && park.terrain.includes(b.x + hull.maxX, b.z + hull.maxZ) && b.mode !== "grind" && this.followSurface(park, b)) continue;
+        if (!pass && park.terrain.layer(b.x + hull.maxX, b.z + hull.maxZ, b.y + step) && b.mode !== "grind" && this.followSurface(park, b)) continue;
       } else for (const ramp of park.ramps) {
         const pose = b.support;
         if (pose.x + hull.maxX < ramp.left || pose.x + hull.minX > ramp.right ||

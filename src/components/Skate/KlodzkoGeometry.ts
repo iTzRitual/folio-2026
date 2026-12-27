@@ -157,7 +157,7 @@ function trimmed(model: Model, ramp: Ramp, ring: Vector3[]) {
   }
 }
 
-function surface(model: Model, ramp: Ramp) {
+function surface(model: Model, ramp: Ramp, floor = 0) {
   const rows = ramp.profile.map(([u, y]) => rampRows(ramp, u).map(p => vertex(p, ramp.transition ? rampHeight(ramp, p[0], p[1]) : y)));
   const ring = perimeter(rows);
   if (ramp.rim && ramp.rim !== "step") return trimmed(model, ramp, ring);
@@ -170,10 +170,23 @@ function surface(model: Model, ramp: Ramp) {
       model.triangle(a[i - 1], b[i], a[i], true);
     }
   }
-  model.walls(ring, ring.map(v => v.clone().setY(0)), ramp.rim === "step" ? paint.steel : paint.wall);
+  if (!floor || ring.some(v => v.y > floor))
+    model.walls(ring, ring.map(v => v.clone().setY(floor)), ramp.rim === "step" ? paint.steel : paint.wall);
 }
 
-function hardware(model: Model, course: Course) {
+function gallerySlab(model: Model, { left, right, back, front, top, bottom }: NonNullable<Course["gallery"]>) {
+  const ring = (y: number) => [new Vector3(left, y, back), new Vector3(left, y, front),
+    new Vector3(right, y, front), new Vector3(right, y, back)];
+  const rim = ring(top - H(cap.rim));
+  const bevel = ring(bottom + H(cap.thickness));
+  const base = ring(bottom);
+  model.walls(ring(top), rim, paint.lip);
+  model.walls(rim, bevel, paint.wall);
+  model.walls(bevel, base, paint.edge);
+  model.quad(base[0], base[3], base[2], base[1], paint.base);
+}
+
+function hardware(model: Model, gallery: Model, course: Course) {
   for (const edge of course.edges!) {
     if (edge.kind !== "coping") continue;
     const radius = H(site.coping);
@@ -181,7 +194,8 @@ function hardware(model: Model, course: Course) {
       const cross = edge.trace?.[i][1] ?? edge.cross;
       return edge.axis === "x" ? new Vector3(s, y - radius * .4, cross) : new Vector3(cross, y - radius * .4, s);
     });
-    model.pipe(rim, radius, edge.inside === 1 ? paint.pipe : paint.steel);
+    const stage = edge.ramp.base[0] ? gallery : model;
+    stage.pipe(rim, radius, edge.inside === 1 ? paint.pipe : paint.steel);
   }
   const ground = (x: number, z: number) => groundAt(course.ramps, x, z);
   for (const rail of course.rails) for (const tube of railSections(rail, ground)) {
@@ -195,9 +209,14 @@ function hardware(model: Model, course: Course) {
 
 export function klodzkoGeometry(course: Course) {
   const base = new Model();
+  const gallery = new Model();
   slab(base);
+  if (course.gallery) gallerySlab(gallery, course.gallery);
   const stages = SKATE_PARK.landings.map(() => new Model());
-  for (const ramp of course.ramps) surface(stages[ramp.drop], ramp);
-  hardware(stages.at(-1)!, course);
-  return { base: base.geometry(), stages: stages.map(stage => stage.geometry()) };
+  for (const ramp of course.ramps) {
+    if (ramp.base[0] && course.gallery) surface(gallery, ramp, course.gallery.top);
+    else surface(stages[ramp.drop], ramp);
+  }
+  hardware(stages.at(-1)!, gallery, course);
+  return { base: base.geometry(), stages: stages.map(stage => stage.geometry()), gallery: gallery.geometry() };
 }

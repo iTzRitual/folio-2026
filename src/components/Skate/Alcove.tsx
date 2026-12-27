@@ -6,29 +6,43 @@ import { KLODZKO } from "@/config/skateKlodzko";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { Block } from "../WorkstationPrimitives";
 
-const { alcove, recess, bounds } = KLODZKO;
+const { alcove, recess, bounds, hanging } = KLODZKO;
 const { RIGHT_WALL_X, RIGHT_WALL_DEPTH, RIGHT_WALL_COLOR, WALL_SIZE } = CONFIG.workstation;
 const { ceiling, sill, trim } = alcove;
 const front = bounds.front + alcove.overrun;
 
-function movePanel(room: Object3D) {
+function movePanel(room: Object3D, portrait: boolean) {
   const panel = room.getObjectByName("RightSideWall");
   if (!panel) return;
   const start = panel.position.x;
+  const support = panel.parent!.position.y;
+  const hangings: [Object3D, number, number][] = [];
+  function lift(name: string, y: number) {
+    const item = room.getObjectByName(name);
+    if (item) hangings.push([item, item.position.y, support + y]);
+  }
+  if (portrait) {
+    lift("PortraitArtwork", hanging.mobilePortrait);
+    lift("WallSkateboard", hanging.mobileBoard);
+  } else {
+    lift("PortraitArtwork", hanging.portrait);
+    lift("RonaldoArtwork", hanging.ronaldo);
+  }
   const lighting = room.getObjectByName("RoomLighting");
   let shadow = lighting?.getObjectByName("Shadow_side");
   let shadowX = shadow?.position.x ?? 0;
   return (amount: number) => {
-    panel.position.x = start + amount;
+    panel.position.x = start + amount * recess;
+    for (const [item, from, to] of hangings) item.position.y = MathUtils.lerp(from, to, amount);
     if (!shadow?.parent?.parent) {
       shadow = lighting?.getObjectByName("Shadow_side");
       shadowX = shadow?.position.x ?? 0;
     }
-    if (shadow) shadow.position.x = shadowX + amount;
+    if (shadow) shadow.position.x = shadowX + amount * recess;
   };
 }
 
-export function Alcove({ time }: { time: RefObject<number> }) {
+export function Alcove({ time, portrait }: { time: RefObject<number>; portrait: boolean }) {
   const opening = useRef<Group>(null);
   const move = useRef<ReturnType<typeof movePanel>>(undefined);
   const { workstation } = useDebugSettings();
@@ -42,20 +56,20 @@ export function Alcove({ time }: { time: RefObject<number> }) {
     let room: Object3D | null = opening.current;
     while (room && room.name !== "WorkstationEnvironment") room = room.parent;
     if (!room) return;
-    const slide = movePanel(room);
+    const slide = movePanel(room, portrait);
     move.current = slide;
     return () => {
       slide?.(0);
       move.current = undefined;
     };
-  }, []);
+  }, [portrait]);
 
   useFrame(() => {
     if (!opening.current) return;
     const amount = MathUtils.smootherstep(time.current, 0, alcove.open);
     opening.current.visible = amount > 0;
     opening.current.scale.x = amount;
-    move.current?.(amount * recess);
+    move.current?.(amount);
   }, .62);
 
   return <group name="SkateAlcove" ref={opening} position-x={RIGHT_WALL_X}>

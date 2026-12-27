@@ -152,6 +152,7 @@ export class Obstacles {
     if (b.mode === "fall" || b.mode === "bail" || b.wallRide) return false;
     if (this.objects[0] !== park.solids[0]) {
       this.objects = [...park.solids, ...(park.fixtures ?? []), ...railParts(park)];
+      if (park.gallery) this.objects.push(park.gallery);
       this.contacts.clear();
     }
     const pose = b.support;

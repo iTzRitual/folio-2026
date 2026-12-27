@@ -10,7 +10,8 @@ import { streetlightModel } from "@/components/Skate/StreetlightModel";
 import { PARK_BUILDER } from "@/config/parkBuilder";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
-import { streetlights, X, Z } from "@/lib/skate/klodzkoPlan";
+import { gallery, streetlights, X, Z } from "@/lib/skate/klodzkoPlan";
+import { contains } from "@/lib/skate/course";
 import { createPark, type Park } from "@/lib/skate/park";
 import { box } from "./pieces";
 
@@ -104,11 +105,13 @@ export function buildSite(refresh: () => void) {
   const grid = groundGrid();
   scene.add(grid, model);
   scene.background = new Color(colors.ground);
-  const { base, stages } = klodzkoGeometry(park);
+  const { base, stages, gallery: galleryModel } = klodzkoGeometry(park);
   const map = concreteMap(park);
   const pavement = new MeshStandardMaterial({ vertexColors: true, roughness: .95 });
   const concrete = new MeshStandardMaterial({ vertexColors: true, map, roughness: .95 });
   const slab = new Mesh(base, concrete);
+  const upper = new Mesh(galleryModel, pavement);
+  obstacles.add(upper);
   const edge = (bounds.right - desk.right) / 2;
   box(flat, new MeshStandardMaterial({ color: KLODZKO.concrete.flat }), 2 * edge, desk.thickness, origin.z - alcove.back,
     desk.right + edge, -desk.thickness / 2, (origin.z + alcove.back) / 2);
@@ -141,7 +144,7 @@ export function buildSite(refresh: () => void) {
   sunlight.shadow.bias = -.00012;
   scene.add(sunlight, sunlight.target, new HemisphereLight("#f4f6ff", "#999da9", 1.89));
   return {
-    scene, grid, model, sunlight, paint,
+    scene, grid, model, sunlight, paint, upper,
     alignGrid(side: boolean) {
       grid.rotation.x = side ? 0 : -Math.PI / 2;
       grid.position.set(0, side ? 0 : -desk.thickness / unit - .08, side ? -75 : 0);
@@ -153,8 +156,11 @@ export function buildSite(refresh: () => void) {
     },
     level(x: number, z: number) {
       const px = X(x), pz = Z(z);
-      if (flat.visible && (pz >= seam || px > desk.right)) return 0;
-      return park.groundHeight(px, pz) / unit;
+      if (flat.visible) return pz >= seam || px > desk.right ? 0 : park.deskHeight(px, pz, Infinity) / unit;
+      return park.groundHeight(px, pz, contains(gallery, px, pz) ? gallery.bottom : Infinity) / unit;
+    },
+    upperLevel(x: number, z: number) {
+      if (upper.visible && obstacles.visible && contains(gallery, X(x), Z(z))) return park.groundHeight(X(x), Z(z)) / unit;
     },
   };
 }

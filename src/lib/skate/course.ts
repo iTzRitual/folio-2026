@@ -18,6 +18,7 @@ export type Ramp = ParkBox & {
   base: readonly number[];
   drop: number;
   halfpipe?: boolean;
+  mega?: boolean;
   bend?: Bend;
   transition?: { heights: readonly number[]; blend(frame: Frame, z: number): number };
   finish?: "bank" | "deck" | "tread" | "wall" | "flat";
@@ -54,6 +55,7 @@ export type Course = {
   rails: Rail[];
   edges?: Edge[];
   fixtures?: readonly Solid[];
+  gallery?: Solid;
   ceiling?: ParkBox & { height: number };
   onTerrain?: (x: number, z: number) => boolean;
   gaps: (ParkBox & { name: string; points: number; leftMargin?: number })[];

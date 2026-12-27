@@ -23,7 +23,7 @@ export class SkateRoutes {
       return;
     }
     const monitor = this.park.walls[0];
-    if (b.z < monitor.back) {
+    if (b.z < monitor.back && (!this.park.gallery || b.y < this.park.gallery.bottom)) {
       this.approach = this.origin = undefined;
       const side = b.x <= monitor.left ? -1 : b.x >= monitor.right ? 1 : 0;
       if (!side) return;

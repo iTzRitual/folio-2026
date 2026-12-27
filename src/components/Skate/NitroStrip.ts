@@ -1,17 +1,20 @@
-import { Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader, type Texture } from "three";
+import { Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture } from "three";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { nitroStrip } from "@/lib/skate/klodzkoPlan";
 
 export function loadNitroMap(onLoad?: () => void) {
   const map = new TextureLoader().load(KLODZKO.mega.nitro.paint, onLoad);
   map.colorSpace = SRGBColorSpace;
+  map.wrapS = RepeatWrapping;
   map.anisotropy = 4;
   return map;
 }
 
-export function createNitroSurface(map: Texture) {
+export function createNitroSurface(map: Texture, arrows: number = KLODZKO.mega.nitro.arrows) {
   const { left, right, back, front, nitroHeight } = nitroStrip;
   const geometry = new PlaneGeometry(right - left, front - back);
+  const uv = geometry.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * arrows);
   const material = new MeshStandardMaterial({
     map, transparent: true, opacity: .8, roughness: 1, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,

@@ -137,11 +137,9 @@ export class Trucks {
     for (const zone of park.boosts) {
       if (zone.nitroHeight === undefined || !contains(zone, b.x, b.z) ||
         Math.abs(b.ground - zone.nitroHeight) > SKATE_COLLISION.skin) continue;
-      const { pull, entry, cone } = ride.nitro;
-      const delta = angleTo(b.heading, Math.atan2(-zone.vz, zone.vx));
-      if (Math.abs(delta) > cone || b.vx * zone.vx + b.vz * zone.vz < entry) continue;
-      this.angular *= Math.exp(-pull * dt);
-      b.heading += delta * (1 - Math.exp(-pull * dt));
+      const { entry, cone } = ride.nitro;
+      const facing = Math.cos(b.heading) * zone.vx - Math.sin(b.heading) * zone.vz;
+      if (facing < Math.cos(cone) || b.vx * zone.vx + b.vz * zone.vz < entry) continue;
       return true;
     }
     return false;
@@ -186,7 +184,8 @@ export class Trucks {
     const speed = Math.abs(longitudinal);
     const steer = lerp(ride.pivot, ride.turn, clamp(speed / ride.carveSpeed, 0, 1));
     const stability = lerp(1, ride.highSpeedTurn, MathUtils.smoothstep(speed, ride.cruise, ride.turbo));
-    const turn = this.steer(b, input.x, underMonitor(park, b) ? ride.tunnelTurn : b.sliding ? SKATE_SLIDE.steerRate : steer * stability, pipe);
+    const rate = b.nitro ? ride.nitro.turn : steer * stability;
+    const turn = this.steer(b, input.x, underMonitor(park, b) ? ride.tunnelTurn : b.sliding ? SKATE_SLIDE.steerRate : rate, pipe);
 
     const gravity = ride.gravity * slope / scale;
     const along = forward * dx - across * dz;
@@ -220,7 +219,11 @@ export class Trucks {
       longitudinal -= gravity * along * (1 - assist) * dt;
       longitudinal *= 1 - Math.abs(turn) * ride.carveDrag;
     }
-    let slip = (lateral + longitudinal * Math.sin(turn) * .32 - gravity * side * dt) * Math.exp(-ride.grip * dt);
+    const alongWall = ramp?.mega && vx === 0 && vz < 0 && (
+      (forward < 0 && b.x - ramp.left < BOARD_SHAPE.halfLength) ||
+      (forward > 0 && ramp.right - b.x < BOARD_SHAPE.halfLength));
+    const grip = alongWall ? 1 : Math.exp(-ride.grip * dt);
+    let slip = (lateral + longitudinal * Math.sin(turn) * .32 - gravity * side * dt) * grip;
     if (!longitudinal && Math.abs(slip) < 1e-6) slip = 0;
     const limit = b.nitro ? ride.nitro.speed : pipe ? ride.halfpipe.limit :
       Math.min(ride.turbo + ride.boostGain, Math.max(ride.turbo, Math.abs(target), speed));
@@ -247,6 +250,14 @@ export class Trucks {
     const next = contact(park, b);
     const launch = ramp && path?.release !== undefined && x === b.x && z === b.z
       ? { ramp, slope: path.release } : undefined;
+    if (launch?.ramp.mega && b.vz < 0) {
+      const speed = Math.hypot(b.vx, b.vz);
+      const climb = b.ground - launch.ramp.profile.at(-1)![1];
+      const approach = Math.sqrt(speed ** 2 + 2 * ride.gravity * climb);
+      const span = speed * Math.sin(ride.nitro.cone);
+      b.vx = clamp(approach * Math.cos(b.heading), -span, span);
+      b.vz = -Math.sqrt(speed ** 2 - b.vx ** 2);
+    }
     const grade = launch?.slope ?? slopeAt(next, b);
     const frame = slopeFrame(launch?.ramp ?? next, b);
     const normal = b.vx * frame.dx + b.vz * frame.dz;

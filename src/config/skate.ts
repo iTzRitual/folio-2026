@@ -47,7 +47,7 @@ export const SKATE = {
     boostTime: .58,
     boostGain: .13,
     boostCone: .96,
-    nitro: { speed: 2.61, acceleration: 14.2, pull: 22, entry: .075, cone: .54, rebound: .24, points: 750 },
+    nitro: { speed: 2.505, acceleration: 16.5, entry: .075, cone: .86, turn: .72, rebound: .24, points: 750 },
     pushWindow: .1,
     push: {
       tap: .04, stride: .085, duration: .15, carry: .28, maxSpeed: .73,

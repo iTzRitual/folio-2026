@@ -45,6 +45,7 @@ export function catchGrind(lines: readonly GrindLine[], b: SkateBoard, input: Sk
     const slope = line.slopeAt(along);
     const horizontal = b.vx * frame.dx + b.vz * frame.dz;
     const normal = b.vy - horizontal * slope;
+    if (air && line.kind === "coping" && !assisted && !weight && Math.abs(Math.sin(b.pitch)) > tuning.alignment) continue;
     const offset = b.y - line.heightAt(along);
     const contact = line.kind === "coping" ? tuning.copingContact : tuning.contact;
     if (offset > contact || (air && normal > 0) || offset < -contact + Math.min(0, normal) * dt) continue;

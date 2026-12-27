@@ -39,7 +39,7 @@ for (const [front, side] of [[halfpipe.front, walls[1]], [mega.foot, short]] as 
 for (let i = 1; i < 64; i++) {
   const z = Z(halfpipe.front + (mega.foot - halfpipe.front) * i / 64);
   const x = X(mini.toe + end.run / 2);
-  assert.deepEqual(park.ramps.filter(r => contains(r, x, z)), [shoulder]);
+  assert.deepEqual(park.ramps.filter(r => !r.base[0] && contains(r, x, z)), [shoulder]);
 }
 
 function enter(x: number, z: number, heading: number) {

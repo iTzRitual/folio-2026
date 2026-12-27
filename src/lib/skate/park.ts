@@ -66,7 +66,7 @@ export function insideSolid(solid: Solid, x: number, z: number) {
     && Math.abs(dx * solid.sin + dz * solid.cos) <= solid.halfZ;
 }
 
-function createDesk(portrait: boolean, tablet: number) {
+function createDesk(portrait: boolean, tablet: number, gallery: boolean) {
   const { desk, keyboard, roof } = SKATE_PARK;
   const w = CONFIG.workstation;
   const keyX = w.KEYBOARD_POSITION.x + (portrait ? CONFIG.mobile.DESK.KEYBOARD_OFFSET_X : 0);
@@ -79,12 +79,12 @@ function createDesk(portrait: boolean, tablet: number) {
   const { desktop, portrait: mobile, height, line } = SKATE_PARK.tunnel;
   const tunnel = { ...(portrait ? mobile : desktop), back, height, line };
   const { walls, cabinet } = obstacles(portrait, tunnel.front);
-  const solids = createSolids(portrait, tablet);
+  const solids = createSolids(portrait, tablet, gallery);
   const monitor = solids.find(s => s.surface === "roof")!;
   function setTablet(value: number) {
     if (!portrait || tablet === value) return;
     tablet = value;
-    solids.splice(0, solids.length, ...createSolids(portrait, tablet));
+    solids.splice(0, solids.length, ...createSolids(portrait, tablet, gallery));
   }
   function isRoof(x: number, z: number) {
     const dx = x - w.MONITOR_POSITION.x, dz = z - w.MONITOR_POSITION.z;
@@ -133,18 +133,25 @@ function createDesk(portrait: boolean, tablet: number) {
 }
 
 export function createPark(portrait: boolean, tablet = 0, build: (context: CourseContext) => Course = createKlodzko) {
-  const desk = createDesk(portrait, tablet);
+  const desk = createDesk(portrait, tablet, build === createKlodzko);
   const { onTerrain, ...course } = build(desk);
-  const { ramps } = course;
-  const terrain = onTerrain ? { includes: onTerrain, surfaces: terrainContacts(ramps) } : undefined;
+  const { ramps, gallery } = course;
+  const lower = gallery ? ramps.filter(ramp => !ramp.base[0]) : ramps;
+  const upper = gallery ? ramps.filter(ramp => ramp.base[0]) : [];
+  function layer(x: number, z: number, ceiling: number) {
+    if (gallery && ceiling >= gallery.top && contains(gallery, x, z)) return upper;
+    if (onTerrain?.(x, z)) return lower;
+  }
+  const terrain = onTerrain ? { layer, surfaces: [...terrainContacts(lower), ...terrainContacts(upper)] } : undefined;
   const park = { ...course, ...desk, terrain, setDesk, supported, groundHeight };
 
   function setDesk(vertical: boolean, factor: number) {
     if (vertical === park.portrait) park.setTablet(factor);
-    else Object.assign(park, createDesk(vertical, factor));
+    else Object.assign(park, createDesk(vertical, factor, !!gallery));
   }
   function groundHeight(x: number, z: number, ceiling = Infinity, riding?: Ramp) {
-    if (terrain?.includes(x, z)) return groundAt(ramps, x, z, ceiling, riding);
+    const level = terrain?.layer(x, z, ceiling);
+    if (level) return groundAt(level, x, z, ceiling, riding);
     const y = park.deskHeight(x, z, ceiling);
     return terrain ? y : Math.max(y, groundAt(ramps, x, z, ceiling, riding));
   }

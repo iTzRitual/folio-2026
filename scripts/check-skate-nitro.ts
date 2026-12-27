@@ -8,9 +8,9 @@ import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import { BoardHull } from "@/lib/skate/hull";
 import { H, megaLip, nitroStrip, X, Z } from "@/lib/skate/klodzkoPlan";
 import { createDeskCamera } from "@/lib/skate/overview";
-import { supportPose } from "@/lib/skate/support";
+import { BOARD_SHAPE, supportPose } from "@/lib/skate/support";
 
-const { mega, end, alcove } = KLODZKO;
+const { mega, gallery, alcove } = KLODZKO;
 const { tick, nitro } = SKATE.ride;
 const { left, right, back, front, nitroHeight } = nitroStrip;
 const center = (left + right) / 2;
@@ -21,13 +21,27 @@ const hull = new BoardHull();
 const pad = createNitroSurface(new Texture());
 assert(pad.material.transparent && pad.material.emissive.getHex() === 0);
 assert.deepEqual(park.boosts, [nitroStrip]);
-assert(left > X(mega.left) && right < X(mega.right) && back > Z(mega.foot));
+assert.equal(left, X(mega.left));
+assert.equal(right, X(mega.right));
+assert(back > Z(mega.foot));
+const paint = pad.material.map!;
+const sketch = createNitroSurface(paint, 1);
+assert.equal(sketch.geometry.getAttribute("uv").getX(1), 1);
+assert.equal(pad.geometry.getAttribute("uv").getX(1), mega.nitro.arrows);
+assert.equal(paint.repeat.x, 1);
+sketch.geometry.dispose();
+sketch.material.dispose();
 assert.equal(pad.geometry.parameters.width, right - left);
 assert.equal(pad.geometry.parameters.height, front - back);
 assert.equal(pad.position.x, center);
 assert(pad.position.y > nitroHeight && pad.position.y < nitroHeight + .0001);
-assert.equal(park.groundHeight(center, pad.position.z), nitroHeight);
-assert(Math.abs(park.groundHeight(center, megaLip) - H(end.height + mega.rise)) < 1e-6);
+for (const x of [left, left + .001, center, right - .001, right]) {
+  for (const z of [back, pad.position.z, front]) {
+    assert.equal(park.groundHeight(x, z, nitroHeight + SKATE.ride.clearance), nitroHeight);
+  }
+}
+const lip = H(gallery.height + gallery.rise);
+assert(Math.abs(park.groundHeight(center, megaLip) - lip) < 1e-6);
 pad.geometry.dispose();
 pad.material.dispose();
 
@@ -52,7 +66,7 @@ function launch(fps: number, angle: number, stick: boolean) {
   const point = new Vector3();
   const screens = [.46, 1, 21 / 9].map(aspect => new PerspectiveCamera(aspect < 1 ? 75 : 50, aspect, .01, 100));
   let fast = 0, top = 0, takeoff = 0, landed = false;
-  for (let frame = 0; frame < 3.5 * fps; frame++) {
+  for (let frame = 0; frame < 4 * fps; frame++) {
     game.update(1 / fps);
     assert(board.mode === "ride" || board.mode === "air");
     hull.update(board.support, board.steer);
@@ -81,7 +95,8 @@ function launch(fps: number, angle: number, stick: boolean) {
       }
     }
   }
-  assert(fast > nitro.speed * .98 && takeoff > 1.65);
+  const required = Math.sqrt(2 * SKATE.ride.gravity * (alcove.ceiling - lip - BOARD_SHAPE.halfLength));
+  assert(fast > nitro.speed * .98 && takeoff + SKATE.ride.gravity / fps >= required);
   assert(top <= alcove.ceiling && top > alcove.ceiling - .01);
   assert(landed && !board.nitro && board.vz > 0);
   assert.equal(events.filter(e => e.type === "trick" && e.name === "Ceiling Tap" && e.points === nitro.points).length, 1);
@@ -93,8 +108,37 @@ function launch(fps: number, angle: number, stick: boolean) {
 const run = launch(120, 0, false);
 assert.deepEqual(launch(30, 0, true), run);
 assert.deepEqual(launch(60, 0, false), run);
-launch(24, -.17, true);
-launch(120, .1, false);
+launch(24, -.04, true);
+launch(120, .04, false);
+
+for (const [x, angle] of [[left + H(.32), -.28], [center, .21], [center, -.19], [right - H(.46), .32]]) {
+  const heading = Math.PI / 2 + angle;
+  start(x, front - .001, heading, SKATE.ride.cruise);
+  input.set("up", true);
+  while (board.z >= back) {
+    game.update(tick);
+    assert(board.nitro && board.vz < -SKATE.ride.cruise);
+    assert(Math.abs(board.heading - heading) < 1e-8);
+    assert(Math.abs(Math.atan2(Math.hypot(board.vz, board.vy), board.vx) - heading) < 1e-8);
+  }
+  assert(board.speed > nitro.speed * .98);
+}
+
+for (const fps of [24, 60, 120]) {
+  start(center, front - .001, Math.PI / 2, SKATE.ride.cruise);
+  for (let frame = 0; frame < 2 * fps; frame++) {
+    const turn = frame < fps / 3;
+    if (fps === 24) input.stick(turn ? -1 : 0, -1);
+    else {
+      input.set("up", true);
+      input.set("left", turn);
+    }
+    game.update(1 / fps);
+    if (!frame) assert(board.nitro && board.heading > Math.PI / 2);
+  }
+  assert(events.some(e => e.type === "trick" && e.name === "Gallery Transfer"));
+  assert(!events.some(e => e.type === "trick" && e.name === "Ceiling Tap"));
+}
 
 for (const [heading, speed, braking] of [[-Math.PI / 2, .4, 0], [0, .35, 0], [Math.PI / 2, 0, 0], [Math.PI / 2, .42, 1]]) {
   start(center, pad.position.z, heading, speed);
@@ -108,7 +152,7 @@ start(center, (back + Z(mega.foot)) / 2, Math.PI / 2, .68);
 input.set("up", true);
 for (let i = 0; i < 250; i++) {
   game.update(tick);
-  assert(board.y < alcove.ceiling * .65 && !board.nitro);
+  assert(board.y < H(gallery.height) && !board.nitro);
 }
 assert(!events.some(e => e.type === "trick" && e.name === "Ceiling Tap"));
 
@@ -118,7 +162,7 @@ input.set("up", true);
 for (let i = 0; i < 690; i++) game.update(tick);
 input.set("up", false);
 input.set("left", true);
-for (let i = 0; i < 132; i++) game.update(tick);
+for (let i = 0; i < 111; i++) game.update(tick);
 input.set("left", false);
 input.set("up", true);
 for (let i = 0; i < 600; i++) game.update(tick);

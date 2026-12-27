@@ -20,6 +20,9 @@ const left = parkEnd - span;
 const seam = desk.front - desk.endBevel;
 const back = seam + SKATE_PARK.boardLength * .62;
 const megaFoot = -6.62;
+const gallery = { left: 7.75, front: -2.575, height: 13.25, thickness: .45, wall: 11.2, run: 3, rise: 2, web: .14 };
+const { ARTWORK_PORTRAIT_POSITION, ARTWORK_PORTRAIT_SIZE, ARTWORK_RONALDO_SIZE } = CONFIG.workstation;
+const frameTop = Math.min(ARTWORK_PORTRAIT_POSITION.y + ARTWORK_PORTRAIT_SIZE.y / 2, (gallery.height - gallery.thickness) * unit - .04);
 
 export const KLODZKO = {
   length, depth, unit, recess, seam,
@@ -35,7 +38,14 @@ export const KLODZKO = {
   },
   mega: {
     left: wall, right: deckEnd, foot: megaFoot, rise: 7.35, segments: 72,
-    nitro: { width: 3.26, gap: .55, length: 4.65, paint: "/textures/skate-arrow.webp" },
+    nitro: { arrows: 3, gap: .26, length: 3.5, paint: "/textures/skate-arrow.webp" },
+  },
+  gallery,
+  hanging: {
+    portrait: frameTop - ARTWORK_PORTRAIT_SIZE.y / 2,
+    ronaldo: frameTop - ARTWORK_RONALDO_SIZE.y / 2,
+    mobilePortrait: (gallery.height + gallery.rise) * unit + ARTWORK_PORTRAIT_SIZE.y / 2 + .04,
+    mobileBoard: CONFIG.workstation.SKATEBOARD_POSITION.y,
   },
   halfpipe: {
     left: 19.96, apron: .86, inset: .68, front: -9.38, floor: .028,

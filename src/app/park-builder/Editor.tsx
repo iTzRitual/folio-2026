@@ -18,6 +18,7 @@ export default function Editor() {
   const item = plan.items.find(entry => entry.id === selected);
   const full = plan.items.length >= config.limit;
   const [grid, setGrid] = useState(true);
+  const [upper, setUpper] = useState(true);
   const [snap, setSnap] = useState(true);
   const [failure, setFailure] = useState(false);
   const [frame, setFrame] = useState(initialFrame);
@@ -64,9 +65,9 @@ export default function Editor() {
   }, []);
 
   useLayoutEffect(() => {
-    editor.current?.set(plan, selected, grid);
+    editor.current?.set(plan, selected, grid, upper);
     pointer.current?.set(tool, snap);
-  }, [plan, selected, grid, tool, snap]);
+  }, [plan, selected, grid, tool, snap, upper]);
 
   useEffect(() => {
     if (lastSaved.current === plan) return;
@@ -215,6 +216,8 @@ export default function Editor() {
             onClick={() => editor.current?.fit(mode)}><Icon name={icon} size={16} />{name}</button>)}
         </div>
         <div className={styles.controls}>
+          {plan.base === "klodzko" && <button aria-label="Piętro" title={upper ? "Ukryj piętro" : "Pokaż piętro"} aria-pressed={upper}
+            onClick={() => setUpper(v => !v)}><Icon name="layer" size={16} /><span>Piętro</span></button>}
           <button aria-label="Siatka" title="Siatka" aria-pressed={grid} onClick={() => setGrid(v => !v)}><Icon name="grid" size={16} /></button>
           <button aria-label="Przyciągaj co 25 cm" title="Przyciągaj co 25 cm" aria-pressed={snap} onClick={() => setSnap(v => !v)}>
             <Icon name="snap" size={16} /><span>0,25 m</span>
