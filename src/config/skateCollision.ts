@@ -1,6 +1,7 @@
 export const SKATE_COLLISION = {
   skin: .00021,
   step: .0033,
+  supportStep: .0085,
   seam: .00145,
   roofRun: .026,
   bridgeFloor: .0005,

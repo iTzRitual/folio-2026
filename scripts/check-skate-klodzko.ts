@@ -4,9 +4,11 @@ import { klodzkoGeometry } from "@/components/Skate/KlodzkoGeometry";
 import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
 import { SKATE_PARK } from "@/config/skatePark";
+import { contains, rampHeight, rampSlope } from "@/lib/skate/course";
 import { lineFrame, makeGrindLines } from "@/lib/skate/edges";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import { advanceGrind, catchGrind, engageGrind } from "@/lib/skate/grind";
+import { BoardHull } from "@/lib/skate/hull";
 import { boundary, H, X, Z } from "@/lib/skate/klodzkoPlan";
 import { createOverview } from "@/lib/skate/overview";
 import { createPark } from "@/lib/skate/park";
@@ -212,6 +214,43 @@ for (const [x, z, heading, speed, pop] of [
     if (mode === "fall" || mode === "bail" || board.z < Z(0)) break;
     assert(board.y >= game.park.groundHeight(board.x, board.z) - .0003);
     assert(Math.hypot(board.x - x, board.y - y, board.z - z) < .013);
+  }
+}
+
+const hull = new BoardHull();
+for (const [x, z, heading, speed, pop, flick, turns] of [
+  [23.208, 6.404, .254, .769, 40, "kickflip", []],
+  [17.957, 7.281, -.997, .783, 8, "ollie", []],
+  [29, 9.605, -.381, .772, -1, "ollie", []],
+  [13.499, 3.415, .653, .704, 17, "ollie", []],
+  [18.409, 8.849, -2.717, .602, 40, "ollie", [-.315, .72, .477]],
+  [14.353, .672, -1.84, .517, 45, "kickflip", []],
+  [32.374, 8.486, 1.155, .706, -1, "ollie", [-.701, -.587, .328]],
+] as const) {
+  start(X(x), Z(z), heading, speed);
+  for (let i = 0; i < 164; i++) {
+    if (i === pop) input.flick(flick);
+    if (turns.length && i % 42 === 41) input.stick(turns[Math.floor(i / 42)], -1);
+    const { x: px, y: py, z: pz } = board.support;
+    const mode = advance(1);
+    if (mode === "fall" || mode === "bail" || board.z < Z(-.5)) break;
+    const p = board.support;
+    assert(Math.hypot(p.x - px, p.y - py, p.z - pz) < .016, `Deck jumped at ${x},${z} tick ${i}`);
+    if (board.z >= Z(0)) assert(board.y >= game.park.groundHeight(board.x, board.z) - .0003);
+    hull.update(p);
+    for (const ramp of game.park.ramps) {
+      if (p.x + hull.maxX < ramp.left || p.x + hull.minX > ramp.right ||
+        p.z + hull.maxZ < ramp.back || p.z + hull.minZ > ramp.front) continue;
+      for (let j = 0; j < hull.points.length; j += 3) {
+        const u = p.x + hull.points[j], v = p.z + hull.points[j + 2];
+        if (!contains(ramp, u, v)) continue;
+        const depth = rampHeight(ramp, u, v) - p.y - hull.points[j + 1];
+        if (depth <= 0) continue;
+        const side = Math.min(u - ramp.left, ramp.right - u, v - ramp.back, ramp.front - v);
+        assert(Math.min(side, depth / Math.hypot(1, rampSlope(ramp, u, v))) < .00065,
+          `Deck clipped concrete at ${x},${z} tick ${i}`);
+      }
+    }
   }
 }
 

@@ -96,7 +96,6 @@ export function resolveTerrain(surfaces: Surface[], b: SkateBoard, hull: BoardHu
     if (p.y + hull.low >= height || p.x + hull.maxX < ramp.left - skin || p.x + hull.minX > ramp.right + skin ||
         p.z + hull.maxZ < ramp.back - skin || p.z + hull.minZ > ramp.front + skin) continue;
     const seated = b.mode !== "air" && contains(ramp, b.x, b.z) && Math.abs(rampHeight(ramp, b.x, b.z) - b.y) < 1e-6;
-    if (seated && !ramp.bend && !ramp.rim) continue;
     if (!seated && b.mode !== "grind" && faces.length && !contains(ramp, previous.x, previous.z) &&
       deflect(b, hull, previous, faces)) moved = true;
     const edge = contains(ramp, p.x, p.z) ? undefined : nearestBoundary(ring, p.x, p.z, hull);
@@ -109,20 +108,20 @@ export function resolveTerrain(surfaces: Surface[], b: SkateBoard, hull: BoardHu
       const k = profileSegment(profile, u);
       const [a, h] = profile[k], [c, j] = profile[k + 1];
       const slope = (j - h) / (c - a), rise = h + (u - a) * slope - y;
-      if (rise <= 0) continue;
+      if (rise <= 1e-7) continue;
       if (edge) side = Math.max(side, edge.offset - x * edge.nx - z * edge.nz);
       if (rise <= lift) continue;
-      if (edge && (dx * edge.nx + dz * edge.nz) * slope > 0) {
-        nx = nz = 0;
-        ny = 1;
-        lift = rise;
-        continue;
+      let gx = dx * slope, gz = dz * slope;
+      if (edge) {
+        const into = Math.max(0, gx * edge.nx + gz * edge.nz);
+        gx -= into * edge.nx;
+        gz -= into * edge.nz;
       }
-      const cos = 1 / Math.hypot(1, slope);
+      const cos = 1 / Math.hypot(1, gx, gz);
       if (rise * cos <= lift) continue;
       lift = rise * cos;
-      nx = -dx * slope * cos;
-      nz = -dz * slope * cos;
+      nx = -gx * cos;
+      nz = -gz * cos;
       ny = cos;
     }
     if (lift <= 0) continue;

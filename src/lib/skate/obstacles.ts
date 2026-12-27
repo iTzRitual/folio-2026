@@ -1,18 +1,19 @@
-import { railSections } from "./railSections";
 import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
 import { SKATE_COLLISION as tuning } from "@/config/skateCollision";
 import { SKATE_PARK } from "@/config/skatePark";
 import { SKATE_SOLIDS as shapes } from "@/config/skateSolids";
 import { BOARD_SHAPE } from "@/config/skateSupport";
+import { profileHeight, type Profile } from "./course";
 import type { BoardHull } from "./hull";
 import { contains, insideSolid, type Park } from "./park";
+import { railSections } from "./railSections";
 import { contact } from "./surface";
 import type { SkateBoard as Board } from "./ride";
 import type { Solid } from "./solids";
 
 type Previous = Pick<Board, "x" | "y" | "z" | "ground" | "mode" | "heading" | "yaw">;
-type Obstacle = Solid & { rail?: boolean; slope?: number };
+type Obstacle = Solid & { rail?: boolean; slope?: number; profile?: Profile };
 const { step, skin, clearance, seam } = tuning;
 const { keyboard } = SKATE_PARK;
 const keysSlope = (keyboard.back - keyboard.front) / keyboard.depth;
@@ -23,6 +24,13 @@ function railParts(park: Park) {
   const { radius, inset, backInset, post, collar, lowCollar, lowOffset, footHeight } = shapes.rail;
   for (const rail of park.rails) {
     const { name, x1, x2, y, z1 } = rail;
+    if (rail.profile && rail.width && rail.bars && rail.bars > 1) {
+      const halfZ = rail.width / 2;
+      parts.push({ name, rail: true, x: (x1 + x2) / 2, z: z1, halfX: (x2 - x1) / 2, halfZ,
+        bottom: rail.base, top: Math.max(...rail.profile.map(p => p[1])), cos: 1, sin: 0,
+        left: x1, right: x2, back: z1 - halfZ, front: z1 + halfZ, profile: rail.profile });
+      continue;
+    }
     if (rail.profile) {
       for (const tube of railSections(rail, park.groundHeight)) {
         const { x1, x2, y1, y2, z, width, height } = tube;
@@ -103,7 +111,9 @@ export class Obstacles {
     const keys = s.surface === "keys", roof = s.surface === "roof";
     const grade = s.slope ?? 0;
     const elevation = s.top - Math.abs(grade) * s.halfX;
-    const level = grade ? elevation + grade * Math.max(-s.halfX, Math.min(u, s.halfX)) : keys ? s.top - (s.halfZ + Math.max(-s.halfZ, Math.min(v, s.halfZ))) * keysSlope
+    const level = s.profile ? profileHeight(s.profile, Math.max(s.left, Math.min(s.right, pose.x)))
+      : grade ? elevation + grade * Math.max(-s.halfX, Math.min(u, s.halfX))
+      : keys ? s.top - (s.halfZ + Math.max(-s.halfZ, Math.min(v, s.halfZ))) * keysSlope
       : roof && park.isRoof(b.x, b.z) ? park.roofSurface(b.x, b.z) : s.top;
     const p = hull.points;
     for (let i = 0; i < p.length; i += 3) {
@@ -119,7 +129,8 @@ export class Obstacles {
       minZ = Math.min(minZ, cross);
       maxZ = Math.max(maxZ, cross);
       if (Math.abs(u + a) > s.halfX || Math.abs(v + c) > s.halfZ) continue;
-      const surface = grade ? elevation + grade * (u + a) : keys ? s.top - (s.halfZ + v + c) * keysSlope
+      const surface = s.profile ? profileHeight(s.profile, pose.x + x)
+        : grade ? elevation + grade * (u + a) : keys ? s.top - (s.halfZ + v + c) * keysSlope
         : roof && park.isRoof(pose.x + x, pose.z + z) ? park.roofSurface(pose.x + x, pose.z + z) : s.top;
       low = Math.min(low, y + level - surface);
       high = Math.max(high, grade ? y + elevation - surface : y);
@@ -209,6 +220,7 @@ export class Obstacles {
             if (drop > 0) {
               const gap = b.z < s.z ? s.back - skin - pose.z - hull.maxZ : s.front + skin - pose.z - hull.minZ;
               const shift = gap * drop / Math.max(drop, tuning.overhang + start - top, park.terrain ? Math.abs(gap) : 0);
+              if (park.terrain && b.vz * shift < 0) b.vz = 0;
               b.z += shift;
               pose.z += shift;
               moved = true;

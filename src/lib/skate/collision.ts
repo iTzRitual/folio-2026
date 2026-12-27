@@ -71,6 +71,7 @@ export class DeckContacts {
             b.x = prev.x;
             b.z = prev.z;
             b.support.x = prev.deckX;
+            b.support.y = prev.deckY;
             b.support.z = prev.deckZ;
             b.heading = prev.heading;
             b.yaw = b.support.yaw = prev.yaw;
@@ -83,6 +84,7 @@ export class DeckContacts {
           }
           b.ground = ground;
         }
+        if (!pass && b.z + hull.maxZ >= park.terrain.back && b.mode !== "grind" && this.followSurface(park, b)) continue;
       } else for (const ramp of park.ramps) {
         const pose = b.support;
         if (pose.x + hull.maxX < ramp.left || pose.x + hull.minX > ramp.right ||
@@ -94,6 +96,23 @@ export class DeckContacts {
     }
     if (vx !== b.vx || vy !== b.vy || vz !== b.vz) b.speed = Math.hypot(b.vx, b.vy, b.vz);
     return false;
+  }
+
+  private followSurface(park: Park, b: SkateBoard) {
+    const { previous: prev, hull } = this;
+    const p = b.support;
+    const dx = prev.deckX - p.x, dy = prev.deckY - p.y, dz = prev.deckZ - p.z;
+    const squared = dx * dx + dy * dy + dz * dz;
+    if (squared <= tuning.supportStep ** 2) return false;
+    const travel = Math.hypot(b.x - prev.x, b.y - prev.y, b.z - prev.z);
+    const distance = Math.max(tuning.supportStep, travel + tuning.seam);
+    if (squared <= distance * distance) return false;
+    const t = 1 - distance / Math.sqrt(squared);
+    p.x += dx * t;
+    p.y += dy * t;
+    p.z += dz * t;
+    if (park.supported(p.x, p.z)) p.y = Math.max(p.y, -hull.low);
+    return true;
   }
 
   private ramp(b: SkateBoard, ramp: Ramp, seated: boolean, pass = 0): boolean {

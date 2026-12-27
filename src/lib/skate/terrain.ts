@@ -2,7 +2,7 @@ import { SKATE_COLLISION } from "@/config/skateCollision";
 import { contains, rampHeight, type Ramp } from "./course";
 import { perimeter, rampRows } from "./klodzkoPlan";
 
-const { step } = SKATE_COLLISION;
+const { step, seam } = SKATE_COLLISION;
 export type Wall = {
   x: number; z: number; y: number;
   dx: number; dz: number; slope: number; length: number;
@@ -14,7 +14,8 @@ export function groundAt(ramps: Ramp[], x: number, z: number, ceiling = Infinity
   for (const part of ramps) {
     if (!contains(part, x, z)) continue;
     const h = rampHeight(part, x, z);
-    if (h > y && (part === riding || h <= ceiling)) y = h;
+    if (h <= y) continue;
+    if (h <= ceiling || part === riding || (riding && Math.abs(h - rampHeight(riding, x, z)) <= seam)) y = h;
   }
   return y;
 }
