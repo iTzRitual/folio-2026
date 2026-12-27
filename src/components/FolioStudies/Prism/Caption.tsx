@@ -17,7 +17,7 @@ const lines = {
   roles: heroContent.professions.join("\n"),
 };
 
-export function Caption({ item, phase }: { item: keyof typeof lines; phase: RefObject<Phase> }) {
+export function Caption({ item, phase, reduced }: { item: keyof typeof lines; phase: RefObject<Phase>; reduced: boolean }) {
   const { leftX, rightX, viewport, titleSettledBottomY, titleSettledFontSize, pxTo3DWidth } = useHeroLayout();
   const group = useRef<Group>(null);
   const material = useRef<MeshBasicMaterial>(null);
@@ -43,11 +43,16 @@ export function Caption({ item, phase }: { item: keyof typeof lines; phase: RefO
     const { intro, progress, presence } = phase.current;
     const reveal = MathUtils.smoothstep(intro, hint ? .42 : .22, hint ? .84 : .65);
     const exit = MathUtils.smoothstep(progress, 0, PRISM.captionEnd);
-    const opacity = presence * reveal * (roles ? 1 : 1 - exit);
+    const fade = reduced && roles ? MathUtils.smoothstep(progress, PRISM.titleFitEnd, PRISM.rolesEnd) : 0;
+    const opacity = presence * reveal * (roles && !reduced ? 1 : 1 - exit + fade);
     node.visible = opacity > 0;
     material.current.opacity = opacity;
     if (label && label.hidden === node.visible) label.hidden = !node.visible;
     if (!node.visible) return;
+    if (reduced) {
+      node.position.y = fade > 0 ? end : start;
+      return;
+    }
     const move = MathUtils.smoothstep(progress, PRISM.rolesStart, PRISM.rolesEnd);
     node.position.y = (roles ? MathUtils.lerp(start, end, move) : start + size * exit) - size * (1 - reveal);
   }, -1);

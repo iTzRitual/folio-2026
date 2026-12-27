@@ -188,9 +188,9 @@ export default function Prism() {
           </h1>
         </PortfolioHtml>
       </group>
-      <Caption item="roles" phase={phase} />
-      <Caption item="subtitle" phase={phase} />
-      <Caption item="hint" phase={phase} />
+      <Caption item="roles" phase={phase} reduced={reduced} />
+      <Caption item="subtitle" phase={phase} reduced={reduced} />
+      <Caption item="hint" phase={phase} reduced={reduced} />
       <mesh ref={field} renderOrder={order + 1} raycast={() => null}>
         <planeGeometry />
         <primitive object={glass} attach="material" />

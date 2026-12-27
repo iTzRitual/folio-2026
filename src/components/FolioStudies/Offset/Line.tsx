@@ -87,7 +87,7 @@ export function Line({ kind, from, to = from, intro, reduced, children }: LinePr
     const travel = first ? 1 - (1 - p) ** 2.25 : surnameTravel(p);
     const fit = first ? travel : surnameFit(p);
     const scale = MathUtils.lerp(from[2], to[2], fit) / size;
-    const arc = kind === "last" ? from[2] * OFFSET.nameArc * (p * (1 - p)) ** 2 : 0;
+    const arc = kind === "last" && !reduced ? from[2] * OFFSET.nameArc * (p * (1 - p)) ** 2 : 0;
     const slide = sticky && !reduced ? -(1 - fade) * viewport.width * OFFSET.roleTravel : arc;
     const rise = reduced || sticky || name ? 0 : p * viewport.height * .44;
     object.position.set(
