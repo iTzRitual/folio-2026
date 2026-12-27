@@ -40,7 +40,16 @@ const REDUCED_MOTION_QUERY =
     ? null
     : window.matchMedia("(prefers-reduced-motion: reduce)");
 
+export interface ProjectLinkPreview {
+  slug: string;
+  active: boolean;
+  onPointerMove: (event: PointerEvent) => void;
+  onFocusChange: (focused: boolean) => void;
+  focusFilm: (from: HTMLAnchorElement) => void;
+}
+
 interface DetailsLinkProps {
+  preview?: ProjectLinkPreview;
   text: string;
   href: string;
   position: [number, number, number];
@@ -65,6 +74,7 @@ interface DetailsLinkProps {
 }
 
 export function DetailsLink({
+  preview,
   text,
   href,
   position,
@@ -231,7 +241,13 @@ export function DetailsLink({
   );
 
   useFrame((_, delta) => {
-    const wanted = focusedRef.current ? 1 : 0;
+    if (preview && groupRef.current) {
+      const offset = preview.active ? calculatedFontSize * CONFIG.cvProjects.ACTIVE_OFFSET : 0;
+      const pos = groupRef.current.position;
+      const x = position[0] + offset;
+      pos.x = REDUCED_MOTION_QUERY?.matches ? x : THREE.MathUtils.damp(pos.x, x, CONFIG.detailsLayout.PROJECT_ROW_EASE, delta);
+    }
+    const wanted = focusedRef.current && !preview ? 1 : 0;
     const step = delta / CONFIG.header.HOVER_DURATION;
     activeCursorRef.current =
       wanted > activeCursorRef.current
@@ -446,10 +462,12 @@ export function DetailsLink({
   };
   const focus = () => {
     focusedRef.current = true;
+    preview?.onFocusChange(true);
     syncHover();
   };
   const blur = () => {
     focusedRef.current = false;
+    preview?.onFocusChange(false);
     syncHover();
   };
   const twinContent = (
@@ -543,6 +561,9 @@ export function DetailsLink({
             ref={hitMeshRef}
             position={[hit.centerX, 0, 0]}
             onPointerOver={() => setPointerInside(true)}
+            onPointerMove={preview ? (event) => {
+              if (interactiveRef.current) preview.onPointerMove(event.nativeEvent);
+            } : undefined}
             onPointerOut={() => setPointerInside(false)}
             onPointerDown={startPress}
             onPointerUp={finishPress}
@@ -558,6 +579,16 @@ export function DetailsLink({
           <div ref={actionContainerRef}>
             <a
               ref={attachActionRef}
+              data-featured-project={preview?.slug}
+              data-active={preview?.active}
+              aria-keyshortcuts={preview ? "ArrowRight" : undefined}
+              onKeyDown={preview ? (event) => {
+                if (event.key === "ArrowRight") {
+                  event.preventDefault();
+                  preview.focusFilm(event.currentTarget);
+                }
+              } : undefined}
+              onPointerMove={preview ? (event) => preview.onPointerMove(event.nativeEvent) : undefined}
               href={href}
               target="_blank"
               rel="noopener noreferrer"

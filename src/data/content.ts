@@ -183,6 +183,10 @@ export const projectsData = [
     },
 ] as const;
 
+export const cvProjectNames = projectsData.map((item) =>
+    [item.title, projectCaptions[item.slug]].filter(Boolean).join("litepaper" in item ? " + " : " – "),
+);
+
 export const orbitProjects = [
     ...projectsData,
     {

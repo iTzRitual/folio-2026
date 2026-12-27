@@ -79,10 +79,13 @@ export function Details({
     Partial<Record<DetailsSectionKey, boolean>>
   >({});
   const experienceHeadingRef = useRef<Group>(null);
+  const projectsHeadingRef = useRef<Group>(null);
   const achievementsHeadingRef = useRef<Group>(null);
   const educationHeadingRef = useRef<Group>(null);
   const coursesHeadingRef = useRef<Group>(null);
   const [search] = useState(() => typeof window !== "undefined" ? window.location.search : "");
+  const mobile = mobileComposition(size.width, size.height);
+  const direction = mobile.compact ? null : projectDirection(search);
   const editedPacing = previewPacing(search);
   const layout = useMemo(
     () =>
@@ -90,10 +93,11 @@ export function Details({
         viewportWidth: size.width,
         viewportHeight: size.height,
         editedPacing,
+        cvProjects: direction === "cv",
         bioVariant,
         fontsReady,
       }),
-    [size.width, size.height, bioVariant, fontsReady, editedPacing],
+    [size.width, size.height, bioVariant, fontsReady, editedPacing, direction],
   );
 
   const headingSize = layout.headingFontSize * pxTo3DWidth;
@@ -103,8 +107,6 @@ export function Details({
   const sectionTravel =
     viewport.height * CONFIG.detailsLayout.SECTION_TRAVEL_MULT;
   const targetBaseY = viewport.height * CONFIG.detailsLayout.TARGET_BASE_Y_MULT;
-  const mobile = mobileComposition(size.width, size.height);
-  const direction = mobile.compact ? null : projectDirection(search);
   const quietCopy = !!direction && editedPacing && !prefersReducedMotion;
   const sectionTop = mobile.compact
     ? viewport.height / 2 - mobile.sheetTop * pxTo3DHeight - targetBaseY
@@ -201,6 +203,7 @@ export function Details({
     };
 
     stickHeading(experienceHeadingRef.current, "experience");
+    stickHeading(projectsHeadingRef.current, "projects");
     stickHeading(achievementsHeadingRef.current, "achievements");
     stickHeading(educationHeadingRef.current, "education");
     stickHeading(coursesHeadingRef.current, "courses");
@@ -318,7 +321,7 @@ export function Details({
         {...shared}
       />
 
-      <FeaturedProjects direction={direction} ready={startTrigger && fontsReady} layout={layout} leftX={leftX} top={sectionY("projects").headingY}
+      <FeaturedProjects direction={direction} headingGroupRef={projectsHeadingRef} ready={startTrigger && fontsReady} layout={layout} leftX={leftX} top={sectionY("projects").headingY}
         startTrigger={startTrigger && !!revealed.projects} />
 
       <DetailsSection

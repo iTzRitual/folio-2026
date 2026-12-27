@@ -1,3 +1,18 @@
+import type { RefObject } from "react";
+import type { Group } from "three";
+import type { DetailsLayout } from "@/lib/detailsLayout";
+import type { ProjectDirection } from "@/lib/projectGallery";
+
+export interface FeaturedProjectsProps {
+    headingGroupRef: RefObject<Group | null>;
+    direction: ProjectDirection;
+    ready: boolean;
+    layout: DetailsLayout;
+    top: number;
+    leftX: number;
+    startTrigger: boolean;
+}
+
 export interface GalleryFrame {
     focus: number;
     progress: number;

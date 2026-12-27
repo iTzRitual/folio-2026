@@ -2,7 +2,7 @@ import { CONFIG } from "@/config/constants";
 
 export function projectDirection(search: string) {
   const value = new URLSearchParams(search).get("gallery");
-  return value === "a" || value === "b" || value === "c" ? value : null;
+  return value === "a" || value === "b" || value === "c" || value === "cv" ? value : null;
 }
 
 export type ProjectDirection = ReturnType<typeof projectDirection>;

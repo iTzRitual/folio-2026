@@ -12,27 +12,46 @@ import { projectsData } from "@/data/content";
 import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { curlUniforms } from "@/lib/detailsCurl";
-import type { DetailsLayout } from "@/lib/detailsLayout";
+import { cvLead } from "@/lib/cvPreview";
 import { projectScroll } from "@/lib/projectScroll";
-import { galleryExposure, projectProjection, type ProjectDirection } from "@/lib/projectGallery";
+import { galleryExposure, projectProjection } from "@/lib/projectGallery";
 import { scrollTimeline } from "@/lib/scrollLoop";
 import { PortfolioHtml } from "../PortfolioHtml";
-import type { StageDriver } from "../ProjectDirections/types";
+import type { FeaturedProjectsProps, StageDriver } from "../ProjectDirections/types";
 import { DetailsText } from "./DetailsText";
 import { ProjectRow } from "./ProjectRow";
 
 const GalleryLab = lazy(() => import("../ProjectDirections/GalleryLab"));
 
-interface FeaturedProjectsProps {
-  direction: ProjectDirection;
-  ready: boolean;
-  layout: DetailsLayout;
-  top: number;
-  leftX: number;
-  startTrigger: boolean;
+const CvProjects = lazy(() => import("../ProjectDirections/CvProjects"));
+
+export function FeaturedProjects(props: FeaturedProjectsProps) {
+  const { direction, ready, layout } = props;
+  const { size } = useHeroLayout();
+  const reduced = usePrefersReducedMotion();
+  const lenis = useLenis();
+  const visited = useRef(false);
+
+  useEffect(() => {
+    if (!direction || visited.current || location.hash !== "#projects") return;
+    if (!ready || (!lenis && !reduced)) return;
+    const frame = requestAnimationFrame(() => {
+      visited.current = true;
+      if (window.scrollY > 0) return;
+      const lead = direction === "cv" ? cvLead(layout.projectStage, size.height) : 0;
+      const target = scrollTimeline(size.height, 0, false).transition + layout.sections.projects.headingY - lead;
+      if (lenis) lenis.scrollTo(target, { immediate: true });
+      else window.scrollTo(0, target);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [direction, layout, lenis, ready, reduced, size.height]);
+
+  return direction === "cv" ? (
+    <Suspense fallback={null}><CvProjects {...props} /></Suspense>
+  ) : <ProjectStage {...props} />;
 }
 
-export function FeaturedProjects({ layout, leftX, top, startTrigger, direction, ready }: FeaturedProjectsProps) {
+function ProjectStage({ layout, leftX, top, startTrigger, direction }: FeaturedProjectsProps) {
   const { viewport, size, pxTo3DWidth: unit } = useHeroLayout();
   const { detailsScrollRef, progressRef, revealProgressRef } = useHeroTransition();
   const { reelRef, selectProject, resetHoveredPreview } = useProjectHoverActions();
@@ -45,22 +64,6 @@ export function FeaturedProjects({ layout, leftX, top, startTrigger, direction, 
   const height = layout.projectStage.block * projectProjection;
   const { projectStage: stage, projectLineHeight: pitch, headingFontSize: heading } = layout;
   const last = projectsData.length - 1;
-
-  const lenis = useLenis();
-  const visited = useRef(false);
-
-  useEffect(() => {
-    if (!direction || visited.current || location.hash !== "#projects") return;
-    if (!ready || (!lenis && !reduced)) return;
-    const frame = requestAnimationFrame(() => {
-      visited.current = true;
-      if (window.scrollY > 0) return;
-      const target = scrollTimeline(size.height, 0, false).transition + layout.sections.projects.headingY;
-      if (lenis) lenis.scrollTo(target, { immediate: true });
-      else window.scrollTo(0, target);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [direction, layout, lenis, ready, reduced, size.height]);
 
   useEffect(() => resetHoveredPreview, [resetHoveredPreview]);
 

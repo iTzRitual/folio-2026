@@ -3,6 +3,7 @@ import { Euler, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { projectsData } from "@/data/content";
 import { calculateDetailsLayout, calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
+import { advanceCvSelection, createCvSelection, cvLead, pointAtProject, releaseProjectFocus } from "@/lib/cvPreview";
 import { calculateHeroSafeZone } from "@/lib/heroSafeZone";
 import { advanceEntrance, galleryExposure, previewPacing, projectDirection } from "@/lib/projectGallery";
 import { createProjectFrame } from "@/lib/projectFrame";
@@ -16,6 +17,59 @@ assert.equal(projectDirection("?gallery=c#unknown"), null);
 assert.equal(projectDirection("?gallery=toString"), null);
 assert.equal(projectDirection("?motion=spiral"), null);
 assert.equal(projectDirection("?gallery=b&pace=edit"), "b");
+assert.equal(projectDirection("?gallery=cv"), "cv");
+for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
+    const input = { viewportWidth, viewportHeight };
+    const original = calculateDetailsLayout(input);
+    const layout = calculateDetailsLayout({ ...input, cvProjects: true });
+    if (mobileComposition(viewportWidth, viewportHeight).compact) {
+        assert.deepEqual(layout, original);
+        continue;
+    }
+    const { projectStage: stage, sections, projectLineHeight: pitch } = layout;
+    const { projects } = layout.sectionLines;
+    assert.equal(projects.length, 5);
+    assert.equal(projects[1], "Galactic Reborn + Litepaper");
+    assert.equal(projects.filter(label => label.includes("Litepaper")).length, 1);
+    assert.equal(stage.travel, 0);
+    assert.ok(stage.previewWidth > 0);
+    assert.deepEqual(sections.experience, original.sections.experience);
+    assert.deepEqual(sections.skills, original.sections.skills);
+    assert.ok(sections.projects.headingY < sections.skills.bottomY);
+    assert.ok(sections.projects.headingY > sections.experience.bottomY);
+    assert.ok(sections.projects.bodyY + pitch * (projects.length - 1) < sections.achievements.headingY);
+    assert.ok(stage.previewX - stage.previewWidth * .5 > layout.bodyColumnOffset + stage.rowWidth
+        + layout.bodyFontSize * CONFIG.cvProjects.ACTIVE_OFFSET);
+    assert.ok(Math.abs(cvLead(stage, viewportHeight) + stage.topInset + stage.first
+        - viewportHeight * CONFIG.cvProjects.READING_LINE) < 1e-6);
+    assert.ok(Math.abs(calculateDetailsOverflowViewports({ ...input, cvProjects: true }) * viewportHeight - layout.overflow) < 1e-6);
+}
+
+for (const fps of [24, 60, 120]) {
+    const nav = createCvSelection();
+    const update = (row: number) => advanceCvSelection(nav, row, projectsData.length, 1 / fps);
+    const settle = (row: number) => {
+        for (let i = 0; i < fps; i++) update(row);
+        return nav.active;
+    };
+    assert.equal(update(-2), 0);
+    for (const index of [1, 2, 3, 4, 3, 2, 1, 0]) assert.equal(settle(index), index);
+    assert.equal(settle(.52), 0);
+    assert.equal(settle(.62), 1);
+    assert.equal(settle(.48), 1);
+    assert.equal(pointAtProject(nav, 4, false), 4);
+    assert.equal(settle(.5), 4);
+    assert.equal(settle(.5), 4);
+    assert.equal(settle(1.12), 1);
+    assert.equal(pointAtProject(nav, 0, true), 0);
+    assert.equal(settle(3), 0);
+    releaseProjectFocus(nav);
+    assert.equal(settle(3.1), 0);
+    assert.equal(settle(4), 4);
+    for (const crossed of [3, 2, 1, 0]) assert.equal(update(crossed), 4);
+    assert.equal(settle(0), 0);
+}
+
 assert.equal(galleryExposure(850, 400, 250, 800), 0);
 assert.equal(galleryExposure(50, 400, 250, 800), .5);
 assert.equal(galleryExposure(700, 400, 250, 800), .25);

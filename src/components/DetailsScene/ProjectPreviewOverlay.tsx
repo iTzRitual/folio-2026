@@ -41,7 +41,7 @@ import { CONFIG } from "@/config/constants";
  * is exactly one preview plate, matching how the details curl shares its
  * uniforms.
  */
-const previewUniforms = {
+export const createPreviewUniforms = () => ({
     uSignal: { value: 1 },
     uSignalInk: { value: new THREE.Color(CONFIG.projectGallery.SIGNAL_INK) },
     uFilmTint: { value: new THREE.Color() },
@@ -65,7 +65,9 @@ const previewUniforms = {
     },
     /** What the plate is composited over, which the channel fringes stand on. */
     uPreviewBg: { value: new THREE.Color() },
-};
+});
+
+const previewUniforms = createPreviewUniforms();
 
 const glowUniforms = {
     uFilmTint: previewUniforms.uFilmTint,
@@ -242,24 +244,9 @@ const FRAGMENT_ALPHA = /* glsl */ `
 #include <opaque_fragment>
 `;
 
-function previewShader(radiusUv: { value: THREE.Vector2 }) {
+export function previewShader(radiusUv: { value: THREE.Vector2 }, uniforms = previewUniforms) {
     return (shader: THREE.WebGLProgramParametersWithUniforms) => {
-        shader.uniforms.uSignal = previewUniforms.uSignal;
-        shader.uniforms.uSignalInk = previewUniforms.uSignalInk;
-        shader.uniforms.uFilmBox = previewUniforms.uFilmBox;
-        shader.uniforms.uFilmFold = previewUniforms.uFilmFold;
-        shader.uniforms.uFilmTint = previewUniforms.uFilmTint;
-        shader.uniforms.uFilmLight = previewUniforms.uFilmLight;
-        shader.uniforms.uPreviewRadiusUv = radiusUv;
-        shader.uniforms.uPreviewBend = previewUniforms.uPreviewBend;
-        shader.uniforms.uPreviewSplit = previewUniforms.uPreviewSplit;
-        shader.uniforms.uPreviewGlitch = previewUniforms.uPreviewGlitch;
-        shader.uniforms.uPreviewReveal = previewUniforms.uPreviewReveal;
-        shader.uniforms.uPreviewTime = previewUniforms.uPreviewTime;
-        shader.uniforms.uPreviewGlitchParams =
-            previewUniforms.uPreviewGlitchParams;
-        shader.uniforms.uPreviewBleed = previewUniforms.uPreviewBleed;
-        shader.uniforms.uPreviewBg = previewUniforms.uPreviewBg;
+        Object.assign(shader.uniforms, uniforms, { uPreviewRadiusUv: radiusUv });
 
         shader.vertexShader = VERTEX_DEFS + shader.vertexShader;
         shader.vertexShader = shader.vertexShader
@@ -283,7 +270,7 @@ function previewShader(radiusUv: { value: THREE.Vector2 }) {
  * Loads every project preview up front. Hovering a row must show the plate on
  * the same frame, and a texture fetch started then would arrive late.
  */
-function useProjectPreviewTextures() {
+export function useProjectPreviewTextures() {
     const [textures, setTextures] = useState<Record<string, THREE.Texture>>({});
 
     useEffect(() => {
@@ -341,7 +328,7 @@ function ensureLoopVideo() {
  * hundred milliseconds to decode one, which lands inside the plate's own
  * entrance, and the still has to cover that gap.
  */
-function useProjectLoopTexture(src: string | undefined) {
+export function useProjectLoopTexture(src: string | undefined) {
     // Which source has a frame on the texture, rather than a ready flag: the
     // answer is then derived per render, so switching projects un-readies the
     // loop without anything having to write the flag back.

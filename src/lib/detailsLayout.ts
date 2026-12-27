@@ -3,6 +3,7 @@ import { CONFIG } from "@/config/constants";
 import {
     projectsData,
     projectCaptions,
+    cvProjectNames,
     achievementsData,
     skillsData,
     bioVariants,
@@ -73,6 +74,7 @@ interface DetailsLayoutInput {
     bioVariant?: BioVariant;
     fontsReady?: boolean;
     editedPacing?: boolean;
+    cvProjects?: boolean;
 }
 
 export function headingLines(heading: string): string[] {
@@ -182,6 +184,7 @@ export function calculateDetailsLayout({
     bioVariant = DEFAULT_BIO_VARIANT,
     fontsReady = false,
     editedPacing = false,
+    cvProjects = false,
 }: DetailsLayoutInput): DetailsLayout {
     if (mobileComposition(viewportWidth, viewportHeight).compact) {
         return mobileDetailsLayout(viewportWidth, viewportHeight, bioVariant, fontsReady);
@@ -246,7 +249,7 @@ export function calculateDetailsLayout({
     const bottomInset = marginY * L.SECTION_TOP_OFF_MULT;
     const usableHeight = Math.max(0, viewportHeight - topInset - bottomInset);
     const lead = headingFontSize * L.PROJECT_HEADROOM;
-    const projectLineHeight = Math.max(
+    const projectLineHeight = cvProjects ? bodyLineHeight * CONFIG.cvProjects.ROW_PITCH : Math.max(
         L.PROJECT_ROW_MIN_PX,
         Math.min(bodyLineHeight * L.PROJECT_ROW_PITCH_MULT, (usableHeight - lead) / projectsData.length),
     );
@@ -281,7 +284,7 @@ export function calculateDetailsLayout({
     const sectionLines: Record<DetailsListSectionKey, string[]> = {
         experience: [...DETAILS_SECTION_CONTENT.experience.wideLines],
         skills: [...DETAILS_SECTION_CONTENT.skills.wideLines],
-        projects: [...DETAILS_SECTION_CONTENT.projects.wideLines],
+        projects: cvProjects ? cvProjectNames : [...DETAILS_SECTION_CONTENT.projects.wideLines],
         achievements: [...DETAILS_SECTION_CONTENT.achievements.wideLines],
         education: [...DETAILS_SECTION_CONTENT.education.wideLines],
         courses: [...DETAILS_SECTION_CONTENT.courses.wideLines],
@@ -327,7 +330,7 @@ export function calculateDetailsLayout({
 
     place("skills", "right");
     for (const key of WIDE_STACKED_SECTION_KEYS) {
-        if (key !== "projects") {
+        if (key !== "projects" || cvProjects) {
             place(key, "left");
             continue;
         }
@@ -335,6 +338,34 @@ export function calculateDetailsLayout({
         const bottomY = top + projectHeight + projectStage.travel;
         offsets.projects = { headingY: top, bodyY: top + projectStage.first, bottomY };
         cursors.left = bottomY + sectionGap;
+    }
+
+    if (cvProjects) {
+        const { CENTER, SIDE_GAP, WIDTH } = CONFIG.cvProjects;
+        const { BUTTON_PAD_X_EM, ARROW_GAP_MULT, ARROW_SIZE_MULT } = CONFIG.detailsLink;
+        const measure = (text: string) => measureTextWidth(text, bodyFontSize, L.LETTER_SPACING, fontsReady);
+        const rowWidth = Math.max(...cvProjectNames.map(measure))
+            + bodyFontSize * (BUTTON_PAD_X_EM * 2 + ARROW_GAP_MULT + ARROW_SIZE_MULT);
+        const left = bodyColumnOffset + rowWidth;
+        const right = contentWidth - sectionLines.skills.reduce((occupied, skill, index) => {
+            const lower = offsets.skills.bodyY + (index + 1) * bodyLineHeight;
+            if (lower < offsets.projects.headingY - bodyLineHeight) return occupied;
+            return Math.max(occupied, measure(skill));
+        }, 0);
+        const first = bodyTopOffset + bodyFontSize / 2;
+        const block = offsets.projects.bottomY - offsets.projects.headingY;
+        const width = Math.max(0, Math.min(viewportWidth * WIDTH, (right - left) / (1 + SIDE_GAP * 2),
+            (block - bodyLineHeight) * CONFIG.projectPreview.ASPECT));
+        const space = width * (.5 + SIDE_GAP);
+        projectStage.previewX = Math.min(right - space, Math.max(left + space, contentWidth / 2 + viewportWidth * CENTER));
+        projectStage.previewTop = first + projectLineHeight * (projectsData.length - 1) / 2;
+        projectStage.previewWidth = width;
+        projectStage.block = block;
+        projectStage.first = first;
+        projectStage.rowWidth = rowWidth;
+        projectStage.fontSize = bodyFontSize;
+        projectStage.step = projectLineHeight;
+        projectStage.travel = 0;
     }
 
     const detailsHeight = Math.max(

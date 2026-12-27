@@ -3,7 +3,7 @@
 import { memo, type RefObject } from "react";
 import type { Group } from "three";
 import { DetailsText } from "./DetailsText";
-import { DetailsLink } from "./DetailsLink";
+import { DetailsLink, type ProjectLinkPreview } from "./DetailsLink";
 import { CONFIG, FONTS } from "@/config/constants";
 import type { ThemeRole } from "@/context/ThemeContext";
 import { headingLines } from "@/lib/detailsLayout";
@@ -11,6 +11,7 @@ import { headingLines } from "@/lib/detailsLayout";
 export interface DetailsSectionItem {
     text: string;
     href?: string;
+    preview?: ProjectLinkPreview;
 }
 
 interface DetailsSectionProps {
@@ -118,6 +119,7 @@ export const DetailsSection = memo(function DetailsSection({
                     <DetailsLink
                         key={`${heading}-${index}`}
                         href={item.href}
+                        preview={item.preview}
                         rowPitchEm={bodyLineHeight / bodyFontSize}
                         duration={quietCopy ? CONFIG.projectGallery.ROW_WIPE : undefined}
                         {...shared}
