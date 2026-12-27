@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { Euler, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
+import { PORTRAIT } from "@/config/studyPortrait";
+import { portraitFrame } from "@/components/FolioStudies/Portrait/motion";
 import { projectsData } from "@/data/content";
 import { calculateDetailsLayout, calculateDetailsOverflowViewports, detailsEntryOffset } from "@/lib/detailsLayout";
 import { advanceCvSelection, advanceCvSignal, createCvSelection, cvLead, cvSignal, fitCvFilm, pointAtProject, releaseProjectFocus } from "@/lib/cvPreview";
@@ -28,6 +30,7 @@ assert.equal(hasCyberFrame("?gallery=cv&frame=cyber"), true);
 for (const query of ["", "?frame=cyber", "?gallery=cv", "?gallery=c&frame=cyber", "?gallery=cv&frame=other"]) {
     assert.equal(hasCyberFrame(query), false);
 }
+let portraitViewports = 0;
 for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     const input = { viewportWidth, viewportHeight };
     const original = calculateDetailsLayout(input);
@@ -85,7 +88,31 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     assert.ok(Math.abs(cvLead(stage, viewportHeight) + stage.topInset + stage.first
         - viewportHeight * CONFIG.cvProjects.READING_LINE) < 1e-6);
     assert.ok(Math.abs(calculateDetailsOverflowViewports({ ...input, cvProjects: true }) * viewportHeight - layout.overflow) < 1e-6);
+    const portrait = calculateDetailsLayout({ ...input, cvProjects: true, portrait: PORTRAIT });
+    if (!portrait.portrait) continue;
+    portraitViewports++;
+    const last = stage.first + (stage.rows - 1) * pitch;
+    const next = sections.achievements.headingY - sections.projects.headingY;
+    let develop = 0;
+    for (let row = -1; row <= 4; row += .0625) {
+        const fold = last + row * pitch;
+        const fit = fitCvFilm(stage, stage.previewTop - filmHeight / 2, filmHeight, fold, fold + viewportHeight);
+        const frame = portraitFrame(portrait, viewportHeight, {
+            fold, top: fit.top, x: stage.previewX, origin: fold + viewportHeight / 2 - stage.topInset,
+            scale: Math.max(0, Math.min(1, 1 + fit.room / filmHeight)),
+        });
+        assert.ok(frame && frame.width > 0 && frame.height > 0);
+        if (row <= -.5) assert.equal(frame.turn, 0);
+        if (row <= 0) assert.equal(frame.develop, 0);
+        assert.ok(frame.develop >= develop);
+        develop = frame.develop;
+        if (frame.y + frame.height / 2 > next) {
+            assert.ok(frame.x - frame.width / 2 > portrait.portrait.copyRight);
+        }
+    }
+    assert.equal(develop, 1);
 }
+assert.ok(portraitViewports > 0);
 
 for (const fps of [24, 60, 120]) {
     const signal = cvSignal();

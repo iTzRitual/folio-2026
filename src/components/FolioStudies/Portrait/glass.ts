@@ -23,11 +23,11 @@ uniform float uDevelop;
 vec3 develop(vec2 p, vec2 split, vec2 pixel, out float ridge) {
   if (uDevelop <= 0.) return exposure(p, split, pixel, ridge);
   float sweep = sin(uDevelop * 3.141593);
-  float line = vPoint.y / pane.y + .5 - mix(-.1, 1.1, uDevelop);
+  float line = .5 - vPoint.y / pane.y - mix(-.1, 1.1, uDevelop);
   line += sweep * (.044 * sq(vPoint.x) + .015 * vPoint.x);
   float light = lobe(line, .062);
   float wet = 1. - smoothstep(-.037, .037, line);
-  vec2 offset = vec2(.09 * vPoint.x, 1.) * light * .046;
+  vec2 offset = vec2(.09 * vPoint.x, -1.) * light * .046;
   vec3 film = vec3(0.);
   ridge = 0.;
   if (wet < 1.) {
