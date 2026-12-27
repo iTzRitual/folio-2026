@@ -22,7 +22,7 @@
   text-rendering: geometricPrecision;
 }
 
-:global([data-theme="light"]) .type stop {
+:global([data-theme="light"]) .type stop:not([stop-opacity]) {
   stop-opacity: .72;
 }
 

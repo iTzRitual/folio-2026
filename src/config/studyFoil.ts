@@ -7,6 +7,15 @@ export const FOIL = {
   arc: .019,
   pixels: 1_620_000,
   maxScale: 1.5,
-  startBefore: .78,
+  startBefore: .6,
+  followMs: 66,
+  stepMs: 42,
+  fullSweepMs: 735,
+  melt: [.84, .99],
   silver: [.04, .86],
+  glint: {
+    light: [.84, .985],
+    letter: [.238, .375],
+    glass: [.204, .668],
+  },
 } as const;

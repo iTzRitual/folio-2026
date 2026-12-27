@@ -9,7 +9,7 @@ import { gripMaterial } from "@/components/Hands/material";
 import { openingHandoff, openingProgress } from "@/components/FolioStudies/Entrance/progress";
 import { typeset } from "@/components/FolioStudies/Entrance/signature";
 import { numeral, wheelPose } from "@/components/FolioStudies/Entrance/wheelPose";
-import { billboard, foilPose, plate } from "@/components/FolioStudies/Foil/motion";
+import { billboard, foilPose, followReflection, plate } from "@/components/FolioStudies/Foil/motion";
 import { FOIL } from "@/config/studyFoil";
 import { SIGNATURE } from "@/config/studySignature";
 import { createPaperSurface } from "@/components/RecordContact/paper";
@@ -530,6 +530,22 @@ for (const [width, height] of [[1024, 730], [1152, 864], [1360, 850], [1920, 820
   }
 }
 console.log("PASS: foil names stay separated and match both WebGL anchors before the handoff.");
+
+for (const fps of [30, 60, 90, 144]) {
+  const frame = 1000 / fps;
+  let value = 0;
+  for (let i = 0; i < fps * 3; i++) {
+    const time = i === fps ? 220 : frame;
+    const target = i < fps ? .22 : 1;
+    const next = followReflection(value, target, time);
+    assert.ok(next >= value && next <= 1);
+    assert.ok(next - value <= Math.min(time, FOIL.stepMs) / FOIL.fullSweepMs + 1e-8);
+    value = next;
+  }
+  assert.ok(value > .9999);
+  assert.equal(followReflection(value, .2, frame), value);
+}
+console.log("PASS: reflection travel remains bounded through a stall and cannot reverse.");
 
 const delayedIntro = openingHandoff(.49);
 for (const phase of [.05, .09, .18, .24, .3, .32, .36, .44]) {

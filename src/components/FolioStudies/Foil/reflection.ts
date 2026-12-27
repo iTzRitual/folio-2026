@@ -1,22 +1,22 @@
 import { FOIL } from "@/config/studyFoil";
 import type { SignatureLayout } from "../Entrance/signature";
-import { billboard, plate } from "./motion";
+import { billboard, followReflection, plate } from "./motion";
 import { vertex, fragment } from "./shaders";
 
-export function reflection(host: HTMLElement, image: HTMLImageElement) {
-  const canvas = document.createElement("canvas");
+export type FoilView = { layout: SignatureLayout; density: number; light: boolean };
+export type FoilSignal = { progress: number; view?: FoilView };
+export type FoilStart = { canvas: OffscreenCanvas; image: ImageBitmap };
+
+export function reflection(canvas: HTMLCanvasElement | OffscreenCanvas, image: HTMLImageElement | ImageBitmap) {
   const gl = canvas.getContext("webgl", {
     alpha: false, antialias: false, depth: false, powerPreference: "low-power",
-  });
+  }) as WebGLRenderingContext | null;
   if (!gl) return null;
   const program = gl.createProgram();
   const buffer = gl.createBuffer();
   const texture = gl.createTexture();
   const release = gl.getExtension("WEBGL_lose_context");
-  const hide = () => canvas.remove();
   const dispose = () => {
-    canvas.removeEventListener("webglcontextlost", hide);
-    hide();
     gl.deleteTexture(texture);
     gl.deleteBuffer(buffer);
     gl.deleteProgram(program);
@@ -61,15 +61,18 @@ export function reflection(host: HTMLElement, image: HTMLImageElement) {
   const size = uniform("size");
   const upper = uniform("upper");
   const lower = uniform("lower");
-  gl.uniform2f(uniform("pixels"), image.naturalWidth, image.naturalHeight);
-  let previous: SignatureLayout | null = null;
-  canvas.addEventListener("webglcontextlost", hide);
+  gl.uniform2f(uniform("pixels"), image.width, image.height);
+  let previous: FoilView | null = null;
+  let phase = 0;
+  let elapsed = 0;
+  let last: number | null = null;
   return {
-    draw(layout: SignatureLayout, progress: number, elapsed: number) {
-      if (previous !== layout) {
+    draw(view: FoilView, progress: number, now: number) {
+      if (previous !== view) {
+        const { layout, density } = view;
         const { cx, height } = layout;
         const width = cx * 2;
-        const scale = Math.min(devicePixelRatio, FOIL.maxScale, Math.sqrt(FOIL.pixels / (width * height)));
+        const scale = Math.min(density, FOIL.maxScale, Math.sqrt(FOIL.pixels / (width * height)));
         canvas.width = Math.round(width * scale);
         canvas.height = Math.round(height * scale);
         gl.viewport(0, 0, canvas.width, canvas.height);
@@ -78,10 +81,13 @@ export function reflection(host: HTMLElement, image: HTMLImageElement) {
         gl.uniform4f(upper, ...plate(words.first, FOIL.first));
         gl.uniform4f(lower, ...plate(words.last, FOIL.last));
       }
-      gl.uniform3f(time, progress, elapsed * .001, Number(document.documentElement.dataset.theme === "light"));
+      const step = Math.max(0, Math.min(FOIL.stepMs, now - (last ?? now)));
+      elapsed += step;
+      phase = last === null ? progress : followReflection(phase, progress, step);
+      gl.uniform3f(time, phase, elapsed * .001, Number(view.light));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (!previous) host.appendChild(canvas);
-      previous = layout;
+      previous = view;
+      last = now;
     },
     dispose,
   };

@@ -29,6 +29,9 @@ uniform sampler2D uEnvironment;
 uniform vec2 uTitle;
 uniform vec2 uWeave;
 uniform float uDissolve;
+#ifdef INCOMING_LIGHT
+uniform float uIncoming;
+#endif
 uniform float uContact;
 uniform float uInk;
 
@@ -87,6 +90,15 @@ void main() {
   color += vec3(.29,.44,.69) * (1. - .58 * bg.r) * crown * smoothstep(.14,.66,vPoint.y);
   float face = max(0.,dot(n,normalize(vec3(-.72,.59,.22))));
   color += vec3(.127,.151,.237) * pow(face,1.8) * depth;
+  #ifdef INCOMING_LIGHT
+    if (uIncoming > 0. && uIncoming < 1.) {
+      float travel = mix(1.17, -.97, uIncoming);
+      float x = vPoint.x + vPoint.y * .24 + r.x * .12 - travel;
+      float crest = exp(-x*x*15.) + .84*exp(-x*x*125.);
+      color += vec3(.21,.4,.92) * crest * smoothstep(-.05,.44,vPoint.y)
+        * (4.*uIncoming*(1.-uIncoming)) * (.42 + .58*sky);
+    }
+  #endif
   float luminance = dot(color,vec3(.2126,.7152,.0722));
   float distanceToInk = (vScreen.y - uTitle.x) / uTitle.y;
   float mask = smoothstep(-.24,.084,distanceToInk);

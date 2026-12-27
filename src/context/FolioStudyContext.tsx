@@ -19,6 +19,7 @@ export interface FolioStudy {
     read(): number;
     publish(value: number): void;
     handoff?: { first: number; last: number };
+    glint?: readonly [number, number];
   };
   Hero?: ComponentType;
   MobileModel?: ComponentType;

@@ -5,6 +5,13 @@ import { mix, smooth, type SignatureLayout } from "../Entrance/signature";
 type Word = SignatureLayout["first"];
 const { span, first, last, gap, arc } = FOIL;
 
+export function followReflection(value: number, loading: number, elapsed: number) {
+  const dt = Math.max(0, Math.min(FOIL.stepMs, elapsed));
+  const target = Math.min(1, loading / FOIL.melt[1]);
+  const advance = Math.max(0, target - value) * -Math.expm1(-dt / FOIL.followMs);
+  return value + Math.min(dt / FOIL.fullSweepMs, advance);
+}
+
 export function billboard({ cx, height }: SignatureLayout) {
   const width = Math.min(cx * 2 * span[0], height * span[1]);
   const a = width / first.width;

@@ -63,7 +63,7 @@ void main() {
   float dx = wave - (time.x*1.32-.16);
   float lens = 1.-smoothstep(.0,.093,abs(dx));
   float slope = dx*10.;
-  vec2 pos = uv + lens * vec2(-.106*slope, .003+.019*sin(slope*4.+uv.y*1.35));
+  vec2 pos = uv + lens * vec2(-.071*slope, .002+.013*sin(slope*4.+uv.y*1.35));
   vec2 px = pos*size;
   vec2 a = (px-upper.xy)/upper.zw;
   vec2 b = (px-lower.xy)/lower.zw;

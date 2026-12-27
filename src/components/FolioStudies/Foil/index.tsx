@@ -12,7 +12,7 @@ import type { OpeningProps } from "../Entrance";
 import { smooth, typeset, type SignatureLayout } from "../Entrance/signature";
 import { useOpeningFrame } from "../Entrance/useOpeningFrame";
 import { foilPose, printWord } from "./motion";
-import { reflection } from "./reflection";
+import { createReflection } from "./controller";
 import css from "./Foil.module.css";
 
 const [first, last] = heroContent.title.split(" ");
@@ -28,17 +28,18 @@ export default function Foil(props: OpeningProps) {
   const given = useRef<SVGTextElement>(null);
   const family = useRef<SVGTextElement>(null);
   const silver = useRef<SVGUseElement>(null);
+  const glint = useRef<SVGUseElement>(null);
   const surface = useRef<SVGSVGElement>(null);
   const paper = useRef<HTMLDivElement>(null);
   const light = useRef<HTMLDivElement>(null);
-  const effect = useRef<ReturnType<typeof reflection>>(null);
+  const effect = useRef<ReturnType<typeof createReflection> | null>(null);
   const previous = useRef<SignatureLayout | null>(null);
 
   useEffect(() => {
     if (ready || !matchMedia(media).matches || mobileComposition(innerWidth, innerHeight).compact) return;
     const plate = new Image();
     plate.onload = () => {
-      if (light.current && progress.current < FOIL.startBefore) effect.current = reflection(light.current, plate);
+      if (light.current && progress.current < FOIL.startBefore) effect.current = createReflection(light.current, plate);
     };
     plate.decoding = "async";
     plate.src = FOIL.source;
@@ -59,10 +60,11 @@ export default function Foil(props: OpeningProps) {
       previous.current = layout;
     }
     silver.current!.style.opacity = String(1 - smooth(loading, ...FOIL.silver));
+    glint.current!.style.opacity = String(smooth(loading, ...FOIL.glint.light) * (1 - smooth(reveal, ...FOIL.glint.letter)));
+    light.current!.style.opacity = String(1 - smooth(loading, ...FOIL.melt));
     if (loading < 1) {
       effect.current?.draw(layout, loading, elapsed);
     } else {
-      light.current!.style.opacity = "0";
       svg.style.opacity = String(1 - smooth(reveal, ...travel.ink));
       paper.current!.style.opacity = String(1 - smooth(reveal, ...travel.paper));
     }
@@ -83,13 +85,22 @@ export default function Foil(props: OpeningProps) {
             <stop offset=".88" stopColor="#eff3ff" />
             <stop offset="1" stopColor="#728094" />
           </linearGradient>
+          <linearGradient id="foil-glint" x1=".79" x2="1" y1=".36" y2=".43">
+            <stop stopColor="#829cdc" stopOpacity="0" />
+            <stop offset=".34" stopColor="#99bbf6" />
+            <stop offset=".55" stopColor="#6487cc" />
+            <stop offset=".76" stopColor="#d7f0ff" />
+            <stop offset="1" stopColor="#b0c9f8" stopOpacity="0" />
+          </linearGradient>
           <g id="foil-letters" strokeWidth={ink} letterSpacing={OFFSET.tracking * em}>
-            <text ref={given} transform={printWord(opening.first)}>{first}</text>
+            <text ref={given} id="foil-first" transform={printWord(opening.first)}>{first}</text>
             <text ref={family} transform={printWord(opening.last)}>{last}</text>
           </g>
         </defs>
         <use href="#foil-letters" fill="currentColor" stroke="currentColor" />
         <use ref={silver} href="#foil-letters" fill="url(#foil-silver)" stroke="url(#foil-silver)" />
+        <use ref={glint} opacity="0" href="#foil-first" fill="url(#foil-glint)" stroke="url(#foil-glint)"
+          strokeWidth={ink} letterSpacing={OFFSET.tracking * em} />
       </svg>
       <div className={css.light} ref={light} />
     </div>

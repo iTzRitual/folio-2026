@@ -17,6 +17,7 @@ import { surnameFit, surnameTravel } from "./motion";
 const C = OFFSET.skull;
 const depthRatio = 1 + CONFIG.model.DEPTH_Z / CONFIG.scene.CAMERA_REST_Z;
 const pose = new Euler(C.pitch, C.yaw, C.roll, "ZXY");
+const incomingLight = { INCOMING_LIGHT: 1 };
 
 interface SkullProps {
   intro: RefObject<number>;
@@ -28,7 +29,9 @@ interface SkullProps {
 export function Skull({ intro, reduced, surnameY, reflection }: SkullProps) {
   const { nodes } = useGLTF(CONFIG.model.MODEL_URL, "/draco/");
   const environment = useEnvironment({ files: CONFIG.workstation.ENVIRONMENT_URL });
-  const edition = !!useFolioStudy()?.loopShader;
+  const study = useFolioStudy();
+  const edition = !!study?.loopShader;
+  const glint = study?.entryProgress?.glint;
   const { x, y, z } = useDebugSettings().skullRotation;
   const { leftX, rightX, viewport, size, titleSettledBottomY, titleSettledFontSize } = useHeroLayout();
   const { progressRef } = useHeroTransition();
@@ -44,6 +47,7 @@ export function Skull({ intro, reduced, surnameY, reflection }: SkullProps) {
     uTitle: { value: new Vector2() },
     uWeave: { value: new Vector2() },
     uDissolve: { value: 0 },
+    uIncoming: { value: 0 },
     uContact: { value: 0 },
     uInk: { value: edition ? 1 : 0 },
     shift: { value: 0 },
@@ -95,6 +99,7 @@ export function Skull({ intro, reduced, surnameY, reflection }: SkullProps) {
     shader.uniforms.uWeave.value.set(size.width / C.engraving, size.height / C.engraving);
     shader.uniforms.uTitle.value.set(.5 + lineY / viewport.height, lineSize / viewport.height);
     shader.uniforms.uDissolve.value = leave;
+    if (glint) shader.uniforms.uIncoming.value = MathUtils.smoothstep(intro.current, ...glint);
     shader.uniforms.shift.value = motion * (.55 * aim.x + .14 * Math.sin(time) - (1 - enter));
     const presence = (1 - MathUtils.smoothstep(p, ...C.fade)) ** C.falloff;
     shader.uniforms.illumination.value = MathUtils.smoothstep(t, 0, .35) * presence * (1 - caseStudyStage.dim);
@@ -108,7 +113,7 @@ export function Skull({ intro, reduced, surnameY, reflection }: SkullProps) {
   return (
     <group ref={mesh} visible={false}>
       <mesh geometry={surface.shape} rotation={[x, y, z]} raycast={() => null}>
-        <shaderMaterial ref={material} uniforms={uniforms} vertexShader={crystalVertex}
+        <shaderMaterial ref={material} uniforms={uniforms} vertexShader={crystalVertex} defines={glint ? incomingLight : undefined}
           fragmentShader={crystalFragment} toneMapped={false} />
       </mesh>
     </group>
