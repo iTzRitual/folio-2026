@@ -75,14 +75,18 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
     for (const index of [0, 1, 2, 3, 4, 3, 2, 1, 0]) {
       await evaluate(`scrollTo(0, ${Math.round(baseY + layout.projectStage.step * index)})`);
       await waitFor(`${preview}?.dataset.projectPreview === ${JSON.stringify(slugs[index])}`, "automatic preview " + index);
+      await waitFor("document.querySelector('[data-featured-project][data-active=true]')?.getBoundingClientRect().width > 0", "visible project " + index);
       await frames();
       const bounds = await evaluate(`(() => {
-        const card = ${preview}.getBoundingClientRect();
+        const film = ${preview};
+        const card = film.getBoundingClientRect();
         const active = document.querySelector('[data-featured-project][data-active=true]');
         const row = active.parentElement.getBoundingClientRect();
-        return [active.dataset.featuredProject, row.right, card.left, row.height, card.width];
+        const hit = document.elementFromPoint(card.left + card.width / 2, card.top + card.height / 2);
+        return [active.dataset.featuredProject, row.right, card.left, row.height, card.width, hit === film];
       })()`);
       assert.equal(bounds[0], slugs[index]);
+      assert.ok(bounds[5], "The visible tilted film receives the pointer");
       assert.ok(bounds[1] < bounds[2] && bounds[3] >= 44 && bounds[4] > 300);
     }
     {

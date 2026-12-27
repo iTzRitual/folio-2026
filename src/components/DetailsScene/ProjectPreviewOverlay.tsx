@@ -19,7 +19,8 @@ import {
     projectsData,
 } from "@/data/content";
 import { caseStudyStage } from "@/lib/caseStudyStage";
-import { applyCurlShader } from "@/lib/detailsCurl";
+import { curlUniforms } from "@/lib/detailsCurl";
+import { projectLinkTransform, projectPlayback, projectPose } from "@/lib/projectFlight";
 import { projectGlitchShader } from "@/lib/projectGlitch";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
@@ -38,6 +39,10 @@ import { CONFIG } from "@/config/constants";
  * uniforms.
  */
 const previewUniforms = {
+    uFilmTint: { value: new THREE.Color() },
+    uFilmBox: { value: new THREE.Vector4() },
+    uFilmFold: { value: new THREE.Vector4() },
+    uFilmLight: { value: new THREE.Vector2() },
     /** Signed lag of the plate's centre on each axis, in local units. */
     uPreviewBend: { value: new THREE.Vector2() },
     /** Signed per-channel UV split on each axis. */
@@ -57,6 +62,43 @@ const previewUniforms = {
     uPreviewBg: { value: new THREE.Color() },
 };
 
+const glowUniforms = {
+    uFilmTint: previewUniforms.uFilmTint,
+    uFold: curlUniforms.uCurlFoldY,
+    uRadius: curlUniforms.uCurlRadius,
+    uStrength: { value: 0 },
+};
+
+const glowVertex = /* glsl */ `
+varying vec2 vUv;
+varying float vHeight;
+
+void main() {
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vUv = uv;
+  vHeight = world.y;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}
+`;
+
+const glowFragment = /* glsl */ `
+varying vec2 vUv;
+varying float vHeight;
+uniform vec3 uFilmTint;
+uniform float uFold;
+uniform float uRadius;
+uniform float uStrength;
+
+void main() {
+  vec2 p = (vUv - .5) * 2.0;
+  float falloff = 1.0 - smoothstep(.18, .99, length(p));
+  float soft = 1.0 - smoothstep(uFold - uRadius * 1.65, uFold + uRadius * .72, vHeight);
+  float opacity = falloff * falloff * uStrength * soft;
+  gl_FragColor = vec4(uFilmTint, opacity * .15);
+  #include <colorspace_fragment>
+}
+`;
+
 const PREVIEW_WIN = /* glsl */ `
 uniform vec2 uPreviewBleed;
 
@@ -68,6 +110,7 @@ vec2 previewWin(vec2 plateUv) {
 const VERTEX_DEFS =
     /* glsl */ `
 uniform vec2 uPreviewBend;
+varying vec3 vFilmPosition;
 varying vec2 vPreviewWin;
 ` + PREVIEW_WIN;
 
@@ -87,6 +130,11 @@ const VERTEX_BEND = /* glsl */ `
 const FRAGMENT_DEFS =
     /* glsl */ `
 uniform vec2 uPreviewRadiusUv;
+uniform vec3 uFilmTint;
+uniform vec4 uFilmBox;
+uniform vec4 uFilmFold;
+uniform vec2 uFilmLight;
+varying vec3 vFilmPosition;
 uniform vec2 uPreviewSplit;
 uniform float uPreviewGlitch;
 uniform float uPreviewReveal;
@@ -167,12 +215,28 @@ const FRAGMENT_MAP = /* glsl */ `
 // snaps in and out strip by strip instead of fading.
 const FRAGMENT_ALPHA = /* glsl */ `
 {
-  diffuseColor.rgb = mix(
+  outgoingLight = mix(
     uPreviewBg,
-    diffuseColor.rgb,
+    outgoingLight,
     previewMask / max(previewCover, 1e-4)
   );
   diffuseColor.a *= dot(previewMask, vec3(1.0 / 3.0));
+
+  if (uFilmBox.w > 0.0) {
+    vec2 screen = vFilmPosition.xy * (uFilmFold.z / max(.001, vFilmPosition.z));
+    vec2 local = (screen - uFilmBox.xy) / uFilmBox.z;
+    float clearTop = 1.0 - smoothstep(uFilmFold.x, uFilmFold.y, screen.y);
+    float clearSide = smoothstep(-.69, -.55, local.x);
+    float clearText = 1.0 - smoothstep(.34, uFilmFold.w, abs(local.y));
+    diffuseColor.a *= mix(1.0, clearTop * clearSide * clearText, uFilmBox.w);
+
+    vec2 p = vPreviewWin - .5;
+    float edgeLight = .5 + .5 * sin(p.x * 6.0 + p.y * 3.0 + uFilmLight.x * 2.0);
+    float rim = 1.0 - previewWindow(p * vec2(1.006, 1.0096) + .5);
+    float ray = 1.0 - smoothstep(0.0, .45, abs(p.x - p.y * .24 - uFilmLight.x));
+    vec3 shine = mix(uFilmTint, vec3(1.0), .54);
+    outgoingLight += shine * (rim * (.025 + edgeLight * .15) + ray * ray * uFilmLight.y);
+  }
 
   vec2 past = (abs(vPreviewWin - 0.5) - 0.5) / max(uPreviewBleed, vec2(1e-4));
   diffuseColor.a *= 1.0 - smoothstep(
@@ -187,12 +251,10 @@ const FRAGMENT_ALPHA = /* glsl */ `
 
 function previewShader(radiusUv: { value: THREE.Vector2 }) {
     return (shader: THREE.WebGLProgramParametersWithUniforms) => {
-        // First, so the bend lands inside the curl's own begin_vertex: the
-        // plate bends for the pointer, then that bent shape rolls around the
-        // sheet's fold. Without the curl's fade — the gradient scrim already
-        // covers both ends, and the plate is meant to stay solid under it.
-        applyCurlShader(shader, false);
-
+        shader.uniforms.uFilmBox = previewUniforms.uFilmBox;
+        shader.uniforms.uFilmFold = previewUniforms.uFilmFold;
+        shader.uniforms.uFilmTint = previewUniforms.uFilmTint;
+        shader.uniforms.uFilmLight = previewUniforms.uFilmLight;
         shader.uniforms.uPreviewRadiusUv = radiusUv;
         shader.uniforms.uPreviewBend = previewUniforms.uPreviewBend;
         shader.uniforms.uPreviewSplit = previewUniforms.uPreviewSplit;
@@ -210,7 +272,10 @@ function previewShader(radiusUv: { value: THREE.Vector2 }) {
                 "void main() {",
                 "void main() {\n  vPreviewWin = previewWin(uv);",
             )
-            .replace("#include <begin_vertex>", VERTEX_BEND);
+            .replace("#include <begin_vertex>", VERTEX_BEND)
+            .replace("#include <project_vertex>", `#include <project_vertex>
+                vec3 filmWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+                vFilmPosition = vec3(filmWorld.xy, cameraPosition.z - filmWorld.z);`);
 
         shader.fragmentShader = FRAGMENT_DEFS + shader.fragmentShader;
         shader.fragmentShader = shader.fragmentShader
@@ -329,6 +394,8 @@ function useProjectLoopTexture(src: string | undefined) {
     return request && loaded === request ? loopVideoTexture : null;
 }
 
+type ProjectPanel = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+
 export function ProjectPreviewOverlay() {
     const { viewport, size } = useThree();
     const reel = projectReel(size.width, size.height);
@@ -340,23 +407,24 @@ export function ProjectPreviewOverlay() {
     const hoveredPreview = useHoveredPreview();
     const openIndex = useOpenCaseStudy();
     const { reelRef } = useProjectHoverActions();
-    const [shownPreview, setShownPreview] = useState<string | null>(null);
+    const [playingIndex, setPlayingIndex] = useState(-1);
     const wantedPreview = openIndex === null ? hoveredPreview : projectsData[openIndex].preview;
     const project = projectsData.find(item => item.preview === wantedPreview);
-    if (wantedPreview && wantedPreview !== shownPreview) {
-        setShownPreview(wantedPreview);
-    }
     const active = wantedPreview !== null;
-
-    // Dropped as soon as the hover ends: the exit glitch covers the plate
-    // falling back to the still, and nothing is left decoding off screen.
-    const loopSource = shownPreview ? PROJECT_LOOP_SOURCES[shownPreview] : undefined;
+    const loopIndex = openIndex ?? playingIndex;
+    const loopPreview = projectsData[loopIndex]?.preview;
+    const loopSource = loopPreview ? PROJECT_LOOP_SOURCES[loopPreview] : undefined;
     const loopTexture = useProjectLoopTexture(active && !prefersReducedMotion ? loopSource : undefined);
-    const stillTexture = shownPreview ? (textures[shownPreview] ?? null) : null;
-    const plateTexture = loopTexture ?? stillTexture;
-
     const groupRef = useRef<THREE.Group>(null);
-    const materialRef = useRef<THREE.MeshBasicMaterial>(null);
+    const rig = useRef<THREE.Group>(null);
+    const panels = useRef<(ProjectPanel | null)[]>([]);
+    useLayoutEffect(() => {
+        if (!loopTexture) return;
+        const material = panels.current[loopIndex]?.material;
+        if (!material) return;
+        material.needsUpdate = true;
+        return () => { material.needsUpdate = true; };
+    }, [loopIndex, loopTexture]);
     const radiusUv = useMemo(() => ({ value: new THREE.Vector2(1, 1) }), []);
     const applyShader = useMemo(() => previewShader(radiusUv), [radiusUv]);
 
@@ -399,10 +467,8 @@ export function ProjectPreviewOverlay() {
         tuning.glitchHz,
     ]);
 
-    // Swapping the map in and out of null changes the program.
-    useLayoutEffect(() => {
-        if (materialRef.current) materialRef.current.needsUpdate = true;
-    }, [plateTexture]);
+    const tints = useMemo(() => CONFIG.projectFlight.TINTS.map(tint => new THREE.Color(tint)), []);
+    const glow = useRef<THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>>(null);
 
     useSweptColor(
         "bg",
@@ -412,41 +478,33 @@ export function ProjectPreviewOverlay() {
         }, []),
     );
 
-    const proxy = useRef({ reveal: 0, glitch: 0, opacity: 0, scale: 1 });
+    const proxy = useRef({ reveal: 0, opacity: 0, scale: 1 });
     const motion = useRef({
         pointer: new THREE.Vector2(),
         velocity: new THREE.Vector2(),
         scrollY: 0,
+        aim: new THREE.Vector2(),
+        focus: 0,
     });
 
     useGSAP(() => {
         const state = proxy.current;
         gsap.killTweensOf(state);
         state.reveal = prefersReducedMotion ? 1 : state.reveal;
-        state.glitch = 0;
         if (active && state.opacity === 0 && !prefersReducedMotion) state.scale = cfg.ENTER_SCALE_FROM;
         gsap.to(state, {
             reveal: active || prefersReducedMotion ? 1 : 0,
             scale: 1,
             opacity: active ? 1 : 0,
-            duration: active ? cfg.ENTER_REVEAL_DURATION : cfg.EXIT_REVEAL_DURATION,
+            duration: prefersReducedMotion ? 0 : active ? cfg.ENTER_REVEAL_DURATION : cfg.EXIT_REVEAL_DURATION,
             ease: "power2.out",
         });
     }, { dependencies: [active, prefersReducedMotion] });
 
-    useGSAP(() => {
-        if (!active || prefersReducedMotion) return;
-        gsap.fromTo(proxy.current, { glitch: 1 }, {
-            glitch: 0,
-            overwrite: "auto",
-            duration: cfg.SWAP_GLITCH_DURATION,
-            ease: "power2.out",
-        });
-    }, { dependencies: [shownPreview] });
-
     useFrame((state, delta) => {
         const group = groupRef.current;
-        if (!group) return;
+        const mount = rig.current;
+        if (!group || !mount) return;
         const dt = Math.min(delta, 1 / 30);
         const values = proxy.current;
         const control = caseStudyStage.plate;
@@ -455,7 +513,8 @@ export function ProjectPreviewOverlay() {
         const move = motion.current;
         const scrollY = window.scrollY;
         const targetWidth = cursor.width || width;
-        const previewWidth = Math.round(targetWidth * size.width / viewport.width);
+        const units = size.width / viewport.width;
+        const cameraDistance = CONFIG.scene.CAMERA_REST_Z - CONFIG.scene.DETAILS_GROUP_Z;
 
         if (placed) group.position.set(control.x, control.y, control.z);
         else group.position.set(cursor.x, cursor.y, CONFIG.scene.DETAILS_GROUP_Z);
@@ -464,15 +523,82 @@ export function ProjectPreviewOverlay() {
             ? control.width / width
             : values.scale * (placed ? 1 : targetWidth / width));
 
+        const nextLoop = projectPlayback(playingIndex, cursor.index, cursor.flight.focus);
+        if (nextLoop !== playingIndex) setPlayingIndex(nextLoop);
+        group.visible = values.opacity > 1e-3;
         const link = linkRef.current;
+        if (!group.visible) {
+            if (link) link.hidden = true;
+            move.pointer.copy(state.pointer);
+            move.velocity.set(0, 0);
+            move.scrollY = scrollY;
+            return;
+        }
+
+        mount.matrix.identity();
+        if (!placed) {
+            mount.matrix.elements[8] = -cursor.x / cameraDistance;
+            mount.matrix.elements[9] = -cursor.y / cameraDistance;
+        }
+        mount.matrixWorldNeedsUpdate = true;
+
+        const F = CONFIG.projectFlight;
+        const still = prefersReducedMotion || placed || openIndex !== null;
+        const focus = openIndex ?? (cursor.flight.focus >= 0 ? cursor.flight.focus : move.focus);
+        const speed = Math.min(1, Math.abs(focus - move.focus) / Math.max(dt * 6, .001));
+        move.focus = focus;
+        const usePointer = !still && !reel.compact;
+        const pointerX = (state.pointer.x * viewport.width / 2 - cursor.x) / targetWidth;
+        const pointerY = (state.pointer.y * viewport.height / 2 - cursor.y) / targetWidth;
+        const reach = 1 - THREE.MathUtils.smoothstep(Math.hypot(pointerX, pointerY), .45, 1.15);
+        move.aim.x = THREE.MathUtils.damp(move.aim.x, usePointer ? pointerX * reach * 2 : 0, F.POINTER_EASE, dt);
+        move.aim.y = THREE.MathUtils.damp(move.aim.y, usePointer ? pointerY * reach * 2 : 0, F.POINTER_EASE, dt);
+        const radius = curlUniforms.uCurlRadius.value;
+        const fold = curlUniforms.uCurlFoldY.value;
+        previewUniforms.uFilmFold.value.set(fold, fold + .84 * radius, cameraDistance, reel.compact ? .39 : .55);
+        previewUniforms.uFilmBox.value.set(cursor.x, cursor.y, targetWidth, placed ? 0 : 1);
+        previewUniforms.uFilmLight.value.set(.42 + move.aim.x * .27 - speed * .74, .0008 + speed * .024);
+        const low = Math.floor(focus);
+        const high = Math.min(low + 1, tints.length - 1);
+        previewUniforms.uFilmTint.value.lerpColors(tints[low], tints[high], focus - low);
+        const halo = glow.current;
+        if (halo) {
+            halo.visible = !placed;
+            halo.material.uniforms.uStrength.value = values.opacity * (.83 + speed * .17);
+        }
+
+        let hit: ReturnType<typeof projectPose> | undefined;
+        for (let i = 0; i < panels.current.length; i++) {
+            const panel = panels.current[i];
+            if (!panel) continue;
+            const offset = i - focus;
+            panel.visible = Math.abs(offset) < F.HIDE_AT && !!panel.material.map;
+            if (!panel.visible) continue;
+            const pose = projectPose(offset, move.aim.x, move.aim.y, reel.compact, still);
+            panel.position.set(pose.x * width, pose.y * width, pose.z * width);
+            panel.rotation.set(pose.pitch, pose.yaw, pose.roll, "YXZ");
+            panel.material.opacity = values.opacity * pose.opacity;
+            panel.renderOrder = cfg.RENDER_ORDER - Math.abs(offset);
+            if (i === cursor.index && Math.abs(offset) < F.LINK_RANGE) hit = pose;
+        }
         if (link) {
-            const hidden = placed || !active || values.opacity < .1 || progressRef.current < .99 ||
+            const clipped = cursor.y > fold + targetWidth * .2 || cursor.y < -viewport.height / 2 - targetWidth * .2;
+            const hidden = !hit || clipped || placed || !active || values.opacity < .5 || progressRef.current < .99 ||
                 revealProgressRef.current > .001 || caseStudyStage.progress > .001;
             if (link.inert !== hidden) link.inert = hidden;
             if (link.hidden !== hidden) link.hidden = hidden;
-            if (link.style.width !== `${previewWidth}px`) {
-                link.style.width = `${previewWidth}px`;
-                link.style.height = `${previewWidth / cfg.ASPECT}px`;
+            if (!hidden && hit) {
+                const lens = CONFIG.scene.CAMERA_REST_Z * units;
+                const px = Math.round(targetWidth * values.scale * lens / cameraDistance * 100) / 100;
+                if (link.style.width !== `${px}px`) {
+                    link.style.width = `${px}px`;
+                    link.style.height = `${px / cfg.ASPECT}px`;
+                }
+                const height = px / cfg.ASPECT;
+                const top = Math.max(-height / 2, height / 2 + (cursor.y - fold) * lens / cameraDistance);
+                const clip = link.parentElement;
+                if (clip) clip.style.clipPath = `inset(${Math.ceil(top)}px -50% -50%)`;
+                link.style.transform = projectLinkTransform(hit, px, lens);
             }
         }
 
@@ -504,7 +630,7 @@ export function ProjectPreviewOverlay() {
         // Not the reveal: that one steps, and the bend would step with it.
         const presence = prefersReducedMotion
             ? 0
-            : values.opacity * control.follow;
+            : values.opacity * control.follow * reach;
         const travelX =
             THREE.MathUtils.clamp(
                 move.velocity.x / tuning.velocityFullScale,
@@ -530,11 +656,8 @@ export function ProjectPreviewOverlay() {
         previewUniforms.uPreviewReveal.value = values.reveal;
         previewUniforms.uPreviewGlitch.value = tuning.pinGlitch
             ? tuning.pinnedGlitch
-            : values.glitch;
+            : still ? 0 : speed * .1;
         previewUniforms.uPreviewTime.value = state.clock.elapsedTime;
-
-        group.visible = values.opacity > 1e-3 && plateTexture !== null;
-        if (materialRef.current) materialRef.current.opacity = values.opacity;
     });
 
     return (
@@ -543,32 +666,35 @@ export function ProjectPreviewOverlay() {
             position={[0, 0, CONFIG.scene.DETAILS_GROUP_Z]}
             visible={false}
         >
-            <mesh renderOrder={cfg.RENDER_ORDER} raycast={() => null}>
-                <planeGeometry
-                    args={[
-                        plateWidth,
-                        plateHeight,
-                        plateSegmentsX,
-                        plateSegmentsY,
-                    ]}
-                />
-                <meshBasicMaterial
-                    ref={materialRef}
-                    map={plateTexture}
-                    toneMapped={false}
-                    transparent
-                    opacity={0}
-                    depthTest={false}
-                    depthWrite={false}
-                    onBeforeCompile={applyShader}
-                />
+            <mesh ref={glow} renderOrder={cfg.RENDER_ORDER - 2} raycast={() => null}>
+                <planeGeometry args={[width * 2, height * 2.4]} />
+                <shaderMaterial uniforms={glowUniforms} vertexShader={glowVertex} fragmentShader={glowFragment}
+                    transparent depthTest={false} depthWrite={false} toneMapped={false} />
             </mesh>
+            <group ref={rig} matrixAutoUpdate={false}>
+                {projectsData.map((item, index) => {
+                    const texture = (index === loopIndex && loopTexture) || textures[item.preview];
+                    return (
+                        <mesh key={item.slug} ref={(panel: ProjectPanel | null) => { panels.current[index] = panel; }}
+                            visible={false} raycast={() => null}>
+                            <planeGeometry args={[plateWidth, plateHeight, plateSegmentsX, plateSegmentsY]} />
+                            <meshBasicMaterial
+                                map={texture ?? null} toneMapped={false} transparent
+                                opacity={0} depthTest={false} depthWrite={false}
+                                onBeforeCompile={applyShader}
+                            />
+                        </mesh>
+                    );
+                })}
+            </group>
 
             {project && openIndex === null && (
                 <PortfolioHtml center>
-                    <a ref={linkRef} data-project-preview={project.slug} className="scene-focus pointer-events-auto cursor-pointer block"
-                        aria-label={`Play ${project.title} preview`} href={project.loop} target="_blank"
-                        rel="noopener noreferrer" />
+                    <div className="pointer-events-none">
+                        <a ref={linkRef} data-project-preview={project.slug} className="scene-focus pointer-events-auto cursor-pointer block"
+                            aria-label={`Play ${project.title} preview`} href={project.loop} target="_blank"
+                            rel="noopener noreferrer" />
+                    </div>
                 </PortfolioHtml>
             )}
         </group>

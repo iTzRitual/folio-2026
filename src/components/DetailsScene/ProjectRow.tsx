@@ -77,9 +77,10 @@ export function ProjectRow({ index, stage, pitch, startTrigger }: ProjectRowProp
     if (!row || !target) return;
     row.getWorldPosition(location.current);
     const y = location.current.y;
-    const active = reelRef.current.index === index;
+    const cursor = reelRef.current;
+    const active = cursor.index === index;
     const visible = startTrigger && (row.parent?.visible ?? true);
-    const enabled = visible && progressRef.current >= .99 && revealProgressRef.current <= .001 &&
+    const enabled = visible && shown.current && progressRef.current >= .99 && revealProgressRef.current <= .001 &&
       caseStudyStage.progress < .001 && curlAngle(y) === 0 && curlDropOpacity(y) > .6;
     if (target.inert === enabled) target.inert = !enabled;
     if (target.hidden === enabled) target.hidden = !enabled;
@@ -87,8 +88,11 @@ export function ProjectRow({ index, stage, pitch, startTrigger }: ProjectRowProp
     if (main.dataset.active !== String(active)) main.dataset.active = String(active);
     row.visible = visible;
     if (!visible) return;
+    const linger = layout.PROJECT_TITLE_LINGER;
+    const weight = cursor.manual ? Number(active) :
+      1 - MathUtils.smoothstep(Math.abs(cursor.flight.focus - index), linger, 1 - linger);
     const amount = strength.current = reduced ? Number(active) :
-      MathUtils.damp(strength.current, Number(active), layout.PROJECT_ROW_EASE, dt);
+      MathUtils.damp(strength.current, weight, layout.PROJECT_ROW_EASE, dt);
     const scale = MathUtils.lerp(1, focusSize / fontSize, amount);
     if (copy.current) copy.current.visible = shown.current;
     title.current?.scale.setScalar(scale);

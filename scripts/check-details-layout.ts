@@ -1,3 +1,90 @@
-import { checkDetailsLayout } from "./details-layout-contract";
+import assert from "node:assert/strict";
+import { Euler, Vector3 } from "three";
+import { CONFIG } from "@/config/constants";
+import { projectsData } from "@/data/content";
+import { calculateDetailsLayout } from "@/lib/detailsLayout";
+import { calculateHeroSafeZone } from "@/lib/heroSafeZone";
+import { mobileComposition } from "@/lib/mobileComposition";
+import { createProjectFlight, advanceProjectFlight, projectPlayback, projectPose } from "@/lib/projectFlight";
+import { checkDetailsLayout, detailsLayoutViewports } from "./details-layout-contract";
 
 console.log(checkDetailsLayout());
+
+const last = projectsData.length - 1;
+for (const hz of [24, 60, 120]) {
+    const flight = createProjectFlight();
+    const tick = (index: number, progress: number, manual = false, reduced = false) =>
+        advanceProjectFlight(flight, index, progress, manual, reduced, 1 / hz);
+
+    tick(0, 0);
+    for (const direction of [1, -1]) {
+        const start = direction === 1 ? 0 : last;
+        for (let frame = 0; frame < hz; frame++) tick(start, start);
+        assert.equal(flight.focus, start);
+        for (let frame = 1; frame <= hz * last; frame++) {
+            const progress = direction === 1 ? frame / hz : last - frame / hz;
+            const before = flight.focus;
+            tick(Math.round(progress), progress);
+            assert.ok((flight.focus - before) * direction >= -1e-5, "Camera follows a continuous scroll without reversal");
+            assert.ok(flight.focus >= 0 && flight.focus <= last);
+        }
+    }
+
+    for (let frame = 0; frame < hz; frame++) tick(1, .52);
+    assert.equal(flight.focus, 1, "A stop partway through a transition settles on the selected film");
+    tick(last, .52, true);
+    assert.ok(flight.focus > 1 && flight.focus < last);
+    for (let frame = 0; frame < hz; frame++) tick(0, .52, true);
+    assert.equal(flight.focus, 0, "A pointer reversal cancels the previous flight");
+    tick(last, 0, true, true);
+    assert.equal(flight.focus, last, "Reduced motion switches directly");
+    tick(-1, 0);
+    tick(2, 2);
+    assert.equal(flight.focus, 2, "Re-entry starts on the visible work");
+}
+
+for (const dir of [1, -1]) {
+    const current = dir === 1 ? 1 : 2;
+    const next = current + dir;
+    let playing = -1;
+    for (let i = 0; i <= 101; i++) {
+        const focus = current + dir * i / 101;
+        playing = projectPlayback(playing, i < 50 ? current : next, focus);
+        assert.equal(playing, i / 101 < CONFIG.projectFlight.HIDE_AT ? current : next,
+            "The live film stays on its surface until that surface leaves view");
+    }
+    assert.equal(projectPlayback(playing, -1, -1), -1);
+}
+
+for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
+    const view = { viewportWidth, viewportHeight };
+    const { projectStage: stage, projectLineHeight, sideOutset } = calculateDetailsLayout(view);
+    const margin = stage.compact ? mobileComposition(viewportWidth, viewportHeight).edge :
+        calculateHeroSafeZone(view).marginX - sideOutset;
+    const lens = viewportHeight / (2 * Math.tan(CONFIG.scene.CAMERA_FOV * Math.PI / 360)) *
+        (1 - CONFIG.scene.DETAILS_GROUP_Z / CONFIG.scene.CAMERA_REST_Z);
+    const end = Math.floor(CONFIG.projectFlight.HIDE_AT * 100);
+    const aims = stage.compact ? [[0, 0]] : [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]];
+    for (const [aimX, aimY] of aims) for (let step = -end; step <= end; step++) {
+        const d = step / 100;
+        const pose = projectPose(d, aimX, aimY, stage.compact, false);
+        const other = projectPose(d + (d < 0 ? 1 : -1), 0, 0, stage.compact, false);
+        assert.ok(pose.opacity + other.opacity >= 1, "No blank frame between films");
+        assert.ok(pose.z <= 0 && (d === 0 || pose.z < 0), "Only the selected film reaches the front");
+        const rotation = new Euler(pose.pitch, pose.yaw, pose.roll, "YXZ");
+        for (const x of [-.5, .5]) for (const y of [-.5, .5]) {
+            const p = new Vector3(x, y / CONFIG.projectPreview.ASPECT, 0).applyEuler(rotation);
+            p.add(new Vector3(pose.x, pose.y, pose.z)).multiplyScalar(stage.previewWidth);
+            assert.ok(p.z < lens, "A corner never crosses the near plane");
+            p.multiplyScalar(lens / (lens - p.z));
+            const pointX = stage.previewX + p.x;
+            const pointY = stage.previewTop - p.y;
+            const label = `${viewportWidth}×${viewportHeight} at ${d}`;
+            assert.ok(pointX > stage.rowWidth || pointY < stage.first - projectLineHeight / 2, `${label}: film clears the index`);
+            assert.ok(pointX + margin > 0 && pointX + margin < viewportWidth, `${label}: film clears the sides`);
+            assert.ok(pointY + stage.topInset > 0 && pointY + stage.topInset < viewportHeight, `${label}: film remains in frame`);
+        }
+    }
+}
+
+console.log("PASS: responsive project flights settle, reverse and clear the titles at 24, 60 and 120 Hz.");

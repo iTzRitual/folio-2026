@@ -9,12 +9,25 @@ import {
   type MutableRefObject,
   type ReactNode,
 } from "react";
+import { useFrame } from "@react-three/fiber";
 import { projectsData } from "@/data/content";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { advanceProjectFlight, createProjectFlight } from "@/lib/projectFlight";
 
 type SelectionSource = "scroll" | "pointer" | "focus";
 
+interface ProjectCursor {
+  x: number;
+  y: number;
+  width: number;
+  index: number;
+  progress: number;
+  manual: boolean;
+  flight: ReturnType<typeof createProjectFlight>;
+}
+
 interface ProjectHoverActions {
-  reelRef: MutableRefObject<{ x: number; y: number; width: number; index: number; progress: number }>;
+  reelRef: MutableRefObject<ProjectCursor>;
   selectProject: (source: SelectionSource, index: number) => void;
   resetHoveredPreview: () => void;
 }
@@ -24,7 +37,15 @@ const ProjectHoverActionsContext = createContext<ProjectHoverActions | null>(nul
 
 export function ProjectHoverProvider({ children }: { children: ReactNode }) {
   const [preview, setPreview] = useState<string | null>(null);
-  const reelRef = useRef({ x: 0, y: 0, width: 0, index: -1, progress: 0 });
+  const reduced = usePrefersReducedMotion();
+  const reelRef = useRef({
+    x: 0, y: 0, width: 0, index: -1, progress: 0, manual: false, flight: createProjectFlight(),
+  });
+
+  useFrame((_, dt) => {
+    const { index, progress, manual, flight } = reelRef.current;
+    if (index >= 0 || flight.focus >= 0) advanceProjectFlight(flight, index, progress, manual, reduced, dt);
+  }, -1);
 
   const actions = useMemo<ProjectHoverActions>(() => {
     const selection = { scroll: -1, pointer: -1, focus: -1 };
@@ -37,6 +58,7 @@ export function ProjectHoverProvider({ children }: { children: ReactNode }) {
       }
       const manual = selection.focus >= 0 ? selection.focus : selection.pointer;
       const next = selection.scroll < 0 || manual < 0 ? selection.scroll : manual;
+      reelRef.current.manual = manual >= 0;
       if (next === reelRef.current.index) return;
       reelRef.current.index = next;
       setPreview(projectsData[next]?.preview ?? null);

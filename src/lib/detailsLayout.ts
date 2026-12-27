@@ -248,12 +248,15 @@ export function calculateDetailsLayout({
         L.PROJECT_ROW_MIN_PX,
         Math.min(bodyLineHeight * L.PROJECT_ROW_PITCH_MULT, (usableHeight - lead) / projectsData.length),
     );
-    const projectHeight = lead + projectLineHeight * projectsData.length;
+    const listHeight = lead + projectLineHeight * projectsData.length;
     const previewWidth = Math.min(
         contentWidth * L.PROJECT_FILM_WIDTH,
         (usableHeight - headingFontSize) * CONFIG.projectPreview.ASPECT,
-        projectHeight * CONFIG.projectPreview.ASPECT,
+        listHeight * CONFIG.projectPreview.ASPECT,
+        viewportHeight * L.PROJECT_FILM_HEIGHT * CONFIG.projectPreview.ASPECT,
     );
+    const filmHeight = previewWidth / CONFIG.projectPreview.ASPECT;
+    const projectHeight = Math.max(listHeight, filmHeight * (1 + L.PROJECT_FILM_HEADROOM));
     const step = Math.round(viewportHeight * L.PROJECT_SCROLL_STEP);
     const rowWidth = contentWidth * L.PROJECT_LIST_WIDTH;
     const fontSize = Math.min(bodyFontSize * 1.1, projectLineHeight * .42);
@@ -263,7 +266,7 @@ export function calculateDetailsLayout({
         first: lead + projectLineHeight / 2,
         block: projectHeight,
         previewX: contentWidth - previewWidth / 2,
-        previewTop: projectHeight / 2,
+        previewTop: (projectHeight + filmHeight * L.PROJECT_FILM_HEADROOM) / 2,
         topInset,
         step,
         travel: projectHeight <= usableHeight + 1 ? step * (projectsData.length - 1) : 0,
