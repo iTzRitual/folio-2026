@@ -57,14 +57,13 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
   await send("Page.enable");
   const results = [];
   for (const scenario of [
-    { name: "wide-reduced", width: 1600, height: 900, input: "fine", reduced: true, spiral: true },
-    { name: "wide-spiral", width: 1440, height: 900, input: "fine", reduced: false, spiral: true },
+    { name: "wide-reduced", width: 1600, height: 900, input: "fine", reduced: true },
+    { name: "small-fine", width: 1280, height: 800, input: "fine", reduced: false },
     { name: "wide-fine", width: 1440, height: 900, input: "fine", reduced: false },
   ]) {
     await resize(scenario.width, scenario.height);
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: scenario.reduced ? "reduce" : "no-preference" }] });
     const route = new URL(`/lab/regression?fixture=portfolio&input=${scenario.input}`, base);
-    if (scenario.spiral) route.searchParams.set("motion", "spiral");
     const url = route.href;
     await send("Page.navigate", { url });
     await waitFor("document.querySelector('[data-portfolio-fixture]')?.dataset.fontsReady === 'true' && document.querySelectorAll('[data-featured-project]').length === 5", "five featured projects");
@@ -86,7 +85,7 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
       assert.equal(bounds[0], slugs[index]);
       assert.ok(bounds[1] < bounds[2] && bounds[3] >= 44 && bounds[4] > 300);
     }
-    if (scenario.spiral) {
+    {
       const probe = `(() => {
         const link = document.querySelector('[data-featured-project="magscan"]');
         const rect = link.getBoundingClientRect();
@@ -98,7 +97,7 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
       await frames();
       const [approach, clickable] = await evaluate(probe);
       assert.ok(clickable, "The projected row follows the screen position");
-      assert.ok(scenario.reduced ? Math.abs(approach - rest) < 1 : Math.abs(approach - rest) > 24);
+      assert.ok(Math.abs(approach - rest) < 1, "The project list stays aligned on approach");
       await screenshot(scenario.name + "-approach");
       await evaluate(`scrollTo(0, ${Math.round(baseY)})`);
       await frames();

@@ -5,7 +5,6 @@ export const curlUniforms: Record<string, { value: number }> = {
     uCurlFoldY: { value: 0 },
     uCurlBottomY: { value: -1e6 },
     uCurlSheetZ: { value: CONFIG.scene.DETAILS_GROUP_Z },
-    uCurlSlopeX: { value: 0 },
     uCurlRadius: { value: 1 },
     uCurlMaxAngle: { value: CONFIG.detailsCurl.MAX_ANGLE },
     uCurlBend: { value: 1 },
@@ -69,7 +68,6 @@ const CURL_DEFS = /* glsl */ `
 uniform float uCurlFoldY;
 uniform float uCurlBottomY;
 uniform float uCurlSheetZ;
-uniform float uCurlSlopeX;
 uniform float uCurlRadius;
 uniform float uCurlMaxAngle;
 uniform float uCurlBend;
@@ -85,7 +83,7 @@ const CURL_BODY = /* glsl */ `
   vec4 curlWorld = modelMatrix * vec4(transformed, 1.0);
   float curlRise = curlWorld.y - uCurlFoldY;
   float curlDrop = uCurlBottomY - curlWorld.y;
-  float curlLift = curlWorld.z - uCurlSheetZ - curlWorld.x * uCurlSlopeX;
+  float curlLift = curlWorld.z - uCurlSheetZ;
 
   if (curlRise > 0.0) {
     float curlTheta = min(curlRise / uCurlRadius, uCurlMaxAngle);
@@ -117,7 +115,6 @@ export function applyCurlShader(
     shader.uniforms.uCurlFoldY = curlUniforms.uCurlFoldY;
     shader.uniforms.uCurlBottomY = curlUniforms.uCurlBottomY;
     shader.uniforms.uCurlSheetZ = curlUniforms.uCurlSheetZ;
-    shader.uniforms.uCurlSlopeX = curlUniforms.uCurlSlopeX;
     shader.uniforms.uCurlRadius = curlUniforms.uCurlRadius;
     shader.uniforms.uCurlMaxAngle = curlUniforms.uCurlMaxAngle;
     shader.uniforms.uCurlBend = curlUniforms.uCurlBend;

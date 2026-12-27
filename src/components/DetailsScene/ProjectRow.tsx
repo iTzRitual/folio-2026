@@ -1,6 +1,6 @@
 "use client";
 
-import { SheetHtml } from "./ReadingPath";
+import { PortfolioHtml } from "../PortfolioHtml";
 import { Text } from "@react-three/drei";
 import { LINK_ARROW_URL, useColorTexture } from "@/hooks/useColorTexture";
 import { useFrame } from "@react-three/fiber";
@@ -129,7 +129,7 @@ export function ProjectRow({ index, width, pitch, fontSize, compact, startTrigge
         <planeGeometry args={[line, unit]} />
         <meshBasicMaterial ref={rule} {...material} />
       </mesh>
-      <SheetHtml center position={[line / 2, 0, 0]}>
+      <PortfolioHtml center position={[line / 2, 0, 0]}>
         <div ref={links} className="flex pointer-events-auto font-karla font-light text-transparent"
           style={{ width, height: pitch, fontSize }}
           onPointerMove={event => {
@@ -152,7 +152,7 @@ export function ProjectRow({ index, width, pitch, fontSize, compact, startTrigge
             </a>
           )}
         </div>
-      </SheetHtml>
+      </PortfolioHtml>
     </group>
   );
 }

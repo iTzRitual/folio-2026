@@ -1,6 +1,6 @@
 "use client";
 
-import { SheetHtml } from "./ReadingPath";
+import { PortfolioHtml } from "../PortfolioHtml";
 import {
     useCallback,
     useEffect,
@@ -565,11 +565,11 @@ export function ProjectPreviewOverlay() {
             </mesh>
 
             {project && openIndex === null && (
-                <SheetHtml center>
+                <PortfolioHtml center>
                     <a ref={linkRef} data-project-preview={project.slug} className="scene-focus pointer-events-auto cursor-pointer block"
                         aria-label={`Play ${project.title} preview`} href={project.loop} target="_blank"
                         rel="noopener noreferrer" />
-                </SheetHtml>
+                </PortfolioHtml>
             )}
         </group>
     );

@@ -1,6 +1,6 @@
 "use client";
 
-import { SheetHtml } from "./ReadingPath";
+import { PortfolioHtml } from "../PortfolioHtml";
 import { Text } from "@react-three/drei";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { Mesh } from "three";
@@ -145,7 +145,7 @@ export function DetailsText({
         />
       )}
 
-      <SheetHtml className={`${xAlignClass} ${yAlignClass}`}>
+      <PortfolioHtml className={`${xAlignClass} ${yAlignClass}`}>
         <div
           ref={twinRef}
           className={`whitespace-nowrap m-0 p-0 text-transparent pointer-events-auto font-karla ${fontWeightClass} leading-none`}
@@ -161,7 +161,7 @@ export function DetailsText({
             {text}
           </p>
         </div>
-      </SheetHtml>
+      </PortfolioHtml>
     </group>
   );
 }

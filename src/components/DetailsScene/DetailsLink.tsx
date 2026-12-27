@@ -1,6 +1,6 @@
 "use client";
 
-import { SheetHtml } from "./ReadingPath";
+import { PortfolioHtml } from "../PortfolioHtml";
 import { Text } from "@react-three/drei";
 import { LINK_ARROW_URL, useColorTexture } from "@/hooks/useColorTexture";
 import gsap from "gsap";
@@ -552,7 +552,7 @@ export function DetailsLink({
         </group>
       )}
 
-      <SheetHtml className={`${xAlignClass} ${yAlignClass}`}>
+      <PortfolioHtml className={`${xAlignClass} ${yAlignClass}`}>
         <div ref={twinRef}>
           <div ref={actionContainerRef}>
             <a
@@ -572,7 +572,7 @@ export function DetailsLink({
             </a>
           </div>
         </div>
-      </SheetHtml>
+      </PortfolioHtml>
     </group>
   );
 }

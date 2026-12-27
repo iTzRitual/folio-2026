@@ -2,7 +2,6 @@
 
 import { mobileComposition } from "@/lib/mobileComposition";
 import { FeaturedProjects } from "./DetailsScene/FeaturedProjects";
-import { ReadingPath } from "./DetailsScene/ReadingPath";
 import { ProjectPreviewOverlay } from "./DetailsScene/ProjectPreviewOverlay";
 import { ProjectReel } from "./Mobile/ProjectReel";
 import { useFrame } from "@react-three/fiber";
@@ -389,9 +388,9 @@ export function Details({
   );
 
   return (
-    <ReadingPath layout={layout}>
+    <>
       {content}
       <ProjectPreviewOverlay />
-    </ReadingPath>
+    </>
   );
 }

@@ -909,17 +909,6 @@ export const CONFIG = {
     IDLE_ROTATION_SPEED: 0.45,
     DEPTH_Z: 2,
   },
-  readingSpiral: {
-    ENTRY_ANGLE: Math.PI * .7,
-    TURN_LENGTH: 1.65,
-    EASE: .105,
-    WIDE_ARC: .1,
-    NARROW_ARC: .054,
-    MAX_YAW: .35,
-    DEPTH_SKEW: .43,
-    DEPTH: .078,
-    ROLL: .035,
-  },
   detailsLayout: {
     HEADING_SIZE_MULT: 0.03,
     HEADING_MIN_PX: 26,
