@@ -42,8 +42,10 @@ export const OFFSET = {
     travel: 0.072,
     growth: 0.19,
     lift: 0.035,
+    clearance: 0.023,
     exit: 0.69,
-    fade: 0.31,
+    fade: [0.225, 0.61],
+    falloff: 1.65,
     engraving: 3.25,
   },
 } as const;

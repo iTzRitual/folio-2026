@@ -59,7 +59,7 @@ export function Skull({ intro, reduced, surnameY, reflection }: SkullProps) {
     const shader = material.current;
     if (!object || !surface || !shader) return;
     const p = progressRef.current;
-    object.visible = p < C.exit && caseStudyStage.dim < 1 && intro.current > OFFSET.intro.glass;
+    object.visible = p < C.fade[1] && caseStudyStage.dim < 1 && intro.current > OFFSET.intro.glass;
     if (!object.visible) {
       reflection.glass.setScalar(0);
       return;
@@ -81,7 +81,9 @@ export function Skull({ intro, reduced, surnameY, reflection }: SkullProps) {
     const lineY = MathUtils.lerp(surnameY, titleSettledBottomY + titleSettledFontSize, surnameTravel(p));
     const lineSize = MathUtils.lerp(width * OFFSET.lastSize, titleSettledFontSize, surnameFit(p));
     const scale = height / surface.height * (1 - .34 * (1 - enter) + C.growth * turn);
-    const centerY = top - height / 2 + C.lift * height * turn;
+    const contact = MathUtils.smoothstep(p, ...OFFSET.contact);
+    const rise = reduced ? 0 : contact * C.clearance * viewport.height;
+    const centerY = top - height / 2 + C.lift * height * turn + rise;
     const skullX = centerX + width * C.travel * turn;
     object.position.set(
       skullX * depthRatio,
@@ -94,9 +96,8 @@ export function Skull({ intro, reduced, surnameY, reflection }: SkullProps) {
     shader.uniforms.uTitle.value.set(.5 + lineY / viewport.height, lineSize / viewport.height);
     shader.uniforms.uDissolve.value = leave;
     shader.uniforms.shift.value = motion * (.55 * aim.x + .14 * Math.sin(time) - (1 - enter));
-    shader.uniforms.illumination.value = MathUtils.smoothstep(t, 0, .35) *
-      (1 - MathUtils.smoothstep(p, C.fade, C.exit)) * (1 - caseStudyStage.dim);
-    const contact = MathUtils.smoothstep(p, ...OFFSET.contact);
+    const presence = (1 - MathUtils.smoothstep(p, ...C.fade)) ** C.falloff;
+    shader.uniforms.illumination.value = MathUtils.smoothstep(t, 0, .35) * presence * (1 - caseStudyStage.dim);
     const bottom = centerY - surface.height * scale / 2;
     const overlap = MathUtils.smoothstep((lineY - bottom) / lineSize, ...OFFSET.overlapEm);
     shader.uniforms.uContact.value = contact;
