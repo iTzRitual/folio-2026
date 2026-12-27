@@ -199,18 +199,20 @@ export default function Scene({
   const orbitSignal = useOrbitSignal();
   const createRenderer = useCallback((parameters: WebGLRendererParameters) => {
     try {
-      return new WebGLRenderer({
+      const renderer = new WebGLRenderer({
         ...parameters,
         // EffectComposer renders into its own targets, so MSAA on the default
         // framebuffer is paid for and then discarded.
         antialias: false,
         powerPreference: "high-performance",
       });
+      renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production" || isDebug;
+      return renderer;
     } catch (error) {
       onFailure(error);
       throw error;
     }
-  }, [onFailure]);
+  }, [isDebug, onFailure]);
   useEffect(() => {
     const container = eventWrapperRef.current;
     const onContextLost = (event: Event) => {
