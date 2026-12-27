@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  Camera, DataTexture, Group, MathUtils, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PointLight, RepeatWrapping, Vector3, Vector4,
+  Camera, DataTexture, Scene, Group, MathUtils, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PointLight, RepeatWrapping, Vector3, Vector4,
   BoxGeometry, PerspectiveCamera, ShaderLib, ShaderMaterial, Texture, WebGLRenderTarget,
   type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from "three";
@@ -9,7 +9,7 @@ import { gripMaterial } from "@/components/Hands/material";
 import { createPaperSurface } from "@/components/RecordContact/paper";
 import { crtBounce } from "@/components/Workstation/crtLight";
 import { applyDeskFinish } from "@/components/Workstation/deskFinishes";
-import { subjectRoots } from "@/components/Workstation/prepareWorkstation";
+import { subjectRoots, warmWorkstation } from "@/components/Workstation/prepareWorkstation";
 import { createSunshaft, sunlightProjection, sunshaftUniforms } from "@/components/Workstation/sunshaft";
 import { CONFIG } from "@/config/constants";
 import { DEBUG_DEFAULTS } from "@/config/debugSettings";
@@ -156,6 +156,57 @@ assert.deepEqual(subjectRoots(lighting, hands), [paperModel, phoneModel, light])
 assert.equal(hands.visible, false);
 assert.equal(phoneModel.parent, hands);
 assert.equal(light.parent, lighting);
+{
+  const room = new Group();
+  const mesh = new Mesh();
+  for (let i = 0; i <= CONFIG.workstation.WARMUP_BATCH_SIZE; i++) room.add(mesh.clone());
+  const pending = new Map<number, () => void>();
+  let id = 0;
+  Object.defineProperty(globalThis, "window", { configurable: true, value: {
+    setTimeout(callback: () => void) { pending.set(++id, callback); return id; },
+    clearTimeout(key: number) { pending.delete(key); },
+  } });
+  const commands: string[] = [];
+  let target: WebGLRenderTarget | null = null;
+  const gl = {
+    getRenderTarget: () => target,
+    getActiveCubeFace: () => 0,
+    getActiveMipmapLevel: () => 0,
+    setRenderTarget(next: WebGLRenderTarget | null) { target = next; },
+    compile() { commands.push("compile"); },
+    render(scene: Scene) {
+      assert(target);
+      assert(scene.children.every(child => !child.frustumCulled));
+      commands.push("draw");
+    },
+  } as unknown as WebGLRenderer;
+  const tick = () => {
+    const [key, call] = [...pending][0];
+    pending.delete(key);
+    call();
+    assert.equal(target, null);
+    assert(room.children.every(child => child.frustumCulled));
+  };
+  const prepare = () => warmWorkstation({
+    surface: room, camera: new Camera(), gl, world: new Scene(),
+    progress: value => commands.push(String(value)),
+    complete: () => commands.push("complete"),
+  });
+  try {
+    const cancel = prepare();
+    tick();
+    assert.deepEqual(commands, ["compile", "compile"]);
+    cancel();
+    assert.equal(pending.size, 0);
+    commands.length = 0;
+    prepare();
+    while (pending.size) tick();
+    assert.deepEqual(commands, ["compile", "compile", "draw", "0.5", "draw", "1", "complete"]);
+  } finally {
+    Reflect.deleteProperty(globalThis, "window");
+  }
+}
+
 const releasePhone = studio.add(phoneModel);
 const releaseDuplicate = studio.add(phoneModel);
 releaseDuplicate();

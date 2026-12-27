@@ -83,11 +83,11 @@ export function warmWorkstation({ gl, camera, world, surface, subject, portfolio
     const mip = gl.getActiveMipmapLevel();
     try {
       gl.setRenderTarget(target);
-      const batch = batches[index];
       if (!primed) {
-        gl.compile(batch, camera);
+        for (const batch of batches) gl.compile(batch, camera);
         primed = true;
       } else {
+        const batch = batches[index];
         const culled = batch.children.filter(object => object instanceof Mesh && object.frustumCulled);
         for (const object of culled) object.frustumCulled = false;
         try {
@@ -97,7 +97,6 @@ export function warmWorkstation({ gl, camera, world, surface, subject, portfolio
         }
         index++;
         progress?.(index / batches.length);
-        if (index < batches.length) gl.compile(batches[index], camera);
       }
     } catch (error) {
       release();
