@@ -1,12 +1,15 @@
 export const POWER = {
   artboard: [1600, 900],
-  span: .89,
+  span: .936,
   surnameRight: 4.7955,
   axis: .295,
-  fieldHeight: 1.26,
-  scan: [-.81, .318],
+  fieldHeight: 2.14,
+  scan: [-.81, -.12, .73],
+  sweep: [.035, .165],
   pitch: .023,
   travel: {
+    lead: [.72, 1],
+    overlap: .098,
     lift: 1.85,
     drop: 1.56,
     clearance: .14,

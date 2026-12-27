@@ -66,14 +66,14 @@
 
 .warm {
   color: var(--warm);
-  opacity: .76;
-  transform: scale(.996, .984);
+  opacity: .28;
+  transform: scale(.998, .994);
 }
 
 .cool {
   color: var(--cool);
-  opacity: .94;
-  transform: scale(1.005, 1.022);
+  opacity: .43;
+  transform: scale(1.002, 1.009);
 }
 
 .video {
@@ -81,7 +81,7 @@
 }
 
 .retrace {
-  clip-path: inset(0 0 97.7%);
+  clip-path: inset(0 0 98.65%);
   color: var(--text-primary);
 }
 
@@ -156,15 +156,11 @@
 
   .warm,
   .cool {
-    animation: converge calc(var(--power-on) * 4) ease-out calc(var(--power-on) * .42) backwards;
+    animation: converge calc(var(--power-on) * 2.45) ease-out calc(var(--power-on) * .42) backwards;
   }
 
   .cool {
     animation-name: focus;
-  }
-
-  .retrace {
-    animation: track 2.8s ease-in-out infinite;
   }
 }
 
@@ -205,24 +201,17 @@
 }
 
 @keyframes converge {
-  0% { transform: scale(.965, .56); }
-  8% { transform: scale(.983, .916); }
-  13.5% { transform: scale(1.003, 1.011); }
-  22% { transform: scale(.991, .962); }
+  0% { opacity: .76; transform: scale(.965, .56); }
+  14% { opacity: .76; transform: scale(.982, .916); }
+  23% { transform: scale(1.003, 1.011); }
+  39% { transform: scale(.994, .985); }
 }
 
 @keyframes focus {
-  0% { transform: scale(1.035, 1.58); }
-  8% { transform: scale(1.014, 1.11); }
-  13.5% { transform: scale(.998, .995); }
-  22% { transform: scale(1.01, 1.047); }
-}
-
-@keyframes track {
-  0%, 100% { transform: translateX(-.32%); }
-  47% { transform: translateX(.1%); }
-  56% { transform: translateX(.16%); }
-  72% { transform: translateX(-.24%); }
+  0% { opacity: .94; transform: scale(1.035, 1.58); }
+  14% { opacity: .94; transform: scale(1.014, 1.11); }
+  23% { transform: scale(.998, .995); }
+  39% { transform: scale(1.004, 1.022); }
 }
 
 @media (prefers-reduced-motion: reduce) {

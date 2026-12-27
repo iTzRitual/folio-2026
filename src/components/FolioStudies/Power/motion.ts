@@ -19,17 +19,28 @@ export const field = {
   pitch: SIGNATURE.em * POWER.pitch,
 };
 
-export function scanPosition(loading: number) {
-  const edge = mix(POWER.scan[0], POWER.scan[1], loading);
+export function scanPosition(loading: number, reveal = 0) {
+  const [start, hold, end] = POWER.scan;
+  const edge = mix(mix(start, hold, loading), end, smooth(reveal, 0, POWER.sweep[1]));
   return 100 * (.5 + (axis + edge) / fieldHeight);
+}
+
+export function plateTransform({ cx, cy }: SignatureLayout) {
+  const scale = Math.max(width / (cx * 2), height / (cy * 2));
+  return `translate(${width / 2} ${height / 2}) scale(${scale}) translate(${-cx} ${-cy})`;
 }
 
 type Word = SignatureLayout["first"];
 
-export function powerPose(layout: SignatureLayout, reveal: number) {
+export function powerPose(layout: SignatureLayout, reveal: number, loading = 1) {
   const { cx, cy } = layout;
   const size = Math.min(cx * 2, layout.height * width / height) * face;
   const x = cx - size * (inkWidth / 2 + OFFSET.karlaBearing);
+  const lead = travel.overlap * smooth(loading, ...travel.lead);
+
+  function phase([start, end]: readonly [number, number]) {
+    return smooth(lead + reveal * (1 - lead / end), start, end);
+  }
 
   function place(target: Word, left: number, t: number, vertical: number, direction: number): Word {
     if (t === 1) return target;
@@ -41,8 +52,8 @@ export function powerPose(layout: SignatureLayout, reveal: number) {
   }
 
   return {
-    first: place(layout.first, x, smooth(reveal, ...SIGNATURE.travel.first), travel.lift, -1),
-    last: place(layout.last, x + advance * size, smooth(reveal, ...SIGNATURE.travel.last), travel.drop, 1),
+    first: place(layout.first, x, phase(SIGNATURE.travel.first), travel.lift, -1),
+    last: place(layout.last, x + advance * size, phase(SIGNATURE.travel.last), travel.drop, 1),
   };
 }
 
@@ -50,4 +61,4 @@ export function printWord({ x, y, size }: Word) {
   return `translate(${x} ${y}) scale(${size / SIGNATURE.em})`;
 }
 
-export const opening = powerPose(typeset(...artboard), 0);
+export const opening = powerPose(typeset(...artboard), 0, 0);

@@ -12,6 +12,7 @@ import { numeral, wheelPose } from "@/components/FolioStudies/Entrance/wheelPose
 import { billboard, foilPose, followReflection, plate } from "@/components/FolioStudies/Foil/motion";
 import { FOIL } from "@/config/studyFoil";
 import { powerPose, scanPosition } from "@/components/FolioStudies/Power/motion";
+import { POWER } from "@/config/studyPower";
 import { DOT } from "@/config/studyDot";
 import { GLYPH_EM, positions } from "@/config/studyLetterforms";
 import { dotPose } from "@/components/FolioStudies/Dot/motion";
@@ -590,18 +591,26 @@ for (const [width, height] of [[980, 768], [1201, 1200], [1360, 850], [1920, 820
   const layout = typeset(width, height);
   assert.deepEqual(powerPose(layout, SIGNATURE.travel.first[1]).first, layout.first);
   assert.deepEqual(powerPose(layout, SIGNATURE.travel.last[1]).last, layout.last);
+  const ignition = powerPose(layout, 0, 0);
+  const split = powerPose(layout, 0, 1);
+  assert.equal(ignition.first.y, ignition.last.y);
+  assert.deepEqual(powerPose(layout, 0, POWER.travel.lead[0]), ignition);
+  assert.ok(split.first.y < ignition.first.y && split.last.y > ignition.last.y);
+  assert.ok(scanPosition(1) < scanPosition(1, POWER.sweep[1]));
+  assert.ok(scanPosition(1, POWER.sweep[1]) <= 100);
   let scan = scanPosition(0);
-  for (let frame = 0; frame <= 180; ++frame) {
-    const t = frame / 180;
-    const { first: a, last: b } = powerPose(layout, t);
+  for (let frame = -180; frame <= 180; ++frame) {
+    const loading = Math.min(1, 1 + frame / 180);
+    const reveal = Math.max(0, frame / 180);
+    const { first: a, last: b } = powerPose(layout, reveal, loading);
     const gapX = b.x + b.size * FOIL.last.bearing - a.x - a.size * (FOIL.first.bearing + FOIL.first.width);
     const gapY = b.y - b.size * FOIL.last.top - a.y - a.size * (FOIL.first.height - FOIL.first.top);
     assert.ok(Math.max(gapX, gapY) > 0);
-    assert.ok(scanPosition(t) >= scan);
-    scan = scanPosition(t);
+    assert.ok(scanPosition(loading, reveal) >= scan);
+    scan = scanPosition(loading, reveal);
   }
 }
-console.log("PASS: the CRT scan advances while the full name unfolds without overlaps.");
+console.log("PASS: the CRT scan finishes across the splitting name without overlaps.");
 
 for (const [width, height] of [[1024, 768], [1360, 850], [1920, 820], [2560, 1080]]) {
   const layout = typeset(width, height);
