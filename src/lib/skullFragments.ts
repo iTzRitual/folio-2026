@@ -8,19 +8,35 @@ function cellSeed(x: number, y: number, z: number, channel: number) {
   return ((seed ^ (seed >>> 13)) >>> 0) / 4294967296;
 }
 
-export function createSkullFragments(source: THREE.BufferGeometry, cells: number) {
+type Fragment = {
+  triangles: number[];
+  edges: Map<number, number>;
+  center: THREE.Vector3;
+  area: number;
+};
+
+const nextVertex = (index: number) => index % 3 === 2 ? index - 2 : index + 1;
+
+export function createSkullFragments(source: THREE.BufferGeometry, cells: number, geometry = new THREE.BufferGeometry()) {
   const expanded = source.index ? source.toNonIndexed() : source.clone();
   expanded.center();
   if (!expanded.attributes.normal) expanded.computeVertexNormals();
-  expanded.computeBoundingBox();
   const size = expanded.boundingBox!.getSize(new THREE.Vector3());
   const pitch = Math.max(size.x, size.y, size.z) / cells;
   const positions = expanded.attributes.position;
   const normals = expanded.attributes.normal;
-  const groups = new Map<string, { triangles: number[]; center: THREE.Vector3; area: number }>();
+  const groups = new Map<number, Fragment>();
+  const grid = Math.ceil(cells) + 6;
+  const weldPrecision = 1e-4;
+  const weldTolerance = pitch * weldPrecision;
+  const span = Math.ceil(cells / weldPrecision) + 2;
+  const welded = new Map<number | string, number>();
+  const ids = new Uint32Array(3);
+  let faces = 0;
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
   const c = new THREE.Vector3();
+  const corners = [a, b, c];
   const ab = new THREE.Vector3();
   const ac = new THREE.Vector3();
   const centroid = new THREE.Vector3();
@@ -35,7 +51,7 @@ export function createSkullFragments(source: THREE.BufferGeometry, cells: number
     const gy = Math.floor(centroid.y / pitch);
     const gz = Math.floor(centroid.z / pitch);
     let distance = Infinity;
-    let key = "";
+    let key = 0;
     for (let x = gx - 1; x <= gx + 1; x++) {
       for (let y = gy - 1; y <= gy + 1; y++) {
         for (let z = gz - 1; z <= gz + 1; z++) {
@@ -45,19 +61,46 @@ export function createSkullFragments(source: THREE.BufferGeometry, cells: number
           const candidate = dx * dx + dy * dy + dz * dz;
           if (candidate < distance) {
             distance = candidate;
-            key = `${x},${y},${z}`;
+            key = (x * grid + y) * grid + z;
           }
         }
       }
     }
     let group = groups.get(key);
     if (!group) {
-      group = { triangles: [], center: new THREE.Vector3(), area: 0 };
+      group = { triangles: [], edges: new Map(), center: new THREE.Vector3(), area: 0 };
       groups.set(key, group);
     }
     group.triangles.push(index);
     group.center.addScaledVector(centroid, area);
     group.area += area;
+    faces += 2;
+    for (let corner = 0; corner < 3; corner++) {
+      const p = corners[corner];
+      const x = Math.round(p.x / weldTolerance);
+      const y = Math.round(p.y / weldTolerance);
+      const z = Math.round(p.z / weldTolerance);
+      const hash = (x * span + y) * span + z;
+      const point = Number.isSafeInteger(hash) ? hash : `${x},${y},${z}`;
+      let id = welded.get(point);
+      if (id === undefined) {
+        id = welded.size;
+        welded.set(point, id);
+      }
+      ids[corner] = id;
+    }
+    for (let corner = 0; corner < 3; corner++) {
+      const from = ids[corner], to = ids[nextVertex(corner)];
+      const edge = Math.min(from, to) * positions.count + Math.max(from, to);
+      const previous = group.edges.get(edge);
+      if (previous === undefined) {
+        group.edges.set(edge, index + corner);
+        faces += 2;
+      } else if (previous >= 0) {
+        group.edges.set(edge, -1);
+        faces -= 2;
+      }
+    }
   }
 
   const count = groups.size;
@@ -67,16 +110,16 @@ export function createSkullFragments(source: THREE.BufferGeometry, cells: number
     normals: new Float32Array(textureSize ** 2 * 3),
     uvs: new Float32Array(textureSize ** 2 * 2),
   };
-  const vertices: number[] = [];
-  const restVertices: number[] = [];
-  const interiors: number[] = [];
-  const shading: number[] = [];
-  const particleUvs: number[] = [];
+  const vertexCount = faces * 3;
+  const vertices = new Float32Array(vertexCount * 3);
+  const restVertices = new Float32Array(vertexCount * 3);
+  const interiors = new Uint8Array(vertexCount);
+  const shading = new Float32Array(vertexCount * 3);
+  const particleUvs = new Float32Array(vertexCount * 2);
   const point = new THREE.Vector3();
   const normal = new THREE.Vector3();
   const depth = pitch * CONFIG.model.FRAGMENTS.DEPTH_RATIO;
-  const weldKey = (index: number) => [positions.getX(index), positions.getY(index), positions.getZ(index)]
-    .map((value) => Math.round(value / (pitch * 1e-4))).join(",");
+  let vertex = 0;
   let fragment = 0;
   for (const group of groups.values()) {
     group.center.divideScalar(group.area);
@@ -85,7 +128,7 @@ export function createSkullFragments(source: THREE.BufferGeometry, cells: number
     const u = ((fragment % textureSize) + 0.5) / textureSize;
     const v = (Math.floor(fragment / textureSize) + 0.5) / textureSize;
     samples.uvs.set([u, v], fragment * 2);
-    const edges = new Map<string, { a: number; b: number; count: number }>();
+    let radiusSquared = 0;
     const getPoint = (index: number, inside: boolean, target: THREE.Vector3) => {
       target.fromBufferAttribute(positions, index).sub(group.center)
         .multiplyScalar(1 - CONFIG.model.FRAGMENTS.GAP).add(group.center);
@@ -94,50 +137,44 @@ export function createSkullFragments(source: THREE.BufferGeometry, cells: number
     };
     const append = (index: number, inside: boolean, sideNormal?: THREE.Vector3) => {
       getPoint(index, inside, point);
-      samples.positions[fragment * 4 + 3] = Math.max(samples.positions[fragment * 4 + 3], point.distanceTo(group.center));
-      vertices.push(point.x, point.y, point.z);
-      point.fromBufferAttribute(positions, index);
-      restVertices.push(point.x, point.y, point.z);
-      interiors.push(inside || sideNormal ? 1 : 0);
-      samples.positions[fragment * 4 + 3] = Math.max(samples.positions[fragment * 4 + 3], point.distanceTo(group.center));
+      radiusSquared = Math.max(radiusSquared, point.distanceToSquared(group.center));
+      point.toArray(vertices, vertex * 3);
+      point.fromBufferAttribute(positions, index).toArray(restVertices, vertex * 3);
+      interiors[vertex] = inside || sideNormal ? 1 : 0;
+      radiusSquared = Math.max(radiusSquared, point.distanceToSquared(group.center));
       if (sideNormal) normal.copy(sideNormal);
       else normal.fromBufferAttribute(normals, index).multiplyScalar(inside ? -1 : 1);
-      shading.push(normal.x, normal.y, normal.z);
-      particleUvs.push(u, v);
+      normal.toArray(shading, vertex * 3);
+      particleUvs[vertex * 2] = u;
+      particleUvs[vertex * 2 + 1] = v;
+      vertex++;
     };
     for (const triangle of group.triangles) {
-      for (const offset of [0, 1, 2]) append(triangle + offset, false);
-      for (const offset of [2, 1, 0]) append(triangle + offset, true);
-      for (let edge = 0; edge < 3; edge++) {
-        const a = triangle + edge;
-        const b = triangle + (edge + 1) % 3;
-        const key = [weldKey(a), weldKey(b)].sort().join("/");
-        const existing = edges.get(key);
-        if (existing) existing.count++;
-        else edges.set(key, { a, b, count: 1 });
-      }
+      for (let i = 0; i < 3; i++) append(triangle + i, false);
+      for (let i = 2; i >= 0; i--) append(triangle + i, true);
     }
-    for (const edge of edges.values()) {
-      if (edge.count !== 1) continue;
-      getPoint(edge.a, false, a);
-      getPoint(edge.b, false, b);
-      getPoint(edge.a, true, c);
+    for (const from of group.edges.values()) {
+      if (from < 0) continue;
+      const to = nextVertex(from);
+      getPoint(from, false, a);
+      getPoint(to, false, b);
+      getPoint(from, true, c);
       const sideNormal = ab.subVectors(c, a).cross(ac.subVectors(b, a)).normalize();
-      append(edge.a, false, sideNormal);
-      append(edge.a, true, sideNormal);
-      append(edge.b, false, sideNormal);
-      append(edge.b, false, sideNormal);
-      append(edge.a, true, sideNormal);
-      append(edge.b, true, sideNormal);
+      append(from, false, sideNormal);
+      append(from, true, sideNormal);
+      append(to, false, sideNormal);
+      append(to, false, sideNormal);
+      append(from, true, sideNormal);
+      append(to, true, sideNormal);
     }
+    samples.positions[fragment * 4 + 3] = Math.sqrt(radiusSquared);
     fragment++;
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
-  geometry.setAttribute("fragmentRestPosition", new THREE.Float32BufferAttribute(restVertices, 3));
-  geometry.setAttribute("fragmentInterior", new THREE.Float32BufferAttribute(interiors, 1));
-  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(shading, 3));
-  geometry.setAttribute("particleUv", new THREE.Float32BufferAttribute(particleUvs, 2));
+  geometry.setAttribute("position", new THREE.BufferAttribute(vertices, 3));
+  geometry.setAttribute("fragmentRestPosition", new THREE.BufferAttribute(restVertices, 3));
+  geometry.setAttribute("fragmentInterior", new THREE.BufferAttribute(interiors, 1));
+  geometry.setAttribute("normal", new THREE.BufferAttribute(shading, 3));
+  geometry.setAttribute("particleUv", new THREE.BufferAttribute(particleUvs, 2));
   geometry.computeBoundingSphere();
   expanded.dispose();
   return { geometry, samples, count };

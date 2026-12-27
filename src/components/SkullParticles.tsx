@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { CONFIG } from "@/config/constants";
@@ -40,18 +40,16 @@ export function SkullParticles({
   const reducedMotion = usePrefersReducedMotion();
   const { particles: settings } = useDebugSettings();
   const [initialLowQuality] = useState(lowQuality);
-  const fragmentGeometry = useMemo(() => {
-    if (!fragments || !(source instanceof THREE.Mesh)) return null;
-    return createSkullFragments(source.geometry, initialLowQuality ? CONFIG.model.FRAGMENTS.CELLS_LOW : CONFIG.model.FRAGMENTS.CELLS);
-  }, [fragments, source, initialLowQuality]);
+  const fragmentGeometry = useMemo(
+    () => fragments && source instanceof THREE.Mesh ? new THREE.BufferGeometry() : null,
+    [fragments, source],
+  );
+  const cells = initialLowQuality ? CONFIG.model.FRAGMENTS.CELLS_LOW : CONFIG.model.FRAGMENTS.CELLS;
   const fragmentUniforms = useMemo(() => ({
     positions: new THREE.Uniform<THREE.Texture | null>(null),
     restPosition: new THREE.Uniform<THREE.Texture | null>(null),
   }), []);
-  useEffect(() => () => fragmentGeometry?.geometry.dispose(), [fragmentGeometry]);
-  const count = fragmentGeometry?.count ?? (initialLowQuality
-    ? Math.min(settings.count, CONFIG.model.PARTICLE_COUNT_LOW)
-    : settings.count);
+  const pointCount = initialLowQuality ? Math.min(settings.count, CONFIG.model.PARTICLE_COUNT_LOW) : settings.count;
   const pointer = useRef({
     position: new THREE.Vector2(),
     previous: new THREE.Vector2(),
@@ -71,21 +69,23 @@ export function SkullParticles({
   useLayoutEffect(() => {
     if (!(source instanceof THREE.Mesh) || !group.current) return;
     const parent = group.current;
+    const shell = fragmentGeometry ? createSkullFragments(source.geometry, cells, fragmentGeometry) : null;
     const particles = createSkullParticles(
       gl,
       source.geometry,
-      count,
+      shell?.count ?? pointCount,
       clippingPlanes,
-      fragmentGeometry ? { samples: fragmentGeometry.samples, uniforms: fragmentUniforms } : undefined,
+      shell ? { samples: shell.samples, uniforms: fragmentUniforms } : undefined,
     );
     simulation.current = particles;
     if (!fragmentGeometry) parent.add(particles.points);
     return () => {
       parent.remove(particles.points);
       particles.dispose();
+      fragmentGeometry?.dispose();
       simulation.current = null;
     };
-  }, [gl, source, count, clippingPlanes, fragmentGeometry, fragmentUniforms]);
+  }, [gl, source, cells, pointCount, clippingPlanes, fragmentGeometry, fragmentUniforms]);
 
   useLayoutEffect(() => {
     const state = pointer.current;
@@ -205,7 +205,7 @@ export function SkullParticles({
     <group ref={group}>
       {fragmentGeometry && (
         <SkullGlass
-          geometry={fragmentGeometry.geometry}
+          geometry={fragmentGeometry}
           fragments={fragmentUniforms}
           orbitCollider={orbitCollider}
           lowQuality={lowQuality}

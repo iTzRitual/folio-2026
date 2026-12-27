@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { IcosahedronGeometry, Vector3 } from "three";
+import { BufferGeometry, IcosahedronGeometry, Vector3 } from "three";
 import { createSkullFragments } from "@/lib/skullFragments";
 import { skullParticleLayout } from "@/lib/skullParticles";
 import { createSkullEntranceMotion } from "@/lib/skullEntrance";
@@ -18,10 +18,16 @@ assert.equal(entrance.sample(1, 1 / 60, true), 0);
 const source = new IcosahedronGeometry(1, 3);
 const original = source.attributes.position.array.slice();
 const fragments = createSkullFragments(source, 12);
-const repeated = createSkullFragments(source, 12);
+const target = new BufferGeometry();
+const repeated = createSkullFragments(source, 12, target);
+assert.equal(repeated.geometry, target);
+assert(fragments.geometry.attributes.fragmentInterior.array instanceof Uint8Array);
+for (const [name, attribute] of Object.entries(fragments.geometry.attributes)) {
+  assert.equal(attribute.count, fragments.geometry.attributes.position.count);
+  assert.deepEqual(attribute.array, target.attributes[name].array);
+}
 assert.deepEqual(source.attributes.position.array, original, "Fragmentation preserves the cached source geometry");
 assert.deepEqual(fragments.samples, repeated.samples, "Fragment centers remain deterministic");
-assert.deepEqual(fragments.geometry.attributes.position.array, repeated.geometry.attributes.position.array);
 assert(fragments.count > 100, "The shell divides into many independent fragments");
 assert(fragments.geometry.attributes.position.count > source.attributes.position.count * 2, "Fragments have inner surfaces and closed boundary walls");
 const textureSize = skullParticleLayout(fragments.count).textureSize;
