@@ -83,7 +83,7 @@ export function MusicCabinet({ supportY, children }: { supportY: number; childre
       object.raycast = noRaycast;
       if (!(object instanceof Mesh)) return;
       for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
-        if (!(material instanceof MeshStandardMaterial) || !material.map) continue;
+        if (!(material instanceof MeshStandardMaterial) || !material.map || material.map.anisotropy === anisotropy) continue;
         material.map.anisotropy = anisotropy;
         material.map.needsUpdate = true;
       }

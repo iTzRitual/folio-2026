@@ -1,5 +1,5 @@
 import { mobileComposition } from "@/lib/mobileComposition";
-import { useTexture } from "@react-three/drei";
+import { useColorTexture } from "@/hooks/useColorTexture";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { Box3, BufferGeometry, DoubleSide, Group, MathUtils, Matrix4, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, Vector4, VideoTexture } from "three";
@@ -33,10 +33,7 @@ export function ProjectOrbit({ colliderRef, entranceProgressRef, skullGeometry, 
   skullGeometry: BufferGeometry;
   skullRef: RefObject<Group | null>;
 }) {
-  const texture = useTexture(PROJECT_ORBIT_MEDIA.preview, (loaded) => {
-    loaded.colorSpace = SRGBColorSpace;
-    loaded.needsUpdate = true;
-  });
+  const texture = useColorTexture(PROJECT_ORBIT_MEDIA.preview);
   const heroLayout = useHeroLayout();
   const { responsiveScale, size } = heroLayout;
   const { compact, horizontal } = mobileComposition(size.width, size.height);

@@ -1,7 +1,8 @@
 "use client";
 
 import { SheetHtml } from "./ReadingPath";
-import { Text, useTexture } from "@react-three/drei";
+import { Text } from "@react-three/drei";
+import { LINK_ARROW_URL, useColorTexture } from "@/hooks/useColorTexture";
 import { useFrame } from "@react-three/fiber";
 import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
 import { Color, MathUtils, Vector3, type Group, type MeshBasicMaterial } from "three";
@@ -40,7 +41,7 @@ export function ProjectRow({ index, width, pitch, fontSize, compact, startTrigge
   const { progressRef, revealProgressRef } = useHeroTransition();
   const { selectProject, reelRef } = useProjectHoverActions();
   const reduced = usePrefersReducedMotion();
-  const arrow = useTexture("/link_arrow.svg");
+  const arrow = useColorTexture(LINK_ARROW_URL);
   const group = useRef<Group>(null);
   const links = useRef<HTMLDivElement>(null);
   const location = useRef(new Vector3());

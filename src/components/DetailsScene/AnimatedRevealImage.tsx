@@ -1,11 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useTexture } from "@react-three/drei";
+import { useColorTexture } from "@/hooks/useColorTexture";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import {
-    SRGBColorSpace,
     Vector2,
     type Group,
     type MeshBasicMaterial,
@@ -44,7 +43,7 @@ export function AnimatedRevealImage({
     blockRole = "textStacked",
     startTrigger,
 }: AnimatedRevealImageProps) {
-    const texture = useTexture(src);
+    const texture = useColorTexture(src);
     const prefersReducedMotion = usePrefersReducedMotion();
 
     const imageMaterialRef = useRef<MeshBasicMaterial>(null);
@@ -159,7 +158,6 @@ export function AnimatedRevealImage({
                 <meshBasicMaterial
                     ref={imageMaterialRef}
                     map={texture}
-                    map-colorSpace={SRGBColorSpace}
                     toneMapped={false}
                     transparent
                     opacity={0}

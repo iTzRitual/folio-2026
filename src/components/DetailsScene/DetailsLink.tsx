@@ -2,6 +2,7 @@
 
 import { SheetHtml } from "./ReadingPath";
 import { Text } from "@react-three/drei";
+import { LINK_ARROW_URL, useColorTexture } from "@/hooks/useColorTexture";
 import gsap from "gsap";
 import {
   useCallback,
@@ -38,23 +39,6 @@ const REDUCED_MOTION_QUERY =
   typeof window === "undefined"
     ? null
     : window.matchMedia("(prefers-reduced-motion: reduce)");
-
-// One texture for every link. Loading per instance let the HTTP cache dedupe
-// the request but still produced one THREE.Texture and one GPU upload each.
-let arrowTexturePromise: Promise<THREE.Texture> | null = null;
-let arrowTexture: THREE.Texture | null = null;
-
-function loadArrowTexture() {
-  arrowTexturePromise ??= new Promise((resolve) => {
-    new THREE.TextureLoader().load("/link_arrow.svg", (texture) => {
-      texture.colorSpace = THREE.SRGBColorSpace;
-      arrowTexture = texture;
-      resolve(texture);
-    });
-  });
-
-  return arrowTexturePromise;
-}
 
 interface DetailsLinkProps {
   text: string;
@@ -290,7 +274,9 @@ export function DetailsLink({
     minY: 0,
     maxY: 0,
   });
-  const [arrowTex, setArrowTex] = useState<THREE.Texture | null>(arrowTexture);
+  // One texture for every link. Loading per instance let the HTTP cache dedupe
+  // the request but still produced one THREE.Texture and one GPU upload each.
+  const arrowTex = useColorTexture(LINK_ARROW_URL);
   const [revealBounds, setRevealBounds] = useState<TextBounds | null>(null);
 
   const revealColor = useSweptColor(
@@ -306,18 +292,6 @@ export function DetailsLink({
     revealedRef.current = true;
     plateShownRef.current = true;
   }, [revealedRef]);
-
-  useEffect(() => {
-    if (arrowTexture) return;
-    let cancelled = false;
-    loadArrowTexture().then((texture) => {
-      if (!cancelled) setArrowTex(texture);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
 
   const xAlignClass = useMemo(() => {
     if (anchorX === "left") return "left-0";
@@ -519,7 +493,7 @@ export function DetailsLink({
         />
       </Text>
 
-      {textDimensions.width > 0 && arrowTex && (
+      {textDimensions.width > 0 && (
         <mesh ref={arrowMeshRef} position={[arrowX, arrowY, 0]}>
           <planeGeometry
             args={[arrowSize, arrowSize, 1, CONFIG.detailsCurl.ARROW_SEGMENTS]}

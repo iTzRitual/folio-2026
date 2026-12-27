@@ -223,8 +223,12 @@ export default function Scene({
     return () => container.removeEventListener("webglcontextlost", onContextLost, { capture: true });
   }, [onFailure]);
 
-  const [dpr, setDpr] = useState(1);
   const [qualityTier, setQualityTier] = useState<SceneQualityTier>("balanced");
+  const dpr = qualityTier === "low"
+    ? CONFIG.performanceMonitor.LOW_DPR
+    : qualityTier === "balanced"
+      ? CONFIG.performanceMonitor.BALANCED_DPR
+      : CONFIG.performanceMonitor.HIGH_DPR;
   const qualityTierRef = useRef<SceneQualityTier>("balanced");
   const lastQualityChangeRef = useRef(0);
   const redraw = useMemo(() => isDebug ? null : new WorkstationRedraw(), [isDebug]);
@@ -252,13 +256,6 @@ export default function Scene({
     qualityTierRef.current = next;
     lastQualityChangeRef.current = now;
     setQualityTier(next);
-    setDpr(
-      next === "low"
-        ? CONFIG.performanceMonitor.LOW_DPR
-        : next === "balanced"
-          ? CONFIG.performanceMonitor.BALANCED_DPR
-          : CONFIG.performanceMonitor.HIGH_DPR,
-    );
   };
 
   return (
