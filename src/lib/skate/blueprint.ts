@@ -28,7 +28,11 @@ export function measure(key: Field, n: number, grid = false) {
 }
 
 export function nextId({ items }: Plan) {
-  return Math.max(0, ...items.map(item => item.id)) + 1;
+  const next = Math.max(0, ...items.map(item => item.id)) + 1;
+  if (next <= 999) return next;
+  let id = 1;
+  while (items.some(item => item.id === id)) id++;
+  return id;
 }
 
 export function isDeck(type: Piece) {
@@ -46,7 +50,7 @@ export function replace(plan: Plan, item: Item): Plan {
 
 export function encode(plan: Plan) {
   return JSON.stringify({
-    schema: config.schema, unit: "m", coordinates: "KLODZKO.origin; +x right, +z front, lift above basis (desk Y=0 or ground), floor/platform anchored at top, positive rotation clockwise from -z",
+    schema: config.schema, unit: "m", coordinates: "KLODZKO.origin, +x right, +z front, lift above basis (desk Y=0 or ground), floor/platform anchored at top, positive rotation clockwise from -z",
     ...plan,
   }, null, 2);
 }

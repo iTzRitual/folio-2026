@@ -1,3 +1,4 @@
+import type { Vector2 } from "three";
 import { PARK_BUILDER } from "@/config/parkBuilder";
 import type { Item, Plan } from "@/lib/skate/blueprint";
 
@@ -8,11 +9,11 @@ export function dimensions(item: Item) {
   return values.length ? values.join(" × ").replaceAll(".", ",") + " m" : "";
 }
 
-export function marker(ctx: CanvasRenderingContext2D, id: number, x: number, y: number, selected: boolean) {
+export function marker(ctx: CanvasRenderingContext2D, id: number, { x, y }: Vector2, pin: Vector2, selected: boolean) {
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(x, y);
-  ctx.lineTo(x, y - 16);
+  ctx.lineTo(pin.x, pin.y);
   ctx.lineWidth = 2;
   ctx.strokeStyle = colors.ink;
   ctx.stroke();
@@ -21,7 +22,7 @@ export function marker(ctx: CanvasRenderingContext2D, id: number, x: number, y: 
   ctx.fillStyle = colors.ink;
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(x, y - 26, 12, 0, Math.PI * 2);
+  ctx.arc(pin.x, pin.y, 12, 0, Math.PI * 2);
   ctx.fillStyle = selected ? colors.accent : colors.ink;
   ctx.fill();
   ctx.strokeStyle = selected ? colors.ink : "#f2f2eb";
@@ -31,7 +32,7 @@ export function marker(ctx: CanvasRenderingContext2D, id: number, x: number, y: 
   ctx.font = "bold 12px Arial";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(String(id), x, y - 25.5, 20);
+  ctx.fillText(String(id), pin.x, pin.y + .5, 20);
   ctx.restore();
 }
 

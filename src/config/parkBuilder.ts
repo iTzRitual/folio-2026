@@ -1,7 +1,7 @@
 export const PARK_BUILDER = {
   storage: "folio:park-builder:1", schema: "folio/park-sketch@1",
   snap: .25, limit: 64, history: 80, titleLength: 60, noteLength: 220,
-  zoom: { min: .4, max: 10, step: 1.25 },
+  zoom: { min: .2, max: 10, step: 1.25 },
   view: { yaw: -.38, pitch: .79, min: .16, max: 1.5, orbit: .006, padding: .87 },
   colors: {
     ground: "#16191c", grid: "#34383c", major: "#464a4d",

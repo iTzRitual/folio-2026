@@ -1,5 +1,5 @@
 import {
-  Group, MathUtils, OrthographicCamera, PCFShadowMap, Plane, Raycaster, Vector2, Vector3, WebGLRenderer,
+  Box3, Group, MathUtils, OrthographicCamera, PCFShadowMap, Plane, Raycaster, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import { PARK_BUILDER as config } from "@/config/parkBuilder";
 import { KLODZKO } from "@/config/skateKlodzko";
@@ -34,6 +34,7 @@ export class Viewport {
   private nodes = new Map<number, Entry>();
   private selected: number | null = null;
   private plan = emptyPlan;
+  private initialFrame = true;
   private observer;
   private pending = 0;
   private closed = false;
@@ -46,6 +47,7 @@ export class Viewport {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
     this.site = buildSite(() => this.redraw());
+    this.site.alignGrid(false);
     this.resize();
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas);
@@ -96,9 +98,26 @@ export class Viewport {
     this.mode = mode;
     const side = mode === "side";
     if (side) this.aim.y = 8.5;
-    this.site.grid.rotation.x = side ? 0 : -Math.PI / 2;
-    this.site.grid.position.z = side ? -75 : 0;
+    this.site.alignGrid(side);
     this.scale = 1;
+    this.frame();
+    const halfWidth = this.width * view.padding * this.span / 2;
+    const halfHeight = Math.max(this.height * .28, this.height / 2 - 80) * this.span;
+    const min = new Vector3(-halfWidth, -halfHeight, 0);
+    const max = new Vector3(halfWidth, halfHeight, 0);
+    const extent = new Box3(min, max);
+    const bounds = new Box3();
+    for (const { item, node } of this.nodes.values()) {
+      if (!item.id) continue;
+      bounds.setFromObject(node).expandByPoint(node.position).applyMatrix4(this.lens.matrixWorldInverse);
+      bounds.max.y += this.span * 40;
+      extent.union(bounds);
+    }
+    const ratio = Math.min(2 * halfWidth / (max.x - min.x), 2 * halfHeight / (max.y - min.y));
+    if (ratio >= 1) return;
+    this.scale = Math.max(zoom.min, ratio);
+    const delta = new Vector3((min.x + max.x) / 2, (min.y + max.y) / 2, 0);
+    this.aim.add(delta.applyQuaternion(this.lens.quaternion));
     this.frame();
   }
 
@@ -221,6 +240,8 @@ export class Viewport {
       if (this.nodes.get(item.id)?.item !== item || this.plan.base !== plan.base) this.preview(item);
     }
     if (this.plan.base !== plan.base) this.renderer.shadowMap.needsUpdate = true;
+    if (this.initialFrame && plan.items.length) this.fit();
+    this.initialFrame = false;
     this.plan = plan;
     this.redraw();
   }
@@ -352,6 +373,7 @@ export class Viewport {
     renderer.render(site.scene, this.lens);
     ctx.clearRect(0, 0, this.width, this.height);
     if (site.grid.visible && this.mode === "side") this.levels();
+    const occupied: Vector2[] = [];
     for (const entry of this.nodes.values()) {
       const { item, node } = entry;
       const active = !clean && (item.id === this.selected || !item.id);
@@ -359,9 +381,16 @@ export class Viewport {
         this.liftGuide(entry);
         if (item.type !== "note") this.outline(entry);
       }
-      const p = this.screen(node.position.clone().add(new Vector3(0, isDeck(item.type) ? 0 : item.height, 0)));
-      entry.screen.set(p.x, p.y - 26);
-      marker(ctx, item.id || nextId(this.plan), p.x, p.y, active);
+      const { type, depth, height } = item;
+      const back = type === "quarter" ? .36 : type === "mini" || type === "bowl" || type === "stairs" || type === "bank" ? .43 : 0;
+      const p = this.screen(node.localToWorld(new Vector3(0, isDeck(type) ? 0 : height, -depth * back)));
+      const pin = entry.screen.set(p.x, p.y - 26);
+      for (let i = 1; i < 80 && occupied.some(prev => pin.distanceToSquared(prev) < 27 ** 2); i++) {
+        const radius = 30 * Math.ceil(i / 8), angle = i * Math.PI / 4;
+        pin.set(p.x + Math.cos(angle) * radius, p.y - 26 - Math.sin(angle) * radius);
+      }
+      occupied.push(pin);
+      marker(ctx, item.id || nextId(this.plan), p, pin, active);
     }
   }
 

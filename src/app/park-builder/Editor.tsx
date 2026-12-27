@@ -24,6 +24,7 @@ export default function Editor() {
   const [message, setMessage] = useState("");
   const [transfer, setTransfer] = useState<string | null>(null);
   const [unsaved, setUnsaved] = useState(false);
+  const lastSaved = useRef(plan);
   const timeout = useRef(0);
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef<HTMLCanvasElement>(null);
@@ -68,8 +69,12 @@ export default function Editor() {
   }, [plan, selected, grid, tool, snap]);
 
   useEffect(() => {
-    try { localStorage.setItem(config.storage, encode(plan)); }
-    catch { queueMicrotask(() => setUnsaved(true)); }
+    if (lastSaved.current === plan) return;
+    try {
+      localStorage.setItem(config.storage, encode(plan));
+      lastSaved.current = plan;
+      queueMicrotask(() => setUnsaved(false));
+    } catch { queueMicrotask(() => setUnsaved(true)); }
   }, [plan]);
 
   useEffect(() => {
@@ -154,7 +159,7 @@ export default function Editor() {
         <button aria-pressed={!list} onClick={() => send({ type: "choose", tool: null })}>Elementy</button>
         <button aria-pressed={list} onClick={() => send({ type: "list" })}>Mój szkic <b>{plan.items.length}</b></button>
       </div>
-      <div className={styles.scroll} key={list ? "list" : "palette"}>
+      <div className={styles.scroll} key={list ? selected ?? "list" : "palette"}>
         {!list ? <>
           <div className={styles.palette}>
             {palette.map(type => <button key={type} disabled={full || failure} aria-pressed={tool === type}
@@ -235,7 +240,9 @@ export default function Editor() {
     </section>
     <div role="status" className={styles.toast}>{message}</div>
     {transfer !== null && <Transfer source={transfer} close={() => setTransfer(null)} load={plan => {
-      send({ type: "plan", update: plan }); editor.current?.fit(); toast("Wczytano szkic.");
+      send({ type: "plan", update: plan });
+      requestAnimationFrame(() => editor.current?.fit());
+      toast("Wczytano szkic.");
     }} />}
   </main>;
 }

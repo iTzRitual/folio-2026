@@ -46,8 +46,6 @@ function groundGrid() {
       }
     `,
   }));
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = -desk.thickness / unit - .08;
   return mesh;
 }
 
@@ -144,6 +142,10 @@ export function buildSite(refresh: () => void) {
   scene.add(sunlight, sunlight.target, new HemisphereLight("#f4f6ff", "#999da9", 1.89));
   return {
     scene, grid, model, sunlight, paint,
+    alignGrid(side: boolean) {
+      grid.rotation.x = side ? 0 : -Math.PI / 2;
+      grid.position.set(0, side ? 0 : -desk.thickness / unit - .08, side ? -75 : 0);
+    },
     setBase(full: boolean) {
       flat.visible = !full;
       obstacles.visible = full;
