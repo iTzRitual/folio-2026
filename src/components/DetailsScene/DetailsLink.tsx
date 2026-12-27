@@ -26,7 +26,7 @@ import {
 } from "@/lib/textBounds";
 import { CurlRevealBlock } from "./CurlRevealBlock";
 import { LinkButtonPlate } from "./LinkButtonPlate";
-import { useCurlFade, useReadingReveal } from "./useCurlFade";
+import { useCurlFade, useDesktopRevealStudy } from "./useCurlFade";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 import { mixHex } from "@/lib/oklab";
 
@@ -126,7 +126,7 @@ export function DetailsLink({
   }, []);
   const hoveredRef = useRef(false);
   const plateShownRef = useRef(false);
-  const reading = useReadingReveal();
+  const reading = useDesktopRevealStudy()?.reading;
   const plateElapsed = useRef(0);
   const restHexRef = useRef("");
   const activeHexRef = useRef("");

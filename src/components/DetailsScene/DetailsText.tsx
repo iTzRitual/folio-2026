@@ -10,7 +10,7 @@ import { useSweptColor, type ThemeRole } from "@/context/ThemeContext";
 import { applyCurlShader } from "@/lib/detailsCurl";
 import { readTextBounds, sameTextBounds, type TextBounds } from "@/lib/textBounds";
 import { CurlRevealBlock } from "./CurlRevealBlock";
-import { useCurlFade, useReadingReveal } from "./useCurlFade";
+import { useCurlFade, useDesktopRevealStudy } from "./useCurlFade";
 
 interface DetailsTextProps {
   text: string;
@@ -60,7 +60,8 @@ export function DetailsText({
   const shownRef = useRef(false);
   const [bounds, setBounds] = useState<TextBounds | null>(null);
 
-  const reading = useReadingReveal();
+  const study = useDesktopRevealStudy();
+  const reading = study?.reading;
   const reveal = useMemo(() => reading?.createInk(), [reading]);
   const elapsed = useRef(0);
   const { groupRef, twinRef } = useCurlFade((visible, delta) => {
@@ -112,7 +113,7 @@ export function DetailsText({
   );
 
   const revealColor = useSweptColor(
-    blockRole ?? role,
+    study ? "textHint" : blockRole ?? role,
     groupRef,
     useCallback((hex: string) => {
       blockMaterialRef.current?.color.set(hex);

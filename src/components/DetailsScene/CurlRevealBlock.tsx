@@ -13,9 +13,7 @@ import { Vector2, Vector3, type Mesh, type MeshBasicMaterial } from "three";
 import { curlDropOpacity, curlRiseOpacity } from "@/lib/detailsCurl";
 import { CONFIG } from "@/config/constants";
 import { STUDY_REVEAL } from "@/config/studyReveal";
-import { useFolioStudy } from "@/context/FolioStudyContext";
-import { useHeroLayout } from "@/context/HeroLayoutContext";
-import { mobileComposition } from "@/lib/mobileComposition";
+import { useDesktopRevealStudy } from "./useCurlFade";
 import { roundedCurlShader } from "@/lib/revealBlockShader";
 import type { TextBounds } from "@/lib/textBounds";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
@@ -74,9 +72,7 @@ function LineWipe({
     renderOrder = 0,
 }: CurlRevealBlockProps & { finish: (done: true) => void }) {
     const prefersReducedMotion = usePrefersReducedMotion();
-    const study = useFolioStudy();
-    const { size } = useHeroLayout();
-    const brisk = !!(study?.Hero || study?.Film) && !mobileComposition(size.width, size.height).compact;
+    const brisk = !!useDesktopRevealStudy();
     const lead = brisk ? Math.min(delay * STUDY_REVEAL.lead, STUDY_REVEAL.maxDelay) : delay;
     const write = brisk ? Math.min(duration, STUDY_REVEAL.cover) : duration;
     const erase = brisk ? Math.min(duration, STUDY_REVEAL.uncover) : duration;

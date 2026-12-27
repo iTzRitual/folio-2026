@@ -13,10 +13,10 @@ import {
     curlRiseOpacity,
 } from "@/lib/detailsCurl";
 
-export function useReadingReveal() {
-    const reading = useFolioStudy()?.reading;
+export function useDesktopRevealStudy() {
+    const study = useFolioStudy();
     const { size } = useHeroLayout();
-    return reading && !mobileComposition(size.width, size.height).compact ? reading : undefined;
+    return (study?.Hero || study?.Film) && !mobileComposition(size.width, size.height).compact ? study : undefined;
 }
 
 export function useCurlFade<T extends HTMLElement = HTMLDivElement>(
