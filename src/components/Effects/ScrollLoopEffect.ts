@@ -20,11 +20,11 @@ export class ScrollLoopEffect extends Effect {
   private view?: LoopView;
   private maxSize: number = CONFIG.scrollLoop.TARGET_MAX_SIZE;
 
-  constructor(scene: Scene) {
+  constructor(scene: Scene, shader?: string) {
     const room = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
     const progress = new Uniform(0);
     const mode = new Uniform(0);
-    super("ScrollLoop", loopShader, {
+    super("ScrollLoop", shader ?? loopShader, {
       attributes: EffectAttribute.CONVOLUTION,
       blendFunction: BlendFunction.SRC,
       uniforms: new Map<string, Uniform<unknown>>([
@@ -34,6 +34,11 @@ export class ScrollLoopEffect extends Effect {
         ["uMode", mode],
       ]),
     });
+    if (shader) {
+      this.uniforms.set("uTitle", new Uniform(new Vector4()));
+      this.uniforms.set("uLetterpress", new Uniform(null));
+      this.uniforms.set("uPlate", new Uniform(new Vector4()));
+    }
     this.scene = scene;
     this.room = room;
     this.progress = progress;
@@ -59,6 +64,10 @@ export class ScrollLoopEffect extends Effect {
     if (this.mode.value === LOOP_VARIANTS.indexOf("signal") &&
       this.progress.value >= (1 + CONFIG.scrollLoop.LETTER_EXIT) / 2) return;
     this.uniforms.get("uDriftFront")!.value = view.driftFront;
+    if (view.imprint) {
+      this.uniforms.get("uLetterpress")!.value = view.imprint.capture(renderer, page);
+      if (view.imprint.coversRoom) return;
+    }
     const size = Math.min(1, this.maxSize / Math.max(input.width, input.height));
     this.room.setSize(Math.round(input.width * size), Math.round(input.height * size));
     const previous = renderer.getRenderTarget();

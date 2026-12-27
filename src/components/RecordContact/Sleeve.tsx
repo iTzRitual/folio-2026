@@ -172,7 +172,10 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
       const e = screen.elements;
       links.style.setProperty("--inverse-scale", String(e[15] / Math.hypot(e[0], e[1])));
     }
-    links.style.setProperty("--ink-mask", drift && view ? driftInkMask(view.driftFront, screen, size.height) : "");
+    const mask = view?.imprint
+      ? view.imprint.project(view.driftFront, screen, size, exit, index)
+      : drift && view ? driftInkMask(view.driftFront, screen, size.height) : "";
+    links.style.setProperty("--ink-mask", mask);
   }, .6);
 
   return <>

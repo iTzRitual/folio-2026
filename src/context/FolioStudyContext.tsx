@@ -6,6 +6,7 @@ import type { CvFilmProps } from "@/components/ProjectDirections/CvFilm";
 export interface FolioStudy {
   Hero?: ComponentType;
   Film?: ComponentType<CvFilmProps>;
+  readonly loopShader?: string;
   hideOrbit?: boolean;
 }
 

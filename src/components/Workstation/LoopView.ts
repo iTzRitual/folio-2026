@@ -1,6 +1,7 @@
 import { createRef } from "react";
 import { Group, MathUtils, PerspectiveCamera, Quaternion, Uniform, Vector2, Vector3, Vector4, type Texture } from "three";
 import { CONFIG } from "@/config/constants";
+import type { ImprintRegistration } from "../FolioStudies/Imprint/registration";
 import type { LoopVariant } from "@/lib/scrollLoop";
 
 const C = CONFIG.scrollLoop;
@@ -9,6 +10,7 @@ export class LoopView {
   readonly page = createRef<Group>();
   readonly surface = createRef<Group>();
   readonly camera = new PerspectiveCamera();
+  imprint?: ImprintRegistration;
   readonly driftFront = new Vector4();
   readonly signal = {
     heroFrame: new Uniform<Texture | null>(null),

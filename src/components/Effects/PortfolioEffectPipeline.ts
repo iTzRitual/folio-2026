@@ -29,7 +29,7 @@ export class PortfolioEffectPipeline {
   private readonly autoClear: boolean;
   private disposed = false;
 
-  constructor(renderer: WebGLRenderer, scene: Scene, camera: Camera) {
+  constructor(renderer: WebGLRenderer, scene: Scene, camera: Camera, loopShader?: string) {
     this.renderer = renderer;
     this.autoClear = renderer.autoClear;
     const context = renderer.getContext() as WebGL2RenderingContext;
@@ -39,7 +39,7 @@ export class PortfolioEffectPipeline {
     this.multisampling = selectAntialiasingSamples(colorSamples, depthSamples) || this.workstationMultisampling;
     this.header = new HeaderExclusionEffect(scene, camera);
     this.aberration = new CustomAberrationEffect();
-    this.loop = new ScrollLoopEffect(scene);
+    this.loop = new ScrollLoopEffect(scene, loopShader);
     this.antialiasing = new SMAAEffect({ preset: SMAAPreset[CONFIG.antialiasing.SMAA_PRESET] });
     this.headerPass = new EffectPass(camera, this.header);
     this.aberrationPass = new EffectPass(camera, this.aberration);
