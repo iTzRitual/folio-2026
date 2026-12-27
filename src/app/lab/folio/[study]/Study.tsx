@@ -17,6 +17,12 @@ const studies: Record<StudyId, FolioStudy | StudyProvider> = {
   prism: { Hero: lazy(() => import("@/components/FolioStudies/Prism")) },
   offset: { Hero: Offset },
   optic: { Film: Optic },
+  space: {
+    Hero: lazy(() => import("@/components/FolioStudies/Space")),
+    Film: Optic,
+    hideMobileOrbit: true,
+    steadyTitle: true,
+  },
   imprint: { Hero: Offset, Film: Optic, loopShader: imprint },
   portrait: { Provider: lazy(() => import("./PortraitStudy")) },
   relay: { Provider: lazy(() => import("./RelayStudy")) },

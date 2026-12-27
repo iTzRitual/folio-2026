@@ -19,6 +19,8 @@ export interface FolioStudy {
   posters?: Map<string, Texture>;
   readonly loopShader?: typeof imprint;
   hideOrbit?: boolean;
+  hideMobileOrbit?: boolean;
+  steadyTitle?: boolean;
 }
 
 export const FolioStudyContext = createContext<FolioStudy | null>(null);

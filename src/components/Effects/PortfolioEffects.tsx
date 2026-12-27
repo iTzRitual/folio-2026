@@ -38,7 +38,8 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
   const { inputMode, qualityTier } = useSceneCapabilities();
   const { progressRef, revealProgressRef, loopProgressRef, loopVariant } = useHeroTransition();
   const study = useFolioStudy();
-  const loopShader = study?.loopShader && !mobileComposition(size.width, size.height).compact ? study.loopShader : undefined;
+  const desktopStudy = study && !mobileComposition(size.width, size.height).compact ? study : undefined;
+  const loopShader = desktopStudy?.loopShader;
   const journey = useContext(SceneJourneyContext);
   const links = loopShader ? journey?.contact?.links : undefined;
   const motion = useSceneMotion();
@@ -85,7 +86,7 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
     effect.setTaps(Math.min(scrollBlur.taps, affordableTaps(size.width, size.height), inputMode === "coarse" ? CONFIG.customAberration.SCROLL_TAPS_COARSE : CONFIG.customAberration.SCROLL_TAPS));
     const aspect = size.width / size.height;
     effect.setGrid(CONFIG.customAberration.COLUMNS, CONFIG.customAberration.COLUMNS / aspect, aspect);
-    const reading = MathUtils.smoothstep(progressRef.current, 0, 1);
+    const reading = desktopStudy?.steadyTitle ? 1 : MathUtils.smoothstep(progressRef.current, 0, 1);
     const { x, y } = motion.pointerVelocityRef.current;
     const limit = CONFIG.customAberration.READING_POINTER_LIMIT_PX;
     const gain = MathUtils.lerp(1, limit / Math.hypot(limit, x * size.width, y * size.height), reading);
