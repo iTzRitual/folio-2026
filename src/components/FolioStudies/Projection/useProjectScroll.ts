@@ -11,7 +11,7 @@ import { curlUniforms } from "@/lib/detailsCurl";
 import { projectScroll } from "@/lib/projectScroll";
 
 export function useProjectScroll({ layout, top, startTrigger }: FeaturedProjectsProps, bottom: number,
-  drive?: (distance: number, dt: number, reduced: boolean) => number) {
+  drive?: (distance: number, dt: number, reduced: boolean) => number, visibleTop?: () => number) {
   const { pxTo3DWidth: unit, viewport } = useHeroLayout();
   const { detailsScrollRef, progressRef, revealProgressRef } = useHeroTransition();
   const reduced = usePrefersReducedMotion();
@@ -29,8 +29,9 @@ export function useProjectScroll({ layout, top, startTrigger }: FeaturedProjects
     const scroll = projectScroll(distance, stage, pitch, count - 1, state.candidate);
     const origin = viewport.height / 2 - (stage.topInset - distance + scroll.offset) * unit;
     node.position.y = top - scroll.offset * unit;
+    const edge = visibleTop?.() ?? curlUniforms.uCurlFoldY.value;
     node.visible = startTrigger && progressRef.current >= .99 && revealProgressRef.current <= .001 &&
-      origin > -viewport.height / 2 && origin - bottom * unit < curlUniforms.uCurlFoldY.value;
+      origin > -viewport.height / 2 && origin - bottom * unit < edge;
     gate.current.visible = node.visible;
     if (!node.visible) {
       if (state.active >= 0) selection.current = createCvSelection();

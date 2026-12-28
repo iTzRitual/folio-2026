@@ -65,8 +65,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
     const node = group.current;
     if (!node || !bar) return;
     const y = node.getWorldPosition(point.current).y;
-    const enabled = gate.current.visible && caseStudyStage.progress < .001 &&
-      curlAngle(y) === 0 && curlDropOpacity(y) > .6;
+    const enabled = gate.current.visible && caseStudyStage.progress < .001 && curlDropOpacity(y) > .6;
     if (bar.hidden === enabled) {
       bar.toggleAttribute("hidden", !enabled);
       bar.toggleAttribute("inert", !enabled);

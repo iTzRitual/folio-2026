@@ -4,7 +4,7 @@ import { advance, createTurn } from "@/components/FolioStudies/Sequence/Corner/t
 import { alignment, createCut, nextCut } from "@/components/FolioStudies/Sequence/montage";
 import { MATCH } from "@/config/studySequence";
 import assert from "node:assert/strict";
-import { Euler, Vector3 } from "three";
+import { Euler, ShaderLib, Vector3, type WebGLProgramParametersWithUniforms } from "three";
 import { CONFIG } from "@/config/constants";
 import { COMPOSITION } from "@/config/studyComposition";
 import { closeProfile, frameIndex, frameStudies, profileIndex, profileStudies } from "@/config/studyFrames";
@@ -22,6 +22,8 @@ import { joinPlate, reel } from "@/components/FolioStudies/Sequence/Rail/materia
 import { foldEdge, foldStep } from "@/components/FolioStudies/Sequence/Rail/fold";
 import { arcPoint, arcStep } from "@/components/FolioStudies/Sequence/Rail/arcStep";
 import { createCoast } from "@/components/FolioStudies/Sequence/Rail/coast";
+import { coastInk, coastVertex } from "@/components/FolioStudies/Sequence/Rail/coastGlass";
+import { applyCurlShader, curlUniforms, SHEET_CURL_GLSL } from "@/lib/detailsCurl";
 import { coastOffset, createSpine } from "@/components/FolioStudies/Sequence/Rail/spine";
 import { createInversion } from "@/components/FolioStudies/Sequence/Rail/inversion";
 import { createGesture, cursorLayout } from "@/components/FolioStudies/Sequence/Cursors/motion";
@@ -145,6 +147,21 @@ assert.equal(finishes[featuredRail.treatment].id, "rush");
 assert.equal(featuredRail.stopped, false);
 const featuredStops = railModes[featuredRail.mode].stops;
 assert.equal(featuredStops, 3);
+const bodyShader = { ...ShaderLib.basic, uniforms: {} } as WebGLProgramParametersWithUniforms;
+const captionShader = { ...ShaderLib.basic, uniforms: {} } as WebGLProgramParametersWithUniforms;
+applyCurlShader(bodyShader);
+coastInk(createSpine().values, new Float32Array(4), 1)(captionShader);
+for (const shader of [bodyShader, captionShader]) {
+    for (const key of ["uCurlFoldY", "uCurlBottomY", "uCurlRadius", "uCurlFadeStart", "uCurlFadeEndRise", "uCurlFadeEndDrop"]) {
+        assert.equal(shader.uniforms[key], curlUniforms[key]);
+    }
+}
+for (const vertex of [bodyShader.vertexShader, captionShader.vertexShader, coastVertex]) {
+    assert.ok(vertex.includes(SHEET_CURL_GLSL));
+    const material = vertex.replace(SHEET_CURL_GLSL, "");
+    assert.match(material, /sheetCurlOffset\(/);
+    assert.doesNotMatch(material, /uCurlFoldY|uCurlBottomY|uCurlFade/);
+}
 for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     const view = { viewportWidth, viewportHeight };
     const layout = calculateDetailsLayout(view);

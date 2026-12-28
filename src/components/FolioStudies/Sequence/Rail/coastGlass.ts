@@ -1,11 +1,11 @@
 import type { WebGLProgramParametersWithUniforms } from "three";
 import { RAIL, railModes } from "@/config/studyRail";
-import { curlUniforms } from "@/lib/detailsCurl";
+import { curlUniforms, SHEET_CURL_GLSL } from "@/lib/detailsCurl";
 import { SWEEP_GLSL } from "@/lib/themeSweep";
 
 const C = RAIL.coast;
 const { aspect, gap } = railModes.coast;
-const surface = `
+const surface = SHEET_CURL_GLSL + `
 uniform vec4 uSpine[${C.knots}];
 #ifdef COAST_TEXT
 uniform vec4 uTitle;
@@ -13,14 +13,6 @@ uniform float uEm;
 #else
 uniform float uOffset;
 #endif
-uniform float uCurlFoldY;
-uniform float uCurlBottomY;
-uniform float uCurlRadius;
-uniform float uCurlMaxAngle;
-uniform float uCurlBend;
-uniform float uCurlFadeStart;
-uniform float uCurlFadeEndRise;
-uniform float uCurlFadeEndDrop;
 varying float vSheet;
 varying float vDepth;
 
@@ -40,22 +32,11 @@ vec4 projectStrip(vec2 p) {
   vec2 ribbon = path.xy + vec2(bow, path.z * p.y);
 #endif
   vec4 world = modelMatrix * vec4(ribbon, 0., 1.);
-  float rise = world.y - uCurlFoldY + uCurlRadius * ${C.roll};
-  float drop = uCurlBottomY - world.y;
-  float signY = rise > drop ? 1. : -1.;
-  float over = max(0.,max(rise, drop));
-  float theta = min(over / uCurlRadius, uCurlMaxAngle);
-  world.y += signY * (uCurlRadius * sin(theta) - over) * uCurlBend;
-  float wrapped = (1. - cos(theta)) * uCurlBend;
-  world.z -= signY * uCurlRadius * wrapped;
-  world.x *= 1. - wrapped * ${C.pull};
-  float fadeEnd = signY > 0. ? uCurlFadeEndRise : uCurlFadeEndDrop;
-  float from = max(uCurlFadeStart, uCurlRadius * ${C.fade});
-  vSheet = 1. - smoothstep(from, max(from + .0001, max(fadeEnd, uCurlRadius * uCurlMaxAngle)), over);
+  vec2 curl = sheetCurlOffset(world.xyz, vSheet);
+  world.yz += curl;
+  world.x *= 1. - abs(curl.y) / uCurlRadius * ${C.pull};
 #ifdef COAST_TEXT
-  float under = uEm * uTitle.z * length(modelMatrix[1].xyz);
-  float seam = rise + under * ${C.label + 1};
-  vSheet *= uTitle.w * (1.-smoothstep(.0, uCurlRadius * 1.05, seam));
+  vSheet *= uTitle.w;
 #endif
   vDepth = path.z;
   vec4 eye = viewMatrix * world;

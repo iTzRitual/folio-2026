@@ -7,6 +7,7 @@ import { CONFIG, FONTS } from "@/config/constants";
 import { curvedRail, featuredRail, RAIL, type RailMode } from "@/config/studyRail";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
+import { curlScrimCoverY } from "@/lib/detailsCurl";
 import { useProjectScroll } from "../../Projection/useProjectScroll";
 import { Caption } from "./Caption";
 import { CoastTitles } from "./CoastTitles";
@@ -49,7 +50,7 @@ export function Rail(props: FeaturedProjectsProps & { mode: RailMode; treatment:
     const unfold = reduced ? 1 : MathUtils.clamp(1 + distance / (grid.height * RAIL.coast.unfold), 0, 1);
     film.spine.refresh(grid, size.width, motion, unfold);
     return active;
-  });
+  }, floating ? curlScrimCoverY : undefined);
 
   useEffect(() => film.load(), [film]);
 

@@ -64,7 +64,7 @@ export function applyCurlSettings(
     curlFadeSpans.endDrop = fadeEndDrop;
 }
 
-const CURL_DEFS = /* glsl */ `
+export const SHEET_CURL_GLSL = /* glsl */ `
 uniform float uCurlFoldY;
 uniform float uCurlBottomY;
 uniform float uCurlSheetZ;
@@ -74,13 +74,9 @@ uniform float uCurlBend;
 uniform float uCurlFadeStart;
 uniform float uCurlFadeEndRise;
 uniform float uCurlFadeEndDrop;
-varying float vCurlFade;
-`;
 
-const CURL_BODY = /* glsl */ `
-#include <begin_vertex>
-{
-  vec4 curlWorld = modelMatrix * vec4(transformed, 1.0);
+vec2 sheetCurlOffset(vec3 curlWorld, out float opacity) {
+  vec2 offset = vec2(0.0);
   float curlRise = curlWorld.y - uCurlFoldY;
   float curlDrop = uCurlBottomY - curlWorld.y;
   float curlLift = curlWorld.z - uCurlSheetZ;
@@ -88,19 +84,32 @@ const CURL_BODY = /* glsl */ `
   if (curlRise > 0.0) {
     float curlTheta = min(curlRise / uCurlRadius, uCurlMaxAngle);
     float curlArm = uCurlRadius + curlLift;
-    transformed.y += (uCurlFoldY + curlArm * sin(curlTheta) - curlWorld.y) * uCurlBend;
-    transformed.z += (curlArm * cos(curlTheta) - uCurlRadius - curlLift) * uCurlBend;
+    offset.x = uCurlFoldY + curlArm * sin(curlTheta) - curlWorld.y;
+    offset.y = curlArm * cos(curlTheta) - uCurlRadius - curlLift;
   } else if (curlDrop > 0.0) {
     float curlTheta = min(curlDrop / uCurlRadius, uCurlMaxAngle);
     float curlArm = uCurlRadius - curlLift;
-    transformed.y += (uCurlBottomY - curlArm * sin(curlTheta) - curlWorld.y) * uCurlBend;
-    transformed.z += (uCurlRadius - curlArm * cos(curlTheta) - curlLift) * uCurlBend;
+    offset.x = uCurlBottomY - curlArm * sin(curlTheta) - curlWorld.y;
+    offset.y = uCurlRadius - curlArm * cos(curlTheta) - curlLift;
   }
 
   float curlPast = max(curlRise, curlDrop);
   float curlFadeEnd =
     curlRise > 0.0 ? uCurlFadeEndRise : uCurlFadeEndDrop;
-  vCurlFade = 1.0 - smoothstep(uCurlFadeStart, curlFadeEnd, curlPast);
+  opacity = 1.0 - smoothstep(uCurlFadeStart, curlFadeEnd, curlPast);
+  return offset * uCurlBend;
+}
+`;
+
+const CURL_DEFS = SHEET_CURL_GLSL + `
+varying float vCurlFade;
+`;
+
+const CURL_BODY = /* glsl */ `
+#include <begin_vertex>
+{
+  vec4 curlWorld = modelMatrix * vec4(transformed, 1.0);
+  transformed.yz += sheetCurlOffset(curlWorld.xyz, vCurlFade);
 }
 `;
 
