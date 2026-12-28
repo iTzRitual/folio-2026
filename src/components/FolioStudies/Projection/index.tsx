@@ -1,0 +1,80 @@
+"use client";
+
+import { useFrame } from "@react-three/fiber";
+import { useRef } from "react";
+import { type Group } from "three";
+import { DetailsText } from "@/components/DetailsScene/DetailsText";
+import type { FeaturedProjectsProps } from "@/components/ProjectDirections/types";
+import { CONFIG, FONTS } from "@/config/constants";
+import { PROJECTION as P } from "@/config/studyProjection";
+import { useHeroLayout } from "@/context/HeroLayoutContext";
+import { useHeroTransition } from "@/context/HeroTransitionContext";
+import { projectsData } from "@/data/content";
+import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { advanceCvSelection, createCvSelection } from "@/lib/cvPreview";
+import { curlUniforms } from "@/lib/detailsCurl";
+import { projectScroll } from "@/lib/projectScroll";
+import { Lens } from "./Lens";
+import { Row } from "./Row";
+
+function Projection({ layout, leftX, top, startTrigger, behind }: FeaturedProjectsProps & { behind: boolean }) {
+  const { pxTo3DWidth: unit, viewport, size } = useHeroLayout();
+  const { detailsScrollRef, progressRef, revealProgressRef } = useHeroTransition();
+  const reduced = usePrefersReducedMotion();
+  const group = useRef<Group>(null);
+  const selection = useRef(createCvSelection());
+  const { projectStage: stage, projectLineHeight: pitch } = layout;
+  const width = -2 * leftX / unit;
+  const heading = layout.headingFontSize * P.heading;
+  const height = Math.min(stage.block * P.head.fit, size.height * P.head.maxHeight, width * P.head.maxWidth);
+  const centerY = stage.block * P.head.y;
+  const gate = useRef({ visible: false, position: 0 });
+
+  useFrame((_, dt) => {
+    const node = group.current;
+    if (!node) return;
+    const distance = detailsScrollRef.current - layout.sections.projects.headingY;
+    const state = selection.current;
+    const count = projectsData.length;
+    const scroll = projectScroll(distance, stage, pitch, count - 1, state.candidate);
+    const origin = viewport.height / 2 - (stage.topInset - distance + scroll.offset) * unit;
+    node.position.y = top - scroll.offset * unit;
+    node.visible = startTrigger && progressRef.current >= .99 && revealProgressRef.current <= .001 &&
+      origin > -viewport.height / 2 && origin - (centerY + height * .54) * unit < curlUniforms.uCurlFoldY.value;
+    gate.current.visible = node.visible;
+    if (!node.visible) {
+      if (state.active >= 0) selection.current = createCvSelection();
+      return;
+    }
+    const position = stage.travel ? distance / stage.step : distance / pitch + (count - 1) / 2;
+    gate.current.position = scroll.progress;
+    advanceCvSelection(state, position, count, dt);
+  }, -2);
+
+  return (
+    <group ref={group} position={[leftX, top, 0]}>
+      <DetailsText text={DETAILS_SECTION_HEADINGS.projects} position={[0, 0, 0]}
+        anchorX="left" anchorY="top" calculatedFontSize={heading * unit} pixelFontSize={heading}
+        font={FONTS.karlaLight} fontWeightClass="font-light" role="textPrimary" startTrigger={startTrigger}
+        delay={CONFIG.detailsTimings.HEADING_DELAY} letterSpacing={CONFIG.detailsLayout.LETTER_SPACING} />
+      {projectsData.map((item, index) => (
+        <group key={item.slug} position={[0, -(stage.first + index * pitch) * unit, 0]}>
+          <Row index={index} width={width} pitch={pitch} selection={selection} gate={gate}
+            reduced={reduced} startTrigger={startTrigger} />
+        </group>
+      ))}
+      <group position={[width * P.head.x * unit, -centerY * unit, 0]}>
+        <Lens behind={behind} height={height * unit} selection={selection} gate={gate} reduced={reduced} />
+      </group>
+    </group>
+  );
+}
+
+export default function Core(props: FeaturedProjectsProps) {
+  return <Projection {...props} behind={false} />;
+}
+
+export function Through(props: FeaturedProjectsProps) {
+  return <Projection {...props} behind />;
+}

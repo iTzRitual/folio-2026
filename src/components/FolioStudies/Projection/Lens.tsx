@@ -1,0 +1,136 @@
+import { useEnvironment, useGLTF } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Euler, MathUtils, Mesh, Vector2, Vector3, type Group, type Texture } from "three";
+import { useProjectPreviewTextures } from "@/components/DetailsScene/ProjectPreviewOverlay";
+import { CONFIG } from "@/config/constants";
+import { PROJECTION } from "@/config/studyProjection";
+import { useDebugSettings } from "@/context/DebugSettingsContext";
+import { useHeroLayout } from "@/context/HeroLayoutContext";
+import { projectsData } from "@/data/content";
+import { curlUniforms } from "@/lib/detailsCurl";
+import { sweepUniforms } from "@/lib/themeSweep";
+import { createReel } from "../Optic/reel";
+import { polishedSurface } from "../surface";
+import { glassFragment, glassVertex, plateFragment, plateVertex } from "./light";
+import type { ProjectionState } from "./Row";
+
+const H = PROJECTION.head;
+const orientation = new Euler(H.pitch, H.angle, H.roll, "ZXY");
+const { damp, clamp, smoothstep } = MathUtils;
+
+interface LensProps extends ProjectionState {
+  height: number;
+  behind: boolean;
+}
+
+export function Lens({ selection, gate, reduced, height, behind }: LensProps) {
+  const { nodes } = useGLTF(CONFIG.model.MODEL_URL, "/draco/");
+  const environment = useEnvironment({ files: CONFIG.workstation.ENVIRONMENT_URL });
+  const { x, y, z } = useDebugSettings().skullRotation;
+  const { viewport } = useHeroLayout();
+  const surface = useMemo(() => nodes.Sphere instanceof Mesh ?
+    polishedSurface(nodes.Sphere.geometry, x, y, z, orientation) : null, [nodes, x, y, z]);
+  useEffect(() => () => surface?.shape.dispose(), [surface]);
+  const posters = useProjectPreviewTextures();
+  const [reel] = useState(createReel);
+  useEffect(() => reel.clear, [reel]);
+  const world = useRef(new Vector3());
+  const pivot = useRef<Group>(null);
+  const sculpture = useRef<Group>(null);
+  const motion = useRef({ x: 0, y: 0, time: 0, drift: 0, was: 0, open: 0 });
+  const film = behind ? PROJECTION.glass : PROJECTION.core;
+  const { uniforms, expose } = useMemo(() => {
+    const values = {
+      ...reel.uniforms,
+      ...sweepUniforms,
+      ...curlUniforms,
+      uEnvironment: { value: environment },
+      uBounce: { value: null as Texture | null },
+      uBehind: { value: Number(behind) },
+      uBounds: { value: new Vector2(surface?.height, surface?.center) },
+      uFilm: { value: new Vector3(film.x, film.y, film.film) },
+      uAim: { value: new Vector2() },
+      uPresence: { value: 0 },
+      uOpen: { value: 0 },
+      uTime: { value: 0 },
+    };
+    return {
+      uniforms: values,
+      expose(poster: Texture, x: number, y: number, time: number, open: number, presence: number) {
+        values.uBounce.value = poster;
+        values.uAim.value.set(x, y);
+        values.uTime.value = time;
+        values.uOpen.value = open;
+        values.uPresence.value = presence;
+      },
+    };
+  }, [reel, surface, behind, environment, film]);
+
+  useFrame(({ pointer }, delta) => {
+    const node = pivot.current;
+    const skull = sculpture.current;
+    if (!node || !skull || !surface) return;
+    const active = selection.current.active;
+    const m = motion.current;
+    node.getWorldPosition(world.current);
+    const center = world.current;
+    const below = (curlUniforms.uCurlFoldY.value - center.y) / height;
+    const above = (center.y + viewport.height / 2) / height;
+    const exposure = Math.min(above, below);
+    if (!gate.current.visible || exposure < -.5 || active < 0) {
+      node.visible = false;
+      if (m.open > 0) {
+        reel.clear();
+        m.open = 0;
+      }
+      return;
+    }
+    const progress = gate.current.position;
+    const dt = Math.min(delta, CONFIG.detailsReveal.MAX_FRAME_DELTA);
+    const travel = m.open > 0 ? Math.abs(progress - m.was) : 0;
+    m.was = progress;
+    const display = reel.advance(active, posters[projectsData[active].preview], dt, reduced, false, travel);
+    node.visible = display !== null;
+    if (display === null) return;
+    const x = (pointer.x * viewport.width / 2 - center.x) / height;
+    const y = (pointer.y * viewport.height / 2 - center.y) / height;
+    const proximity = reduced ? 0 : 1 - smoothstep(Math.hypot(x, y), .4, 1.5);
+    m.x = damp(m.x, clamp(x * 2, -1, 1) * proximity, H.follow, dt);
+    m.y = damp(m.y, clamp(y * 2, -1, 1) * proximity, H.follow, dt);
+    const bias = active / (projectsData.length - 1) - .5;
+    m.drift = reduced ? 0 : damp(m.drift, bias, H.ease, dt);
+    m.open = reduced ? 1 : Math.min(1, m.open + dt / H.open);
+    if (!reduced) m.time += dt;
+    const appear = 1 - (1 - m.open) ** 3;
+    const scroll = reduced ? 1 : smoothstep(exposure, -.45, H.close);
+    const rest = reduced ? 0 : .065 * Math.sin(m.time * .69);
+    const enter = reduced ? 0 : (1 - appear * scroll);
+    skull.rotation.set(
+      H.pitch - H.nod * m.y + rest * .37 - .04 * m.drift,
+      H.angle + H.turn * m.x + rest + m.drift * .215 - enter * .48,
+      H.roll - rest * .22 + .048 * m.x - .068 * m.drift, "ZXY",
+    );
+    skull.scale.setScalar(height / surface.height);
+    skull.position.y = -surface.center * height / surface.height;
+    node.scale.setScalar(1 - enter * H.settle);
+    expose(posters[projectsData[display].preview], m.x, m.y, m.time,
+      reduced ? 1 : smoothstep(m.open, .08, .95), appear * scroll);
+  });
+
+  if (!surface) return null;
+  return (
+    <group ref={pivot} visible={false}>
+      <mesh raycast={() => null} scale={height}>
+        <planeGeometry args={[1.62, 1.42]} />
+        <shaderMaterial uniforms={uniforms} vertexShader={plateVertex} fragmentShader={plateFragment}
+          toneMapped={false} transparent depthWrite={false} />
+      </mesh>
+      <group ref={sculpture}>
+        <mesh geometry={surface.shape} rotation={[x, y, z]} raycast={() => null}>
+          <shaderMaterial uniforms={uniforms} vertexShader={glassVertex} fragmentShader={glassFragment} toneMapped={false} />
+        </mesh>
+      </group>
+    </group>
+  );
+}

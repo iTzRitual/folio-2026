@@ -304,6 +304,7 @@ export function Details({
     pxTo3DWidth,
   };
 
+  const standardPreview = direction === "a" || (!direction && (!study?.Projects || layout.projectStage.compact));
   const content = (
     <group
       position={[0, -sectionTravel, CONFIG.scene.DETAILS_GROUP_Z]}
@@ -417,7 +418,7 @@ export function Details({
   return (
     <>
       {content}
-      {(!direction || direction === "a") && <ProjectPreviewOverlay signal={direction === "a"} />}
+      {standardPreview && <ProjectPreviewOverlay signal={direction === "a"} />}
     </>
   );
 }

@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useRef } from "react";
 import { useLenis } from "lenis/react";
 import { MathUtils, type Group } from "three";
 import { CONFIG, FONTS } from "@/config/constants";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useProjectHoverActions } from "@/context/ProjectHoverContext";
@@ -31,9 +32,10 @@ export function FeaturedProjects(props: FeaturedProjectsProps) {
   const reduced = usePrefersReducedMotion();
   const lenis = useLenis();
   const visited = useRef(false);
+  const Projects = useFolioStudy()?.Projects;
 
   useEffect(() => {
-    if (!direction || visited.current || location.hash !== "#projects") return;
+    if ((!direction && !Projects) || visited.current || location.hash !== "#projects") return;
     if (!ready || (!lenis && !reduced)) return;
     const frame = requestAnimationFrame(() => {
       visited.current = true;
@@ -44,7 +46,11 @@ export function FeaturedProjects(props: FeaturedProjectsProps) {
       else window.scrollTo(0, target);
     });
     return () => cancelAnimationFrame(frame);
-  }, [direction, layout, lenis, ready, reduced, size.height]);
+  }, [Projects, direction, layout, lenis, ready, reduced, size.height]);
+
+  if (Projects && !direction && !layout.projectStage.compact) {
+    return <Suspense fallback={null}><Projects {...props} /></Suspense>;
+  }
 
   return direction === "cv" ? (
     <Suspense fallback={null}><CvProjects {...props} /></Suspense>
