@@ -99,10 +99,14 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
     const update = () => {
       if (anchor && Math.abs(window.scrollY - stops[anchor]) > 1 && sceneStops(spacer)[anchor] !== stops[anchor]) return;
       const y = active ? stop.read(arrive, lenisRef.current?.lenis) : window.scrollY;
-      const { desk, cv } = stops;
+      const { bio, desk, cv } = stops;
       anchor = Math.abs(y - desk) <= 1 ? "desk" : Math.abs(y - cv) <= 1 ? "cv" : undefined;
       const progress = y <= desk + 1 ? 0 : y >= cv - 1 ? 1 : (y - desk) / (cv - desk);
       journey.contact?.seek(progress);
+      if (journey.contact && y < bio + (desk - bio) * CONFIG.workstation.BROWSER_REVEAL_START) {
+        journey.contact.progress = 0;
+        journey.contact.arrival = 1;
+      }
       if (preview && progress === 1 && journey.contact) journey.contact.progress = 1;
       const away = inRoom && progress > .09;
       if (scene.inert !== away) scene.inert = away;

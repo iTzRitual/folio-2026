@@ -254,6 +254,11 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   assert.deepEqual(await controlRects(), restingControls);
   assert.equal(await evaluate("scrollY"), contactY);
   await evaluate("document.activeElement?.blur()");
+  for (const type of ["keyDown", "keyUp"]) {
+    await send("Input.dispatchKeyEvent", { type, key: "Home", code: "Home", windowsVirtualKeyCode: 36 });
+  }
+  await frames();
+  assert.ok(await evaluate(`scrollY === 0 && ${paper}.hidden`), "Home must release the CV camera before the hero returns");
   await evaluate("scrollTo(0, document.querySelector('[data-record-distance]').offsetTop - innerHeight)");
   await wait("Math.abs(scrollY + innerHeight - document.querySelector('[data-record-distance]').offsetTop) < 2 && !!document.querySelector('.workstation-html-overlay-hidden')");
   await frames();
