@@ -97,6 +97,12 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
       const rect = await evaluate(`${hint}.getBoundingClientRect().toJSON()`);
       assert.ok(Math.abs(rect.x + rect.width / 2 - x) <= 1 && rect.y === y + 20, "Hold cue must follow the pointer");
     }
+    assert.ok(await evaluate(`(() => {
+      const label = ${hint}.querySelector('[data-fill]');
+      const fill = getComputedStyle(label, '::after');
+      return label.dataset.fill === label.textContent && label.textContent.trim().startsWith('[')
+        && label.textContent.trim().endsWith(']') && fill.inset === '0px' && fill.padding === getComputedStyle(label).padding;
+    })()`), "Hold progress must cover the entire tooltip including brackets and padding");
     await send("Input.dispatchMouseEvent", { type: "mousePressed", ...aim, button: "left", clickCount: 1 });
     await wait(`Number(${hint}?.querySelector('[data-fill]')?.style.getPropertyValue('--charge')) > 0`);
     await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...aim, button: "left", clickCount: 1 });

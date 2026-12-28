@@ -30,7 +30,7 @@ export function SceneTooltip() {
 
   useEffect(() => {
     const node = ref.current!;
-    const label = node.querySelector("b")!;
+    const label = node.querySelector("span")!;
     const hover = matchMedia("(hover: hover) and (pointer: fine)");
     const signal = new AbortController();
     const options = { capture: true, passive: true, signal: signal.signal };
@@ -52,13 +52,14 @@ export function SceneTooltip() {
       node.style.transform = "translate3d(" + Math.round(left) + "px," + Math.round(top) + "px,0)";
     }
     function render(action: string, charge?: string) {
-      if (!width || label.textContent !== action) {
-        label.textContent = action;
+      const text = `[ ${action} ]`;
+      if (!width || label.textContent !== text) {
+        label.textContent = text;
         width = node.offsetWidth;
         height = node.offsetHeight;
       }
       if (charge !== undefined) {
-        if (label.dataset.fill !== action) label.dataset.fill = action;
+        if (label.dataset.fill !== text) label.dataset.fill = text;
         label.style.setProperty("--charge", charge);
       } else if (label.hasAttribute("data-fill")) {
         delete label.dataset.fill;
@@ -70,7 +71,10 @@ export function SceneTooltip() {
     function update() {
       if (!active || active.closest("[hidden],[inert]")) return clear();
       const { sceneHold, state, charge } = active.dataset;
-      if (sceneHold && state === "open") return clear();
+      if (sceneHold && state === "open") {
+        if (label.hasAttribute("data-fill")) label.style.setProperty("--charge", "1");
+        return clear();
+      }
       if (sceneHold && !keyboard) return render(sceneHold, charge ?? "0");
       const action = active.getAttribute("aria-pressed") === "true" && active.dataset.sceneOn || active.dataset.sceneAction;
       if (action) render(action);
@@ -144,5 +148,5 @@ export function SceneTooltip() {
     };
   }, []);
 
-  return <div ref={ref} className={styles.tip} aria-hidden="true" role="tooltip"><span>[ <b className={hold.label} /> ]</span></div>;
+  return <div ref={ref} className={styles.tip} aria-hidden="true" role="tooltip"><span className={hold.label} /></div>;
 }
