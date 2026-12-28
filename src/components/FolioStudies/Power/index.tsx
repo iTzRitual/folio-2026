@@ -5,10 +5,11 @@ import { CONFIG } from "@/config/constants";
 import { OFFSET } from "@/config/studyOffset";
 import { POWER } from "@/config/studyPower";
 import { SIGNATURE } from "@/config/studySignature";
+import { heroContent } from "@/data/content";
 import type { OpeningProps } from "../Entrance";
 import { smooth, type SignatureLayout } from "../Entrance/signature";
 import { useOpeningFrame } from "../Entrance/useOpeningFrame";
-import { advanceSplit, field, first, last, opening, plateTransform, powerPose, printWord, scanPosition } from "./motion";
+import { advanceSplit, field, first, last, meterPose, opening, plateTransform, powerPose, printWord, scanPosition } from "./motion";
 import css from "./Power.module.css";
 
 const { em, ink, travel } = SIGNATURE;
@@ -21,6 +22,9 @@ const initial = scanPosition(0);
 const shift = (percent: number) => `translateY(${percent}%)`;
 
 export default function Power(props: OpeningProps) {
+  const meter = useRef<HTMLDivElement>(null);
+  const digits = useRef<HTMLSpanElement>(null);
+  const readout = useRef({ layout: null as SignatureLayout | null, percent: 0, reveal: 0 });
   const name = useId();
   const lines = useId();
   const source = `#${name}`;
@@ -38,6 +42,31 @@ export default function Power(props: OpeningProps) {
   const previous = useRef({ layout: null as SignatureLayout | null, edge: initial, reveal: 0, elapsed: 0, split: 0 });
 
   useOpeningFrame(props, travel.end, ({ layout, elapsed, loading, reveal }) => {
+    const dial = meter.current;
+    if (dial && loading > 0) {
+      const last = readout.current;
+      const percent = Math.floor(loading * 100);
+      if (last.percent !== percent) {
+        digits.current!.textContent = String(percent);
+        last.percent = percent;
+      }
+      if (layout !== last.layout || reveal !== last.reveal) {
+        const pose = meterPose(layout, reveal);
+        if (layout !== last.layout) {
+          dial.style.top = `${pose.top}px`;
+          dial.style.right = `${pose.right}px`;
+          dial.style.fontSize = `${pose.size}px`;
+          last.layout = layout;
+        }
+        dial.style.transform = `translateY(-50%) scale(${pose.scale})`;
+        dial.style.setProperty("--roll", String(pose.roll));
+        dial.style.setProperty("--spread", String(pose.spread));
+        dial.style.opacity = String(pose.opacity);
+        dial.hidden = !pose.opacity;
+        last.reveal = reveal;
+      }
+    }
+
     const prev = previous.current;
     const edge = scanPosition(loading, reveal);
     if (reveal <= POWER.sweep[1] && Math.abs(prev.edge - edge) >= .01) {
@@ -110,6 +139,16 @@ export default function Power(props: OpeningProps) {
         <div className={css.line} />
         <div className={css.spot} />
       </div>
+      {props.percentage && (
+        <div ref={meter} hidden className={css.meter} style={{ letterSpacing: `${CONFIG.professionLabel.LETTER_SPACING}em` }}>
+          <div className={css.readout}>
+            <span className={css.track}>
+              <span className={css.hint}>{heroContent.scrollHint}</span>
+              <span className={css.percent}><span ref={digits}>0</span>%</span>
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

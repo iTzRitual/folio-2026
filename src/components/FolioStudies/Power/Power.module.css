@@ -85,6 +85,61 @@
   color: var(--text-primary);
 }
 
+.meter {
+  position: absolute;
+  color: var(--text-hint);
+  font-weight: 300;
+  white-space: pre;
+  line-height: 1;
+  transform-origin: right center;
+  --count: 2.45em;
+}
+
+.readout {
+  display: grid;
+  background: var(--bg);
+  box-shadow: 0 0 0 1em var(--bg);
+  animation: acquire calc(var(--power-on) * .46) cubic-bezier(.16, .69, .32, 1) both;
+}
+
+.readout::before {
+  content: "( ";
+  grid-area: 1 / 1;
+  text-align: right;
+  transform: translateX(calc(-1 * var(--count) - (100% - var(--count)) * var(--spread)));
+}
+
+.readout::after {
+  content: " )";
+  grid-area: 1 / 2;
+}
+
+.track {
+  grid-area: 1 / 1;
+  position: relative;
+  overflow: hidden;
+  clip-path: inset(0 0 0 calc((100% - var(--count)) * (1 - var(--spread))));
+}
+
+.hint {
+  display: block;
+  transform: translateY(calc((1 - var(--roll)) * 100%));
+}
+
+.percent {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--phosphor);
+  transform: translate(calc((100% - var(--count)) * (1 - var(--spread)) / 2), calc(var(--roll) * -100%));
+}
+
+@keyframes acquire {
+  from { opacity: 0; transform: translateY(.32em); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 .beam {
   position: absolute;
   inset: 0;

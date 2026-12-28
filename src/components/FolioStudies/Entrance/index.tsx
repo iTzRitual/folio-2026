@@ -13,9 +13,12 @@ export interface OpeningProps {
   onComplete: () => void;
   onPresent?: () => void;
   repeat: boolean;
+  percentage?: boolean;
 }
 
-export function Entrance({ ref, ready, onComplete, onPresent, Visual }: LoaderProps & { Visual: ComponentType<OpeningProps> }) {
+type EntranceProps = LoaderProps & { Visual: ComponentType<OpeningProps>; percentage?: boolean };
+
+export function Entrance({ ref, ready, onComplete, onPresent, Visual, percentage }: EntranceProps) {
   const meter = useMemo(() => openingProgress(), []);
   const progress = useRef(0);
   const [leaving, setLeaving] = useState(false);
@@ -26,7 +29,10 @@ export function Entrance({ ref, ready, onComplete, onPresent, Visual }: LoaderPr
   const advance = useEffectEvent((ms: number) => {
     const value = meter.step(ms, ready);
     progress.current = value;
-    if (reduced && number.current) number.current.textContent = String(Math.floor(value * 100)).padStart(3, "0");
+    if (reduced && number.current) {
+      const percent = Math.floor(value * 100);
+      number.current.textContent = percentage ? `${percent}%` : String(percent).padStart(3, "0");
+    }
     if (value < 1) return false;
     if (reduced || mobileComposition(innerWidth, innerHeight).compact) onComplete();
     else setLeaving(true);
@@ -52,9 +58,11 @@ export function Entrance({ ref, ready, onComplete, onPresent, Visual }: LoaderPr
     <div role="status" aria-label="Loading portfolio" className="fixed inset-0 z-50 pointer-events-none font-karla text-(--text-primary)">
       <div data-loader-count="" aria-hidden="true">
         {reduced ? (
-          <span ref={number} className="fixed inset-0 grid place-items-center text-6xl font-extrabold tabular-nums">000</span>
+          <span ref={number} className="fixed inset-0 grid place-items-center text-6xl font-extrabold tabular-nums">
+            {percentage ? "0%" : "000"}
+          </span>
         ) : (
-          <Visual progress={progress} ready={leaving} onComplete={onComplete} onPresent={onPresent} repeat={IS_REPEAT_VISIT} />
+          <Visual progress={progress} ready={leaving} onComplete={onComplete} onPresent={onPresent} repeat={IS_REPEAT_VISIT} percentage={percentage} />
         )}
       </div>
     </div>

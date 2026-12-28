@@ -13,6 +13,7 @@ import Power from "@/components/FolioStudies/Power";
 import { APERTURE } from "@/config/studyAperture";
 import { DOT } from "@/config/studyDot";
 import { FOIL } from "@/config/studyFoil";
+import { POWER } from "@/config/studyPower";
 import { SIGNATURE } from "@/config/studySignature";
 import { FolioStudyContext, type FolioStudy } from "@/context/FolioStudyContext";
 import { portraitStudy } from "../../folio/[study]/PortraitStudy";
@@ -26,15 +27,17 @@ const openings: Record<EntryId, NonNullable<FolioStudy["Loading"]>> = {
   wheel: props => <Entrance {...props} Visual={Wheel} />,
   foil: props => <Entrance {...props} Visual={Foil} />,
   power: props => <Entrance {...props} Visual={Power} />,
+  "power-meter": props => <Entrance {...props} Visual={Power} percentage />,
   dot: props => <Entrance {...props} Visual={Dot} />,
   film: props => <Entrance {...props} Visual={FilmType} />,
 };
 
 const signature = { first: SIGNATURE.travel.first[1], last: SIGNATURE.travel.last[1] };
-const transfers: Partial<Record<EntryId, typeof DOT.handoff | typeof signature>> = {
+const transfers: Partial<Record<EntryId, NonNullable<FolioStudy["entryProgress"]>["handoff"]>> = {
   foil: signature,
   film: signature,
   power: signature,
+  "power-meter": { ...signature, hint: POWER.meter.handoff },
   wheel: signature,
   dot: DOT.handoff,
 };

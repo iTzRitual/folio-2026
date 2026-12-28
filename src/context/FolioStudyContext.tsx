@@ -18,7 +18,7 @@ export interface FolioStudy {
   entryProgress?: {
     read(): number;
     publish(value: number): void;
-    handoff?: { first: number; last: number };
+    handoff?: { first: number; last: number; hint?: number };
     glint?: readonly [number, number];
     silhouette?: { yaw: number; pitch: number; roll: number; release: readonly [number, number] };
   };

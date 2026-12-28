@@ -7,6 +7,14 @@ export const POWER = {
   scan: [-.81, -.12, .73],
   sweep: [.035, .165],
   pitch: .023,
+  meter: {
+    scale: 1.44,
+    minSize: 19,
+    spread: [.127, .358],
+    roll: [.204, .465],
+    handoff: .52,
+    fade: .65,
+  },
   travel: {
     lead: [.54, .96],
     leadMs: 182,

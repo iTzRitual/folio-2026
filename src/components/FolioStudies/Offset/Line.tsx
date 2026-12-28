@@ -44,7 +44,7 @@ export function Line({ kind, from, to = from, intro, reduced, reflection, childr
   const first = kind === "first";
   const name = first || kind === "last";
   const handoff = useFolioStudy()?.entryProgress?.handoff;
-  const transfer = name && handoff ? first ? handoff.first : handoff.last : undefined;
+  const transfer = name || kind === "hint" ? handoff?.[kind] : undefined;
   const sticky = kind === "sticky";
   const right = sticky || kind === "hint";
   const size = name ? titleFontSize : from[2];

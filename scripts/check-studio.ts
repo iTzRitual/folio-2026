@@ -11,7 +11,8 @@ import { typeset } from "@/components/FolioStudies/Entrance/signature";
 import { numeral, wheelPose } from "@/components/FolioStudies/Entrance/wheelPose";
 import { billboard, foilPose, followReflection, plate } from "@/components/FolioStudies/Foil/motion";
 import { FOIL } from "@/config/studyFoil";
-import { advanceSplit, powerPose, scanPosition } from "@/components/FolioStudies/Power/motion";
+import { advanceSplit, meterPose, powerPose, scanPosition } from "@/components/FolioStudies/Power/motion";
+import { OFFSET } from "@/config/studyOffset";
 import { POWER } from "@/config/studyPower";
 import { DOT } from "@/config/studyDot";
 import { GLYPH_EM, positions } from "@/config/studyLetterforms";
@@ -586,6 +587,33 @@ for (const fps of [30, 60, 90, 144]) {
   assert.equal(followReflection(value, .2, frame), value);
 }
 console.log("PASS: reflection travel remains bounded through a stall and cannot reverse.");
+
+for (const [width, height] of [[390, 844], [980, 768], [1360, 850], [1920, 820], [3440, 1080]]) {
+  const layout = typeset(width, height);
+  const start = meterPose(layout, 0);
+  assert.ok(start.size * start.scale >= POWER.meter.minSize - 1e-8);
+  assert.equal(start.top, height * OFFSET.footer);
+  assert.equal(start.right, (width - layout.width) / 2);
+  assert.equal(start.roll, 0);
+  assert.equal(start.spread, 0);
+  assert.equal(start.opacity, 1);
+  assert.ok(POWER.meter.roll[0] > 0);
+  const hint = meterPose(layout, POWER.meter.handoff);
+  assert.equal(hint.size, layout.width * OFFSET.hintSize);
+  assert.equal(hint.scale, 1);
+  assert.equal(hint.roll, 1);
+  assert.equal(hint.spread, 1);
+  assert.equal(hint.opacity, 1);
+  assert.equal(meterPose(layout, SIGNATURE.travel.end).opacity, 0);
+  let prev = start;
+  for (let frame = 1; frame <= 120; frame++) {
+    const pose = meterPose(layout, frame / 120);
+    assert.ok(pose.spread >= pose.roll && pose.roll >= prev.roll);
+    assert.ok(pose.scale <= prev.scale && pose.opacity <= prev.opacity);
+    prev = pose;
+  }
+}
+console.log("PASS: CRT percentage opens into the hero hint at the same right edge before transferring to WebGL.");
 
 for (const [width, height] of [[980, 768], [1201, 1200], [1360, 850], [1920, 820], [3440, 1080]]) {
   const layout = typeset(width, height);
