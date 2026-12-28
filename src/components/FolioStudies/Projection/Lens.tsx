@@ -13,6 +13,7 @@ import { sweepUniforms } from "@/lib/themeSweep";
 import { createReel } from "../Optic/reel";
 import { polishedSurface } from "../surface";
 import { glassFragment, glassVertex, plateFragment, plateVertex } from "./light";
+import { filmIntent } from "./intent";
 import type { ProjectionState } from "./Row";
 
 const H = PROJECTION.head;
@@ -34,6 +35,7 @@ export function Lens({ selection, gate, reduced, height, view }: LensProps) {
   useEffect(() => () => surface?.shape.dispose(), [surface]);
   const posters = useProjectPreviewTextures();
   const [reel] = useState(createReel);
+  const [chooseFilm] = useState(filmIntent);
   useEffect(() => reel.clear, [reel]);
   const world = useRef(new Vector3());
   const pivot = useRef<Group>(null);
@@ -93,7 +95,10 @@ export function Lens({ selection, gate, reduced, height, view }: LensProps) {
     const dt = Math.min(delta, CONFIG.detailsReveal.MAX_FRAME_DELTA);
     const travel = m.open > 0 ? Math.abs(progress - m.was) : 0;
     m.was = progress;
-    const display = reel.advance(active, posters[projectsData[active].preview], dt, reduced, false, travel);
+    const inspecting = selection.current.manualAt !== null;
+    const hovering = inspecting && !selection.current.focused && !reduced;
+    const film = chooseFilm(active, pointer.y * .5, dt, hovering);
+    const display = reel.advance(film, posters[projectsData[film].preview], dt, reduced, false, travel);
     node.visible = display !== null;
     if (display === null) return;
     const x = (pointer.x * viewport.width / 2 - center.x) / height;
@@ -101,14 +106,13 @@ export function Lens({ selection, gate, reduced, height, view }: LensProps) {
     const proximity = reduced ? 0 : 1 - smoothstep(Math.hypot(x, y), .4, 1.5);
     if (view === "focus" && !reduced) {
       const { reach, expand, retreat } = PROJECTION.magnifier;
-      const inspect = selection.current.manualAt !== null || selection.current.focused;
-      const aim = inspect ? 1 : 1 - smoothstep(Math.hypot(x, y), ...reach);
+      const aim = inspecting ? 1 : 1 - smoothstep(Math.hypot(x, y), ...reach);
       m.focus = damp(m.focus, aim, aim > m.focus ? expand : retreat, dt);
     }
     const focus = view === "focus" ? reduced ? 1 : smoothstep(m.focus, .029, .976) : Number(view === "glass");
-    m.x = damp(m.x, clamp(x * 2, -1, 1) * proximity, H.follow, dt);
-    m.y = damp(m.y, clamp(y * 2, -1, 1) * proximity, H.follow, dt);
-    const bias = active / (projectsData.length - 1) - .5;
+    m.x = reduced ? 0 : damp(m.x, clamp(x * 2, -1, 1) * proximity, H.follow, dt);
+    m.y = reduced ? 0 : damp(m.y, clamp(y * 2, -1, 1) * proximity, H.follow, dt);
+    const bias = film / (projectsData.length - 1) - .5;
     m.drift = reduced ? 0 : damp(m.drift, bias, H.ease, dt);
     m.open = reduced ? 1 : Math.min(1, m.open + dt / H.open);
     if (!reduced) m.time += dt;
