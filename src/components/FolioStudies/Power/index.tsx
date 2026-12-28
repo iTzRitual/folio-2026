@@ -10,6 +10,7 @@ import { heroContent } from "@/data/content";
 import type { OpeningProps } from "../Entrance";
 import { smooth, type SignatureLayout } from "../Entrance/signature";
 import { useOpeningFrame } from "../Entrance/useOpeningFrame";
+import { TravellingCounter, type DrawCounter } from "./TravellingCounter";
 import { advanceSplit, field, first, last, meterPose, opening, plateTransform, powerPose, printWord, scanPosition, spacePose } from "./motion";
 import css from "./Power.module.css";
 
@@ -29,10 +30,11 @@ export function PowerSpace(props: OpeningProps) {
 export default function Power({ space, ...props }: OpeningProps & { space?: boolean }) {
   const backdrop = space ? SPACE.signal.paper : travel.paper;
   const meterStyle = {
-    top: `${(space ? SPACE.footer : OFFSET.footer) * 100}%`,
+    top: `${OFFSET.footer * 100}%`,
     letterSpacing: `${CONFIG.professionLabel.LETTER_SPACING}em`,
   };
   const meter = useRef<HTMLDivElement>(null);
+  const drawCounter = useRef<DrawCounter>(null);
   const digits = useRef<HTMLSpanElement>(null);
   const readout = useRef({ layout: null as SignatureLayout | null, percent: 0, reveal: 0 });
   const name = useId();
@@ -52,6 +54,7 @@ export default function Power({ space, ...props }: OpeningProps & { space?: bool
   const previous = useRef({ layout: null as SignatureLayout | null, edge: initial, reveal: 0, elapsed: 0, split: 0 });
 
   useOpeningFrame(props, travel.end, ({ layout, elapsed, loading, reveal }) => {
+    drawCounter.current?.(layout, loading, reveal);
     const dial = meter.current;
     if (dial && loading > 0) {
       const last = readout.current;
@@ -61,7 +64,7 @@ export default function Power({ space, ...props }: OpeningProps & { space?: bool
         last.percent = percent;
       }
       if (layout !== last.layout || reveal !== last.reveal) {
-        const pose = meterPose(layout, reveal, space ? SPACE.hint : OFFSET.hintSize);
+        const pose = meterPose(layout, reveal);
         if (layout !== last.layout) {
           dial.style.right = `${pose.right}px`;
           dial.style.fontSize = `${pose.size}px`;
@@ -148,7 +151,8 @@ export default function Power({ space, ...props }: OpeningProps & { space?: bool
         <div className={css.line} />
         <div className={css.spot} />
       </div>
-      {props.percentage && (
+      {props.counter === "travel" && <TravellingCounter ref={drawCounter} />}
+      {props.counter === "fixed" && (
         <div ref={meter} hidden className={css.meter} style={meterStyle}>
           <div className={css.readout}>
             <span className={css.track}>

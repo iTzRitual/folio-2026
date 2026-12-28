@@ -25,7 +25,7 @@ interface LineProps {
 export function Line({ frame, place, size, children, title, color, right }: LineProps) {
   const { pxTo3DWidth } = useHeroLayout();
   const handoff = useFolioStudy()?.entryProgress?.handoff;
-  const transfer = title ? handoff?.[title] : color === "textHint" ? handoff?.hint : undefined;
+  const transfer = title ? handoff?.[title] : undefined;
   const delay = title ? 0 : SPACE.entry.copy;
   const [start, end] = handoff ? SPACE.signal.copy : [delay, delay + SPACE.entry.fade];
   const group = useRef<Group>(null);

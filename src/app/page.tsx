@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import type { LenisOptions } from "lenis";
 import { ReactLenis } from "lenis/react";
 import { Loader, type LoaderHandle } from "@/components/Loader";
+import { SpaceOpening } from "@/components/FolioStudies/Space/Opening";
 import { useInputMode } from "@/hooks/useInputMode";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { NoJsContent } from "@/components/NoJs/NoJsContent";
@@ -50,6 +51,14 @@ const LENIS_OPTIONS = {
 } as const;
 
 export default function Home() {
+    const path = usePathname();
+    if (path === "/" || path === "/debug" || path.startsWith("/projects/")) {
+        return <SpaceOpening><Portfolio /></SpaceOpening>;
+    }
+    return <Portfolio />;
+}
+
+function Portfolio() {
     const loaderRef = useRef<LoaderHandle>(null);
     const advanceWorkstation = useCallback((value: number) => loaderRef.current?.advanceWorkstation(value), []);
     const advanceAssets = useCallback((value: number) => loaderRef.current?.advanceAssets(value), []);

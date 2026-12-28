@@ -9,47 +9,51 @@ import Print from "@/components/FolioStudies/Entrance/Print";
 import Wheel from "@/components/FolioStudies/Entrance/Wheel";
 import FilmType from "@/components/FolioStudies/FilmType";
 import Foil from "@/components/FolioStudies/Foil";
-import Power, { PowerSpace } from "@/components/FolioStudies/Power";
+import Power from "@/components/FolioStudies/Power";
+import { SpaceOpening } from "@/components/FolioStudies/Space/Opening";
 import { APERTURE } from "@/config/studyAperture";
 import { DOT } from "@/config/studyDot";
 import { FOIL } from "@/config/studyFoil";
 import { POWER } from "@/config/studyPower";
 import { SIGNATURE } from "@/config/studySignature";
-import { SPACE } from "@/config/studySpace";
 import { FolioStudyContext, type FolioStudy } from "@/context/FolioStudyContext";
 import { portraitStudy } from "../../folio/[study]/PortraitStudy";
-import { spaceStudy } from "../../folio/[study]/SpaceStudy";
 import Home from "../../../page";
 import type { EntryId } from "./entries";
 
-const openings: Record<EntryId, NonNullable<FolioStudy["Loading"]>> = {
+type PortraitId = Exclude<EntryId, "power-space">;
+
+const openings: Record<PortraitId, NonNullable<FolioStudy["Loading"]>> = {
   print: props => <Entrance {...props} Visual={Print} />,
   arrival: props => <Entrance {...props} Visual={Arrival} />,
   aperture: props => <Entrance {...props} Visual={Aperture} />,
   wheel: props => <Entrance {...props} Visual={Wheel} />,
   foil: props => <Entrance {...props} Visual={Foil} />,
   power: props => <Entrance {...props} Visual={Power} />,
-  "power-meter": props => <Entrance {...props} Visual={Power} percentage />,
-  "power-space": props => <Entrance {...props} Visual={PowerSpace} percentage />,
+  "power-meter": props => <Entrance {...props} Visual={Power} counter="fixed" />,
   dot: props => <Entrance {...props} Visual={Dot} />,
   film: props => <Entrance {...props} Visual={FilmType} />,
 };
 
 const signature = { first: SIGNATURE.travel.first[1], last: SIGNATURE.travel.last[1] };
-const transfers: Partial<Record<EntryId, NonNullable<FolioStudy["entryProgress"]>["handoff"]>> = {
+const transfers: Partial<Record<PortraitId, NonNullable<FolioStudy["entryProgress"]>["handoff"]>> = {
   foil: signature,
   film: signature,
   power: signature,
   "power-meter": { ...signature, hint: POWER.meter.handoff },
-  "power-space": { first: SPACE.signal.open[1], last: SPACE.signal.open[1], hint: POWER.meter.handoff },
   wheel: signature,
   dot: DOT.handoff,
 };
 
 export function Entry({ id }: { id: EntryId }) {
+  if (id === "power-space") return <SpaceOpening><Home /></SpaceOpening>;
+  return <PortraitEntry id={id} />;
+}
+
+function PortraitEntry({ id }: { id: PortraitId }) {
   const clock = useRef(0);
   const study = useMemo(() => ({
-    ...(id === "power-space" ? spaceStudy : portraitStudy),
+    ...portraitStudy,
     Loading: openings[id],
     entryProgress: {
       read: () => clock.current,

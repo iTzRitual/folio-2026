@@ -7,6 +7,12 @@ export const POWER = {
   scan: [-.81, -.12, .73],
   sweep: [.035, .165],
   pitch: .023,
+  counter: {
+    size: .039,
+    minSize: 28,
+    maxSize: 78,
+    exit: [.158, .337],
+  },
   meter: {
     scale: 1.44,
     minSize: 19,

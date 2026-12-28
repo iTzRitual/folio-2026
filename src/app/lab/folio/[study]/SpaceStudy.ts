@@ -1,9 +1,9 @@
 import { lazy } from "react";
+import { spaceHero } from "@/components/FolioStudies/Space/Opening";
 import type { FolioStudy } from "@/context/FolioStudyContext";
 
 export const spaceStudy: FolioStudy = {
-  Hero: lazy(() => import("@/components/FolioStudies/Space")),
+  ...spaceHero,
   Film: lazy(() => import("@/components/FolioStudies/Optic")),
   hideMobileOrbit: true,
-  heroAberration: "full",
 };

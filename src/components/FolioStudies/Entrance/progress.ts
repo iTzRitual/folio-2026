@@ -12,7 +12,7 @@ export function openingHandoff(end: number) {
   };
 }
 
-export function openingProgress() {
+export function openingProgress(travelling = false) {
   let assets = 0;
   let workstation = 0;
   let shown = 0;
@@ -28,12 +28,14 @@ export function openingProgress() {
     },
     step(ms: number, ready: boolean) {
       const dt = Math.max(0, Math.min(ENTRANCE.frameLimitMs, ms));
+      const ceiling = travelling ? Math.min(1, shown + dt / ENTRANCE.crossingMs) : 1;
       if (ready && workstation === 1) {
-        shown = Math.min(1, shown + dt / ENTRANCE.completionMs);
+        shown = Math.min(ceiling, shown + dt / ENTRANCE.completionMs);
       } else {
         const { weights } = ENTRANCE;
         const target = assets * weights.assets + (ready ? weights.scene : 0) + workstation * weights.workstation;
-        shown += Math.max(0, Math.min(ENTRANCE.completeAt, target) - shown) * -Math.expm1(-dt / ENTRANCE.followMs);
+        const distance = Math.max(0, Math.min(ENTRANCE.completeAt, target) - shown);
+        shown = Math.min(ceiling, shown + distance * -Math.expm1(-dt / ENTRANCE.followMs));
       }
       return shown;
     },

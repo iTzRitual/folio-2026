@@ -17,7 +17,6 @@ export const SPACE = {
   captionTravel: .28,
   roleDrop: .70,
   caption: .0168,
-  hint: .014,
   footer: .912,
   signal: {
     lead: .125,

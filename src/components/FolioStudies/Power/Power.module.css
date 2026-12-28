@@ -85,6 +85,40 @@
   color: var(--text-primary);
 }
 
+.marker {
+  position: absolute;
+  left: 0;
+  bottom: max(5.55%, 1rem + env(safe-area-inset-bottom));
+  overflow: visible clip;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.figure {
+  display: flex;
+  align-items: flex-start;
+  width: max-content;
+  animation: acquire calc(var(--power-on) * .46) cubic-bezier(.16, .69, .32, 1) backwards;
+}
+
+.number {
+  display: grid;
+  grid-template-columns: repeat(2, .665em);
+  text-align: center;
+  letter-spacing: -.025em;
+}
+
+.number > :first-child {
+  justify-self: end;
+}
+
+.unit {
+  font-size: .48em;
+  margin: .25em 0 0 .14em;
+  color: var(--phosphor);
+}
+
 .meter {
   position: absolute;
   color: var(--text-hint);

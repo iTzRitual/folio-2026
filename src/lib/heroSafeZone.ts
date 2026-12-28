@@ -3,6 +3,8 @@ const TARGET_ASPECT_RATIO = 16 / 9;
 const BASE_MARGIN_X_HEIGHT_RATIO = 60 / 1080;
 const BASE_MARGIN_Y_HEIGHT_RATIO = 230 / 1080;
 
+export const HERO_SAFE_WIDTH_CSS = `calc(min(100vw, ${TARGET_ASPECT_RATIO * 100}dvh) - ${BASE_MARGIN_X_HEIGHT_RATIO * 200}dvh)`;
+
 interface HeroSafeZoneInput {
   viewportWidth: number;
   viewportHeight: number;

@@ -1,33 +1,8 @@
 import assert from "node:assert/strict";
 
 function observeLoader() {
-  const sample = window.loadingSample = { values: [], exit: 0, revealShaders: 0, earlyLine: false, lineSeen: false, painted: false };
+  const sample = window.loadingSample = { values: [], positions: [], exit: 0, revealShaders: 0, earlyHero: false, painted: false };
   const webgl = WebGL2RenderingContext.prototype;
-  const lines = new WeakSet();
-  const progress = new WeakMap();
-  const getLocation = webgl.getUniformLocation;
-  webgl.getUniformLocation = function(program, name) {
-    const location = getLocation.call(this, program, name);
-    if (location && name === "uIsLeft") lines.add(program);
-    if (location && name === "uProgress") progress.set(location, program);
-    return location;
-  };
-  const setFloat = webgl.uniform1f;
-  webgl.uniform1f = function(location, value) {
-    if (!sample.exit && lines.has(progress.get(location))) {
-      sample.lineSeen = true;
-      if (value > 0 && document.querySelector("[data-loader-count]")) sample.earlyLine = true;
-    }
-    return setFloat.call(this, location, value);
-  };
-  const animate = Element.prototype.animate;
-  Element.prototype.animate = function(frames, options) {
-    if (this.closest('[aria-label="Loading portfolio"]') &&
-        (frames[1]?.opacity === 0 || (frames[1]?.transform === "scaleX(1)" && sample.values.length > 1))) {
-      sample.painted = sample.values.at(-1) === 100;
-    }
-    return animate.call(this, frames, options);
-  };
   const shaderSource = webgl.shaderSource;
   webgl.shaderSource = function(shader, source) {
     if (source.includes("uniform vec2 uBlockRadiusUv;")) sample.revealShaders++;
@@ -36,9 +11,18 @@ function observeLoader() {
   function frame(now) {
     const strip = document.querySelector("[data-loader-count]");
     if (strip) {
-      const height = strip.firstElementChild.getBoundingClientRect().height;
-      const value = Math.round(-new DOMMatrixReadOnly(getComputedStyle(strip).transform).m42 / height);
-      if (Number.isFinite(value) && sample.values.at(-1) !== value) sample.values.push(value);
+      const digits = strip.querySelector("[data-loading-value]");
+      const value = Number.parseInt(digits?.textContent, 10);
+      if (Number.isFinite(value) && sample.values.at(-1) !== value) {
+        sample.values.push(value);
+        const marker = strip.querySelector("[data-loading-marker]");
+        if (marker && !marker.hidden && marker.offsetWidth > 0) {
+          const { left, right } = marker.getBoundingClientRect();
+          sample.positions.push({ value, left, right, width: innerWidth });
+        }
+      }
+      if (value === 100 && digits?.getClientRects().length) sample.painted = true;
+      if (value < 100 && document.querySelector("[data-hero-title]:not([hidden])")) sample.earlyHero = true;
     } else if (sample.values.length) {
       sample.exit = now;
       return;
@@ -72,6 +56,7 @@ export async function checkLoadingBrowser(devtools, sessionId, base) {
     throw new Error(`Timed out waiting for ${expression}`);
   };
   await send("Page.enable");
+  await send("Emulation.setDeviceMetricsOverride", { width: 1360, height: 850, deviceScaleFactor: 1, mobile: false });
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `(${observeLoader.toString()})()` });
   for (const { hold, reduced = false } of [{}, { hold: true }, { hold: true, reduced: true }]) {
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" }] });
@@ -80,18 +65,31 @@ export async function checkLoadingBrowser(devtools, sessionId, base) {
     if (delay) {
       await wait(`typeof window.releaseRoomModel === 'function' && !!document.querySelector('[data-renderer-status="ready"]')`);
       await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: delay.identifier });
-      await wait("window.loadingSample.values.some(value => value >= 60)");
-      const start = await evaluate("window.loadingSample.values.at(-1)");
+      await wait("window.loadingSample.values.length >= 4");
       await evaluate("new Promise(resolve => setTimeout(resolve, 2200))");
-      const progress = await evaluate(`window.loadingSample.values.filter(value => value > ${start})`);
-      assert(progress.length >= Math.min(3, 99 - start), `Counter stopped at ${start} while waiting for a model: ${progress}`);
-      assert(await evaluate("window.loadingSample.values.at(-1) < 100"), "A held model keeps progress below 100");
+      const progress = await evaluate("window.loadingSample.values.at(-1)");
+      assert(progress > 0 && progress < 100, "A held model shows partial progress until the room is ready");
       assert.equal(await evaluate("window.loadingSample.exit"), 0, "A pending room model keeps the repeat loader open");
       await evaluate("window.releaseRoomModel()");
     }
     await wait("window.loadingSample?.exit > 0");
-    const { values, exit, revealShaders, earlyLine, lineSeen, painted } = await evaluate("window.loadingSample");
-    assert(lineSeen && !earlyLine, "The profession lines stay at zero until the loader is gone");
+    const { values, positions, exit, revealShaders, earlyHero, painted } = await evaluate("window.loadingSample");
+    assert(!earlyHero, "The CRT has the only visible heading until the counter is complete");
+    await wait("!!document.querySelector('[data-hero-title]:not([hidden])')");
+    assert(!await evaluate("document.body.innerText.includes('Scroll to explore CV')"), "No scroll hint after the handoff");
+    if (reduced) {
+      assert(!positions.length, "Reduced motion keeps the percentage stationary");
+    } else {
+      assert(positions.length > 3 && positions[0].value === 0 && positions.at(-1).value === 100);
+      const margin = positions[0].left;
+      assert(margin > 0 && margin < positions[0].width * .2);
+      for (const [i, { value, left, right, width }] of positions.entries()) {
+        assert(left >= 0 && right <= width, `Counter left the viewport at ${value}%`);
+        assert(!i || left >= positions[i - 1].left - .5, `Counter reversed at ${value}%`);
+        const distance = width - 2 * margin - (right - left);
+        assert(Math.abs((left - margin) / distance * 100 - value) < 1.1, `Counter and number diverged at ${value}%`);
+      }
+    }
     assert(painted, "The browser gets a frame at 100 before the exit animation starts");
     assert.equal(values.at(-1), 100, `Loader finishes at 100 (reduced motion: ${reduced})`);
     assert(values.length > 1 && values.every((value, i) => !i || value > values[i - 1]), `Counter reversed: ${values}`);

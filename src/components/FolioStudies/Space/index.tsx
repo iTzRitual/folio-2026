@@ -54,7 +54,6 @@ export default function Space() {
   const stickyY = (f: Frame) => f.y - f.size / 2;
   const footer = viewport.height * (.5 - SPACE.footer);
   const captionSize = width * SPACE.caption;
-  const hintSize = width * SPACE.hint;
   const [leftRole, rightRole] = heroContent.professions;
   const lift = reduced ? 0 : viewport.height * SPACE.captionTravel;
 
@@ -80,10 +79,6 @@ export default function Space() {
           1 - smoothstep(f.progress, 0, close.labels),
         ]}>{line}</Line>
       ))}
-      <Line frame={frame} size={hintSize} right color="textHint" place={f => [
-        rightX, footer + hintSize / 2 + f.progress * lift, hintSize,
-        1 - smoothstep(f.progress, 0, close.labels),
-      ]}>{`( ${heroContent.scrollHint} )`}</Line>
     </>
   );
 }

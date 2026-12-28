@@ -34,9 +34,18 @@ export function plateTransform({ cx, cy }: SignatureLayout) {
 
 type Word = SignatureLayout["first"];
 
-export function meterPose(layout: SignatureLayout, reveal: number, hint: number = OFFSET.hintSize) {
+export function counterPose(layout: SignatureLayout, loading: number, reveal: number) {
+  const { counter } = POWER;
+  return {
+    anchor: layout.cx + (loading - .5) * layout.width,
+    size: Math.min(counter.maxSize, Math.max(counter.minSize, layout.width * counter.size)),
+    exit: smooth(reveal, ...counter.exit),
+  };
+}
+
+export function meterPose(layout: SignatureLayout, reveal: number) {
   const { meter } = POWER;
-  const size = layout.width * hint;
+  const size = layout.width * OFFSET.hintSize;
   const spread = smooth(reveal, ...meter.spread);
   return {
     size,

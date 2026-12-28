@@ -14,13 +14,13 @@ export interface OpeningProps {
   onComplete: () => void;
   onPresent?: () => void;
   repeat: boolean;
-  percentage?: boolean;
+  counter?: "fixed" | "travel";
 }
 
-type EntranceProps = LoaderProps & { Visual: ComponentType<OpeningProps>; percentage?: boolean };
+type EntranceProps = LoaderProps & { Visual: ComponentType<OpeningProps>; counter?: OpeningProps["counter"] };
 
-export function Entrance({ ref, ready, onComplete, onPresent, Visual, percentage }: EntranceProps) {
-  const meter = useMemo(() => openingProgress(), []);
+export function Entrance({ ref, ready, onComplete, onPresent, Visual, counter }: EntranceProps) {
+  const meter = useMemo(() => openingProgress(counter === "travel"), [counter]);
   const progress = useRef(0);
   const heldMs = useRef(0);
   const [leaving, setLeaving] = useState(false);
@@ -34,11 +34,11 @@ export function Entrance({ ref, ready, onComplete, onPresent, Visual, percentage
     progress.current = value;
     if (reduced && number.current) {
       const percent = Math.floor(value * 100);
-      number.current.textContent = percentage ? `${percent}%` : String(percent).padStart(3, "0");
+      number.current.textContent = counter ? `${percent}%` : String(percent).padStart(3, "0");
     }
     if (value < 1) return false;
     if (reduced || mobileComposition(innerWidth, innerHeight).compact) {
-      if (percentage) {
+      if (counter) {
         if (complete) heldMs.current += Math.min(ms, ENTRANCE.frameLimitMs);
         if (heldMs.current < ENTRANCE.percentHoldMs) return false;
       }
@@ -66,11 +66,11 @@ export function Entrance({ ref, ready, onComplete, onPresent, Visual, percentage
     <div role="status" aria-label="Loading portfolio" className="fixed inset-0 z-50 pointer-events-none font-karla text-(--text-primary)">
       <div data-loader-count="" aria-hidden="true">
         {reduced ? (
-          <span ref={number} className="fixed inset-0 grid place-items-center text-6xl font-extrabold tabular-nums">
-            {percentage ? "0%" : "000"}
+          <span ref={number} data-loading-value="" className="fixed inset-0 grid place-items-center text-6xl font-extrabold tabular-nums">
+            {counter ? "0%" : "000"}
           </span>
         ) : (
-          <Visual progress={progress} ready={leaving} onComplete={onComplete} onPresent={onPresent} repeat={IS_REPEAT_VISIT} percentage={percentage} />
+          <Visual progress={progress} ready={leaving} onComplete={onComplete} onPresent={onPresent} repeat={IS_REPEAT_VISIT} counter={counter} />
         )}
       </div>
     </div>

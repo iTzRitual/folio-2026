@@ -11,7 +11,8 @@ import { typeset } from "@/components/FolioStudies/Entrance/signature";
 import { numeral, wheelPose } from "@/components/FolioStudies/Entrance/wheelPose";
 import { billboard, foilPose, followReflection, plate } from "@/components/FolioStudies/Foil/motion";
 import { FOIL } from "@/config/studyFoil";
-import { advanceSplit, meterPose, powerPose, scanPosition, spacePose } from "@/components/FolioStudies/Power/motion";
+import { advanceSplit, counterPose, meterPose, powerPose, scanPosition, spacePose } from "@/components/FolioStudies/Power/motion";
+import { ENTRANCE } from "@/config/studyEntrance";
 import { first as givenName, spaceTitle } from "@/components/FolioStudies/Space/layout";
 import { OFFSET } from "@/config/studyOffset";
 import { SPACE } from "@/config/studySpace";
@@ -615,6 +616,34 @@ for (const [width, height] of [[390, 844], [980, 768], [1360, 850], [1920, 820],
   }
 }
 console.log("PASS: CRT percentage opens into the hero hint at the same right edge before transferring to WebGL.");
+
+for (const [width, height] of [[320, 640], [390, 844], [1360, 850], [1920, 1080], [3440, 1080]]) {
+  const layout = typeset(width, height);
+  const initial = counterPose(layout, 0, 0);
+  const end = counterPose(layout, 1, 0);
+  assert.ok(Math.abs(initial.anchor + end.anchor - width) < 1e-8);
+  assert.equal(counterPose(layout, .5, 0).anchor, width / 2);
+  assert.ok(initial.anchor > 0 && end.anchor < width);
+  assert.ok(initial.size >= POWER.counter.minSize && initial.size <= POWER.counter.maxSize);
+  assert.equal(counterPose(layout, 1, POWER.counter.exit[0]).exit, 0);
+  assert.equal(counterPose(layout, 1, SPACE.signal.copy[0]).exit, 1);
+  for (const ms of [1000 / 144, 1000 / 60, 1000 / 24, 850]) {
+    const meter = openingProgress(true);
+    meter.advanceAssets(1);
+    meter.advanceWorkstation(1);
+    let displayed = 0;
+    for (let frame = 0; frame < 360 && displayed < 1; frame++) {
+      const progress = meter.step(ms, true);
+      const step = Math.min(ms, ENTRANCE.frameLimitMs) / ENTRANCE.crossingMs;
+      assert.ok(progress >= displayed && progress - displayed <= step + 1e-8);
+      const anchor = counterPose(layout, progress, 0).anchor;
+      assert.ok(Math.abs(anchor - initial.anchor - progress * layout.width) < 1e-8);
+      displayed = progress;
+    }
+    assert.equal(displayed, 1);
+  }
+}
+console.log("PASS: CRT digits travel between the title margins, cap large frame steps and clear before the caption.");
 
 for (const [width, height] of [[980, 768], [1201, 1200], [1360, 850], [1920, 820], [3440, 1080]]) {
   const layout = typeset(width, height);
