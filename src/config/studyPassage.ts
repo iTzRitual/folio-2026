@@ -51,7 +51,7 @@ export const PASSAGE = {
   },
   rasterStrips: { count: 16, segments: 8, launch: .591, end: .941, pullback: .074 },
   labels: {
-    studio: { action: "Enter studio", cue: "Hold for studio" },
+    studio: { action: "Enter studio", cue: "Hold to enter" },
     ride: { action: "Ride fingerboard", cue: "Hold to ride" },
   },
 } as const;

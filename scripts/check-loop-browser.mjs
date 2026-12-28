@@ -83,6 +83,25 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     await wait("document.querySelector('.js-only-app')?.dataset.rendererStatus === 'ready' && !document.querySelector('[data-loader-count]') && document.fonts.status === 'loaded'");
     assert.equal(await evaluate("!!document.querySelector('[data-loop-controls]')"), false);
     assert.equal(await evaluate("scrollY"), 0);
+    const hint = "document.querySelector('[role=tooltip][data-open]')";
+    const skull = "document.querySelector('[data-passage=studio]:not([hidden])')";
+    await wait(`!!${skull}`);
+    const aim = await evaluate(`(() => {
+      const { x, y, width, height } = ${skull}.getBoundingClientRect();
+      return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
+    })()`);
+    for (const offset of [-12, 0]) {
+      const x = aim.x + offset, y = aim.y + offset;
+      await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+      await wait(`${hint}?.innerText === '[ HOLD TO ENTER ]'`);
+      const rect = await evaluate(`${hint}.getBoundingClientRect().toJSON()`);
+      assert.ok(Math.abs(rect.x + rect.width / 2 - x) <= 1 && rect.y === y + 20, "Hold cue must follow the pointer");
+    }
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", ...aim, button: "left", clickCount: 1 });
+    await wait(`Number(${hint}?.querySelector('[data-fill]')?.style.getPropertyValue('--charge')) > 0`);
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...aim, button: "left", clickCount: 1 });
+    await wait(`${skull}?.dataset.state === 'rest' && ${skull}.dataset.charge === '0'`);
+    assert.equal(await evaluate("scrollY"), 0);
     const mask = `getComputedStyle(${paper}.firstElementChild).maskImage`;
     const limit = await evaluate("document.documentElement.scrollHeight - innerHeight");
     const deskPosition = "(document.querySelector('[data-record-distance]').offsetTop - innerHeight)";
@@ -109,7 +128,6 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
       }
     };
     const escape = () => press("Escape", 27);
-    const hint = "document.querySelector('[role=tooltip][data-open]')";
     assert.ok(await evaluate(`(() => {
       const host = ${tv}.closest(".workstation-control-overlay").parentElement;
       const title = host.querySelector("[data-hero-title]");
@@ -124,6 +142,7 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     })()`), "Text mirrors mounted after the reveal cannot intercept desk clicks");
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...center });
     await wait(`${hint}?.innerText === '[ USE TV ]'`);
+    assert.equal(await evaluate(`!!${hint}.querySelector('[data-fill]')`), false);
     await capture("use-tv");
     await escape();
     await wait(`!${hint}`);

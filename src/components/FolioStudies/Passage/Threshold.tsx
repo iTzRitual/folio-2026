@@ -88,7 +88,7 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
         info.radius = radius;
       }
       if (info.charge !== motion.charge) {
-        if (style) hit.style.setProperty("--charge", String(motion.charge));
+        if (style) hit.dataset.charge = String(motion.charge);
         else if (indicator.current) indicator.current.style.strokeDashoffset = String(1 - motion.charge);
         info.charge = motion.charge;
       }
@@ -102,7 +102,8 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
     <group ref={anchor}>
       <PortfolioHtml center className="pointer-events-none" zIndexRange={[5, 5]}>
         <button ref={target} hidden type="button" className={styles.target}
-          aria-label={action} data-passage={destination} data-transition={style} data-shards={passage.Pieces ? "" : undefined}
+          aria-label={action} data-passage={destination} data-transition={style}
+          data-scene-action={style ? action : undefined} data-scene-hold={style ? cue : undefined}
           onPointerEnter={event => { last.current.over = event.pointerType !== "touch"; preload(); }}
           onPointerLeave={() => { last.current.over = false; }}
           onFocus={event => { last.current.key = event.currentTarget.matches(":focus-visible"); preload(); }}
@@ -133,10 +134,10 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
             <circle cx="50" cy="50" r="48" strokeOpacity=".22" />
             <circle ref={indicator} cx="50" cy="50" r="48" pathLength="1" strokeDasharray="1" strokeDashoffset="1" />
           </svg>}
-          <span aria-hidden="true" className={style ? styles.prompt : styles.tag}>
-            <span className={styles.hold} data-copy={cue}>{cue}</span>
+          {!style && <span aria-hidden="true" className={styles.tag}>
+            <span className={styles.hold}>{cue}</span>
             <span className={styles.key}>{action}</span>
-          </span>
+          </span>}
         </button>
       </PortfolioHtml>
     </group>

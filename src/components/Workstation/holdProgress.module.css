@@ -1,0 +1,15 @@
+.label {
+  position: relative;
+  display: inline-block;
+  font: inherit;
+}
+
+.label[data-fill]::after {
+  content: attr(data-fill);
+  position: absolute;
+  inset: 0 -.16em;
+  padding-inline: .16em;
+  color: #050609;
+  background: #eaf5ff;
+  clip-path: inset(0 calc(100% * (1 - var(--charge))) 0 0);
+}

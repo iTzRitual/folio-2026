@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ComponentProps } from "react";
 import { CONFIG } from "@/config/constants";
 import styles from "./sceneAction.module.css";
+import hold from "./holdProgress.module.css";
 
 type Props = ComponentProps<"button"> & { label: string };
 type SurfaceHint = { action: string; x: number; y: number };
@@ -29,11 +30,12 @@ export function SceneTooltip() {
 
   useEffect(() => {
     const node = ref.current!;
-    const label = node.firstElementChild!;
+    const label = node.querySelector("b")!;
     const hover = matchMedia("(hover: hover) and (pointer: fine)");
     const signal = new AbortController();
     const options = { capture: true, passive: true, signal: signal.signal };
     let active: HTMLElement | null = null;
+    let keyboard = false;
     let width = 0, height = 0, x = 0, y = 0;
 
     function clear() {
@@ -49,27 +51,39 @@ export function SceneTooltip() {
       node.toggleAttribute("data-above", above);
       node.style.transform = "translate3d(" + Math.round(left) + "px," + Math.round(top) + "px,0)";
     }
-    function render(action: string) {
-      const text = "[ " + action + " ]";
-      if (text !== label.textContent) {
-        label.textContent = text;
+    function render(action: string, charge?: string) {
+      if (!width || label.textContent !== action) {
+        label.textContent = action;
         width = node.offsetWidth;
         height = node.offsetHeight;
       }
+      if (charge !== undefined) {
+        if (label.dataset.fill !== action) label.dataset.fill = action;
+        label.style.setProperty("--charge", charge);
+      } else if (label.hasAttribute("data-fill")) {
+        delete label.dataset.fill;
+        label.style.removeProperty("--charge");
+      }
       position();
-      node.setAttribute("data-open", "");
+      node.toggleAttribute("data-open", true);
     }
     function update() {
       if (!active || active.closest("[hidden],[inert]")) return clear();
+      const { sceneHold, state, charge } = active.dataset;
+      if (sceneHold && state === "open") return clear();
+      if (sceneHold && !keyboard) return render(sceneHold, charge ?? "0");
       const action = active.getAttribute("aria-pressed") === "true" && active.dataset.sceneOn || active.dataset.sceneAction;
       if (action) render(action);
     }
     const observer = new MutationObserver(update);
-    function show(target: HTMLElement) {
-      if (target === active) return position();
+    function show(target: HTMLElement, fromKeyboard = false) {
+      if (target === active && keyboard === fromKeyboard) return position();
       observer.disconnect();
       active = target;
-      observer.observe(target, { attributeFilter: ["hidden", "aria-pressed", "data-scene-action"] });
+      keyboard = fromKeyboard;
+      const attributeFilter = ["hidden", "inert", "aria-pressed", "data-scene-action"];
+      if (target.dataset.sceneHold) attributeFilter.push("data-state", "data-charge");
+      observer.observe(target, { attributeFilter });
       update();
     }
     const action = (event: Event) => event.target instanceof Element ? event.target.closest<HTMLElement>("[data-scene-action]") : null;
@@ -95,6 +109,9 @@ export function SceneTooltip() {
       render(hint.action);
     }, options);
     document.addEventListener("pointerover", point, options);
+    document.addEventListener("pointerdown", event => {
+      if (action(event)?.dataset.sceneHold) point(event);
+    }, options);
     document.addEventListener("pointermove", event => {
       if (event.target instanceof HTMLButtonElement || (active && !(active instanceof HTMLCanvasElement))) point(event);
     }, options);
@@ -107,7 +124,7 @@ export function SceneTooltip() {
       const rect = target.getBoundingClientRect();
       x = rect.left + rect.width / 2;
       y = Math.min(innerHeight - 60, rect.top + rect.height);
-      show(target);
+      show(target, true);
     }, options);
     document.addEventListener("focusout", event => {
       if (event.target === active) clear();
@@ -116,7 +133,10 @@ export function SceneTooltip() {
       if (event.key === "Escape") clear();
     }, options);
     window.addEventListener("scroll", clear, options);
-    window.addEventListener("resize", clear, options);
+    window.addEventListener("resize", () => {
+      width = 0;
+      clear();
+    }, options);
     window.addEventListener("blur", clear, options);
     return () => {
       signal.abort();
@@ -124,5 +144,5 @@ export function SceneTooltip() {
     };
   }, []);
 
-  return <div ref={ref} className={styles.tip} aria-hidden="true" role="tooltip"><span /></div>;
+  return <div ref={ref} className={styles.tip} aria-hidden="true" role="tooltip"><span>[ <b className={hold.label} /> ]</span></div>;
 }
