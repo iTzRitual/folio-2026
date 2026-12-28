@@ -4,11 +4,10 @@ import { MathUtils, type Group } from "three";
 import { DetailsText } from "@/components/DetailsScene/DetailsText";
 import type { FeaturedProjectsProps } from "@/components/ProjectDirections/types";
 import { CONFIG, FONTS } from "@/config/constants";
-import { curvedRail, RAIL, type RailMode } from "@/config/studyRail";
+import { curvedRail, featuredRail, RAIL, type RailMode } from "@/config/studyRail";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
-import { useProjectScroll } from "../../Projection";
-import { useCoastOptions } from "../../Frames/choice";
+import { useProjectScroll } from "../../Projection/useProjectScroll";
 import { Caption } from "./Caption";
 import { CoastTitles } from "./CoastTitles";
 import { createCoast } from "./coast";
@@ -20,8 +19,12 @@ import { reel } from "./materials";
 import { railDefines, railFilm } from "./railFilm";
 import { createTransport, railExposure, railLayout } from "./transport";
 
-export function Rail(props: FeaturedProjectsProps & { mode: RailMode }) {
-  const { leftX, top, startTrigger, layout, mode } = props;
+export default function FeaturedRail(props: FeaturedProjectsProps) {
+  return <Rail {...props} {...featuredRail} />;
+}
+
+export function Rail(props: FeaturedProjectsProps & { mode: RailMode; treatment: number; stopped: boolean }) {
+  const { leftX, top, startTrigger, layout, mode, treatment, stopped } = props;
   const { pxTo3DWidth: unit, viewport, size } = useHeroLayout();
   const width = -2 * leftX / unit;
   const grid = railLayout(layout, width, mode);
@@ -31,7 +34,6 @@ export function Rail(props: FeaturedProjectsProps & { mode: RailMode }) {
   const pictures = useRef<Group>(null);
   const [fixed] = useState(() => createTransport(reel.length));
   const [coast] = useState(() => createCoast(reel.length));
-  const { treatment, stopped } = useCoastOptions();
   const motion = floating ? coast.transport : fixed;
   const running = useRef(motion);
   const [film] = useState(railFilm);

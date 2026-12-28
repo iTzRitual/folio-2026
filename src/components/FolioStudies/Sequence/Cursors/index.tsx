@@ -13,7 +13,7 @@ import { projectsData } from "@/data/content";
 import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
 import { curlUniforms } from "@/lib/detailsCurl";
 import { galleryExposure } from "@/lib/projectGallery";
-import { useProjectScroll } from "../../Projection";
+import { useProjectScroll } from "../../Projection/useProjectScroll";
 import { createGesture, cursorLayout } from "./motion";
 import { Panel } from "./Panel";
 import { Pointer } from "./Pointer";

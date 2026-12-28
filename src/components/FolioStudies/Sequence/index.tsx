@@ -6,7 +6,7 @@ import type { IndexSequence } from "@/config/studySequence";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
 import { useFontsReady } from "@/hooks/useFontsReady";
-import { useProjectScroll } from "../Projection";
+import { useProjectScroll } from "../Projection/useProjectScroll";
 import { IndexWord } from "./IndexWord";
 import { sequenceLayout } from "./layout";
 import { Panorama } from "./Panorama";

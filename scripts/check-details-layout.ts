@@ -16,7 +16,7 @@ import { projectSpacing, sectionColumn } from "@/components/FolioStudies/Project
 import { sequenceLayout } from "@/components/FolioStudies/Sequence/layout";
 import { createTravel, travel } from "@/components/FolioStudies/Sequence/travel";
 import { sequenceIndex, sequenceStudies } from "@/config/studySequence";
-import { RAIL, railMode, railModes } from "@/config/studyRail";
+import { featuredRail, finishes, RAIL, railMode, railModes } from "@/config/studyRail";
 import { createTransport, railExposure, railLayout, railOffset } from "@/components/FolioStudies/Sequence/Rail/transport";
 import { joinPlate, reel } from "@/components/FolioStudies/Sequence/Rail/materials";
 import { foldEdge, foldStep } from "@/components/FolioStudies/Sequence/Rail/fold";
@@ -140,10 +140,18 @@ for (const [i, { id }] of listStudies.entries()) {
         }
     }
 }
+assert.equal(featuredRail.mode, "coast");
+assert.equal(finishes[featuredRail.treatment].id, "rush");
+assert.equal(featuredRail.stopped, false);
+const featuredStops = railModes[featuredRail.mode].stops;
+assert.equal(featuredStops, 3);
 for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     const view = { viewportWidth, viewportHeight };
     const layout = calculateDetailsLayout(view);
-    if (layout.projectStage.compact) continue;
+    if (layout.projectStage.compact) {
+        assert.deepEqual(calculateDetailsLayout({ ...view, projectStops: featuredStops }), layout);
+        continue;
+    }
     const width = viewportWidth - (calculateHeroSafeZone(view).marginX - layout.sideOutset) * 2;
     const sequence = calculateDetailsLayout({ ...view, projectStops: projectsData.length });
     const gap = layout.headingFontSize * CONFIG.detailsLayout.SECTION_GAP_MULT;

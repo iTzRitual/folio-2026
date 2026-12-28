@@ -7,7 +7,7 @@ import { CONFIG, FONTS } from "@/config/constants";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
 import { useFontsReady } from "@/hooks/useFontsReady";
-import { useProjectScroll } from "../../Projection";
+import { useProjectScroll } from "../../Projection/useProjectScroll";
 import { Name } from "./Name";
 import { createTurn } from "./turn";
 import { Solid } from "./Solid";

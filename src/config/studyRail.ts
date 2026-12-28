@@ -31,6 +31,8 @@ export function finishIndex(value: string | null) {
   return index < 0 ? 2 : index;
 }
 
+export const featuredRail = { mode: "coast", treatment: finishIndex("rush"), stopped: false } as const;
+
 export const RAIL = {
   layout: {
     head: 1.55, foot: 1.56, clearance: .95, arrows: 2.45,
