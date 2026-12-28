@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { Euler, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
+import { COMPOSITION } from "@/config/studyComposition";
 import { PORTRAIT } from "@/config/studyPortrait";
 import { carried, lead, pause, prefaces } from "@/components/FolioStudies/Composition/measure";
 import { afterCopy } from "@/data/afterCopy";
@@ -37,6 +38,15 @@ let time = 0;
 uneven(time, .75);
 for (let i = 0; i < SAMPLE_SECONDS * 40 - 1; i++) uneven(time += i % 10 === 0 ? 70 : 20, 1);
 assert.deepEqual(uneven(time + 20, 1), { rate: 40, p95: 70, low: .75, high: 1 });
+assert.deepEqual(COMPOSITION.pair(CONFIG.header.FONT_SIZE), [0, .824, .472, .13, 1]);
+for (const [viewportWidth, viewportHeight] of [[901, 768], [960, 600], [1024, 840], [1360, 850], [1920, 800]]) {
+    const { marginX } = calculateHeroSafeZone({ viewportWidth, viewportHeight });
+    const width = viewportWidth - marginX * 2;
+    const em = Math.max(CONFIG.header.FONT_SIZE, COMPOSITION.metadataMin / width);
+    const [, availability, theme, , contact] = COMPOSITION.pair(em);
+    assert.ok((contact - availability) / em >= 13);
+    assert.ok(availability > theme);
+}
 const edit = prefaces(afterCopy.edit);
 for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     const input = { viewportWidth, viewportHeight };

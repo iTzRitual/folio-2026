@@ -1,6 +1,6 @@
 export const COMPOSITION = {
-  pair: [0, .824, .472, .13, 1],
-  corners: [0, 0, .472, 0, 1],
+  pair: (em: number) => [0, Math.min(.824, 1 - 13.25 * em), .472, .13, 1],
+  corners: () => [0, 0, .472, 0, 1],
   metadataMin: 13,
   roleMin: 16,
   footer: .921,

@@ -59,7 +59,7 @@ export function Header() {
     }
   });
 
-  const slots = (composition?.header ?? CONFIG.header.SLOT_TS).map(
+  const slots = (composition?.header(calculatedFontSize / contentWidth) ?? CONFIG.header.SLOT_TS).map(
     (t) => leftX + (rightX - leftX) * t,
   );
   const delayAt = (index: number) =>

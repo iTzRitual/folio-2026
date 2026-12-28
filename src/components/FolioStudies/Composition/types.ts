@@ -15,7 +15,7 @@ export interface PrefaceProps {
 
 export interface Composition {
   minSize: number;
-  header: readonly number[];
+  header: (em: number) => readonly number[];
   footer?: boolean;
   Notes: ComponentType<NotesProps>;
   preface?: { measure: PrefaceMeasure; View: ComponentType<PrefaceProps>; align?: "body" };
