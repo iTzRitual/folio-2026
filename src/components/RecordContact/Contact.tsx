@@ -14,7 +14,7 @@ import { rootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
 import { CONFIG } from "@/config/constants";
 import { sheetWidth, sheetHeight } from "./letterPose";
 import { Letter } from "./Letter";
-import { createRecordJourney } from "./camera";
+import { contactTarget, createRecordJourney } from "./camera";
 import { SceneAction, SceneTooltip } from "../Workstation/SceneAction";
 import styles from "./contact.module.css";
 
@@ -113,7 +113,7 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
         journey.contact.arrival = 1;
       }
       if (preview && progress === 1 && journey.contact) journey.contact.progress = 1;
-      const away = inRoom && progress > .09;
+      const away = inRoom && contactTarget(progress, reduced) > .09;
       if (scene.inert !== away) scene.inert = away;
     };
     const measure = () => {

@@ -7,6 +7,10 @@ import { paperDrag, paperEdgeX } from "./letterPose";
 import { CONFIG } from "@/config/constants";
 import { workstationToScreen } from "@/lib/workstationFrame";
 
+export function contactTarget(progress: number, reduced: boolean) {
+  return reduced ? Number(progress > .5) : progress;
+}
+
 export function createRecordJourney(reduced: boolean, messages = false): Journey {
   const paper = CONFIG.workstation.PAPER;
   const end = new Vector3();
@@ -16,7 +20,7 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
   let scroll = 0;
   let framing = DEFAULT_RECORD_FRAME;
   const contact: NonNullable<Journey["contact"]> = {
-    seek(value: number) { scroll = value; },
+    seek(value: number) { scroll = contactTarget(value, reduced); },
     setFraming(value: RecordFrame) { framing = value; },
     getFraming: () => framing,
     links: createRef<HTMLDivElement>(),
@@ -44,7 +48,7 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
       }
       const dt = Math.min(delta, .075);
       const step = dt * paper.MAX_SPEED;
-      const u = contact.exitView ? 1 : reduced ? Number(requested > .5) :
+      const u = contact.exitView || reduced ? requested :
         MathUtils.clamp(MathUtils.damp(contact.progress, requested, 12, dt),
           contact.progress - step, contact.progress + step);
       contact.progress = Math.abs(u - requested) < .0001 ? requested : u;

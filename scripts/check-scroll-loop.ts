@@ -6,7 +6,7 @@ import { LoopView } from "@/components/Workstation/LoopView";
 import { DRIFT_VARIANTS, LOOP_VARIANTS, LOOP_VIEWPORTS, PickupGate, loopFamily, loopFromId, loopProgress, loopScrollDelta, scrollTimeline, wrapScroll } from "@/lib/scrollLoop";
 import { IMPRINT } from "@/config/studyImprint";
 import { driftInkMask, driftPhase, setDriftFront } from "@/components/RecordContact/drift";
-import { createRecordJourney } from "@/components/RecordContact/camera";
+import { contactTarget, createRecordJourney } from "@/components/RecordContact/camera";
 import { restingScroll } from "@/components/RecordContact/settleScroll";
 import { verifyPassage } from "./passage-contract";
 import { verifyProjection } from "./projection-contract";
@@ -237,6 +237,19 @@ for (const height of [375, 722, 844, 1440]) {
 console.log("PASS: the pickup holds fast forward motion, resumes once and cancels on interruption.");
 
 const frame = { screenCenter: new Vector3(0, 0.17, 0.15), screenWidth: 0.18, screenFront: 0.16, supportY: 0 };
+{
+  const journey = createRecordJourney(true);
+  const view = new PerspectiveCamera(CONFIG.scene.CAMERA_FOV, 16 / 9);
+  const contact = journey.contact!;
+  for (const fraction of [0, .1, .25, .5, .5001, .75, 1, .5, .2, 0]) {
+    contact.seek(fraction);
+    const target = contactTarget(fraction, true);
+    journey.frame(view, frame, DEBUG_DEFAULTS, frame.screenWidth, false, 1 / 60);
+    assert.equal(target, Number(fraction > .5));
+    assert.equal(contactTarget(fraction, false), fraction);
+    assert.equal(contact.progress, target, "Reduced motion exposes the same view to the camera and desk controls");
+  }
+}
 for (const fps of [30, 60, 120]) {
   const dt = 1 / fps;
   const journey = createRecordJourney(false);
