@@ -7,8 +7,8 @@ import { headerContent, heroContent } from "@/data/content";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { Line } from "../Space/Line";
 import type { Frame } from "../Space/layout";
-import { lead, pause, sentence } from "./measure";
-import { Interlude, Paragraph } from "./Preface";
+import { carried, lead, pause, sentence } from "./measure";
+import { Interlude, Paragraph, Trace } from "./Preface";
 import type { Composition, NotesProps } from "./types";
 
 const { lerp, smoothstep } = MathUtils;
@@ -63,10 +63,8 @@ function Diagonal(props: NotesProps) {
 }
 
 function Stack({ frame }: NotesProps) {
-  const { leftX, rightX, viewport, em, target, small } = useMetrics();
+  const { rightX, em, target } = useMetrics();
   const base = (f: Frame) => f.glassY - f.size * SPACE.roleDrop + em / 2;
-  const foot = viewport.height * (.5 - C.footer) + small / 2;
-  const visible = (f: Frame) => 1 - smoothstep(f.progress, 0, .185);
 
   return (
     <>
@@ -76,6 +74,18 @@ function Stack({ frame }: NotesProps) {
       <Line frame={frame} size={em} right color="textStacked" place={f => [
         rightX, lerp(base(f) - C.stack * em, sticky(f) - .1 * target, align(f)), lerp(em, target, f.closing), 1,
       ]}>{second}</Line>
+      <Foot frame={frame} />
+    </>
+  );
+}
+
+function Foot({ frame }: NotesProps) {
+  const { leftX, rightX, viewport, small } = useMetrics();
+  const foot = viewport.height * (.5 - C.footer) + small / 2;
+  const visible = (f: Frame) => 1 - smoothstep(f.progress, 0, .185);
+
+  return (
+    <>
       <Line frame={frame} size={small} place={f => [leftX, foot, small, visible(f)]}>
         {headerContent.coordinates}
       </Line>
@@ -95,3 +105,12 @@ export const interval: Composition = {
 };
 
 export const counterpoint: Composition = { minSize: C.metadataMin, header: C.pair, Notes: Diagonal };
+
+function Corners(props: NotesProps) {
+  return <><Pair {...props} /><Foot {...props} /></>;
+}
+
+export const trace: Composition = {
+  minSize: C.metadataMin, header: C.corners, footer: true, Notes: Corners,
+  preface: { measure: carried, View: Trace, align: "body" },
+};

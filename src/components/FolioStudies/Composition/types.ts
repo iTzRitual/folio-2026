@@ -18,5 +18,5 @@ export interface Composition {
   header: readonly number[];
   footer?: boolean;
   Notes: ComponentType<NotesProps>;
-  preface?: { measure: PrefaceMeasure; View: ComponentType<PrefaceProps> };
+  preface?: { measure: PrefaceMeasure; View: ComponentType<PrefaceProps>; align?: "body" };
 }

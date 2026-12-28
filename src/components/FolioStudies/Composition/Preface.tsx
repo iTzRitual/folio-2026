@@ -1,7 +1,13 @@
+import { useFrame } from "@react-three/fiber";
+import { useRef } from "react";
+import type { Group } from "three";
 import { DetailsText } from "@/components/DetailsScene/DetailsText";
 import { FONTS } from "@/config/constants";
 import { COMPOSITION } from "@/config/studyComposition";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
+import { useHeroTransition } from "@/context/HeroTransitionContext";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { detailsEntryOffset } from "@/lib/detailsLayout";
 import type { PrefaceProps } from "./types";
 
 function Preface({ layout, left, top, ready, wide }: PrefaceProps & { wide: boolean }) {
@@ -26,4 +32,21 @@ export function Paragraph(props: PrefaceProps) {
 
 export function Interlude(props: PrefaceProps) {
   return <Preface {...props} wide />;
+}
+
+export function Trace(props: PrefaceProps) {
+  const { progressRef } = useHeroTransition();
+  const { viewport } = useHeroLayout();
+  const reduced = usePrefersReducedMotion();
+  const group = useRef<Group>(null);
+
+  useFrame(() => {
+    const node = group.current;
+    if (!node) return;
+    const p = progressRef.current;
+    const travel = detailsEntryOffset(viewport.height, p);
+    node.position.y = reduced ? 0 : travel * (1 - (1 - p) ** COMPOSITION.trail.speed);
+  }, -1);
+
+  return <group ref={group}><Paragraph {...props} /></group>;
 }

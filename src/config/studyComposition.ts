@@ -9,6 +9,11 @@ export const COMPOSITION = {
   diagonalTop: .636,
   diagonalBottom: .705,
   bottomText: .0223,
+  trail: {
+    size: .026,
+    leading: 1.18,
+    speed: 1.33,
+  },
   note: {
     size: .028,
     min: 26,

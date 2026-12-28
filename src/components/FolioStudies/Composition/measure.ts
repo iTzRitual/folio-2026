@@ -17,6 +17,13 @@ export const lead: PrefaceMeasure = ({ width, height }) => {
   };
 };
 
+export const carried: PrefaceMeasure = input => {
+  const N = COMPOSITION.trail;
+  const item = lead(input);
+  const em = input.width * N.size;
+  return { ...item, em, line: em * N.leading };
+};
+
 export const pause: PrefaceMeasure = ({ width, height, room, ready }) => {
   const N = COMPOSITION.interlude;
   const measure = Math.max(...pauses.map(text => measureTextWidth(text, 100, N.tracking, ready) / 100));

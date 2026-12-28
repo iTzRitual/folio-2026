@@ -314,7 +314,8 @@ export function Details({
       ref={rootGroupRef}
     >
       {Lead && layout.preface && (
-        <Lead layout={layout.preface} left={leftX} top={sectionTop} ready={startTrigger && fontsReady} />
+        <Lead layout={layout.preface} left={preface.align === "body" ? bodyColumnX : leftX}
+          top={sectionTop} ready={startTrigger && fontsReady} />
       )}
       <DetailsSection
         heading={DETAILS_SECTION_HEADINGS.experience}

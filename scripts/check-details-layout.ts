@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { Euler, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { PORTRAIT } from "@/config/studyPortrait";
-import { lead, pause } from "@/components/FolioStudies/Composition/measure";
+import { carried, lead, pause } from "@/components/FolioStudies/Composition/measure";
 import { portraitCopyLead, portraitFrame } from "@/components/FolioStudies/Portrait/motion";
 import { heroContent, projectsData } from "@/data/content";
 import { calculateDetailsLayout, calculateDetailsOverflowViewports, detailsEntryOffset } from "@/lib/detailsLayout";
@@ -19,7 +19,7 @@ console.log(checkDetailsLayout());
 for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     const input = { viewportWidth, viewportHeight };
     const base = calculateDetailsLayout(input);
-    for (const preface of [lead, pause]) {
+    for (const preface of [lead, pause, carried]) {
         const layout = calculateDetailsLayout({ ...input, preface });
         if (mobileComposition(viewportWidth, viewportHeight).compact) {
             assert.deepEqual(layout, base);
