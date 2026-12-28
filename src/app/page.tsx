@@ -31,6 +31,10 @@ const DynamicScene = dynamic(() => import("@/components/Scene"), {
     ssr: false,
 });
 
+const StudioScene = dynamic(() => import("@/components/FolioStudies/Space/StudioScene"), {
+    ssr: false,
+});
+
 // Code-split so leva never reaches the production bundle; only /debug pays for
 // it.
 const DynamicDebugPanel = dynamic(() => import("@/components/DebugPanel"), {
@@ -53,12 +57,12 @@ const LENIS_OPTIONS = {
 export default function Home() {
     const path = usePathname();
     if (path === "/" || path === "/debug" || path.startsWith("/projects/")) {
-        return <SpaceOpening><Portfolio /></SpaceOpening>;
+        return <SpaceOpening><Portfolio Scene={StudioScene} /></SpaceOpening>;
     }
     return <Portfolio />;
 }
 
-function Portfolio() {
+function Portfolio({ Scene = DynamicScene }: { Scene?: typeof DynamicScene }) {
     const loaderRef = useRef<LoaderHandle>(null);
     const advanceWorkstation = useCallback((value: number) => loaderRef.current?.advanceWorkstation(value), []);
     const advanceAssets = useCallback((value: number) => loaderRef.current?.advanceAssets(value), []);
@@ -130,7 +134,7 @@ function Portfolio() {
                                 )}
                                 <div className="w-full h-full pointer-events-auto">
                                     <SceneBoundary onFailure={fail}>
-                                        <DynamicScene
+                                        <Scene
                                             startAnimation={presenting || removeLoader}
                                             onWorkstationProgress={advanceWorkstation}
                                             onAssetProgress={advanceAssets}

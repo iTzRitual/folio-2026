@@ -6,6 +6,7 @@ import { MathUtils, type Group, type MeshBasicMaterial } from "three";
 import { CONFIG, FONTS } from "@/config/constants";
 import { useAnimationContext } from "@/context/AnimationContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useSweptColor, useTheme, type ThemeRole } from "@/context/ThemeContext";
 import { headerContent, heroContent } from "@/data/content";
@@ -78,6 +79,7 @@ function Line({ text, from, to, delay, right = false, role = "textPrimary", ligh
 }
 
 export function MobileHero() {
+  const withCaption = useFolioStudy()?.caption?.length !== 0;
   const { size: { width: w, height: h }, viewport, leftX, rightX, pxTo3DWidth: unit } = useHeroLayout();
   const { startTrigger } = useAnimationContext();
   const { progressRef } = useHeroTransition();
@@ -134,7 +136,7 @@ export function MobileHero() {
           <Clock {...timeProps} position={[rightX - 6.46 * meta * unit, (h / 2 - top - wordSize * .42 - meta * 1.28) * unit, 0]} />
         </group>
       )}
-      {copy.map((line, i) => <Line key={i} text={line} delay={.24 + i * .1} role="textSecondary"
+      {withCaption && copy.map((line, i) => <Line key={i} text={line} delay={.24 + i * .1} role="textSecondary"
         from={[edge, (horizontal ? h * .915 : h * .95) - (copy.length - i) * copySize * .98, copySize]} />)}
       <ScrollMark />
     </>

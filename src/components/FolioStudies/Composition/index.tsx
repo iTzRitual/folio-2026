@@ -112,7 +112,11 @@ function Corners(props: NotesProps) {
   return <><Pair {...props} /><Foot {...props} /></>;
 }
 
-export const trace: Composition = {
+export const corners: Composition = {
   minSize: C.metadataMin, header: C.corners, footer: true, Notes: Corners,
+};
+
+export const trace: Composition = {
+  ...corners,
   preface: { measure: carried, View: Trace, align: "body" },
 };
