@@ -11,8 +11,9 @@ export const metadata = {
 export default async function AfterHours({ params, searchParams }: PageProps<"/lab/after/[study]">) {
   if (process.env.NODE_ENV !== "development" && process.env.FOLIO_STUDIES !== "1") notFound();
   const { study } = await params;
-  const spec = readEdition(study);
+  const query = await searchParams;
+  const spec = readEdition(study, query.cut);
   if (!spec) notFound();
-  const measure = (await searchParams).measure === "1";
+  const measure = query.measure === "1";
   return <><Edition spec={spec} />{measure && <FrameMeter />}</>;
 }

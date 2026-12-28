@@ -1,10 +1,10 @@
 import { ShaderPass } from "postprocessing";
 import type { ComponentType, RefObject } from "react";
 import {
-  Box3, type BufferGeometry, type Camera, CanvasTexture, Group, LinearFilter, MathUtils, Matrix4, Mesh, type Object3D, type Scene,
-  ShaderMaterial, SRGBColorSpace, Vector2, Vector3, Vector4, type WebGLRenderer,
+  Box3, type BufferGeometry, type Camera, CanvasTexture, Group, LinearFilter, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
+  type Object3D, type Scene, ShaderMaterial, SRGBColorSpace, type Texture, Vector2, Vector3, Vector4, type WebGLRenderer,
 } from "three";
-import { PASSAGE as P } from "@/config/studyPassage";
+import { PASSAGE as P, type Edit } from "@/config/studyPassage";
 import { sequence, type Stop } from "./sequence";
 import { openingFragment, openingVertex } from "./shaders";
 
@@ -38,6 +38,7 @@ export interface Transition {
   style: keyof typeof P.openingSeconds;
   fragment: string;
   focus?: string;
+  edit?: Edit;
   signalCut?: keyof typeof P.pieces;
   Pieces?: ComponentType<PiecesProps>;
 }
@@ -66,6 +67,8 @@ export function createPassage(destination: Stop, wake = false, transition?: Tran
 
   const optics = {
     ...uniforms,
+    uWallpaper: { value: null as Texture | null },
+    uRepeat: { value: new Vector2() },
     uHold: hold,
     uImpact: { value: impact },
     uDisplay: { value: display },
@@ -99,7 +102,13 @@ export function createPassage(destination: Stop, wake = false, transition?: Tran
   function wallpaper(desktop: Scene, size: { width: number; height: number }) {
     if (readySize.x === size.width && readySize.y === size.height) return;
     desktop.traverseVisible(node => {
-      if (node instanceof Mesh && node.material instanceof ShaderMaterial && node.material.uniforms.u_windowOpacity) {
+      if (!(node instanceof Mesh)) return;
+      if (transition?.edit === "recoil" && node.material instanceof MeshBasicMaterial &&
+          !node.material.transparent && node.material.map && !(node.material.map instanceof CanvasTexture)) {
+        optics.uWallpaper.value = node.material.map;
+        optics.uRepeat.value.copy(node.material.map.repeat);
+      }
+      if (node.material instanceof ShaderMaterial && node.material.uniforms.u_windowOpacity) {
         windows.add(node);
         node.visible = false;
       }
@@ -181,11 +190,13 @@ export function createPassage(destination: Stop, wake = false, transition?: Tran
     hold.value = 0;
     uniforms.uRoom.value?.dispose();
     uniforms.uRoom.value = null;
+    optics.uWallpaper.value = null;
+    optics.uRepeat.value.setScalar(0);
     uniforms.uReady.value = uniforms.uOpacity.value = uniforms.uAim.value = uniforms.uPress.value = 0;
   }
 
   return {
-    destination, style: transition?.style, Pieces: transition?.Pieces, signalCut, foreground, impact, optics, uniforms,
+    destination, style: transition?.style, edit: transition?.edit, Pieces: transition?.Pieces, signalCut, foreground, impact, optics, uniforms,
     motion, capture, passes, active, opaque, dispose, update, lighting, prepare, wallpaper, restore, ready,
   };
 }

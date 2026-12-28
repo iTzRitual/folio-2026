@@ -1,9 +1,9 @@
 import { Color, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Texture, Vector2, Vector3, WebGLRenderer, type WebGLRenderTarget } from "three";
 import { PortfolioEffectPipeline, selectAntialiasingSamples } from "@/components/Effects/PortfolioEffectPipeline";
-import { createPassage } from "@/components/FolioStudies/Passage/passage";
+import { createPassage, type Transition } from "@/components/FolioStudies/Passage/passage";
 import { prism } from "@/components/FolioStudies/Passage/prism";
 import { sync } from "@/components/FolioStudies/Passage/sync";
-import { fracture, burst, phosphor, impulse } from "@/components/FolioStudies/Passage/Pieces";
+import { fracture, burst, phosphor, impulse, signal as edit } from "@/components/FolioStudies/Passage/Pieces";
 import { PASSAGE } from "@/config/studyPassage";
 import { WorkstationRedraw } from "@/components/Workstation/WorkstationRedraw";
 import { LoopView } from "@/components/Workstation/LoopView";
@@ -117,7 +117,9 @@ export async function checkEffects(renderer: WebGLRenderer) {
       assert(renderer.info.memory.textures === baselineTextures, "Remounts must return GPU textures to baseline");
       assert(renderer.autoClear === autoClear, "Disposal must restore renderer autoClear");
     }
-    for (const transition of [prism, sync, fracture, burst, phosphor, impulse]) {
+    const edits = [edit("tear", "fracture"), edit("eject", "burst"), edit("recoil", "fracture")];
+    const transitions: Transition[] = [prism, sync, fracture, burst, phosphor, impulse, ...edits];
+    for (const transition of transitions) {
       const passage = createPassage("studio", false, transition);
       const pipeline = new PortfolioEffectPipeline(renderer, scene, camera, undefined, passage.passes());
       const background: Scene["background"] = scene.background;
@@ -133,7 +135,7 @@ export async function checkEffects(renderer: WebGLRenderer) {
           pipeline.composer.render(1 / 60);
           return capture();
         };
-        const signal = transition === phosphor || transition === impulse;
+        const signal = !!transition.signalCut;
         if (signal) scene.background = new Color("#1656f7");
         const studio = draw();
         passage.capture(renderer);
@@ -170,7 +172,12 @@ export async function checkEffects(renderer: WebGLRenderer) {
           }
           if (signal && !screen && passage.motion.amount >= PASSAGE.raster.screen[1]) {
             draw();
-            assert(capture(13, 20)[2] > 190 && capture(2, 2)[2] < 10, "Only the CRT should be on before the room returns");
+            const corner = capture(2, 2);
+            if (transition.edit === "recoil") {
+              assert(corner[2] > 90 && corner[2] > corner[0], "The wallpaper close-up must reach the edge of the frame");
+            } else {
+              assert(capture(13, 20)[2] > 190 && corner[2] < 10, "Only the CRT should be on before the room returns");
+            }
             screen = true;
           }
           if (!passage.opaque() || isolated) continue;

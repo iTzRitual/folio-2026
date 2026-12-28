@@ -5,7 +5,7 @@ import { counterpoint, interval, signature, trace } from "@/components/FolioStud
 import { prefaces } from "@/components/FolioStudies/Composition/measure";
 import { createPassage } from "@/components/FolioStudies/Passage/passage";
 import { prism } from "@/components/FolioStudies/Passage/prism";
-import { fracture, burst, phosphor, impulse } from "@/components/FolioStudies/Passage/Pieces";
+import { fracture, burst, phosphor, impulse, signal } from "@/components/FolioStudies/Passage/Pieces";
 import { sync } from "@/components/FolioStudies/Passage/sync";
 import { SpaceOpening } from "@/components/FolioStudies/Space/Opening";
 import { FolioStudyContext, useFolioStudy, type FolioStudy } from "@/context/FolioStudyContext";
@@ -42,12 +42,15 @@ function compose(title: EditionSpec["title"], line: EditionSpec["line"]) {
 
 const transitions = { prism, sync, fracture, burst, phosphor, impulse };
 
-function Sheet({ title, field, screen, line, transition }: EditionSpec) {
+function Sheet({ title, field, screen, line, transition, cut }: EditionSpec) {
   const opening = useFolioStudy();
   const passage = useMemo(() => {
     if (field === "wake") return createPassage("studio", true);
+    if (transition === "tear" || transition === "eject" || transition === "recoil") {
+      return createPassage("studio", false, signal(transition, cut ?? (transition === "eject" ? "burst" : "fracture")));
+    }
     if (field === "studio" || field === "ride") return createPassage(field, false, transition && transitions[transition]);
-  }, [field, transition]);
+  }, [field, transition, cut]);
   const study = useMemo<FolioStudy>(() => ({
     ...opening,
     caption: afterCopy[line].pair,

@@ -27,9 +27,16 @@ for (const title of titles) for (const field of fields) for (const screen of scr
 for (const invalid of ["mix", "constructor", "mix-space-ride-core", "mix-trace-foo-core-edit", "mix-trace-halo-core-omit-x"]) {
     assert.equal(readEdition(invalid), undefined);
 }
-for (const id of ["split", "sync", "fracture", "burst", "phosphor", "impulse"]) {
+for (const id of ["split", "sync", "fracture", "burst", "phosphor", "impulse", "tear", "eject", "recoil"]) {
     const transition = id === "split" ? "prism" : id;
-    assert.deepEqual(readEdition(id), { ...readEdition("mix-trace-studio-current-omit"), transition });
+    const studio = { ...readEdition("mix-trace-studio-current-omit"), transition };
+    assert.deepEqual(readEdition(id), studio);
+    for (const [count, cut] of [["18", "fracture"], ["81", "burst"]]) {
+        const selectable = ["tear", "eject", "recoil"].includes(id);
+        assert.deepEqual(readEdition(id, count), selectable ? { ...studio, cut } : studio);
+    }
+    assert.deepEqual(readEdition(id, ["18", "81"]), studio);
+    assert.deepEqual(readEdition(id, "19"), studio);
 }
 const clock = frameSample();
 assert.equal(clock(3000, 1), SAMPLE_SECONDS);

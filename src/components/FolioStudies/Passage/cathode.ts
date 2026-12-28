@@ -1,9 +1,40 @@
-import { PASSAGE } from "@/config/studyPassage";
+import { PASSAGE, type Edit } from "@/config/studyPassage";
+import { montage } from "./montage";
 
 const { fold, contract, screen, room } = PASSAGE.raster;
 const interval = ([a, b]: readonly [number, number]) => `smoothstep(${a.toFixed(3)}, ${b.toFixed(3)}, t)`;
 
-export const cathode = `
+const pool = `
+  vec2 room = pos / length(metric * .52);
+  float travel = length(room * vec2(.96,1.14)) - .19 * sqrt(luminance);
+  float progress = mix(-.016,1.26,spill);
+  float pool = smoothstep(travel - .26, travel + .27, progress) * smoothstep(0.,.14,spill);
+  pool = mix(pool,1.,smoothstep(.82,1.,spill));
+  float rim = band(travel - progress, .245) * fade * pool;
+  vec3 outside = desk * pool;
+  color += light * (.18 * rim * sqrt(luminance));
+`;
+
+const phosphor = `
+  float closeup = 1. - smoothstep(.18,.506,zoom);
+  float dots = .5 + .5 * sin(uSize.x * uv.x * 2.0944);
+  float track = band(t-.638,.072);
+  vec3 print = max(vec3(0.),cathodeLight);
+  if (closeup > .0 && uRepeat.x > .0) {
+    vec2 sampleUV = tube * vec2(1.022,1.076);
+    vec2 picture = .5 + (sampleUV + vec2(.003,.007)) * uRepeat;
+    vec3 plate = texture2D(uWallpaper,picture).rgb;
+    float fit = 1. - smoothstep(.355,.454,max(abs(sampleUV.x),abs(sampleUV.y)));
+    print = mix(print,plate,fit);
+  }
+  print = print / (.52 + 1.86 * print);
+  print = mix(print,vec3(.34,.66,.97) * dot(print,vec3(.21,.72,.07)),.31);
+  cathodeLight = mix(cathodeLight, print * (.99 - .26 * dots - .24 * scan),closeup);
+  cathodeLight += vec3(.017,.032,.053) * track * (1.-scan);
+`;
+
+export const cathode = (edit?: Edit) => `
+${edit ? montage[edit] : ""}
 float shutdown(float t) { return ${interval(fold)}; }
 float retract(float t) { return ${interval(contract)}; }
 float ignite(float t) { return ${interval(screen)}; }
@@ -17,9 +48,9 @@ vec3 kinescope(vec2 uv, float t) {
   float shortLine = retract(t);
   float sweep = ignite(t);
   float spill = expand(t);
-  float zoom = .835 + .165 * smoothstep(.54,.986,t);
-  vec2 stage = source + pos * zoom / metric;
   vec2 span = max(uDisplay.zw,vec2(.01));
+  float zoom = ${edit ? "framing(t,span)" : ".835 + .165 * smoothstep(.54,.986,t)"};
+  vec2 stage = source + pos * zoom / metric;
   vec2 face = (cameraUV(stage) - uDisplay.xy) / span;
   float phosphor = smoothstep(.22,.375,t) * (1. - smoothstep(.48,.624,t));
   float arc = sin(3.141593 * sweep);
@@ -53,24 +84,20 @@ vec3 kinescope(vec2 uv, float t) {
   float luminance = dot(desk,vec3(.2126,.7152,.0722));
   float beam = .91 * arc + .44 * fade;
   vec3 cathodeLight = desk * (1. + beam * (.93 - .46 * scan));
+  ${edit === "recoil" ? phosphor : ""}
   color += vec3(.68,.87,1.) * edge * (.17 + luminance);
   color += vec3(.90,.53,.26) * .057 * arc * band(face.y+.29,.115) * band(face.x,.59);
   vec2 housing = abs(tube + vec2(0.,.028));
   float bezel = 1. - smoothstep(.49,.8, max(housing.x, housing.y * .76));
   float filament = sweep * bezel * (.24 + .63 * arc + .55 * smoothstep(.56,.74,t));
-  vec2 room = pos / length(metric * .52);
-  float travel = length(room * vec2(.96,1.14)) - .19 * sqrt(luminance);
-  float progress = mix(-.016,1.26,spill);
-  float pool = smoothstep(travel - .26, travel + .27, progress) * smoothstep(0.,.14,spill);
-  pool = mix(pool,1.,smoothstep(.82,1.,spill));
-  float rim = band(travel - progress, .245) * fade * pool;
   vec2 bevel = abs(tube) - .412;
   float reach = .412 + min(0.,max(bevel.x,bevel.y)) + length(max(bevel,vec2(0.)));
   float border = smoothstep(.495,.536,reach);
   vec3 leak = mix(vec3(1.,.61,.3),light,smoothstep(-.55,.18,face.y));
-  color += mix(desk * max(pool,filament * border), cathodeLight, raster);
+  ${edit ? "vec3 outside = paperCut(uv,stage,pos,span,desk,reach,t);" : pool}
+  color += mix(max(outside,desk * filament * border), cathodeLight, raster);
   color += leak * (.034 * band(reach-.48,.16) + .009 * local) * sweep * fade;
-  color += light * (.18 * rim * sqrt(luminance) + .006 * fade * sweep * band(length(pos),.36));
+  color += light * (.006 * fade * sweep * band(length(pos),.36));
   return color;
 }
 `;

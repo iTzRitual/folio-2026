@@ -1,3 +1,4 @@
+import type { Edit } from "@/config/studyPassage";
 import { cathode } from "./cathode";
 import { backdrop } from "./flight";
 
@@ -24,9 +25,9 @@ const fine = `
   vec2 fringe = vec2(side, line) * (.022 * grip + .006 * wave * radius);
 `;
 
-export function signalScene(small: boolean) {
+export function signalScene(small: boolean, edit?: Edit) {
   const grip = small ? ".077,.21" : ".054,.31";
-  return backdrop + cathode + `
+  return backdrop + cathode(edit) + `
 vec3 collapse(float t) {
   if (t == 0.) return holdFrame(${grip});
   float fold = shutdown(t);

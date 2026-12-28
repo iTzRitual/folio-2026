@@ -11,6 +11,7 @@ export interface EditionSpec {
   screen: (typeof screens)[number];
   line: (typeof lines)[number];
   transition?: keyof typeof PASSAGE.openingSeconds;
+  cut?: keyof typeof PASSAGE.pieces;
 }
 
 const sheet: EditionSpec = { title: "space", field: "plain", screen: "current", line: "original" };
@@ -35,14 +36,20 @@ const editions = new Map<string, EditionSpec>([
   ["burst", { ...studio, transition: "burst" }],
   ["phosphor", { ...studio, transition: "phosphor" }],
   ["impulse", { ...studio, transition: "impulse" }],
+  ["tear", { ...studio, transition: "tear" }],
+  ["eject", { ...studio, transition: "eject" }],
+  ["recoil", { ...studio, transition: "recoil" }],
   ["wake", { ...trace, field: "wake", screen: "core" }],
   ["ride", { ...trace, field: "ride", screen: "core" }],
   ["cut", { ...trace, line: "edit", field: "halo", screen: "core" }],
   ["quiet", { ...trace, line: "omit" }],
 ]);
 
-export function readEdition(id: string): EditionSpec | undefined {
+export function readEdition(id: string, count?: string | string[]): EditionSpec | undefined {
   const known = editions.get(id);
+  if ((count === "18" || count === "81") && (id === "tear" || id === "eject" || id === "recoil")) {
+    return { ...studio, transition: id, cut: count === "18" ? "fracture" : "burst" };
+  }
   if (known) return known;
   const parts = id.split("-");
   if (parts.length !== 5 || parts[0] !== "mix") return;

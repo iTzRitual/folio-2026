@@ -1,3 +1,11 @@
+const edits = {
+  tear: 1.53,
+  eject: 1.61,
+  recoil: 1.56,
+} as const;
+
+export type Edit = keyof typeof edits;
+
 export const PASSAGE = {
   reveal: {
     hold: .62,
@@ -29,6 +37,7 @@ export const PASSAGE = {
     burst: .96,
     phosphor: 1.46,
     impulse: 1.46,
+    ...edits,
   },
   raster: {
     fold: [.124, .39],
@@ -40,6 +49,7 @@ export const PASSAGE = {
     fracture: { count: 18, seed: 173, thickness: .072 },
     burst: { count: 81, seed: 831, thickness: .038 },
   },
+  rasterStrips: { count: 16, segments: 8, launch: .591, end: .941 },
   labels: {
     studio: { action: "Enter studio", cue: "Hold for studio" },
     ride: { action: "Ride fingerboard", cue: "Hold to ride" },

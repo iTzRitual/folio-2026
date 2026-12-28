@@ -1,3 +1,4 @@
+import type { Edit } from "@/config/studyPassage";
 import { silver } from "../Space/light";
 import { cathode } from "./cathode";
 import { optics } from "./shaders";
@@ -119,11 +120,11 @@ vec2 cameraAt(vec2 uv, float t) {
 }
 `;
 
-export const shardFragment = silver + lens + `
+export const shardFragment = (edit?: Edit) => silver + lens + `
 #ifdef CRT_SHARDS
 varying vec2 vProjection;
 varying vec2 vPane;
-${cathode}
+${cathode(edit)}
 #endif
 varying vec3 vFacet;
 varying vec4 vMotion;
