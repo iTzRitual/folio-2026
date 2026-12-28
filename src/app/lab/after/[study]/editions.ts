@@ -1,4 +1,41 @@
-export const editions = [
-  "core", "glass", "signature", "interval", "counterpoint", "trace", "halo", "raster", "studio", "ride",
-] as const;
-export type EditionId = (typeof editions)[number];
+export const titles = ["space", "signature", "interval", "counterpoint", "trace"] as const;
+export const fields = ["plain", "halo", "raster", "studio", "ride"] as const;
+export const screens = ["current", "core", "glass"] as const;
+export const lines = ["original", "edit", "omit"] as const;
+
+export interface EditionSpec {
+  title: (typeof titles)[number];
+  field: (typeof fields)[number];
+  screen: (typeof screens)[number];
+  line: (typeof lines)[number];
+}
+
+const sheet: EditionSpec = { title: "space", field: "plain", screen: "current", line: "original" };
+const trace: EditionSpec = { ...sheet, title: "trace" };
+
+const editions = new Map<string, EditionSpec>([
+  ["core", { ...sheet, screen: "core" }],
+  ["glass", { ...sheet, screen: "glass" }],
+  ["signature", { ...sheet, title: "signature" }],
+  ["interval", { ...sheet, title: "interval" }],
+  ["counterpoint", { ...sheet, title: "counterpoint" }],
+  ["trace", trace],
+  ["halo", { ...trace, field: "halo" }],
+  ["raster", { ...trace, field: "raster" }],
+  ["studio", { ...trace, field: "studio", screen: "core" }],
+  ["ride", { ...trace, field: "ride", screen: "core" }],
+  ["cut", { ...trace, line: "edit", field: "halo", screen: "core" }],
+  ["quiet", { ...trace, line: "omit" }],
+]);
+
+export function readEdition(id: string): EditionSpec | undefined {
+  const known = editions.get(id);
+  if (known) return known;
+  const parts = id.split("-");
+  if (parts.length !== 5 || parts[0] !== "mix") return;
+  const title = titles.find(key => key === parts[1]);
+  const field = fields.find(key => key === parts[2]);
+  const screen = screens.find(key => key === parts[3]);
+  const line = lines.find(key => key === parts[4]);
+  if (title && field && screen && line) return { title, field, screen, line };
+}

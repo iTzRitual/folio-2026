@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Edition } from "./Edition";
-import { editions } from "./editions";
+import { readEdition } from "./editions";
 
 export const metadata = {
   title: "Folio 2026 · After hours",
@@ -10,7 +10,7 @@ export const metadata = {
 export default async function AfterHours({ params }: PageProps<"/lab/after/[study]">) {
   if (process.env.NODE_ENV !== "development" && process.env.FOLIO_STUDIES !== "1") notFound();
   const { study } = await params;
-  const id = editions.find(edition => edition === study);
-  if (!id) notFound();
-  return <Edition id={id} />;
+  const spec = readEdition(study);
+  if (!spec) notFound();
+  return <Edition spec={spec} />;
 }

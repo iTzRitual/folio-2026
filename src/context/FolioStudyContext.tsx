@@ -29,6 +29,7 @@ export interface FolioStudy {
   Film?: StudyFilm;
   Projects?: ComponentType<FeaturedProjectsProps>;
   composition?: Composition;
+  caption?: readonly string[];
   Backdrop?: ComponentType<NotesProps>;
   passage?: Passage;
   portrait?: PortraitLayoutOptions & { Film: StudyFilm; copyLead: typeof portraitCopyLead };

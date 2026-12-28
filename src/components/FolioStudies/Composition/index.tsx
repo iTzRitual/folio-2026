@@ -2,6 +2,7 @@ import { MathUtils } from "three";
 import { CONFIG } from "@/config/constants";
 import { COMPOSITION as C } from "@/config/studyComposition";
 import { SPACE } from "@/config/studySpace";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { headerContent, heroContent } from "@/data/content";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
@@ -28,6 +29,7 @@ function useMetrics() {
 }
 
 function Spread({ frame, diagonal }: NotesProps & { diagonal: boolean }) {
+  const caption = useFolioStudy()?.caption ?? sentence;
   const { leftX, rightX, width, viewport, em, target, lift } = useMetrics();
   const left = diagonal ? C.diagonalTop : -SPACE.roleDrop;
   const right = diagonal ? C.diagonalBottom : SPACE.roleDrop;
@@ -44,7 +46,7 @@ function Spread({ frame, diagonal }: NotesProps & { diagonal: boolean }) {
         rightX, lerp(f.glassY - f.size * right + em / 2, sticky(f) - .1 * target, align(f)),
         lerp(em, target, f.closing), 1,
       ]}>{second}</Line>
-      {diagonal && sentence.map((row, i) => (
+      {diagonal && caption.map((row, i) => (
         <Line key={row} frame={frame} size={body} color="textSecondary" place={f => [
           leftX, viewport.height * (.5 - C.spread) - i * body * C.stack + f.progress * lift,
           body, 1 - smoothstep(f.progress, 0, close.labels),

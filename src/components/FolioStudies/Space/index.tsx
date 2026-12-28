@@ -78,7 +78,7 @@ export default function Space() {
           rightX, lerp(roleY(f), stickyY(f) - .1 * stickySize, smoothstep(f.progress, close.alignRole, close.fit)),
           lerp(roleSize, stickySize, f.closing), 1,
         ]}>{rightRole}</Line>
-        {caption.map((line, i) => (
+        {(study?.caption ?? caption).map((line, i) => (
           <Line key={line} frame={frame} size={captionSize} color="textSecondary" place={f => [
             leftX, footer + (1.1 - i * 1.2) * captionSize + f.progress * lift, captionSize,
             1 - smoothstep(f.progress, 0, close.labels),

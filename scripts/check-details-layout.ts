@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { Euler, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { PORTRAIT } from "@/config/studyPortrait";
-import { carried, lead, pause } from "@/components/FolioStudies/Composition/measure";
+import { carried, lead, pause, prefaces } from "@/components/FolioStudies/Composition/measure";
+import { afterCopy } from "@/data/afterCopy";
+import { fields, lines, readEdition, screens, titles } from "@/app/lab/after/[study]/editions";
 import { portraitCopyLead, portraitFrame } from "@/components/FolioStudies/Portrait/motion";
 import { heroContent, projectsData } from "@/data/content";
 import { calculateDetailsLayout, calculateDetailsOverflowViewports, detailsEntryOffset } from "@/lib/detailsLayout";
@@ -16,10 +18,17 @@ import { checkDetailsLayout, detailsLayoutViewports } from "./details-layout-con
 
 console.log(checkDetailsLayout());
 
+for (const title of titles) for (const field of fields) for (const screen of screens) for (const line of lines) {
+    assert.deepEqual(readEdition(["mix", title, field, screen, line].join("-")), { title, field, screen, line });
+}
+for (const invalid of ["mix", "constructor", "mix-space-ride-core", "mix-trace-foo-core-edit", "mix-trace-halo-core-omit-x"]) {
+    assert.equal(readEdition(invalid), undefined);
+}
+const edit = prefaces(afterCopy.edit);
 for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     const input = { viewportWidth, viewportHeight };
     const base = calculateDetailsLayout(input);
-    for (const preface of [lead, pause, carried]) {
+    for (const preface of [lead, pause, carried, edit.lead, edit.pause, edit.carried]) {
         const layout = calculateDetailsLayout({ ...input, preface });
         if (mobileComposition(viewportWidth, viewportHeight).compact) {
             assert.deepEqual(layout, base);
@@ -27,7 +36,7 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
         }
         const intro = layout.preface;
         assert.ok(intro && intro.em > 0 && intro.top >= 0);
-        assert.equal(intro.lines.join(" "), heroContent.subtitle);
+        assert.equal(intro.lines.join(" "), [lead, pause, carried].includes(preface) ? heroContent.subtitle : afterCopy.edit.pair.join(" "));
         assert.ok(intro.top + intro.line * intro.lines.length <= intro.height);
         assert.equal(layout.sections.experience.headingY, intro.height);
         assert.equal(layout.sections.skills.headingY, intro.height);
