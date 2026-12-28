@@ -146,7 +146,7 @@ void main() {
   vec3 color = mix(bg + .022 * tint, bg * .84, white);
   if (uBehind > 0.) {
     vec2 shift = q * lobe(d, .013) * .007;
-    float reach = 1. - smoothstep(.028,.216,d);
+    float reach = (1. - smoothstep(.028,.216,d)) * smoothstep(.0,.28,uBehind);
     color = mix(color, bg, reach);
     visibility = max(visibility, reach);
     if (d < .005) {
@@ -155,7 +155,7 @@ void main() {
       color = mix(color, film, mask * uOpen);
     }
     vec3 edge = splitLight(d, .0036, .0037);
-    color += uOpen * ((1. - white * .85) * (.023 * glow + .013 * outer) * rim + .11 * edge * rim);
+    color += uOpen * smoothstep(.0,.37,uBehind) * ((1. - white * .85) * (.023 * glow + .013 * outer) * rim + .11 * edge * rim);
   }
   gl_FragColor = vec4(color, alpha * visibility);
   #include <colorspace_fragment>

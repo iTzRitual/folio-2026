@@ -17,14 +17,14 @@ import type { ProjectionState } from "./Row";
 
 const H = PROJECTION.head;
 const orientation = new Euler(H.pitch, H.angle, H.roll, "ZXY");
-const { damp, clamp, smoothstep } = MathUtils;
+const { damp, clamp, smoothstep, lerp } = MathUtils;
 
 interface LensProps extends ProjectionState {
   height: number;
-  behind: boolean;
+  view: "core" | "glass" | "focus";
 }
 
-export function Lens({ selection, gate, reduced, height, behind }: LensProps) {
+export function Lens({ selection, gate, reduced, height, view }: LensProps) {
   const { nodes } = useGLTF(CONFIG.model.MODEL_URL, "/draco/");
   const environment = useEnvironment({ files: CONFIG.workstation.ENVIRONMENT_URL });
   const { x, y, z } = useDebugSettings().skullRotation;
@@ -38,8 +38,7 @@ export function Lens({ selection, gate, reduced, height, behind }: LensProps) {
   const world = useRef(new Vector3());
   const pivot = useRef<Group>(null);
   const sculpture = useRef<Group>(null);
-  const motion = useRef({ x: 0, y: 0, time: 0, drift: 0, was: 0, open: 0 });
-  const film = behind ? PROJECTION.glass : PROJECTION.core;
+  const motion = useRef({ x: 0, y: 0, time: 0, drift: 0, was: 0, open: 0, focus: 0 });
   const { uniforms, expose } = useMemo(() => {
     const values = {
       ...reel.uniforms,
@@ -47,9 +46,9 @@ export function Lens({ selection, gate, reduced, height, behind }: LensProps) {
       ...curlUniforms,
       uEnvironment: { value: environment },
       uBounce: { value: null as Texture | null },
-      uBehind: { value: Number(behind) },
+      uBehind: { value: 0 },
       uBounds: { value: new Vector2(surface?.height, surface?.center) },
-      uFilm: { value: new Vector3(film.x, film.y, film.film) },
+      uFilm: { value: new Vector3() },
       uAim: { value: new Vector2() },
       uPresence: { value: 0 },
       uOpen: { value: 0 },
@@ -57,7 +56,10 @@ export function Lens({ selection, gate, reduced, height, behind }: LensProps) {
     };
     return {
       uniforms: values,
-      expose(poster: Texture, x: number, y: number, time: number, open: number, presence: number) {
+      expose(poster: Texture, x: number, y: number, time: number, open: number, presence: number, focus: number) {
+        const { core, glass } = PROJECTION;
+        values.uBehind.value = focus;
+        values.uFilm.value.set(lerp(core.x, glass.x, focus), lerp(core.y, glass.y, focus), lerp(core.film, glass.film, focus));
         values.uBounce.value = poster;
         values.uAim.value.set(x, y);
         values.uTime.value = time;
@@ -65,7 +67,7 @@ export function Lens({ selection, gate, reduced, height, behind }: LensProps) {
         values.uPresence.value = presence;
       },
     };
-  }, [reel, surface, behind, environment, film]);
+  }, [reel, surface, environment]);
 
   useFrame(({ pointer }, delta) => {
     const node = pivot.current;
@@ -83,6 +85,7 @@ export function Lens({ selection, gate, reduced, height, behind }: LensProps) {
       if (m.open > 0) {
         reel.clear();
         m.open = 0;
+        m.focus = 0;
       }
       return;
     }
@@ -96,6 +99,13 @@ export function Lens({ selection, gate, reduced, height, behind }: LensProps) {
     const x = (pointer.x * viewport.width / 2 - center.x) / height;
     const y = (pointer.y * viewport.height / 2 - center.y) / height;
     const proximity = reduced ? 0 : 1 - smoothstep(Math.hypot(x, y), .4, 1.5);
+    if (view === "focus" && !reduced) {
+      const { reach, expand, retreat } = PROJECTION.magnifier;
+      const inspect = selection.current.manualAt !== null || selection.current.focused;
+      const aim = inspect ? 1 : 1 - smoothstep(Math.hypot(x, y), ...reach);
+      m.focus = damp(m.focus, aim, aim > m.focus ? expand : retreat, dt);
+    }
+    const focus = view === "focus" ? reduced ? 1 : smoothstep(m.focus, .029, .976) : Number(view === "glass");
     m.x = damp(m.x, clamp(x * 2, -1, 1) * proximity, H.follow, dt);
     m.y = damp(m.y, clamp(y * 2, -1, 1) * proximity, H.follow, dt);
     const bias = active / (projectsData.length - 1) - .5;
@@ -115,7 +125,7 @@ export function Lens({ selection, gate, reduced, height, behind }: LensProps) {
     skull.position.y = -surface.center * height / surface.height;
     node.scale.setScalar(1 - enter * H.settle);
     expose(posters[projectsData[display].preview], m.x, m.y, m.time,
-      reduced ? 1 : smoothstep(m.open, .08, .95), appear * scroll);
+      reduced ? 1 : smoothstep(m.open, .08, .95), appear * scroll, focus);
   });
 
   if (!surface) return null;

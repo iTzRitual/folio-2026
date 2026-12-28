@@ -8,6 +8,7 @@ export const PROJECTION = {
   tracking: -.044,
   inactive: { dark: .42, light: .78 },
   focus: 13,
+  magnifier: { reach: [.341, .616], expand: 6.4, retreat: 4.7 },
   head: {
     x: .749,
     y: .517,

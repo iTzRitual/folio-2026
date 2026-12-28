@@ -18,7 +18,7 @@ import { projectScroll } from "@/lib/projectScroll";
 import { Lens } from "./Lens";
 import { Row } from "./Row";
 
-function Projection({ layout, leftX, top, startTrigger, behind }: FeaturedProjectsProps & { behind: boolean }) {
+function Projection({ layout, leftX, top, startTrigger, view }: FeaturedProjectsProps & { view: "core" | "glass" | "focus" }) {
   const { pxTo3DWidth: unit, viewport, size } = useHeroLayout();
   const { detailsScrollRef, progressRef, revealProgressRef } = useHeroTransition();
   const reduced = usePrefersReducedMotion();
@@ -65,16 +65,20 @@ function Projection({ layout, leftX, top, startTrigger, behind }: FeaturedProjec
         </group>
       ))}
       <group position={[width * P.head.x * unit, -centerY * unit, 0]}>
-        <Lens behind={behind} height={height * unit} selection={selection} gate={gate} reduced={reduced} />
+        <Lens view={view} height={height * unit} selection={selection} gate={gate} reduced={reduced} />
       </group>
     </group>
   );
 }
 
 export default function Core(props: FeaturedProjectsProps) {
-  return <Projection {...props} behind={false} />;
+  return <Projection {...props} view="core" />;
 }
 
 export function Through(props: FeaturedProjectsProps) {
-  return <Projection {...props} behind />;
+  return <Projection {...props} view="glass" />;
+}
+
+export function Focus(props: FeaturedProjectsProps) {
+  return <Projection {...props} view="focus" />;
 }
