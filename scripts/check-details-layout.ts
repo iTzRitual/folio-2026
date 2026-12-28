@@ -19,6 +19,7 @@ import { railMode, railModes } from "@/config/studyRail";
 import { createTransport, railExposure, railLayout, railOffset } from "@/components/FolioStudies/Sequence/Rail/transport";
 import { reel } from "@/components/FolioStudies/Sequence/Rail/materials";
 import { foldEdge, foldStep } from "@/components/FolioStudies/Sequence/Rail/fold";
+import { createGesture, cursorLayout } from "@/components/FolioStudies/Sequence/Cursors/motion";
 import { projectIndex, projectLane, indexRow } from "@/components/FolioStudies/ProjectList/layout";
 import { createListMotion, moveIndex } from "@/components/FolioStudies/ProjectList/motion";
 import { lensInspection } from "@/components/FolioStudies/Frames/inspection";
@@ -149,6 +150,27 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     };
     for (const [index, { id }] of sequenceStudies.entries()) {
         assert.equal(sequenceIndex(id), index);
+        if (id === "cursors") {
+            const grid = cursorLayout(sequence, width);
+            assert.ok(grid.narrow > 0 && grid.height > 0 && grid.wide > grid.narrow);
+            assert.equal(grid.em, layout.bodyFontSize);
+            clearance(sequence, grid.bottom);
+            const gesture = createGesture();
+            const last = gesture.panels.at(-1)!;
+            for (const index of [0, 4, 2, 1, 3]) {
+                for (let frame = 0; frame < 60; frame++) {
+                    gesture.update(index, grid, 1 / 60, false, index, 1);
+                    assert.ok(Math.abs(last.left + last.width - width) < 1e-4);
+                    assert.ok(gesture.arrows.every(arrow => Number.isFinite(arrow.y) && arrow.x >= 0 && arrow.x <= width));
+                    assert.ok(gesture.panels.every(p => p.height > 0 && p.width >= grid.narrow - .01));
+                }
+                assert.equal(gesture.panels[index].caption, 1);
+            }
+            gesture.update(0, grid, 1 / 60, true, 0, 1);
+            assert.ok(gesture.arrows.every(arrow => !arrow.opacity));
+            assert.ok(Math.abs(gesture.panels[0].width - grid.wide) < 1e-4);
+            continue;
+        }
         if (id === "corner") {
             const panel = cornerLayout(sequence, width, false);
             assert.ok(panel.left >= 0);

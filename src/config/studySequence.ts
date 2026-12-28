@@ -4,6 +4,7 @@ export const sequenceStudies = [
   { id: "slide", name: "Przejazd" },
   { id: "loop", name: "Pasmo" },
   { id: "corner", name: "Narożnik" },
+  { id: "cursors", name: "Kursory" },
   { id: "fold", name: "Harmonijka" },
 ] as const;
 

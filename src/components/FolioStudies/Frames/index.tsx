@@ -10,6 +10,7 @@ import { Ribbon } from "../Projection/Ribbon";
 import { sequenceStudies } from "@/config/studySequence";
 import { SequenceStage } from "../Sequence";
 import Corner from "../Sequence/Corner";
+import Cursors from "../Sequence/Cursors";
 import { Rail } from "../Sequence/Rail";
 import { railMode } from "@/config/studyRail";
 import { useFrameChoice, useListChoice, useScaleChoice, useSequenceChoice, useTypeChoice } from "./choice";
@@ -36,6 +37,7 @@ export default function Frames(props: FeaturedProjectsProps) {
   const index = useTypeChoice();
   const sequence = sequenceStudies[useSequenceChoice()];
   if (sequence?.id === "corner") return <Corner {...props} />;
+  if (sequence?.id === "cursors") return <Cursors {...props} />;
   if (railMode(sequence?.id)) return <Rail key={sequence.id} {...props} mode={sequence.id} />;
   if (sequence) return <SequenceStage key={sequence.id} {...props} mode={sequence.id} />;
   const section = scale < 0 && index < 0 ? listStudies[choice].id : undefined;
