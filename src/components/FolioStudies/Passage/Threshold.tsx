@@ -102,7 +102,7 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
     <group ref={anchor}>
       <PortfolioHtml center className="pointer-events-none" zIndexRange={[5, 5]}>
         <button ref={target} hidden type="button" className={styles.target}
-          aria-label={action} data-passage={destination} data-transition={style}
+          aria-label={action} data-passage={destination} data-transition={style} data-shards={passage.Pieces ? "" : undefined}
           onPointerEnter={event => { last.current.over = event.pointerType !== "touch"; preload(); }}
           onPointerLeave={() => { last.current.over = false; }}
           onFocus={event => { last.current.key = event.currentTarget.matches(":focus-visible"); preload(); }}

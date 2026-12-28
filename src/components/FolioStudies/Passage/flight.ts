@@ -1,4 +1,5 @@
 import { silver } from "../Space/light";
+import { cathode } from "./cathode";
 import { optics } from "./shaders";
 
 export const shardVertex = `
@@ -10,6 +11,11 @@ uniform vec2 uBounds;
 uniform float uHold;
 uniform float uOpening;
 uniform float uFine;
+#ifdef CRT_SHARDS
+uniform vec4 uDisplay;
+varying vec2 vProjection;
+varying vec2 vPane;
+#endif
 attribute vec4 pivot;
 attribute vec3 facet;
 varying vec3 vNormal;
@@ -37,7 +43,12 @@ void main() {
   float pull = smoothstep(0., .9, uHold);
   float load = smoothstep(.08 + .26 * delay, 1., uHold);
   float stress = smoothstep(.24 + .25 * delay, .95, uHold);
-  float phase = max(.0, uOpening - (.006 + .092 * mass + .05 * delay) * (.17 + .83 * key));
+  float clock = uOpening;
+  #ifdef CRT_SHARDS
+    clock += .078 * sin(clock * 6.283185) * (1. - smoothstep(.31,.83,clock));
+    clock -= .059 * smoothstep(.18,.62,uOpening) * (1. - smoothstep(.62,.95,uOpening));
+  #endif
+  float phase = max(.0, clock - (.006 + .092 * mass + .05 * delay) * (.17 + .83 * key));
   float beat = phase * (.84 + .30 * dice.y + .052 * uFine);
   float launch = 1. - exp2(-beat * (13. + 2. * uFine));
   float glide = beat * beat * (.51 + beat * .68);
@@ -51,6 +62,9 @@ void main() {
   float arc = (dice.x - .5) * (1.7 + .78 * uFine) + uFine * .42;
   vec3 axis = normalize(vec3(tangent.y + dice.z - .5, -tangent.x + dice.x - .5, 1.25 * dice.y - .67));
   float swing = (drift * 1.46 + run * (.58 + 1.67 * dice.x + 2.12 * uFine)) * sign(key - .5);
+  #ifdef CRT_SHARDS
+    swing += .77 * (dice.y - .49) * smoothstep(.33,.64,uOpening);
+  #endif
   vec3 local = spin(point - center, axis, swing);
   vec3 normalView = spin(uTurn * normal, axis, swing);
   vec3 p = center + local;
@@ -63,11 +77,24 @@ void main() {
   float depth = smoothstep(-.42, .37, center.z + (dice.x - .48) * .46);
   float approach = mix(.33 + .23 * depth, .104 + .45 * depth, uFine);
   float travel = approach * launch + (.26 + depth * .22) * beat + 1.85 * phase * phase * phase;
+  #ifdef CRT_SHARDS
+    float reveal = smoothstep(.155,.47,uOpening);
+    vec2 gap = vec2(.31 + .19 * mass, .28 + .11 * mass);
+    p.xy += heading * gap * reveal * (1. - .41 * uFine);
+  #endif
   float perspective = max(.102, 1. - travel - p.z * (.24 + .275 * beat) * launch);
   vec2 origin = mix(uLens.xy, vec2(.5,.52), smoothstep(.04,.68,uOpening));
+  #ifdef CRT_SHARDS
+    origin = mix(uLens.xy, uDisplay.xy, smoothstep(.035,.423,uOpening));
+  #endif
   vec2 screen = origin + p.xy * uLens.z / (metric * perspective);
   float z = .35 - .62 * (travel + p.z * .57);
   gl_Position = vec4((screen * 2. - 1.) * perspective, z * perspective, perspective);
+  #ifdef CRT_SHARDS
+    vProjection = screen * perspective;
+    vec3 pane = spin(normalize(center + vec3(.013,.029,.009)), axis, swing);
+    vPane = pane.xy * vec2(.155,.12) + (dice.xy - .5) * .112;
+  #endif
   if (facet.x > .5 && stress == 0. && launch == 0.) gl_Position = vec4(2.,2.,2.,1.);
   vScreen = screen;
   vPoint = point;
@@ -93,6 +120,11 @@ vec2 cameraAt(vec2 uv, float t) {
 `;
 
 export const shardFragment = silver + lens + `
+#ifdef CRT_SHARDS
+varying vec2 vProjection;
+varying vec2 vPane;
+${cathode}
+#endif
 varying vec3 vFacet;
 varying vec4 vMotion;
 
@@ -124,12 +156,23 @@ void main() {
   vec3 silverEdge = 1.6 * softboxes(r) + unitColor * (.35 + 1.45 * line);
   vec3 original = launch < .95 ? polishedGlass() : vec3(.0);
   float roomWeight = smoothstep(.13,.56,t);
+  #ifdef CRT_SHARDS
+    roomWeight = smoothstep(.008,.26,t);
+  #endif
   vec2 offset = (ray.xy * .27 - n.xy * (.028 + .06 * wall) - tangent * groove * .043) / metric;
   vec2 direction = normalize(offset + vec2(.001));
   vec2 splitRay = direction * (.0016 + .006 * fresnel + .005 * bevel + .0027 * wall) / metric;
   vec2 page = vScreen + offset + .032 * r.xy / metric;
-  vec3 type = t < .56 ? pageLight(page, splitRay) : vec3(0.);
+  vec3 type = roomWeight < 1. ? pageLight(page, splitRay) : vec3(0.);
   vec2 room = cameraAt(vScreen, t) + offset * (.74 + .15 * seed);
+  #ifdef CRT_SHARDS
+    float mirrorLight = smoothstep(.04,.26,t) * (1. - smoothstep(.56,.84,t));
+    vec2 surface = vProjection * gl_FragCoord.w;
+    vec2 trace = (surface - displayCenter()) * metric;
+    vec2 returning = displayCenter() + (trace * (1.016 - .36 * travel) - vPane + r.xy * .012) / metric;
+    float window = mirrorLight * (1. - wall) * (1. - .82 * groove);
+    room = mix(room, returning, window * .977);
+  #endif
   vec3 image = photograph(room, splitRay * .74);
   vec3 tv = photograph(displayCenter() + (.18 * r.xy + vPoint.xy * .18) / metric, splitRay * .42);
   vec3 glass = mix(type, image, .27 + .73 * roomWeight);
@@ -145,6 +188,15 @@ void main() {
   vec3 strip = 1. - smoothstep(.003,.026,abs(r.x * .22 + r.y + .41 - n.x * .6 + vec3(.036,.0,-.036)));
   glass += halo * (.17 + .53 * wall) + strip * (.16 + .53 * fresnel);
   glass += .046 * smoothstep(.77, .97, r.y) * vec3(.6,.81,1.);
+  #ifdef CRT_SHARDS
+    float filament = band(t-.43,.088) + .58 * band(t-.56,.077);
+    float glint = r.y + r.x * .21 + (vScreen.y - uDisplay.y) * .59 + .12 - t * .61;
+    float ribbon = band(glint,.028) + .21 * band(glint,.093);
+    vec3 shineColor = mix(vec3(.24,.56,1.),vec3(.86,.95,1.),ribbon);
+    glass += (.31 * image + .14 * tv) * mirrorLight;
+    glass = mix(glass, image * vec3(1.63,1.81,1.96) + glass * .24, window * .82);
+    glass += filament * shineColor * ((.34 + .57 * fresnel) * ribbon + bevel * .091);
+  #endif
   float reveal = mix(.22 * load, .99, launch) + .17 * wall;
   reveal = mix(reveal,1.,smoothstep(.88,.95,launch));
   vec3 color = mix(original, glass, min(1.,reveal + inner * .11));
@@ -156,14 +208,18 @@ void main() {
   color += .064 * tv * load * (1. - launch);
   float nearEye = smoothstep(.8, 1.01, travel);
   float vanish = max(nearEye,smoothstep(.76,.963,t));
-  if (vanish > 0.) color = mix(color, texture2D(uRoom,cameraUV(cameraAt(vScreen, t))).rgb, vanish);
+  #ifdef CRT_SHARDS
+    if (vanish > 0.) color = mix(color, kinescope(vProjection * gl_FragCoord.w, t), vanish);
+  #else
+    if (vanish > 0.) color = mix(color, texture2D(uRoom,cameraUV(cameraAt(vScreen, t))).rgb, vanish);
+  #endif
   float defocus = .018 + .95 * smoothstep(.59, .963, travel + vPoint.z * .14 * launch);
   gl_FragColor = vec4(color,defocus * (1. - vanish));
   #include <colorspace_fragment>
 }
 `;
 
-const backdrop = lens + `
+export const backdrop = lens + `
 vec3 litScreen(vec2 uv, vec2 separated, vec2 dir, float distance, float turn) {
   vec2 shift = turn * dir / (uSize / uSize.y);
   vec3 one = pageLight(uv, separated);

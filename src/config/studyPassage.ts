@@ -27,6 +27,14 @@ export const PASSAGE = {
     sync: .88,
     fracture: 1.15,
     burst: .96,
+    phosphor: 1.46,
+    impulse: 1.46,
+  },
+  raster: {
+    fold: [.124, .39],
+    contract: [.31, .495],
+    screen: [.49, .64],
+    room: [.65, 1],
   },
   pieces: {
     fracture: { count: 18, seed: 173, thickness: .072 },

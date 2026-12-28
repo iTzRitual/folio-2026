@@ -6,6 +6,7 @@ import { useFolioStudy } from "@/context/FolioStudyContext";
 import { cutGlass } from "./cut";
 import { focus } from "./focus";
 import { burstScene, fractureScene, shardFragment, shardVertex } from "./flight";
+import { signalScene } from "./signal";
 import type { PiecesProps, Transition } from "./passage";
 
 type GlassMesh = Mesh<BufferGeometry, ShaderMaterial>;
@@ -18,17 +19,19 @@ function Pieces({ original }: PiecesProps) {
   useLayoutEffect(() => {
     const source = original.current;
     const field = passage?.foreground;
-    const style = passage?.style;
-    if (!source || !field || (style !== "fracture" && style !== "burst")) return;
+    const signalCut = passage?.signalCut;
+    const cut = signalCut ?? passage?.style;
+    if (!source || !field || (cut !== "fracture" && cut !== "burst")) return;
     const uniforms = source.material.uniforms;
-    const geometry = cutGlass(source.geometry, uniforms.uBounds.value.x, PASSAGE.pieces[style]);
+    const geometry = cutGlass(source.geometry, uniforms.uBounds.value.x, PASSAGE.pieces[cut]);
     const material = new ShaderMaterial({
+      defines: signalCut ? { CRT_SHARDS: 1 } : {},
       vertexShader: shardVertex,
       fragmentShader: shardFragment,
       uniforms: {
         ...uniforms, ...passage.optics,
         uTurn: { value: new Matrix3() },
-        uFine: { value: Number(style === "burst") },
+        uFine: { value: Number(cut === "burst") },
       },
       toneMapped: false,
     });
@@ -60,5 +63,11 @@ function Pieces({ original }: PiecesProps) {
   return null;
 }
 
+function signal(style: "phosphor" | "impulse", signalCut: keyof typeof PASSAGE.pieces): Transition {
+  return { style, signalCut, fragment: signalScene(signalCut === "burst"), focus, Pieces };
+}
+
 export const fracture: Transition = { style: "fracture", fragment: fractureScene, focus, Pieces };
 export const burst: Transition = { style: "burst", fragment: burstScene, focus, Pieces };
+export const phosphor = signal("phosphor", "fracture");
+export const impulse = signal("impulse", "burst");

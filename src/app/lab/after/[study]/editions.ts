@@ -1,3 +1,5 @@
+import type { PASSAGE } from "@/config/studyPassage";
+
 export const titles = ["space", "signature", "interval", "counterpoint", "trace"] as const;
 export const fields = ["plain", "halo", "raster", "studio", "wake", "ride"] as const;
 export const screens = ["current", "core", "glass", "focus", "spectrum"] as const;
@@ -8,7 +10,7 @@ export interface EditionSpec {
   field: (typeof fields)[number];
   screen: (typeof screens)[number];
   line: (typeof lines)[number];
-  transition?: "prism" | "sync" | "fracture" | "burst";
+  transition?: keyof typeof PASSAGE.openingSeconds;
 }
 
 const sheet: EditionSpec = { title: "space", field: "plain", screen: "current", line: "original" };
@@ -31,6 +33,8 @@ const editions = new Map<string, EditionSpec>([
   ["sync", { ...studio, transition: "sync" }],
   ["fracture", { ...studio, transition: "fracture" }],
   ["burst", { ...studio, transition: "burst" }],
+  ["phosphor", { ...studio, transition: "phosphor" }],
+  ["impulse", { ...studio, transition: "impulse" }],
   ["wake", { ...trace, field: "wake", screen: "core" }],
   ["ride", { ...trace, field: "ride", screen: "core" }],
   ["cut", { ...trace, line: "edit", field: "halo", screen: "core" }],

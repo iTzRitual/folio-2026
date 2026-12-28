@@ -38,6 +38,7 @@ export interface Transition {
   style: keyof typeof P.openingSeconds;
   fragment: string;
   focus?: string;
+  signalCut?: keyof typeof P.pieces;
   Pieces?: ComponentType<PiecesProps>;
 }
 
@@ -47,6 +48,7 @@ export function createPassage(destination: Stop, wake = false, transition?: Tran
   const hold = { value: 0 };
   const display = new Vector4(.5, .5, .2, .24);
   const foreground = transition?.Pieces ? new Group() : undefined;
+  const signalCut = transition?.signalCut;
   if (foreground) foreground.renderOrder = 1;
   const impact = new Vector2();
   const uniforms = {
@@ -156,7 +158,8 @@ export function createPassage(destination: Stop, wake = false, transition?: Tran
   function update(lens: Vector3, size: Vector2, hover: boolean, dt: number, reduced: boolean) {
     uniforms.uSize.value.copy(size);
     if (!motion.covered) uniforms.uLens.value.copy(lens);
-    uniforms.uAim.value = reduced ? 0 : MathUtils.damp(uniforms.uAim.value, Number(hover), P.aim.response, dt);
+    const preview = Number(hover) * (signalCut ? 1 - motion.tension : 1);
+    uniforms.uAim.value = reduced ? 0 : MathUtils.damp(uniforms.uAim.value, preview, P.aim.response, dt);
     hold.value = reduced || motion.phase === "dissolve" ? 0 : motion.tension;
     uniforms.uPress.value = transition ? 0 : hold.value;
     uniforms.uOpacity.value = reduced ? 0 : motion.covered ? motion.amount : Number(motion.amount > 0);
@@ -168,7 +171,7 @@ export function createPassage(destination: Stop, wake = false, transition?: Tran
   }
 
   function opaque() {
-    return !!foreground && motion.phase === "open" && motion.amount >= P.reveal.opaque;
+    return !!foreground && motion.phase === "open" && motion.amount >= (signalCut ? P.raster.fold[1] : P.reveal.opaque);
   }
 
   function dispose() {
@@ -182,7 +185,7 @@ export function createPassage(destination: Stop, wake = false, transition?: Tran
   }
 
   return {
-    destination, style: transition?.style, Pieces: transition?.Pieces, foreground, impact, optics, uniforms,
+    destination, style: transition?.style, Pieces: transition?.Pieces, signalCut, foreground, impact, optics, uniforms,
     motion, capture, passes, active, opaque, dispose, update, lighting, prepare, wallpaper, restore, ready,
   };
 }

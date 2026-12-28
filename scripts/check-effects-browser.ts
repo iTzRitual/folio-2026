@@ -3,7 +3,8 @@ import { PortfolioEffectPipeline, selectAntialiasingSamples } from "@/components
 import { createPassage } from "@/components/FolioStudies/Passage/passage";
 import { prism } from "@/components/FolioStudies/Passage/prism";
 import { sync } from "@/components/FolioStudies/Passage/sync";
-import { fracture, burst } from "@/components/FolioStudies/Passage/Pieces";
+import { fracture, burst, phosphor, impulse } from "@/components/FolioStudies/Passage/Pieces";
+import { PASSAGE } from "@/config/studyPassage";
 import { WorkstationRedraw } from "@/components/Workstation/WorkstationRedraw";
 import { LoopView } from "@/components/Workstation/LoopView";
 import { driftPhase, setDriftFront } from "@/components/RecordContact/drift";
@@ -36,9 +37,9 @@ export async function checkEffects(renderer: WebGLRenderer) {
   const autoClear = renderer.autoClear;
   const listenerCount = (effect: unknown) => (effect as { _listeners?: { change?: unknown[] } })._listeners?.change?.length ?? 0;
   const context = renderer.getContext();
-  const capture = () => {
+  const capture = (x = 16, y = 16) => {
     const pixels = new Uint8Array(4);
-    context.readPixels(16, 16, 1, 1, context.RGBA, context.UNSIGNED_BYTE, pixels);
+    context.readPixels(x, y, 1, 1, context.RGBA, context.UNSIGNED_BYTE, pixels);
     return pixels;
   };
   try {
@@ -116,7 +117,7 @@ export async function checkEffects(renderer: WebGLRenderer) {
       assert(renderer.info.memory.textures === baselineTextures, "Remounts must return GPU textures to baseline");
       assert(renderer.autoClear === autoClear, "Disposal must restore renderer autoClear");
     }
-    for (const transition of [prism, sync, fracture, burst]) {
+    for (const transition of [prism, sync, fracture, burst, phosphor, impulse]) {
       const passage = createPassage("studio", false, transition);
       const pipeline = new PortfolioEffectPipeline(renderer, scene, camera, undefined, passage.passes());
       const background: Scene["background"] = scene.background;
@@ -132,8 +133,11 @@ export async function checkEffects(renderer: WebGLRenderer) {
           pipeline.composer.render(1 / 60);
           return capture();
         };
+        const signal = transition === phosphor || transition === impulse;
+        if (signal) scene.background = new Color("#1656f7");
         const studio = draw();
         passage.capture(renderer);
+        if (signal) passage.optics.uDisplay.value.set(13.5 / 32, 18.5 / 32, .2, .24);
         pipeline.preparePassage();
         scene.background = new Color("#e58d47");
         const hero = draw();
@@ -145,8 +149,30 @@ export async function checkEffects(renderer: WebGLRenderer) {
         assert(passage.active(), "The live image should be refracted while holding");
         const near = (a: Uint8Array, b: Uint8Array) => a.every((v, i) => Math.abs(v - b[i]) <= 2);
         let isolated = false;
-        for (let frame = 0; frame < 120 && !passage.motion.covered; frame++) {
+        let line = false;
+        let scan = false;
+        let screen = false;
+        const budget = Math.ceil(60 * (PASSAGE.reveal.hold + PASSAGE.openingSeconds[transition.style])) + 2;
+        for (let frame = 0; frame < budget && !passage.motion.covered; frame++) {
           step();
+          if (signal && !line && passage.motion.amount >= PASSAGE.raster.fold[1]) {
+            draw();
+            assert(capture(13, 18)[2] > 170 && capture(13, 20)[2] < 80, "The beam must cross the actual screen center");
+            assert(capture(2, 2)[2] < 10, "The room should be dark during collapse");
+            line = true;
+          }
+          if (signal && !scan && passage.motion.amount >= PASSAGE.raster.screen[0] + .043) {
+            draw();
+            const beam = capture(13, 18);
+            const rim = capture(13, 20);
+            assert(beam[2] > 190 && rim[2] < studio[2] * .45, `The wallpaper must stay behind the rising beam (${beam} / ${rim})`);
+            scan = true;
+          }
+          if (signal && !screen && passage.motion.amount >= PASSAGE.raster.screen[1]) {
+            draw();
+            assert(capture(13, 20)[2] > 190 && capture(2, 2)[2] < 10, "Only the CRT should be on before the room returns");
+            screen = true;
+          }
           if (!passage.opaque() || isolated) continue;
           const composite = draw();
           pipeline.renderPassage();
@@ -154,6 +180,7 @@ export async function checkEffects(renderer: WebGLRenderer) {
           isolated = true;
         }
         assert(isolated === !!passage.Pieces, "Only the fractured views skip covered frames");
+        assert(!signal || (line && scan && screen), "All phases of the CRT must be reached");
         assert(passage.motion.covered, "All studio transitions must reach full coverage");
         assert(near(draw(), studio), "The end of the shader must match the captured room");
         for (let frame = 0; frame < 60; frame++) step();

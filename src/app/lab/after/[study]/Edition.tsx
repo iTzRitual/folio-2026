@@ -5,7 +5,7 @@ import { counterpoint, interval, signature, trace } from "@/components/FolioStud
 import { prefaces } from "@/components/FolioStudies/Composition/measure";
 import { createPassage } from "@/components/FolioStudies/Passage/passage";
 import { prism } from "@/components/FolioStudies/Passage/prism";
-import { fracture, burst } from "@/components/FolioStudies/Passage/Pieces";
+import { fracture, burst, phosphor, impulse } from "@/components/FolioStudies/Passage/Pieces";
 import { sync } from "@/components/FolioStudies/Passage/sync";
 import { SpaceOpening } from "@/components/FolioStudies/Space/Opening";
 import { FolioStudyContext, useFolioStudy, type FolioStudy } from "@/context/FolioStudyContext";
@@ -40,7 +40,7 @@ function compose(title: EditionSpec["title"], line: EditionSpec["line"]) {
   return { ...layout, preface: { ...layout.preface, measure } };
 }
 
-const transitions = { prism, sync, fracture, burst };
+const transitions = { prism, sync, fracture, burst, phosphor, impulse };
 
 function Sheet({ title, field, screen, line, transition }: EditionSpec) {
   const opening = useFolioStudy();
