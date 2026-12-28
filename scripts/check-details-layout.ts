@@ -3,6 +3,7 @@ import { Euler, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { COMPOSITION } from "@/config/studyComposition";
 import { frameIndex, frameStudies } from "@/config/studyFrames";
+import { lensInspection } from "@/components/FolioStudies/Frames/inspection";
 import { BYLINE, QUOTE, bylineStudies, quoteStudies } from "@/config/studyQuote";
 import { bylineGap, bylineInk, bylineLines, bylineOpacity, quoteDistance, quoteInk, quoteLift, quoteMeasure } from "@/components/FolioStudies/Quote/motion";
 import { PORTRAIT } from "@/config/studyPortrait";
@@ -76,6 +77,15 @@ assert.deepEqual(readEdition("frames"), { ...readEdition("byline-even"), frames:
 assert.equal(readEdition("frames-unknown"), undefined);
 assert.equal(frameIndex(null), 0);
 assert.equal(frameIndex("unknown"), 0);
+const inspectFilm = lensInspection();
+assert.equal(inspectFilm(0, 0, 0, 0, 0, 1), 0);
+assert.equal(inspectFilm(0, 0, 0, 0, .1, 1), 0);
+assert.equal(inspectFilm(0, .01, 0, 0, .1, 1), 1);
+assert.equal(inspectFilm(0, .01, 0, 0, .1, 1), 1);
+assert.equal(inspectFilm(1, .01, 0, 0, .1, 1), 0);
+assert.equal(inspectFilm(1, -.4, 0, -.62, 0, 1), 0);
+assert.equal(inspectFilm(1, 0, 0, 0, 0, 1), 1);
+assert.equal(inspectFilm(-1, .1, 0, 0, 0, 1), 0);
 assert.equal(new Set(frameStudies.map(study => study.id)).size, frameStudies.length);
 for (const [i, { id }] of frameStudies.entries()) {
     assert.equal(frameIndex(id), i);

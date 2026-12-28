@@ -26,6 +26,7 @@ export const framePoses = {
   print: {
     angle: -.607, pitch: .184, roll: .109, turn: .395, nod: .13, lean: .06,
     center: 0, scale: .432, width: 1.14, inspect: 1.23, top: .014, left: -.058,
+    hover: [.77, .98], aspect: 16 / 9, rest: [.45, -.292], size: [.8, .91],
   },
   reach: [.18, .68],
   rise: 7.3,
