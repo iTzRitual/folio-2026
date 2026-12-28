@@ -11,7 +11,7 @@ import { sweepUniforms } from "@/lib/themeSweep";
 import { createReel } from "../Optic/reel";
 import { filmIntent } from "./intent";
 import { ribbonFragment, ribbonVertex } from "./ribbonFilm";
-import type { ProjectionState } from "./Row";
+import type { ProjectionState } from "./types";
 
 const { clamp, damp, euclideanModulo, smoothstep } = MathUtils;
 const count = projectsData.length;

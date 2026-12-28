@@ -14,7 +14,7 @@ import { createReel } from "../Optic/reel";
 import { polishedSurface } from "../surface";
 import { glassFragment, glassVertex, plateFragment, plateVertex } from "./light";
 import { filmIntent } from "./intent";
-import type { ProjectionState } from "./Row";
+import type { ProjectionState } from "./types";
 
 const H = PROJECTION.head;
 const orientation = new Euler(H.pitch, H.angle, H.roll, "ZXY");

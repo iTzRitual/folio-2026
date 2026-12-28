@@ -16,7 +16,8 @@ import { advanceCvSelection, createCvSelection } from "@/lib/cvPreview";
 import { curlUniforms } from "@/lib/detailsCurl";
 import { projectScroll } from "@/lib/projectScroll";
 import { Lens, type ProjectionView } from "./Lens";
-import { type ProjectionState, Row } from "./Row";
+import { Row } from "./Row";
+import type { ProjectionState } from "./types";
 
 export interface PictureProps extends ProjectionState {
   height: number;

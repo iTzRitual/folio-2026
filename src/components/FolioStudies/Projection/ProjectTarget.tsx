@@ -7,7 +7,7 @@ import { projectsData } from "@/data/content";
 import { caseStudyStage } from "@/lib/caseStudyStage";
 import { pointAtProject, releaseProjectFocus } from "@/lib/cvPreview";
 import { curlAngle, curlDropOpacity } from "@/lib/detailsCurl";
-import type { ProjectionState } from "./Row";
+import type { ProjectionState } from "./types";
 
 type Props = Pick<ProjectionState, "gate" | "selection"> & Pick<ComponentProps<"div">, "className" | "style" | "children"> & {
   index: number;

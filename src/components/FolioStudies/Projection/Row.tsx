@@ -1,6 +1,6 @@
 import { Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useCallback, useMemo, useRef, type RefObject } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { MathUtils, type Group, type MeshBasicMaterial } from "three";
 import { CurlRevealBlock } from "@/components/DetailsScene/CurlRevealBlock";
 import { CONFIG, FONTS } from "@/config/constants";
@@ -9,17 +9,11 @@ import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useSweptColor } from "@/context/ThemeContext";
 import { projectCaptions, projectsData } from "@/data/content";
 import { useFontsReady } from "@/hooks/useFontsReady";
-import type { CvSelection } from "@/lib/cvPreview";
 import { applyCurlShader } from "@/lib/detailsCurl";
 import { projectProjection } from "@/lib/projectGallery";
 import { measureTextWidth } from "@/lib/textMetrics";
 import { ProjectTarget } from "./ProjectTarget";
-
-export interface ProjectionState {
-  selection: RefObject<CvSelection>;
-  gate: RefObject<{ visible: boolean; position: number }>;
-  reduced: boolean;
-}
+import type { ProjectionState } from "./types";
 
 interface RowProps extends ProjectionState {
   index: number;

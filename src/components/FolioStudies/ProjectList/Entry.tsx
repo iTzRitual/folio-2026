@@ -12,7 +12,7 @@ import { applyCurlShader } from "@/lib/detailsCurl";
 import { projectProjection as screen } from "@/lib/projectGallery";
 import { roundedCurlShader } from "@/lib/revealBlockShader";
 import { ProjectTarget } from "../Projection/ProjectTarget";
-import type { ProjectionState } from "../Projection/Row";
+import type { ProjectionState } from "../Projection/types";
 import { indexRow, type IndexEntry, type IndexLayout } from "./layout";
 import { invertOnBand, titlePrism } from "./materials";
 import type { ListMotion } from "./motion";

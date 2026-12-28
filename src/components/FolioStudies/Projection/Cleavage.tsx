@@ -16,7 +16,7 @@ import { polishedSurface } from "../surface";
 import { cutFragment, cutVertex, filmFragment } from "./cleavageGlass";
 import { filmIntent } from "./intent";
 import { plateVertex } from "./light";
-import type { ProjectionState } from "./Row";
+import type { ProjectionState } from "./types";
 
 const H = PROJECTION.head;
 const orientation = new Euler(H.pitch, H.angle, C.roll, "ZXY");

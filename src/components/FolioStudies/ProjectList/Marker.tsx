@@ -8,7 +8,7 @@ import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useSweptColor } from "@/context/ThemeContext";
 import { applyCurlShader } from "@/lib/detailsCurl";
 import { roundedCurlShader } from "@/lib/revealBlockShader";
-import type { ProjectionState } from "../Projection/Row";
+import type { ProjectionState } from "../Projection/types";
 import type { IndexLayout } from "./layout";
 import { prismDot } from "./materials";
 import type { ListMotion } from "./motion";
