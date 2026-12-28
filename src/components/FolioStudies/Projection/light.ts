@@ -225,7 +225,8 @@ void main() {
   float d = pane(st);
   float spread = .002 + pressure * (.011 + .032 * lens);
   vec2 dispersion = (n.xy - ray.xy + q * .39) * spread;
-  float opening = 1. - smoothstep(-.012, .008, d);
+  float falloff = .014 + .056 * smoothstep(.19, .51, -st.y) * (1. - .76 * uBehind);
+  float opening = 1. - smoothstep(-falloff, .008, d);
   float echo = .51 * lobe(d, .28) + .21 * lobe(d, .58);
   vec2 refracted = vec2(inner.x * .87, -.33 * inner.y) + q * .69;
   vec3 reflection = bounce(refracted);
@@ -250,7 +251,13 @@ void main() {
     float shield = (1. - smoothstep(-.19, -.04, d)) * (1. - .56 * fresnel);
     float clarity = mix(.76, .985, shield);
     float transmission = mix(clarity, .35 + .62 * facing, uBehind);
-    float incidence = mix(.014, .18, uBehind) + pressure * .22;
+    float incidence = mix(.014, .24, uBehind) + pressure * .22;
+    float bright = smoothstep(.46, .94, dot(screen, vec3(.213,.715,.072)));
+    float thickness = (1. - facing * facing) * .68 + (1. - socket) * .32;
+    float density = uBehind * bright * thickness;
+    screen *= vec3(1.) - density * vec3(.55,.426,.25);
+    screen *= 1. - bright * pressure * .21;
+    incidence *= 1. - .56 * bright;
     color = mix(color, screen * transmission + glass * incidence, opening * uOpen);
   }
   color += uOpen * radiance * (1. - .19 * white);

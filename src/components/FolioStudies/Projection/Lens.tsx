@@ -109,7 +109,8 @@ export function Lens({ selection, gate, reduced, height, view }: LensProps) {
       const aim = inspecting ? 1 : 1 - smoothstep(Math.hypot(x, y), ...reach);
       m.focus = damp(m.focus, aim, aim > m.focus ? expand : retreat, dt);
     }
-    const focus = view === "focus" ? reduced ? 1 : smoothstep(m.focus, .029, .976) : Number(view === "glass");
+    const inspection = reduced ? 1 : smoothstep(m.focus, .029, .976);
+    const focus = view === "focus" ? inspection * PROJECTION.magnifier.extent : Number(view === "glass");
     m.x = reduced ? 0 : damp(m.x, clamp(x * 2, -1, 1) * proximity, H.follow, dt);
     m.y = reduced ? 0 : damp(m.y, clamp(y * 2, -1, 1) * proximity, H.follow, dt);
     const bias = film / (projectsData.length - 1) - .5;

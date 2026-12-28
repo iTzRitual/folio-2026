@@ -9,7 +9,7 @@ export const PROJECTION = {
   inactive: { dark: .42, light: .78 },
   focus: 13,
   pointer: { crossingPerSecond: .19, settle: .042, deadline: .275 },
-  magnifier: { reach: [.341, .616], expand: 6.4, retreat: 4.7 },
+  magnifier: { reach: [.341, .616], expand: 6.4, retreat: 4.7, extent: .68 },
   head: {
     x: .749,
     y: .517,
@@ -27,6 +27,6 @@ export const PROJECTION = {
     settle: .12,
     close: .05,
   },
-  core: { film: .563, y: .184, x: -.006 },
+  core: { film: .588, y: .177, x: -.006 },
   glass: { film: 1.085, y: .086, x: .005 },
 } as const;
