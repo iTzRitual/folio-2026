@@ -7,6 +7,7 @@ import { DetailsText } from "@/components/DetailsScene/DetailsText";
 import type { FeaturedProjectsProps } from "@/components/ProjectDirections/types";
 import { CONFIG, FONTS } from "@/config/constants";
 import { PROJECTION as P } from "@/config/studyProjection";
+import { INDEX_TYPE, type IndexType } from "@/config/studyIndexType";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { projectsData } from "@/data/content";
@@ -27,6 +28,7 @@ export interface PictureProps extends ProjectionState {
 type Picture = ProjectionView | ComponentType<PictureProps>;
 
 export interface ListProps extends ProjectionState {
+  type?: IndexType;
   width: number;
   first: number;
   pitch: number;
@@ -42,9 +44,9 @@ export function ProjectRows({ first, ...props }: ListProps) {
   ));
 }
 
-type Props = FeaturedProjectsProps & { view: Picture; listing?: ComponentType<ListProps> };
+type Props = FeaturedProjectsProps & { view: Picture; listing?: ComponentType<ListProps>; type?: IndexType };
 
-export function Projection({ layout, leftX, top, startTrigger, view: Preview, listing: Listing = ProjectRows }: Props) {
+export function Projection({ layout, leftX, top, startTrigger, view: Preview, listing: Listing = ProjectRows, type }: Props) {
   const { pxTo3DWidth: unit, viewport, size } = useHeroLayout();
   const { detailsScrollRef, progressRef, revealProgressRef } = useHeroTransition();
   const reduced = usePrefersReducedMotion();
@@ -52,7 +54,8 @@ export function Projection({ layout, leftX, top, startTrigger, view: Preview, li
   const selection = useRef(createCvSelection());
   const { projectStage: stage, projectLineHeight: pitch } = layout;
   const width = -2 * leftX / unit;
-  const heading = layout.headingFontSize * P.heading;
+  const heading = layout.headingFontSize * P.heading * (type?.heading ?? 1);
+  const offset = type ? -pitch * INDEX_TYPE.kickerOffset * unit : 0;
   const height = Math.min(stage.block * P.head.fit, size.height * P.head.maxHeight, width * P.head.maxWidth);
   const centerY = stage.block * P.head.y;
   const gate = useRef({ visible: false, position: 0 });
@@ -80,11 +83,11 @@ export function Projection({ layout, leftX, top, startTrigger, view: Preview, li
 
   return (
     <group ref={group} position={[leftX, top, 0]}>
-      <DetailsText text={DETAILS_SECTION_HEADINGS.projects} position={[0, 0, 0]}
+      <DetailsText text={DETAILS_SECTION_HEADINGS.projects} position={[0, offset, 0]}
         anchorX="left" anchorY="top" calculatedFontSize={heading * unit} pixelFontSize={heading}
         font={FONTS.karlaLight} fontWeightClass="font-light" role="textPrimary" startTrigger={startTrigger}
         delay={CONFIG.detailsTimings.HEADING_DELAY} letterSpacing={CONFIG.detailsLayout.LETTER_SPACING} />
-      <Listing width={width} first={stage.first} pitch={pitch} selection={selection} gate={gate}
+      <Listing width={width} first={stage.first} pitch={pitch} selection={selection} gate={gate} type={type}
         reduced={reduced} startTrigger={startTrigger} />
       <group position={[width * P.head.x * unit, -centerY * unit, 0]}>
         {typeof Preview === "string" ? (

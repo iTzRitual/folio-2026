@@ -1,4 +1,5 @@
 import { INDEX as L, type ListStyle } from "@/config/studyLists";
+import { INDEX_TYPE, type IndexType } from "@/config/studyIndexType";
 import { projectCaptions, projectsData } from "@/data/content";
 import { measureTextWidth } from "@/lib/textMetrics";
 
@@ -8,25 +9,35 @@ function divide(title: string) {
   return [title.slice(0, pivot).trim(), title.slice(pivot)];
 }
 
-export function projectIndex(style: ListStyle, width: number, pitch: number, ready: boolean) {
+export function projectIndex(style: ListStyle, width: number, pitch: number, ready: boolean, type?: IndexType) {
   const lane = width * L.column;
-  const bold = style !== "reverse";
-  const tracking = L[style].tracking;
-  const note = Math.min(pitch * L.noteMax, Math.max(L.noteMin, width * L.note));
-  const measure = (value: string) => measureTextWidth(value, 100, tracking, ready, bold ? 800 : 300) / 100;
-  const label = (value: string) => measureTextWidth(value, note, L.noteTracking, ready);
+  const bold = !type && style !== "reverse";
+  const weight = type?.weight ?? (bold ? 800 : 300);
+  const tracking = type?.tracking ?? L[style].tracking;
+  const noteTracking = type?.noteTracking ?? L.noteTracking;
+  const minimum = type ? INDEX_TYPE.noteMin : L.noteMin;
+  const note = Math.min(pitch * L.noteMax, Math.max(minimum, width * L.note * (type?.noteScale ?? 1)));
+  const measure = (value: string) => measureTextWidth(value, 100, tracking, ready, weight, type?.family) / 100;
+  const label = (value: string) => measureTextWidth(value, note, noteTracking, ready);
   const inset = style === "reverse" ? pitch * L.reverse.inset
     : style === "counter" ? lane * L.counter.column
     : style === "point" ? pitch * L.point.inset : 0;
   const right = style === "reverse" ? lane - pitch * L.reverse.inset : lane;
-  const gap = note * .68;
+  const gap = note * (type ? INDEX_TYPE.gap : .68);
+  const paired = type?.caption === "pair";
+  const dated = style === "reverse" || type?.caption === "caps";
+  const margin = type ? lane * INDEX_TYPE.sideBearing : 0;
+  const baseline = type ? INDEX_TYPE.captionOffset : style === "point" ? L.point.baseline
+    : style === "expand" ? L.expand.baseline : L.counter.baseline;
   const data = projectsData.map((item, index) => {
     const { title } = item;
     const caption = projectCaptions[item.slug];
     const lite = "litepaper" in item;
     const intro = lite ? "+ " + caption : style === "splice" || style === "reverse" ? caption : "";
-    const detail = lite || !caption ? item.role : caption;
+    const description = lite || !caption ? item.role : caption;
     const year = item.year.replace(" — 20", "–");
+    const credit = paired ? description + "\u2002/\u2002" + year : description;
+    const detail = type?.caption === "caps" ? credit.toUpperCase() : credit;
     const number = String(index + 1).padStart(2, "0");
     const [head, tail] = style === "splice" ? divide(title) : [title, ""];
     const length = measure(title);
@@ -34,14 +45,17 @@ export function projectIndex(style: ListStyle, width: number, pitch: number, rea
     const end = measure(tail);
     const spread = tail ? start + L.splice.cap + 2 * L.splice.space + end - length : 0;
     const extra = intro ? label(intro) + gap : 0;
-    const date = style === "reverse" ? label(year) + gap : 0;
-    const fit = (right - inset - extra - date) / (length + spread);
+    const date = dated ? label(year) + gap : 0;
+    const fit = (right - inset - extra - date - margin) / (length + spread);
     return { item, index, number, head, tail, length, start, end, spread, intro, extra, detail, year, fit };
   });
-  const em = Math.min(pitch * L[style].size, ...data.map(row => row.fit));
+  const em = Math.min(pitch * (type?.size ?? L[style].size), ...data.map(row => row.fit));
   const digit = Math.min(pitch * L.counter.number, (lane * L.counter.column - gap * 2) /
     Math.max(...data.map(row => measure(row.number))));
-  return { style, data, pitch, lane, inset, right, gap, note, em, digit, tracking, bold };
+  return {
+    style, data, pitch, lane, inset, right, gap, note, em, digit, tracking, bold,
+    type, weight, noteTracking, paired, dated, captionOffset: pitch * baseline,
+  };
 }
 
 export type IndexLayout = ReturnType<typeof projectIndex>;
@@ -58,6 +72,7 @@ export function indexRow(layout: IndexLayout, row: IndexEntry, value: number, be
     : style === "counter" ? pitch * L.counter.lift : 0;
   const width = (row.length + value * row.spread) * size;
   const extraX = style === "splice" ? layout.right - row.extra + gap : layout.inset + width + gap;
-  const extraY = style === "splice" ? size * L.splice.raised : lift;
-  return { height, y, size, lift, width, extraX, extraY };
+  const suffix = layout.type?.caption === "caps" ? size * INDEX_TYPE.suffixLift : 0;
+  const extraY = style === "splice" ? size * L.splice.raised : lift + suffix;
+  return { height, y, size, lift: lift + (layout.type?.shift ?? 0) * size, width, extraX, extraY };
 }

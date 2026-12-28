@@ -5,6 +5,7 @@ import { MathUtils, Vector2, type Group, type MeshBasicMaterial, type Texture } 
 import { CurlRevealBlock } from "@/components/DetailsScene/CurlRevealBlock";
 import { CONFIG, FONTS } from "@/config/constants";
 import { INDEX as L } from "@/config/studyLists";
+import { INDEX_TYPE } from "@/config/studyIndexType";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useSweptColor } from "@/context/ThemeContext";
 import { projectCaptions } from "@/data/content";
@@ -35,6 +36,7 @@ function place(x: number, y: number, k = 1) {
 export function Entry({ layout, row, motion, gate, selection, startTrigger, poster, reduced }: Props) {
   const { pxTo3DWidth: unit } = useHeroLayout();
   const { lane, style, note, inset, pitch, em, tracking, bold, right, gap } = layout;
+  const { type, weight, noteTracking, paired, dated } = layout;
   const { index, item, head, tail, intro, detail, year } = row;
   const lite = "litepaper" in item;
   const band = style === "reverse";
@@ -79,11 +81,15 @@ export function Entry({ layout, row, motion, gate, selection, startTrigger, post
     const value = motion.heights[index];
     const before = motion.before[index];
     const light = mainInk.current && mainInk.current.color.r < .5;
-    const inactive = L[style].inactive;
-    const alpha = MathUtils.lerp(light ? Math.sqrt(inactive) : inactive, 1, value);
+    const inactive = type?.inactive ?? L[style].inactive;
+    const lightInk = type ? INDEX_TYPE.lightInk : Math.sqrt(inactive);
+    const alpha = MathUtils.lerp(light ? lightInk : inactive, 1, value);
     if (mainInk.current) mainInk.current.opacity = alpha;
     if (tailInk.current) tailInk.current.opacity = alpha;
     if (noteInk.current) noteInk.current.opacity = light || band ? .98 : .69 + .31 * value;
+    if (dateInk.current && dated && !band) {
+      dateInk.current.opacity = light ? MathUtils.lerp(INDEX_TYPE.dateInk, 1, value) : alpha;
+    }
     if (prism) {
       prism.sweep.value.setY(selection.current.active === index ? (row.length + 3) * motion.shine - 1.5 : -2);
     }
@@ -100,7 +106,7 @@ export function Entry({ layout, row, motion, gate, selection, startTrigger, post
     title.current.position.y = lift * unit;
     title.current.scale.setScalar(size / em);
     const thin = (1 - value) * em * unit * L.thin;
-    if (letters.current && bold) letters.current.strokeWidth = thin;
+    if (letters.current) letters.current.strokeWidth = bold ? thin : 0;
     if (continuation.current) continuation.current.strokeWidth = thin;
     if (end.current) end.current.position.x = (width - row.end * em) * unit;
     if (still.current) {
@@ -118,11 +124,11 @@ export function Entry({ layout, row, motion, gate, selection, startTrigger, post
     }
     if (line.current) {
       const t = style === "counter" ? .79 + .21 * value : value * value;
-      const offset = pitch * (style === "point" ? L.point.baseline : expanded ? L.expand.baseline : L.counter.baseline);
+      const offset = layout.captionOffset;
       line.current.visible = t > .01;
       line.current.position.y = -(offset + (1 - t) * noteSize * .5) * unit;
       if (lineInk.current) lineInk.current.opacity = t;
-      if (dateInk.current) dateInk.current.opacity = t;
+      if (dateInk.current && !dated) dateInk.current.opacity = t;
       if (info.current) {
         info.current.hidden = !line.current.visible;
         info.current.style.transform = place(inset, -offset);
@@ -132,24 +138,24 @@ export function Entry({ layout, row, motion, gate, selection, startTrigger, post
 
   const text = {
     font: FONTS.karlaLight, fontSize: noteSize * unit, anchorX: "left", anchorY: "middle",
-    letterSpacing: L.noteTracking, glyphGeometryDetail: CONFIG.detailsCurl.GLYPH_DETAIL,
+    letterSpacing: noteTracking, glyphGeometryDetail: CONFIG.detailsCurl.GLYPH_DETAIL,
     outlineWidth: band ? 0 : noteSize * unit * L.labelInk, outlineColor: color,
     renderOrder: 1,
   } as const;
   const heading = {
-    ...text, font: bold ? FONTS.karlaExtraBold : FONTS.karlaLight, fontSize: em * unit, letterSpacing: tracking,
+    ...text, font: type?.font ?? (bold ? FONTS.karlaExtraBold : FONTS.karlaLight), fontSize: em * unit, letterSpacing: tracking,
     outlineWidth: 0, strokeOpacity: 0,
   };
   const ink = { color, ...flat, onBeforeCompile: shader };
   const span = band ? lane : (row.length + row.spread) * em + row.extra;
   const start = band ? 0 : inset;
   const mirror = { top: "50%", left: 0, position: "absolute", transformOrigin: "0 50%" } as const;
-  const label = { ...mirror, fontWeight: 300, fontSize: noteSize * screen, letterSpacing: L.noteTracking + "em" };
+  const label = { ...mirror, fontWeight: 300, fontSize: noteSize * screen, letterSpacing: noteTracking + "em" };
   const linkStyle = { color: "transparent", whiteSpace: "nowrap", lineHeight: 1 } as const;
   return (
     <group ref={group} position={[0, -index * pitch * unit, 0]}>
       <group ref={copy} key={style} visible={false}>
-        {band && (
+        {dated && (
           <Text {...text} anchorX="right" position={[right * unit, 0, 0]}>
             {year}
             <meshBasicMaterial ref={dateInk} {...ink} />
@@ -193,7 +199,7 @@ export function Entry({ layout, row, motion, gate, selection, startTrigger, post
               {detail}
               <meshBasicMaterial ref={lineInk} {...ink} />
             </Text>
-            {style !== "counter" && (
+            {style !== "counter" && !paired && !dated && (
               <Text {...text} anchorX="right" position={[right * unit, 0, 0]}>
                 {year}
                 <meshBasicMaterial ref={dateInk} {...ink} />
@@ -212,10 +218,11 @@ export function Entry({ layout, row, motion, gate, selection, startTrigger, post
         style={{ width: lane * screen, height: pitch * screen }}>
         <a data-featured-project={item.slug} className="scene-focus absolute inset-0 cursor-pointer"
           style={linkStyle} href={item.link} target="_blank" rel="noopener noreferrer">
-          <span ref={name} style={{ ...mirror, fontWeight: bold ? 800 : 300, fontSize: em * screen, letterSpacing: tracking + "em" }}>
+          <span ref={name} style={{ ...mirror, fontFamily: type?.family, fontWeight: weight, fontSize: em * screen, letterSpacing: tracking + "em" }}>
             {head}{tail && <span ref={suffix} style={mirror}>{item.title.slice(head.length).startsWith(" ") && <span className="sr-only"> </span>}{tail}</span>}
           </span>
           {intro && !lite && <span ref={node => { tag.current = node; }} style={label}>{intro}</span>}
+          {dated && type && <span style={{ ...label, left: "auto", right: 0, transform: "translateY(-50%)" }}>{year}</span>}
           {sub && <span ref={info} style={{ ...label, pointerEvents: "none" }}>{detail}</span>}
         </a>
         {lite && (

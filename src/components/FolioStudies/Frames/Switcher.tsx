@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { frameStudies } from "@/config/studyFrames";
+import { indexTypes } from "@/config/studyIndexType";
 import { listStudies } from "@/config/studyLists";
 import { mobileComposition } from "@/lib/mobileComposition";
-import { chooseList, stepChoice, useFrameChoice, useListChoice } from "./choice";
+import { chooseList, chooseType, stepChoice, useFrameChoice, useListChoice, useTypeChoice } from "./choice";
 import styles from "./switcher.module.css";
 
 function followLink(design: string) {
@@ -26,7 +27,12 @@ function followLink(design: string) {
 
 export function FrameSwitcher() {
   const current = useFrameChoice();
-  const index = useListChoice();
+  const list = useListChoice();
+  const type = useTypeChoice();
+  const comparingType = type >= 0;
+  const index = comparingType ? type : list;
+  const options = comparingType ? indexTypes : listStudies;
+  const change = comparingType ? chooseType : chooseList;
   const [collapsed, setCollapsed] = useState(false);
   const [compact, setCompact] = useState(false);
 
@@ -42,8 +48,8 @@ export function FrameSwitcher() {
         event.preventDefault();
         if (!event.repeat) {
           const index = Number(event.key);
-          followLink(listStudies[index].id);
-          chooseList(index);
+          if (!comparingType) followLink(listStudies[index].id);
+          change(index);
         }
         return;
       }
@@ -58,16 +64,16 @@ export function FrameSwitcher() {
       window.removeEventListener("resize", resize);
       window.removeEventListener("keydown", press);
     };
-  }, []);
+  }, [change, comparingType]);
 
   if (compact) return null;
   const item = frameStudies[current];
   return (
     <nav className={styles.bar} data-collapsed={collapsed} lang="pl" aria-label="Wariant podglądu projektów">
-      <div className={styles.lists} role="group" aria-label="Układ listy">
-        {listStudies.map((list, i) => (
+      <div className={styles.lists} role="group" aria-label={comparingType ? "Typografia listy" : "Układ listy"}>
+        {options.map((list, i) => (
           <button type="button" key={list.id} aria-pressed={i === index} aria-keyshortcuts={String(i)}
-            onClick={() => chooseList(i)}>
+            onClick={() => change(i)}>
             <span>{i}</span>{list.name}
           </button>
         ))}

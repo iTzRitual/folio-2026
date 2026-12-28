@@ -31,11 +31,12 @@ export function measureTextWidth(
     letterSpacingEm: number,
     fontsReady: boolean,
     fontWeight = 300,
+    family?: string,
 ): number {
     const ctx = fontsReady ? getContext() : null;
     if (!ctx) return text.length * fontPx * ESTIMATED_ADVANCE_EM;
 
-    ctx.font = `${fontWeight} ${fontPx}px ${getFontFamily()}`;
+    ctx.font = `${fontWeight} ${fontPx}px ${family ?? getFontFamily()}`;
     const tracking = letterSpacingEm * fontPx * Math.max(0, text.length - 1);
 
     return ctx.measureText(text).width + tracking;

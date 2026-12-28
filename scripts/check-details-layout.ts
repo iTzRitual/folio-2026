@@ -4,6 +4,7 @@ import { CONFIG } from "@/config/constants";
 import { COMPOSITION } from "@/config/studyComposition";
 import { frameIndex, frameStudies } from "@/config/studyFrames";
 import { listIndex, listStudies } from "@/config/studyLists";
+import { indexTypeChoice, indexTypes } from "@/config/studyIndexType";
 import { projectIndex, indexRow } from "@/components/FolioStudies/ProjectList/layout";
 import { createListMotion, moveIndex } from "@/components/FolioStudies/ProjectList/motion";
 import { lensInspection } from "@/components/FolioStudies/Frames/inspection";
@@ -116,6 +117,27 @@ for (const [i, { id }] of listStudies.entries()) {
                 edge += height;
             }
             assert.ok(Math.abs(edge + pitch / 2 - pitch * index.data.length) < 1e-6);
+        }
+    }
+}
+assert.equal(indexTypeChoice(null), -1);
+assert.equal(indexTypeChoice("unknown"), -1);
+for (const [choice, { id, setting }] of indexTypes.entries()) {
+    assert.equal(indexTypeChoice(id), choice);
+    for (const [width, pitch] of [[818, 56], [1326, 72], [1772, 94], [2100, 88]]) {
+        const index = projectIndex("point", width, pitch, false, setting);
+        assert.equal(index.weight, setting?.weight ?? 800);
+        assert.equal(index.data.filter(row => row.intro.includes("Litepaper")).length, 1);
+        for (const row of index.data) {
+            assert.equal(row.head, row.item.title);
+            assert.equal(row.detail.includes(row.year), index.paired);
+            for (const active of [0, .5, 1]) {
+                const slot = indexRow(index, row, active, 0);
+                assert.equal(slot.y, row.index * pitch);
+                assert.equal(slot.height, pitch);
+                assert.ok(index.inset + slot.width + row.extra <= index.lane + 1e-6);
+                assert.ok(slot.extraX + row.extra - index.gap <= index.lane + 1e-6);
+            }
         }
     }
 }

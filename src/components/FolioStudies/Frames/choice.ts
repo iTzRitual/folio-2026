@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { frameIndex, frameStudies } from "@/config/studyFrames";
+import { indexTypeChoice, indexTypes } from "@/config/studyIndexType";
 import { listIndex, listStudies } from "@/config/studyLists";
 
 const event = "folio-frame-change";
@@ -22,11 +23,29 @@ export function useFrameChoice() {
 }
 
 function currentList() {
-  return listIndex(new URLSearchParams(location.search).get("list"));
+  const query = new URLSearchParams(location.search);
+  return listIndex(indexTypeChoice(query.get("type")) < 0 ? query.get("list") : "point");
 }
 
 export function useListChoice() {
   return useSyncExternalStore(subscribe, currentList, () => 0);
+}
+
+function currentType() {
+  return indexTypeChoice(new URLSearchParams(location.search).get("type"));
+}
+
+export function useTypeChoice() {
+  return useSyncExternalStore(subscribe, currentType, () => -1);
+}
+
+export function chooseType(index: number) {
+  const next = indexTypes[index];
+  if (!next || index === currentType()) return;
+  const url = new URL(location.href);
+  url.searchParams.set("type", next.id);
+  history.replaceState(history.state, "", url);
+  window.dispatchEvent(new Event(event));
 }
 
 export function chooseList(index: number) {

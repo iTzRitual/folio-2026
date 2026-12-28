@@ -6,6 +6,7 @@ import { Cleavage } from "../Projection/Cleavage";
 import { Ribbon } from "../Projection/Ribbon";
 import { useFrameChoice } from "./choice";
 import { Optical } from "./Optical";
+import { useIndexType } from "./useIndexType";
 
 function Picture(props: PictureProps) {
   const view = frameStudies[useFrameChoice()].id;
@@ -15,5 +16,6 @@ function Picture(props: PictureProps) {
 }
 
 export default function Frames(props: FeaturedProjectsProps) {
-  return <Projection {...props} view={Picture} listing={ProjectList} />;
+  const type = useIndexType();
+  return <Projection {...props} view={Picture} listing={ProjectList} type={type} />;
 }
