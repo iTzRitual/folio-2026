@@ -6,7 +6,7 @@ import type { CvFilmProps, FeaturedProjectsProps } from "@/components/ProjectDir
 import type { LoaderProps } from "@/components/Loader";
 import type { DetailsLayout, PortraitLayoutOptions } from "@/lib/detailsLayout";
 import type { RelayState } from "@/components/FolioStudies/Relay/state";
-import type { Composition } from "@/components/FolioStudies/Composition/types";
+import type { Composition, NotesProps } from "@/components/FolioStudies/Composition/types";
 import type { portraitCopyLead } from "@/components/FolioStudies/Portrait/motion";
 import type { createReadingSampling } from "@/components/Effects/CustomAberrationReading";
 import type { readingReveal } from "@/components/DetailsScene/ReadingReveal";
@@ -28,6 +28,7 @@ export interface FolioStudy {
   Film?: StudyFilm;
   Projects?: ComponentType<FeaturedProjectsProps>;
   composition?: Composition;
+  Backdrop?: ComponentType<NotesProps>;
   portrait?: PortraitLayoutOptions & { Film: StudyFilm; copyLead: typeof portraitCopyLead };
   relay?: RelayState;
   experienceInset?: (layout: DetailsLayout, ready: boolean) => number;

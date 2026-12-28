@@ -30,6 +30,7 @@ export default function Space() {
   const study = useFolioStudy();
   const publication = study?.entryProgress;
   const Notes = study?.composition?.Notes;
+  const Backdrop = study?.Backdrop;
   const { progressRef, loopProgressRef } = useHeroTransition();
   const reduced = usePrefersReducedMotion();
   const type = useMemo(() => compose(layout), [layout]);
@@ -61,6 +62,7 @@ export default function Space() {
 
   return (
     <>
+      {Backdrop && <Backdrop frame={frame} />}
       <Glass frame={frame} reduced={reduced} signal={!!publication && !reduced} />
       <Line frame={frame} title="first" size={type.em} place={f => [f.x, f.y, f.size, 1]}>{first}</Line>
       <Line frame={frame} title="last" size={type.em} place={f => [f.surname, f.y, f.size, 1]}>{last}</Line>

@@ -12,6 +12,14 @@ const sheets = {
   interval: { composition: interval },
   counterpoint: { composition: counterpoint },
   trace: { composition: trace },
+  halo: {
+    composition: trace,
+    Backdrop: lazy(() => import("@/components/FolioStudies/LightField").then(module => ({ default: module.Caustic }))),
+  },
+  raster: {
+    composition: trace,
+    Backdrop: lazy(() => import("@/components/FolioStudies/LightField").then(module => ({ default: module.Raster }))),
+  },
   core: { Projects: lazy(() => import("@/components/FolioStudies/Projection")) },
   glass: { Projects: lazy(() => import("@/components/FolioStudies/Projection").then(module => ({ default: module.Through }))) },
 } satisfies Record<EditionId, FolioStudy>;
