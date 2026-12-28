@@ -9,14 +9,16 @@ import Print from "@/components/FolioStudies/Entrance/Print";
 import Wheel from "@/components/FolioStudies/Entrance/Wheel";
 import FilmType from "@/components/FolioStudies/FilmType";
 import Foil from "@/components/FolioStudies/Foil";
-import Power from "@/components/FolioStudies/Power";
+import Power, { PowerSpace } from "@/components/FolioStudies/Power";
 import { APERTURE } from "@/config/studyAperture";
 import { DOT } from "@/config/studyDot";
 import { FOIL } from "@/config/studyFoil";
 import { POWER } from "@/config/studyPower";
 import { SIGNATURE } from "@/config/studySignature";
+import { SPACE } from "@/config/studySpace";
 import { FolioStudyContext, type FolioStudy } from "@/context/FolioStudyContext";
 import { portraitStudy } from "../../folio/[study]/PortraitStudy";
+import { spaceStudy } from "../../folio/[study]/SpaceStudy";
 import Home from "../../../page";
 import type { EntryId } from "./entries";
 
@@ -28,6 +30,7 @@ const openings: Record<EntryId, NonNullable<FolioStudy["Loading"]>> = {
   foil: props => <Entrance {...props} Visual={Foil} />,
   power: props => <Entrance {...props} Visual={Power} />,
   "power-meter": props => <Entrance {...props} Visual={Power} percentage />,
+  "power-space": props => <Entrance {...props} Visual={PowerSpace} percentage />,
   dot: props => <Entrance {...props} Visual={Dot} />,
   film: props => <Entrance {...props} Visual={FilmType} />,
 };
@@ -38,6 +41,7 @@ const transfers: Partial<Record<EntryId, NonNullable<FolioStudy["entryProgress"]
   film: signature,
   power: signature,
   "power-meter": { ...signature, hint: POWER.meter.handoff },
+  "power-space": { first: SPACE.signal.open[1], last: SPACE.signal.open[1], hint: POWER.meter.handoff },
   wheel: signature,
   dot: DOT.handoff,
 };
@@ -45,7 +49,7 @@ const transfers: Partial<Record<EntryId, NonNullable<FolioStudy["entryProgress"]
 export function Entry({ id }: { id: EntryId }) {
   const clock = useRef(0);
   const study = useMemo(() => ({
-    ...portraitStudy,
+    ...(id === "power-space" ? spaceStudy : portraitStudy),
     Loading: openings[id],
     entryProgress: {
       read: () => clock.current,

@@ -6,6 +6,7 @@ import { MathUtils } from "three";
 import { CONFIG } from "@/config/constants";
 import { SPACE } from "@/config/studySpace";
 import { useAnimationContext } from "@/context/AnimationContext";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { heroContent } from "@/data/content";
@@ -26,6 +27,7 @@ export default function Space() {
   const layout = useHeroLayout();
   const { leftX, rightX, viewport } = layout;
   const { startTrigger } = useAnimationContext();
+  const publication = useFolioStudy()?.entryProgress;
   const { progressRef, loopProgressRef } = useHeroTransition();
   const reduced = usePrefersReducedMotion();
   const type = useMemo(() => compose(layout), [layout]);
@@ -40,7 +42,9 @@ export default function Space() {
     else intro.current = Math.min(1, Math.max(progress * 4, intro.current + Math.min(delta, .07) / duration));
     const previous = frame.current;
     if (previous?.type === type && previous.entry === intro.current && previous.progress === progress && previous.alpha === alpha) return;
-    frame.current = { ...type.at(progress, intro.current), type, entry: intro.current, progress, alpha };
+    publication?.publish(intro.current);
+    const pose = type.at(progress, publication ? 1 : intro.current);
+    frame.current = { ...pose, type, entry: intro.current, progress, alpha };
   }, -3);
 
   const width = rightX - leftX;
@@ -56,7 +60,7 @@ export default function Space() {
 
   return (
     <>
-      <Glass frame={frame} reduced={reduced} />
+      <Glass frame={frame} reduced={reduced} signal={!!publication && !reduced} />
       <Line frame={frame} title="first" size={type.em} place={f => [f.x, f.y, f.size, 1]}>{first}</Line>
       <Line frame={frame} title="last" size={type.em} place={f => [f.surname, f.y, f.size, 1]}>{last}</Line>
       <Line frame={frame} size={roleSize} color="textStacked" place={f => [

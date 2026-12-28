@@ -39,9 +39,10 @@ function lettering() {
 interface GlassProps {
   frame: RefObject<Frame | null>;
   reduced: boolean;
+  signal: boolean;
 }
 
-export function Glass({ frame, reduced }: GlassProps) {
+export function Glass({ frame, reduced, signal }: GlassProps) {
   const { nodes } = useGLTF(CONFIG.model.MODEL_URL, "/draco/");
   const environment = useEnvironment({ files: CONFIG.workstation.ENVIRONMENT_URL });
   const { x, y, z } = useDebugSettings().skullRotation;
@@ -65,6 +66,7 @@ export function Glass({ frame, reduced }: GlassProps) {
     uTime: { value: 0 },
     uMotion: { value: 0 },
     uPresence: { value: 0 },
+    uBeam: { value: new Vector2(1, 1) },
   }), [surface, map, environment]);
 
   useFrame(({ pointer }, delta) => {
@@ -85,7 +87,7 @@ export function Glass({ frame, reduced }: GlassProps) {
     target.y = damp(target.y, clamp(dy * 2, -1, 1) * strength, glass.response, dt);
     if (!reduced) target.time += dt;
     const time = target.time * CONFIG.model.IDLE_ROTATION_SPEED;
-    const enter = (1 - f.entry) ** 3;
+    const enter = signal ? 1 - smoothstep(f.entry, ...SPACE.signal.turn) : (1 - f.entry) ** 3;
     const motion = reduced ? 0 : 1 - f.closing;
     const light = (target.x + .14 * Math.sin(time) - enter) * motion;
     const yaw = glass.yaw + motion * (glass.cursorYaw * target.x + glass.drift * Math.sin(time) - .38 * enter)
@@ -105,7 +107,11 @@ export function Glass({ frame, reduced }: GlassProps) {
     u.uLight.value.set(light, target.y * motion);
     u.uTime.value = target.time;
     u.uMotion.value = motion;
-    u.uPresence.value = f.alpha * smoothstep(f.entry, 0, .48) * (1 - smoothstep(f.progress, close.fade, close.disappear));
+    const presence = signal ? 1 : smoothstep(f.entry, 0, .48);
+    u.uPresence.value = f.alpha * presence * (1 - smoothstep(f.progress, close.fade, close.disappear));
+    if (signal && f.entry < SPACE.signal.vertical[1]) {
+      u.uBeam.value.set(smoothstep(f.entry, ...SPACE.signal.horizontal), smoothstep(f.entry, ...SPACE.signal.vertical));
+    } else u.uBeam.value.set(1, 1);
   }, -2);
 
   if (!surface || !map) return null;

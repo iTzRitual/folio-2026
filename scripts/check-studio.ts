@@ -11,8 +11,10 @@ import { typeset } from "@/components/FolioStudies/Entrance/signature";
 import { numeral, wheelPose } from "@/components/FolioStudies/Entrance/wheelPose";
 import { billboard, foilPose, followReflection, plate } from "@/components/FolioStudies/Foil/motion";
 import { FOIL } from "@/config/studyFoil";
-import { advanceSplit, meterPose, powerPose, scanPosition } from "@/components/FolioStudies/Power/motion";
+import { advanceSplit, meterPose, powerPose, scanPosition, spacePose } from "@/components/FolioStudies/Power/motion";
+import { first as givenName, spaceTitle } from "@/components/FolioStudies/Space/layout";
 import { OFFSET } from "@/config/studyOffset";
+import { SPACE } from "@/config/studySpace";
 import { POWER } from "@/config/studyPower";
 import { DOT } from "@/config/studyDot";
 import { GLYPH_EM, positions } from "@/config/studyLetterforms";
@@ -613,6 +615,36 @@ for (const [width, height] of [[390, 844], [980, 768], [1360, 850], [1920, 820],
   }
 }
 console.log("PASS: CRT percentage opens into the hero hint at the same right edge before transferring to WebGL.");
+
+for (const [width, height] of [[980, 768], [1201, 1200], [1360, 850], [1920, 820], [3440, 1080]]) {
+  const layout = typeset(width, height);
+  const margin = (width - layout.width) / 2;
+  const { karla, signal } = SPACE;
+  const title = spaceTitle(margin, width - margin);
+  const firstEdge = karla.firstEnd + (givenName.length - 1) * karla.tracking + karla.outline;
+  const lastEdge = karla.lastBearing - karla.outline;
+  assert.deepEqual(spacePose(layout, 0, 0), powerPose(layout, 0, 0));
+  assert.ok(signal.open[1] < SIGNATURE.travel.ink[0]);
+  assert.ok(signal.paper[1] < signal.vertical[0]);
+  for (const lead of [0, .3, .7, 1]) {
+    let gap = 0;
+    for (let frame = 0; frame <= 120; frame++) {
+      const { first, last } = spacePose(layout, frame / 120, lead);
+      assert.equal(first.size, last.size);
+      assert.equal(first.y, last.y);
+      const next = last.x + last.size * lastEdge - (first.x + first.size * firstEdge);
+      assert.ok(next > 0 && next >= gap - 1e-8);
+      gap = next;
+    }
+    const pose = spacePose(layout, signal.open[1], lead);
+    assert.ok(Math.abs(gap - SPACE.gap * title.em) < 1e-8);
+    assert.ok(Math.abs(pose.first.x - title.x) < 1e-8);
+    assert.ok(Math.abs(pose.last.x - title.surname) < 1e-8);
+    assert.ok(Math.abs(pose.first.size - title.em) < 1e-8);
+    assert.ok(Math.abs(pose.first.y - title.em * karla.cap / 2 - height * SPACE.center) < 1e-8);
+  }
+}
+console.log("PASS: CRT words share one baseline as they part and land on the glass hero at every loading speed.");
 
 for (const [width, height] of [[980, 768], [1201, 1200], [1360, 850], [1920, 820], [3440, 1080]]) {
   const layout = typeset(width, height);

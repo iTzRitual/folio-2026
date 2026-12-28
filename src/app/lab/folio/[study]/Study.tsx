@@ -5,6 +5,7 @@ import type { Texture } from "three";
 import { FolioStudyContext, type FolioStudy } from "@/context/FolioStudyContext";
 import imprint from "@/components/FolioStudies/Imprint";
 import Home from "../../../page";
+import { spaceStudy } from "./SpaceStudy";
 import type { StudyId } from "./studies";
 
 const Offset = lazy(() => import("@/components/FolioStudies/Offset"));
@@ -28,12 +29,7 @@ const studies: Record<StudyId, FolioStudy | StudyProvider> = {
     steadyTitle: true,
   },
   optic: { Film: Optic },
-  space: {
-    Hero: lazy(() => import("@/components/FolioStudies/Space")),
-    Film: Optic,
-    hideMobileOrbit: true,
-    steadyTitle: true,
-  },
+  space: spaceStudy,
   imprint: { Hero: Offset, Film: Optic, loopShader: imprint },
   portrait: { Provider: lazy(() => import("./PortraitStudy")) },
   relay: { Provider: lazy(() => import("./RelayStudy")) },

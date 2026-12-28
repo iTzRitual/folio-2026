@@ -1,8 +1,10 @@
 import { OFFSET } from "@/config/studyOffset";
 import { POWER } from "@/config/studyPower";
 import { SIGNATURE } from "@/config/studySignature";
+import { SPACE } from "@/config/studySpace";
 import { heroContent } from "@/data/content";
 import { mix, smooth, typeset, type SignatureLayout } from "../Entrance/signature";
+import { spaceTitle } from "../Space/layout";
 
 export const [first, last] = heroContent.title.split(" ");
 const { artboard, axis, fieldHeight, span, travel } = POWER;
@@ -32,9 +34,9 @@ export function plateTransform({ cx, cy }: SignatureLayout) {
 
 type Word = SignatureLayout["first"];
 
-export function meterPose(layout: SignatureLayout, reveal: number) {
+export function meterPose(layout: SignatureLayout, reveal: number, hint: number = OFFSET.hintSize) {
   const { meter } = POWER;
-  const size = layout.width * OFFSET.hintSize;
+  const size = layout.width * hint;
   const spread = smooth(reveal, ...meter.spread);
   return {
     size,
@@ -52,10 +54,29 @@ export function advanceSplit(split: number, loading: number, ms: number) {
   return Math.max(split, Math.min(target, split + step));
 }
 
-export function powerPose(layout: SignatureLayout, reveal: number, split = 1) {
+function signature(layout: SignatureLayout) {
   const { cx, cy } = layout;
   const size = Math.min(cx * 2, layout.height * width / height) * face;
   const x = cx - size * (inkWidth / 2 + OFFSET.karlaBearing);
+  return { x, surname: x + advance * size, size, y: cy + size * axis };
+}
+
+export function spacePose(layout: SignatureLayout, reveal: number, split: number) {
+  const { signal, center, karla } = SPACE;
+  const start = signature(layout);
+  const target = spaceTitle(layout.cx - layout.width / 2, layout.cx + layout.width / 2);
+  const open = smooth(reveal, ...signal.open);
+  const t = 1 - (1 - signal.lead * split) * (1 - open) ** signal.ease;
+  const size = mix(start.size, target.em, t);
+  const y = mix(start.y, layout.height * center + target.em * karla.cap / 2, t);
+  return {
+    first: { x: mix(start.x, target.x, t), y, size },
+    last: { x: mix(start.surname, target.surname, t), y, size },
+  };
+}
+
+export function powerPose(layout: SignatureLayout, reveal: number, split = 1) {
+  const { x, surname, size } = signature(layout);
   const lead = travel.overlap * split;
 
   function phase([start, end]: readonly [number, number]) {
@@ -66,14 +87,14 @@ export function powerPose(layout: SignatureLayout, reveal: number, split = 1) {
     if (t === 1) return target;
     const spread = t * t;
     const scale = mix(size, target.size, spread);
-    const center = mix(cy, target.y - target.size * axis, 1 - (1 - t) ** vertical);
+    const center = mix(layout.cy, target.y - target.size * axis, 1 - (1 - t) ** vertical);
     const arc = direction * size * travel.clearance * 4 * t * (1 - t);
     return { x: mix(left, target.x, spread), y: center + scale * axis + arc, size: scale };
   }
 
   return {
     first: place(layout.first, x, phase(SIGNATURE.travel.first), travel.lift, -1),
-    last: place(layout.last, x + advance * size, phase(SIGNATURE.travel.last), travel.drop, 1),
+    last: place(layout.last, surname, phase(SIGNATURE.travel.last), travel.drop, 1),
   };
 }
 

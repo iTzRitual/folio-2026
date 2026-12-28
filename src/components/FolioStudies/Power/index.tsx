@@ -5,11 +5,12 @@ import { CONFIG } from "@/config/constants";
 import { OFFSET } from "@/config/studyOffset";
 import { POWER } from "@/config/studyPower";
 import { SIGNATURE } from "@/config/studySignature";
+import { SPACE } from "@/config/studySpace";
 import { heroContent } from "@/data/content";
 import type { OpeningProps } from "../Entrance";
 import { smooth, type SignatureLayout } from "../Entrance/signature";
 import { useOpeningFrame } from "../Entrance/useOpeningFrame";
-import { advanceSplit, field, first, last, meterPose, opening, plateTransform, powerPose, printWord, scanPosition } from "./motion";
+import { advanceSplit, field, first, last, meterPose, opening, plateTransform, powerPose, printWord, scanPosition, spacePose } from "./motion";
 import css from "./Power.module.css";
 
 const { em, ink, travel } = SIGNATURE;
@@ -18,14 +19,19 @@ const drive = {
   "--plate": field.width,
   "--span": POWER.span,
 } as CSSProperties;
-const meterStyle = {
-  top: `${OFFSET.footer * 100}%`,
-  letterSpacing: `${CONFIG.professionLabel.LETTER_SPACING}em`,
-};
 const initial = scanPosition(0);
 const shift = (percent: number) => `translateY(${percent}%)`;
 
-export default function Power(props: OpeningProps) {
+export function PowerSpace(props: OpeningProps) {
+  return <Power {...props} space />;
+}
+
+export default function Power({ space, ...props }: OpeningProps & { space?: boolean }) {
+  const backdrop = space ? SPACE.signal.paper : travel.paper;
+  const meterStyle = {
+    top: `${(space ? SPACE.footer : OFFSET.footer) * 100}%`,
+    letterSpacing: `${CONFIG.professionLabel.LETTER_SPACING}em`,
+  };
   const meter = useRef<HTMLDivElement>(null);
   const digits = useRef<HTMLSpanElement>(null);
   const readout = useRef({ layout: null as SignatureLayout | null, percent: 0, reveal: 0 });
@@ -55,7 +61,7 @@ export default function Power(props: OpeningProps) {
         last.percent = percent;
       }
       if (layout !== last.layout || reveal !== last.reveal) {
-        const pose = meterPose(layout, reveal);
+        const pose = meterPose(layout, reveal, space ? SPACE.hint : OFFSET.hintSize);
         if (layout !== last.layout) {
           dial.style.right = `${pose.right}px`;
           dial.style.fontSize = `${pose.size}px`;
@@ -86,7 +92,7 @@ export default function Power(props: OpeningProps) {
     if (prev.layout !== layout) plate.current!.setAttribute("transform", plateTransform(layout));
     else if (prev.reveal === reveal && prev.split === split) return;
 
-    const frame = powerPose(layout, reveal, split);
+    const frame = space ? spacePose(layout, reveal, split) : powerPose(layout, reveal, split);
     given.current!.setAttribute("transform", printWord(frame.first));
     family.current!.setAttribute("transform", printWord(frame.last));
     prev.layout = layout;
@@ -97,9 +103,9 @@ export default function Power(props: OpeningProps) {
       if (reveal >= POWER.sweep[1]) raster.current!.hidden = true;
       else raster.current!.style.opacity = String(1 - smooth(reveal, ...POWER.sweep));
     }
-    if (prev.reveal < travel.paper[1] && reveal >= travel.paper[1]) screen.current!.dataset.locked = "";
+    if (prev.reveal < backdrop[1] && reveal >= backdrop[1]) screen.current!.dataset.locked = "";
     surface.current!.style.opacity = String(1 - smooth(reveal, ...travel.ink));
-    paper.current!.style.opacity = String(1 - smooth(reveal, ...travel.paper));
+    paper.current!.style.opacity = String(1 - smooth(reveal, ...backdrop));
     prev.reveal = reveal;
   });
 

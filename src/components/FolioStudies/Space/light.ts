@@ -33,6 +33,7 @@ uniform vec2 uLight;
 uniform float uTime;
 uniform float uMotion;
 uniform float uPresence;
+uniform vec2 uBeam;
 
 ${radiance}
 
@@ -129,6 +130,19 @@ void main() {
   vec3 lightGlass = mix(color, bg * vec3(.86,.917,.98), transmission + .034);
   lightGlass *= 1. - .68 * fresnel;
   color = mix(color + ink, lightGlass * (1. - min(vec3(.94), ink * 1.15)), paper);
+  if (uBeam.y < 1.) {
+    float halfWidth = .51 * uBeam.x;
+    float halfHeight = .005 + .58 * (1. - pow(1. - uBeam.y, 1.55));
+    float bend = 4. * uBeam.y * (1. - uBeam.y);
+    float d = abs(p.y) - halfHeight + bend * (.27 * p.x * p.x - .041 * p.z);
+    float lineX = p.x + ${SPACE.glass.offsetX} + .055 * (1. - uBeam.x);
+    float edge = smoothstep(-.003, .035, halfWidth - abs(lineX)) * (1. - smoothstep(-.007, .01, d));
+    float phosphor = strip(d, .003, .016) + .29 * strip(d, .016, .096);
+    float raster = .5 + .5 * cos(p.y * 396.);
+    color *= 1. - .22 * raster * (1. - uBeam.y);
+    vec3 beam = mix(vec3(.54,.79,1.15), vec3(.08,.26,.56), paper);
+    color = mix(bg, color + (beam - paper * color) * phosphor, edge * smoothstep(0., .08, uBeam.x));
+  }
   gl_FragColor = vec4(mix(bg, color, uPresence), 1.);
   #include <colorspace_fragment>
 }

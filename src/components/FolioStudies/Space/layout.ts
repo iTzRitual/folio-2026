@@ -15,15 +15,24 @@ const advance = karla.firstAdvance + karla.spaceAdvance + (first.length + 1) * k
 const closedGap = advance + lastStart - firstEnd;
 const span = firstEnd - firstStart + SPACE.gap + lastEnd - lastStart;
 
+function surname(edge: number, size: number, gap: number) {
+  return edge + (gap - lastStart) * size;
+}
+
+export function spaceTitle(leftX: number, rightX: number) {
+  const em = (rightX - leftX) / span;
+  const x = leftX - em * firstStart;
+  return { em, x, surname: surname(x + firstEnd * em, em, SPACE.gap) };
+}
+
 export function compose(layout: HeroLayoutContextType) {
   const { leftX, rightX, viewport, titleSettledBottomY, titleSettledFontSize, titleFontSize } = layout;
-  const em = (rightX - leftX) / span;
+  const { em, x: initialX } = spaceTitle(leftX, rightX);
   const centerY = viewport.height * (.5 - SPACE.center);
   const titleY = titleSettledBottomY + titleSettledFontSize;
   const titleX = leftX - titleFontSize * CONFIG.title.VISUAL_FONT_CORRECTION_X;
   const capCenter = karla.baseline - karla.cap / 2;
   const initialY = centerY + em * capCenter;
-  const initialX = leftX - em * firstStart;
 
   return {
     em,
@@ -38,7 +47,7 @@ export function compose(layout: HeroLayoutContextType) {
       const edge = x + firstEnd * size;
       return {
         x, y, size, closing,
-        surname: edge + (gap - lastStart) * size,
+        surname: surname(edge, size, gap),
         glassX: edge + gap * size / 2,
         glassY: y - size * capCenter,
       };

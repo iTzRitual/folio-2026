@@ -19,6 +19,16 @@ export const SPACE = {
   caption: .0168,
   hint: .014,
   footer: .912,
+  signal: {
+    lead: .125,
+    open: [.015, .528],
+    ease: 1.55,
+    paper: [.085, .245],
+    horizontal: [.172, .49],
+    vertical: [.35, .76],
+    turn: [.25, .923],
+    copy: [.346, .776],
+  },
   entry: {
     first: 1.15,
     repeat: .79,
