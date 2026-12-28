@@ -95,6 +95,21 @@
   box-shadow: -2px 0 #53f5ff, 2px 0 #ff4288;
 }
 .draw:not([data-drawing]) > * { opacity: 0; transition: opacity .2s ease-out }
+.gauge {
+  position: absolute;
+  top: 46%;
+  left: calc(50% + min(22vw, 240px));
+  height: clamp(94px, 18vh, 156px);
+  width: auto;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px #000b);
+}
+.gauge g {
+  transform: translateY(var(--lean, 0px));
+  fill: var(--acid);
+}
+.gauge[data-warning] g { fill: #ff654d }
 .pointer {
   position: absolute;
   width: clamp(12px, 1.15vw, 20px);
@@ -230,6 +245,7 @@
 .timing th:last-child { width: 24px }
 .timing th:nth-child(2) { text-align: left }
 .timing td div { color: #d3d8e2; font-weight: 500; text-transform: none; font-size: 13px; min-height: 25px }
+.points { display: block; color: var(--acid); font-size: 10px; margin-top: 3px }
 .timing .flick { width: 29px; height: 29px }
 .wait { color: #b3bac8 }
 .guide dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; font-size: 11px }

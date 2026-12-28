@@ -1,5 +1,6 @@
 import { SKATE } from "@/config/skate";
 import { SKATE_GESTURE } from "@/config/skateGesture";
+import { MANUAL_TRICKS } from "@/config/skateGrind";
 import { FLIPS } from "@/config/skateTricks";
 import type { SkateFlick, SkateInput } from "./input";
 import { StrokeMotion, type StrokePoint } from "./trace";
@@ -198,12 +199,14 @@ export class FlickDrag extends FlickStroke {
 }
 
 export class BalanceDrag {
-  private mode: "grind" | "manual" = "grind";
+  private mode: "grind" | "manual" | "balance" = "grind";
+  private origin?: number;
   private id = 0;
   private readonly motion = new StrokeMotion("mouse");
 
   constructor(private readonly input: SkateInput, private x: number, private y: number) {
-    input.set("grind", true);
+    if (input.balancing()) this.mode = "balance";
+    else input.set("grind", true);
   }
 
   resume(x: number, y: number) {
@@ -217,21 +220,30 @@ export class BalanceDrag {
   add(x: number, y: number, at?: number) {
     if (this.input.onLip()) return;
     const dx = x - this.x, dy = y - this.y;
+    if (this.input.balancing()) {
+      const travel = y - (this.origin ?? this.y);
+      this.input.balance.drag = Math.max(-1, Math.min(1, travel / SKATE.balance.mouseTravel));
+      return;
+    }
+    if (this.mode === "balance") return;
     const energy = this.motion.sample(x, y, at);
     const { trace } = this.input;
     if (!this.input.held(this.mode)) return;
-    if (!this.id && !this.input.charging && dy >= manual && dy >= Math.abs(dx) * manualSlope)
-      this.id = trace.begin("mouse");
+    const vertical = Math.abs(dy) >= manual && Math.abs(dy) >= Math.abs(dx) * manualSlope;
+    if (!this.id && !this.input.charging && vertical) this.id = trace.begin("mouse");
     trace.point(this.id, dx, dy, energy);
-    if (this.mode === "manual" || dy < manual || dy < Math.abs(dx) * manualSlope) return;
+    if (this.mode === "manual" || !vertical) return;
     this.input.set("grind", false);
     this.mode = "manual";
-    this.input.set("manual", true);
-    if (trace.drawing(this.id)) trace.label = "Manual";
+    this.input.holdManual(dy < 0);
+    this.origin = y;
+    if (trace.drawing(this.id)) trace.label = dy < 0 ? MANUAL_TRICKS.noseManual.name : MANUAL_TRICKS.manual.name;
   }
 
   finish(cancel = false) {
     const { trace } = this.input;
+    this.input.balance.drag = 0;
+    if (this.mode === "balance") return;
     if (cancel) this.input.cancelHold(this.mode);
     else this.input.set(this.mode, false);
     if (!trace.drawing(this.id)) return;

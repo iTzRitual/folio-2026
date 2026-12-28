@@ -18,6 +18,14 @@ export const SKATE = {
     routeGrace: 2.12,
     markerDuration: 1.65,
   },
+  balance: {
+    tap: .19, pair: .3, landingBuffer: .25, engage: .6, release: .27,
+    tapResponse: .085, mouseTravel: 46, deadZone: .12,
+    drift: .38, wobble: .21, frequency: 4.8, instability: 1.05, growth: .16,
+    response: 8, correction: 2.45, warning: .69,
+    manualTilt: .08, grindTilt: .045, coast: .32,
+    hold: { manual: 12, noseManual: 15, grind: 22 },
+  },
   ride: {
     tick: 1 / 120,
     maxFrame: .15,
@@ -81,7 +89,6 @@ export const SKATE = {
     grindSpeed: .12,
     lockout: .16,
     manualSpeed: .105,
-    maxManual: 2.7,
     bailTime: .56,
     wallSpeed: .18,
     wallKick: .36,

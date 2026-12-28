@@ -1,6 +1,7 @@
 import { SKATE } from "@/config/skate";
 import { SKATE_GRIND } from "@/config/skateGrind";
 import type { FLIPS } from "@/config/skateTricks";
+import { BalanceInput } from "./balance";
 import { SkateTrace } from "./trace";
 
 const keys = {
@@ -24,6 +25,8 @@ const { push: timing, tick: dt } = SKATE.ride;
 
 export class SkateInput {
   readonly trace = new SkateTrace();
+  readonly balance = new BalanceInput();
+  private heldEnd = 1;
   private steer = 0;
   private stickSide = 0;
   private turn = 0;
@@ -48,7 +51,7 @@ export class SkateInput {
   private readonly taps = new Set<SkateAction>();
   private release?: Flick;
 
-  constructor(readonly onLip: () => boolean = () => false) {}
+  constructor(readonly onLip: () => boolean = () => false, readonly balancing: () => boolean = () => false) {}
 
   get x() { return Number(this.wants("right")) - Number(this.wants("left")) || this.steer; }
   get turnTap() { return this.turn; }
@@ -66,14 +69,33 @@ export class SkateInput {
   get chargeId() { return this.chargeEpoch; }
   get nose() { return this.queue[0]?.nose ?? this.held("nose"); }
   get railWeight() { return this.charging ? this.weight : 0; }
+  get brake() { return this.wants("brake") || (this.held("up") && this.held("down")); }
+  get manualTap() { return this.balance.manual(this.tick); }
+  get manualEnd() { return this.wants("manual") ? this.heldEnd : this.manualTap; }
+  get correction() { return this.balance.correction(this.heldDrive, this.tick); }
   get grindReleased() { return this.letGo; }
 
-  waitForRelease() {
+  holdManual(nose: boolean) {
+    this.set("manual", true);
+    this.heldEnd = nose ? -1 : 1;
+  }
+
+  private clearDrive() {
     this.until.delete("up");
     this.until.delete("down");
-    this.blockedDrive = Math.sign(this.heldDrive);
     this.impulse = 0;
     this.pressedAt = this.releasedAt = -Infinity;
+  }
+
+  beginBalance() {
+    this.balance.reset();
+    this.clearDrive();
+    if (Math.abs(this.steer) >= SKATE_GRIND.turnRelease) this.stickSide = Math.sign(this.steer);
+  }
+
+  waitForRelease() {
+    this.clearDrive();
+    this.blockedDrive = Math.sign(this.heldDrive);
   }
 
   aimRail(x: number, y: number, threshold: number) {
@@ -95,6 +117,13 @@ export class SkateInput {
     if (this.heldDrive * this.blockedDrive > 0) return;
     this.blockedDrive = 0;
     const active = this.held("up") || -this.drive >= (this.forward ? timing.release : timing.engage);
+    const balancing = this.balancing();
+    if (this.brake || this.onLip()) this.balance.reset();
+    else this.balance.sample(this.heldDrive, this.tick, balancing);
+    if (balancing || this.manualTap) {
+      this.forward = active;
+      return this.clearDrive();
+    }
     if (this.held("down") || this.held("brake") || this.drive > timing.release) {
       this.forward = active;
       this.impulse = 0;
@@ -156,7 +185,7 @@ export class SkateInput {
 
   private bufferDirection(action: SkateAction, active: Set<SkateAction>, until: Map<SkateAction, number>) {
     const reverse = opposite[action];
-    if (!reverse) return;
+    if (!reverse || ((action === "up" || action === "down") && this.balancing())) return;
     until.delete(reverse);
     if (active.has(reverse)) {
       until.delete(action);
@@ -196,7 +225,10 @@ export class SkateInput {
     this.taps.add(action);
     if (action === "jump" || action === "nose") this.release = undefined;
     this.bufferDirection(action, this.active, this.until);
-    if (action === "manual") this.until.delete("grind");
+    if (action === "manual") {
+      this.heldEnd = 1;
+      this.until.delete("grind");
+    }
     if (action === "grind") this.until.delete("manual");
     if (action === "grind" || action === "manual" || action === "brake") {
       this.until.set(action, this.tick + hold);
@@ -233,6 +265,7 @@ export class SkateInput {
       this.active.clear();
       this.stick(0, 0);
     }
+    this.balance.reset();
     this.until.clear();
     this.spinUntil.clear();
     this.queue.length = 0;

@@ -29,7 +29,7 @@ function approach(offset: number, reverse = false, distance = .082) {
     assert.equal(board.mode, "grind", JSON.stringify({ offset, reverse, board, events }));
   };
   const tricks = () => events.flatMap(event => event.type === "trick" ? [event.name] : []);
-  return { input, board, step, land, tricks, events };
+  return { game, input, board, step, land, tricks };
 }
 
 for (const reverse of [false, true]) {
@@ -37,7 +37,7 @@ for (const reverse of [false, true]) {
     [0, 0, "50-50 Grind"], [.012, 6, "Nosegrind"], [-.012, 6, "5-0 Grind"],
     [0, 15, "Boardslide"], [.028, 15, "Noseslide"], [-.024, 15, "Tailslide"],
   ] as const) {
-    const { board, input, step, land, tricks } = approach(offset, reverse);
+    const { game, board, input, step, land, tricks } = approach(offset, reverse);
     input.set("up", true);
     const mouse = new FlickPointer(input);
     mouse.sample(1, 200, 200);
@@ -50,6 +50,9 @@ for (const reverse of [false, true]) {
     assert.equal(input.trace.label, "Ollie");
     step(26);
     assert.equal(board.mode, "grind");
+    const point = game.grindPoint;
+    assert(point && point.z === rail.z1 && point.y === rail.y);
+    if (spin === 6) assert.equal(Math.sign(point.x - board.x), Math.sign(offset) * (reverse ? -1 : 1));
     if (offset) assert.equal(Math.sign(board.pitch), -Math.sign(offset));
     if (spin === 15 && offset) assert(Math.abs(board.z - rail.z1) > .023);
     else assert(Math.abs(board.z - rail.z1) < .001);

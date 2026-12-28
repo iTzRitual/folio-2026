@@ -20,7 +20,8 @@ export function Sparks({ run }: { run: SkateSession }) {
     const dt = Math.min(delta, .05);
     const state = pool.current;
     const b = run.game.board;
-    if (b.mode === "grind" && !run.leaving) {
+    const point = run.game.grindPoint;
+    if (point && !run.leaving) {
       const speed = Math.hypot(b.vx, b.vz) || 1;
       const dx = b.vx / speed, dz = b.vz / speed;
       state.carry += dt * rate;
@@ -30,9 +31,9 @@ export function Sparks({ run }: { run: SkateSession }) {
         state.carry--;
         const scatter = (Math.random() - .5) * .26;
         const trail = .16 + Math.random() * .52;
-        p.x = b.x - dx * .012;
-        p.y = b.y + .002 - b.vy / speed * .012;
-        p.z = b.z - dz * .012;
+        p.x = point.x;
+        p.y = point.y + .002;
+        p.z = point.z;
         p.vx = -b.vx * trail - dz * scatter;
         p.vy = Math.random() * .25 - b.vy * trail;
         p.vz = -b.vz * trail + dx * scatter;

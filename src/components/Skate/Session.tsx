@@ -104,6 +104,12 @@ function cameraRig(run: SkateSession) {
         pose(feed.camera, lens.chase, world);
         feed.dirty = true;
       }
+      if (run.gauge && run.game.balancing) {
+        const { position } = run.game.balance;
+        run.gauge.style.setProperty("--lean", (position * 45).toFixed(1) + "px");
+        run.gauge.setAttribute("aria-valuenow", String(Math.round(position * 100)));
+        run.gauge.toggleAttribute("data-warning", Math.abs(position) >= SKATE.balance.warning);
+      }
       if (!pointer || focused || !run.started) return;
       localEye.copy(camera.position).applyMatrix4(matrix.copy(world).invert());
       const concealed = b.mode === "fall" || run.rebuild.remaining > SKATE.fall.rebuild / 2 ||

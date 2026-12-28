@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { MANUAL_TRICKS, RAIL_TRICKS } from "@/config/skateGrind";
 import { FLIPS } from "@/config/skateTricks";
 import { useInputMode } from "@/hooks/useInputMode";
 import { lines, noseName } from "@/lib/skate/book";
@@ -141,24 +142,48 @@ function Flips({ run, pad, touch }: Page) {
 }
 
 type TimingMove = typeof lines[number][1];
+const contacts = { ...RAIL_TRICKS, ...MANUAL_TRICKS };
+
+function isContact(move: TimingMove): move is keyof typeof contacts {
+  return move in contacts;
+}
+
+function ContactIcon({ move }: { move: keyof typeof contacts }) {
+  const manual = move === "manual" || move === "noseManual";
+  const slide = move === "boardslide" || move === "noseslide" || move === "tailslide";
+  const nose = move === "nosegrind" || move === "noseslide" || move === "noseManual";
+  const centered = move === "grind" || move === "boardslide";
+  const angle = centered ? 0 : nose ? 16 : -16;
+  const x = centered ? 22 : nose ? 39 : 5;
+  const y = centered ? 13 : manual ? 11 : 10;
+  return <svg width="42" height="28" viewBox="0 0 44 28" aria-hidden="true" fill="none"
+    strokeLinecap="round" strokeLinejoin="round" strokeWidth="2">
+    {slide ? <path transform={`translate(${x} 15)`} d="M-3 0H3V4H-3ZM0 4V9" stroke="#929da9" />
+      : <path d="M3 22H41" stroke={manual ? "#606776" : "#929da9"} strokeWidth={manual ? 1 : 3} />}
+    <g transform={`translate(22 ${y}) rotate(${angle})`}>
+      <path d="M-19 -3Q-16 0 -12 0H12Q16 0 19 -3" stroke="#fffdf1" />
+      {[-1, 1].map(side => <circle key={side} cx={side * 12} cy="4" r="2.5"
+        stroke={!slide && (centered || nose === (side > 0)) ? "var(--acid)" : "#929da9"} />)}
+      {slide && <path d={centered ? "M-4 0H4" : nose ? "M12 0Q16 0 19 -3" : "M-19 -3Q-16 0 -12 0"}
+        stroke="var(--acid)" strokeWidth="3" />}
+    </g>
+  </svg>;
+}
+
 function TimingInput({ move, pad, touch }: { move: TimingMove } & DeviceMode) {
   const turn = pad ? "LS left or right" : touch ? "the stick sideways" : "A or D";
   switch (move) {
     case "spin": return <><Flick move="ollie" pad={pad} />Hold {turn} in air</>;
     case "fullSpin": return <>Hold {turn} off a quarter</>;
-    case "manual": return touch ? "Hold Manual while rolling" : pad ? "Hold LT while rolling"
-      : <>RMB <Flick move="ollie" nose pad={false} />Drag and hold</>;
+    case "manual": return pad ? "LS ↑ then ↓ or hold LT" : touch ? "Stick ↑ then ↓ or hold Manual" : "W then S or hold RMB and drag down";
+    case "noseManual": return pad ? "LS ↓ then ↑" : touch ? "Stick ↓ then ↑" : "S then W or hold RMB and drag up";
     case "slide": return <>Tap {turn} to land sideways</>;
-    case "grind": return "Land along a rail or ramp edge";
-    case "boardslide": return "Land sideways or shove onto a rail";
-    case "nosegrind":
-    case "fiveO":
-    case "noseslide":
-    case "tailslide": {
-      const slide = move === "noseslide" || move === "tailslide";
-      const up = move === "nosegrind" || move === "noseslide";
-      return <>{slide ? "Across" : "Along"} · {pad ? "Hold RS" : touch ? "Swipe & hold" : "Drag & hold LMB"} {up ? "↑" : "↓"} before landing</>;
-    }
+    case "grind": return "Land parallel with both trucks on the rail";
+    case "nosegrind": return "Angle the front truck onto the rail";
+    case "fiveO": return "Angle the rear truck onto the rail";
+    case "boardslide": return "Turn or shove across the rail, centered";
+    case "noseslide": return "Turn across and catch the rail under the nose";
+    case "tailslide": return "Turn across and catch the rail under the tail";
     case "stairs": return "Clear the three steps beside the hubba";
     case "dropIn": return <>Ride straight up a quarter. Hold {pad ? "RT" : touch ? "Grind" : "RMB"} at the lip, then release.</>;
     case "quarter": return <><Flick move="ollie" pad={pad} />Pop at the lip</>;
@@ -175,17 +200,24 @@ function TimingInput({ move, pad, touch }: { move: TimingMove } & DeviceMode) {
 
 function Timing({ run, pad, touch }: Page) {
   return <>
-    <p>Finish late flips near the peak. For a nose or tail lock, start a new gesture in the air and hold it until the board touches the rail.</p>
+    <p>While rolling or just before landing, tap ↑ then ↓ for a manual. Reverse the order for a nose manual. Release both directions.
+      On rails, the contact point picks the trick. To aim in the air, {pad ? "hold RS" : touch ? "swipe and hold" : "drag and hold LMB"} up for nose or down for tail.</p>
     <table className={styles.timing}>
       <thead><tr><th>Move</th><th>How to land it</th><th aria-label="Landed" /></tr></thead>
       <tbody>{lines.map(([name, move]) =>
         <tr key={name}>
-          <th scope="row">{name}</th>
-          <td><div><TimingInput move={move} pad={pad} touch={touch} /></div></td>
+          <th scope="row">{name}{isContact(move) && <span className={styles.points}>
+            {contacts[move].points} pts
+          </span>}</th>
+          <td><div>
+            {isContact(move) && <ContactIcon move={move} />}
+            <TimingInput move={move} pad={pad} touch={touch} />
+          </div></td>
           <td><Mark run={run} name={name} /></td>
         </tr>)}</tbody>
     </table>
-    <p>Land in a manual to link tricks. Steer away from a grind or flick to pop out.</p>
+    <p>Keep the deck between the red ends with {pad ? "LS up and down" : touch ? "the stick" : "W / S or a vertical RMB drag"}.
+      Tap left or right again to leave a rail. Flick to pop out of either trick. Finish late flips near the peak.</p>
   </>;
 }
 
@@ -196,7 +228,9 @@ function Controls({ pad, touch }: DeviceMode) {
       ["Ride / reverse", "Stick up / down"], ["Turn / spin", "Stick left / right"],
       ["Pop / flip", "Swipe"], ["Grind assist", "Hold Grind"],
       ["Drop in", "Release Grind at lip"],
-      ["Manual", "Hold Manual"], ["Crouch / pump", "Hold / release Crouch"],
+      ["Manual", "Stick ↑ ↓ or hold Manual"], ["Nose manual", "Stick ↓ ↑"],
+      ["Balance", "Stick up / down"], ["Leave rail", "Tap stick left / right"],
+      ["Set manual down", "Tap or release Manual"], ["Crouch / pump", "Hold / release Crouch"],
     ].map(([action, key]) => <div key={action}><dt>{action}</dt><dd>{key}</dd></div>)}</dl>
     <p>Use Swap ends to change the leading truck. Tap Zoom CRT to follow the board closely.</p>
   </>;
@@ -210,7 +244,11 @@ function Controls({ pad, touch }: DeviceMode) {
     ["Pop / flip", "Drag LMB", "Right stick"],
     ["Grind assist", "Hold RMB", "Hold RT"],
     ["Drop in", "Hold RMB at lip, release", "Hold RT at lip, release"],
-    ["Manual", "Drag RMB down", "Hold LT"],
+    ["Manual", "W → S or RMB ↓", "LS ↑ ↓ or hold LT"],
+    ["Nose manual", "S → W or RMB ↑", "LS ↓ ↑"],
+    ["Balance", "W / S or drag RMB", "LS up / down"],
+    ["Leave rail", "Tap A / D", "Tap LS left / right"],
+    ["Set manual down", "W + S or release RMB", "LB or release LT"],
     ["Zoom CRT", "C", "R3"],
     ["Set / clear marker", "F", "L3"],
     ["Retry", "R", "View"],

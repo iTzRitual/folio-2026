@@ -167,15 +167,17 @@ export class Trucks {
     const forward = Math.cos(b.heading), across = Math.sin(b.heading);
     let longitudinal = vx * forward - vz * across;
     const lateral = vx * across + vz * forward;
-    const brake = input.wants("brake") || (input.held("up") && input.held("down"));
+    const brake = input.brake;
+    const manual = b.mode === "manual";
+    const driveAxis = manual ? 0 : input.z;
     const drift = brake && Math.abs(input.x) > .3 && b.speed >= (b.sliding ? .1 : ride.slideSpeed);
     if (drift && this.skid && this.skid.angle * input.x < 0) this.skid = null;
     else this.settleSlide();
-    const rollback = pipe && longitudinal < 0 && input.z < 0;
-    b.braking = !!this.skid || brake || (!rollback && input.z * longitudinal > .02);
+    const rollback = pipe && longitudinal < 0 && driveAxis < 0;
+    b.braking = !!this.skid || brake || (!rollback && driveAxis * longitudinal > .02);
     b.sliding = !!this.skid || drift;
     longitudinal = this.push(b, input, longitudinal);
-    const throttle = this.carry ? 1 : -input.z;
+    const throttle = this.carry ? 1 : -driveAxis;
     const belt = this.nitro(b, park);
     b.nitro = belt || (b.nitro && longitudinal > ride.turbo + ride.boostGain);
     const drive = this.drive(b, throttle, park);
@@ -198,7 +200,7 @@ export class Trucks {
     } else {
       const power = belt ? ride.nitro.acceleration : ride.acceleration * (1 + b.boost);
       const smooth = ramp?.kind === "quarter" || ramp?.kind === "wall";
-      const friction = pipe ? ride.halfpipe.friction : smooth ? ride.rampDrag : 1;
+      const friction = manual ? SKATE.balance.coast : pipe ? ride.halfpipe.friction : smooth ? ride.rampDrag : 1;
       const drag = (ride.rolling + ride.resistance * speed ** 2) * friction / scale;
       const pushing = speed < Math.abs(target);
       const rollingUp = longitudinal * target > 0;

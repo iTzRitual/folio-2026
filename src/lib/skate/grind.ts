@@ -8,6 +8,7 @@ import { angleTo, axle, ride, type SkateBoard } from "./ride";
 
 const { clamp, damp } = MathUtils;
 const dt = ride.tick;
+const tipStart = BOARD_SHAPE.front + BOARD_SHAPE.radius;
 
 export type Grind = {
   line: GrindLine;
@@ -47,7 +48,7 @@ export function catchGrind(lines: readonly GrindLine[], b: SkateBoard, input: Sk
   const air = b.mode === "air";
   const aim = air ? input.railWeight : 0;
   const assisted = input.wants("grind");
-  if (b.sliding || b.braking || input.wants("brake") || (!assisted && input.wants("manual"))) return;
+  if (b.sliding || b.braking || input.wants("brake") || (!assisted && (input.manualEnd || b.mode === "manual"))) return;
   const alignment = fromWall ? tuning.wallTransferAlignment : assisted ? tuning.assistedAlignment : tuning.alignment;
   for (const line of lines) {
     if (!air && line.kind === "rail") continue;
@@ -87,7 +88,7 @@ export function catchGrind(lines: readonly GrindLine[], b: SkateBoard, input: Sk
       const across = sideways ? Math.sin(b.heading) * frame.dx + Math.cos(b.heading) * frame.dz : Math.sign(facing);
       const reach = Math.abs(across * Math.cos(b.pitch));
       if (!aim && Math.abs(gap) > BOARD_SHAPE.tip.x * reach + tuning.tipMargin) continue;
-      if (!aim && Math.abs(gap) >= tuning.tipStart * reach) weight = Math.sign(gap * sign * across);
+      if (!aim && Math.abs(gap) >= tipStart * reach) weight = Math.sign(gap * sign * across);
       if (Math.abs(gap) > radius && (!weight || Math.abs(Math.abs(gap) - tuning.slideReach) > radius)) continue;
     } else if (air) {
       const across = (line.axis === "x" ? -1 : 1) * (Math.cos(b.heading) * frame.dz + Math.sin(b.heading) * frame.dx);
@@ -172,7 +173,7 @@ export function advanceGrind(grind: Grind, b: SkateBoard, input: SkateInput, par
   const direction = Math.sign(speed);
   const slope = line.slopeAt(b[line.axis]);
   const driving = -input.z * (b.vx * Math.cos(b.heading) - b.vz * Math.sin(b.heading));
-  const braking = input.wants("brake") || driving < 0 || (input.held("up") && input.held("down"));
+  const braking = input.brake;
   const gravity = ride.gravity * slope / Math.hypot(1, slope);
   const assist = driving > 0 && speed * gravity > 0
     ? Math.abs(input.z) * (line.ramp?.kind === "bridge" ? 1 : ride.uphillAssist) : 0;

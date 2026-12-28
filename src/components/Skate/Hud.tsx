@@ -53,7 +53,36 @@ function FlickIcon() {
   </svg>;
 }
 
-function Hints({ pad, marked }: { pad: boolean; marked: boolean }) {
+function BalanceGauge({ run }: { run: SkateSession }) {
+  return <svg ref={node => run.attachGauge(node)} className={styles.gauge} viewBox="0 0 42 138" role="meter"
+    aria-valuemin={-100} aria-valuemax={100} aria-valuenow={0} aria-label="Balance. Tap up or down to center the deck.">
+    <rect x="13" y="17" width="16" height="104" rx="8" fill="#100e14" stroke="#fffdf166" />
+    <path d="M21 25V113" stroke="#fffdf1" strokeWidth="2" strokeOpacity=".6" />
+    <path d="M21 25V36M21 102V113" stroke="#ff553f" strokeWidth="6" strokeLinecap="round" />
+    <path d="M16 50H26M16 88H26" stroke="#fffdf1" strokeWidth="1.5" />
+    <path d="M4 69H38" stroke="#100e14" strokeWidth="6" />
+    <path d="M4 69H38" stroke="var(--acid)" strokeWidth="2" />
+    <path d="M16 10L21 5 26 10M16 128L21 133 26 128" fill="none" stroke="#fffdf1" strokeWidth="3"
+      strokeLinecap="round" strokeLinejoin="round" />
+    <g>
+      <path d="M6 63Q9 66 13 66H29Q33 66 36 63L38 68Q34 72 29 72H13Q8 72 4 68Z"
+        stroke="#100e14" strokeWidth="2.5" strokeLinejoin="round" />
+      <circle cx="13" cy="74" r="2.6" stroke="#100e14" strokeWidth="1.5" />
+      <circle cx="29" cy="74" r="2.6" stroke="#100e14" strokeWidth="1.5" />
+    </g>
+  </svg>;
+}
+
+function Hints({ run }: { run: SkateSession }) {
+  const { usingPad: pad, game } = run;
+  const marked = !!game.checkpoint;
+  if (game.balancing) return <div className={styles.keys}>
+    <span><kbd>{pad ? "LS ↑ ↓" : "W S"}</kbd> Balance</span>
+    {game.board.mode === "grind"
+      ? <span><kbd>{pad ? "Tap LS ← →" : "Tap A / D"}</kbd> Exit rail</span>
+      : <span><kbd>{pad ? "LB" : "W + S"}</kbd> Set down</span>}
+    <span className={styles.drawHint}>{pad ? "RS" : "LMB"} <FlickIcon /> Pop out</span>
+  </div>;
   return <div className={styles.keys} data-pad={pad || undefined}>
     {pad ? <>
       <span><kbd>LS</kbd> Ride / push</span><span className={styles.drawHint}>RS <FlickIcon /> Flick</span>
@@ -92,7 +121,7 @@ export function SkateHud({ run, trail }: { run: SkateSession; trail: PointerTrai
       {run.message}
     </div>
     {!paused && <div className={styles.controls}>
-      {riding && <Hints pad={pad} marked={!!run.game.checkpoint} />}
+      {riding && <Hints run={run} />}
       <nav>
         <button disabled={!started} onClick={() => {
           run.game.input.set("swap", true);
@@ -110,6 +139,7 @@ export function SkateHud({ run, trail }: { run: SkateSession; trail: PointerTrai
       </nav>
     </div>}
     {riding && <>
+      {run.game.balancing && <BalanceGauge run={run} />}
       {!focused && <svg ref={node => run.attachPointer(node)} className={styles.pointer} viewBox="0 0 20 20" aria-hidden="true">
         <path d="M5 2 17 10 5 18l3-8Z" />
       </svg>}

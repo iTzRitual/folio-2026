@@ -21,6 +21,8 @@ export class SkateSession {
   guide = 0;
   readonly time = { current: 0 };
   readonly rebuild = { remaining: 0, end: SKATE.fall.end as number };
+  gauge: SVGSVGElement | null = null;
+  attachGauge = (node: SVGSVGElement | null) => { this.gauge = node; };
   pointer: SVGSVGElement | null = null;
   attachPointer = (node: SVGSVGElement | null) => { this.pointer = node; };
   paused = false;

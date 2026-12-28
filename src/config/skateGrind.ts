@@ -14,7 +14,6 @@ export const SKATE_GRIND = {
   truckBias: .004,
   heightBias: .0025,
   tipMargin: .004,
-  tipStart: .017,
   truckPitch: .24,
   slidePitch: .285,
   slideReach: .03 * SKATE_PARK.scale,
@@ -36,4 +35,9 @@ export const RAIL_TRICKS = {
   fiveO: { name: "5-0 Grind", points: 280 },
   noseslide: { name: "Noseslide", points: 340 },
   tailslide: { name: "Tailslide", points: 330 },
+} as const;
+
+export const MANUAL_TRICKS = {
+  manual: { name: "Manual", points: 90 },
+  noseManual: { name: "Nose Manual", points: 120 },
 } as const;

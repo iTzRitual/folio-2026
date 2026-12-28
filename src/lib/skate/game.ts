@@ -2,6 +2,8 @@ import { profileHeight } from "./course";
 import { MathUtils } from "three";
 import { SKATE_COLLISION } from "@/config/skateCollision";
 import { SKATE } from "@/config/skate";
+import { MANUAL_TRICKS } from "@/config/skateGrind";
+import { SkateBalance } from "./balance";
 import { FLIPS, SKATE_TRICKS as tricks } from "@/config/skateTricks";
 import { GalleryJump } from "./transfer";
 import { DeckContacts } from "./collision";
@@ -52,7 +54,8 @@ const { clamp, damp, lerp, smootherstep } = MathUtils;
 const tau = 2 * Math.PI;
 const dt = ride.tick;
 export class SkateGame {
-  readonly input = new SkateInput(() => this.stall !== null);
+  readonly input = new SkateInput(() => this.stall !== null, () => this.balancing);
+  readonly balance = new SkateBalance();
   readonly park: Park;
   readonly board: SkateBoard;
   private readonly routes: SkateRoutes;
@@ -82,6 +85,8 @@ export class SkateGame {
   private lockout = 0;
   private holdTicks = 0;
   private manualLock = false;
+  private manualEnd = 1;
+  private latched = false;
   private bailTime = 0;
 
   constructor(scene: boolean | Park, private readonly emit: (event: SkateEvent) => void) {
@@ -89,6 +94,19 @@ export class SkateGame {
     this.lines = makeGrindLines(this.park);
     this.board = spawnBoard(this.park);
     this.routes = new SkateRoutes(this.park);
+  }
+
+  get balancing() { return this.board.mode === "manual" || this.board.mode === "grind"; }
+
+  get grindPoint() {
+    if (!this.rail) return;
+    const { line, distance, speed, weight, side, tilt } = this.rail;
+    const alongX = line.axis === "x";
+    const forward = alongX ? Math.cos(this.board.heading) : -Math.sin(this.board.heading);
+    const truck = side ? 0 : weight ? weight * Math.sign(forward) : -Math.sign(speed);
+    const along = line.positionAt(distance + truck * axle * Math.cos(tilt));
+    const { cross } = lineFrame(line, along);
+    return { x: alongX ? along : cross, y: line.heightAt(along), z: alongX ? cross : along };
   }
 
   get checkpoint() { return this.saved; }
@@ -128,7 +146,8 @@ export class SkateGame {
     this.skid = this.slideImpact = this.transferTime = 0;
     this.lockout = this.holdTicks = this.buffer = this.bailTime = 0;
     this.stance = this.bank = this.slideAngle = 0;
-    this.crosswise = this.manualLock = false;
+    this.crosswise = this.manualLock = this.latched = false;
+    this.balance.start(1);
     if (point) {
       const { y, heading } = point;
       Object.assign(this.board, point, { yaw: heading, ground: y });
@@ -211,6 +230,7 @@ export class SkateGame {
     else this.roll(input.held("crouch") ? 0 : compressed ** 2 - b.crouch ** 2);
     if (this.stall) return;
     if (!this.park.supported(b.x, b.z) && b.y <= 0) return this.leaveDesk();
+    if (this.balancing && this.holdTicks && this.balance.advance(input.correction)) return this.bail();
     this.pose();
     if (this.contacts.resolve(this.park, b)) return this.bail();
     if (this.contacts.ceilingHit && this.flight && !this.flight.tapped) {
@@ -242,8 +262,10 @@ export class SkateGame {
     }
     if (b.wallRide || b.mode === "manual" || b.mode === "grind") {
       this.holdTicks++;
-      if (this.holdTicks % Math.round(.1 / dt) === 0)
-        this.emit({ type: "hold", points: b.mode === "manual" ? 12 : 22 });
+      if (this.holdTicks % Math.round(.1 / dt) === 0) {
+        const { manual, noseManual, grind } = SKATE.balance.hold;
+        this.emit({ type: "hold", points: b.mode !== "manual" ? grind : this.manualEnd < 0 ? noseManual : manual });
+      }
     }
   }
 
@@ -524,13 +546,13 @@ export class SkateGame {
     return flight.speed < .14 && Math.hypot(this.board.x - flight.x, this.board.z - flight.z) < BOARD_LENGTH / 2;
   }
 
-  private manualClear() {
+  private manualClear(end: number) {
     const b = this.board;
     if (underMonitor(this.park, b)) return false;
     const { halfLength, halfWidth, clearance, top } = BOARD_SHAPE;
-    const height = b.ground + clearance + top + (axle + halfLength) * Math.sin(ride.manualAngle);
-    const x = Math.cos(b.heading) * halfLength / 2;
-    const z = -Math.sin(b.heading) * halfLength / 2;
+    const height = b.ground + clearance + top + (axle + halfLength) * Math.sin(ride.manualAngle + SKATE.balance.manualTilt);
+    const x = end * Math.cos(b.heading) * halfLength / 2;
+    const z = -end * Math.sin(b.heading) * halfLength / 2;
     for (const s of this.park.solids) {
       if (s.bottom <= b.ground || s.bottom >= height) continue;
       const dx = b.x + x - s.x, dz = b.z + z - s.z;
@@ -540,17 +562,28 @@ export class SkateGame {
     return true;
   }
 
+  private beginBalance(direction: number) {
+    this.holdTicks = 0;
+    this.input.beginBalance();
+    this.balance.start(direction);
+  }
+
   private touchDown(impact: number) {
-    const b = this.board;
+    const { board: b, input } = this;
     this.crosswise = false;
-    if (b.mode === "manual" && this.holdTicks * dt >= ride.maxManual) this.manualLock = true;
-    const manual = !this.manualLock && this.input.wants("manual") && b.speed >= ride.manualSpeed && this.manualClear();
+    const continuing = b.mode === "manual";
+    if (input.brake || (continuing && this.latched && input.pressed("manual"))) this.manualLock = true;
+    const end = continuing && this.latched ? this.manualEnd : input.manualEnd;
+    const manual = end && !this.manualLock && b.speed >= ride.manualSpeed && this.manualClear(end);
     b.y = b.ground + (manual ? axle * Math.sin(ride.manualAngle) : 0);
-    if (manual && b.mode !== "manual") {
+    if (manual && !continuing) {
+      this.manualEnd = end;
+      this.latched = !input.wants("manual");
       b.mode = "manual";
-      this.holdTicks = 0;
+      this.beginBalance(end);
       this.emit({ type: "manual" });
-      this.emit({ type: "trick", name: "Manual", points: 90 });
+      const trick = end < 0 ? MANUAL_TRICKS.noseManual : MANUAL_TRICKS.manual;
+      this.emit({ type: "trick", ...trick });
     } else if (!manual && b.mode !== "ride") {
       b.mode = "ride";
       this.landing = impact;
@@ -565,7 +598,7 @@ export class SkateGame {
 
   private lockRail(rail: Grind) {
     this.trucks.reset();
-    this.holdTicks = 0;
+    this.beginBalance(-rail.weight || Math.sign(rail.speed));
     this.rail = rail;
     const trick = engageGrind(rail, this.board, this.park, this.crosswise, this.stance);
     this.slideAngle = angleTo(this.board.heading + this.stance, this.board.yaw);
@@ -647,9 +680,11 @@ export class SkateGame {
       pitch = lerp(exit + (nose ? -1 : 1) * (this.flip?.tuck ?? 0), ground.pitch, descent);
       roll = ground.roll * descent;
     } else {
-      const manual = b.mode === "manual" ? ride.manualAngle : 0;
+      const manual = b.mode === "manual" ? this.manualEnd * ride.manualAngle : 0;
+      const correction = b.mode === "manual" ? SKATE.balance.manualTilt
+        : this.rail ? SKATE.balance.grindTilt : 0;
       const load = (this.input.nose ? -1 : 1) * b.charge * ride.chargeAngle;
-      const tilt = manual + load + (this.rail?.tilt ?? 0);
+      const tilt = manual + load + (this.rail?.tilt ?? 0) + correction * this.balance.position;
       supportPose(park, b, b.yaw, tilt * forward, 0, this.rail?.line, support);
       b.pitch = support.pitch;
       b.yaw = support.yaw;
@@ -674,7 +709,7 @@ export class SkateGame {
 
   private leaveDesk() {
     const b = this.board;
-    this.flight = this.pending = this.flip = this.transfer = this.jump = null;
+    this.flight = this.pending = this.flip = this.transfer = this.jump = this.rail = null;
     b.mode = "fall";
     b.steer = 0;
     const distance = SKATE.fall.depth + b.y;
@@ -702,9 +737,11 @@ export class SkateGame {
   private bail() {
     const b = this.board;
     this.trucks.reset();
-    this.flight = this.pending = this.flip = this.transfer = this.jump = null;
+    this.flight = this.pending = this.flip = this.transfer = this.jump = this.rail = null;
     this.switchRequest = null;
     this.bailTime = this.bank = this.slideAngle = 0;
+    this.manualLock = true;
+    this.input.balance.reset();
     this.landing = null;
     b.mode = "bail";
     b.nitro = false;
