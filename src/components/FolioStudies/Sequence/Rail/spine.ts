@@ -117,18 +117,24 @@ export function createSpine() {
   }
 
   function caption(range: Float32Array, offset: number, width: number, em: number, half: number) {
-    const natural = x(origin(offset), 0);
+    let at = origin(offset);
+    let originX = x(at, 0);
     const end = x(offset - origin(0), 0);
-    const inset = em * C.typeMargin;
-    const span = Math.max(0, Math.min(half - inset, end) - Math.max(-half + inset, natural));
-    const free = Math.max(0, end + half - width - 2 * inset);
-    const partial = -half + inset + C.typeDrag * free * (finite ? 1 - smoothstep(natural + half, 0, inset * 3) : 1);
-    const smooth = em * C.typeEase;
-    const originX = Math.max(natural, partial) +
-      Math.max(0, smooth - Math.abs(natural - partial)) ** 2 / (4 * smooth);
-    const at = parameter(originX);
+    let right = end;
+    let span = Math.max(0, end - originX);
+    if (!finite) {
+      const inset = em * C.typeMargin;
+      right = Math.min(half - inset, end);
+      span = Math.max(0, right - Math.max(-half + inset, originX));
+      const free = Math.max(0, end + half - width - 2 * inset);
+      const partial = -half + inset + C.typeDrag * free;
+      const smooth = em * C.typeEase;
+      originX = Math.max(originX, partial) +
+        Math.max(0, smooth - Math.abs(originX - partial)) ** 2 / (4 * smooth);
+      at = parameter(originX);
+    }
     const scale = lerp(C.typeFloor, 1, smoothstep(x(at, 2), .42, 1));
-    const room = Math.max(0, Math.min(half - inset, end) - originX);
+    const room = Math.max(0, right - originX);
     const length = Math.min(room, width * scale);
     range[0] = at;
     range[1] = (parameter(originX + length) - at) / width;

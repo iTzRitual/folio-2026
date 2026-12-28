@@ -238,6 +238,15 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
                     if (!i) assert.ok(Math.abs(.5 + spine.x(-half, 0) * projected - margin) < .05);
                     if (i === stops - 1) assert.ok(Math.abs(.5 - spine.x(half, 0) * projected - margin) < .05);
                     if (travel) assert.equal(railExposure(i * step, step, travel, id), i);
+                    for (const offset of [-1, -.18, 0, 1, 2]) {
+                        const full = new Float32Array(4);
+                        const clipped = new Float32Array(4);
+                        const em = rail.em / rail.height;
+                        spine.caption(full, offset, 6 * em, em, 1 / projected);
+                        spine.caption(clipped, offset, 6 * em, em, .25 / projected);
+                        assert.ok(Math.abs(full[0] - spine.origin(offset)) < 1e-6);
+                        assert.deepEqual(clipped, full);
+                    }
                 }
                 const curve = spine.values.slice();
                 const height = spine.x(-2, 2);
