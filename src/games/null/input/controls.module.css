@@ -1,0 +1,113 @@
+.commands {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: none;
+  padding: 0;
+}
+
+.commands:not([data-expanded]) {
+  width: 1px;
+  height: 1px;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.commands[data-expanded] {
+  z-index: 1;
+  background: #041309;
+  color: #b7ffc8;
+  font: clamp(1rem, 1.36vw, 1.25rem)/1.52 "NullMono", monospace;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  touch-action: pan-y pinch-zoom;
+  scrollbar-color: #53a76a #06150b;
+  outline: none;
+  scroll-padding: 5.2em 0 1.3em;
+  user-select: text;
+}
+
+.commands :is(p, header, div) {
+  width: min(94%, 52em);
+  margin: 0 auto;
+}
+
+.commands header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25em;
+  padding: .6em 0;
+  border-bottom: 1px dashed #7cde99;
+  background: #041309;
+  font-weight: bold;
+  color: #89fdaa;
+}
+
+.commands p {
+  margin-block: 1em;
+  white-space: pre-line;
+}
+
+.commands div {
+  display: grid;
+  padding: 0 0 1.5em;
+  gap: .55em;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20em), 1fr));
+}
+
+.commands button {
+  padding: .65em .75em;
+  min-height: 46px;
+  border: 1px dashed #69bb7f;
+  text-align: left;
+  font: inherit;
+  color: #89fdaa;
+  background: #06150b;
+  cursor: pointer;
+}
+
+.commands button:is([aria-pressed="true"], [aria-current="true"]) {
+  color: #041309;
+  background: #89fdaa;
+  border-color: #89fdaa;
+  font-weight: bold;
+}
+
+.commands button:focus-visible {
+  outline: 2px solid #cbffda;
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .commands button:hover {
+    outline: 2px solid #cbffda;
+    outline-offset: 2px;
+  }
+}
+
+.commands button:active {
+  border-style: solid;
+  color: #041309;
+  background: #cbffda;
+}
+
+.commands button[data-action="actions"] {
+  min-height: 44px;
+  padding: .35em .6em;
+}
+
+@media (max-width: 425px), (max-height: 420px) {
+  .commands header {
+    padding: .4em 0;
+  }
+
+  .commands header span {
+    font-size: .9em;
+  }
+}

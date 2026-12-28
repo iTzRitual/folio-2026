@@ -1,0 +1,79 @@
+.player {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  background: #020c05;
+  color: #89fdaa;
+  font: 16px/1.5 "NullMono", monospace;
+  color-scheme: dark;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.viewport {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  background: #06150b;
+}
+
+.viewport > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pinch-zoom;
+  user-select: none;
+  -webkit-touch-callout: none;
+  outline: none;
+}
+
+.error,
+.viewport > noscript {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 5%;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+}
+
+.error button {
+  cursor: pointer;
+  padding: 12px;
+  border: 1px dashed currentColor;
+}
+
+.tools {
+  flex: none;
+  height: 50px;
+  line-height: 50px;
+  padding-left: 20px;
+  font-size: 13px;
+  color: #88c699;
+  border-bottom: 1px dashed #346547;
+}
+
+@media (max-height: 530px) and (orientation: landscape) {
+  .tools {
+    display: none;
+  }
+
+  .tools + .viewport {
+    margin-right: 72px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .error button {
+    transition: scale 100ms ease-out;
+  }
+
+  .error button:active:not(:focus-visible) {
+    scale: .97;
+  }
+}

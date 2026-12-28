@@ -26,7 +26,7 @@ export const DOCK_APPS: DockApp[] = [
 
 const mobileApps: DockApp[] = [
   { id: "clips", label: "PlayStation clips", icon: "play", isRunning: false },
-  ...DOCK_APPS.filter(app => app.id === "vscode"),
+  ...DOCK_APPS.filter(app => app.id === "vscode" || app.id === "gaming"),
 ];
 export const SAFARI_DOCK_INDEX = DOCK_APPS.findIndex((app) => app.id === "safari");
 export const VSCODE_DOCK_INDEX = DOCK_APPS.findIndex((app) => app.id === "vscode");
@@ -100,8 +100,8 @@ function getDockLayout(
     Math.min(textureWidth, textureHeight) *
     CONFIG.workstation.DOCK_HEIGHT_MULT *
     tuning.dockScale;
-  const itemGap = height * CONFIG.workstation.DOCK_ITEM_GAP_MULT;
   const horizontalPadding = height * 0.16;
+  const itemGap = tuning.compact ? horizontalPadding * 2 : height * CONFIG.workstation.DOCK_ITEM_GAP_MULT;
   const itemSize = height - horizontalPadding * 2;
   const itemsWidth =
     itemSize * apps.length + itemGap * (apps.length - 1);
@@ -1300,8 +1300,9 @@ export function updateToolbarRenderer(
   renderer: ToolbarRenderer,
   pointerX: number | null,
   pointerY: number | null,
+  status?: string,
 ) {
-  const timestamp = formatToolbarTimestamp(new Date());
+  const timestamp = status ?? formatToolbarTimestamp(new Date());
   const hit =
     renderer.menuType && pointerX !== null && pointerY !== null
       ? getToolbarHit(renderer.layout, renderer.menuType, pointerX, pointerY)

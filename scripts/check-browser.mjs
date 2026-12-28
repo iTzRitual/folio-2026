@@ -126,24 +126,29 @@ try {
   const model = process.argv.includes("--model");
   const layout = process.argv.includes("--layout");
   const profiling = process.argv.includes("--profile");
+  const nullGame = process.argv.includes("--null");
+  const nullDock = process.argv.includes("--null-dock");
+  const nullProfile = process.argv.includes("--profile-null");
+  const nullRoute = nullGame || nullProfile;
+  const production = profiling || siteLoop || ((nullRoute || nullDock) && process.argv.includes("--production"));
   let base = urlIndex < 0 ? process.argv.slice(2).find(argument => !argument.startsWith("--")) : process.argv[urlIndex + 1];
   if (urlIndex >= 0 && !base) throw new Error("--url requires the development server URL");
   if (!base) {
     const port = await freePort();
     base = `http://127.0.0.1:${port}`;
-    server = spawn(process.execPath, [path.join(root, "node_modules/next/dist/bin/next"), profiling || siteLoop ? "start" : "dev", "-p", String(port)], {
+    server = spawn(process.execPath, [path.join(root, "node_modules/next/dist/bin/next"), production ? "start" : "dev", "-H", "127.0.0.1", "-p", String(port)], {
       cwd: root, windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
     });
     const record = chunk => { serverOutput = (serverOutput + chunk).slice(-8000); };
     server.stdout.on("data", record);
     server.stderr.on("data", record);
   }
-  const url = siteLoop ? new URL(base).href : new URL(loops ? "/lab/loops" : mobile || profiling || loading ? "/" : "/lab/regression", base).href;
+  const url = siteLoop ? new URL(base).href : new URL(nullRoute ? "/null" : loops ? "/lab/loops" : mobile || profiling || loading || nullDock ? "/" : "/lab/regression", base).href;
   await waitForServer(url, server);
   browser = spawn(binary, [
     "--headless=new", "--no-first-run", "--no-default-browser-check",
     "--remote-debugging-port=0", `--user-data-dir=${profile}`,
-    ...(profiling || loops || process.argv.includes("--native-gpu") ? [] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]), "about:blank",
+    ...(profiling || nullProfile || loops || process.argv.includes("--native-gpu") ? [] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]), "about:blank",
   ], { windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
   const endpoint = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("Browser did not expose a DevTools endpoint")), timeout);
@@ -162,9 +167,18 @@ try {
     socket.addEventListener("error", reject, { once: true });
   });
   const devtools = new DevTools(socket);
-  const { targetId } = await devtools.send("Target.createTarget", { url: loops || mobile || loading || portfolio || scrollbar || recovery || desktop || model || layout || profiling ? "about:blank" : url });
+  const { targetId } = await devtools.send("Target.createTarget", { url: loops || mobile || loading || portfolio || scrollbar || recovery || desktop || model || layout || profiling || nullRoute || nullDock ? "about:blank" : url });
   const { sessionId } = await devtools.send("Target.attachToTarget", { targetId, flatten: true });
-  if (mobile) {
+  if (nullProfile) {
+    const { profileNull } = await import("./profile-null.mjs");
+    console.log(await profileNull(devtools, sessionId, base, path.join(root, "plans/null-evidence/profile-game")));
+  } else if (nullDock) {
+    const { checkNullDock } = await import("./check-null-dock.mjs");
+    console.log(await checkNullDock(devtools, sessionId, base, path.join(root, "plans/null-evidence/dock-qa")));
+  } else if (nullGame) {
+    const { checkNullBrowser } = await import("./check-null-browser.mjs");
+    console.log(await checkNullBrowser(devtools, sessionId, base, path.join(root, "plans/null-evidence/browser")));
+  } else if (mobile) {
     console.log(await checkMobileBrowser(devtools, sessionId, base));
   } else if (loops) {
     const { checkLoopBrowser } = await import("./check-loop-browser.mjs");
@@ -210,6 +224,7 @@ try {
 } finally {
   socket?.close();
   await stop(browser);
+  browser?.stderr?.unref?.();
   await stop(server);
   const resolved = path.resolve(profile);
   if (path.dirname(resolved) !== profileRoot || !path.basename(resolved).startsWith("folio-browser-check-")) {

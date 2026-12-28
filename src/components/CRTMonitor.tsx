@@ -30,7 +30,8 @@ export function CRTMonitor({ width, monitorState, onButtonPress, locked }: {
   onButtonPress?: (button: MonitorButton) => void;
 }) {
   const { scene } = useGLTF(CONFIG.workstation.CRT_MODEL_URL);
-  const three = useThree();
+  const getThree = useThree(state => state.get);
+  const canvas = useThree(state => state.gl.domElement);
   const reducedMotion = usePrefersReducedMotion();
   const resources = useMemo(() => {
     const model = scene.clone(true);
@@ -60,7 +61,6 @@ export function CRTMonitor({ width, monitorState, onButtonPress, locked }: {
     const hits: Intersection[] = [];
     const controlBox = new Box3();
     const center = new Vector3();
-    const canvas = three.gl.domElement;
     let hovered = false;
     let savedCursor = "";
     let hoverFrame = 0;
@@ -79,9 +79,10 @@ export function CRTMonitor({ width, monitorState, onButtonPress, locked }: {
       if (clientX < bounds.left || clientX > bounds.right || clientY < bounds.top || clientY > bounds.bottom) return;
       pointer.set((clientX - bounds.left) / bounds.width * 2 - 1, -(clientY - bounds.top) / bounds.height * 2 + 1);
       model.updateWorldMatrix(true, true);
-      three.raycaster.setFromCamera(pointer, three.camera);
+      const { camera, raycaster } = getThree();
+      raycaster.setFromCamera(pointer, camera);
       hits.length = 0;
-      three.raycaster.intersectObjects(controls.pickTargets, true, hits);
+      raycaster.intersectObjects(controls.pickTargets, true, hits);
       const hit = hits[0];
       const control = hit && controls.resolve(hit.object);
       if (control) return monitorState.power || control.id === "power" ? control : undefined;
@@ -90,7 +91,7 @@ export function CRTMonitor({ width, monitorState, onButtonPress, locked }: {
       let distance = CONFIG.mobile.DESK.CONTROL_RADIUS ** 2;
       for (const candidate of controls.controls) {
         if (!monitorState.power && candidate.id !== "power") continue;
-        controlBox.setFromObject(candidate.group).getCenter(center).project(three.camera);
+        controlBox.setFromObject(candidate.group).getCenter(center).project(camera);
         if (center.z < -1 || center.z > 1) continue;
         const dx = (center.x - pointer.x) * bounds.width / 2;
         const dy = (center.y - pointer.y) * bounds.height / 2;
@@ -142,7 +143,7 @@ export function CRTMonitor({ width, monitorState, onButtonPress, locked }: {
         return;
       }
       const target = event.target instanceof Element ? event.target : canvas;
-      const cameraControls = (three.get().controls as { enabled: boolean } | null) ?? null;
+      const cameraControls = (getThree().controls as { enabled: boolean } | null) ?? null;
       drag = { id: event.pointerId, touch: event.pointerType !== "mouse", moved: false, key: control.id, x: event.clientX, y: event.clientY,
         value: knobNormalized(monitorState, control.id), target, cameraControls,
         enabled: cameraControls?.enabled ?? false,
@@ -218,7 +219,7 @@ export function CRTMonitor({ width, monitorState, onButtonPress, locked }: {
       window.removeEventListener("touchmove", preventTouchScroll, true);
       controls.dispose(); runtime.current = null;
     };
-  }, [model, monitorState, onButtonPress, locked, runtime, three]);
+  }, [model, monitorState, onButtonPress, locked, runtime, canvas, getThree]);
 
   useFrame((_, delta) => {
     if (locked()) release.current?.();

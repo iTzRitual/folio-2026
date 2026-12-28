@@ -13,6 +13,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     ".claude/worktrees/**",
+    "plans/NULL-Kit/**",
+    "plans/null-evidence/**",
     "public/draco/**",
   ]),
 ]);

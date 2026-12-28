@@ -1,5 +1,5 @@
 import {
-  Matrix4, Mesh, PlaneGeometry, ShaderMaterial, Uniform, WebGLRenderTarget,
+  Color, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, Uniform, WebGLRenderTarget,
   type Camera, type Group, type IUniform, type Texture, type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from "three";
 import { CONFIG } from "@/config/constants";
@@ -11,6 +11,7 @@ const source = `
   uniform vec2 desktopScale;
   uniform vec2 texel;
   uniform float response;
+  uniform vec3 emission;
   ${monitorShader}
   void main() {
     vec3 sum = vec3(0.);
@@ -21,15 +22,16 @@ const source = `
       }
     }
     vec3 radiance = mix(max(sum / 64., vec3(0.)), vec3(.8), monitorPowerFlash);
-    gl_FragColor = vec4(radiance * monitorPowerLevel * monitorPowerSize.x * monitorPowerSize.y, response);
+    gl_FragColor = vec4(max(radiance, emission) * monitorPowerLevel * monitorPowerSize.x * monitorPowerSize.y, response);
   }
 `;
 
 export function createCRTLight(uniforms: Record<string, IUniform>) {
   const target = new WebGLRenderTarget(4, 3, { depthBuffer: false });
   const response = new Uniform(1);
+  const emission = new Uniform(new Color(0));
   const material = new ShaderMaterial({
-    uniforms: { ...uniforms, response },
+    uniforms: { ...uniforms, response, emission },
     vertexShader: "void main() { gl_Position = vec4(position.xy, 0., 1.); }",
     fragmentShader: source, transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
   });
@@ -38,6 +40,7 @@ export function createCRTLight(uniforms: Record<string, IUniform>) {
   let initialized = false;
   return {
     texture: target.texture,
+    emission: emission.value,
     render(gl: WebGLRenderer, camera: Camera, dt: number) {
       response.value = initialized && uniforms.monitorPowerLevel.value > 0 ? 1 - Math.exp(-light.response * dt) : 1;
       gl.setRenderTarget(target);

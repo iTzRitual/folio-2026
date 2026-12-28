@@ -59,6 +59,7 @@
   cursor: pointer;
   font-size: 12px;
 }
+:global([data-gaming]) :is(.back, .controls, .tuner),
 .back[hidden] { display: none }
 .back kbd {
   font-weight: 500;

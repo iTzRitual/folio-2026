@@ -158,8 +158,10 @@ export type CRTDisplayHandle = {
   readonly cameraFeed: CameraFeed | null;
   setCameraFeed(feed: CameraFeed | null): void;
   light: THREE.Texture;
+  emission: THREE.Color;
   readonly preparingFrame: boolean;
   prepareFrame(onRendered: () => void): void;
+  rasterScale(target: THREE.Vector2): THREE.Vector2;
   mapContentUv(source: THREE.Vector2, target: THREE.Vector2): boolean;
 };
 
@@ -238,8 +240,10 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
       get cameraFeed() { return feedRef.current; },
       setCameraFeed: feed => { feedRef.current = feed; },
       light: resources.light.texture,
+      emission: resources.light.emission,
       get preparingFrame() { return warmFrame.current !== null; },
       prepareFrame: onRendered => { warmFrame.current = onRendered; },
+      rasterScale: target => target.copy(monitorUniforms.monitorPowerSize.value).multiplyScalar(monitorUniforms.monitorUnderScan.value),
       mapContentUv: (source, target) =>
         mapMonitorScreenUv(source, target, monitorUniforms),
     }),

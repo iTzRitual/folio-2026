@@ -1,0 +1,243 @@
+.lab {
+  --top: max(8px, env(safe-area-inset-top));
+  --right: max(8px, env(safe-area-inset-right));
+  --ink: #041309;
+  --mint: #89fdaa;
+  --text: #cbffda;
+  --dim: #88c699;
+  --line: #346547;
+  --target: 36px;
+  position: fixed;
+  z-index: 10;
+  top: var(--top);
+  right: var(--right);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--top) - max(8px, env(safe-area-inset-bottom)));
+  font: 400 13px/1.45 "NullMono", monospace;
+  color: var(--text);
+  color-scheme: dark;
+  accent-color: var(--mint);
+  text-align: left;
+}
+
+.lab[data-open="true"] {
+  width: min(374px, 100vw - var(--right) - max(8px, env(safe-area-inset-left)));
+  background: #06150b;
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 32px #0009;
+}
+
+.lab :is(button, input, select, pre) {
+  box-sizing: border-box;
+  min-width: 0;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--ink);
+  font: inherit;
+  text-transform: none;
+  padding: 6px 8px;
+  margin: 0;
+}
+
+.lab :is(button, input, select) {
+  min-height: var(--target);
+}
+
+.lab :is(input, select) {
+  width: 100%;
+}
+
+.lab :is(button, select, input[type="range"], .check) {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.lab button {
+  color: var(--mint);
+  background: #102b19;
+  font-weight: 700;
+}
+
+.lab button:disabled {
+  color: #699475;
+  background: transparent;
+  cursor: default;
+}
+
+.lab button:is(.primary, [aria-pressed="true"], :enabled:active) {
+  color: var(--ink);
+  border-color: var(--mint);
+  background: var(--mint);
+}
+
+.lab :focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.lab header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.lab header span {
+  padding-left: 12px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.lab .toggle {
+  color: var(--mint);
+  border-color: transparent;
+  background: transparent;
+  letter-spacing: .04em;
+}
+
+.lab[data-open="false"] .toggle {
+  color: var(--dim);
+  background: #041309d9;
+}
+
+.sections {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr) 1.4fr;
+  border-block: 1px solid var(--line);
+}
+
+.sections button {
+  padding-inline: 2px;
+  border-color: transparent;
+  background: var(--ink);
+}
+
+.lab .sections button:focus-visible {
+  outline-offset: -3px;
+  outline-color: currentColor;
+}
+
+.body {
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--line) var(--ink);
+  scrollbar-width: thin;
+}
+
+.group,
+.lab label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+
+.group + .group {
+  border-top: 1px dashed var(--line);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+
+.lab label {
+  gap: 4px;
+  color: var(--dim);
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.lab label :is(input, select) {
+  font-size: 13px;
+}
+
+.row {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+
+.row > * {
+  flex: 1 1 0;
+}
+
+.row > label + button {
+  flex: 0 0 104px;
+}
+
+.lab .check {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+  gap: 8px;
+  color: var(--text);
+  text-transform: none;
+  font-size: inherit;
+}
+
+.lab input[type="checkbox"] {
+  min-height: 0;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  cursor: pointer;
+}
+
+.lab input[type="range"] {
+  padding: 0;
+  background: transparent;
+}
+
+.lab p,
+.status {
+  font-size: 12px;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.status {
+  border-top: 1px solid var(--line);
+  padding: 8px 12px;
+  color: var(--mint);
+}
+
+.lab pre {
+  height: clamp(150px, 38dvh, 360px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  user-select: text;
+  scrollbar-width: thin;
+}
+
+@media (hover: hover) {
+  .lab button:enabled:hover {
+    color: var(--ink);
+    background: var(--text);
+  }
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  .lab {
+    --target: 44px;
+  }
+
+  .lab label :is(input, select) {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lab button:enabled {
+    transition: scale 100ms ease-out;
+  }
+
+  .lab button:enabled:active:not(:focus-visible) {
+    scale: .97;
+  }
+}

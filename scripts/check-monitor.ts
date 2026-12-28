@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BufferGeometry, BufferAttribute, Group, Mesh, MeshStandardMaterial, Vector2, Vector3 } from 'three';
+import { BufferGeometry, BufferAttribute, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
+import { CONFIG } from '../src/config/constants';
+import { createCRTGeometry } from '../src/lib/crtScreen';
+import { focusDesktopMonitor } from '../src/lib/workstationFrame';
+import { projectGlass } from '../src/components/Workstation/gamingGlass';
 import { createMonitorControls, MONITOR_CONTROLS } from '../src/lib/monitorControls';
 import { createMonitorState, MONITOR_DEFAULTS, toggleMonitorButton, setMonitorKnob, resetMonitorKnob, type MonitorKnob } from '../src/lib/monitorState';
 import { createMonitorScreenRuntime, createMonitorUniforms, mapMonitorScreenUv } from '../src/lib/monitorScreen';
@@ -35,6 +39,48 @@ for (const node of gltf.nodes) {
   mesh.name = node.name;
   model.add(mesh);
 }
+const { surface, border, updateSurface } = createCRTGeometry(model, 4);
+updateSurface(1);
+const glass = new Mesh(surface, new MeshStandardMaterial());
+glass.position.z = CONFIG.workstation.PLANE_Z;
+glass.updateMatrixWorld();
+for (const [width, height, zoom, signal] of [[1440, 900, .9, 1], [1366, 768, .76, .9], [1024, 768, .98, 1]]) {
+  const camera = new PerspectiveCamera(CONFIG.scene.CAMERA_FOV, width / height, .1, 100);
+  camera.position.z = 8;
+  focusDesktopMonitor(camera, 4, 1, zoom);
+  camera.updateMatrixWorld();
+  const view = camera.matrixWorld.clone();
+  const frame = projectGlass(glass, camera, width, height, new Vector2(signal, signal));
+  assert(frame && frame.left > 0 && frame.top > 0 && frame.width < width && frame.height < height);
+  assert(camera.matrixWorld.equals(view));
+  const ray = new Raycaster();
+  for (const [x, y] of [[0, 0], [.98, .01], [.005, .92], [.01, .5], [.5, .99], [.5, .5], [.082, .2], [.898, .82], [.99, .5], [1, 1]]) {
+    const pointer = new Vector2((frame.left + x * frame.width) * 2 / width - 1, 1 - (frame.top + y * frame.height) * 2 / height);
+    ray.setFromCamera(pointer, camera);
+    const uv = ray.intersectObject(glass, false)[0]?.uv;
+    const point = frame.mesh.map(x, y);
+    if (!uv || Math.abs(uv.x - .5) > signal / 2 || Math.abs(uv.y - .5) > signal / 2) {
+      assert.equal(point, null, 'The housing and blank raster margin ignore input');
+    } else {
+      const expected = new Vector2((uv.x - .5) / signal + .5, (.5 - uv.y) / signal + .5);
+      assert(point && expected.distanceTo(new Vector2(point.x, point.y)) < 1e-5, 'Projected input agrees with the CRT raycast');
+    }
+  }
+  const { vertices, indices } = frame.mesh;
+  for (const fraction of [.001, .2, .5, .76, .86]) {
+    const start = 3 * Math.floor(indices.length * fraction / 3);
+    const triangle = Array.from(indices.subarray(start, start + 3));
+    const sum = (offset: number) => triangle.reduce((total, index) => total + vertices[index * 5 + offset], 0);
+    const point = frame.mesh.map(.5 + sum(0) / sum(2) / 2, .5 - sum(1) / sum(2) / 2);
+    assert(point && Math.abs(point.x - sum(3) / 3) < 1e-5 && Math.abs(point.y - sum(4) / 3) < 1e-5,
+      'Projected CRT triangle maps back to the same part of the game');
+  }
+}
+surface.dispose();
+border.dispose();
+glass.material.dispose();
+console.log('PASS: Use TV projection, perspective-correct pointer hits, glass boundaries and underscan.');
+
 const originalVertices = new Map<string, number>();
 for (const name of new Set(MONITOR_CONTROLS.flatMap(control => control.sources))) {
   const geometry = (model.getObjectByName(name) as Mesh).geometry;

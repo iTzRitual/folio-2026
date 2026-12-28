@@ -4,6 +4,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { CONFIG } from "@/config/constants";
 import { mobileMonitorWidth } from "@/lib/workstationFrame";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
+import { useGamingController } from "../Workstation/Gaming";
 
 const origin = (): [number, number] => [0, 0];
 const desk = CONFIG.mobile.DESK;
@@ -13,15 +14,16 @@ export function MonitorFocus({ framing, onFocus }: {
   framing: RefObject<{ active: boolean; focused: boolean; zoom: number }>;
 }) {
   const size = useThree(state => state.size);
+  const gaming = useGamingController();
   const width = mobileMonitorWidth(size.width / size.height, false);
   const enter = useRef<HTMLButtonElement>(null);
   const leave = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const exit = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onFocus(false);
+      if (!gaming.session && !event.defaultPrevented && event.key === "Escape") onFocus(false);
     };
     const outside = (event: MouseEvent) => {
-      if (!framing.current.focused || event.target instanceof Element && event.target.closest("button, a")) return;
+      if (gaming.session || !framing.current.focused || event.target instanceof Element && event.target.closest("button, a, label, input")) return;
       const offset = (event.clientY - innerHeight / 2) / (innerWidth * mobileMonitorWidth(innerWidth / innerHeight, true)) - desk.FOCUS_Y;
       if (offset < -.56 || offset > .78) onFocus(false);
     };
@@ -31,11 +33,11 @@ export function MonitorFocus({ framing, onFocus }: {
       window.removeEventListener("keydown", exit);
       window.removeEventListener("click", outside);
     };
-  }, [framing, onFocus]);
+  }, [framing, gaming, onFocus]);
 
   useFrame(() => {
     const lens = framing.current;
-    const visible = lens.active && !isCaseStudyActive();
+    const visible = lens.active && !gaming.session && !isCaseStudyActive();
     const hideEnter = !visible || lens.focused || lens.zoom > 0;
     const hideLeave = !visible || !lens.focused;
     if (enter.current && enter.current.hidden !== hideEnter) enter.current.hidden = hideEnter;

@@ -31,6 +31,7 @@ import type { WorkstationPreview } from "./Workstation/prepareWorkstation";
 import { WorkstationScene } from "./WorkstationScene";
 import { WorkstationRedraw } from "./Workstation/WorkstationRedraw";
 import { LoopView } from "./Workstation/LoopView";
+import { GamingContext, GamingLayer, useGaming } from "./Workstation/Gaming";
 import type { LoopVariant } from "@/lib/scrollLoop";
 import { CONFIG } from "@/config/constants";
 import { useStableSceneViewport } from "@/hooks/useStableSceneViewport";
@@ -203,6 +204,7 @@ export default function Scene({
   onReady: () => void;
 }) {
   const eventWrapperRef = useRef<HTMLDivElement>(null!);
+  const { gaming, phase, active, suspended } = useGaming(eventWrapperRef);
   const sceneVisible = useContext(SceneVisibilityContext);
   const journey = useContext(SceneJourneyContext);
   const { lighting } = debugSettings;
@@ -282,16 +284,18 @@ export default function Scene({
     flushScene(() => flushCanvas(() => setQualityTier(next)));
   };
 
-  return (
+  return <GamingContext value={gaming}>
     <div
       ref={eventWrapperRef}
+      inert={active}
+      data-gaming={active || undefined}
       className="absolute inset-0 w-full h-full overflow-hidden"
       style={{ touchAction: inputMode === "coarse" ? "pan-y pinch-zoom" : "auto" }}
     >
       <Canvas
         className="bg-transparent workstation-canvas"
         key="main-canvas"
-        frameloop={startAnimation && sceneVisible ? "always" : "demand"}
+        frameloop={suspended ? "never" : startAnimation && sceneVisible ? "always" : "demand"}
         eventSource={eventWrapperRef}
         eventPrefix="client"
         dpr={dprByTier[qualityTier]}
@@ -349,5 +353,6 @@ export default function Scene({
         {isDebug && <Stats />}
       </Canvas>
     </div>
-  );
+    <GamingLayer phase={phase} overflow={detailsOverflowViewports} />
+  </GamingContext>;
 }

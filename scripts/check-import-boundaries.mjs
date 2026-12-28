@@ -57,10 +57,28 @@ for (const sourceFile of sourceFiles) {
 const relative = (filePath) => path.relative(process.cwd(), filePath);
 const lowerLayers = new Set(["config", "data", "lib"]);
 const reactLayers = new Set(["app", "components", "context", "hooks"]);
+const simulation = new Set(["engine", "content", "compiler", "market", "network"]);
 const layerViolations = [];
 
 for (const [sourceFile, targets] of importsByFile) {
-  const sourceLayer = path.relative(sourceRoot, sourceFile).split(path.sep)[0];
+  const [sourceLayer, game, folder] = path.relative(sourceRoot, sourceFile).split(path.sep);
+  if (sourceLayer === "games" && game === "null") {
+    for (const target of targets) {
+      const [layer, name, dependency] = path.relative(sourceRoot, target).split(path.sep);
+      if (layer !== "games" || name !== game || (simulation.has(folder) && !simulation.has(dependency))) {
+        layerViolations.push(`${relative(sourceFile)} -> ${relative(target)}`);
+      }
+    }
+    if (simulation.has(folder)) {
+      const source = fs.readFileSync(sourceFile, "utf8");
+      for (const match of source.matchAll(importPattern)) {
+        if (!resolveSourceImport(sourceFile, match[1])) layerViolations.push(`${relative(sourceFile)} -> ${match[1]}`);
+      }
+      if (/\b(?:document|window|AudioContext|localStorage|Math\.random|Date\.now|performance\.now)\b/.test(source)) {
+        layerViolations.push(`${relative(sourceFile)} depends on browser state, entropy or a clock`);
+      }
+    }
+  }
   if (!lowerLayers.has(sourceLayer)) continue;
 
   for (const target of targets) {
