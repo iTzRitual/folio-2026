@@ -69,7 +69,12 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
     else moveScene(lenis, stops, stage);
   }, [reduced, lenisRef]);
   const value = useMemo(() => ({ ...journey, visit, deskLock }), [journey, visit]);
-  useLenis(stop.nativeScroll);
+  const onScroll = useCallback<DeskStop["nativeScroll"]>(lenis => {
+    stop.nativeScroll(lenis);
+    const scene = room.current;
+    if (scene?.inert && lenis.actualScroll < lenis.dimensions.height) scene.inert = false;
+  }, [stop]);
+  useLenis(onScroll);
 
   useLayoutEffect(() => {
     if (!ready || !(previewMessages || (study?.loopShader && location.hash === "#cv"))) return;
