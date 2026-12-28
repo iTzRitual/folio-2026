@@ -139,6 +139,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
                 if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || !links.current) return;
                 event.preventDefault();
                 const index = coast.step(event.key === "ArrowLeft" ? -1 : 1, i);
+                if (index === i) return;
                 const next = links.current.children[index] as HTMLAnchorElement;
                 if (next.hidden) {
                   next.style.transform = "scale(0)";

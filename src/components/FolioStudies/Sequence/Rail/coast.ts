@@ -6,7 +6,10 @@ const M = RAIL.motion;
 const C = RAIL.coast;
 const { clamp, damp, smoothstep, euclideanModulo: mod } = MathUtils;
 
-export function createCoast(count: number) {
+export function createCoast(count: number, finite = false) {
+  const limit = (value: number) => finite ? clamp(value, 0, count - 1) : value;
+  const indexOf = (value: number) => finite ? limit(Math.round(value)) : mod(Math.round(value), count);
+  const sign = finite ? -1 : 1;
   let drag: { x: number; t: number; velocity: number; last: number; from: number; moved: boolean } | null = null;
   let previous: number | null = null;
   let distance: number | null = null;
@@ -37,7 +40,7 @@ export function createCoast(count: number) {
   function inspect(dx: number, dy: number, index: number | null, label = false) {
     if (index === null || drag) return leave();
     if (!dx && !dy) return;
-    const item = mod(index, count);
+    const item = indexOf(index);
     if (over !== item) leave();
     over = item;
     link = label;
@@ -57,10 +60,10 @@ export function createCoast(count: number) {
     wheelLock = 0;
     direction = Math.sign(n) || direction;
     const base = Math.round(rest > 0 ? target : position);
-    target = base + (from === undefined ? 0 : railOffset(from, base, count)) + n;
+    target = finite ? limit((from ?? base) + n) : base + (from === undefined ? 0 : railOffset(from, base, count)) + n;
     rest = C.lead;
     carry = 0;
-    return mod(target, count);
+    return indexOf(target);
   }
 
   function begin(x: number, t: number) {
@@ -75,12 +78,12 @@ export function createCoast(count: number) {
     const dx = x - drag.x;
     if (!drag.moved && Math.abs(dx) < M.threshold) return false;
     const dt = Math.max(.005, (time - drag.t) / 1000);
-    drag.velocity = damp(drag.velocity, (x - drag.last) / width / dt, M.steer, dt);
+    drag.velocity = damp(drag.velocity, sign * (x - drag.last) / width / dt, M.steer, dt);
     drag.t = time;
     drag.last = x;
     drag.moved = true;
     direction = Math.sign(drag.velocity) || direction;
-    target = drag.from + dx / width;
+    target = limit(drag.from + sign * dx / width);
     rest = 0;
     return true;
   }
@@ -91,7 +94,7 @@ export function createCoast(count: number) {
     drag = null;
     if (!moved) return false;
     const speed = cancel ? 0 : velocity * Math.exp(-M.steer * Math.max(0, time - t) / 1000);
-    target = Math.round(target + clamp(speed * M.throw, -M.maxRoll, M.maxRoll));
+    target = limit(Math.round(target + clamp(speed * M.throw, -M.maxRoll, M.maxRoll)));
     rest = C.lead;
     return true;
   }
@@ -100,7 +103,7 @@ export function createCoast(count: number) {
     if (drag || !delta || width <= 0) return;
     leave();
     if (wheelLock <= 0) target = position;
-    target -= delta / (width * M.wheelFactor);
+    target = limit(target - sign * delta / (width * M.wheelFactor));
     direction = -Math.sign(delta);
     rest = 0;
     wheelLock = M.lock;
@@ -108,7 +111,7 @@ export function createCoast(count: number) {
 
   function update(scroll: number, elapsed: number, reduced: boolean, y = scroll, pause = false) {
     const dt = clamp(elapsed, .001, M.maxDt);
-    if (previous === null) target = position = scroll;
+    if (previous === null) target = position = limit(scroll);
     const last = previous ?? scroll;
     const delta = scroll - last;
     const dy = y - (distance ?? y);
@@ -131,7 +134,16 @@ export function createCoast(count: number) {
     }
     const stationary = !!drag || reduced || pause || reading >= 0;
     if (dwell >= 0) dwell += dt;
-    if (!manual) {
+    if (finite && !manual) {
+      if (delta) {
+        const edge = delta > 0 ? count - 1 : 0;
+        const fraction = Math.min(1, Math.abs(delta / (edge - last)));
+        target = limit(MathUtils.lerp(target, edge, fraction));
+      } else if (dy < 0 && scroll === 0 || dy > 0 && scroll === count - 1) {
+        target = scroll;
+      }
+      rest = Math.max(0, rest - dt);
+    } else if (!manual) {
       const correction = Math.sin((target - last) * Math.PI * 2) * C.lock;
       target += delta - Math.min(Math.abs(delta), C.glide) * correction;
       rest = Math.max(0, rest - dt);
@@ -151,18 +163,19 @@ export function createCoast(count: number) {
       position = Math.round(target);
       speed = bend = 0;
     } else {
-      position = target + (impulse - pull) * damping;
-      speed = (speed - rate * impulse) * damping;
+      const next = target + (impulse - pull) * damping;
+      position = limit(next);
+      speed = position === next ? (speed - rate * impulse) * damping : 0;
       const pressure = smoothstep(Math.abs(speed), M.onset, M.impulse + M.onset);
-      bend = damp(bend, Math.sign(speed) * pressure, M.steer, dt);
+      bend = damp(bend, sign * Math.sign(speed) * pressure, M.steer, dt);
       if (Math.abs(bend) < M.stop) bend = 0;
     }
-    return mod(Math.round(position), count);
+    return indexOf(position);
   }
 
   function align(active: number, phase: number) {
     clear();
-    position = target = active;
+    position = target = limit(active);
     previous = phase;
   }
 
@@ -182,7 +195,7 @@ export function createCoast(count: number) {
     get bend() { return bend; },
     get focusX() { return focusX; },
     get focusY() { return focusY; },
-    get active() { return mod(Math.round(position), count); },
+    get active() { return indexOf(position); },
     get dragging() { return !!drag?.moved; },
   };
 
@@ -190,12 +203,13 @@ export function createCoast(count: number) {
     transport, advance: update, inspect, leave, step,
     hold(index: number) { reading = index; },
     get tabStop() { return reading < 0 ? transport.active : reading; },
-    get focusing() { return rest > 0 && reading === mod(Math.round(target), count); },
+    get focusing() { return rest > 0 && reading === indexOf(target); },
     get inspecting() {
       if (reading >= 0) return reading;
       return dwell >= C.dwell && (link || over === transport.active) ? over : -1;
     },
     suspend() {
+      if (finite) return clear();
       drag = null;
       wheelLock = carry = 0;
       reading = -1;

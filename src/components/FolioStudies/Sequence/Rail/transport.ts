@@ -12,13 +12,14 @@ export function railLayout(layout: DetailsLayout, width: number, mode: RailMode)
   const { aspect, size, gap } = railModes[mode];
   const top = heading * L.head;
   const foot = em * L.foot;
-  const maxHeight = stage.panelHeight - top - foot - em * (L.clearance + L.bottom);
+  const room = stage.panelHeight - em * L.clearance;
+  const maxHeight = (mode === "finite" ? Math.min(room, layout.usableHeight) : room) - top - foot - em * L.bottom;
   const height = Math.min(maxHeight, stage.block * L.maxScale, width * size / aspect);
   const step = height * (aspect + gap);
   const film = mode === "arc" || mode === "invert" ? 2 * step * arcPoint(.5 * aspect / (aspect + gap), 0) : height * aspect;
   const y = top + height + foot;
   const arrow = L.arrows * em;
-  return { mode, em, top, y, heading, height, film, step, arrow, bottom: y + L.bottom * em };
+  return { mode, width, em, top, y, heading, height, film, step, arrow, bottom: y + L.bottom * em };
 }
 
 export type RailLayout = ReturnType<typeof railLayout>;
@@ -33,7 +34,8 @@ export function railExposure(distance: number, step: number, travel: number, mod
     return MathUtils.lerp(phase, curve * .5 * (travel / step), RAIL.coast.slow);
   }
   const i = Math.floor(phase);
-  return i + MathUtils.smoothstep(phase - i, M.arrival, 1 - M.arrival);
+  const stop = i + MathUtils.smoothstep(phase - i, M.arrival, 1 - M.arrival);
+  return mode === "finite" ? MathUtils.lerp(phase, stop, RAIL.coast.slow) : stop;
 }
 
 export function railOffset(index: number, position: number, count: number) {

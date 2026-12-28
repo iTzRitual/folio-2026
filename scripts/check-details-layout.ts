@@ -142,11 +142,11 @@ for (const [i, { id }] of listStudies.entries()) {
         }
     }
 }
-assert.equal(featuredRail.mode, "coast");
+assert.equal(featuredRail.mode, "finite");
 assert.equal(finishes[featuredRail.treatment].id, "rush");
 assert.equal(featuredRail.stopped, false);
-const featuredStops = railModes[featuredRail.mode].stops;
-assert.equal(featuredStops, 3);
+const featuredStops = projectsData.length;
+assert.equal(railModes[featuredRail.mode].stops, "all");
 const bodyShader = { ...ShaderLib.basic, uniforms: {} } as WebGLProgramParametersWithUniforms;
 const captionShader = { ...ShaderLib.basic, uniforms: {} } as WebGLProgramParametersWithUniforms;
 applyCurlShader(bodyShader);
@@ -166,7 +166,7 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     const view = { viewportWidth, viewportHeight };
     const layout = calculateDetailsLayout(view);
     if (layout.projectStage.compact) {
-        assert.deepEqual(calculateDetailsLayout({ ...view, projectStops: featuredStops }), layout);
+        assert.deepEqual(calculateDetailsLayout({ ...view, projectStops: railModes[featuredRail.mode].stops }), layout);
         continue;
     }
     const width = viewportWidth - (calculateHeroSafeZone(view).marginX - layout.sideOutset) * 2;
@@ -212,11 +212,32 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
             continue;
         }
         if (railMode(id)) {
-            const stops = railModes[id].stops;
-            const study = calculateDetailsLayout({ ...view, projectStops: stops });
+            const projectStops = railModes[id].stops;
+            const stops = projectStops === "all" ? projectsData.length : projectStops;
+            const study = calculateDetailsLayout({ ...view, projectStops });
             const { travel, step } = study.projectStage;
             const delta = layout.projectStage.travel - travel;
             const rail = railLayout(study, width, id);
+            if (id === "finite") {
+                const spine = createSpine();
+                const motion = createCoast(stops, true).transport;
+                const half = railModes[id].aspect / (2 * (railModes[id].aspect + railModes[id].gap));
+                const projected = rail.height * projectProjection / viewportWidth;
+                const margin = (1 - width * projectProjection / viewportWidth) / 2;
+                assert.ok(rail.bottom <= study.usableHeight + 1e-4);
+                assert.equal(travel, step * (stops - 1));
+                for (let i = 0; i < stops; i++) {
+                    motion.align(i, i);
+                    spine.refresh(rail, viewportWidth, motion, 1);
+                    assert.ok(spine.pick(spine.x(0, 0), 0, i) === 0);
+                    assert.equal(spine.pick(spine.x(-1, 0), 0, i), i ? -1 : null);
+                    assert.equal(spine.pick(spine.x(1, 0), 0, i), i === stops - 1 ? null : 1);
+                    assert.equal(spine.pick(spine.x(.5, 0), 0, i), null);
+                    if (!i) assert.ok(Math.abs(.5 + spine.x(-half, 0) * projected - margin) < .05);
+                    if (i === stops - 1) assert.ok(Math.abs(.5 - spine.x(half, 0) * projected - margin) < .05);
+                    if (travel) assert.equal(railExposure(i * step, step, travel, id), i);
+                }
+            }
             if (id === "coast") {
                 const spine = createSpine();
                 const motion = createCoast(projectsData.length).transport;
@@ -226,7 +247,7 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
                 assert.ok(x(1.5) < .86 && x(2.5) > 1);
                 assert.ok(x(-1.5) < 0 && x(-.5) - x(-1.5) < x(.5) - x(-.5));
                 for (const slot of [0, 1, 2]) {
-                    assert.equal(spine.pick(spine.x(slot, 0), spine.x(slot, 1), 0), -slot);
+                    assert.ok(spine.pick(spine.x(slot, 0), spine.x(slot, 1), 0) === -slot);
                     assert.ok(spine.label(spine.origin(slot), rail.em / rail.height) < 0);
                 }
             }
@@ -235,7 +256,7 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
             assert.ok(rail.height > 0 && rail.film < width * .75);
             clearance(study, rail.y + rail.arrow / 2);
             assert.ok(Math.abs(sequence.sections.achievements.headingY - study.sections.achievements.headingY - delta) < 1e-4);
-            assert.equal(travel, layout.projectStage.travel ? step * (stops - 1) : 0);
+            assert.equal(travel, projectStops === "all" || layout.projectStage.travel ? step * (stops - 1) : 0);
             assert.equal(railExposure(100000, step, travel, id), travel / step);
             continue;
         }
@@ -347,6 +368,44 @@ for (const shot of reel) {
     for (const { box: [x, y, w, h] } of shot.plates) {
         assert.ok(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= 1.001 && y + h <= 1.001);
     }
+}
+for (const hz of [20, 30, 60, 120]) {
+    const finite = createCoast(featuredStops, true);
+    const bounded = finite.transport;
+    const last = featuredStops - 1;
+    const settle = (phase: number, expected: number, reduced = false) => {
+        for (let i = 0; i < 2 * hz; i++) {
+            finite.advance(phase, 1 / hz, reduced, phase * 300);
+            assert.ok(bounded.position >= 0 && bounded.position <= last);
+        }
+        assert.ok(Math.abs(bounded.position - expected) < .0001);
+        assert.equal(bounded.active, expected);
+        assert.ok(Math.abs(bounded.speed) < .0001);
+    };
+    settle(0, 0);
+    assert.equal(finite.step(-1), 0);
+    bounded.wheel(-1200, 600);
+    settle(0, 0);
+    for (let i = 1; i <= last; i++) settle(i, i);
+    assert.equal(finite.step(1, last), last);
+    bounded.wheel(1200, 600);
+    settle(last, last);
+    for (let i = last - 1; i >= 0; i--) settle(i, i);
+    bounded.begin(750, 0);
+    assert.ok(bounded.pull(150, 500, 600));
+    assert.ok(bounded.end(1300));
+    settle(0, 1);
+    bounded.wheel(600, 600);
+    settle(0, 2);
+    settle(last, last);
+    bounded.begin(120, 0);
+    assert.ok(bounded.pull(4120, 500, 600));
+    assert.ok(bounded.end(600));
+    settle(last, 0);
+    finite.suspend();
+    settle(last, last, true);
+    settle(0, 0, true);
+    assert.equal(bounded.bend, 0);
 }
 for (const hz of [20, 30, 60, 120]) {
     const current = createCoast(15);

@@ -65,6 +65,7 @@ uniform sampler2D uLoop;
 uniform float uPlay;
 uniform float uSpeed;
 uniform float uFinish;
+uniform float uMirror;
 uniform vec4 uCrop;
 uniform vec4 uPlate;
 uniform float uCurlDim;
@@ -86,7 +87,8 @@ void main(){
   float aa = max(fwidth(edge), .0004);
   float opacity = smoothstep(0.,aa,edge) * vSheet * (1.-uCurlDim);
   if (opacity < .001) discard;
-  float side = smoothstep(.22, 1.32, vSide);
+  float weight = vSide < 0. ? uMirror : 1. - uMirror;
+  float side = smoothstep(.22, 1.32, abs(vSide)) * weight;
   float depth = clamp(1. - vDepth, 0., 1.);
   vec2 sampleAt = p;
   float rush = uFinish > 1.5 ? smoothstep(.02,.94,abs(uSpeed)) * side : 0.;
@@ -104,16 +106,16 @@ void main(){
   image = sRGBTransferOETF(vec4(image, 1.)).rgb;
   vec3 bg = sRGBTransferOETF(vec4(themeSweptColor(vScreen), 1.)).rgb;
   float paper = smoothstep(.35, .76, bg.r);
-  float hinge = exp(-14. * abs(vSide - .51));
+  float hinge = exp(-14. * abs(abs(vSide) - .51)) * weight;
   image *= 1. - (.063 * depth + .039 * hinge);
   image = mix(image, bg, .086 * side * (1. + paper * .44));
   if (uFinish > .5 && uFinish < 1.5) {
     float dist = edge / aa;
     float rim = smoothstep(.18,1.,dist)*(1.-smoothstep(1.05,2.4,dist));
     float inner = exp(-.52 * dist);
-    float right = smoothstep(.17,.95,vSide);
-    float weight = smoothstep(-.4,.28,p.x + p.y*.36);
-    float glint = right * (.37+.63*weight) * (.8+.2*sin(7.*p.y + vSide*2.7 + 4.*uSpeed));
+    float rimSide = smoothstep(.17,.95,abs(vSide)) * weight;
+    float falloff = smoothstep(-.4,.28,p.x + p.y*.36);
+    float glint = rimSide * (.37+.63*falloff) * (.8+.2*sin(7.*p.y + vSide*2.7 + 4.*uSpeed));
     vec3 color = mix(vec3(.57,.72,1.),vec3(1.,.86,.68),smoothstep(-.26,.5,p.y+uSpeed*.25));
     image = mix(image, color, glint * (rim * ${C.rim} * 2.5 + inner * .43));
   }

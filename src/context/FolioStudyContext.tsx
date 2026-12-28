@@ -4,7 +4,7 @@ import { createContext, useContext, type ComponentType } from "react";
 import type { Texture } from "three";
 import type { CvFilmProps, FeaturedProjectsProps } from "@/components/ProjectDirections/types";
 import type { LoaderProps } from "@/components/Loader";
-import type { DetailsLayout, PortraitLayoutOptions } from "@/lib/detailsLayout";
+import type { DetailsLayout, PortraitLayoutOptions, ProjectStops } from "@/lib/detailsLayout";
 import type { RelayState } from "@/components/FolioStudies/Relay/state";
 import type { Composition, NotesProps } from "@/components/FolioStudies/Composition/types";
 import type { Passage } from "@/components/FolioStudies/Passage/passage";
@@ -29,7 +29,7 @@ export interface FolioStudy {
   Film?: StudyFilm;
   Projects?: ComponentType<FeaturedProjectsProps>;
   projectAnchor?: boolean;
-  projectStops?: number;
+  projectStops?: ProjectStops;
   composition?: Composition;
   caption?: readonly string[];
   Backdrop?: ComponentType<NotesProps>;

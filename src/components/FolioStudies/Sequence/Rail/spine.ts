@@ -1,12 +1,20 @@
 import { MathUtils } from "three";
 import { RAIL, railModes } from "@/config/studyRail";
 import { projectProjection } from "@/lib/projectGallery";
+import { reel } from "./materials";
 import { railOffset, type RailLayout, type Transport } from "./transport";
 
 const C = RAIL.coast;
 const { aspect, gap } = railModes.coast;
 const { clamp, lerp, smoothstep } = MathUtils;
 const density = (C.knots - 1) / C.span;
+const halfPlate = .5 * aspect / (aspect + gap);
+const last = reel.length - 1;
+
+function shoulder(d: number) {
+  const back = Math.max(0, d - C.shoulder);
+  return d - back + back / (1 + C.compression * back);
+}
 
 export function coastOffset(i: number, position: number, count: number) {
   return railOffset(position, i + C.bias, count) + C.bias;
@@ -14,6 +22,9 @@ export function coastOffset(i: number, position: number, count: number) {
 
 export function createSpine() {
   const values = new Float32Array(C.knots * 4);
+  const mirror = { value: 0 };
+  let finite = false;
+  let focus: number = C.focus;
   const x = (t: number, row: number) => {
     const sample = clamp((t - C.start) * density, 0, C.knots - 1.001);
     const i = Math.floor(sample);
@@ -22,28 +33,37 @@ export function createSpine() {
   };
   function refresh(grid: RailLayout, width: number, motion: Transport, enter: number) {
     const full = width / (projectProjection * grid.height);
-    const { focusX, focusY, bend } = motion;
+    const { focusX, focusY, bend, position } = motion;
     const power = Math.abs(bend);
+    finite = grid.mode === "finite";
+    mirror.value = finite ? smoothstep(position / Math.max(1, last), C.transferStart, C.transferEnd) : 0;
+    const margin = (1 - grid.width * projectProjection / width) / 2;
+    const slope = finite ? clamp((aspect + gap) * C.maxStretch / full, C.minSlope, C.slope) : C.slope;
+    const shift = Math.min(0, margin + slope * shoulder(halfPlate) - C.focus);
+    focus = lerp(C.focus, 1 - C.focus, mirror.value);
+    if (finite) focus += shift * (smoothstep(last - position, 0, 1) - smoothstep(position, 0, 1));
     for (let i = 0; i < C.knots; i++) {
       const t = C.start + i / density;
-      const back = Math.max(0, -t - .31);
-      const d = Math.max(0, t - C.flat);
-      const axis = (t < 0 ? t + back - back / (1 + .68 * back) :
-        Math.min(t, C.flat) + Math.log1p(C.depth * Math.min(C.turn, d)) / C.depth +
-        Math.max(0, d - C.turn) / (1 + C.depth * C.turn));
-      const right = smoothstep(t, .14, 1.52);
+      const length = Math.abs(t);
+      const compression = t < 0 ? mirror.value : 1 - mirror.value;
+      const back = Math.max(0, length - C.shoulder);
+      const d = Math.max(0, length - C.flat);
+      const compressed = Math.min(length, C.flat) + Math.log1p(C.depth * Math.min(C.turn, d)) / C.depth +
+        Math.max(0, d - C.turn) / (1 + C.depth * C.turn);
+      const axis = Math.sign(t) * lerp(shoulder(length), compressed, compression);
+      const side = smoothstep(length, .14, 1.52) * compression;
       const edge = 1 - Math.exp(-3.7 * d);
       const recede = d - Math.max(0, d - C.turn) * .45;
-      const height = 1 / (1 + C.scale * recede * edge + .91 * back * (1 - Math.exp(-5 * back)));
+      const height = 1 / (1 + lerp(.91 * back * (1 - Math.exp(-5 * back)), C.scale * recede * edge, compression));
       const lens = Math.exp(-8 * (axis - focusX) ** 2) * (1 - height);
       const spring = Math.sin(axis * 4.3 - bend * .83) * bend;
-      const fold = 1 - smoothstep(enter, .18 * right, .82 + .18 * right);
-      const scale = height * (1 + .1 * spring - power * (.096 + .17 * right)
+      const fold = 1 - smoothstep(enter, .18 * side, .82 + .18 * side);
+      const scale = height * (1 + .1 * spring - power * (.096 + .17 * side)
         + .09 * lens) * (1 - .63 * fold);
-      const tx = C.focus + C.slope * axis + .013 * focusX * (1 - height)
-        - .043 * power * right * (1 - smoothstep(t, 1.12, 2.45));
+      const tx = focus + slope * axis + .013 * focusX * (1 - height)
+        - .043 * power * Math.sign(t) * side * (1 - smoothstep(length, 1.12, 2.45));
       const far = C.tilt * (1 - height);
-      const lift = far - .027 * back + .046 * spring + .041 * focusY * lens;
+      const lift = far - .027 * back * (1 - compression) + .046 * spring + .041 * focusY * lens;
       const angle = fold * (.52 + .2 * smoothstep(t, -.48, .82));
       const index = i * 4;
       values[index] = (tx - .5 + fold * .032 + .013 * spring) * full;
@@ -64,8 +84,11 @@ export function createSpine() {
     }
     const t = (a + b) * .5;
     if (Math.abs(y - x(t, 1)) > x(t, 2) * .5) return null;
-    if (Math.abs(position - t - Math.round(position - t)) > .5 * aspect / (aspect + gap)) return null;
-    return Math.round(position - t) - Math.round(position);
+    const candidate = position + (finite ? t : -t);
+    const index = Math.round(candidate);
+    if (finite && (index < 0 || index > last)) return null;
+    if (Math.abs(candidate - index) > halfPlate) return null;
+    return index - Math.round(position);
   }
 
   function label(t: number, em: number, scale = 1) {
@@ -94,7 +117,7 @@ export function createSpine() {
     const inset = em * C.typeMargin;
     const span = Math.max(0, Math.min(half - inset, end) - Math.max(-half + inset, natural));
     const free = Math.max(0, end + half - width - 2 * inset);
-    const partial = -half + inset + C.typeDrag * free;
+    const partial = -half + inset + C.typeDrag * free * (finite ? 1 - smoothstep(natural + half, 0, inset * 3) : 1);
     const smooth = em * C.typeEase;
     const originX = Math.max(natural, partial) +
       Math.max(0, smooth - Math.abs(natural - partial)) ** 2 / (4 * smooth);
@@ -108,7 +131,11 @@ export function createSpine() {
     range[3] = smoothstep(span / width, .48, .77);
   }
 
-  return { values, refresh, x, pick, label, origin, caption };
+  function visible(offset: number) {
+    return finite ? Math.abs(offset) < C.span / 2 : offset > C.near && offset < C.far;
+  }
+
+  return { values, refresh, x, pick, label, origin, caption, visible, mirror, get focus() { return focus; } };
 }
 
 export type Spine = ReturnType<typeof createSpine>;

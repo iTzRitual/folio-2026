@@ -1,10 +1,12 @@
 const arc = { stops: 3, aspect: 1.83, size: .589, gap: .041, depth: .72, bend: .093, glide: .0 } as const;
+const coast = { ...arc, size: .6, gap: .036 } as const;
 
 export const railModes = {
   tide: { stops: 3, aspect: 1.79, size: .596, gap: 0, depth: .45, bend: .138, glide: .0 },
   arc,
   invert: arc,
-  coast: { ...arc, size: .6, gap: .036 },
+  coast,
+  finite: { ...coast, stops: "all" },
   slide: { stops: 3, aspect: 1.94, size: .66, gap: .047, depth: .06, bend: .103, glide: .0 },
   fold: { stops: 3, aspect: 1.65, size: .491, gap: .022, depth: .0, bend: .0, glide: .0 },
   loop: { stops: 1, aspect: 1.69, size: .51, gap: .094, depth: .026, bend: .068, glide: .315 },
@@ -16,8 +18,12 @@ export function railMode(value: string | undefined): value is RailMode {
   return value !== undefined && Object.hasOwn(railModes, value);
 }
 
+export function coastRail(mode: RailMode) {
+  return mode === "coast" || mode === "finite";
+}
+
 export function curvedRail(mode: RailMode) {
-  return mode === "arc" || mode === "tide" || mode === "invert" || mode === "coast";
+  return mode === "arc" || mode === "tide" || mode === "invert" || coastRail(mode);
 }
 
 export const finishes = [
@@ -31,7 +37,7 @@ export function finishIndex(value: string | null) {
   return index < 0 ? 2 : index;
 }
 
-export const featuredRail = { mode: "coast", treatment: finishIndex("rush"), stopped: false } as const;
+export const featuredRail = { mode: "finite", treatment: finishIndex("rush"), stopped: false } as const;
 
 export const RAIL = {
   layout: {
@@ -50,7 +56,9 @@ export const RAIL = {
   },
   surface: { segments: [66, 20], rounding: .042, feather: .011 },
   coast: {
-    knots: 121, start: -2, span: 6, bias: .9, focus: .376, slope: .545,
+    knots: 181, start: -4.5, span: 9, bias: .9, focus: .376, slope: .545,
+    minSlope: .32, maxStretch: 1.16,
+    transferStart: .19, transferEnd: .87, shoulder: .31, compression: .68,
     flat: .153, depth: 1.92, turn: .887, scale: .89, tilt: .066, bow: .137, indent: .024,
     label: 1.29, velocity: .039, gain: .034, decay: 3.75, response: 8,
     lead: .58, unfold: .94, startLoop: .39, endLoop: .5, rim: .245, dispersion: .0075,

@@ -39,7 +39,7 @@ export default function Frames(props: FeaturedProjectsProps) {
   const options = useCoastOptions();
   if (sequence?.id === "corner") return <Corner {...props} />;
   if (sequence?.id === "cursors") return <Cursors {...props} />;
-  if (railMode(sequence?.id)) return <Rail key={curvedRail(sequence.id) ? "glass" : sequence.id} {...props} mode={sequence.id} {...options} />;
+  if (railMode(sequence?.id)) return <Rail key={sequence.id === "finite" || !curvedRail(sequence.id) ? sequence.id : "glass"} {...props} mode={sequence.id} {...options} />;
   if (sequence) return <SequenceStage key={sequence.id} {...props} mode={sequence.id} />;
   const section = scale < 0 && index < 0 ? listStudies[choice].id : undefined;
   return <Projection {...props} view={Picture} listing={ProjectList} type={type} section={section} />;

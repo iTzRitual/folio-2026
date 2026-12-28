@@ -94,6 +94,8 @@ export type PrefaceMeasure = (sheet: {
     ready: boolean;
 }) => PrefaceLayout;
 
+export type ProjectStops = number | "all";
+
 interface DetailsLayoutInput {
     viewportWidth: number;
     viewportHeight: number;
@@ -101,7 +103,7 @@ interface DetailsLayoutInput {
     fontsReady?: boolean;
     editedPacing?: boolean;
     cvProjects?: boolean;
-    projectStops?: number;
+    projectStops?: ProjectStops;
     portrait?: PortraitLayoutOptions;
     preface?: PrefaceMeasure;
 }
@@ -316,6 +318,8 @@ export function calculateDetailsLayout({
     const filmHeight = previewWidth / CONFIG.projectPreview.ASPECT;
     const projectHeight = Math.max(listHeight, filmHeight * (1 + L.PROJECT_FILM_HEADROOM));
     const step = Math.round(viewportHeight * L.PROJECT_SCROLL_STEP);
+    const stops = projectStops === "all" ? projectsData.length : projectStops ?? projectsData.length;
+    const canPin = projectStops === "all" || projectHeight <= usableHeight + 1;
     const rowWidth = contentWidth * L.PROJECT_LIST_WIDTH;
     const fontSize = Math.min(bodyFontSize * 1.1, projectLineHeight * .42);
     const projectStage: DetailsLayout["projectStage"] = {
@@ -328,7 +332,7 @@ export function calculateDetailsLayout({
         previewTop: (projectHeight + filmHeight * L.PROJECT_FILM_HEADROOM) / 2,
         topInset,
         step,
-        travel: projectHeight <= usableHeight + 1 ? step * (Math.max(1, Math.min(projectsData.length, projectStops ?? projectsData.length)) - 1) : 0,
+        travel: canPin ? step * (Math.max(1, Math.min(projectsData.length, stops)) - 1) : 0,
         previewWidth,
         rowWidth,
         fontSize,

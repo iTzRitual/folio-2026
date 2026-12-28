@@ -1,5 +1,5 @@
 import { MathUtils, PlaneGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, Vector4, type Texture } from "three";
-import { curvedRail, RAIL, railModes, type RailMode } from "@/config/studyRail";
+import { coastRail, curvedRail, RAIL, railModes, type RailMode } from "@/config/studyRail";
 import { curlUniforms } from "@/lib/detailsCurl";
 import { sweepUniforms } from "@/lib/themeSweep";
 import { clip } from "../../Optic/reel";
@@ -37,6 +37,7 @@ export function railFilm() {
     uSpeed: { value: 0 },
     uMix: { value: 0 },
     uSpine: { value: spine.values },
+    uMirror: spine.mirror,
     uFinish: { value: 0 },
   };
   const geometry = new PlaneGeometry(1, 1, ...RAIL.surface.segments);
@@ -116,12 +117,12 @@ export function railFilm() {
     if (mode === "invert") common.uMix.value = inversion.update(motion.speed, dt, reduced);
     common.uSpeed.value = motion.bend;
     common.uAim.value.set(motion.focusX, motion.focusY);
-    const coast = mode === "coast";
+    const coast = coastRail(mode);
     const { edge: start, fade } = RAIL.arc;
     if (playing && (reduced || Math.abs(railOffset(playing.index, motion.position, reel.length)) >= fade)) stopVideo();
     for (const { i, uniforms, sample, base } of items) {
       uniforms.uPoster.value = sources.get(sample.still) ?? null;
-      const offset = (coast ? coastOffset : railOffset)(i, motion.position, reel.length);
+      const offset = mode === "finite" ? i - motion.position : (coast ? coastOffset : railOffset)(i, motion.position, reel.length);
       uniforms.uOffset.value = offset;
       if (curvedRail(mode)) {
         const poster = uniforms.uPoster.value;
@@ -138,7 +139,7 @@ export function railFilm() {
               base.z + w, base.w + h);
           }
           let player = loops.get(i);
-          if (reduced || offset <= settings.near || offset >= settings.far) {
+          if (reduced || !spine.visible(offset)) {
             player?.dispose();
             loops.delete(i);
             uniforms.uPlay.value = 0;

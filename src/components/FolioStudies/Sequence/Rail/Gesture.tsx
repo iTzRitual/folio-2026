@@ -124,7 +124,7 @@ export function Gesture({ grid, motion, gate, spine, coast }: Props) {
                 return;
               }
             }
-            if (fold || curvedRail(grid.mode)) motion.aim((e.clientX - size.width * (spine ? RAIL.coast.focus : .5)) / width, 1 - 2 * e.nativeEvent.offsetY / height);
+            if (fold || curvedRail(grid.mode)) motion.aim((e.clientX - size.width * (spine?.focus ?? .5)) / width, 1 - 2 * e.nativeEvent.offsetY / height);
             const drag = pointer.current === e.pointerId && motion.pull(e.clientX, e.timeStamp, width);
             const dir = direction(e.clientX, e.nativeEvent.offsetY);
             if (e.pointerType === "mouse") coast?.inspect(e.movementX, e.movementY, dir === null ? null : motion.active + dir);
@@ -139,7 +139,8 @@ export function Gesture({ grid, motion, gate, spine, coast }: Props) {
             const down = press.current;
             const near = Math.hypot(e.clientX - down.x, e.clientY - down.y) < RAIL.motion.threshold;
             if (!moved && dir !== null && (!coast || near && motion.active + dir === down.project)) {
-              if (dir) motion.step(dir);
+              if (dir && grid.mode === "finite" && coast) coast.step(dir, motion.active);
+              else if (dir) motion.step(dir);
               else if (coast) window.open(reel[motion.active].project.link, "_blank", "noopener,noreferrer");
             }
             e.currentTarget.style.cursor = (coast ? dir === 0 : !!dir) ? "pointer" : "grab";
