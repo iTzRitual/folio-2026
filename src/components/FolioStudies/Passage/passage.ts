@@ -157,7 +157,7 @@ export function createPassage(destination: Stop, wake = false, transition?: Tran
     uniforms.uSize.value.copy(size);
     if (!motion.covered) uniforms.uLens.value.copy(lens);
     uniforms.uAim.value = reduced ? 0 : MathUtils.damp(uniforms.uAim.value, Number(hover), P.aim.response, dt);
-    hold.value = reduced || motion.phase === "dissolve" ? 0 : motion.charge;
+    hold.value = reduced || motion.phase === "dissolve" ? 0 : motion.tension;
     uniforms.uPress.value = transition ? 0 : hold.value;
     uniforms.uOpacity.value = reduced ? 0 : motion.covered ? motion.amount : Number(motion.amount > 0);
     uniforms.uOpening.value = motion.covered ? 1 : motion.amount;

@@ -43,13 +43,18 @@ export function verifyPassage() {
         if (partial) flow.release();
         else flow.cancel();
         tick();
+        const remaining = flow.tension;
+        assert.ok(remaining > 0 && remaining < 1);
         flow.begin();
         assert.equal(flow.charge, 0);
+        assert.equal(flow.tension, remaining);
         assert.equal(flow.amount, 0);
         for (let i = 0; i < hold - 1; i++) tick();
         assert.equal(flow.phase, "charge");
+        assert.ok(flow.tension >= flow.charge && flow.tension < 1);
         flow.release();
         for (let i = 0; i < 2 * fps; i++) tick();
+        assert.equal(flow.tension, 0);
         assert.deepEqual(visits, { desk: 0, ride: 0 });
       }
 

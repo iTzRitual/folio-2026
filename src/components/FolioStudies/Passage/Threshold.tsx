@@ -23,7 +23,7 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
   const anchor = useRef<Group>(null);
   const target = useRef<HTMLButtonElement>(null);
   const indicator = useRef<SVGCircleElement>(null);
-  const last = useRef({ radius: -1, charge: -1, phase: "", over: false, key: false });
+  const last = useRef({ radius: -1, charge: -1, phase: "", over: false, key: false, direct: false });
   const point = useRef(new Vector3());
   const pixels = useRef(new Vector2());
   const { size, viewport, pxTo3DHeight } = useHeroLayout();
@@ -66,7 +66,9 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
     const enabled = f.entry > aim.enter && f.progress < reveal.threshold && f.alpha > aim.enter
       && loopProgressRef.current === 0 && !rootScrollLock.active && passage.ready();
     const arrived = revealProgressRef.current >= reveal.unlock;
-    motion.step(delta, reduced, enabled, arrived, jump);
+    if (motion.phase === "rest") info.direct = false;
+    const instant = reduced || info.direct;
+    motion.step(delta, instant, enabled, arrived, jump);
     const visible = enabled && !motion.covered;
     if (hit.hidden === visible) hit.hidden = !visible;
     if (!visible) info.over = info.key = false;
@@ -93,7 +95,7 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
     }
     point.current.set(.5 + x / viewport.width, .5 + y / viewport.height, height / viewport.height);
     pixels.current.set(size.width, size.height);
-    passage.update(point.current, pixels.current, info.over || info.key, delta, reduced);
+    passage.update(point.current, pixels.current, info.over || info.key, delta, instant);
   }, -.5);
 
   return (
@@ -101,7 +103,7 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
       <PortfolioHtml center className="pointer-events-none" zIndexRange={[5, 5]}>
         <button ref={target} hidden type="button" className={styles.target}
           aria-label={action} data-passage={destination} data-transition={style}
-          onPointerEnter={() => { last.current.over = true; preload(); }}
+          onPointerEnter={event => { last.current.over = event.pointerType !== "touch"; preload(); }}
           onPointerLeave={() => { last.current.over = false; }}
           onFocus={event => { last.current.key = event.currentTarget.matches(":focus-visible"); preload(); }}
           onBlur={() => { last.current.key = false; motion.release(); }}
@@ -121,7 +123,8 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
           onLostPointerCapture={motion.release}
           onPointerCancel={motion.cancel} onPointerUp={motion.release}
           onClick={event => {
-            if (event.detail) return;
+            if (event.detail || motion.phase !== "rest") return;
+            last.current.direct = true;
             passage.impact.set(0, 0);
             motion.begin(true);
           }}

@@ -52,7 +52,7 @@
 .target[data-state="charge"] .key,
 .target:focus-visible:not([data-state="charge"]) .hold { display: none; }
 
-.target:is(:hover, :focus-visible, [data-state="charge"]):not([data-state="open"]) > span,
+.target:is(:focus-visible, [data-state="charge"]):not([data-state="open"]) > span,
 .target[data-state="charge"] svg {
   opacity: 1;
 }
@@ -73,8 +73,22 @@
   transition: opacity .13s ease-out, transform .21s cubic-bezier(.22, 1, .36, 1);
 }
 
-.target:is(:hover, :focus-visible, [data-state="charge"]) .prompt {
+.target:is(:focus-visible, [data-state="charge"]) .prompt {
   transform: translate(-50%, 0);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .target:hover:not([data-state="open"]) > span {
+    opacity: 1;
+  }
+
+  .target:hover .prompt {
+    transform: translate(-50%, 0);
+  }
+}
+
+.target:focus-visible .prompt {
+  transition: none;
 }
 
 .target[data-state="open"] .prompt {

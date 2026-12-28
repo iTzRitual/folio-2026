@@ -7,6 +7,7 @@ type Phase = "rest" | "charge" | "open" | "joining" | "dissolve";
 export function sequence(stop: Stop, openingSeconds: number = timing.open) {
   let phase: Phase = "rest";
   let charge = 0;
+  let residual = 0;
   let amount = 0;
   let elapsed = 0;
   let ready = 0;
@@ -14,25 +15,33 @@ export function sequence(stop: Stop, openingSeconds: number = timing.open) {
 
   function reset() {
     phase = "rest";
-    charge = amount = elapsed = ready = 0;
+    charge = residual = amount = elapsed = ready = 0;
     play = false;
   }
 
   function begin(skip = false) {
     if (phase !== "rest") return;
+    residual = charge;
     charge = skip ? 1 : 0;
     amount = 0;
     phase = skip ? "open" : "charge";
     play = stop === "ride";
   }
 
+  function tension() {
+    return phase === "charge" ? residual + (1 - residual) * charge : charge;
+  }
+
   function release() {
-    if (phase === "charge") phase = "rest";
+    if (phase !== "charge") return;
+    charge = tension();
+    phase = "rest";
   }
 
   function cancel() {
     play = false;
-    if (phase === "charge" || phase === "open") phase = "rest";
+    release();
+    if (phase === "open") phase = "rest";
   }
 
   function step(delta: number, reduced: boolean, enabled: boolean, arrived: boolean, go: () => boolean) {
@@ -80,6 +89,7 @@ export function sequence(stop: Stop, openingSeconds: number = timing.open) {
     begin, release, cancel, reset, step, enterRide,
     get phase() { return phase; },
     get charge() { return charge; },
+    get tension() { return tension(); },
     get amount() { return amount; },
     get covered() { return phase === "dissolve" || phase === "joining"; },
   };
