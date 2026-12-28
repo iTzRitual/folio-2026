@@ -49,7 +49,7 @@ export const PASSAGE = {
     fracture: { count: 18, seed: 173, thickness: .072 },
     burst: { count: 81, seed: 831, thickness: .038 },
   },
-  rasterStrips: { count: 16, segments: 8, launch: .591, end: .941 },
+  rasterStrips: { count: 16, segments: 8, launch: .591, end: .941, pullback: .074 },
   labels: {
     studio: { action: "Enter studio", cue: "Hold for studio" },
     ride: { action: "Ride fingerboard", cue: "Hold to ride" },

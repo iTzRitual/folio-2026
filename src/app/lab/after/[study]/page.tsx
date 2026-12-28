@@ -12,7 +12,7 @@ export default async function AfterHours({ params, searchParams }: PageProps<"/l
   if (process.env.NODE_ENV !== "development" && process.env.FOLIO_STUDIES !== "1") notFound();
   const { study } = await params;
   const query = await searchParams;
-  const spec = readEdition(study, query.cut);
+  const spec = readEdition(study, query.cut, query.camera);
   if (!spec) notFound();
   const measure = query.measure === "1";
   return <><Edition spec={spec} />{measure && <FrameMeter />}</>;

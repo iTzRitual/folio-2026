@@ -117,7 +117,9 @@ export async function checkEffects(renderer: WebGLRenderer) {
       assert(renderer.info.memory.textures === baselineTextures, "Remounts must return GPU textures to baseline");
       assert(renderer.autoClear === autoClear, "Disposal must restore renderer autoClear");
     }
-    const edits = [edit("tear", "fracture"), edit("eject", "burst"), edit("recoil", "fracture")];
+    const edits = [
+      edit("tear", "fracture"), edit("eject", "burst"), edit("eject", "fracture", true), edit("recoil", "fracture"),
+    ];
     const transitions: Transition[] = [prism, sync, fracture, burst, phosphor, impulse, ...edits];
     for (const transition of transitions) {
       const passage = createPassage("studio", false, transition);
@@ -168,6 +170,11 @@ export async function checkEffects(renderer: WebGLRenderer) {
             const beam = capture(13, 18);
             const rim = capture(13, 20);
             assert(beam[2] > 190 && rim[2] < studio[2] * .45, `The wallpaper must stay behind the rising beam (${beam} / ${rim})`);
+            if (transition.edit === "eject") {
+              const side = capture(17, 18)[2];
+              const below = capture(13, 13)[2];
+              assert(side < 55 && below < 8, `Only the screen should light up, including in the moving view (${side}, ${below})`);
+            }
             scan = true;
           }
           if (signal && !screen && passage.motion.amount >= PASSAGE.raster.screen[1]) {
@@ -177,6 +184,9 @@ export async function checkEffects(renderer: WebGLRenderer) {
               assert(corner[2] > 90 && corner[2] > corner[0], "The wallpaper close-up must reach the edge of the frame");
             } else {
               assert(capture(13, 20)[2] > 190 && corner[2] < 10, "Only the CRT should be on before the room returns");
+              if (transition.edit === "eject") {
+                assert(capture(13, 13)[2] < 8, "The bezel below the screen must stay dark until the glass leaves");
+              }
             }
             screen = true;
           }

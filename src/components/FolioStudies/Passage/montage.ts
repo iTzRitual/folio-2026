@@ -59,12 +59,14 @@ vec3 paperCut(vec2 uv, vec2 stage, vec2 pos, vec2 span, vec3 base, float reach, 
 }
 `;
 
-const eject = `
+export const ejectCamera = `
+uniform float uPullback;
 float framing(float t, vec2 span) {
-  float pull = smoothstep(.535,.663,t);
-  float release = smoothstep(.69,.831,t);
-  return .835 - .16 * pull + .36 * release - .035 * smoothstep(.838,.975,t);
+  return 1. - uPullback * (1. - smoothstep(.663,.899,t));
 }
+`;
+
+const eject = ejectCamera + `
 
 vec3 paperCut(vec2 uv, vec2 stage, vec2 pos, vec2 span, vec3 base, float reach, float t) {
   if (t <= .638) return vec3(0.);

@@ -1,5 +1,6 @@
 import { BoxGeometry, InstancedMesh, ShaderMaterial } from "three";
 import { PASSAGE } from "@/config/studyPassage";
+import { ejectCamera } from "./montage";
 import type { Passage } from "./passage";
 
 const { count, segments, launch, end } = PASSAGE.rasterStrips;
@@ -11,7 +12,7 @@ varying vec3 vNormal;
 varying vec3 vFlight;
 `;
 
-const vertexShader = surfaces + `
+const vertexShader = surfaces + ejectCamera + `
 uniform vec4 uDisplay;
 uniform vec2 uSize;
 uniform float uRoomAspect;
@@ -34,7 +35,7 @@ void main() {
   float ratio = metric.x / uRoomAspect;
   vec2 fit = vec2(min(1.,ratio), min(1.,1./ratio));
   vec2 centre = .5 + (uDisplay.xy - .5) / fit;
-  vec2 size = uDisplay.zw * metric / fit;
+  vec2 size = uDisplay.zw * metric / (fit * framing(uOpening,uDisplay.zw));
   vec2 part = vec2(side * (.122 + die.w * .196), (key-1.5)*.184);
   float large = step(.67,die.x);
   float lead = 1. - step(.01, id);
@@ -57,7 +58,7 @@ void main() {
   float width = heightY * (1. - abs(s + (die.z - .5) * .62) * 1.1);
   float v = width * position.y;
   float z = position.z * width * .114;
-  vec2 point = part * size * 1.28;
+  vec2 point = part * size;
   point += axis * (.033 + .35 * f + .47 * f * f) * (.38 + die.w * .55);
   point += transverse * sin(3.141593 * f) * (.22 * die.x-.1);
   point.y -= f * f * (.12 + die.w * .09);

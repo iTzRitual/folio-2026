@@ -42,15 +42,16 @@ function compose(title: EditionSpec["title"], line: EditionSpec["line"]) {
 
 const transitions = { prism, sync, fracture, burst, phosphor, impulse };
 
-function Sheet({ title, field, screen, line, transition, cut }: EditionSpec) {
+function Sheet({ title, field, screen, line, transition, cut, pullback }: EditionSpec) {
   const opening = useFolioStudy();
   const passage = useMemo(() => {
     if (field === "wake") return createPassage("studio", true);
     if (transition === "tear" || transition === "eject" || transition === "recoil") {
-      return createPassage("studio", false, signal(transition, cut ?? (transition === "eject" ? "burst" : "fracture")));
+      const pieces = cut ?? (transition === "eject" ? "burst" : "fracture");
+      return createPassage("studio", false, signal(transition, pieces, pullback));
     }
     if (field === "studio" || field === "ride") return createPassage(field, false, transition && transitions[transition]);
-  }, [field, transition, cut]);
+  }, [field, transition, cut, pullback]);
   const study = useMemo<FolioStudy>(() => ({
     ...opening,
     caption: afterCopy[line].pair,

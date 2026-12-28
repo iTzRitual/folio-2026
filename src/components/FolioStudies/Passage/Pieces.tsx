@@ -76,9 +76,9 @@ function Pieces({ original }: PiecesProps) {
   return null;
 }
 
-export function signal(style: "phosphor" | "impulse" | Edit, signalCut: keyof typeof PASSAGE.pieces): Transition {
+export function signal(style: "phosphor" | "impulse" | Edit, signalCut: keyof typeof PASSAGE.pieces, pullback = false): Transition {
   const edit = style === "phosphor" || style === "impulse" ? undefined : style;
-  return { style, signalCut, edit, fragment: signalScene(signalCut === "burst", edit), focus, Pieces };
+  return { style, signalCut, edit, pullback, fragment: signalScene(signalCut === "burst", edit), focus, Pieces };
 }
 
 export const fracture: Transition = { style: "fracture", fragment: fractureScene, focus, Pieces };

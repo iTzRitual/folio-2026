@@ -1,6 +1,16 @@
-import type { Edit } from "@/config/studyPassage";
+import { PASSAGE, type Edit } from "@/config/studyPassage";
 import { cathode } from "./cathode";
-import { backdrop } from "./flight";
+import { backdrop, fractureLens } from "./flight";
+
+const bend = `
+  float clock = t * ${(PASSAGE.openingSeconds.eject / PASSAGE.openingSeconds.fracture).toFixed(5)};
+  float pull = smoothstep(.025,.56,clock);
+  wave = (1. - exp2(-9. * clock)) * (1. - pull);
+  float arc;
+  float side = smoothstep(-.13,.13,p.x) * 2. - 1.;
+  vec2 page = anchor + refractTitle(p,clock,side,tension,wave,pull,arc) / metric;
+  vec2 fringe = direction * wave * (.017 * arc + .0051 + .0021 * radius);
+`;
 
 const broad = `
   float flank = dot(p,vec2(.31,.95));
@@ -26,8 +36,9 @@ const fine = `
 `;
 
 export function signalScene(small: boolean, edit?: Edit) {
-  const grip = small ? ".077,.21" : ".054,.31";
-  return backdrop + cathode(edit) + `
+  const eject = edit === "eject";
+  const grip = small && !eject ? ".077,.21" : ".054,.31";
+  return backdrop + (eject ? fractureLens : "") + cathode(edit) + `
 vec3 collapse(float t) {
   if (t == 0.) return holdFrame(${grip});
   float fold = shutdown(t);
@@ -53,11 +64,12 @@ vec3 collapse(float t) {
   vec2 p = (point - anchor) * metric;
   float radius = max(.001, length(p));
   vec2 direction = p / radius;
-  float tension = smoothstep(.0,1.,uHold) * ${small ? ".077 * band(radius,.21)" : ".054 * band(radius,.31)"} * exp2(-11. * t);
-  ${small ? fine : broad}
+  float tension = smoothstep(.0,1.,uHold) * ${small && !eject ? ".077 * band(radius,.21)" : ".054 * band(radius,.31)"} * exp2(-11. * t);
+  ${eject ? bend : small ? fine : broad}
   vec2 shift = kick * vec2(.011, .0028);
   float inside = 1. - smoothstep(.447,.54,abs(scan.y));
   float gate = mix(1.,inside,smoothstep(.18,.32,t));
+  ${eject ? "gate *= 1. - smoothstep(.027,.165,t) * smoothstep(.292,.415,abs(scan.y));" : ""}
   if (gate < .001) return vec3(0.);
   vec3 hero = litScreen(page,fringe / metric + shift,direction,2. * wave,wave * .042 * radius);
   vec3 echo = texture2D(inputBuffer,.5 + scan * vec2(.983,.74)).rgb;

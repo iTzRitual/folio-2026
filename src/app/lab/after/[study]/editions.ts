@@ -12,6 +12,7 @@ export interface EditionSpec {
   line: (typeof lines)[number];
   transition?: keyof typeof PASSAGE.openingSeconds;
   cut?: keyof typeof PASSAGE.pieces;
+  pullback?: boolean;
 }
 
 const sheet: EditionSpec = { title: "space", field: "plain", screen: "current", line: "original" };
@@ -45,10 +46,13 @@ const editions = new Map<string, EditionSpec>([
   ["quiet", { ...trace, line: "omit" }],
 ]);
 
-export function readEdition(id: string, count?: string | string[]): EditionSpec | undefined {
+export function readEdition(id: string, count?: string | string[], camera?: string | string[]): EditionSpec | undefined {
   const known = editions.get(id);
-  if ((count === "18" || count === "81") && (id === "tear" || id === "eject" || id === "recoil")) {
-    return { ...studio, transition: id, cut: count === "18" ? "fracture" : "burst" };
+  if (known && (id === "tear" || id === "eject" || id === "recoil")) {
+    const spec = { ...known };
+    if (count === "18" || count === "81") spec.cut = count === "18" ? "fracture" : "burst";
+    if (id === "eject" && camera === "pull") spec.pullback = true;
+    return spec;
   }
   if (known) return known;
   const parts = id.split("-");

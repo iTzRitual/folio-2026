@@ -37,7 +37,10 @@ for (const id of ["split", "sync", "fracture", "burst", "phosphor", "impulse", "
     }
     assert.deepEqual(readEdition(id, ["18", "81"]), studio);
     assert.deepEqual(readEdition(id, "19"), studio);
+    assert.deepEqual(readEdition(id, undefined, "pull"), id === "eject" ? { ...studio, pullback: true } : studio);
+    assert.deepEqual(readEdition(id, undefined, ["pull"]), studio);
 }
+assert.deepEqual(readEdition("eject", "18", "pull"), { ...readEdition("eject"), cut: "fracture", pullback: true });
 const clock = frameSample();
 assert.equal(clock(3000, 1), SAMPLE_SECONDS);
 for (let i = 1; i < SAMPLE_SECONDS * 50; i++) {

@@ -39,6 +39,7 @@ export interface Transition {
   fragment: string;
   focus?: string;
   edit?: Edit;
+  pullback?: boolean;
   signalCut?: keyof typeof P.pieces;
   Pieces?: ComponentType<PiecesProps>;
 }
@@ -72,6 +73,7 @@ export function createPassage(destination: Stop, wake = false, transition?: Tran
     uHold: hold,
     uImpact: { value: impact },
     uDisplay: { value: display },
+    uPullback: { value: transition?.pullback ? P.rasterStrips.pullback : 0 },
     inputBuffer: { value: null },
   };
 

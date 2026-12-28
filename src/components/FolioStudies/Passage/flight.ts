@@ -240,7 +240,18 @@ vec3 holdFrame(float strength, float lensRadius) {
 }
 `;
 
-export const fractureScene = backdrop + `
+export const fractureLens = `
+vec2 refractTitle(vec2 p, float t, float side, float tension, float wave, float pull, out float arc) {
+  float radius = length(p);
+  float flank = dot(p,vec2(.31,.95));
+  float bend = wave * (.125 * sin(flank * 10.1 - t * 1.6) + .128 * side * p.y);
+  vec2 axis = p * mat2(cos(bend),sin(bend),-sin(bend),cos(bend));
+  arc = band(abs(flank) + .16 * radius - t * 1.57,.097);
+  return axis * (1. + tension - .67 * pull - wave * (.16 * radius + .075 * arc));
+}
+`;
+
+export const fractureScene = backdrop + fractureLens + `
 vec3 reveal() {
   if (uOpening == 0.) return holdFrame(.054,.31);
   vec2 metric = uSize / uSize.y;
@@ -255,11 +266,8 @@ vec3 reveal() {
   vec2 heading = p / radius;
   float tension = press * .054 * band(radius,.31) * (1. - snap);
   float flank = dot(p,vec2(.31,.95));
-  float bend = wave * (.125 * sin(flank * 10.1 - t * 1.6) + .128 * sign(p.x) * p.y);
-  vec2 axis = p * mat2(cos(bend),sin(bend),-sin(bend),cos(bend));
-  float arc = band(abs(flank) + .16 * radius - t * 1.57,.097);
-  float run = 1. + tension - .67 * pull - wave * (.16 * radius + .075 * arc);
-  vec2 page = anchor + axis / metric * run;
+  float arc;
+  vec2 page = anchor + refractTitle(p,t,sign(p.x),tension,wave,pull,arc) / metric;
   vec2 light = heading * wave * (.017 * arc + .0051 + .0021 * radius);
   float shutter = .09 + .24 * min(radius,1.) + .037 * sin(flank * 5.2 + p.x);
   float cover = smoothstep(shutter - .09, shutter + .19, t);
