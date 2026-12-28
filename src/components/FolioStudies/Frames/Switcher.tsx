@@ -5,7 +5,8 @@ import { frameStudies, profileStudies } from "@/config/studyFrames";
 import { indexTypes, scaleStudies } from "@/config/studyIndexType";
 import { listStudies } from "@/config/studyLists";
 import { mobileComposition } from "@/lib/mobileComposition";
-import { chooseList, chooseScale, chooseType, stepChoice, useFrameChoice, useListChoice, useScaleChoice, useTypeChoice } from "./choice";
+import { chooseList, chooseScale, chooseType, stepChoice, useFrameChoice, useListChoice, useScaleChoice, useSequenceChoice, useTypeChoice } from "./choice";
+import { SequenceSwitcher } from "./SequenceSwitcher";
 import styles from "./switcher.module.css";
 
 function followLink(design: string) {
@@ -26,6 +27,11 @@ function followLink(design: string) {
 }
 
 export function FrameSwitcher() {
+  const sequence = useSequenceChoice();
+  return sequence >= 0 ? <SequenceSwitcher current={sequence} /> : <FrameControls />;
+}
+
+function FrameControls() {
   const current = useFrameChoice();
   const list = useListChoice();
   const type = useTypeChoice();

@@ -1,3 +1,5 @@
+import { alignment, createCut, nextCut } from "@/components/FolioStudies/Sequence/montage";
+import { MATCH } from "@/config/studySequence";
 import assert from "node:assert/strict";
 import { Euler, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
@@ -141,7 +143,8 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
         for (const [i, row] of panel.rows.entries()) {
             const next = panel.rows[i + 1];
             assert.ok(row.x >= 0 && row.x + row.hit <= width + .001);
-            assert.ok(row.offset + row.caption <= row.hit + .001);
+            assert.ok(row.text <= row.hit + .001);
+            assert.equal(row.title, projectsData[i].title);
             if (panel.horizontal && next) assert.ok(next.x > row.x + row.hit);
         }
     }
@@ -167,6 +170,27 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
 }
 assert.equal(indexTypeChoice(null), -1);
 assert.equal(indexTypeChoice("unknown"), -1);
+for (let index = 0; index < MATCH.cuts.length; index++) {
+    const [exit, enter] = alignment(index, index + 1);
+    assert.deepEqual(alignment(index + 1, index), [enter, exit]);
+    assert.ok([enter, exit].every(cue => cue.frame < MATCH.files.length && cue.at < 12 && cue.focus.every(n => n > 0 && n < 1)));
+}
+for (const fps of [20, 30, 60, 120]) {
+    const cut = createCut();
+    nextCut(cut, 1, 1 / fps, false);
+    assert.equal(cut.from, 1);
+    for (let i = 0; i < fps / 3; i++) nextCut(cut, 2, 1 / fps, false);
+    assert.ok(cut.phase > .2 && cut.phase < .5);
+    for (let i = 0; i < fps / 2; i++) nextCut(cut, 1, 1 / fps, false);
+    assert.deepEqual(cut, { from: 1, to: 1, phase: 0 });
+    for (let i = 0; i < fps * .61; i++) nextCut(cut, 3, 1 / fps, false);
+    assert.ok(cut.phase > .6 && cut.phase < .75);
+    for (let i = 0; i < fps * 1.25; i++) nextCut(cut, 4, 1 / fps, false);
+    assert.deepEqual(cut, { from: 4, to: 4, phase: 0 });
+    nextCut(cut, 3, 1 / fps, true);
+    assert.deepEqual(cut, { from: 3, to: 3, phase: 0 });
+}
+
 assert.equal(sequenceIndex("missing"), -1);
 for (const fps of [20, 30, 60, 120]) {
     const motion = createTravel();

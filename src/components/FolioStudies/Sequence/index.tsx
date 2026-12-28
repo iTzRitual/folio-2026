@@ -10,6 +10,7 @@ import { useProjectScroll } from "../Projection";
 import { IndexWord } from "./IndexWord";
 import { sequenceLayout } from "./layout";
 import { Panorama } from "./Panorama";
+import { Match } from "./Match";
 
 export function SequenceStage(props: FeaturedProjectsProps & { mode: Sequence }) {
   const { layout, top, startTrigger, leftX, mode } = props;
@@ -19,6 +20,7 @@ export function SequenceStage(props: FeaturedProjectsProps & { mode: Sequence })
   const geometry = useMemo(() => sequenceLayout(layout, width, ready, mode), [layout, width, ready, mode]);
   const { group, ...state } = useProjectScroll(props, geometry.bottom);
   const { heading, rows, x, top: filmTop, filmHeight } = geometry;
+  const View = mode === "match" ? Match : Panorama;
   return (
     <group ref={group} position={[leftX, top, 0]}>
       <DetailsText text={DETAILS_SECTION_HEADINGS.projects} position={[0, 0, 0]}
@@ -29,7 +31,7 @@ export function SequenceStage(props: FeaturedProjectsProps & { mode: Sequence })
         <IndexWord key={row.item.slug} {...state} layout={geometry} row={row} startTrigger={startTrigger} />
       ))}
       <group position={[x * unit, -(filmTop + filmHeight * .5) * unit, 0]}>
-        <Panorama {...state} height={filmHeight * unit} />
+        <View {...state} height={filmHeight * unit} />
       </group>
     </group>
   );

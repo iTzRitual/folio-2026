@@ -17,8 +17,9 @@ function releasePlayer(video: HTMLVideoElement) {
   video.load();
 }
 
-function startLoop(index: number, prepared?: HTMLVideoElement) {
+function startLoop(index: number, prepared?: HTMLVideoElement, cue = 0) {
   const video = prepared ?? createPlayer(index);
+  if (cue) video.currentTime = cue;
   const texture = new VideoTexture(video);
   texture.colorSpace = SRGBColorSpace;
 
@@ -48,7 +49,7 @@ function startLoop(index: number, prepared?: HTMLVideoElement) {
 
 type PreparedPlayer = { index: number; video: HTMLVideoElement };
 
-function clip(index: number, poster: Texture, elapsed = 0) {
+export function clip(index: number, poster: Texture, elapsed = 0, cue = 0) {
   let loop: ReturnType<typeof startLoop> | undefined;
   return {
     index,
@@ -60,7 +61,7 @@ function clip(index: number, poster: Texture, elapsed = 0) {
     sample(dt: number, prepared?: PreparedPlayer) {
       elapsed += dt;
       if (!loop && elapsed >= OPTIC.PLAY_AFTER) {
-        loop = startLoop(index, prepared?.index === index ? prepared.video : undefined);
+        loop = startLoop(index, prepared?.index === index ? prepared.video : undefined, cue);
       }
       if (loop?.texture.image.error) this.live = 0;
       else if (loop && this.live < 1 && loop.texture.image.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
