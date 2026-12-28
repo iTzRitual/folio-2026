@@ -50,6 +50,9 @@ void main() {
     float signal = smoothstep(.0,mix(.5,.25,uWake),touch.w) * (1. - smoothstep(.48,1.14,edge));
     float glow = smoothstep(.013, .72, focus) * .51;
     float hold = uPress * (1. - smoothstep(.43, .5 + uPress * .61, radius)) * .96;
+    float etched = uWake * paper;
+    float cut = signal + .031 * crease;
+    signal = mix(signal, smoothstep(.31,.52,cut),etched);
     float access = max(glow + hold,signal);
     float glaze = lobe(edge - .62,.102) * strength;
     float line = lobe(radius - .57 - uPress * .32,.087) * uPress;
@@ -74,10 +77,15 @@ void main() {
       float flash = .54 * front + lobe(iris + .063,.055) + .52 * lobe(iris - .16,.054);
       vec3 glint = (.91 * rim + .62 * echo) * (.07 + .93 * ridge * ridge);
       light += water * (photo * .81 + glint + .18 * flash * tint * ridge);
-      light = mix(light, mix(light * .24,bg,.64), title * water * paper);
+      vec3 silver = mix(vec3(.48,.75,1.),vec3(1.,.83,.56),ridge);
+      vec3 mirror = light * vec3(1.37,1.21,1.11) + silver * (.093 + .23 * front);
+      float rimLight = lobe(cut - .53,.08) + lobe(iris + .065,.024);
+      light = mix(light, mirror + silver * .68 * rimLight, paper);
+      light = mix(light, mix(light * .22,bg,.73), title * water * paper);
       light = mix(light, light / (vec3(1.) + light * 5.), title * water * (1. - paper));
     }
     color = mix(color,light,clamp(access * (.93 + .136 * grain),0.,1.));
+    color += etched * smoothstep(.001,.036,touch.w) * (vec3(.18,.19,.22) * lobe(cut - .295,.101) - vec3(.092,.081,.069) * lobe(cut - .164,.035));
     color += mix(.26,.64,paper) * (foil * glaze * (1. - .94 * uWake) + arc * line) * (.8 + grain * .45);
   }
   gl_FragColor = vec4(mix(bg,paperFinish(color,.87,paper),uOpenness),1.);
