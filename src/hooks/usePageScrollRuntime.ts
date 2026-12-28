@@ -42,6 +42,7 @@ export function usePageScrollRuntime({
 }: PageScrollRuntimeOptions) {
   const study = useFolioStudy();
   const contactHold = study?.loopShader?.contactHold;
+  const preface = study?.composition?.preface?.measure;
   const portrait = prefersReducedMotion ? undefined : study?.portrait;
   const previousPortrait = useRef(portrait);
   const lenisRef = useRef<LenisRef>(null);
@@ -56,6 +57,7 @@ export function usePageScrollRuntime({
         viewportHeight: window.innerHeight,
         editedPacing: previewPacing(window.location.search),
         cvProjects: projectDirection(window.location.search) === "cv",
+        preface,
         portrait,
         bioVariant,
         fontsReady,
@@ -92,7 +94,7 @@ export function usePageScrollRuntime({
       window.clearTimeout(debounce);
       window.removeEventListener("resize", onResize);
     };
-  }, [enabled, bioVariant, fontsReady, portrait]);
+  }, [enabled, bioVariant, fontsReady, portrait, preface]);
 
   useEffect(() => {
     lenisRef.current?.lenis?.resize();

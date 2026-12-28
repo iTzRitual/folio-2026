@@ -27,7 +27,9 @@ export function Header() {
   const contentWidth = viewport.width - 2 * marginX;
   const mobile = mobileComposition(size.width, size.height);
   const journey = useContext(SceneJourneyContext);
-  const visit = useFolioStudy()?.portrait && !mobile.compact && journey?.visit;
+  const study = useFolioStudy();
+  const visit = study?.portrait && !mobile.compact && journey?.visit;
+  const composition = mobile.compact ? undefined : study?.composition;
   const pending = useRef<{ from: Element; until: number } | null>(null);
   const openPaper = () => {
     if (!visit) return;
@@ -39,7 +41,7 @@ export function Header() {
   };
   const calculatedFontSize = mobile.compact
     ? Math.max(13, Math.min(18, size.width * .0365)) * pxTo3DWidth
-    : contentWidth * fontSize;
+    : Math.max(contentWidth * fontSize, (composition?.minSize ?? 0) * pxTo3DWidth);
   const pixelFontSize = calculatedFontSize / pxTo3DWidth;
   const y = viewport.height / 2 - (mobile.compact ? mobile.top : CONFIG.header.MARGIN_Y_PX) * pxTo3DHeight;
 
@@ -57,7 +59,7 @@ export function Header() {
     }
   });
 
-  const slots = CONFIG.header.SLOT_TS.map(
+  const slots = (composition?.header ?? CONFIG.header.SLOT_TS).map(
     (t) => leftX + (rightX - leftX) * t,
   );
   const delayAt = (index: number) =>
@@ -65,7 +67,7 @@ export function Header() {
 
   return (
     <group ref={root} position={[0, y, 0]}>
-      {!mobile.compact && <HeaderItem
+      {!mobile.compact && !composition?.footer && <HeaderItem
         text={headerContent.coordinates}
         position={[slots[0], 0, 0]}
         anchorX="left"
@@ -74,7 +76,7 @@ export function Header() {
         startTrigger={startTrigger}
         delay={delayAt(0)}
       />}
-      <HeaderItem
+      {!composition?.footer && <HeaderItem
         text={headerContent.availability}
         position={[mobile.compact ? leftX : slots[1], 0, 0]}
         anchorX="left"
@@ -82,7 +84,7 @@ export function Header() {
         pixelFontSize={pixelFontSize}
         startTrigger={startTrigger}
         delay={delayAt(1)}
-      />
+      />}
       <ThemeToggle
         position={[mobile.compact ? leftX + contentWidth * .467 : slots[2], 0, 0]}
         calculatedFontSize={calculatedFontSize}

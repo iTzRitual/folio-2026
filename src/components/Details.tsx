@@ -93,18 +93,21 @@ export function Details({
   const editedPacing = previewPacing(search);
   const study = useFolioStudy();
   const portrait = prefersReducedMotion ? undefined : study?.portrait;
+  const preface = study?.composition?.preface;
+  const Lead = preface?.View;
   const layout = useMemo(
     () =>
       calculateDetailsLayout({
         viewportWidth: size.width,
         viewportHeight: size.height,
+        preface: preface?.measure,
         portrait,
         editedPacing,
         cvProjects: direction === "cv",
         bioVariant,
         fontsReady,
       }),
-    [size.width, size.height, bioVariant, fontsReady, editedPacing, direction, portrait],
+    [size.width, size.height, bioVariant, fontsReady, editedPacing, direction, portrait, preface],
   );
 
   const headingSize = layout.headingFontSize * pxTo3DWidth;
@@ -310,6 +313,9 @@ export function Details({
       position={[0, -sectionTravel, CONFIG.scene.DETAILS_GROUP_Z]}
       ref={rootGroupRef}
     >
+      {Lead && layout.preface && (
+        <Lead layout={layout.preface} left={leftX} top={sectionTop} ready={startTrigger && fontsReady} />
+      )}
       <DetailsSection
         heading={DETAILS_SECTION_HEADINGS.experience}
         items={experienceItems}

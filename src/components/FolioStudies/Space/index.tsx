@@ -27,7 +27,9 @@ export default function Space() {
   const layout = useHeroLayout();
   const { leftX, rightX, viewport } = layout;
   const { startTrigger } = useAnimationContext();
-  const publication = useFolioStudy()?.entryProgress;
+  const study = useFolioStudy();
+  const publication = study?.entryProgress;
+  const Notes = study?.composition?.Notes;
   const { progressRef, loopProgressRef } = useHeroTransition();
   const reduced = usePrefersReducedMotion();
   const type = useMemo(() => compose(layout), [layout]);
@@ -62,23 +64,25 @@ export default function Space() {
       <Glass frame={frame} reduced={reduced} signal={!!publication && !reduced} />
       <Line frame={frame} title="first" size={type.em} place={f => [f.x, f.y, f.size, 1]}>{first}</Line>
       <Line frame={frame} title="last" size={type.em} place={f => [f.surname, f.y, f.size, 1]}>{last}</Line>
-      <Line frame={frame} size={roleSize} color="textStacked" place={f => [
-        leftX, roleY(f), roleSize,
-        1 - smoothstep(f.progress, 0, close.labels),
-      ]}>{leftRole}</Line>
-      <Line frame={frame} size={stickySize} right color="textStacked" place={f => [
-        rightX, stickyY(f) + 1.1 * stickySize, stickySize, smoothstep(f.progress, close.stack, 1),
-      ]}>{leftRole}</Line>
-      <Line frame={frame} size={roleSize} right color="textStacked" place={f => [
-        rightX, lerp(roleY(f), stickyY(f) - .1 * stickySize, smoothstep(f.progress, close.alignRole, close.fit)),
-        lerp(roleSize, stickySize, f.closing), 1,
-      ]}>{rightRole}</Line>
-      {caption.map((line, i) => (
-        <Line key={line} frame={frame} size={captionSize} color="textSecondary" place={f => [
-          leftX, footer + (1.1 - i * 1.2) * captionSize + f.progress * lift, captionSize,
+      {Notes ? <Notes frame={frame} /> : <>
+        <Line frame={frame} size={roleSize} color="textStacked" place={f => [
+          leftX, roleY(f), roleSize,
           1 - smoothstep(f.progress, 0, close.labels),
-        ]}>{line}</Line>
-      ))}
+        ]}>{leftRole}</Line>
+        <Line frame={frame} size={stickySize} right color="textStacked" place={f => [
+          rightX, stickyY(f) + 1.1 * stickySize, stickySize, smoothstep(f.progress, close.stack, 1),
+        ]}>{leftRole}</Line>
+        <Line frame={frame} size={roleSize} right color="textStacked" place={f => [
+          rightX, lerp(roleY(f), stickyY(f) - .1 * stickySize, smoothstep(f.progress, close.alignRole, close.fit)),
+          lerp(roleSize, stickySize, f.closing), 1,
+        ]}>{rightRole}</Line>
+        {caption.map((line, i) => (
+          <Line key={line} frame={frame} size={captionSize} color="textSecondary" place={f => [
+            leftX, footer + (1.1 - i * 1.2) * captionSize + f.progress * lift, captionSize,
+            1 - smoothstep(f.progress, 0, close.labels),
+          ]}>{line}</Line>
+        ))}
+      </>}
     </>
   );
 }

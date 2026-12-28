@@ -56,6 +56,7 @@ export interface DetailsLayout {
     skillsInset: number;
     bioLines: string[];
     portrait?: { sheetWidth: number; copyRight: number };
+    preface?: PrefaceLayout;
     bioImageWidth: number;
     bioImageHeight: number;
     bioImageXOffset: number;
@@ -76,6 +77,22 @@ export interface PortraitLayoutOptions {
     minGutterEm: number;
 }
 
+export interface PrefaceLayout {
+    em: number;
+    line: number;
+    top: number;
+    lines: string[];
+    spacing: number;
+    height: number;
+}
+
+export type PrefaceMeasure = (sheet: {
+    width: number;
+    height: number;
+    room: number;
+    ready: boolean;
+}) => PrefaceLayout;
+
 interface DetailsLayoutInput {
     viewportWidth: number;
     viewportHeight: number;
@@ -84,6 +101,7 @@ interface DetailsLayoutInput {
     editedPacing?: boolean;
     cvProjects?: boolean;
     portrait?: PortraitLayoutOptions;
+    preface?: PrefaceMeasure;
 }
 
 export function headingLines(heading: string): string[] {
@@ -204,6 +222,7 @@ export function calculateDetailsLayout({
     editedPacing = false,
     cvProjects = false,
     portrait: portraitOptions,
+    preface: measurePreface,
 }: DetailsLayoutInput): DetailsLayout {
     if (mobileComposition(viewportWidth, viewportHeight).compact) {
         return mobileDetailsLayout(viewportWidth, viewportHeight, bioVariant, fontsReady);
@@ -319,7 +338,14 @@ export function calculateDetailsLayout({
         skills: bodyLineHeight,
     };
 
-    const cursors: Record<DetailsColumn, number> = { left: 0, right: 0 };
+    const preface = measurePreface?.({
+        width: contentWidth,
+        height: viewportHeight,
+        room: usableHeight,
+        ready: fontsReady,
+    });
+    const start = preface?.height ?? 0;
+    const cursors: Record<DetailsColumn, number> = { left: start, right: start };
     const offsets = {} as Record<DetailsSectionKey, DetailsSectionOffsets>;
 
     const place = (key: DetailsListSectionKey, column: DetailsColumn) => {
@@ -439,6 +465,7 @@ export function calculateDetailsLayout({
     const overflow = bioTopY + bioOverflow;
 
     return {
+        preface,
         headingFontSize,
         bodyFontSize,
         bodyLineHeight,

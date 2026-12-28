@@ -2,11 +2,15 @@
 
 import { lazy, useMemo } from "react";
 import { SpaceOpening } from "@/components/FolioStudies/Space/Opening";
+import { counterpoint, interval, signature } from "@/components/FolioStudies/Composition";
 import { FolioStudyContext, useFolioStudy, type FolioStudy } from "@/context/FolioStudyContext";
 import Home from "../../../page";
 import type { EditionId } from "./editions";
 
 const sheets = {
+  signature: { composition: signature },
+  interval: { composition: interval },
+  counterpoint: { composition: counterpoint },
   core: { Projects: lazy(() => import("@/components/FolioStudies/Projection")) },
   glass: { Projects: lazy(() => import("@/components/FolioStudies/Projection").then(module => ({ default: module.Through }))) },
 } satisfies Record<EditionId, FolioStudy>;

@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { Euler, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { PORTRAIT } from "@/config/studyPortrait";
+import { lead, pause } from "@/components/FolioStudies/Composition/measure";
 import { portraitCopyLead, portraitFrame } from "@/components/FolioStudies/Portrait/motion";
-import { projectsData } from "@/data/content";
+import { heroContent, projectsData } from "@/data/content";
 import { calculateDetailsLayout, calculateDetailsOverflowViewports, detailsEntryOffset } from "@/lib/detailsLayout";
 import { advanceCvSelection, advanceCvSignal, createCvSelection, cvLead, cvSignal, fitCvFilm, pointAtProject, releaseProjectFocus } from "@/lib/cvPreview";
 import { calculateHeroSafeZone } from "@/lib/heroSafeZone";
@@ -14,6 +15,27 @@ import { createProjectFlight, advanceProjectFlight, projectOffset, projectPlayba
 import { checkDetailsLayout, detailsLayoutViewports } from "./details-layout-contract";
 
 console.log(checkDetailsLayout());
+
+for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
+    const input = { viewportWidth, viewportHeight };
+    const base = calculateDetailsLayout(input);
+    for (const preface of [lead, pause]) {
+        const layout = calculateDetailsLayout({ ...input, preface });
+        if (mobileComposition(viewportWidth, viewportHeight).compact) {
+            assert.deepEqual(layout, base);
+            continue;
+        }
+        const intro = layout.preface;
+        assert.ok(intro && intro.em > 0 && intro.top >= 0);
+        assert.equal(intro.lines.join(" "), heroContent.subtitle);
+        assert.ok(intro.top + intro.line * intro.lines.length <= intro.height);
+        assert.equal(layout.sections.experience.headingY, intro.height);
+        assert.equal(layout.sections.skills.headingY, intro.height);
+        assert.deepEqual(layout.projectStage, base.projectStage);
+        assert.ok(Math.abs(layout.sections.projects.headingY - base.sections.projects.headingY - intro.height) < 1e-6);
+        assert.ok(Math.abs(calculateDetailsOverflowViewports({ ...input, preface }) * viewportHeight - layout.overflow) < 1e-6);
+    }
+}
 
 assert.equal(projectDirection("?gallery=c#unknown"), null);
 assert.equal(projectDirection("?gallery=toString"), null);
