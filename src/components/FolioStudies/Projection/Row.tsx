@@ -39,7 +39,8 @@ function lettering(index: number, width: number, pitch: number, ready: boolean) 
   const em = Math.min(width * P.size, pitch * P.pitch, width * P.column / max);
   const length = extent(title) * em;
   const extra = note ? measureTextWidth(note, label, P.tracking, ready) : 0;
-  const next = length + label * P.labelGap;
+  const column = Math.max(...projectsData.filter(project => projectCaptions[project.slug]).map(project => extent(project.title)));
+  const next = column * em + label * P.labelGap;
   return { title, note, em, label, length, next, span: note ? next + extra : length };
 }
 
@@ -113,7 +114,7 @@ export function Row({ index, width, pitch, startTrigger, selection, gate, reduce
           <meshBasicMaterial ref={titleInk} {...ink} />
         </Text>
         {note && (
-          <Text {...text} position={[next * unit, em * unit * .156, 0]} fontSize={label * unit}>
+          <Text {...text} position={[next * unit, em * unit * .028, 0]} fontSize={label * unit}>
             {note}
             <meshBasicMaterial ref={labelInk} {...ink} />
           </Text>
@@ -154,7 +155,7 @@ export function Row({ index, width, pitch, startTrigger, selection, gate, reduce
           </a>
           {dim && (
             <a className="scene-focus flex items-center justify-center cursor-pointer whitespace-nowrap"
-              style={{ width: (span - length) * projectProjection, fontSize: label, color: "transparent" }}
+              style={{ width: (span - next + label) * projectProjection, fontSize: label, color: "transparent" }}
               aria-label={`${title} ${projectCaptions[item.slug]}`} href={item.litepaper} target="_blank" rel="noopener noreferrer">
               {note}
             </a>

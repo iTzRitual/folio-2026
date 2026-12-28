@@ -232,15 +232,18 @@ void main() {
   vec3 innerFilm = reflection * (.032 + .16 * smoothstep(-.56,.74,inner.z));
   vec3 light = mix(vec3(.24,.62,1.), vec3(1.,.51,.22), smoothstep(-.58,.41,st.x - st.y * .44));
   float roll = sin(1.1 * uTime) * .22 - uAim.x * .56;
-  float keyLight = lobe(st.x - .62 * st.y + roll - .61, .22) + lobe(st.y - st.x * .53 - .68 + .4 * roll, .17);
-  float filament = (.042 + 1.56 * keyLight + .086 * fresnel) * mix(1.,.51,uBehind);
-  float caustic = d - .008 + .042 * inner.x * cos(4.3 * p.y);
-  vec3 focus = splitLight(caustic, .021 + .024 * lens, .025 + .033 * lens);
-  vec3 rim = splitLight(d - .012, .0071, .014);
-  float ghost = lobe(pane(st + inner.xy * .18), .049);
-  vec3 radiance = (.71 * focus + .4 * rim) * filament;
-  radiance += (.26 * lobe(d, .072) + .067 * ghost) * light * filament;
-  radiance += (light * .042 + .18 * reflection) * echo;
+  float keyLight = lobe(st.x - .62 * st.y + roll - .61, .198) + lobe(st.y - st.x * .53 - .68 + .4 * roll, .157);
+  float crystal = smoothstep(-.2,.65,inner.z - .48 * r.x);
+  float filament = (.016 + (1.21 - crystal * .72) * keyLight + .056 * fresnel) * mix(1.,.57,uBehind);
+  float caustic = d - .026 + .086 * inner.x * cos(4.3 * p.y);
+  vec3 focus = splitLight(caustic, .033 + .023 * lens, .024 + .033 * lens);
+  vec3 rim = splitLight(d - .012, .006, .012);
+  float ghost = lobe(pane(st + inner.xy * .27), .085);
+  vec3 radiance = (.69 * focus + .19 * rim) * filament;
+  radiance += (.21 * lobe(d, .136) + .122 * ghost) * light * filament;
+  radiance += (light * .041 + .19 * reflection) * echo;
+  float leak = pane(st + inner.xy * vec2(.37, .81));
+  radiance += splitLight(leak, .11, .073) * (.13 + .048 * keyLight) * light * crystal * (1. - opening) * depth;
   vec3 color = glass + uOpen * innerFilm * (.26 + .74 * socket) * (echo + .31);
   if (d < .014) {
     vec3 screen = picture(st, dispersion);

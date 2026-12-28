@@ -4,7 +4,7 @@ export const PROJECTION = {
   pitch: .653,
   size: .0358,
   note: .0132,
-  labelGap: .54,
+  labelGap: 1.71,
   tracking: -.044,
   inactive: { dark: .42, light: .78 },
   focus: 13,
