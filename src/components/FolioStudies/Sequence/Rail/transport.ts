@@ -17,7 +17,7 @@ export function railLayout(layout: DetailsLayout, width: number, mode: RailMode)
   const step = film + height * gap;
   const y = top + height + foot;
   const arrow = L.arrows * em;
-  return { em, top, y, heading, height, film, step, arrow, bottom: y + L.bottom * em };
+  return { mode, em, top, y, heading, height, film, step, arrow, bottom: y + L.bottom * em };
 }
 
 export type RailLayout = ReturnType<typeof railLayout>;
@@ -42,6 +42,15 @@ export function createTransport(count: number) {
   let bend = 0;
   let timer = 0;
   let wheelStart = 0;
+  let aimX = 0;
+  let aimY = 0;
+  let focusX = 0;
+  let focusY = 0;
+
+  function aim(x: number, y: number) {
+    aimX = MathUtils.clamp(x, -1, 1);
+    aimY = MathUtils.clamp(y, -1, 1);
+  }
   let stationary = 0;
   let previous = 0;
   let active = 0;
@@ -96,6 +105,8 @@ export function createTransport(count: number) {
 
   function update(scroll: number, elapsed: number, reduced: boolean) {
     const dt = MathUtils.clamp(elapsed, .001, M.maxDt);
+    focusX = reduced ? 0 : MathUtils.damp(focusX, aimX, RAIL.fold.follow, dt);
+    focusY = reduced ? 0 : MathUtils.damp(focusY, aimY, RAIL.fold.follow, dt);
     if (mode === "idle") {
       position = scroll;
       mode = "scroll";
@@ -137,11 +148,14 @@ export function createTransport(count: number) {
   function clear() {
     drag = null;
     mode = "idle";
+    aimX = aimY = focusX = focusY = 0;
     active = position = target = speed = timer = bend = stationary = previous = 0;
   }
 
   return {
-    step, begin, pull, end, wheel, update, clear,
+    step, begin, pull, end, wheel, update, clear, aim,
+    get focusX() { return focusX; },
+    get focusY() { return focusY; },
     get position() { return position; },
     get bend() { return bend; },
     get active() { return mod(active, count); },

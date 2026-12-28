@@ -18,6 +18,7 @@ import { sequenceIndex, sequenceStudies } from "@/config/studySequence";
 import { railMode, railModes } from "@/config/studyRail";
 import { createTransport, railExposure, railLayout, railOffset } from "@/components/FolioStudies/Sequence/Rail/transport";
 import { reel } from "@/components/FolioStudies/Sequence/Rail/materials";
+import { foldEdge, foldStep } from "@/components/FolioStudies/Sequence/Rail/fold";
 import { projectIndex, projectLane, indexRow } from "@/components/FolioStudies/ProjectList/layout";
 import { createListMotion, moveIndex } from "@/components/FolioStudies/ProjectList/motion";
 import { lensInspection } from "@/components/FolioStudies/Frames/inspection";
@@ -230,6 +231,25 @@ for (const fps of [20, 30, 60, 120]) {
 }
 
 assert.equal(sequenceIndex("missing"), -1);
+for (const x of [-1, -.4, 0, .4, 1]) {
+    for (const speed of [-1, -.5, 0, .5, 1]) {
+        let last = -Infinity;
+        for (let n = -120; n <= 120; n++) {
+            const at = n / 60;
+            const edge = foldEdge(at, x, speed);
+            assert.ok(edge.offset > last);
+            assert.ok(Math.abs(edge.offset + foldEdge(-at, -x, -speed).offset) < 1e-6);
+            assert.ok(edge.scale > .5 && edge.scale <= 1.06);
+            last = edge.offset;
+        }
+        assert.equal(foldStep(0, x, speed), 0);
+        for (const sign of [-1, 1]) {
+            assert.equal(foldStep(sign * .61, x, speed), sign);
+            assert.equal(foldStep(sign * .88, x, speed), sign * 2);
+            assert.equal(foldStep(sign * 1.2, x, speed), 0);
+        }
+    }
+}
 assert.equal(reel.length, projectsData.length);
 assert.deepEqual(reel.map(shot => shot.plates.length), [1,3,1,1,1]);
 for (const shot of reel) {

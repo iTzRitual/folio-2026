@@ -41,7 +41,7 @@ export function Rail(props: FeaturedProjectsProps & { mode: RailMode }) {
     }
     node.visible = true;
     film.render(motion);
-    const cutoff = .55 + viewport.width / (2 * grid.step * unit);
+    const cutoff = mode === "fold" ? 2.5 : .55 + viewport.width / (2 * grid.step * unit);
     for (let i = 0; i < node.children.length; i++) {
       const { uOffset, uPoster } = film.items[i].uniforms;
       node.children[i].visible = !!uPoster.value && Math.abs(uOffset.value) < cutoff;
@@ -58,7 +58,7 @@ export function Rail(props: FeaturedProjectsProps & { mode: RailMode }) {
         <group ref={pictures} position={[0, -(grid.top + grid.height * .5) * unit, 0]} scale={grid.height * unit} visible={false}>
           {film.items.map(({ uniforms }, index) => (
             <mesh key={index} raycast={() => null} geometry={film.geometry} frustumCulled={false}>
-              <shaderMaterial uniforms={uniforms} vertexShader={railVertex} fragmentShader={railFragment}
+              <shaderMaterial defines={film.defines} uniforms={uniforms} vertexShader={railVertex} fragmentShader={railFragment}
                 toneMapped={false} transparent depthWrite={false} />
             </mesh>
           ))}

@@ -2,6 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { Vector3, type Group } from "three";
 import { PortfolioHtml } from "@/components/PortfolioHtml";
+import { foldStep } from "./fold";
 import { RAIL } from "@/config/studyRail";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { caseStudyStage } from "@/lib/caseStudyStage";
@@ -24,8 +25,10 @@ export function Gesture({ grid, motion, gate }: Props) {
   const height = grid.height * projectProjection;
   const pointer = useRef<number | null>(null);
   const boundary = (grid.film * .5 + grid.height * RAIL.motion.hitPadding) * projectProjection;
+  const fold = grid.mode === "fold";
   const direction = (x: number) => {
     const dx = x - size.width / 2;
+    if (fold) return foldStep(dx / width, motion.focusX, motion.bend);
     return Math.abs(dx) > boundary ? Math.sign(dx) : 0;
   };
 
@@ -82,7 +85,7 @@ export function Gesture({ grid, motion, gate }: Props) {
     <group ref={group} position={[0, -(grid.top + grid.height * .5) * unit, 0]}>
       <PortfolioHtml center>
         <div ref={surface} data-project-strip="" aria-hidden="true" className="pointer-events-auto" hidden
-          style={{ width: size.width, height, cursor: "grab", userSelect: "none", touchAction: "pan-y pinch-zoom" }}
+          style={{ width: fold ? width * 2 : size.width, height, cursor: "grab", userSelect: "none", touchAction: "pan-y pinch-zoom" }}
           onPointerDown={e => {
             if (e.button !== 0 || !e.isPrimary || pointer.current !== null) return;
             pointer.current = e.pointerId;
@@ -91,6 +94,7 @@ export function Gesture({ grid, motion, gate }: Props) {
           }}
           onPointerMove={e => {
             if (!e.isPrimary) return;
+            if (fold) motion.aim((e.clientX - size.width / 2) / width, 1 - 2 * e.nativeEvent.offsetY / height);
             const drag = pointer.current === e.pointerId && motion.pull(e.clientX, e.timeStamp, width);
             e.currentTarget.style.cursor = drag ? "grabbing" : direction(e.clientX) ? "pointer" : "grab";
           }}
@@ -102,6 +106,7 @@ export function Gesture({ grid, motion, gate }: Props) {
             if (!moved && dir) motion.step(dir);
             e.currentTarget.style.cursor = dir ? "pointer" : "grab";
           }}
+          onPointerLeave={() => motion.aim(0, 0)}
           onPointerCancel={cancel}
           onLostPointerCapture={() => { if (pointer.current !== null) cancel(); }} />
       </PortfolioHtml>

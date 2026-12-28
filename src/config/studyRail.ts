@@ -1,12 +1,13 @@
 export const railModes = {
   slide: { stops: 3, aspect: 1.94, size: .66, gap: .047, depth: .06, bend: .103, glide: .0 },
+  fold: { stops: 3, aspect: 1.65, size: .491, gap: .022, depth: .0, bend: .0, glide: .0 },
   loop: { stops: 1, aspect: 1.69, size: .51, gap: .094, depth: .026, bend: .068, glide: .315 },
 } as const;
 
 export type RailMode = keyof typeof railModes;
 
 export function railMode(value: string | undefined): value is RailMode {
-  return value === "slide" || value === "loop";
+  return value === "slide" || value === "loop" || value === "fold";
 }
 
 export const RAIL = {
@@ -19,6 +20,10 @@ export const RAIL = {
     settle: .16, threshold: 5, wheelFactor: .93, lock: .115, wheelStep: .13,
     maxRoll: 2.25, impulse: 2.83, onset: .52, spring: 12.5, stop: .001,
     hitPadding: .014,
+  },
+  fold: {
+    spine: .72, valley: .635, tip: .835, wing: .281, expand: .108, compress: .066,
+    dip: .087, lift: .06, follow: 8.7,
   },
   surface: { segments: [66, 20], rounding: .042, feather: .011 },
 } as const;

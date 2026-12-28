@@ -1,7 +1,8 @@
-import { MathUtils, PlaneGeometry, SRGBColorSpace, TextureLoader, Vector3, Vector4, type Texture } from "three";
+import { MathUtils, PlaneGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, Vector4, type Texture } from "three";
 import { RAIL, railModes, type RailMode } from "@/config/studyRail";
 import { curlUniforms } from "@/lib/detailsCurl";
 import { sweepUniforms } from "@/lib/themeSweep";
+import { foldEdge } from "./fold";
 import { reel, type Sample } from "./materials";
 import { railOffset, type Transport } from "./transport";
 
@@ -20,8 +21,10 @@ function fit(sample: Sample, aspect: number) {
 
 export function railFilm(mode: RailMode) {
   const { aspect, gap, bend, depth } = railModes[mode];
+  const defines = mode === "fold" ? { FOLDED: 1 } : undefined;
   const common = {
     ...sweepUniforms, ...curlUniforms,
+    uAim: { value: new Vector2() },
     uLane: { value: new Vector3(aspect + gap, depth, bend) },
     uSpeed: { value: 0 },
   };
@@ -33,6 +36,8 @@ export function railFilm(mode: RailMode) {
       ...common, ...fit(sample, aspect),
       uPoster: { value: null as Texture | null },
       uOffset: { value: 0 },
+      uFoldStart: { value: new Vector3() },
+      uFoldEnd: { value: new Vector3() },
     },
   }))).flat();
   const sources = new Map<string, Texture>();
@@ -58,11 +63,19 @@ export function railFilm(mode: RailMode) {
 
   function render(motion: Transport) {
     common.uSpeed.value = motion.bend;
+    common.uAim.value.set(motion.focusX, motion.focusY);
     for (const { i, uniforms, sample } of items) {
       uniforms.uPoster.value = sources.get(sample.still) ?? null;
-      uniforms.uOffset.value = railOffset(i, motion.position, reel.length);
+      const offset = railOffset(i, motion.position, reel.length);
+      uniforms.uOffset.value = offset;
+      if (mode === "fold") {
+        const a = foldEdge(offset - .5, motion.focusX, motion.bend);
+        const b = foldEdge(offset + .5, motion.focusX, motion.bend);
+        uniforms.uFoldStart.value.set(a.offset, a.scale, a.lift);
+        uniforms.uFoldEnd.value.set(b.offset, b.scale, b.lift);
+      }
     }
   }
 
-  return { geometry, items, render, load };
+  return { geometry, items, defines, render, load };
 }
