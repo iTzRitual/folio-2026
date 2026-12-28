@@ -21,6 +21,10 @@ export const PASSAGE = {
     width: 1680,
     height: 1100,
   },
+  openingSeconds: {
+    prism: .84,
+    sync: .88,
+  },
   labels: {
     studio: { action: "Enter studio", cue: "Hold for studio" },
     ride: { action: "Ride fingerboard", cue: "Hold to ride" },

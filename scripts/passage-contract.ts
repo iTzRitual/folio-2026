@@ -5,6 +5,20 @@ import { sequence, type Stop } from "@/components/FolioStudies/Passage/sequence"
 export function verifyPassage() {
   for (const fps of [20, 30, 60, 120]) {
     const dt = 1 / fps;
+    for (const duration of Object.values(PASSAGE.openingSeconds)) {
+      const flow = sequence("studio", duration);
+      let jumps = 0;
+      const progress = () => flow.step(dt, false, true, false, () => { jumps++; return true; });
+      flow.begin(true);
+      for (let i = 1; i < Math.ceil(duration * fps); i++) progress();
+      assert.equal(jumps, 0);
+      flow.cancel();
+      for (let i = 0; i < fps; i++) progress();
+      assert.deepEqual([flow.phase, flow.amount, flow.charge], ["rest", 0, 0]);
+      flow.begin(true);
+      for (let i = 0; i <= Math.ceil(duration * fps); i++) progress();
+      assert.deepEqual([flow.phase, flow.amount, jumps], ["joining", 1, 1]);
+    }
     const run = (to: Stop) => {
       const flow = sequence(to);
       const visits = { desk: 0, ride: 0 };

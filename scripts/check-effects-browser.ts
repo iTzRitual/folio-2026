@@ -1,5 +1,8 @@
-import { Color, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Texture, Vector2, WebGLRenderer, type WebGLRenderTarget } from "three";
+import { Color, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Texture, Vector2, Vector3, WebGLRenderer, type WebGLRenderTarget } from "three";
 import { PortfolioEffectPipeline, selectAntialiasingSamples } from "@/components/Effects/PortfolioEffectPipeline";
+import { createPassage } from "@/components/FolioStudies/Passage/passage";
+import { prism } from "@/components/FolioStudies/Passage/prism";
+import { sync } from "@/components/FolioStudies/Passage/sync";
 import { WorkstationRedraw } from "@/components/Workstation/WorkstationRedraw";
 import { LoopView } from "@/components/Workstation/LoopView";
 import { driftPhase, setDriftFront } from "@/components/RecordContact/drift";
@@ -111,6 +114,45 @@ export async function checkEffects(renderer: WebGLRenderer) {
       assert(listenerCount(pipeline.aberration) === 0, "Disposal must detach all pass listeners");
       assert(renderer.info.memory.textures === baselineTextures, "Remounts must return GPU textures to baseline");
       assert(renderer.autoClear === autoClear, "Disposal must restore renderer autoClear");
+    }
+    for (const transition of [prism, sync]) {
+      const passage = createPassage("studio", false, transition);
+      const pipeline = new PortfolioEffectPipeline(renderer, scene, camera, undefined, passage.material());
+      const background: Scene["background"] = scene.background;
+      try {
+        await waitForAntialiasing(pipeline);
+        const lens = new Vector3(.4, .52, .22);
+        const pixels = new Vector2(32, 32);
+        const draw = () => {
+          passage.update(lens, pixels, true, 1 / 60, false);
+          pipeline.setPassageEnabled(passage.active());
+          const passes = pipeline.composer.passes.filter(pass => pass.enabled);
+          assert(passes.filter(pass => pass.renderToScreen).length === 1 && !!passes.at(-1)?.renderToScreen, "Only the last pass should display the transition");
+          pipeline.composer.render(1 / 60);
+          return capture();
+        };
+        const studio = draw();
+        passage.capture(renderer);
+        scene.background = new Color("#e58d47");
+        const hero = draw();
+        assert(!passage.active() && hero[0] > studio[0] + 80, "Hover must keep the original output pass");
+        passage.motion.begin();
+        const step = () => passage.motion.step(1 / 60, false, true, true, () => true);
+        step();
+        draw();
+        assert(passage.active(), "The live image should be refracted while holding");
+        for (let frame = 0; frame < 120 && !passage.motion.covered; frame++) step();
+        assert(passage.motion.covered, "Both studio transitions must reach full coverage");
+        const near = (a: Uint8Array, b: Uint8Array) => a.every((v, i) => Math.abs(v - b[i]) <= 2);
+        assert(near(draw(), studio), "The end of the shader must match the captured room");
+        for (let frame = 0; frame < 60; frame++) step();
+        assert(near(draw(), hero) && !passage.active(), "The transition must release the live scene after entry");
+      } finally {
+        scene.background = background;
+        pipeline.dispose();
+        passage.dispose();
+      }
+      assert(renderer.info.memory.textures === baselineTextures, "The studio snapshot and transition pass must release their textures");
     }
     const geometry = new PlaneGeometry(2, 2);
     const material = new MeshBasicMaterial({ color: "white" });

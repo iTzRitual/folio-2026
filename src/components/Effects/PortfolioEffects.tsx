@@ -42,6 +42,7 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
   const study = useFolioStudy();
   const desktopStudy = study && !mobileComposition(size.width, size.height).compact ? study : undefined;
   const loopShader = desktopStudy?.loopShader;
+  const passage = desktopStudy?.passage;
   const sampling = useMemo(() => desktopStudy?.reading?.createSampling(), [desktopStudy]);
   const journey = useContext(SceneJourneyContext);
   const links = loopShader ? journey?.contact?.links : undefined;
@@ -49,7 +50,7 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
   const reducedMotion = usePrefersReducedMotion();
 
   useLayoutEffect(() => {
-    const pipeline = new PortfolioEffectPipeline(gl, scene, camera, loopShader?.source);
+    const pipeline = new PortfolioEffectPipeline(gl, scene, camera, loopShader?.source, passage?.material());
     if (loopShader) {
       const { uniforms } = pipeline.loop;
       loopView.imprint = new loopShader.Registration(
@@ -71,12 +72,12 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
       camera.layers.mask = mask;
       pipeline.dispose();
     };
-  }, [gl, scene, camera, loopShader, loopView, links]);
+  }, [gl, scene, camera, loopShader, loopView, links, passage]);
 
   useLayoutEffect(() => {
     redraw?.invalidate();
     pipelineRef.current?.resize(size.width, size.height);
-  }, [gl, scene, camera, size.width, size.height, viewport.dpr, redraw, qualityTier, loopShader]);
+  }, [gl, scene, camera, size.width, size.height, viewport.dpr, redraw, qualityTier, loopShader, passage]);
 
   useFrame((_, delta) => {
     const pipeline = pipelineRef.current;
@@ -121,14 +122,15 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
       if (preview) {
         previewRef.current = null;
         pipeline.setAntialiasingMode("workstation");
-        pipeline.loop.prepare(!!desktopStudy?.passage);
+        pipeline.setPassageEnabled(false);
+        pipeline.loop.prepare(!!passage);
         pipeline.setLoopEnabled(!!loopVariant && !reducedMotion);
         pipeline.setAberrationEnabled(false);
         pipeline.header.setActive(false);
         preview(() => {
-          desktopStudy?.passage?.prepare(camera);
+          passage?.prepare(camera);
           pipeline.composer.render(0);
-          desktopStudy?.passage?.capture(gl);
+          passage?.capture(gl);
         });
       }
       pipeline.setAntialiasingMode(workstationSurfaceActive ? "workstation" : "msaa");
@@ -137,14 +139,15 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
         pipeline.loop.configure(loopView, loopVariant, loopProgressRef.current, reducedMotion, qualityTier === "low");
       }
       pipeline.setLoopEnabled(looping);
+      const crossing = !looping && !!passage?.active();
+      pipeline.setPassageEnabled(crossing);
       pipeline.header.setActive(!workstationSurfaceActive);
-      if (redraw && workstationSurfaceActive && !looping && !preview) {
+      if (redraw && workstationSurfaceActive && !looping && !preview && !crossing) {
         redraw.render(pipeline.composer, camera, delta);
       } else {
         redraw?.invalidate();
         pipeline.composer.render(delta);
       }
-      desktopStudy?.passage?.composite(gl);
     } finally {
       gl.autoClear = autoClear;
     }

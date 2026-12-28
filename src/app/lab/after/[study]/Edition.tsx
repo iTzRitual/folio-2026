@@ -4,6 +4,8 @@ import { lazy, useEffect, useMemo } from "react";
 import { counterpoint, interval, signature, trace } from "@/components/FolioStudies/Composition";
 import { prefaces } from "@/components/FolioStudies/Composition/measure";
 import { createPassage } from "@/components/FolioStudies/Passage/passage";
+import { prism } from "@/components/FolioStudies/Passage/prism";
+import { sync } from "@/components/FolioStudies/Passage/sync";
 import { SpaceOpening } from "@/components/FolioStudies/Space/Opening";
 import { FolioStudyContext, useFolioStudy, type FolioStudy } from "@/context/FolioStudyContext";
 import { afterCopy } from "@/data/afterCopy";
@@ -37,12 +39,14 @@ function compose(title: EditionSpec["title"], line: EditionSpec["line"]) {
   return { ...layout, preface: { ...layout.preface, measure } };
 }
 
-function Sheet({ title, field, screen, line }: EditionSpec) {
+const transitions = { prism, sync };
+
+function Sheet({ title, field, screen, line, transition }: EditionSpec) {
   const opening = useFolioStudy();
   const passage = useMemo(() => {
     if (field === "wake") return createPassage("studio", true);
-    if (field === "studio" || field === "ride") return createPassage(field);
-  }, [field]);
+    if (field === "studio" || field === "ride") return createPassage(field, false, transition && transitions[transition]);
+  }, [field, transition]);
   const study = useMemo<FolioStudy>(() => ({
     ...opening,
     caption: afterCopy[line].pair,

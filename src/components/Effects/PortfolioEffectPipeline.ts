@@ -1,5 +1,5 @@
-import { EffectComposer, EffectPass, RenderPass, SMAAEffect, SMAAPreset } from "postprocessing";
-import { HalfFloatType, type Camera, type Scene, type WebGLRenderer, type WebGLRenderTarget } from "three";
+import { EffectComposer, EffectPass, RenderPass, ShaderPass, SMAAEffect, SMAAPreset } from "postprocessing";
+import { HalfFloatType, type Camera, type Scene, type ShaderMaterial, type WebGLRenderer, type WebGLRenderTarget } from "three";
 import { CONFIG } from "@/config/constants";
 import { CustomAberrationEffect } from "./CustomAberrationEffect";
 import { HeaderExclusionEffect } from "./HeaderExclusionEffect";
@@ -22,6 +22,7 @@ export class PortfolioEffectPipeline {
   private readonly aberrationPass: EffectPass;
   private readonly loopPass: EffectPass;
   private readonly antialiasingPass: EffectPass;
+  private readonly passagePass?: ShaderPass;
   private readonly multisampling: number;
   private readonly workstationMultisampling: number;
   private readonly inputBuffers = new Map<number, WebGLRenderTarget>();
@@ -29,7 +30,7 @@ export class PortfolioEffectPipeline {
   private readonly autoClear: boolean;
   private disposed = false;
 
-  constructor(renderer: WebGLRenderer, scene: Scene, camera: Camera, loopShader?: string) {
+  constructor(renderer: WebGLRenderer, scene: Scene, camera: Camera, loopShader?: string, passage?: ShaderMaterial) {
     this.renderer = renderer;
     this.autoClear = renderer.autoClear;
     const context = renderer.getContext() as WebGL2RenderingContext;
@@ -56,6 +57,12 @@ export class PortfolioEffectPipeline {
     this.composer.addPass(this.loopPass);
     this.antialiasingPass = new EffectPass(camera, this.antialiasing);
     this.composer.addPass(this.antialiasingPass);
+    if (passage) {
+      this.passagePass = new ShaderPass(passage);
+      this.passagePass.enabled = false;
+      this.passagePass.renderToScreen = true;
+      this.composer.addPass(this.passagePass);
+    }
     this.setAntialiasingMode("msaa");
     this.setAberrationEnabled(true);
   }
@@ -81,6 +88,12 @@ export class PortfolioEffectPipeline {
     this.updateOutput();
   }
 
+  setPassageEnabled(enabled: boolean) {
+    if (!this.passagePass || this.passagePass.enabled === enabled) return;
+    this.passagePass.enabled = enabled;
+    this.updateOutput();
+  }
+
   setAntialiasingMode(mode: "msaa" | "smaa" | "workstation") {
     const samples = mode === "workstation" ? this.workstationMultisampling : mode === "msaa" ? this.multisampling : 0;
     if (this.composer.multisampling !== samples) {
@@ -99,13 +112,15 @@ export class PortfolioEffectPipeline {
   }
 
   private updateOutput() {
-    const antialiasing = this.antialiasingPass.enabled;
-    const aberration = this.aberrationPass.enabled;
-    const loop = this.loopPass.enabled;
-    this.headerPass.renderToScreen = !antialiasing && !loop && !aberration;
-    this.aberrationPass.renderToScreen = !antialiasing && !loop && aberration;
-    this.loopPass.renderToScreen = !antialiasing && loop;
-    this.antialiasingPass.renderToScreen = antialiasing;
+    const last = this.passagePass?.enabled ? this.passagePass
+      : this.antialiasingPass.enabled ? this.antialiasingPass
+      : this.loopPass.enabled ? this.loopPass
+      : this.aberrationPass.enabled ? this.aberrationPass
+      : this.headerPass;
+    this.headerPass.renderToScreen = last === this.headerPass;
+    this.aberrationPass.renderToScreen = last === this.aberrationPass;
+    this.loopPass.renderToScreen = last === this.loopPass;
+    this.antialiasingPass.renderToScreen = last === this.antialiasingPass;
   }
 
   dispose() {

@@ -85,7 +85,7 @@ export function StudioRoom({ room, screen, portrait, deskY, children }: Props) {
     const monitor = root.getObjectByName("CRTMonitor");
     if (monitor) bounce.update(camera, root, monitor.scale.x, texture, lighting.mode);
   }
-  useLayoutEffect(() => passage?.lighting(lightView));
+  useLayoutEffect(() => passage?.lighting(lightView, room.current));
   useFrame(({ size }) => {
     if (passage && !portrait && screen.current && !room.current?.parent?.visible) {
       passage.wallpaper(screen.current.desktopScene, size);

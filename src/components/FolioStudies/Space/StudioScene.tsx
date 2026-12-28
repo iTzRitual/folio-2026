@@ -5,12 +5,13 @@ import Scene from "@/components/Scene";
 import { FolioStudyContext, useFolioStudy, type FolioStudy } from "@/context/FolioStudyContext";
 import { corners } from "../Composition";
 import { createPassage } from "../Passage/passage";
+import { prism } from "../Passage/prism";
 
 const Backdrop = lazy(() => import("../Passage"));
 
 export default function StudioScene(props: ComponentProps<typeof Scene>) {
   const opening = useFolioStudy();
-  const passage = useMemo(() => createPassage("studio"), []);
+  const passage = useMemo(() => createPassage("studio", false, prism), []);
   const studio = useMemo<FolioStudy>(() => ({
     ...opening,
     composition: corners,

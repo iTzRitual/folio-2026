@@ -4,7 +4,7 @@ const timing = PASSAGE.reveal;
 export type Stop = keyof typeof PASSAGE.labels;
 type Phase = "rest" | "charge" | "open" | "joining" | "dissolve";
 
-export function sequence(stop: Stop) {
+export function sequence(stop: Stop, openingSeconds: number = timing.open) {
   let phase: Phase = "rest";
   let charge = 0;
   let amount = 0;
@@ -48,7 +48,7 @@ export function sequence(stop: Stop) {
         if (charge === 1) phase = "open";
         break;
       case "open":
-        amount = reduced ? 1 : Math.min(1, amount + dt / timing.open);
+        amount = reduced ? 1 : Math.min(1, amount + dt / openingSeconds);
         if (amount === 1) {
           phase = "joining";
           elapsed = ready = 0;

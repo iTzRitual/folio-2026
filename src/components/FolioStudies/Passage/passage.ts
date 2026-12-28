@@ -1,11 +1,10 @@
 import {
-  Camera, CanvasTexture, LinearFilter, MathUtils, Mesh, PlaneGeometry, Scene,
-  ShaderMaterial, SRGBColorSpace, Vector2, Vector3, type WebGLRenderer,
+  Box3, type Camera, CanvasTexture, LinearFilter, MathUtils, Matrix4, Mesh, type Object3D, type Scene,
+  ShaderMaterial, SRGBColorSpace, Vector2, Vector3, Vector4, type WebGLRenderer,
 } from "three";
 import { PASSAGE as P } from "@/config/studyPassage";
-import { fieldVertex } from "../LightField/light";
 import { sequence, type Stop } from "./sequence";
-import { openingFragment } from "./shaders";
+import { openingFragment, openingVertex } from "./shaders";
 
 function plate(canvas: HTMLCanvasElement) {
   const scale = Math.min(1, P.screen.width / canvas.width, P.screen.height / canvas.height);
@@ -22,11 +21,16 @@ function plate(canvas: HTMLCanvasElement) {
   return texture;
 }
 
-export function createPassage(destination: Stop, wake = false) {
-  const motion = sequence(destination);
+export interface Transition {
+  style: keyof typeof P.openingSeconds;
+  fragment: string;
+}
+
+export function createPassage(destination: Stop, wake = false, transition?: Transition) {
+  const motion = sequence(destination, transition && P.openingSeconds[transition.style]);
   const readySize = new Vector2();
-  const camera = new Camera();
-  const scene = new Scene();
+  const hold = { value: 0 };
+  const display = new Vector4(.5, .5, .2, .24);
   const uniforms = {
     uRoom: { value: null as CanvasTexture | null },
     uRoomAspect: { value: 1 },
@@ -39,19 +43,20 @@ export function createPassage(destination: Stop, wake = false) {
     uAim: { value: 0 },
     uPress: { value: 0 },
   };
-  const mask = new Mesh(new PlaneGeometry(1, 1), new ShaderMaterial({
-    vertexShader: fieldVertex,
-    fragmentShader: openingFragment,
-    transparent: true,
-    uniforms,
-    depthWrite: false,
-    depthTest: false,
-    toneMapped: false,
-  }));
-  mask.frustumCulled = false;
-  scene.add(mask);
+
+  function material() {
+    return new ShaderMaterial({
+      vertexShader: openingVertex,
+      fragmentShader: transition?.fragment ?? openingFragment,
+      uniforms: { ...uniforms, uHold: hold, uDisplay: { value: display }, inputBuffer: { value: null } },
+      depthWrite: false,
+      depthTest: false,
+      toneMapped: false,
+    });
+  }
 
   let illuminate: ((lens: Camera) => void) | undefined;
+  let roomRoot: Object3D | null = null;
   const windows = new Set<Mesh>();
 
   function wallpaper(desktop: Scene, size: { width: number; height: number }) {
@@ -70,14 +75,28 @@ export function createPassage(destination: Stop, wake = false) {
     windows.clear();
   }
 
-  function lighting(update: (lens: Camera) => void) {
+  function lighting(update: (lens: Camera) => void, studio: Object3D | null) {
     illuminate = update;
-    return () => { if (illuminate === update) illuminate = undefined; };
+    roomRoot = studio;
+    return () => {
+      if (illuminate !== update) return;
+      illuminate = undefined;
+      roomRoot = null;
+    };
   }
 
   function prepare(lens: Camera) {
     lens.updateMatrixWorld();
     illuminate?.(lens);
+    const glass = transition && roomRoot?.getObjectByName("CRT_Screen");
+    if (!glass) return;
+    glass.updateWorldMatrix(true, true);
+    const clip = new Matrix4().multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse);
+    const screen = new Box3().setFromObject(glass).applyMatrix4(clip);
+    if (screen.isEmpty()) return;
+    const center = screen.getCenter(new Vector3());
+    const size = screen.getSize(new Vector3());
+    display.set(.5 + center.x * .5, .5 + center.y * .5, size.x * .5, size.y * .5);
   }
 
   function capture(renderer: WebGLRenderer) {
@@ -103,34 +122,27 @@ export function createPassage(destination: Stop, wake = false) {
     uniforms.uSize.value.copy(size);
     if (!motion.covered) uniforms.uLens.value.copy(lens);
     uniforms.uAim.value = reduced ? 0 : MathUtils.damp(uniforms.uAim.value, Number(hover), P.aim.response, dt);
-    uniforms.uPress.value = reduced || motion.phase === "dissolve" ? 0 : motion.charge;
+    hold.value = reduced || motion.phase === "dissolve" ? 0 : motion.charge;
+    uniforms.uPress.value = transition ? 0 : hold.value;
     uniforms.uOpacity.value = reduced ? 0 : motion.covered ? motion.amount : Number(motion.amount > 0);
     uniforms.uOpening.value = motion.covered ? 1 : motion.amount;
   }
 
-  function composite(renderer: WebGLRenderer) {
-    if (uniforms.uOpacity.value <= 0 || !uniforms.uReady.value) return;
-    const autoClear = renderer.autoClear;
-    renderer.autoClear = false;
-    try {
-      renderer.render(scene, camera);
-    } finally {
-      renderer.autoClear = autoClear;
-    }
+  function active() {
+    return uniforms.uReady.value > 0 && (uniforms.uOpacity.value > 0 || (!!transition && hold.value > 0));
   }
 
   function dispose() {
     restore();
     motion.reset();
     readySize.set(0, 0);
-    mask.geometry.dispose();
-    mask.material.dispose();
+    hold.value = 0;
     uniforms.uRoom.value?.dispose();
     uniforms.uRoom.value = null;
     uniforms.uReady.value = uniforms.uOpacity.value = uniforms.uAim.value = uniforms.uPress.value = 0;
   }
 
-  return { destination, uniforms, motion, capture, composite, dispose, update, lighting, prepare, wallpaper, restore, ready };
+  return { destination, style: transition?.style, uniforms, motion, capture, material, active, dispose, update, lighting, prepare, wallpaper, restore, ready };
 }
 
 export type Passage = ReturnType<typeof createPassage>;

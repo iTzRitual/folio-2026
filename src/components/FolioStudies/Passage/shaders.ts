@@ -93,10 +93,22 @@ void main() {
 }
 `;
 
-export const openingFragment = `
+export const openingVertex = `
 varying vec2 vUv;
+
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0., 1.);
+}
+`;
+
+export const optics = `
+varying vec2 vUv;
+uniform highp sampler2D inputBuffer;
+uniform vec4 uDisplay;
 uniform vec3 uLens;
 uniform vec2 uSize;
+uniform float uHold;
 uniform float uOpening;
 uniform float uOpacity;
 ` + glass + `
@@ -105,6 +117,13 @@ float band(float x, float w) {
   return exp2(-q*q);
 }
 
+vec2 displayCenter() {
+  vec2 scale = cameraUV(vec2(1.)) - cameraUV(vec2(0.));
+  return .5 + (uDisplay.xy - .5) / scale;
+}
+`;
+
+export const openingFragment = optics + `
 void main() {
   float t = uOpening;
   vec2 metric = uSize / uSize.y;
@@ -122,7 +141,6 @@ void main() {
   float d = contour - 1. + arc * .031;
   float lens = 1. - smoothstep(.48,1.,t);
   float alpha = (1. - smoothstep(-.143,.085,d)) * smoothstep(.0,.16,t) * uOpacity;
-  if (alpha < .001) discard;
   float relief = band(d + .14,.14);
   float face = band(d + .054,.064);
   vec2 screen = mix(vUv, vec2(.5,.5) + q / metric, lens);
@@ -134,7 +152,7 @@ void main() {
   vec3 fire = vec3(band(d + .123,.068),band(d + .092,.068),band(d + .062,.068));
   vec3 shade = photo * (1. + lens * (.26 - .17 * rib));
   shade += (fire * .53 + relief * vec3(.16,.26,.56) + .014) * lens;
-  gl_FragColor = vec4(shade,alpha);
+  gl_FragColor = vec4(mix(texture2D(inputBuffer, vUv).rgb, shade, alpha),1.);
   #include <colorspace_fragment>
 }
 `;

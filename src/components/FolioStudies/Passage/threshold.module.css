@@ -34,7 +34,7 @@
   transform: translate(-50%, -50%) rotate(-90deg);
 }
 
-.target > span {
+.tag {
   top: calc(50% + var(--rim) * .5 + 6px);
   transform: translateX(-50%);
   color: #fff;
@@ -46,17 +46,97 @@
   white-space: nowrap;
 }
 
-.target > span span::before { content: "[ "; }
-.target > span span::after { content: " ]"; }
-.target:not(:focus-visible) span span:last-child,
-.target[data-state="charge"] span span:last-child,
-.target:focus-visible:not([data-state="charge"]) span span:first-child { display: none; }
+.tag span::before { content: "[ "; }
+.tag span::after { content: " ]"; }
+.target:not(:focus-visible) .key,
+.target[data-state="charge"] .key,
+.target:focus-visible:not([data-state="charge"]) .hold { display: none; }
 
 .target:is(:hover, :focus-visible, [data-state="charge"]):not([data-state="open"]) > span,
 .target[data-state="charge"] svg {
   opacity: 1;
 }
 
+.target[data-transition]:focus-visible {
+  outline: none;
+}
+
+.target .prompt {
+  --lead: calc(112% * var(--charge) - 6%);
+  top: calc(100% + clamp(13px, 1.65vw, 29px));
+  transform: translate(-50%, 6px);
+  color: var(--text-primary);
+  font: 600 clamp(13px, .99vw, 19px)/1.2 var(--font-karla), sans-serif;
+  letter-spacing: -.025em;
+  white-space: nowrap;
+  text-shadow: 0 1px 5px var(--bg);
+  transition: opacity .13s ease-out, transform .21s cubic-bezier(.22, 1, .36, 1);
+}
+
+.target:is(:hover, :focus-visible, [data-state="charge"]) .prompt {
+  transform: translate(-50%, 0);
+}
+
+.target[data-state="open"] .prompt {
+  transform: translate(-50%, -5px);
+  transition-duration: .09s;
+}
+
+.target:focus-visible .key {
+  text-decoration: underline;
+  text-underline-offset: .26em;
+}
+
+.prompt::before,
+.prompt::after {
+  content: "";
+  position: absolute;
+  top: 10%;
+  left: -.94em;
+  height: 80%;
+  width: 1.5px;
+  background: currentColor;
+  box-shadow: .24em 0 color-mix(in srgb, currentColor 50%, transparent);
+  transform: translateX(calc(var(--charge) * -.5em)) skew(-23deg);
+}
+
+.prompt::after {
+  left: auto;
+  right: -.94em;
+  box-shadow: -.24em 0 color-mix(in srgb, currentColor 50%, transparent);
+  transform: translateX(calc(var(--charge) * .5em)) skew(-23deg);
+}
+
+.target[data-state="charge"] .prompt .hold {
+  color: color-mix(in srgb, var(--text-primary) 46%, transparent);
+  transition: color .12s;
+}
+
+.target[data-state="charge"] .prompt .hold::after {
+  content: attr(data-copy);
+  position: absolute;
+  inset: 0;
+  color: var(--text-primary);
+  clip-path: polygon(0 0, calc(var(--lead) + 4%) 0, calc(var(--lead) - 4%) 100%, 0 100%);
+}
+
+.target[data-transition="sync"] .prompt::before,
+.target[data-transition="sync"] .prompt::after {
+  top: 18%;
+  height: 64%;
+  width: 1.3em;
+  left: -1.85em;
+  box-shadow: none;
+  transform: scaleY(calc(1 - var(--charge) * .8));
+  clip-path: polygon(0% 45%, 29% 45%, 38% 14%, 52% 80%, 68% 0, 79% 45%, 100% 45%, 100% 58%, 74% 58%, 68% 33%, 53% 100%, 38% 47%, 34% 58%, 0% 58%);
+}
+
+.target[data-transition="sync"] .prompt::after {
+  left: auto;
+  right: -1.85em;
+  transform: rotate(180deg) scaleY(calc(1 - var(--charge) * .8));
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .target svg, .target > span { transition: none; }
+  .target svg, .target > span, .target .prompt, .target[data-state="charge"] .prompt .hold { transition: none; }
 }

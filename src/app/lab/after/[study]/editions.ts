@@ -8,10 +8,12 @@ export interface EditionSpec {
   field: (typeof fields)[number];
   screen: (typeof screens)[number];
   line: (typeof lines)[number];
+  transition?: "prism" | "sync";
 }
 
 const sheet: EditionSpec = { title: "space", field: "plain", screen: "current", line: "original" };
 const trace: EditionSpec = { ...sheet, title: "trace" };
+const studio: EditionSpec = { ...trace, field: "studio", line: "omit" };
 
 const editions = new Map<string, EditionSpec>([
   ["core", { ...sheet, screen: "core" }],
@@ -25,6 +27,8 @@ const editions = new Map<string, EditionSpec>([
   ["halo", { ...trace, field: "halo" }],
   ["raster", { ...trace, field: "raster" }],
   ["studio", { ...trace, field: "studio", screen: "core" }],
+  ["split", { ...studio, transition: "prism" }],
+  ["sync", { ...studio, transition: "sync" }],
   ["wake", { ...trace, field: "wake", screen: "core" }],
   ["ride", { ...trace, field: "ride", screen: "core" }],
   ["cut", { ...trace, line: "edit", field: "halo", screen: "core" }],

@@ -18,7 +18,7 @@ import styles from "./threshold.module.css";
 const { aim, reveal } = P;
 
 export function Threshold({ frame, passage }: NotesProps & { passage: Passage }) {
-  const { motion, destination } = passage;
+  const { motion, destination, style } = passage;
   const { action, cue } = P.labels[destination];
   const anchor = useRef<Group>(null);
   const target = useRef<HTMLButtonElement>(null);
@@ -82,11 +82,12 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
       if (info.radius !== radius) {
         hit.style.height = radius + "px";
         hit.style.width = Math.max(aim.floor, radius * aim.width) + "px";
-        hit.style.setProperty("--rim", radius * aim.rim + "px");
+        if (!style) hit.style.setProperty("--rim", radius * aim.rim + "px");
         info.radius = radius;
       }
-      if (indicator.current && info.charge !== motion.charge) {
-        indicator.current.style.strokeDashoffset = String(1 - motion.charge);
+      if (info.charge !== motion.charge) {
+        if (style) hit.style.setProperty("--charge", String(motion.charge));
+        else if (indicator.current) indicator.current.style.strokeDashoffset = String(1 - motion.charge);
         info.charge = motion.charge;
       }
     }
@@ -99,7 +100,7 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
     <group ref={anchor}>
       <PortfolioHtml center className="pointer-events-none" zIndexRange={[5, 5]}>
         <button ref={target} hidden type="button" className={styles.target}
-          aria-label={action} data-passage={destination}
+          aria-label={action} data-passage={destination} data-transition={style}
           onPointerEnter={() => { last.current.over = true; preload(); }}
           onPointerLeave={() => { last.current.over = false; }}
           onFocus={event => { last.current.key = event.currentTarget.matches(":focus-visible"); preload(); }}
@@ -114,13 +115,13 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
           onPointerCancel={motion.cancel} onPointerUp={motion.release}
           onClick={event => { if (!event.detail) motion.begin(true); }}
         >
-          <svg width="100%" height="100%" viewBox="0 0 100 100" aria-hidden="true">
+          {!style && <svg width="100%" height="100%" viewBox="0 0 100 100" aria-hidden="true">
             <circle cx="50" cy="50" r="48" strokeOpacity=".22" />
             <circle ref={indicator} cx="50" cy="50" r="48" pathLength="1" strokeDasharray="1" strokeDashoffset="1" />
-          </svg>
-          <span aria-hidden="true">
-            <span>{cue}</span>
-            <span>{action}</span>
+          </svg>}
+          <span aria-hidden="true" className={style ? styles.prompt : styles.tag}>
+            <span className={styles.hold} data-copy={cue}>{cue}</span>
+            <span className={styles.key}>{action}</span>
           </span>
         </button>
       </PortfolioHtml>
