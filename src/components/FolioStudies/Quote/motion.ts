@@ -1,10 +1,29 @@
 import { MathUtils } from "three";
-import { QUOTE, QUOTE_MOTION, type QuoteStudy } from "@/config/studyQuote";
+import { BYLINE, QUOTE, QUOTE_MOTION, type BylineStudy, type QuoteStudy } from "@/config/studyQuote";
 import { heroContent } from "@/data/content";
 import { detailsEntryOffset, type PrefaceMeasure } from "@/lib/detailsLayout";
 import { measureTextWidth } from "@/lib/textMetrics";
 
 const words = heroContent.subtitle.split(" ");
+
+export const bylineLines = [
+  words.slice(0, BYLINE.breakAfter).join(" "),
+  words.slice(BYLINE.breakAfter).join(" "),
+];
+
+export function bylineGap(study: BylineStudy, space: number, em: number) {
+  const block = em * (1 + BYLINE.leading);
+  return Math.max(0, space - block) * BYLINE.gapShare[study];
+}
+
+export function bylineOpacity(progress: number, after: number) {
+  return MathUtils.smoothstep(progress, ...BYLINE.arrive) * (1 - MathUtils.smoothstep(after, ...BYLINE.leave));
+}
+
+export function bylineInk(row: number, progress: number) {
+  const [start, end] = BYLINE.fill[row];
+  return MathUtils.clamp((progress - start) / (end - start), 0, 1);
+}
 
 export function strongLine(study: QuoteStudy, row: number) {
   return QUOTE[study].bold.some(i => i === row);

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { Euler, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { COMPOSITION } from "@/config/studyComposition";
-import { QUOTE, quoteStudies } from "@/config/studyQuote";
-import { quoteDistance, quoteInk, quoteLift, quoteMeasure } from "@/components/FolioStudies/Quote/motion";
+import { BYLINE, QUOTE, bylineStudies, quoteStudies } from "@/config/studyQuote";
+import { bylineGap, bylineInk, bylineLines, bylineOpacity, quoteDistance, quoteInk, quoteLift, quoteMeasure } from "@/components/FolioStudies/Quote/motion";
 import { PORTRAIT } from "@/config/studyPortrait";
 import { carried, lead, pause, prefaces } from "@/components/FolioStudies/Composition/measure";
 import { afterCopy } from "@/data/afterCopy";
@@ -64,6 +64,29 @@ for (const [viewportWidth, viewportHeight] of [[901, 768], [960, 600], [1024, 84
     assert.ok(availability > theme);
 }
 const edit = prefaces(afterCopy.edit);
+assert.equal(bylineLines.join(" "), heroContent.subtitle);
+assert.equal(bylineLines.length, BYLINE.fill.length);
+for (const byline of bylineStudies) {
+    assert.deepEqual(readEdition(`byline-${byline}`), { ...readEdition("eject", undefined, "pull"), byline });
+}
+assert.equal(readEdition("byline"), undefined);
+assert.equal(readEdition("byline-unknown"), undefined);
+const originalGap = bylineGap("original", 131.3, 20.1);
+assert.ok(Math.abs(originalGap - bylineGap("even", 131.3, 20.1) - 8) < .25);
+assert.ok(Math.abs(originalGap - bylineGap("close", 131.3, 20.1) - 22) < .25);
+assert.equal(bylineOpacity(0, 0), 0);
+assert.equal(bylineOpacity(1, 0), 1);
+assert.equal(bylineOpacity(1, .25), 0);
+assert.equal(bylineInk(0, 0), 0);
+assert.equal(bylineInk(1, 1), 1);
+for (let frame = 1; frame <= 200; frame++) {
+    const now = frame / 200;
+    const previous = (frame - 1) / 200;
+    assert.ok(bylineOpacity(now, 0) >= bylineOpacity(previous, 0));
+    assert.ok(bylineOpacity(1, now) <= bylineOpacity(1, previous));
+    assert.ok(bylineInk(0, now) >= bylineInk(1, now));
+    for (const i of bylineLines.keys()) assert.ok(bylineInk(i, now) >= bylineInk(i, previous));
+}
 const original = [lead, pause, carried, ...quoteStudies.map(quoteMeasure)];
 for (const study of quoteStudies) {
     assert.deepEqual(readEdition(`read-${study}`), { ...readEdition("eject", undefined, "pull"), quote: study });

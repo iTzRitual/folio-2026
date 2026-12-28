@@ -1,6 +1,20 @@
 export const quoteStudies = ["flow", "column", "axis", "prism", "cascade"] as const;
 export type QuoteStudy = (typeof quoteStudies)[number];
 
+export const bylineStudies = ["original", "even", "close"] as const;
+export type BylineStudy = (typeof bylineStudies)[number];
+
+export const BYLINE = {
+  gapShare: { original: .6, even: .506, close: .345 },
+  breakAfter: 5,
+  leading: 1.25,
+  base: .36,
+  feather: .115,
+  arrive: [.4, .55],
+  fill: [[.51, .757], [.739, .97]],
+  leave: [.055, .185],
+} as const;
+
 export const QUOTE = {
   flow: {
     breaks: [3, 6], bold: [], fit: .79, em: .101, leading: .99, tracking: -.064,

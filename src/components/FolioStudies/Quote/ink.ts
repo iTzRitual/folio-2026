@@ -1,5 +1,5 @@
 import { Vector3, Vector4, type Mesh, type WebGLProgramParametersWithUniforms } from "three";
-import { QUOTE, QUOTE_MOTION, type QuoteStudy } from "@/config/studyQuote";
+import { BYLINE, QUOTE, QUOTE_MOTION, type QuoteStudy } from "@/config/studyQuote";
 import { applyCurlShader } from "@/lib/detailsCurl";
 import { readTextBounds } from "@/lib/textBounds";
 
@@ -31,14 +31,14 @@ diffuseColor.a *= mix(paper, 1.0, exposure);
 
 type LetterMesh = Mesh & { textRenderInfo?: { caretPositions?: Float32Array } };
 
-export function createQuoteInk(study: QuoteStudy) {
-  const { feather, base } = QUOTE[study];
+export function createQuoteInk(study: QuoteStudy | "byline") {
+  const { feather, base } = study === "byline" ? BYLINE : QUOTE[study];
   const line = new Vector4(0, 1, 0, base);
   const style = new Vector3(feather, Number(study === "prism"), 0);
   const spaces = new Vector4();
 
   function compile(shader: WebGLProgramParametersWithUniforms) {
-    applyCurlShader(shader);
+    if (study !== "byline") applyCurlShader(shader);
     shader.uniforms.uQuoteLine = { value: line };
     shader.uniforms.uQuoteStyle = { value: style };
     shader.uniforms.uQuoteSpaces = { value: spaces };

@@ -911,6 +911,7 @@ export const CONFIG = {
     DEPTH_Z: 2,
   },
   detailsLayout: {
+    HTML_LETTER_SPACING_OFFSET: -0.004,
     HEADING_SIZE_MULT: 0.03,
     HEADING_MIN_PX: 26,
     HEADING_MAX_PX: 72,

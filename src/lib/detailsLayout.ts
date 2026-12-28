@@ -219,6 +219,16 @@ export function detailsEntryOffset(viewportHeight: number, progress: number) {
     return viewportHeight * (SECTION_TRAVEL_MULT + TARGET_BASE_Y_MULT) * (1 - progress);
 }
 
+export function desktopTypeSizes(contentWidth: number) {
+    const L = CONFIG.detailsLayout;
+    const headingFontSize = Math.min(
+        Math.max(contentWidth * L.HEADING_SIZE_MULT, L.HEADING_MIN_PX),
+        L.HEADING_MAX_PX,
+    );
+    const bodyFontSize = Math.max(L.BODY_MIN_PX, headingFontSize * L.BODY_SIZE_MULT);
+    return { headingFontSize, bodyFontSize };
+}
+
 export function calculateDetailsLayout({
     viewportWidth,
     viewportHeight,
@@ -244,11 +254,7 @@ export function calculateDetailsLayout({
     const columnSpan = Math.min(viewportWidth, contentWidth * L.COLUMN_SPAN_LIMIT);
     const skillsInset = columnSpan * L.RIGHT_TITLE_OFFSET_MULT;
 
-    const headingFontSize = Math.min(
-        Math.max(contentWidth * L.HEADING_SIZE_MULT, L.HEADING_MIN_PX),
-        L.HEADING_MAX_PX,
-    );
-    const bodyFontSize = Math.max(L.BODY_MIN_PX, headingFontSize * L.BODY_SIZE_MULT);
+    const { headingFontSize, bodyFontSize } = desktopTypeSizes(contentWidth);
     const bodyLineHeight = bodyFontSize * L.BODY_LINE_HEIGHT_MULT;
     const bodyTopOffset = headingFontSize * L.BODY_TOP_OFFSET_MULT;
     const sectionGap = headingFontSize * L.SECTION_GAP_MULT;

@@ -51,7 +51,7 @@ export function DetailsText({
   direction = "leftToRight",
   lineHeight = 1,
   letterSpacing = -0.03,
-  htmlLetterSpacingOffset = -0.004,
+  htmlLetterSpacingOffset = CONFIG.detailsLayout.HTML_LETTER_SPACING_OFFSET,
   blockRole,
   onSync,
 }: DetailsTextProps) {

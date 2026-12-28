@@ -1,5 +1,5 @@
 import type { PASSAGE } from "@/config/studyPassage";
-import { quoteStudies, type QuoteStudy } from "@/config/studyQuote";
+import { bylineStudies, quoteStudies, type BylineStudy, type QuoteStudy } from "@/config/studyQuote";
 
 export const titles = ["space", "signature", "interval", "counterpoint", "trace"] as const;
 export const fields = ["plain", "halo", "raster", "studio", "wake", "ride"] as const;
@@ -15,6 +15,7 @@ export interface EditionSpec {
   cut?: keyof typeof PASSAGE.pieces;
   pullback?: boolean;
   quote?: QuoteStudy;
+  byline?: BylineStudy;
 }
 
 const sheet: EditionSpec = { title: "space", field: "plain", screen: "current", line: "original" };
@@ -51,6 +52,8 @@ const editions = new Map<string, EditionSpec>([
 export function readEdition(id: string, count?: string | string[], camera?: string | string[]): EditionSpec | undefined {
   const quote = quoteStudies.find(key => id === `read-${key}`);
   if (quote) return { ...studio, transition: "eject", pullback: true, quote };
+  const byline = bylineStudies.find(key => id === `byline-${key}`);
+  if (byline) return { ...studio, transition: "eject", pullback: true, byline };
   const known = editions.get(id);
   if (known && (id === "tear" || id === "eject" || id === "recoil")) {
     const spec = { ...known };

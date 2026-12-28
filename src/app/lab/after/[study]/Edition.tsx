@@ -4,6 +4,7 @@ import { lazy, useEffect, useMemo } from "react";
 import { counterpoint, interval, signature, trace } from "@/components/FolioStudies/Composition";
 import { prefaces } from "@/components/FolioStudies/Composition/measure";
 import { quoteLayout } from "@/components/FolioStudies/Quote";
+import { bylineLayout } from "@/components/FolioStudies/Quote/Byline";
 import { createPassage } from "@/components/FolioStudies/Passage/passage";
 import { prism } from "@/components/FolioStudies/Passage/prism";
 import { fracture, burst, phosphor, impulse, signal } from "@/components/FolioStudies/Passage/Pieces";
@@ -43,7 +44,7 @@ function compose(title: EditionSpec["title"], line: EditionSpec["line"]) {
 
 const transitions = { prism, sync, fracture, burst, phosphor, impulse };
 
-function Sheet({ title, field, screen, line, transition, cut, pullback, quote }: EditionSpec) {
+function Sheet({ title, field, screen, line, transition, cut, pullback, quote, byline }: EditionSpec) {
   const opening = useFolioStudy();
   const passage = useMemo(() => {
     if (field === "wake") return createPassage("studio", true);
@@ -56,12 +57,12 @@ function Sheet({ title, field, screen, line, transition, cut, pullback, quote }:
   const study = useMemo<FolioStudy>(() => ({
     ...opening,
     caption: afterCopy[line].pair,
-    composition: quote ? quoteLayout(quote) : compose(title, line),
+    composition: byline ? bylineLayout(byline) : quote ? quoteLayout(quote) : compose(title, line),
     Projects: projections[screen],
-    projectAnchor: !quote,
+    projectAnchor: !quote && !byline,
     Backdrop: backgrounds[field],
     passage,
-  }), [opening, title, field, screen, line, passage, quote]);
+  }), [opening, title, field, screen, line, passage, quote, byline]);
   useEffect(() => () => passage?.dispose(), [passage]);
   return <FolioStudyContext.Provider value={study}><Home /></FolioStudyContext.Provider>;
 }
