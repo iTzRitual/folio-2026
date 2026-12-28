@@ -69,3 +69,39 @@
 .bar[data-collapsed="true"] .choice > span {
   width: auto;
 }
+
+.lists {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.lists::after {
+  content: "";
+  width: 1px;
+  height: 18px;
+  margin: 0 7px;
+  background: #fff3;
+}
+
+.bar .lists button {
+  display: flex;
+  padding: 0 clamp(8px, .9vw, 15px);
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lists span {
+  font-size: .79em;
+  opacity: .7;
+  font-variant-numeric: tabular-nums;
+}
+
+.lists button[aria-pressed="true"] {
+  background: #efeff2;
+  color: #141416;
+}
+
+.bar[data-collapsed="true"] .lists {
+  display: none;
+}

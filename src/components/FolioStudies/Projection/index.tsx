@@ -25,7 +25,25 @@ export interface PictureProps extends ProjectionState {
 
 type Picture = ProjectionView | ComponentType<PictureProps>;
 
-export function Projection({ layout, leftX, top, startTrigger, view: Preview }: FeaturedProjectsProps & { view: Picture }) {
+export interface ListProps extends ProjectionState {
+  width: number;
+  first: number;
+  pitch: number;
+  startTrigger: boolean;
+}
+
+export function ProjectRows({ first, ...props }: ListProps) {
+  const { pxTo3DWidth: unit } = useHeroLayout();
+  return projectsData.map((item, index) => (
+    <group key={item.slug} position={[0, -(first + index * props.pitch) * unit, 0]}>
+      <Row index={index} {...props} />
+    </group>
+  ));
+}
+
+type Props = FeaturedProjectsProps & { view: Picture; listing?: ComponentType<ListProps> };
+
+export function Projection({ layout, leftX, top, startTrigger, view: Preview, listing: Listing = ProjectRows }: Props) {
   const { pxTo3DWidth: unit, viewport, size } = useHeroLayout();
   const { detailsScrollRef, progressRef, revealProgressRef } = useHeroTransition();
   const reduced = usePrefersReducedMotion();
@@ -65,12 +83,8 @@ export function Projection({ layout, leftX, top, startTrigger, view: Preview }: 
         anchorX="left" anchorY="top" calculatedFontSize={heading * unit} pixelFontSize={heading}
         font={FONTS.karlaLight} fontWeightClass="font-light" role="textPrimary" startTrigger={startTrigger}
         delay={CONFIG.detailsTimings.HEADING_DELAY} letterSpacing={CONFIG.detailsLayout.LETTER_SPACING} />
-      {projectsData.map((item, index) => (
-        <group key={item.slug} position={[0, -(stage.first + index * pitch) * unit, 0]}>
-          <Row index={index} width={width} pitch={pitch} selection={selection} gate={gate}
-            reduced={reduced} startTrigger={startTrigger} />
-        </group>
-      ))}
+      <Listing width={width} first={stage.first} pitch={pitch} selection={selection} gate={gate}
+        reduced={reduced} startTrigger={startTrigger} />
       <group position={[width * P.head.x * unit, -centerY * unit, 0]}>
         {typeof Preview === "string" ? (
           <Lens view={Preview} height={height * unit} selection={selection} gate={gate} reduced={reduced} />

@@ -1,6 +1,7 @@
 import type { FeaturedProjectsProps } from "@/components/ProjectDirections/types";
 import { frameStudies } from "@/config/studyFrames";
 import { Projection, type PictureProps } from "../Projection";
+import { ProjectList } from "../ProjectList";
 import { Cleavage } from "../Projection/Cleavage";
 import { Ribbon } from "../Projection/Ribbon";
 import { useFrameChoice } from "./choice";
@@ -14,5 +15,5 @@ function Picture(props: PictureProps) {
 }
 
 export default function Frames(props: FeaturedProjectsProps) {
-  return <Projection {...props} view={Picture} />;
+  return <Projection {...props} view={Picture} listing={ProjectList} />;
 }

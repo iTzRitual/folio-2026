@@ -1,20 +1,19 @@
 import { Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useCallback, useMemo, useRef, type RefObject } from "react";
-import { MathUtils, Vector3, type Group, type MeshBasicMaterial } from "three";
+import { MathUtils, type Group, type MeshBasicMaterial } from "three";
 import { CurlRevealBlock } from "@/components/DetailsScene/CurlRevealBlock";
-import { PortfolioHtml } from "@/components/PortfolioHtml";
 import { CONFIG, FONTS } from "@/config/constants";
 import { PROJECTION as P } from "@/config/studyProjection";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useSweptColor } from "@/context/ThemeContext";
 import { projectCaptions, projectsData } from "@/data/content";
 import { useFontsReady } from "@/hooks/useFontsReady";
-import { caseStudyStage } from "@/lib/caseStudyStage";
-import { pointAtProject, releaseProjectFocus, type CvSelection } from "@/lib/cvPreview";
-import { applyCurlShader, curlAngle, curlDropOpacity } from "@/lib/detailsCurl";
+import type { CvSelection } from "@/lib/cvPreview";
+import { applyCurlShader } from "@/lib/detailsCurl";
 import { projectProjection } from "@/lib/projectGallery";
 import { measureTextWidth } from "@/lib/textMetrics";
+import { ProjectTarget } from "./ProjectTarget";
 
 export interface ProjectionState {
   selection: RefObject<CvSelection>;
@@ -59,7 +58,6 @@ export function Row({ index, width, pitch, startTrigger, selection, gate, reduce
   const beam = useRef<MeshBasicMaterial>(null);
   const rule = useRef<Group>(null);
   const mask = useRef<MeshBasicMaterial>(null);
-  const point = useRef(new Vector3());
   const shown = useRef(false);
   const focus = useRef(0);
   const color = useSweptColor("textPrimary", group, useCallback((hex: string) => {
@@ -70,16 +68,7 @@ export function Row({ index, width, pitch, startTrigger, selection, gate, reduce
   }, []));
 
   useFrame((_, dt) => {
-    const row = group.current;
-    const link = hit.current;
-    if (!row || !link) return;
-    const y = row.getWorldPosition(point.current).y;
-    const enabled = gate.current.visible && caseStudyStage.progress < .001 && curlAngle(y) === 0 && curlDropOpacity(y) > .6;
-    if (link.hidden === enabled) link.hidden = !enabled;
-    if (link.inert === enabled) link.inert = !enabled;
     const active = selection.current.active === index;
-    const anchor = link.firstElementChild as HTMLAnchorElement;
-    if (anchor.dataset.active !== String(active)) anchor.dataset.active = String(active);
     if (!gate.current.visible) return;
     const value = focus.current = reduced || selection.current.focused ? Number(active) :
       MathUtils.damp(focus.current, Number(active), P.focus, dt);
@@ -101,10 +90,6 @@ export function Row({ index, width, pitch, startTrigger, selection, gate, reduce
   const ink = { color, transparent: true, depthWrite: false, onBeforeCompile: applyCurlShader };
   const measure = span * projectProjection;
   const dim = "litepaper" in item;
-  const choose = (keyboard: boolean) => {
-    if (!gate.current.visible) return;
-    pointAtProject(selection.current, index, keyboard);
-  };
 
   return (
     <group ref={group}>
@@ -131,37 +116,22 @@ export function Row({ index, width, pitch, startTrigger, selection, gate, reduce
         delay={CONFIG.detailsTimings.BODY_DELAY + index * CONFIG.detailsTimings.BODY_STAGGER_STEP}
         duration={CONFIG.detailsLayout.PROJECT_WIPE_DURATION} startTrigger={startTrigger}
         materialRef={mask} onHalfway={() => { shown.current = true; }} />
-      <PortfolioHtml center position={[span * unit / 2, 0, 0]}>
-        <div ref={hit} hidden className="flex pointer-events-auto font-karla font-light text-transparent"
-          style={{ width: measure, height: pitch * projectProjection, fontSize: em * projectProjection, letterSpacing: `${P.tracking}em` }}
-          onPointerMove={event => {
-            if (event.pointerType === "mouse" && !selection.current.focused) choose(false);
-          }}
-          onFocus={event => { if (event.target.matches(":focus-visible")) choose(true); }}
-          onBlur={() => releaseProjectFocus(selection.current)}
-          onKeyDown={event => {
-            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-            const target = projectsData[index + (event.key === "ArrowUp" ? -1 : 1)];
-            if (!target) return;
-            const anchor = document.querySelector<HTMLAnchorElement>(`[data-featured-project="${target.slug}"]`);
-            if (!anchor?.getClientRects().length) return;
-            event.preventDefault();
-            anchor.focus({ preventScroll: true });
-          }}>
-          <a data-featured-project={item.slug} className="scene-focus flex flex-1 items-center cursor-pointer whitespace-nowrap"
-            style={{ color: "transparent" }} href={item.link} target="_blank" rel="noopener noreferrer">
-            {title}
-            {note && !dim && <span style={{ fontSize: label, marginLeft: next - length }}>{note}</span>}
+      <ProjectTarget group={group} hit={hit} gate={gate} selection={selection} index={index} span={span}
+        className="flex pointer-events-auto font-karla font-light text-transparent"
+        style={{ width: measure, height: pitch * projectProjection, fontSize: em * projectProjection, letterSpacing: `${P.tracking}em` }}>
+        <a data-featured-project={item.slug} className="scene-focus flex flex-1 items-center cursor-pointer whitespace-nowrap"
+          style={{ color: "transparent" }} href={item.link} target="_blank" rel="noopener noreferrer">
+          {title}
+          {note && !dim && <span style={{ fontSize: label, marginLeft: next - length }}>{note}</span>}
+        </a>
+        {dim && (
+          <a className="scene-focus flex items-center justify-center cursor-pointer whitespace-nowrap"
+            style={{ width: (span - next + label) * projectProjection, fontSize: label, color: "transparent" }}
+            aria-label={`${title} ${projectCaptions[item.slug]}`} href={item.litepaper} target="_blank" rel="noopener noreferrer">
+            {note}
           </a>
-          {dim && (
-            <a className="scene-focus flex items-center justify-center cursor-pointer whitespace-nowrap"
-              style={{ width: (span - next + label) * projectProjection, fontSize: label, color: "transparent" }}
-              aria-label={`${title} ${projectCaptions[item.slug]}`} href={item.litepaper} target="_blank" rel="noopener noreferrer">
-              {note}
-            </a>
-          )}
-        </div>
-      </PortfolioHtml>
+        )}
+      </ProjectTarget>
     </group>
   );
 }

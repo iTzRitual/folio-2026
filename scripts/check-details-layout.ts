@@ -3,6 +3,9 @@ import { Euler, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { COMPOSITION } from "@/config/studyComposition";
 import { frameIndex, frameStudies } from "@/config/studyFrames";
+import { listIndex, listStudies } from "@/config/studyLists";
+import { projectIndex, indexRow } from "@/components/FolioStudies/ProjectList/layout";
+import { createListMotion, moveIndex } from "@/components/FolioStudies/ProjectList/motion";
 import { lensInspection } from "@/components/FolioStudies/Frames/inspection";
 import { BYLINE, QUOTE, bylineStudies, quoteStudies } from "@/config/studyQuote";
 import { bylineGap, bylineInk, bylineLines, bylineOpacity, quoteDistance, quoteInk, quoteLift, quoteMeasure } from "@/components/FolioStudies/Quote/motion";
@@ -77,6 +80,45 @@ assert.deepEqual(readEdition("frames"), { ...readEdition("byline-even"), frames:
 assert.equal(readEdition("frames-unknown"), undefined);
 assert.equal(frameIndex(null), 0);
 assert.equal(frameIndex("unknown"), 0);
+assert.equal(listIndex(null), 0);
+assert.equal(listIndex("unknown"), 0);
+const follow = createListMotion();
+moveIndex(follow, 3, 0, false);
+assert.equal(follow.cursor, 3);
+for (const active of [0, 4, 2, 1, 3]) {
+    moveIndex(follow, active, 1 / 60, false);
+    assert.ok(Math.abs(follow.heights.reduce((n, x) => n + x, 0) - 1) < 1e-8);
+    assert.ok(follow.cursor >= 0 && follow.cursor <= projectsData.length - 1);
+    assert.ok(follow.heights.every(weight => weight >= 0 && weight <= 1));
+}
+moveIndex(follow, 4, 0, true);
+assert.equal(follow.cursor, 4);
+assert.deepEqual(follow.heights, [0, 0, 0, 0, 1]);
+for (const [i, { id }] of listStudies.entries()) {
+    assert.equal(listIndex(id), i);
+    if (id === "plain") continue;
+    for (const [width, pitch] of [[818, 56], [1326, 72], [1772, 94], [2100, 88]]) {
+        const index = projectIndex(id, width, pitch, false);
+        assert.ok(index.em > 0);
+        assert.equal(index.data.map(row => row.intro).filter(note => note.includes("Litepaper")).length, 1);
+        for (const row of index.data) {
+            assert.equal((row.head + row.tail).replace(/ /g, ""), row.item.title.replace(/ /g, ""));
+            const full = indexRow(index, row, 1, 0);
+            assert.ok(index.inset + full.width + row.extra <= index.lane + 1e-6);
+        }
+        const motion = createListMotion();
+        for (const active of [0, 4, 2, 0, 1, 3, 4]) {
+            moveIndex(motion, active, 1 / 30, false);
+            let edge = -pitch / 2;
+            for (const row of index.data) {
+                const { y, height } = indexRow(index, row, motion.heights[row.index], motion.before[row.index]);
+                assert.ok(Math.abs(y - height / 2 - edge) < 1e-6);
+                edge += height;
+            }
+            assert.ok(Math.abs(edge + pitch / 2 - pitch * index.data.length) < 1e-6);
+        }
+    }
+}
 const inspectFilm = lensInspection();
 assert.equal(inspectFilm(0, 0, 0, 0, 0, 1), 0);
 assert.equal(inspectFilm(0, 0, 0, 0, .1, 1), 0);
