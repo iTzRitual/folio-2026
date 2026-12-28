@@ -6,7 +6,7 @@ import {
   type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from "three";
 import { gripMaterial } from "@/components/Hands/material";
-import { openingHandoff, openingProgress } from "@/components/FolioStudies/Entrance/progress";
+import { openingHandoff, openingPercentHold, openingProgress } from "@/components/FolioStudies/Entrance/progress";
 import { typeset } from "@/components/FolioStudies/Entrance/signature";
 import { numeral, wheelPose } from "@/components/FolioStudies/Entrance/wheelPose";
 import { billboard, foilPose, followReflection, plate } from "@/components/FolioStudies/Foil/motion";
@@ -768,6 +768,17 @@ for (const [width, height] of [[1024, 1024], [1360, 850], [1920, 820], [3200, 10
   }
 }
 console.log("PASS: the film loops at its own rate and both words align before the ink fades.");
+
+for (const ms of [1000 / 144, 1000 / 60, 50, 1000 / 12, 850]) {
+  const canDismiss = openingPercentHold();
+  assert.equal(canDismiss(false, ms), false);
+  assert.equal(canDismiss(true, ms), false);
+  const frames = Math.ceil(ENTRANCE.percentHoldMs / Math.min(ms, ENTRANCE.frameLimitMs));
+  assert.ok(frames >= 2);
+  for (let i = 1; i < frames; i++) assert.equal(canDismiss(true, ms), false);
+  assert.equal(canDismiss(true, ms), true);
+}
+console.log("PASS: the final percentage stays on screen for two or more frames after it is drawn.");
 
 const delayedIntro = openingHandoff(.49);
 for (const phase of [.05, .09, .18, .24, .3, .32, .36, .44]) {

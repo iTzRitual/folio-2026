@@ -2,11 +2,10 @@
 
 import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, type ComponentType } from "react";
 import type { LoaderProps } from "@/components/Loader";
-import { ENTRANCE } from "@/config/studyEntrance";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { mobileComposition } from "@/lib/mobileComposition";
 import { IS_REPEAT_VISIT } from "@/lib/visitSession";
-import { openingProgress } from "./progress";
+import { openingPercentHold, openingProgress } from "./progress";
 
 export interface OpeningProps {
   progress: { readonly current: number };
@@ -22,14 +21,14 @@ type EntranceProps = LoaderProps & { Visual: ComponentType<OpeningProps>; counte
 export function Entrance({ ref, ready, onComplete, onPresent, Visual, counter }: EntranceProps) {
   const meter = useMemo(() => openingProgress(counter === "travel"), [counter]);
   const progress = useRef(0);
-  const heldMs = useRef(0);
+  const canDismiss = useMemo(openingPercentHold, []);
   const [leaving, setLeaving] = useState(false);
   const reduced = usePrefersReducedMotion();
   const number = useRef<HTMLSpanElement>(null);
   useImperativeHandle(ref, () => meter, [meter]);
 
   const advance = useEffectEvent((ms: number) => {
-    const complete = progress.current === 1;
+    const printed = reduced || progress.current === 1;
     const value = meter.step(ms, ready);
     progress.current = value;
     if (reduced && number.current) {
@@ -38,10 +37,7 @@ export function Entrance({ ref, ready, onComplete, onPresent, Visual, counter }:
     }
     if (value < 1) return false;
     if (reduced || mobileComposition(innerWidth, innerHeight).compact) {
-      if (counter) {
-        if (complete) heldMs.current += Math.min(ms, ENTRANCE.frameLimitMs);
-        if (heldMs.current < ENTRANCE.percentHoldMs) return false;
-      }
+      if (counter && !canDismiss(printed, ms)) return false;
       onComplete();
     } else setLeaving(true);
     return true;

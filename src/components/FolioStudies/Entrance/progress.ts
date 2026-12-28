@@ -1,5 +1,14 @@
 import { ENTRANCE } from "@/config/studyEntrance";
 
+export function openingPercentHold() {
+  let elapsed: number | null = null;
+  return (printed: boolean, ms: number) => {
+    if (!printed) return false;
+    elapsed = elapsed === null ? 0 : elapsed + Math.min(Math.max(0, ms), ENTRANCE.frameLimitMs);
+    return elapsed >= ENTRANCE.percentHoldMs;
+  };
+}
+
 export function openingHandoff(end: number) {
   let stationary = 0;
   let previous = 0;
