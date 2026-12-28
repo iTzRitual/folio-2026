@@ -21,7 +21,7 @@ type EntranceProps = LoaderProps & { Visual: ComponentType<OpeningProps>; counte
 export function Entrance({ ref, ready, onComplete, onPresent, Visual, counter }: EntranceProps) {
   const meter = useMemo(() => openingProgress(counter === "travel"), [counter]);
   const progress = useRef(0);
-  const canDismiss = useMemo(openingPercentHold, []);
+  const canDismiss = useMemo(() => openingPercentHold(), []);
   const [leaving, setLeaving] = useState(false);
   const reduced = usePrefersReducedMotion();
   const number = useRef<HTMLSpanElement>(null);
