@@ -1,0 +1,60 @@
+.meter {
+  position: fixed;
+  z-index: 80;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  display: none;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  background: #18191ced;
+  color: #fafaf7;
+  border: 1px solid #ffffff3b;
+  box-shadow: 0 2px 9px #0001;
+  border-radius: 22px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  letter-spacing: -.025em;
+}
+
+:global(body):has(:global(.js-only-app[data-renderer-status="ready"])):not(:has([data-loader-count])) .meter {
+  display: flex;
+}
+
+.meter span {
+  margin: 11px 6px 11px 17px;
+  user-select: text;
+}
+
+.meter button {
+  font: inherit;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 21px;
+  cursor: pointer;
+  color: #c4deff;
+}
+
+.meter button:disabled {
+  cursor: auto;
+  color: inherit;
+}
+
+.meter button:enabled:hover {
+  background: #ffffff19;
+}
+
+.meter button:focus-visible {
+  outline: 2px solid #bce2ff;
+}
+
+.meter button:last-child {
+  min-width: 42px;
+  color: inherit;
+  font-size: 23px;
+  padding: 0 9px;
+}

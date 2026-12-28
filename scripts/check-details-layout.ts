@@ -5,6 +5,8 @@ import { PORTRAIT } from "@/config/studyPortrait";
 import { carried, lead, pause, prefaces } from "@/components/FolioStudies/Composition/measure";
 import { afterCopy } from "@/data/afterCopy";
 import { fields, lines, readEdition, screens, titles } from "@/app/lab/after/[study]/editions";
+import { frameSample } from "@/app/lab/after/measure";
+import { SAMPLE_SECONDS } from "@/config/studyMeter";
 import { portraitCopyLead, portraitFrame } from "@/components/FolioStudies/Portrait/motion";
 import { heroContent, projectsData } from "@/data/content";
 import { calculateDetailsLayout, calculateDetailsOverflowViewports, detailsEntryOffset } from "@/lib/detailsLayout";
@@ -24,6 +26,17 @@ for (const title of titles) for (const field of fields) for (const screen of scr
 for (const invalid of ["mix", "constructor", "mix-space-ride-core", "mix-trace-foo-core-edit", "mix-trace-halo-core-omit-x"]) {
     assert.equal(readEdition(invalid), undefined);
 }
+const clock = frameSample();
+assert.equal(clock(3000, 1), SAMPLE_SECONDS);
+for (let i = 1; i < SAMPLE_SECONDS * 50; i++) {
+    assert.equal(clock(3000 + i * 20, 1.5), SAMPLE_SECONDS - Math.floor(i / 50));
+}
+assert.deepEqual(clock(3000 + SAMPLE_SECONDS * 1000, 1.25), { rate: 50, p95: 20, low: 1, high: 1.5 });
+const uneven = frameSample();
+let time = 0;
+uneven(time, .75);
+for (let i = 0; i < SAMPLE_SECONDS * 40 - 1; i++) uneven(time += i % 10 === 0 ? 70 : 20, 1);
+assert.deepEqual(uneven(time + 20, 1), { rate: 40, p95: 70, low: .75, high: 1 });
 const edit = prefaces(afterCopy.edit);
 for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     const input = { viewportWidth, viewportHeight };
