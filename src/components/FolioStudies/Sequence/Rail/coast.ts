@@ -112,7 +112,7 @@ export function createCoast(count: number) {
     const last = previous ?? scroll;
     const delta = scroll - last;
     const dy = y - (distance ?? y);
-    const manual = !!drag || wheelLock > 0;
+    const manual = !!drag?.moved || wheelLock > 0;
     previous = scroll;
     distance = y;
     focusX = reduced ? 0 : damp(focusX, aimX, RAIL.fold.follow, dt);
@@ -129,7 +129,7 @@ export function createCoast(count: number) {
         rest = C.lead;
       }
     }
-    const stationary = reduced || pause || reading >= 0;
+    const stationary = !!drag || reduced || pause || reading >= 0;
     if (dwell >= 0) dwell += dt;
     if (!manual) {
       const correction = Math.sin((target - last) * Math.PI * 2) * C.lock;

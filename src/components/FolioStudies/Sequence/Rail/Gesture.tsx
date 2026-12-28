@@ -66,13 +66,21 @@ export function Gesture({ grid, motion, gate, spine, coast }: Props) {
       const scale = event.deltaMode === 1 ? grid.em : event.deltaMode === 2 ? width : 1;
       motion.wheel(delta * scale, width);
     }
+    function touch(event: TouchEvent) {
+      if (pointer.current !== null && motion.dragging && event.touches.length === 1 && event.cancelable) {
+        event.preventDefault();
+      }
+    }
+
+    if (coast) window.addEventListener("touchmove", touch, { passive: false, capture: true });
     window.addEventListener("wheel", wheel, { passive: false, capture: true });
     window.addEventListener("keydown", key);
     return () => {
+      if (coast) window.removeEventListener("touchmove", touch, true);
       window.removeEventListener("wheel", wheel, true);
       window.removeEventListener("keydown", key);
     };
-  }, [motion, gate, width, grid.em]);
+  }, [motion, gate, width, grid.em, coast]);
 
   useFrame(() => {
     if (!surface.current || !group.current) return;
@@ -108,6 +116,14 @@ export function Gesture({ grid, motion, gate, spine, coast }: Props) {
           }}
           onPointerMove={e => {
             if (!e.isPrimary) return;
+            if (coast && e.pointerType !== "mouse") {
+              if (pointer.current !== e.pointerId) return;
+              const dy = Math.abs(e.clientY - press.current.y);
+              if (!motion.dragging && dy >= RAIL.motion.threshold && dy > Math.abs(e.clientX - press.current.x)) {
+                cancel();
+                return;
+              }
+            }
             if (fold || curvedRail(grid.mode)) motion.aim((e.clientX - size.width * (spine ? RAIL.coast.focus : .5)) / width, 1 - 2 * e.nativeEvent.offsetY / height);
             const drag = pointer.current === e.pointerId && motion.pull(e.clientX, e.timeStamp, width);
             const dir = direction(e.clientX, e.nativeEvent.offsetY);
