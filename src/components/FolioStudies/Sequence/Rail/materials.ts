@@ -4,6 +4,13 @@ export interface Sample {
   still: string;
   box: readonly [number, number, number, number];
   focus: readonly [number, number, number];
+  motion?: {
+    src: string;
+    from: Sample["focus"];
+    to: Sample["focus"];
+    forward: readonly [number, number];
+    reverse: readonly [number, number];
+  };
 }
 
 const feature = (still: string): Sample => ({
@@ -14,6 +21,11 @@ const collage: Sample[] = [
   {
     still: "/media/projects/galactic-reborn/flight.webp",
     box: [0, 0, .58, 1], focus: [.785, .458, 1.61],
+    motion: {
+      src: "/media/projects/galactic-reborn/teaser.mp4",
+      from: [.286, .511, 1.26], to: [.773, .481, 1.5],
+      forward: [3.1, 4.26], reverse: [8.44, 9.65],
+    },
   },
   {
     still: "/media/projects/galactic-reborn/chart.webp",

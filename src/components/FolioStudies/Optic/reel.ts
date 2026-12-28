@@ -2,12 +2,12 @@ import { SRGBColorSpace, Vector2, VideoTexture, type Texture } from "three";
 import { OPTIC } from "@/config/studyOptic";
 import { projectsData } from "@/data/content";
 
-function createPlayer(index: number) {
+function createPlayer(source: string) {
   const video = document.createElement("video");
   video.muted = true;
   video.playsInline = true;
   video.loop = true;
-  video.src = projectsData[index].loop;
+  video.src = source;
   return video;
 }
 
@@ -17,8 +17,8 @@ function releasePlayer(video: HTMLVideoElement) {
   video.load();
 }
 
-function startLoop(index: number, prepared?: HTMLVideoElement, cue = 0) {
-  const video = prepared ?? createPlayer(index);
+function startLoop(source: string, prepared?: HTMLVideoElement, cue = 0) {
+  const video = prepared ?? createPlayer(source);
   if (cue) video.currentTime = cue;
   const texture = new VideoTexture(video);
   texture.colorSpace = SRGBColorSpace;
@@ -49,19 +49,20 @@ function startLoop(index: number, prepared?: HTMLVideoElement, cue = 0) {
 
 type PreparedPlayer = { index: number; video: HTMLVideoElement };
 
-export function clip(index: number, poster: Texture, elapsed = 0, cue = 0) {
+export function clip(index: number, poster: Texture, elapsed = 0, cue = 0, source: string = projectsData[index].loop) {
   let loop: ReturnType<typeof startLoop> | undefined;
   return {
     index,
     poster,
     live: 0,
+    get time() { return loop?.texture.image.currentTime ?? 0; },
     hold(pause: boolean) {
       loop?.hold(pause);
     },
     sample(dt: number, prepared?: PreparedPlayer) {
       elapsed += dt;
       if (!loop && elapsed >= OPTIC.PLAY_AFTER) {
-        loop = startLoop(index, prepared?.index === index ? prepared.video : undefined, cue);
+        loop = startLoop(source, prepared?.index === index ? prepared.video : undefined, cue);
       }
       if (loop?.texture.image.error) this.live = 0;
       else if (loop && this.live < 1 && loop.texture.image.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
@@ -94,7 +95,7 @@ export function createReel() {
   let prepared: PreparedPlayer | undefined;
 
   function preload(index: number) {
-    const video = createPlayer(index);
+    const video = createPlayer(projectsData[index].loop);
     video.preload = "auto";
     prepared = { index, video };
     return () => {

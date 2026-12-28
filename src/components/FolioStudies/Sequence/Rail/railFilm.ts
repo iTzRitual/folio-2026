@@ -47,10 +47,15 @@ export function railFilm() {
     sample,
     i,
     base: new Vector4(),
+    framing: sample.motion && {
+      from: fit({ ...sample, focus: sample.motion.from }, railModes.finite.aspect).uCrop.value,
+      to: fit({ ...sample, focus: sample.motion.to }, railModes.finite.aspect).uCrop.value,
+    },
     uniforms: {
       ...common,
       uPlate: { value: new Vector4() },
       uCrop: { value: new Vector4() },
+      uLoopCrop: { value: new Vector4() },
       uPoster: { value: null as Texture | null },
       uLoop: { value: null as Texture | null },
       uPlay: { value: 0 },
@@ -109,6 +114,7 @@ export function railFilm() {
       base.copy(fitted.uPlate.value);
       uniforms.uPlate.value.copy(base);
       uniforms.uCrop.value.copy(fitted.uCrop.value);
+      uniforms.uLoopCrop.value.copy(fitted.uCrop.value);
     }
   }
 
@@ -121,7 +127,7 @@ export function railFilm() {
     const coast = coastRail(mode);
     const { edge: start, fade } = RAIL.arc;
     if (playing && (reduced || Math.abs(railOffset(playing.index, motion.position, reel.length)) >= fade)) stopVideo();
-    for (const { i, uniforms, sample, base } of items) {
+    for (const { i, uniforms, sample, base, framing } of items) {
       uniforms.uPoster.value = sources.get(sample.still) ?? null;
       const offset = mode === "finite" ? i - motion.position : (coast ? coastOffset : railOffset)(i, motion.position, reel.length);
       uniforms.uOffset.value = offset;
@@ -139,6 +145,11 @@ export function railFilm() {
             uniforms.uPlate.value.set(base.x + (row ? -.5 : .5) * w, base.y - .5 * Math.sign(base.y) * h,
               base.z + w, base.w + h);
           }
+          if (sample !== project.plates[0]) {
+            uniforms.uPlay.value = 0;
+            uniforms.uLoop.value = poster;
+            continue;
+          }
           let player = loops.get(i);
           if (reduced || !spine.visible(offset)) {
             player?.dispose();
@@ -147,14 +158,22 @@ export function railFilm() {
             uniforms.uLoop.value = poster;
             continue;
           }
-          if (!player && !still && poster && Math.abs(offset) < settings.startLoop) {
-            player = clip(i, poster);
+          const hot = mode === "finite" ? spine.inView(i) : Math.abs(offset) < settings.endLoop;
+          const start = mode === "finite" ? hot : !still && Math.abs(offset) < settings.startLoop;
+          if (!player && poster && start) {
+            player = clip(i, poster, 0, 0, sample.motion?.src);
             loops.set(i, player);
           }
-          const hot = Math.abs(offset) < settings.endLoop;
           player?.hold(!hot);
-          if (player && hot) uniforms.uLoop.value = player.sample(Math.min(dt, RAIL.motion.maxDt));
-          uniforms.uPlay.value = player?.live ? 1 : 0;
+          if (player && hot) {
+            uniforms.uLoop.value = player.sample(Math.min(dt, RAIL.motion.maxDt));
+            if (framing && sample.motion) {
+              const time = player.time;
+              const pan = MathUtils.smoothstep(time, ...sample.motion.forward) - MathUtils.smoothstep(time, ...sample.motion.reverse);
+              uniforms.uLoopCrop.value.lerpVectors(framing.from, framing.to, pan);
+            }
+          }
+          uniforms.uPlay.value = player?.live ?? 0;
           continue;
         }
         if (!reduced && !still && !playing && poster && Math.abs(offset) < start) playing = clip(i, poster);

@@ -69,6 +69,7 @@ uniform float uSpeed;
 uniform float uFinish;
 uniform float uMirror;
 uniform vec4 uCrop;
+uniform vec4 uLoopCrop;
 uniform vec4 uPlate;
 uniform float uCurlDim;
 varying vec2 vUV;
@@ -78,7 +79,10 @@ varying float vDepth;
 varying float vSide;
 
 vec3 stillOrLoop(vec2 at) {
-  return uPlay > .5 ? sRGBTransferEOTF(texture2D(uLoop, at)).rgb : texture2D(uPoster, at).rgb;
+  if (uPlay <= 0.) return texture2D(uPoster, uCrop.xy + at * uCrop.zw).rgb;
+  vec3 film = sRGBTransferEOTF(texture2D(uLoop, uLoopCrop.xy + at * uLoopCrop.zw)).rgb;
+  if (uPlay >= 1.) return film;
+  return mix(texture2D(uPoster, uCrop.xy + at * uCrop.zw).rgb, film, smoothstep(0., 1., uPlay));
 }
 
 void main(){
@@ -95,14 +99,13 @@ void main(){
   vec2 sampleAt = p;
   float rush = uFinish > 1.5 ? smoothstep(.02,.94,abs(uSpeed)) * side : 0.;
   sampleAt.x += (1. - p.x * p.x * 4.) * uSpeed * rush * (.075 + .03*p.y);
-  vec2 st = uCrop.xy + sampleAt * uCrop.zw;
-  vec3 image = stillOrLoop(st);
+  vec3 image = stillOrLoop(sampleAt);
   if (rush > .001) {
-    vec2 shift = uCrop.zw * vec2(uSpeed, .24*p.y) * rush * ${C.dispersion};
-    vec3 lead = stillOrLoop(st + shift);
-    vec3 trail = stillOrLoop(st - shift);
+    vec2 shift = vec2(uSpeed, .24*p.y) * rush * ${C.dispersion};
+    vec3 lead = stillOrLoop(sampleAt + shift);
+    vec3 trail = stillOrLoop(sampleAt - shift);
     vec3 fringe = vec3(lead.r, image.g, trail.b);
-    vec3 smear = .25 * (lead + trail + stillOrLoop(st - 2.7 * shift) + stillOrLoop(st + 2.7 * shift));
+    vec3 smear = .25 * (lead + trail + stillOrLoop(sampleAt - 2.7 * shift) + stillOrLoop(sampleAt + 2.7 * shift));
     image = mix(image, mix(fringe, smear, .42), rush);
   }
   image = sRGBTransferOETF(vec4(image, 1.)).rgb;

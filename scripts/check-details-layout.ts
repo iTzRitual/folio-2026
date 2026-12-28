@@ -238,6 +238,16 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
                     if (!i) assert.ok(Math.abs(.5 + spine.x(-half, 0) * projected - margin) < .05);
                     if (i === stops - 1) assert.ok(Math.abs(.5 - spine.x(half, 0) * projected - margin) < .05);
                     if (travel) assert.equal(railExposure(i * step, step, travel, id), i);
+                    assert.ok(spine.inView(i));
+                    const playing = projectsData.filter((_, n) => spine.inView(n));
+                    assert.ok(playing.length >= 2 && playing.length <= RAIL.coast.maxLoops);
+                    for (let n = 0; n < stops; n++) {
+                        const t = n - i;
+                        if (spine.inView(n)) {
+                            assert.ok(spine.x(t + half, 0) * projected > -.5);
+                            assert.ok(spine.x(t - half, 0) * projected < .5);
+                        }
+                    }
                     for (const offset of [-1, -.18, 0, 1, 2]) {
                         const full = new Float32Array(4);
                         const clipped = new Float32Array(4);

@@ -22,6 +22,7 @@ export function coastOffset(i: number, position: number, count: number) {
 
 export function createSpine() {
   const values = new Float32Array(C.knots * 4);
+  const areas = new Float32Array(reel.length);
   const mirror = { value: 0 };
   const level = { value: 0 };
   let finite = false;
@@ -76,6 +77,25 @@ export function createSpine() {
       values[index + 2] = lerp(scale, C.levelScale, straighten);
       values[index + 3] = (-bend * C.bow + fold * .21) * height * (1 - straighten);
     }
+    if (finite) {
+      for (let i = 0; i < areas.length; i++) {
+        const t = i - position;
+        const left = x(t - halfPlate, 0) + Math.min(0, x(t - halfPlate, 3));
+        const right = x(t + halfPlate, 0) + Math.max(0, x(t + halfPlate, 3));
+        const overlap = Math.min(full * .5, right) - Math.max(-full * .5, left);
+        areas[i] = Math.max(0, overlap) * x(t, 2);
+      }
+    }
+  }
+
+  function inView(index: number) {
+    const area = areas[index];
+    if (!area) return false;
+    let larger = 0;
+    for (let i = 0; i < areas.length; i++) {
+      if (areas[i] > area || (areas[i] === area && i < index)) larger++;
+    }
+    return larger < C.maxLoops;
   }
 
   function pick(localX: number, y: number, position: number) {
@@ -146,7 +166,7 @@ export function createSpine() {
     return finite ? Math.abs(offset) < C.span / 2 : offset > C.near && offset < C.far;
   }
 
-  return { values, refresh, x, pick, label, origin, caption, visible, mirror, level, get focus() { return focus; } };
+  return { values, refresh, x, pick, label, origin, caption, visible, inView, mirror, level, get focus() { return focus; } };
 }
 
 export type Spine = ReturnType<typeof createSpine>;
