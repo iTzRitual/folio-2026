@@ -238,11 +238,20 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     assert.match(await evaluate(mask), /^linear-gradient/, "The wave crosses the raised CV");
     assert.equal(await evaluate(`getComputedStyle(${actions}).opacity`), "0");
     await capture("wave");
+    const atHero = async () => {
+      await wait('scrollY === 0 && !document.documentElement.classList.contains("lenis-scrolling")');
+      await wait("document.querySelector('[data-hero-title]')?.getClientRects().length > 0");
+      await wait(`${paper}.hidden && ${skull} && document.elementFromPoint(${aim.x}, ${aim.y}) === ${skull}`);
+    };
     await wheel(limit - middle + 75);
-    await at(75);
-    await wait("document.querySelector('[data-hero-title]')?.getClientRects().length > 0");
-    await wait(`${paper}.hidden`);
-    await wheel(middle - limit - 75);
+    await atHero();
+    await wheel(middle - limit);
+    await at(middle);
+    await wheel(limit - middle + 190);
+    await at(190);
+    await wheel(-285);
+    await atHero();
+    await wheel(middle - limit);
     await at(middle);
     await wait(`!${paper}.hidden && ${mask}.startsWith('linear-gradient')`);
     await wheel(contact - middle);
@@ -319,7 +328,7 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
       document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true }));
       return scrollY === 0 && !target.closest('[inert]');
     })()`), "Returning from the CV releases the hero in the same frame");
-    await wait(`${skull} && document.elementFromPoint(${aim.x}, ${aim.y}) === ${skull}`);
+    await atHero();
     await press("End", 35);
     await at(contact);
     await wait(activeCV);
