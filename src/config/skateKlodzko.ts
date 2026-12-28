@@ -16,7 +16,8 @@ const wall = end.toe - end.skew * end.corner;
 const deckEnd = wall + (length - wall) * 1.5;
 const recess = (deckEnd - wall) * unit;
 const parkEnd = desk.right + (length - wall) * unit;
-const left = parkEnd - span;
+const westApron = SKATE_PARK.boardLength * 1.65;
+const left = parkEnd - span - westApron;
 const seam = desk.front - desk.endBevel;
 const back = seam + SKATE_PARK.boardLength * .62;
 const megaFoot = -6.62;
@@ -74,6 +75,7 @@ export const KLODZKO = {
   },
   spawn: { x: 6.7, z: 6.65 },
   hip: {
+    apron: westApron / unit,
     toe: 3.95, entry: .66, exit: .315, radius: 1.65, run: 2.36, height: 1.1, arc: 1.48,
     copingEnd: 5.95, mellowAt: 7.4,
     pocket: [8.25, 10.25], inset: .82, pad: [7.28, 11.28], padDepth: .9, padRise: .17,

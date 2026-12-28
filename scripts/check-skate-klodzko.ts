@@ -15,7 +15,7 @@ import { lineFrame, makeGrindLines } from "@/lib/skate/edges";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import { advanceGrind, catchGrind, engageGrind } from "@/lib/skate/grind";
 import { BoardHull } from "@/lib/skate/hull";
-import { boundary, H, mini, pipe, west, X, Z } from "@/lib/skate/klodzkoPlan";
+import { atDepth, boundary, H, mini, pipe, west, westRim, X, Z } from "@/lib/skate/klodzkoPlan";
 import { createDeskCamera, createOverview } from "@/lib/skate/overview";
 import { createPark } from "@/lib/skate/park";
 import { supportPose } from "@/lib/skate/support";
@@ -48,9 +48,9 @@ near((X(35) - X(0)) / (Z(14) - Z(0)), 2.5);
 assert.equal(park.boosts.length, 3);
 assert(park.ramps.every(ramp => (ramp.back >= Z(0) - 1e-8 || ramp.left >= X(ramp.base[0] ? KLODZKO.gallery.left : pipe.west) - 1e-8) && ramp.front <= Z(14) + 1e-8));
 assert.deepEqual(park.rails.map(rail => rail.name), ["Flat Rail", "Pad Rail", "A-Frame Rail", "Down Rail"]);
-assert(!park.supported(X(-1), Z(.2)));
+assert(park.supported(X(-1), Z(.2)));
 assert(park.supported(X(-2), Z(5)));
-assert(!park.supported(X(-2), Z(12)));
+assert(park.supported(X(-2), Z(12)));
 assert(!park.supported(X(15), Z(14.01)));
 assert(!park.supported(SKATE_PARK.desk.left - .01, Z(-.1)));
 
@@ -61,7 +61,20 @@ for (const [x, z, y] of [
   [22, 9.8, .94], [28.05, 6.5, .34], [33.8, 11.5, 1.88], [34.5, 5, 1.5], [-2, 5, 1.1],
 ]) near(park.groundHeight(X(x), Z(z)), H(y));
 
-for (let x = -2.52; x < alcove.deckEnd; x += .893) {
+const { hip } = KLODZKO;
+for (let i = 0; i <= 24; i++) {
+  const [x, z] = west.last(hip.run + hip.padDepth, hip.pad[0] + (hip.pad[1] - hip.pad[0]) * i / 24);
+  const outside = atDepth(westRim, z);
+  assert(x - outside > 2 * SKATE_PARK.boardLength);
+  for (const along of [.08, .5, .92]) {
+    const lane = outside + (x - outside) * along;
+    assert(park.supported(lane, z));
+    near(park.groundHeight(lane, z), H(hip.height));
+    ray.ray.origin.set(lane, 1, z);
+    near(ray.intersectObjects(pavement, false)[0].point.y, H(hip.height));
+  }
+}
+for (let x = -2.52 - hip.apron; x < alcove.deckEnd; x += .893) {
   for (let z = .127; z < 14; z += .579) {
     ray.ray.origin.set(X(x), 1, Z(z));
     const [hit] = ray.intersectObjects(pavement, false);

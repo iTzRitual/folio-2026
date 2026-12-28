@@ -168,12 +168,12 @@ function westBoundary(z: number) {
   return west.at(near + (far - near) * t * t * (3 - 2 * t), z);
 }
 
-export const westRim: PlanPoint[] = [point(0, 0)];
+export const westRim: PlanPoint[] = [point(-hip.apron, 0)];
 for (let i = 0; i <= 48; i++) {
   const z = perimeterA + (perimeterB - perimeterA) * i / 48;
-  westRim.push(point(westBoundary(z), z));
+  westRim.push(point(westBoundary(z) - hip.apron, z));
 }
-westRim.push(point(0, depth));
+westRim.push(point(-hip.apron, depth));
 
 export function atDepth(path: readonly PlanPoint[], z: number) {
   let a = 0, b = path.length - 1;

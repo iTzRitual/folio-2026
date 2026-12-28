@@ -19,7 +19,7 @@ const wall = new Vector3(bounds.left, overview.wallTop, bounds.back).sub(center)
 
 const limits = [
   ...westRim.map(([x, z]) => new Vector3(x, H(hip.height), z)),
-  new Vector3(X(0), -SKATE_PARK.desk.thickness, Z(depth)),
+  new Vector3(X(-hip.apron), -SKATE_PARK.desk.thickness, Z(depth)),
   new Vector3(bounds.right, -SKATE_PARK.desk.thickness, Z(depth)),
   new Vector3(bounds.right, H(end.bank.height), Z(depth)),
   new Vector3(bounds.right, H(end.height), Z(end.width)),
