@@ -59,7 +59,7 @@ export function makeTrail() {
     for (let i = 0; i < nodes.length; i++) {
       const point = nodes[i];
       if (i > 0) point.lerp(nodes[i - 1], 1 - Math.exp(-dt * F.trace));
-      const radius = F.reach * (.28 + point.z);
+      const radius = F.reach * (.53 + Math.sqrt(point.z));
       loX = Math.min(loX, point.x - radius / aspect);
       hiX = Math.max(hiX, point.x + radius / aspect);
       loY = Math.min(loY, point.y - radius);

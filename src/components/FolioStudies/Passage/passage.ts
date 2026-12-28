@@ -22,7 +22,7 @@ function plate(canvas: HTMLCanvasElement) {
   return texture;
 }
 
-export function createPassage(destination: Stop) {
+export function createPassage(destination: Stop, wake = false) {
   const motion = sequence(destination);
   const readySize = new Vector2();
   const camera = new Camera();
@@ -31,6 +31,7 @@ export function createPassage(destination: Stop) {
     uRoom: { value: null as CanvasTexture | null },
     uRoomAspect: { value: 1 },
     uReady: { value: 0 },
+    uWake: { value: Number(wake) },
     uLens: { value: new Vector3(.4,.52,.217) },
     uSize: { value: new Vector2(1,1) },
     uOpening: { value: 0 },

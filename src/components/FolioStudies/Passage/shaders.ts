@@ -1,3 +1,4 @@
+import { LIGHT_FIELD } from "@/config/studyLightField";
 import { transmission } from "../LightField/light";
 
 const glass = `
@@ -20,6 +21,7 @@ vec3 photograph(vec2 uv, vec2 dispersion) {
 export const revealFragment = transmission + glass + `
 uniform float uAim;
 uniform float uPress;
+uniform float uWake;
 
 void main() {
   vec3 bg = themeSweptColor(vUv);
@@ -27,10 +29,10 @@ void main() {
   vec2 metric = uSize / uSize.y;
   vec2 q = (vUv - uLens.xy) * metric;
   float grain = dust(gl_FragCoord.xy);
-  vec4 touch = trail();
+  vec4 touch = trail(mix(vec2(1.), vec2(${LIGHT_FIELD.wake.gain}, ${LIGHT_FIELD.wake.radius}), uWake));
   float radius = length(q) / uLens.z;
   float focus = exp2(-radius * radius * 2.45) * uAim;
-  float strength = smoothstep(.01,.91,touch.w);
+  float strength = smoothstep(.01,mix(.91,.57,uWake),touch.w);
   vec3 color = halo(q, bg, paper);
   vec2 surface = vUv * uSize;
   float rib = smoothstep(.81, 1., cos(.99 * (surface.x + .05 * surface.y)));
@@ -40,8 +42,12 @@ void main() {
     float wind = uTime * 1.7;
     vec2 ring = q / uLens.z;
     float axis = sin(n.x * 5.2 + n.y * 1.8 + sin(n.y * 5. + wind) * .59);
-    float edge = touch.x + .09 * axis + .03 * sin(n.y * 14. + n.x * 3. + wind);
-    float signal = smoothstep(.0,.5,touch.w) * (1. - smoothstep(.48,1.14,edge));
+    float crease = sin(dot(vUv * metric, vec2(49., 61.)) + wind + axis * 2.7);
+    float edge = mix(touch.x,length(n),uWake * .55) + .09 * axis + .03 * sin(n.y * 14. + n.x * 3. + wind);
+    float facet = max(abs(n.x * .82 + n.y * .57), abs(n.x * -.49 + n.y * .87));
+    float face = max(.81 * length(n),facet) + .038 * axis + .016 * crease;
+    edge = mix(edge, .3 * edge + .7 * face, uWake);
+    float signal = smoothstep(.0,mix(.5,.25,uWake),touch.w) * (1. - smoothstep(.48,1.14,edge));
     float glow = smoothstep(.013, .72, focus) * .51;
     float hold = uPress * (1. - smoothstep(.43, .5 + uPress * .61, radius)) * .96;
     float access = max(glow + hold,signal);
@@ -49,14 +55,30 @@ void main() {
     float line = lobe(radius - .57 - uPress * .32,.087) * uPress;
     vec2 refraction = .089 * n + .032 * vec2(axis,sin(n.x * 5. - wind));
     vec2 warp = strength * refraction + .041 * ring * (focus + hold);
-    vec2 room = mix(vUv, vec2(.5,.52), .13 * strength + .26 * hold);
+    float water = uWake * strength;
+    float front = lobe(edge - .69,.17);
+    warp = mix(warp, .025 * n + (.04 * n + .009 * vec2(axis, crease)) * front, water);
+    vec2 room = mix(vUv, vec2(.5,.52), .13 * strength + .34 * water + .26 * hold);
     vec3 photo = photograph(room + warp / metric, (.25 + glaze) * .31 * warp / metric);
     vec3 mist = mix(vec3(.095,.17,.42),vec3(.692,.82,.98),paper);
     vec3 foil = split(edge - .59,.093,.092);
     vec3 arc = split(radius - .57 - uPress * .32,.079,.023);
     vec3 light = photo * (1.13 + .31 * strength) + mist * (.033 + .035 * axis);
+    if (water > .0) {
+      float title = 1. - smoothstep(.064,.131,abs(q.y));
+      float ridge = smoothstep(-.44, .75, .83 * axis + .41 * crease - 1.24 * n.y);
+      float iris = edge - .615 + .013 * axis;
+      vec3 rim = split(iris, .023, .017);
+      vec3 echo = split(iris - .106 + .065 * crease, .008, -.011);
+      vec3 tint = mix(vec3(.39,.66,1.),vec3(1.,.82,.57), smoothstep(-.51,.41,n.x + n.y * .2));
+      float flash = .54 * front + lobe(iris + .063,.055) + .52 * lobe(iris - .16,.054);
+      vec3 glint = (.91 * rim + .62 * echo) * (.07 + .93 * ridge * ridge);
+      light += water * (photo * .81 + glint + .18 * flash * tint * ridge);
+      light = mix(light, mix(light * .24,bg,.64), title * water * paper);
+      light = mix(light, light / (vec3(1.) + light * 5.), title * water * (1. - paper));
+    }
     color = mix(color,light,clamp(access * (.93 + .136 * grain),0.,1.));
-    color += mix(.26,.64,paper) * (foil * glaze + arc * line) * (.8 + grain * .45);
+    color += mix(.26,.64,paper) * (foil * glaze * (1. - .94 * uWake) + arc * line) * (.8 + grain * .45);
   }
   gl_FragColor = vec4(mix(bg,paperFinish(color,.87,paper),uOpenness),1.);
   #include <colorspace_fragment>

@@ -16,6 +16,7 @@ const backgrounds = {
   halo: lazy(() => import("@/components/FolioStudies/LightField").then(module => ({ default: module.Caustic }))),
   raster: lazy(() => import("@/components/FolioStudies/LightField").then(module => ({ default: module.Raster }))),
   studio: rooms,
+  wake: rooms,
   ride: rooms,
 };
 const projections = {
@@ -37,7 +38,10 @@ function compose(title: EditionSpec["title"], line: EditionSpec["line"]) {
 
 function Sheet({ title, field, screen, line }: EditionSpec) {
   const opening = useFolioStudy();
-  const passage = useMemo(() => field === "studio" || field === "ride" ? createPassage(field) : undefined, [field]);
+  const passage = useMemo(() => {
+    if (field === "wake") return createPassage("studio", true);
+    if (field === "studio" || field === "ride") return createPassage(field);
+  }, [field]);
   const study = useMemo<FolioStudy>(() => ({
     ...opening,
     caption: afterCopy[line].pair,

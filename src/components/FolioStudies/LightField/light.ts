@@ -77,7 +77,7 @@ uniform vec4 uTrace[${F.nodes}];
 uniform vec4 uReach;
 uniform float uEnergy;
 
-vec4 trail() {
+vec4 trail(vec2 brush) {
   vec4 quiet = vec4(3.,0.,0.,0.);
   if (uEnergy == 0. || any(lessThan(vUv, uReach.xy)) || any(greaterThan(vUv, uReach.zw))) return quiet;
   vec2 sx = vec2(uSize.x/uSize.y,1.);
@@ -91,8 +91,9 @@ vec4 trail() {
     float t = clamp(dot(origin, delta) / max(dot(delta,delta), .0000002), 0., 1.);
     float age = (float(i) + t) / ${(F.nodes - 1).toFixed(1)};
     vec2 rel = origin - t * delta;
-    float amount = mix(a.z, b.z, t) * (1. - age * age);
-    float radius = .013 + .081 * sqrt(amount);
+    float energy = mix(a.z, b.z, t);
+    float amount = energy * brush.x / (1. + energy * (brush.x - 1.)) * (1. - age * age);
+    float radius = (.013 + .081 * sqrt(amount)) * brush.y;
     vec2 n = rel / radius;
     float d2 = dot(n,n);
     float factor = exp2(-2.2 * d2) * amount;
@@ -119,7 +120,7 @@ void main() {
   vec3 bg = themeSweptColor(vUv);
   float paper = smoothstep(.08,.72,bg.r);
   vec2 q = (vUv - uLens.xy) * uSize / uSize.y;
-  vec4 touch = trail();
+  vec4 touch = trail(vec2(${F.raster.gain}, ${F.raster.radius}));
   float grain = dust(gl_FragCoord.xy);
   float strength = smoothstep(.008,.81,touch.w);
   vec2 offset = touch.yz * (.031 + .004 * sin(6. * touch.x - uTime * 2.5)) * strength * uSize.y / uSize;

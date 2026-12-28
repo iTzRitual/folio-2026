@@ -1,5 +1,5 @@
 export const titles = ["space", "signature", "interval", "counterpoint", "trace"] as const;
-export const fields = ["plain", "halo", "raster", "studio", "ride"] as const;
+export const fields = ["plain", "halo", "raster", "studio", "wake", "ride"] as const;
 export const screens = ["current", "core", "glass", "focus"] as const;
 export const lines = ["original", "edit", "omit"] as const;
 
@@ -24,6 +24,7 @@ const editions = new Map<string, EditionSpec>([
   ["halo", { ...trace, field: "halo" }],
   ["raster", { ...trace, field: "raster" }],
   ["studio", { ...trace, field: "studio", screen: "core" }],
+  ["wake", { ...trace, field: "wake", screen: "core" }],
   ["ride", { ...trace, field: "ride", screen: "core" }],
   ["cut", { ...trace, line: "edit", field: "halo", screen: "core" }],
   ["quiet", { ...trace, line: "omit" }],

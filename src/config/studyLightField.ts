@@ -5,6 +5,8 @@ export const LIGHT_FIELD = {
   trace: 23,
   head: 49,
   reach: .161,
+  raster: { gain: 1.65, radius: 1.19 },
+  wake: { gain: 2.71, radius: 1.61 },
   fadeIn: [.42, .94],
   fadeOut: [.04, .66],
   tilt: 5.2,
