@@ -80,6 +80,7 @@ export async function checkEffects(renderer: WebGLRenderer) {
           pipeline.setAntialiasingMode(mode);
           const samples = pipeline.composer.multisampling;
           const input = pipeline.composer.inputBuffer;
+          assert(input.depthBuffer && !input.resolveDepthBuffer, "Geometry must depth-test without resolving unused depth alongside the color image");
           assert(!targets.has(samples) || targets.get(samples) === input, "Returning to a prepared sample count must reuse its geometry buffer");
           targets.set(samples, input);
           const buffers = [input, pipeline.composer.outputBuffer];

@@ -46,6 +46,7 @@ export class PortfolioEffectPipeline {
     this.loopPass = new EffectPass(camera, this.loop);
     this.loopPass.enabled = false;
     this.composer = new EffectComposer(renderer, { multisampling: this.multisampling, frameBufferType: HalfFloatType });
+    this.composer.inputBuffer.resolveDepthBuffer = false;
     this.composer.outputBuffer.samples = 0;
     this.inputBuffers.set(this.multisampling, this.composer.inputBuffer);
     this.composer.autoRenderToScreen = false;
