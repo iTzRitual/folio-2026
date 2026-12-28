@@ -92,6 +92,7 @@ export function Details({
   const direction = mobile.compact ? null : projectDirection(search);
   const editedPacing = previewPacing(search);
   const study = useFolioStudy();
+  const projectStops = study?.projectStops;
   const portrait = prefersReducedMotion ? undefined : study?.portrait;
   const preface = study?.composition?.preface;
   const Lead = preface?.View;
@@ -104,10 +105,11 @@ export function Details({
         portrait,
         editedPacing,
         cvProjects: direction === "cv",
+        projectStops,
         bioVariant,
         fontsReady,
       }),
-    [size.width, size.height, bioVariant, fontsReady, editedPacing, direction, portrait, preface],
+    [size.width, size.height, bioVariant, fontsReady, editedPacing, direction, portrait, preface, projectStops],
   );
 
   const headingSize = layout.headingFontSize * pxTo3DWidth;

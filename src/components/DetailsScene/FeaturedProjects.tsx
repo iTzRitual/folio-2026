@@ -33,6 +33,19 @@ export function FeaturedProjects(props: FeaturedProjectsProps) {
   const lenis = useLenis();
   const visited = useRef(false);
   const { Projects, projectAnchor } = useFolioStudy() ?? {};
+  const previousTravel = useRef(layout.projectStage.travel);
+
+  useEffect(() => {
+    const previous = previousTravel.current;
+    const travel = layout.projectStage.travel;
+    previousTravel.current = travel;
+    if (!projectAnchor || !ready || previous === travel) return;
+    const start = scrollTimeline(size.height, 0, false).transition + layout.sections.projects.headingY;
+    const offset = window.scrollY - start;
+    if (offset <= travel || offset > previous + size.height * .5) return;
+    if (lenis) lenis.scrollTo(start + travel, { immediate: true });
+    else window.scrollTo(0, start + travel);
+  }, [projectAnchor, ready, layout, lenis, size.height]);
 
   useEffect(() => {
     if ((!direction && !projectAnchor) || visited.current || location.hash !== "#projects") return;

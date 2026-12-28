@@ -13,6 +13,9 @@ import { projectSpacing, sectionColumn } from "@/components/FolioStudies/Project
 import { sequenceLayout } from "@/components/FolioStudies/Sequence/layout";
 import { createTravel, travel } from "@/components/FolioStudies/Sequence/travel";
 import { sequenceIndex, sequenceStudies } from "@/config/studySequence";
+import { railMode, railModes } from "@/config/studyRail";
+import { createTransport, railExposure, railLayout, railOffset } from "@/components/FolioStudies/Sequence/Rail/transport";
+import { reel } from "@/components/FolioStudies/Sequence/Rail/materials";
 import { projectIndex, projectLane, indexRow } from "@/components/FolioStudies/ProjectList/layout";
 import { createListMotion, moveIndex } from "@/components/FolioStudies/ProjectList/motion";
 import { lensInspection } from "@/components/FolioStudies/Frames/inspection";
@@ -135,6 +138,21 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     const width = viewportWidth - (calculateHeroSafeZone(view).marginX - layout.sideOutset) * 2;
     for (const [index, { id }] of sequenceStudies.entries()) {
         assert.equal(sequenceIndex(id), index);
+        if (railMode(id)) {
+            const stops = railModes[id].stops;
+            const study = calculateDetailsLayout({ ...view, projectStops: stops });
+            const { travel, step } = study.projectStage;
+            const delta = layout.projectStage.travel - travel;
+            const rail = railLayout(study, width, id);
+            assert.equal(rail.em, layout.bodyFontSize);
+            assert.equal(study.sections.projects.headingY, layout.sections.projects.headingY);
+            assert.ok(rail.height > 0 && rail.film < width * .75);
+            assert.ok(rail.bottom + travel < study.sections.achievements.headingY - study.sections.projects.headingY);
+            assert.ok(Math.abs(layout.sections.achievements.headingY - study.sections.achievements.headingY - delta) < 1e-4);
+            assert.equal(travel, layout.projectStage.travel ? step * (stops - 1) : 0);
+            assert.equal(railExposure(100000, step, travel, id), travel / step);
+            continue;
+        }
         const panel = sequenceLayout(layout, width, false, id);
         assert.ok(panel.em <= layout.bodyFontSize);
         assert.equal(panel.heading, layout.headingFontSize);
@@ -192,6 +210,39 @@ for (const fps of [20, 30, 60, 120]) {
 }
 
 assert.equal(sequenceIndex("missing"), -1);
+assert.equal(reel.length, projectsData.length);
+assert.deepEqual(reel.map(shot => shot.plates.length), [1,3,1,1,1]);
+for (const shot of reel) {
+    for (const { box: [x, y, w, h] } of shot.plates) {
+        assert.ok(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= 1.001 && y + h <= 1.001);
+    }
+}
+for (const hz of [20, 30, 60, 120]) {
+    const film = createTransport(15);
+    const settle = (p: number) => {
+        for (let i = 0; i < 2 * hz; i++) film.update(p, 1 / hz, false);
+        assert.equal(film.bend, 0);
+        return film.active;
+    };
+    assert.equal(settle(0), 0);
+    assert.equal(settle(2), 2);
+    film.step(1);
+    assert.equal(settle(0), 3);
+    film.step(-4);
+    assert.equal(settle(2), 14);
+    assert.equal(railOffset(0, film.position, 15), 1);
+    film.begin(600, 500);
+    assert.ok(film.pull(0, 900, 600));
+    assert.ok(film.end(1100));
+    assert.equal(settle(1), 0);
+    film.wheel(540, 800);
+    assert.equal(settle(1), 1);
+    film.clear();
+    assert.equal(film.update(2, 1 / hz, true), 2);
+    film.step(-1);
+    assert.equal(film.update(0, 1 / hz, true), 1);
+    assert.equal(film.bend, 0);
+}
 for (const fps of [20, 30, 60, 120]) {
     const motion = createTravel();
     const selection = createCvSelection();

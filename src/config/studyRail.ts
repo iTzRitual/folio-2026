@@ -1,0 +1,24 @@
+export const railModes = {
+  slide: { stops: 3, aspect: 1.94, size: .66, gap: .047, depth: .06, bend: .103, glide: .0 },
+  loop: { stops: 1, aspect: 1.69, size: .51, gap: .094, depth: .026, bend: .068, glide: .315 },
+} as const;
+
+export type RailMode = keyof typeof railModes;
+
+export function railMode(value: string | undefined): value is RailMode {
+  return value === "slide" || value === "loop";
+}
+
+export const RAIL = {
+  layout: {
+    head: 1.55, foot: 1.56, clearance: .95, arrows: 2.45,
+    counter: 4.12, small: .87, bottom: .82, maxScale: 1.06,
+  },
+  motion: {
+    maxDt: .064, arrival: .14, scroll: 15, steer: 24, drag: 44, throw: .155,
+    settle: .16, threshold: 5, wheelFactor: .93, lock: .115, wheelStep: .13,
+    maxRoll: 2.25, impulse: 2.83, onset: .52, spring: 12.5, stop: .001,
+    hitPadding: .014,
+  },
+  surface: { segments: [66, 20], rounding: .042, feather: .011 },
+} as const;

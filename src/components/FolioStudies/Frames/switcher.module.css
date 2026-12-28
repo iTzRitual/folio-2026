@@ -17,7 +17,7 @@
   user-select: none;
 }
 
-:global(body:not(:has(div:not([hidden]):not([inert]) > a[data-featured-project][data-active="true"]))) .bar {
+:global(body:not(:has(div:not([hidden]):not([inert]) > a[data-featured-project][data-active="true"],[data-project-controls]:not([hidden]):not([inert])))) .bar {
   display: none;
 }
 

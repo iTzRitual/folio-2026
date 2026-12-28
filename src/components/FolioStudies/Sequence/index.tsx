@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { DetailsText } from "@/components/DetailsScene/DetailsText";
 import type { FeaturedProjectsProps } from "@/components/ProjectDirections/types";
 import { CONFIG, FONTS } from "@/config/constants";
-import type { Sequence } from "@/config/studySequence";
+import type { IndexSequence } from "@/config/studySequence";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
 import { useFontsReady } from "@/hooks/useFontsReady";
@@ -12,7 +12,7 @@ import { sequenceLayout } from "./layout";
 import { Panorama } from "./Panorama";
 import { Match } from "./Match";
 
-export function SequenceStage(props: FeaturedProjectsProps & { mode: Sequence }) {
+export function SequenceStage(props: FeaturedProjectsProps & { mode: IndexSequence }) {
   const { layout, top, startTrigger, leftX, mode } = props;
   const { pxTo3DWidth: unit } = useHeroLayout();
   const width = -2 * leftX / unit;

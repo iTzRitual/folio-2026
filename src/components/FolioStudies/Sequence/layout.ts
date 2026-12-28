@@ -1,5 +1,5 @@
 import { CONFIG } from "@/config/constants";
-import { SEQUENCE as S, type Sequence } from "@/config/studySequence";
+import { SEQUENCE as S, type IndexSequence } from "@/config/studySequence";
 import { projectsData } from "@/data/content";
 import type { DetailsLayout } from "@/lib/detailsLayout";
 import { measureTextWidth } from "@/lib/textMetrics";
@@ -7,7 +7,7 @@ import { measureTextWidth } from "@/lib/textMetrics";
 const tracking = CONFIG.detailsLayout.LETTER_SPACING;
 const count = projectsData.length;
 
-export function sequenceLayout(layout: DetailsLayout, width: number, ready: boolean, mode: Sequence) {
+export function sequenceLayout(layout: DetailsLayout, width: number, ready: boolean, mode: IndexSequence) {
   const { bodyFontSize: base, bodyColumnOffset: indent, headingFontSize: heading, projectStage: stage } = layout;
   const { index: plan } = S;
   const span = width - indent;

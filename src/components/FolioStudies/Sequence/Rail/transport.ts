@@ -1,0 +1,154 @@
+import { MathUtils } from "three";
+import { RAIL, railModes, type RailMode } from "@/config/studyRail";
+import type { DetailsLayout } from "@/lib/detailsLayout";
+
+const M = RAIL.motion;
+const L = RAIL.layout;
+const mod = MathUtils.euclideanModulo;
+
+export function railLayout(layout: DetailsLayout, width: number, mode: RailMode) {
+  const { bodyFontSize: em, headingFontSize: heading, projectStage: stage, sections } = layout;
+  const { aspect, size, gap } = railModes[mode];
+  const available = sections.achievements.headingY - sections.projects.headingY - stage.travel;
+  const top = heading * L.head;
+  const foot = em * L.foot;
+  const maxHeight = available - top - foot - em * (L.clearance + L.bottom);
+  const height = Math.min(maxHeight, stage.block * L.maxScale, width * size / aspect);
+  const film = height * aspect;
+  const step = film + height * gap;
+  const y = top + height + foot;
+  const arrow = L.arrows * em;
+  const counter = L.counter * em;
+  return { em, top, y, heading, height, film, step, arrow, counter, bottom: y + L.bottom * em };
+}
+
+export type RailLayout = ReturnType<typeof railLayout>;
+
+export function railExposure(distance: number, step: number, travel: number, mode: RailMode) {
+  if (!travel) return railModes[mode].glide * (MathUtils.smoothstep(distance / step, -1.6, .16) - 1);
+  const phase = MathUtils.clamp(distance, 0, travel) / step;
+  const i = Math.floor(phase);
+  return i + MathUtils.smoothstep(phase - i, M.arrival, 1 - M.arrival);
+}
+
+export function railOffset(index: number, position: number, count: number) {
+  return mod(index - position + count * .5, count) - count * .5;
+}
+
+export function createTransport(count: number) {
+  let drag: { x: number; at: number; from: number; last: number; velocity: number; moved: boolean } | null = null;
+  let mode: "idle" | "scroll" | "drag" | "wheel" | "step" = "idle";
+  let position = 0;
+  let speed = 0;
+  let target = 0;
+  let bend = 0;
+  let timer = 0;
+  let wheelStart = 0;
+  let stationary = 0;
+  let previous = 0;
+  let active = 0;
+
+  function step(n: number) {
+    drag = null;
+    const base = mode === "step" ? target : Math.round(position);
+    mode = "step";
+    target = base + n;
+  }
+
+  function begin(x: number, time: number) {
+    drag = { x, at: time, from: position, last: x, velocity: 0, moved: false };
+  }
+
+  function pull(x: number, time: number, width: number) {
+    if (!drag || width <= 0) return false;
+    const distance = drag.x - x;
+    if (!drag.moved && Math.abs(distance) < M.threshold) return false;
+    const dt = Math.max(.005, (time - drag.at) / 1000);
+    const v = (drag.last - x) / width / dt;
+    drag.velocity = MathUtils.lerp(drag.velocity, v, 1 - Math.exp(-dt * M.steer));
+    drag.at = time;
+    drag.last = x;
+    drag.moved = true;
+    mode = "drag";
+    target = drag.from + distance / width;
+    return true;
+  }
+
+  function end(time: number, cancel = false) {
+    if (!drag) return false;
+    const { moved, velocity, at } = drag;
+    drag = null;
+    if (!moved) return false;
+    const prediction = cancel ? 0 : velocity * M.throw * Math.exp(-M.steer * Math.max(0, time - at) / 1000);
+    target = Math.round(target + MathUtils.clamp(prediction, -M.maxRoll, M.maxRoll));
+    mode = "step";
+    return true;
+  }
+
+  function wheel(delta: number, width: number) {
+    if (drag || !delta || width <= 0) return;
+    if (mode !== "wheel") {
+      target = position;
+      wheelStart = active;
+    }
+    mode = "wheel";
+    target += delta / (width * M.wheelFactor);
+    timer = M.lock;
+  }
+
+  function update(scroll: number, elapsed: number, reduced: boolean) {
+    const dt = MathUtils.clamp(elapsed, .001, M.maxDt);
+    if (mode === "idle") {
+      position = scroll;
+      mode = "scroll";
+    }
+    if (mode === "scroll") {
+      stationary = Math.abs(previous - scroll) > M.stop ? 0 : stationary + dt;
+      previous = scroll;
+      target = stationary > M.settle ? Math.round(scroll) : scroll;
+    }
+    if (mode === "wheel") {
+      timer -= dt;
+      if (timer <= 0) {
+        const direction = target - wheelStart;
+        const skip = Math.abs(direction) > M.wheelStep && Math.abs(direction) < .5;
+        target = skip ? wheelStart + Math.sign(direction) : Math.round(target);
+        mode = "step";
+      }
+    }
+    const before = position;
+    const rate = mode === "drag" ? M.drag : mode === "wheel" ? M.steer : mode === "step" ? M.spring : M.scroll;
+    const pull = target - position;
+    const momentum = (speed - rate * pull) * dt;
+    const damping = Math.exp(-rate * dt);
+    if (reduced || Math.abs(pull) < M.stop && Math.abs(speed) < M.stop * rate) {
+      position = reduced ? Math.round(target) : target;
+      speed = 0;
+    } else {
+      position = target + (momentum - pull) * damping;
+      speed = (speed - rate * momentum) * damping;
+    }
+    const velocity = reduced ? 0 : (position - before) / dt;
+    const pressure = MathUtils.smoothstep(Math.abs(velocity), M.onset, M.impulse + M.onset);
+    bend = reduced ? 0 : MathUtils.damp(bend, Math.sign(velocity) * pressure, M.steer, dt);
+    if (Math.abs(bend) < M.stop) bend = 0;
+    active = Math.round(position);
+    return mod(active, count);
+  }
+
+  function clear() {
+    drag = null;
+    mode = "idle";
+    active = position = target = speed = timer = bend = stationary = previous = 0;
+  }
+
+  return {
+    step, begin, pull, end, wheel, update, clear,
+    get position() { return position; },
+    get bend() { return bend; },
+    get active() { return mod(active, count); },
+    get dragging() { return !!drag?.moved; },
+  };
+}
+
+export type Transport = ReturnType<typeof createTransport>;

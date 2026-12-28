@@ -47,7 +47,8 @@ export function ProjectRows({ first, ...props }: ListProps) {
   ));
 }
 
-export function useProjectScroll({ layout, top, startTrigger }: FeaturedProjectsProps, bottom: number) {
+export function useProjectScroll({ layout, top, startTrigger }: FeaturedProjectsProps, bottom: number,
+  drive?: (distance: number, dt: number, reduced: boolean) => number) {
   const { pxTo3DWidth: unit, viewport } = useHeroLayout();
   const { detailsScrollRef, progressRef, revealProgressRef } = useHeroTransition();
   const reduced = usePrefersReducedMotion();
@@ -74,7 +75,8 @@ export function useProjectScroll({ layout, top, startTrigger }: FeaturedProjects
     }
     const position = stage.travel ? distance / stage.step : distance / pitch + (count - 1) / 2;
     gate.current.position = scroll.progress;
-    advanceCvSelection(state, position, count, dt);
+    if (drive) state.active = drive(distance, dt, reduced);
+    else advanceCvSelection(state, position, count, dt);
   }, -2);
 
   return { group, gate, selection, reduced };

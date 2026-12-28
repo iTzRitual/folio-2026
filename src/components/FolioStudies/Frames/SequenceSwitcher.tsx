@@ -14,6 +14,7 @@ export function SequenceSwitcher({ current }: { current: number }) {
       if (document.querySelector("dialog[open]")) return;
       if (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable],[role=slider]")) return;
       if (!document.querySelector('[data-featured-project][data-active="true"]')?.getClientRects().length) return;
+      if (document.querySelector("[data-project-controls]") && event.key.startsWith("Arrow")) return;
       if (event.key === "h") setCollapsed(value => !value);
       const n = sequenceStudies.length;
       const i = event.key === "ArrowLeft" ? (current + n - 1) % n :

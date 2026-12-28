@@ -1,0 +1,110 @@
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useRef } from "react";
+import { Vector3, type Group } from "three";
+import { PortfolioHtml } from "@/components/PortfolioHtml";
+import { RAIL } from "@/config/studyRail";
+import { useHeroLayout } from "@/context/HeroLayoutContext";
+import { caseStudyStage } from "@/lib/caseStudyStage";
+import { curlUniforms } from "@/lib/detailsCurl";
+import { projectProjection } from "@/lib/projectGallery";
+import type { ProjectionState } from "../../Projection/types";
+import type { RailLayout, Transport } from "./transport";
+
+type Props = Pick<ProjectionState, "gate"> & {
+  grid: RailLayout;
+  motion: Transport;
+};
+
+export function Gesture({ grid, motion, gate }: Props) {
+  const { pxTo3DWidth: unit, size } = useHeroLayout();
+  const group = useRef<Group>(null);
+  const surface = useRef<HTMLDivElement>(null);
+  const center = useRef(new Vector3());
+  const width = grid.step * projectProjection;
+  const height = grid.height * projectProjection;
+  const pointer = useRef<number | null>(null);
+  const boundary = (grid.film * .5 + grid.height * RAIL.motion.hitPadding) * projectProjection;
+  const direction = (x: number) => {
+    const dx = x - size.width / 2;
+    return Math.abs(dx) > boundary ? Math.sign(dx) : 0;
+  };
+
+  useEffect(() => {
+    function key(event: KeyboardEvent) {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (event.defaultPrevented || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
+      if (!gate.current.visible || !surface.current || surface.current.hidden || document.querySelector("dialog[open]")) return;
+      if (event.target instanceof Element && event.target.closest("input,textarea,select,button,a,[contenteditable],[role=slider]")) return;
+      const rect = surface.current.getBoundingClientRect();
+      if (rect.top + rect.height * .5 > innerHeight || surface.current.style.clipPath) return;
+      event.preventDefault();
+      motion.step(event.key === "ArrowRight" ? 1 : -1);
+    }
+
+    function wheel(event: WheelEvent) {
+      if (!(event.target instanceof Node) || !surface.current?.contains(event.target)) return;
+      if (event.ctrlKey || event.metaKey || !gate.current.visible) return;
+      const shift = event.shiftKey && Math.abs(event.deltaX) < 1;
+      if (!shift && Math.abs(event.deltaX) <= Math.abs(event.deltaY) * 1.15) return;
+      const delta = shift ? event.deltaY : event.deltaX;
+      if (!delta) return;
+      event.stopPropagation();
+      if (event.cancelable) event.preventDefault();
+      const scale = event.deltaMode === 1 ? grid.em : event.deltaMode === 2 ? width : 1;
+      motion.wheel(delta * scale, width);
+    }
+    window.addEventListener("wheel", wheel, { passive: false, capture: true });
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("wheel", wheel, true);
+      window.removeEventListener("keydown", key);
+    };
+  }, [motion, gate, width, grid.em]);
+
+  useFrame(() => {
+    if (!surface.current || !group.current) return;
+    const zone = surface.current;
+    const y = group.current.getWorldPosition(center.current).y;
+    const inset = Math.max(0, Math.ceil(height * .5 + (y - curlUniforms.uCurlFoldY.value) / unit * projectProjection));
+    const enabled = gate.current.visible && inset < height && caseStudyStage.progress < .001;
+    if (zone.hidden === enabled) zone.toggleAttribute("hidden", !enabled);
+    const clip = inset ? "inset(" + inset + "px 0 0)" : "";
+    if (zone.style.clipPath !== clip) zone.style.clipPath = clip;
+  });
+
+  function cancel() {
+    motion.end(performance.now(), true);
+    pointer.current = null;
+    if (surface.current) surface.current.style.cursor = "grab";
+  }
+
+  return (
+    <group ref={group} position={[0, -(grid.top + grid.height * .5) * unit, 0]}>
+      <PortfolioHtml center>
+        <div ref={surface} data-project-strip="" aria-hidden="true" className="pointer-events-auto" hidden
+          style={{ width: size.width, height, cursor: "grab", userSelect: "none", touchAction: "pan-y pinch-zoom" }}
+          onPointerDown={e => {
+            if (e.button !== 0 || !e.isPrimary || pointer.current !== null) return;
+            pointer.current = e.pointerId;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            motion.begin(e.clientX, e.timeStamp);
+          }}
+          onPointerMove={e => {
+            if (!e.isPrimary) return;
+            const drag = pointer.current === e.pointerId && motion.pull(e.clientX, e.timeStamp, width);
+            e.currentTarget.style.cursor = drag ? "grabbing" : direction(e.clientX) ? "pointer" : "grab";
+          }}
+          onPointerUp={e => {
+            if (pointer.current !== e.pointerId) return;
+            const moved = motion.end(e.timeStamp);
+            pointer.current = null;
+            const dir = direction(e.clientX);
+            if (!moved && dir) motion.step(dir);
+            e.currentTarget.style.cursor = dir ? "pointer" : "grab";
+          }}
+          onPointerCancel={cancel}
+          onLostPointerCapture={() => { if (pointer.current !== null) cancel(); }} />
+      </PortfolioHtml>
+    </group>
+  );
+}

@@ -1,9 +1,12 @@
 export const sequenceStudies = [
   { id: "panorama", name: "Panorama" },
   { id: "match", name: "Styk" },
+  { id: "slide", name: "Przejazd" },
+  { id: "loop", name: "Pasmo" },
 ] as const;
 
 export type Sequence = typeof sequenceStudies[number]["id"];
+export type IndexSequence = "panorama" | "match";
 
 export function sequenceIndex(id: string | null) {
   return sequenceStudies.findIndex(item => item.id === id);

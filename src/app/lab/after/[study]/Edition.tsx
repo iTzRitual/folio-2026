@@ -12,6 +12,9 @@ import { sync } from "@/components/FolioStudies/Passage/sync";
 import { SpaceOpening } from "@/components/FolioStudies/Space/Opening";
 import { FolioStudyContext, useFolioStudy, type FolioStudy } from "@/context/FolioStudyContext";
 import { afterCopy } from "@/data/afterCopy";
+import { useSequenceChoice } from "@/components/FolioStudies/Frames/choice";
+import { sequenceStudies } from "@/config/studySequence";
+import { railMode, railModes } from "@/config/studyRail";
 import Home from "../../../page";
 import type { EditionSpec } from "./editions";
 
@@ -47,6 +50,8 @@ const transitions = { prism, sync, fracture, burst, phosphor, impulse };
 
 function Sheet({ title, field, screen, line, transition, cut, pullback, quote, byline, frames }: EditionSpec) {
   const opening = useFolioStudy();
+  const sequence = sequenceStudies[useSequenceChoice()]?.id;
+  const projectStops = frames && railMode(sequence) ? railModes[sequence].stops : undefined;
   const passage = useMemo(() => {
     if (field === "wake") return createPassage("studio", true);
     if (transition === "tear" || transition === "eject" || transition === "recoil") {
@@ -61,9 +66,10 @@ function Sheet({ title, field, screen, line, transition, cut, pullback, quote, b
     composition: byline ? bylineLayout(byline) : quote ? quoteLayout(quote) : compose(title, line),
     Projects: frames ? frameStudies : projections[screen],
     projectAnchor: frames || (!quote && !byline),
+    projectStops,
     Backdrop: backgrounds[field],
     passage,
-  }), [opening, title, field, screen, line, passage, quote, byline, frames]);
+  }), [opening, title, field, screen, line, passage, quote, byline, frames, projectStops]);
   useEffect(() => () => passage?.dispose(), [passage]);
   return <FolioStudyContext.Provider value={study}><Home /></FolioStudyContext.Provider>;
 }

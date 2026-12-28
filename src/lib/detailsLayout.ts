@@ -100,6 +100,7 @@ interface DetailsLayoutInput {
     fontsReady?: boolean;
     editedPacing?: boolean;
     cvProjects?: boolean;
+    projectStops?: number;
     portrait?: PortraitLayoutOptions;
     preface?: PrefaceMeasure;
 }
@@ -237,6 +238,7 @@ export function calculateDetailsLayout({
     fontsReady = false,
     editedPacing = false,
     cvProjects = false,
+    projectStops = projectsData.length,
     portrait: portraitOptions,
     preface: measurePreface,
 }: DetailsLayoutInput): DetailsLayout {
@@ -324,7 +326,7 @@ export function calculateDetailsLayout({
         previewTop: (projectHeight + filmHeight * L.PROJECT_FILM_HEADROOM) / 2,
         topInset,
         step,
-        travel: projectHeight <= usableHeight + 1 ? step * (projectsData.length - 1) : 0,
+        travel: projectHeight <= usableHeight + 1 ? step * (Math.max(1, Math.min(projectsData.length, projectStops)) - 1) : 0,
         previewWidth,
         rowWidth,
         fontSize,

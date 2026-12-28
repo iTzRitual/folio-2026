@@ -29,6 +29,7 @@ export interface FolioStudy {
   Film?: StudyFilm;
   Projects?: ComponentType<FeaturedProjectsProps>;
   projectAnchor?: boolean;
+  projectStops?: number;
   composition?: Composition;
   caption?: readonly string[];
   Backdrop?: ComponentType<NotesProps>;
