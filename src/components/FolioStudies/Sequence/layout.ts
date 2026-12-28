@@ -11,7 +11,6 @@ export function sequenceLayout(layout: DetailsLayout, width: number, ready: bool
   const { bodyFontSize: base, bodyColumnOffset: indent, headingFontSize: heading, projectStage: stage } = layout;
   const { index: plan } = S;
   const span = width - indent;
-  const available = layout.sections.achievements.headingY - layout.sections.projects.headingY - stage.travel;
   const horizontal = mode === "panorama";
   const labels = projectsData.map(item => ({
     item,
@@ -26,7 +25,7 @@ export function sequenceLayout(layout: DetailsLayout, width: number, ready: bool
   const top = horizontal ? em * S.panorama.filmTop : 0;
   const aspect = S[mode].aspect;
   const maxWidth = horizontal ? width * S.panorama.limit : span;
-  const filmWidth = Math.min(maxWidth, Math.min(available - top - base * 1.65, stage.block * S[mode].height) * aspect);
+  const filmWidth = Math.min(maxWidth, Math.min(stage.panelHeight - top - base * 1.65, stage.block * S[mode].height) * aspect);
   const filmHeight = filmWidth / aspect;
   const lane = width - filmWidth - em * S.match.foldInset;
   let cursor = indent;

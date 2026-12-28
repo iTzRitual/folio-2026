@@ -7,19 +7,17 @@ const L = RAIL.layout;
 const mod = MathUtils.euclideanModulo;
 
 export function railLayout(layout: DetailsLayout, width: number, mode: RailMode) {
-  const { bodyFontSize: em, headingFontSize: heading, projectStage: stage, sections } = layout;
+  const { bodyFontSize: em, headingFontSize: heading, projectStage: stage } = layout;
   const { aspect, size, gap } = railModes[mode];
-  const available = sections.achievements.headingY - sections.projects.headingY - stage.travel;
   const top = heading * L.head;
   const foot = em * L.foot;
-  const maxHeight = available - top - foot - em * (L.clearance + L.bottom);
+  const maxHeight = stage.panelHeight - top - foot - em * (L.clearance + L.bottom);
   const height = Math.min(maxHeight, stage.block * L.maxScale, width * size / aspect);
   const film = height * aspect;
   const step = film + height * gap;
   const y = top + height + foot;
   const arrow = L.arrows * em;
-  const counter = L.counter * em;
-  return { em, top, y, heading, height, film, step, arrow, counter, bottom: y + L.bottom * em };
+  return { em, top, y, heading, height, film, step, arrow, bottom: y + L.bottom * em };
 }
 
 export type RailLayout = ReturnType<typeof railLayout>;

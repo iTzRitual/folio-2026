@@ -12,6 +12,7 @@ import { sync } from "@/components/FolioStudies/Passage/sync";
 import { SpaceOpening } from "@/components/FolioStudies/Space/Opening";
 import { FolioStudyContext, useFolioStudy, type FolioStudy } from "@/context/FolioStudyContext";
 import { afterCopy } from "@/data/afterCopy";
+import { projectsData } from "@/data/content";
 import { useSequenceChoice } from "@/components/FolioStudies/Frames/choice";
 import { sequenceStudies } from "@/config/studySequence";
 import { railMode, railModes } from "@/config/studyRail";
@@ -51,7 +52,7 @@ const transitions = { prism, sync, fracture, burst, phosphor, impulse };
 function Sheet({ title, field, screen, line, transition, cut, pullback, quote, byline, frames }: EditionSpec) {
   const opening = useFolioStudy();
   const sequence = sequenceStudies[useSequenceChoice()]?.id;
-  const projectStops = frames && railMode(sequence) ? railModes[sequence].stops : undefined;
+  const projectStops = frames && sequence ? (railMode(sequence) ? railModes[sequence].stops : projectsData.length) : undefined;
   const passage = useMemo(() => {
     if (field === "wake") return createPassage("studio", true);
     if (transition === "tear" || transition === "eject" || transition === "recoil") {

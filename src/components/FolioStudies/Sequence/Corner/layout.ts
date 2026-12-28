@@ -9,10 +9,10 @@ const tracking = CONFIG.detailsLayout.LETTER_SPACING;
 const { index: list, film } = CORNER;
 
 export function cornerLayout(layout: DetailsLayout, width: number, ready: boolean) {
-  const { projectStage: stage, bodyFontSize: em, headingFontSize: heading, sections } = layout;
+  const { projectStage: stage, bodyFontSize: em, headingFontSize: heading } = layout;
   const measure = (str: string, size: number) => measureTextWidth(str, size, tracking, ready);
   const lead = heading * list.lead;
-  const room = sections.achievements.headingY - sections.projects.headingY - stage.travel;
+  const room = stage.panelHeight;
   const pitch = Math.min(em * list.pitch, (room - lead - em) / projectsData.length);
   const lengths = projectsData.map(item => measure(item.title, em));
   const lane = Math.max(...lengths) + em * (list.reach + list.recoil);

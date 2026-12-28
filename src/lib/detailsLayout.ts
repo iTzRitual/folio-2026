@@ -37,6 +37,7 @@ export interface DetailsLayout {
         rows: number;
         first: number;
         block: number;
+        panelHeight: number;
         previewX: number;
         previewTop: number;
         topInset: number;
@@ -200,7 +201,7 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
         bodyMaxWidth: content, sideOutset: 0, skillsInset: 0, bioLines, bioImageWidth, bioImageHeight,
         bioImageXOffset: content - bioImageWidth, bioImageY, bioTextOffset: 0, bioTextMaxWidth: content,
         projectStage: {
-            compact: true, rows: reel.rows, first: reel.first, block: reel.block,
+            compact: true, rows: reel.rows, first: reel.first, block: reel.block, panelHeight: reel.block,
             previewX: reel.previewX, previewTop: reel.previewTop, topInset: sheetTop,
             previewWidth: reel.previewWidth, rowWidth, step: reel.step,
             travel: (projectsData.length - 1) * reel.step,
@@ -238,7 +239,7 @@ export function calculateDetailsLayout({
     fontsReady = false,
     editedPacing = false,
     cvProjects = false,
-    projectStops = projectsData.length,
+    projectStops,
     portrait: portraitOptions,
     preface: measurePreface,
 }: DetailsLayoutInput): DetailsLayout {
@@ -322,11 +323,12 @@ export function calculateDetailsLayout({
         rows: projectsData.length,
         first: lead + projectLineHeight / 2,
         block: projectHeight,
+        panelHeight: projectHeight + (projectStops === undefined ? 0 : sectionGap),
         previewX: contentWidth - previewWidth / 2,
         previewTop: (projectHeight + filmHeight * L.PROJECT_FILM_HEADROOM) / 2,
         topInset,
         step,
-        travel: projectHeight <= usableHeight + 1 ? step * (Math.max(1, Math.min(projectsData.length, projectStops)) - 1) : 0,
+        travel: projectHeight <= usableHeight + 1 ? step * (Math.max(1, Math.min(projectsData.length, projectStops ?? projectsData.length)) - 1) : 0,
         previewWidth,
         rowWidth,
         fontSize,
@@ -417,6 +419,7 @@ export function calculateDetailsLayout({
         projectStage.previewEnd = Math.max(cursors.left - offsets.projects.headingY - bodyLineHeight, lastFrame);
         cursors.left = offsets.projects.headingY + projectStage.previewEnd + bodyLineHeight;
         projectStage.block = block;
+        projectStage.panelHeight = block;
         projectStage.first = first;
         projectStage.rowWidth = rowWidth;
         projectStage.fontSize = bodyFontSize;
@@ -448,7 +451,7 @@ export function calculateDetailsLayout({
             continue;
         }
         const top = Math.max(cursors.left, cursors.right);
-        const bottomY = top + projectHeight + projectStage.travel;
+        const bottomY = top + projectStage.panelHeight + projectStage.travel;
         offsets.projects = { headingY: top, bodyY: top + projectStage.first, bottomY };
         cursors.left = bottomY + sectionGap;
     }

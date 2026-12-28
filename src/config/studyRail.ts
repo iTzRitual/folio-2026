@@ -12,7 +12,7 @@ export function railMode(value: string | undefined): value is RailMode {
 export const RAIL = {
   layout: {
     head: 1.55, foot: 1.56, clearance: .95, arrows: 2.45,
-    counter: 4.12, small: .87, bottom: .82, maxScale: 1.06,
+    bottom: .82, maxScale: 1.06,
   },
   motion: {
     maxDt: .064, arrival: .14, scroll: 15, steer: 24, drag: 44, throw: .155,

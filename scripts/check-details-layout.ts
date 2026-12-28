@@ -138,15 +138,23 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     const layout = calculateDetailsLayout(view);
     if (layout.projectStage.compact) continue;
     const width = viewportWidth - (calculateHeroSafeZone(view).marginX - layout.sideOutset) * 2;
+    const sequence = calculateDetailsLayout({ ...view, projectStops: projectsData.length });
+    const gap = layout.headingFontSize * CONFIG.detailsLayout.SECTION_GAP_MULT;
+    const clearance = (study: typeof layout, bottom: number) => {
+        const { projects, achievements } = study.sections;
+        const { travel, panelHeight } = study.projectStage;
+        assert.ok(bottom <= panelHeight);
+        assert.ok(achievements.headingY - (projects.headingY + travel + bottom) >= gap - 1e-4);
+    };
     for (const [index, { id }] of sequenceStudies.entries()) {
         assert.equal(sequenceIndex(id), index);
         if (id === "corner") {
-            const panel = cornerLayout(layout, width, false);
+            const panel = cornerLayout(sequence, width, false);
             assert.ok(panel.left >= 0);
             assert.equal(panel.heading, layout.headingFontSize);
             assert.equal(panel.em, layout.bodyFontSize);
             assert.ok(panel.height > 0);
-            assert.ok(panel.bottom + layout.projectStage.travel < layout.sections.achievements.headingY - layout.sections.projects.headingY);
+            clearance(sequence, panel.bottom);
             assert.ok(panel.rows.every(row => row.length < panel.lane));
             continue;
         }
@@ -159,17 +167,17 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
             assert.equal(rail.em, layout.bodyFontSize);
             assert.equal(study.sections.projects.headingY, layout.sections.projects.headingY);
             assert.ok(rail.height > 0 && rail.film < width * .75);
-            assert.ok(rail.bottom + travel < study.sections.achievements.headingY - study.sections.projects.headingY);
-            assert.ok(Math.abs(layout.sections.achievements.headingY - study.sections.achievements.headingY - delta) < 1e-4);
+            clearance(study, rail.y + rail.arrow / 2);
+            assert.ok(Math.abs(sequence.sections.achievements.headingY - study.sections.achievements.headingY - delta) < 1e-4);
             assert.equal(travel, layout.projectStage.travel ? step * (stops - 1) : 0);
             assert.equal(railExposure(100000, step, travel, id), travel / step);
             continue;
         }
-        const panel = sequenceLayout(layout, width, false, id);
+        const panel = sequenceLayout(sequence, width, false, id);
         assert.ok(panel.em <= layout.bodyFontSize);
         assert.equal(panel.heading, layout.headingFontSize);
         assert.ok(panel.filmHeight > 0 && panel.filmWidth <= width);
-        assert.ok(panel.bottom + layout.projectStage.travel < layout.sections.achievements.headingY - layout.sections.projects.headingY);
+        clearance(sequence, panel.bottom);
         for (const [i, row] of panel.rows.entries()) {
             const next = panel.rows[i + 1];
             assert.ok(row.x >= 0 && row.x + row.hit <= width + .001);
