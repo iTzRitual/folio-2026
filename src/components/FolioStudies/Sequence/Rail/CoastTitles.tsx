@@ -115,7 +115,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
             letterSpacing={tracking} glyphGeometryDetail={CONFIG.detailsCurl.GLYPH_DETAIL}>
             {project.title}
             <meshBasicMaterial key={emSize} color={color} transparent depthWrite={false}
-              onBeforeCompile={coastInk(spine.values, ranges[i], emSize)} />
+              onBeforeCompile={coastInk(spine, ranges[i], emSize)} />
           </Text>
         ))}
         {shapes.map((shape, i) => (
@@ -123,7 +123,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
             visible={false} raycast={() => null}>
             <shapeGeometry args={[shape]} />
             <meshBasicMaterial key={emSize} color={color} opacity={0} transparent depthWrite={false}
-              onBeforeCompile={coastInk(spine.values, ranges[i], emSize)} />
+              onBeforeCompile={coastInk(spine, ranges[i], emSize)} />
           </mesh>
         ))}
       </group>

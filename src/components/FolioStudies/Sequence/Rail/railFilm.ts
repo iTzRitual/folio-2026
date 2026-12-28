@@ -38,6 +38,7 @@ export function railFilm() {
     uMix: { value: 0 },
     uSpine: { value: spine.values },
     uMirror: spine.mirror,
+    uLevel: spine.level,
     uFinish: { value: 0 },
   };
   const geometry = new PlaneGeometry(1, 1, ...RAIL.surface.segments);

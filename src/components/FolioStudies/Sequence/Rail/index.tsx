@@ -7,7 +7,7 @@ import { CONFIG, FONTS } from "@/config/constants";
 import { coastRail, curvedRail, featuredRail, RAIL, type RailMode } from "@/config/studyRail";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
-import { curlScrimCoverY } from "@/lib/detailsCurl";
+import { curlScrimCoverY, curlUniforms } from "@/lib/detailsCurl";
 import { useProjectScroll } from "../../Projection/useProjectScroll";
 import { Caption } from "./Caption";
 import { CoastTitles } from "./CoastTitles";
@@ -24,8 +24,8 @@ export default function FeaturedRail(props: FeaturedProjectsProps) {
   return <Rail {...props} {...featuredRail} />;
 }
 
-export function Rail(props: FeaturedProjectsProps & { mode: RailMode; treatment: number; stopped: boolean }) {
-  const { leftX, top, startTrigger, layout, mode, treatment, stopped } = props;
+export function Rail(props: FeaturedProjectsProps & { mode: RailMode; treatment: number; stopped: boolean; straighten?: boolean }) {
+  const { leftX, top, startTrigger, layout, mode, treatment, stopped, straighten = true } = props;
   const { pxTo3DWidth: unit, viewport, size } = useHeroLayout();
   const width = -2 * leftX / unit;
   const grid = railLayout(layout, width, mode);
@@ -39,7 +39,7 @@ export function Rail(props: FeaturedProjectsProps & { mode: RailMode; treatment:
   const running = useRef(motion);
   const [film] = useState(railFilm);
   const { step, travel } = layout.projectStage;
-  const { group, gate, reduced } = useProjectScroll(props, grid.bottom, (distance, dt, reduced) => {
+  const { group, gate, reduced } = useProjectScroll(props, grid.bottom, (distance, dt, reduced, origin) => {
     const scroll = railExposure(distance, step, travel, mode);
     if (running.current !== motion) {
       motion.align(running.current.active, scroll);
@@ -48,7 +48,10 @@ export function Rail(props: FeaturedProjectsProps & { mode: RailMode; treatment:
     if (!floating) return motion.update(scroll, dt, reduced);
     const active = coast.advance(scroll, dt, reduced, distance, stopped);
     const unfold = reduced ? 1 : MathUtils.clamp(1 + distance / (grid.height * RAIL.coast.unfold), 0, 1);
-    film.spine.refresh(grid, size.width, motion, unfold);
+    const folded = (origin - curlUniforms.uCurlFoldY.value) / unit - grid.top;
+    const level = mode === "finite" && straighten && !reduced ?
+      MathUtils.smoothstep(folded / grid.height, 0, RAIL.coast.levelEnd) : 0;
+    film.spine.refresh(grid, size.width, motion, unfold, level);
     return active;
   }, floating ? curlScrimCoverY : undefined);
 

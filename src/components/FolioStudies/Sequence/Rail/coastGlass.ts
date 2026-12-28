@@ -2,11 +2,13 @@ import type { WebGLProgramParametersWithUniforms } from "three";
 import { RAIL, railModes } from "@/config/studyRail";
 import { curlUniforms, SHEET_CURL_GLSL } from "@/lib/detailsCurl";
 import { SWEEP_GLSL } from "@/lib/themeSweep";
+import type { Spine } from "./spine";
 
 const C = RAIL.coast;
 const { aspect, gap } = railModes.coast;
 const surface = SHEET_CURL_GLSL + `
 uniform vec4 uSpine[${C.knots}];
+uniform float uLevel;
 #ifdef COAST_TEXT
 uniform vec4 uTitle;
 uniform float uEm;
@@ -34,7 +36,7 @@ vec4 projectStrip(vec2 p) {
   vec4 world = modelMatrix * vec4(ribbon, 0., 1.);
   vec2 curl = sheetCurlOffset(world.xyz, vSheet);
   world.yz += curl;
-  world.x *= 1. - abs(curl.y) / uCurlRadius * ${C.pull};
+  world.x *= 1. - abs(curl.y) / uCurlRadius * ${C.pull} * (1. - uLevel);
 #ifdef COAST_TEXT
   vSheet *= uTitle.w;
 #endif
@@ -124,10 +126,10 @@ void main(){
 }
 `;
 
-export function coastInk(values: Float32Array, title: Float32Array, em: number) {
+export function coastInk(spine: Spine, title: Float32Array, em: number) {
   return (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, curlUniforms, {
-      uSpine: { value: values }, uTitle: { value: title }, uEm: { value: em },
+      uSpine: { value: spine.values }, uTitle: { value: title }, uEm: { value: em }, uLevel: spine.level,
     });
     shader.vertexShader = "#define COAST_TEXT\n" + surface + shader.vertexShader.replace(
       "#include <project_vertex>",

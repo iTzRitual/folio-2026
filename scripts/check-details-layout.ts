@@ -150,7 +150,9 @@ assert.equal(railModes[featuredRail.mode].stops, "all");
 const bodyShader = { ...ShaderLib.basic, uniforms: {} } as WebGLProgramParametersWithUniforms;
 const captionShader = { ...ShaderLib.basic, uniforms: {} } as WebGLProgramParametersWithUniforms;
 applyCurlShader(bodyShader);
-coastInk(createSpine().values, new Float32Array(4), 1)(captionShader);
+const captionSpine = createSpine();
+coastInk(captionSpine, new Float32Array(4), 1)(captionShader);
+assert.equal(captionShader.uniforms.uLevel, captionSpine.level);
 for (const shader of [bodyShader, captionShader]) {
     for (const key of ["uCurlFoldY", "uCurlBottomY", "uCurlRadius", "uCurlFadeStart", "uCurlFadeEndRise", "uCurlFadeEndDrop"]) {
         assert.equal(shader.uniforms[key], curlUniforms[key]);
@@ -237,6 +239,19 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
                     if (i === stops - 1) assert.ok(Math.abs(.5 - spine.x(half, 0) * projected - margin) < .05);
                     if (travel) assert.equal(railExposure(i * step, step, travel, id), i);
                 }
+                const curve = spine.values.slice();
+                const height = spine.x(-2, 2);
+                spine.refresh(rail, viewportWidth, motion, 1, .5);
+                assert.ok(Math.abs(spine.x(-2, 2) - (height + RAIL.coast.levelScale) * .5) < 1e-5);
+                spine.refresh(rail, viewportWidth, motion, 1, 1);
+                for (const t of [-2, -1.5, -1, 0, .45]) {
+                    assert.ok(Math.abs(spine.x(t, 1)) < 1e-6);
+                    assert.ok(Math.abs(spine.x(t, 2) - RAIL.coast.levelScale) < 1e-6);
+                    assert.ok(Math.abs(spine.x(t, 3)) < 1e-6);
+                    assert.equal(spine.label(t, rail.em / rail.height), spine.label(0, rail.em / rail.height));
+                }
+                spine.refresh(rail, viewportWidth, motion, 1, 0);
+                assert.deepEqual(spine.values, curve);
             }
             if (id === "coast") {
                 const spine = createSpine();

@@ -12,7 +12,7 @@ import { detailsEntryOffset } from "@/lib/detailsLayout";
 import { projectScroll } from "@/lib/projectScroll";
 
 export function useProjectScroll({ layout, top, startTrigger }: FeaturedProjectsProps, bottom: number,
-  drive?: (distance: number, dt: number, reduced: boolean) => number, visibleTop?: () => number) {
+  drive?: (distance: number, dt: number, reduced: boolean, origin: number) => number, visibleTop?: () => number) {
   const { pxTo3DWidth: unit, viewport } = useHeroLayout();
   const { detailsScrollRef, progressRef, revealProgressRef } = useHeroTransition();
   const reduced = usePrefersReducedMotion();
@@ -41,7 +41,7 @@ export function useProjectScroll({ layout, top, startTrigger }: FeaturedProjects
     }
     const position = stage.travel ? distance / stage.step : distance / pitch + (count - 1) / 2;
     gate.current.position = scroll.progress;
-    if (drive) state.active = drive(distance, dt, reduced);
+    if (drive) state.active = drive(distance, dt, reduced, origin);
     else advanceCvSelection(state, position, count, dt);
   }, -2);
 

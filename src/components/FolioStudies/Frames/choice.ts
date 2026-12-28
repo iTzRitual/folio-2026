@@ -71,18 +71,24 @@ function paused() {
   return new URLSearchParams(location.search).get("pause") === "1";
 }
 
+function straightenExit() {
+  return new URLSearchParams(location.search).get("exit") !== "curve";
+}
+
 export function useCoastOptions() {
   const treatment = useSyncExternalStore(subscribe, finish, () => finishIndex(null));
   const stopped = useSyncExternalStore(subscribe, paused, () => false);
-  return { treatment, stopped };
+  const straighten = useSyncExternalStore(subscribe, straightenExit, () => true);
+  return { treatment, stopped, straighten };
 }
 
 export function chooseFinish(id: string) {
   choose("finish", id);
 }
 
-export function toggleCoast() {
-  choose("pause", paused() ? "0" : "1");
+export function toggleCoast(finite: boolean) {
+  if (finite) choose("exit", straightenExit() ? "curve" : "flat");
+  else choose("pause", paused() ? "0" : "1");
 }
 
 function choose(key: string, value?: string) {

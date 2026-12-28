@@ -23,6 +23,7 @@ export function coastOffset(i: number, position: number, count: number) {
 export function createSpine() {
   const values = new Float32Array(C.knots * 4);
   const mirror = { value: 0 };
+  const level = { value: 0 };
   let finite = false;
   let focus: number = C.focus;
   const x = (t: number, row: number) => {
@@ -31,17 +32,21 @@ export function createSpine() {
     const a = i * 4 + row;
     return lerp(values[a], values[a + 4], sample - i);
   };
-  function refresh(grid: RailLayout, width: number, motion: Transport, enter: number) {
+  function refresh(grid: RailLayout, width: number, motion: Transport, enter: number, straighten = 0) {
     const full = width / (projectProjection * grid.height);
     const { focusX, focusY, bend, position } = motion;
     const power = Math.abs(bend);
     finite = grid.mode === "finite";
+    level.value = straighten;
     mirror.value = finite ? smoothstep(position / Math.max(1, last), C.transferStart, C.transferEnd) : 0;
     const margin = (1 - grid.width * projectProjection / width) / 2;
     const slope = finite ? clamp((aspect + gap) * C.maxStretch / full, C.minSlope, C.slope) : C.slope;
     const shift = Math.min(0, margin + slope * shoulder(halfPlate) - C.focus);
     focus = lerp(C.focus, 1 - C.focus, mirror.value);
     if (finite) focus += shift * (smoothstep(last - position, 0, 1) - smoothstep(position, 0, 1));
+    const stride = (aspect + gap) * C.levelScale;
+    const flatEdge = margin + halfPlate * stride / full;
+    focus = lerp(focus, lerp(flatEdge, 1 - flatEdge, mirror.value), straighten);
     for (let i = 0; i < C.knots; i++) {
       const t = C.start + i / density;
       const length = Math.abs(t);
@@ -66,10 +71,10 @@ export function createSpine() {
       const lift = far - .027 * back * (1 - compression) + .046 * spring + .041 * focusY * lens;
       const angle = fold * (.52 + .2 * smoothstep(t, -.48, .82));
       const index = i * 4;
-      values[index] = (tx - .5 + fold * .032 + .013 * spring) * full;
-      values[index + 1] = lift - angle;
-      values[index + 2] = scale;
-      values[index + 3] = (-bend * C.bow + fold * .21) * height;
+      values[index] = (focus - .5) * full + lerp((tx - focus + fold * .032 + .013 * spring) * full, t * stride, straighten);
+      values[index + 1] = (lift - angle) * (1 - straighten);
+      values[index + 2] = lerp(scale, C.levelScale, straighten);
+      values[index + 3] = (-bend * C.bow + fold * .21) * height * (1 - straighten);
     }
   }
 
@@ -135,7 +140,7 @@ export function createSpine() {
     return finite ? Math.abs(offset) < C.span / 2 : offset > C.near && offset < C.far;
   }
 
-  return { values, refresh, x, pick, label, origin, caption, visible, mirror, get focus() { return focus; } };
+  return { values, refresh, x, pick, label, origin, caption, visible, mirror, level, get focus() { return focus; } };
 }
 
 export type Spine = ReturnType<typeof createSpine>;

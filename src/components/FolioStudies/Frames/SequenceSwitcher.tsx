@@ -8,8 +8,9 @@ import styles from "./switcher.module.css";
 export function SequenceSwitcher({ current }: { current: number }) {
   const [collapsed, setCollapsed] = useState(false);
   const [compact, setCompact] = useState(false);
-  const coast = sequenceStudies[current]?.id === "coast";
-  const { treatment, stopped } = useCoastOptions();
+  const finite = sequenceStudies[current]?.id === "finite";
+  const coast = finite || sequenceStudies[current]?.id === "coast";
+  const { treatment, stopped, straighten } = useCoastOptions();
   useEffect(() => {
     const resize = () => setCompact(mobileComposition(innerWidth, innerHeight).compact);
     function press(event: KeyboardEvent) {
@@ -25,7 +26,7 @@ export function SequenceSwitcher({ current }: { current: number }) {
         if (preset) chooseFinish(preset.id);
         if (event.code === "Space" && !(event.target instanceof Element && event.target.closest("button,a"))) {
           event.preventDefault();
-          toggleCoast();
+          toggleCoast(finite);
         }
       }
       const n = sequenceStudies.length;
@@ -43,7 +44,7 @@ export function SequenceSwitcher({ current }: { current: number }) {
       window.removeEventListener("resize", resize);
       window.removeEventListener("keydown", press);
     };
-  }, [compact, current, coast]);
+  }, [compact, current, coast, finite]);
   if (compact) return null;
   return (
     <nav className={`${styles.bar} ${styles.sequence}`} data-collapsed={collapsed} data-sequence-picker="" lang="pl" aria-label="Projekty w ruchu">
@@ -51,14 +52,17 @@ export function SequenceSwitcher({ current }: { current: number }) {
         <button type="button" aria-keyshortcuts="8" onClick={() => chooseSequence(sequenceIndex("arc"))}>
           <span>8</span>Panorama II
         </button>
+        <button type="button" aria-keyshortcuts={finite ? "X" : "F"} onClick={() => chooseSequence(sequenceIndex(finite ? "coast" : "finite"))}>
+          <span>{finite ? "X" : "F"}</span>{finite ? "H+ ∞" : "H+ · 5"}
+        </button>
         {finishes.map((item, i) => (
           <button key={item.id} type="button" aria-pressed={i === treatment} aria-keyshortcuts={item.key}
             onClick={() => chooseFinish(item.id)}>
             <span>{item.key}</span>{item.name}
           </button>
         ))}
-        <button type="button" aria-keyshortcuts="Space" onClick={() => toggleCoast()}>
-          {stopped ? "Wznów" : "Pauza"}
+        <button type="button" aria-keyshortcuts="Space" aria-pressed={finite ? straighten : undefined} onClick={() => toggleCoast(finite)}>
+          {finite ? "Prostowanie" : stopped ? "Wznów" : "Pauza"}
         </button>
       </div>}
       {!collapsed && !coast && <div className={styles.lists}>

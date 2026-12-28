@@ -59,6 +59,7 @@ export const RAIL = {
     knots: 181, start: -4.5, span: 9, bias: .9, focus: .376, slope: .545,
     minSlope: .32, maxStretch: 1.16,
     transferStart: .19, transferEnd: .87, shoulder: .31, compression: .68,
+    levelEnd: .68, levelScale: .76,
     flat: .153, depth: 1.92, turn: .887, scale: .89, tilt: .066, bow: .137, indent: .024,
     label: 1.29, velocity: .039, gain: .034, decay: 3.75, response: 8,
     lead: .58, unfold: .94, startLoop: .39, endLoop: .5, rim: .245, dispersion: .0075,
