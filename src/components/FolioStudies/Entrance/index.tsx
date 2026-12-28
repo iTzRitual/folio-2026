@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, type ComponentType } from "react";
 import type { LoaderProps } from "@/components/Loader";
+import { ENTRANCE } from "@/config/studyEntrance";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { mobileComposition } from "@/lib/mobileComposition";
 import { IS_REPEAT_VISIT } from "@/lib/visitSession";
@@ -21,12 +22,14 @@ type EntranceProps = LoaderProps & { Visual: ComponentType<OpeningProps>; percen
 export function Entrance({ ref, ready, onComplete, onPresent, Visual, percentage }: EntranceProps) {
   const meter = useMemo(() => openingProgress(), []);
   const progress = useRef(0);
+  const heldMs = useRef(0);
   const [leaving, setLeaving] = useState(false);
   const reduced = usePrefersReducedMotion();
   const number = useRef<HTMLSpanElement>(null);
   useImperativeHandle(ref, () => meter, [meter]);
 
   const advance = useEffectEvent((ms: number) => {
+    const complete = progress.current === 1;
     const value = meter.step(ms, ready);
     progress.current = value;
     if (reduced && number.current) {
@@ -34,8 +37,13 @@ export function Entrance({ ref, ready, onComplete, onPresent, Visual, percentage
       number.current.textContent = percentage ? `${percent}%` : String(percent).padStart(3, "0");
     }
     if (value < 1) return false;
-    if (reduced || mobileComposition(innerWidth, innerHeight).compact) onComplete();
-    else setLeaving(true);
+    if (reduced || mobileComposition(innerWidth, innerHeight).compact) {
+      if (percentage) {
+        if (complete) heldMs.current += Math.min(ms, ENTRANCE.frameLimitMs);
+        if (heldMs.current < ENTRANCE.percentHoldMs) return false;
+      }
+      onComplete();
+    } else setLeaving(true);
     return true;
   });
 

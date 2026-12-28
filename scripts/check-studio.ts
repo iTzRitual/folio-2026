@@ -592,7 +592,6 @@ for (const [width, height] of [[390, 844], [980, 768], [1360, 850], [1920, 820],
   const layout = typeset(width, height);
   const start = meterPose(layout, 0);
   assert.ok(start.size * start.scale >= POWER.meter.minSize - 1e-8);
-  assert.equal(start.top, height * OFFSET.footer);
   assert.equal(start.right, (width - layout.width) / 2);
   assert.equal(start.roll, 0);
   assert.equal(start.spread, 0);

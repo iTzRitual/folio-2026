@@ -38,7 +38,6 @@ export function meterPose(layout: SignatureLayout, reveal: number) {
   const spread = smooth(reveal, ...meter.spread);
   return {
     size,
-    top: layout.height * OFFSET.footer,
     right: layout.cx - layout.width / 2,
     scale: mix(Math.max(meter.scale, meter.minSize / size), 1, spread),
     roll: smooth(reveal, ...meter.roll),

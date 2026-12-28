@@ -4,6 +4,7 @@ export const ENTRANCE = {
   frameLimitMs: 64,
   stallMs: 2400,
   completionMs: 280,
+  percentHoldMs: 120,
   completeAt: .9995,
   print: {
     height: .444,

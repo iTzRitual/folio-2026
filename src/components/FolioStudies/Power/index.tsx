@@ -18,6 +18,10 @@ const drive = {
   "--plate": field.width,
   "--span": POWER.span,
 } as CSSProperties;
+const meterStyle = {
+  top: `${OFFSET.footer * 100}%`,
+  letterSpacing: `${CONFIG.professionLabel.LETTER_SPACING}em`,
+};
 const initial = scanPosition(0);
 const shift = (percent: number) => `translateY(${percent}%)`;
 
@@ -53,7 +57,6 @@ export default function Power(props: OpeningProps) {
       if (layout !== last.layout || reveal !== last.reveal) {
         const pose = meterPose(layout, reveal);
         if (layout !== last.layout) {
-          dial.style.top = `${pose.top}px`;
           dial.style.right = `${pose.right}px`;
           dial.style.fontSize = `${pose.size}px`;
           last.layout = layout;
@@ -140,7 +143,7 @@ export default function Power(props: OpeningProps) {
         <div className={css.spot} />
       </div>
       {props.percentage && (
-        <div ref={meter} hidden className={css.meter} style={{ letterSpacing: `${CONFIG.professionLabel.LETTER_SPACING}em` }}>
+        <div ref={meter} hidden className={css.meter} style={meterStyle}>
           <div className={css.readout}>
             <span className={css.track}>
               <span className={css.hint}>{heroContent.scrollHint}</span>
