@@ -3,9 +3,11 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { MathUtils, Vector2, Vector3, type Mesh, type ShaderMaterial } from "three";
+import { CONFIG } from "@/config/constants";
 import { LIGHT_FIELD as F } from "@/config/studyLightField";
 import { SPACE } from "@/config/studySpace";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
+import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { sweepUniforms } from "@/lib/themeSweep";
 import type { NotesProps } from "../Composition/types";
@@ -19,6 +21,7 @@ export function LightField({ frame, fragment, passage }: NotesProps & { fragment
   const mesh = useRef<Mesh>(null);
   const material = useRef<ShaderMaterial>(null);
   const { size, viewport } = useHeroLayout();
+  const { revealProgressRef, loopProgressRef } = useHeroTransition();
   const reduced = usePrefersReducedMotion();
   const trail = useMemo(() => makeTrail(), []);
   const uniforms = useMemo(() => ({
@@ -28,6 +31,7 @@ export function LightField({ frame, fragment, passage }: NotesProps & { fragment
     uReach: { value: trail.reach },
     uEnergy: { value: 0 },
     uOpenness: { value: 0 },
+    uHalo: { value: 1 },
     uSize: { value: new Vector2() },
     uLens: { value: new Vector3() },
     uLean: { value: new Vector2() },
@@ -45,15 +49,19 @@ export function LightField({ frame, fragment, passage }: NotesProps & { fragment
     const plane = mesh.current;
     const u = material.current?.uniforms;
     if (!u || !plane || !f) return;
-    const amount = f.alpha * smoothstep(f.entry, ...F.fadeIn) * (1 - smoothstep(f.progress, ...F.fadeOut));
+    const continuous = reactive && !!passage?.style && !loopProgressRef.current &&
+      revealProgressRef.current < CONFIG.workstation.BROWSER_REVEAL_START;
+    const halo = 1 - smoothstep(f.progress, ...F.fadeOut);
+    const amount = f.alpha * smoothstep(f.entry, ...F.fadeIn) * (continuous ? 1 : halo);
     if (amount <= .001) {
-      if (plane.visible) trail.clear();
+      trail.clear();
       plane.visible = false;
       return;
     }
     const dt = Math.min(delta, .08);
-    if (!plane.visible) trail.clear();
-    plane.visible = true;
+    const energy = reactive ? trail.advance(dt, size.width / size.height) : 0;
+    plane.visible = halo > .001 || energy > 0;
+    if (!plane.visible) return;
     const height = f.size * SPACE.glass.height * (1 - .81 * f.closing);
     u.uLens.value.set(
       .5 + (f.glassX + height * SPACE.glass.offsetX) / viewport.width,
@@ -66,8 +74,9 @@ export function LightField({ frame, fragment, passage }: NotesProps & { fragment
       reduced ? 0 : damp(u.uLean.value.y, pointer.y, F.tilt, dt),
     );
     u.uOpenness.value = amount;
+    u.uHalo.value = continuous ? halo : 1;
     u.uTime.value = reduced ? 0 : u.uTime.value + dt;
-    u.uEnergy.value = reactive ? trail.advance(dt, size.width / size.height) : 0;
+    u.uEnergy.value = energy;
   }, -1);
 
   return (

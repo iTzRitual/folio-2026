@@ -22,21 +22,26 @@ export const revealFragment = transmission + glass + `
 uniform float uAim;
 uniform float uPress;
 uniform float uWake;
+uniform float uHalo;
 
 void main() {
+  vec4 touch = trail(mix(vec2(1.), vec2(${LIGHT_FIELD.wake.gain}, ${LIGHT_FIELD.wake.radius}), uWake));
+  if (uHalo <= .001 && touch.w <= .001) discard;
   vec3 bg = themeSweptColor(vUv);
   float paper = smoothstep(.08,.72,bg.r);
   vec2 metric = uSize / uSize.y;
   vec2 q = (vUv - uLens.xy) * metric;
   float grain = dust(gl_FragCoord.xy);
-  vec4 touch = trail(mix(vec2(1.), vec2(${LIGHT_FIELD.wake.gain}, ${LIGHT_FIELD.wake.radius}), uWake));
   float radius = length(q) / uLens.z;
-  float focus = exp2(-radius * radius * 2.45) * uAim;
+  float focus = exp2(-radius * radius * 2.45) * uAim * uHalo;
   float strength = smoothstep(.01,mix(.91,.57,uWake),touch.w);
-  vec3 color = halo(q, bg, paper);
-  vec2 surface = vUv * uSize;
-  float rib = smoothstep(.81, 1., cos(.99 * (surface.x + .05 * surface.y)));
-  color += mix(.00095, -.008,paper) * (rib - .14);
+  vec3 color = bg;
+  if (uHalo > .001) {
+    vec2 surface = vUv * uSize;
+    float rib = smoothstep(.81, 1., cos(.99 * (surface.x + .05 * surface.y)));
+    vec3 stock = halo(q, bg, paper) + mix(.00095, -.008,paper) * (rib - .14);
+    color = mix(bg, stock, uHalo);
+  }
   if (uReady > .5 && (touch.w > .001 || focus > .002 || uPress > 0.)) {
     vec2 n = touch.yz;
     float wind = uTime * 1.7;
@@ -84,11 +89,17 @@ void main() {
       light = mix(light, mix(light * .22,bg,.73), title * water * paper);
       light = mix(light, light / (vec3(1.) + light * 5.), title * water * (1. - paper));
     }
+    if (uHalo < 1.) {
+      float peak = max(max(light.r, light.g), light.b);
+      vec3 ink = light / (1. + 4. * max(0., peak));
+      light = mix(mix(ink, mix(bg, light, .54), paper), light, uHalo);
+    }
     color = mix(color,light,clamp(access * (.93 + .136 * grain),0.,1.));
     color += etched * smoothstep(.001,.036,touch.w) * (vec3(.18,.19,.22) * lobe(cut - .295,.101) - vec3(.092,.081,.069) * lobe(cut - .164,.035));
     color += mix(.26,.64,paper) * (foil * glaze * (1. - .94 * uWake) + arc * line) * (.8 + grain * .45);
   }
-  gl_FragColor = vec4(mix(bg,paperFinish(color,.87,paper),uOpenness),1.);
+  float reveal = max(uHalo, smoothstep(.001, .048, touch.w));
+  gl_FragColor = vec4(mix(bg,paperFinish(color,.87 * reveal,paper),uOpenness),1.);
   #include <colorspace_fragment>
 }
 `;

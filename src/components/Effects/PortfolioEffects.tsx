@@ -85,8 +85,9 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
     const workstationSurfaceActive = revealProgressRef.current >= CONFIG.workstation.BROWSER_REVEAL_START;
     const looping = loopProgressRef.current > 0 && !isCaseStudyActive();
     const pointerIntensity = !workstationSurfaceActive && inputMode === "fine" ? motion.pointerIntensityRef.current : 0;
-    const activeHero = desktopStudy?.heroAberration === "full" && progressRef.current < 1 && pointerIntensity > 0;
-    const enabled = !looping && !workstationSurfaceActive && !reducedMotion && (qualityTier !== "low" || activeHero);
+    const fullPointer = desktopStudy?.heroAberration === "full" && !!passage?.style;
+    const activePointer = desktopStudy?.heroAberration === "full" && (fullPointer || progressRef.current < 1) && pointerIntensity > 0;
+    const enabled = !looping && !workstationSurfaceActive && !reducedMotion && (qualityTier !== "low" || activePointer);
     pipeline.header.configure(headerExclusion.strength, headerExclusion.threshold, headerExclusion.softness);
     const effect = pipeline.aberration;
     const taps = inputMode === "coarse" ? CONFIG.customAberration.SCROLL_TAPS_COARSE : CONFIG.customAberration.SCROLL_TAPS;
@@ -96,7 +97,7 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
     const reading = desktopStudy?.heroAberration === "reading" ? 1 : MathUtils.smoothstep(progressRef.current, 0, 1);
     const { x, y } = motion.pointerVelocityRef.current;
     const limit = CONFIG.customAberration.READING_POINTER_LIMIT_PX;
-    const gain = MathUtils.lerp(1, limit / Math.hypot(limit, x * size.width, y * size.height), reading);
+    const gain = fullPointer ? 1 : MathUtils.lerp(1, limit / Math.hypot(limit, x * size.width, y * size.height), reading);
     effect.setPointer(
       motion.pointerRef.current,
       pointerIntensity,
