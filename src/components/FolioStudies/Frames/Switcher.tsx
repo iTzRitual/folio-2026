@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { frameStudies } from "@/config/studyFrames";
-import { indexTypes } from "@/config/studyIndexType";
+import { indexTypes, scaleStudies } from "@/config/studyIndexType";
 import { listStudies } from "@/config/studyLists";
 import { mobileComposition } from "@/lib/mobileComposition";
-import { chooseList, chooseType, stepChoice, useFrameChoice, useListChoice, useTypeChoice } from "./choice";
+import { chooseList, chooseScale, chooseType, stepChoice, useFrameChoice, useListChoice, useScaleChoice, useTypeChoice } from "./choice";
 import styles from "./switcher.module.css";
 
 function followLink(design: string) {
@@ -29,10 +29,11 @@ export function FrameSwitcher() {
   const current = useFrameChoice();
   const list = useListChoice();
   const type = useTypeChoice();
-  const comparingType = type >= 0;
-  const index = comparingType ? type : list;
-  const options = comparingType ? indexTypes : listStudies;
-  const change = comparingType ? chooseType : chooseList;
+  const scale = useScaleChoice();
+  const index = scale >= 0 ? scale : type >= 0 ? type : list;
+  const options = scale >= 0 ? scaleStudies : type >= 0 ? indexTypes : listStudies;
+  const change = scale >= 0 ? chooseScale : type >= 0 ? chooseType : chooseList;
+  const label = scale >= 0 ? "Hierarchia tekstu" : type >= 0 ? "Typografia listy" : "Układ listy";
   const [collapsed, setCollapsed] = useState(false);
   const [compact, setCompact] = useState(false);
 
@@ -44,11 +45,18 @@ export function FrameSwitcher() {
       if (mobileComposition(innerWidth, innerHeight).compact || document.querySelector("dialog[open]")) return;
       if (event.key === "h" && !event.repeat) setCollapsed(value => !value);
       if (!document.querySelector('[data-featured-project][data-active="true"]')?.getClientRects().length) return;
-      if (/^[0-5]$/.test(event.key)) {
+      if (scale >= 0 && (event.key === "w" || event.key === "p")) {
+        event.preventDefault();
+        const layout = event.key === "w" ? "splice" : "point";
+        followLink(layout);
+        chooseList(listStudies.findIndex(item => item.id === layout));
+        return;
+      }
+      if (/^[0-5]$/.test(event.key) && Number(event.key) < options.length) {
         event.preventDefault();
         if (!event.repeat) {
           const index = Number(event.key);
-          if (!comparingType) followLink(listStudies[index].id);
+          if (change === chooseList) followLink(listStudies[index].id);
           change(index);
         }
         return;
@@ -64,13 +72,23 @@ export function FrameSwitcher() {
       window.removeEventListener("resize", resize);
       window.removeEventListener("keydown", press);
     };
-  }, [change, comparingType]);
+  }, [change, options, scale]);
 
   if (compact) return null;
   const item = frameStudies[current];
   return (
     <nav className={styles.bar} data-collapsed={collapsed} lang="pl" aria-label="Wariant podglądu projektów">
-      <div className={styles.lists} role="group" aria-label={comparingType ? "Typografia listy" : "Układ listy"}>
+      {scale >= 0 && (
+        <div className={styles.lists} role="group" aria-label="Układ listy">
+          {listStudies.map((entry, i) => (entry.id === "splice" || entry.id === "point") && (
+            <button type="button" key={entry.id} aria-pressed={i === list}
+              aria-keyshortcuts={entry.id === "splice" ? "W" : "P"} onClick={() => chooseList(i)}>
+              {entry.name}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className={styles.lists} role="group" aria-label={label}>
         {options.map((list, i) => (
           <button type="button" key={list.id} aria-pressed={i === index} aria-keyshortcuts={String(i)}
             onClick={() => change(i)}>

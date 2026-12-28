@@ -105,3 +105,24 @@
 .bar[data-collapsed="true"] .lists {
   display: none;
 }
+
+@media (max-width: 1030px) {
+  .bar:has(.lists + .lists) {
+    font-size: 13px;
+  }
+
+  .bar:has(.lists + .lists) .lists button {
+    padding: 0 7px;
+    gap: 4px;
+  }
+
+  .bar:has(.lists + .lists) .choice > span {
+    width: auto;
+  }
+}
+
+@media (max-width: 820px) {
+  .bar:has(.lists + .lists) .lists span {
+    display: none;
+  }
+}

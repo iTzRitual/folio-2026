@@ -4,7 +4,8 @@ import { CONFIG } from "@/config/constants";
 import { COMPOSITION } from "@/config/studyComposition";
 import { frameIndex, frameStudies } from "@/config/studyFrames";
 import { listIndex, listStudies } from "@/config/studyLists";
-import { indexTypeChoice, indexTypes } from "@/config/studyIndexType";
+import { indexTypeChoice, indexTypes, scaleChoice, scaleStudies } from "@/config/studyIndexType";
+import { projectSpacing } from "@/components/FolioStudies/Projection/spacing";
 import { projectIndex, indexRow } from "@/components/FolioStudies/ProjectList/layout";
 import { createListMotion, moveIndex } from "@/components/FolioStudies/ProjectList/motion";
 import { lensInspection } from "@/components/FolioStudies/Frames/inspection";
@@ -137,6 +138,31 @@ for (const [choice, { id, setting }] of indexTypes.entries()) {
                 assert.equal(slot.height, pitch);
                 assert.ok(index.inset + slot.width + row.extra <= index.lane + 1e-6);
                 assert.ok(slot.extraX + row.extra - index.gap <= index.lane + 1e-6);
+            }
+        }
+    }
+}
+assert.equal(scaleChoice(null), -1);
+assert.equal(scaleChoice("unknown"), -1);
+for (const [choice, { id, setting }] of scaleStudies.entries()) {
+    assert.equal(scaleChoice(id), choice);
+    for (const [width, heading, pitch] of [[818, 26, 56], [1326, 40, 72], [1772, 53, 94], [2100, 63, 53]]) {
+        const first = heading * CONFIG.detailsLayout.PROJECT_HEADROOM + pitch / 2;
+        const column = projectSpacing(first, pitch, heading, setting);
+        for (const style of ["point", "splice"] as const) {
+            const index = projectIndex(style, width, column.pitch, false, column.type);
+            if (choice > 0) {
+                assert.equal(column.heading, heading);
+                assert.ok(column.heading > index.em);
+                assert.ok(column.first - column.pitch / 2 > column.heading);
+                assert.ok(column.first + column.pitch * 4.5 <= first + pitch * 4.5 + 1e-6);
+            }
+            for (const row of index.data) {
+                for (const active of [0, .5, 1]) {
+                    const slot = indexRow(index, row, active, 0);
+                    assert.ok(index.inset + slot.width + row.extra <= index.lane + 1e-6);
+                    assert.equal(slot.height, column.pitch);
+                }
             }
         }
     }

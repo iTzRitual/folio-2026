@@ -82,7 +82,7 @@ export function Entry({ layout, row, motion, gate, selection, startTrigger, post
     const before = motion.before[index];
     const light = mainInk.current && mainInk.current.color.r < .5;
     const inactive = type?.inactive ?? L[style].inactive;
-    const lightInk = type ? INDEX_TYPE.lightInk : Math.sqrt(inactive);
+    const lightInk = type?.section ? INDEX_TYPE.inkOnPaper : type ? INDEX_TYPE.lightInk : Math.sqrt(inactive);
     const alpha = MathUtils.lerp(light ? lightInk : inactive, 1, value);
     if (mainInk.current) mainInk.current.opacity = alpha;
     if (tailInk.current) tailInk.current.opacity = alpha;
@@ -107,7 +107,7 @@ export function Entry({ layout, row, motion, gate, selection, startTrigger, post
     title.current.scale.setScalar(size / em);
     const thin = (1 - value) * em * unit * L.thin;
     if (letters.current) letters.current.strokeWidth = bold ? thin : 0;
-    if (continuation.current) continuation.current.strokeWidth = thin;
+    if (continuation.current) continuation.current.strokeWidth = bold ? thin : 0;
     if (end.current) end.current.position.x = (width - row.end * em) * unit;
     if (still.current) {
       still.current.visible = value > .02;

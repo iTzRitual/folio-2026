@@ -10,10 +10,11 @@ function divide(title: string) {
 }
 
 export function projectIndex(style: ListStyle, width: number, pitch: number, ready: boolean, type?: IndexType) {
-  const lane = width * L.column;
-  const bold = !type && style !== "reverse";
+  const tuned = type?.section && type.weight !== 800;
+  const lane = width * (tuned ? INDEX_TYPE.column : L.column);
+  const bold = type ? type.weight === 800 : style !== "reverse";
   const weight = type?.weight ?? (bold ? 800 : 300);
-  const tracking = type?.tracking ?? L[style].tracking;
+  const tracking = type?.section && bold ? L[style].tracking : type?.tracking ?? L[style].tracking;
   const noteTracking = type?.noteTracking ?? L.noteTracking;
   const minimum = type ? INDEX_TYPE.noteMin : L.noteMin;
   const note = Math.min(pitch * L.noteMax, Math.max(minimum, width * L.note * (type?.noteScale ?? 1)));
@@ -27,7 +28,7 @@ export function projectIndex(style: ListStyle, width: number, pitch: number, rea
   const paired = type?.caption === "pair";
   const dated = style === "reverse" || type?.caption === "caps";
   const margin = type ? lane * INDEX_TYPE.sideBearing : 0;
-  const baseline = type ? INDEX_TYPE.captionOffset : style === "point" ? L.point.baseline
+  const baseline = type?.section ? INDEX_TYPE.compactCaption : type ? INDEX_TYPE.captionOffset : style === "point" ? L.point.baseline
     : style === "expand" ? L.expand.baseline : L.counter.baseline;
   const data = projectsData.map((item, index) => {
     const { title } = item;
@@ -73,6 +74,7 @@ export function indexRow(layout: IndexLayout, row: IndexEntry, value: number, be
   const width = (row.length + value * row.spread) * size;
   const extraX = style === "splice" ? layout.right - row.extra + gap : layout.inset + width + gap;
   const suffix = layout.type?.caption === "caps" ? size * INDEX_TYPE.suffixLift : 0;
-  const extraY = style === "splice" ? size * L.splice.raised : lift + suffix;
+  const raise = layout.type?.section && !layout.bold ? INDEX_TYPE.raise : L.splice.raised;
+  const extraY = style === "splice" ? size * raise : lift + suffix;
   return { height, y, size, lift: lift + (layout.type?.shift ?? 0) * size, width, extraX, extraY };
 }

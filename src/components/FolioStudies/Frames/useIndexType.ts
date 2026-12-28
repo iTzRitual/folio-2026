@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useState } from "react";
-import { indexTypes } from "@/config/studyIndexType";
-import { useTypeChoice } from "./choice";
+import { indexTypes, scaleStudies } from "@/config/studyIndexType";
+import { useScaleChoice, useTypeChoice } from "./choice";
 
 let fonts: Promise<Set<string>> | undefined;
 
@@ -21,7 +21,8 @@ function prepareFonts() {
 
 export function useIndexType() {
   const index = useTypeChoice();
-  const active = index >= 0;
+  const scale = useScaleChoice();
+  const active = index >= 0 || scale >= 0;
   const [loaded, setLoaded] = useState<Set<string>>();
   useEffect(() => {
     if (!active) return;
@@ -29,6 +30,6 @@ export function useIndexType() {
     prepareFonts().then(result => { if (!cancelled) setLoaded(result); });
     return () => { cancelled = true; };
   }, [active]);
-  const setting = indexTypes[index]?.setting;
+  const setting = (scale < 0 ? indexTypes[index] : scaleStudies[scale])?.setting;
   return useDeferredValue(setting?.family && !loaded?.has(setting.family) ? undefined : setting);
 }

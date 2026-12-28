@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { frameIndex, frameStudies } from "@/config/studyFrames";
-import { indexTypeChoice, indexTypes } from "@/config/studyIndexType";
+import { indexTypeChoice, indexTypes, scaleChoice, scaleStudies } from "@/config/studyIndexType";
 import { listIndex, listStudies } from "@/config/studyLists";
 
 const event = "folio-frame-change";
@@ -24,6 +24,7 @@ export function useFrameChoice() {
 
 function currentList() {
   const query = new URLSearchParams(location.search);
+  if (scaleChoice(query.get("scale")) >= 0) return listIndex(query.get("list") === "splice" ? "splice" : "point");
   return listIndex(indexTypeChoice(query.get("type")) < 0 ? query.get("list") : "point");
 }
 
@@ -39,28 +40,37 @@ export function useTypeChoice() {
   return useSyncExternalStore(subscribe, currentType, () => -1);
 }
 
-export function chooseType(index: number) {
-  const next = indexTypes[index];
-  if (!next || index === currentType()) return;
+function currentScale() {
+  return scaleChoice(new URLSearchParams(location.search).get("scale"));
+}
+
+export function useScaleChoice() {
+  return useSyncExternalStore(subscribe, currentScale, () => -1);
+}
+
+function choose(key: string, value?: string) {
+  if (!value) return;
   const url = new URL(location.href);
-  url.searchParams.set("type", next.id);
+  if (url.searchParams.get(key) === value) return;
+  url.searchParams.set(key, value);
   history.replaceState(history.state, "", url);
   window.dispatchEvent(new Event(event));
 }
 
+export function chooseScale(index: number) {
+  choose("scale", scaleStudies[index]?.id);
+}
+
+export function chooseType(index: number) {
+  choose("type", indexTypes[index]?.id);
+}
+
 export function chooseList(index: number) {
-  const next = listStudies[index];
-  if (!next || index === currentList()) return;
-  const url = new URL(location.href);
-  url.searchParams.set("list", next.id);
-  history.replaceState(history.state, "", url);
-  window.dispatchEvent(new Event(event));
+  choose("list", listStudies[index]?.id);
 }
 
 export function stepChoice(delta: number) {
   const url = new URL(location.href);
   const index = frameIndex(url.searchParams.get("variant"), delta);
-  url.searchParams.set("variant", frameStudies[index].id);
-  history.replaceState(history.state, "", url);
-  window.dispatchEvent(new Event(event));
+  choose("variant", frameStudies[index].id);
 }

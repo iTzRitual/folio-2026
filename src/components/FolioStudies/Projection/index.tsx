@@ -1,13 +1,13 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { type ComponentType, useRef } from "react";
+import { type ComponentType, useMemo, useRef } from "react";
 import { type Group } from "three";
 import { DetailsText } from "@/components/DetailsScene/DetailsText";
 import type { FeaturedProjectsProps } from "@/components/ProjectDirections/types";
 import { CONFIG, FONTS } from "@/config/constants";
 import { PROJECTION as P } from "@/config/studyProjection";
-import { INDEX_TYPE, type IndexType } from "@/config/studyIndexType";
+import type { IndexType } from "@/config/studyIndexType";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { projectsData } from "@/data/content";
@@ -18,6 +18,7 @@ import { curlUniforms } from "@/lib/detailsCurl";
 import { projectScroll } from "@/lib/projectScroll";
 import { Lens, type ProjectionView } from "./Lens";
 import { Row } from "./Row";
+import { projectSpacing } from "./spacing";
 import type { ProjectionState } from "./types";
 
 export interface PictureProps extends ProjectionState {
@@ -54,8 +55,8 @@ export function Projection({ layout, leftX, top, startTrigger, view: Preview, li
   const selection = useRef(createCvSelection());
   const { projectStage: stage, projectLineHeight: pitch } = layout;
   const width = -2 * leftX / unit;
-  const heading = layout.headingFontSize * P.heading * (type?.heading ?? 1);
-  const offset = type ? -pitch * INDEX_TYPE.kickerOffset * unit : 0;
+  const column = useMemo(() => projectSpacing(stage.first, pitch, layout.headingFontSize, type),
+    [stage.first, pitch, layout.headingFontSize, type]);
   const height = Math.min(stage.block * P.head.fit, size.height * P.head.maxHeight, width * P.head.maxWidth);
   const centerY = stage.block * P.head.y;
   const gate = useRef({ visible: false, position: 0 });
@@ -83,11 +84,11 @@ export function Projection({ layout, leftX, top, startTrigger, view: Preview, li
 
   return (
     <group ref={group} position={[leftX, top, 0]}>
-      <DetailsText text={DETAILS_SECTION_HEADINGS.projects} position={[0, offset, 0]}
-        anchorX="left" anchorY="top" calculatedFontSize={heading * unit} pixelFontSize={heading}
+      <DetailsText text={DETAILS_SECTION_HEADINGS.projects} position={[0, -column.inset * unit, 0]}
+        anchorX="left" anchorY="top" calculatedFontSize={column.heading * unit} pixelFontSize={column.heading}
         font={FONTS.karlaLight} fontWeightClass="font-light" role="textPrimary" startTrigger={startTrigger}
         delay={CONFIG.detailsTimings.HEADING_DELAY} letterSpacing={CONFIG.detailsLayout.LETTER_SPACING} />
-      <Listing width={width} first={stage.first} pitch={pitch} selection={selection} gate={gate} type={type}
+      <Listing width={width} first={column.first} pitch={column.pitch} selection={selection} gate={gate} type={column.type}
         reduced={reduced} startTrigger={startTrigger} />
       <group position={[width * P.head.x * unit, -centerY * unit, 0]}>
         {typeof Preview === "string" ? (
