@@ -49,7 +49,7 @@ export class ScrollLoopEffect extends Effect {
   prepare(showInput = false) {
     this.view = undefined;
     if (showInput) {
-      this.mode.value = LOOP_VARIANTS.indexOf("return");
+      this.mode.value = LOOP_VARIANTS.indexOf("drift");
       this.progress.value = 1;
     }
   }

@@ -32,6 +32,7 @@ float trackShift(float row, float tick) {
 }
 
 vec3 drift(vec2 uv, float t, vec2 ratio) {
+  if (t >= 1.0) return texture2D(inputBuffer, uv).rgb;
   float wave = smoothstep(0.0, 1.0, t);
   float swell = 4.0 * wave * (1.0 - wave);
   vec2 q = uv * ratio;

@@ -261,6 +261,8 @@ export async function checkEffects(renderer: WebGLRenderer) {
       };
       const hero = readLoop();
       pipeline.setLoopEnabled(true);
+      pipeline.loop.prepare(true);
+      assert(readLoop().every((value, i) => Math.abs(value - hero[i]) <= 1), "Capturing the desk before the first loop must preserve exposure");
       const sample = (progress: number) => {
         setDriftFront(view.driftFront, "drift", driftPhase(progress), 1, 0, 0);
         pipeline.loop.configure(view, "drift", progress, false, false);
@@ -272,6 +274,8 @@ export async function checkEffects(renderer: WebGLRenderer) {
       assert(middle.some((value, i) => i % 4 === 0 && Math.abs(value - middle[i + 2]) > 10), "Moving bands separate color channels");
       assert(sample(1).every((value, i) => Math.abs(value - hero[i]) <= 1), "The loop resolves to an undistorted hero");
       assert(sample(.5).every((value, i) => value === middle[i]), "Reverse scroll restores the same signal at the same progress");
+      pipeline.loop.prepare(true);
+      assert(readLoop().every((value, i) => Math.abs(value - hero[i]) <= 1), "A new studio snapshot must ignore the last drift front");
       pipeline.setLoopEnabled(false);
       pipeline.loop.prepare();
       scene.add(mesh);
