@@ -143,6 +143,10 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
     const { content, heading, sheetTop } = reel;
     const body = Math.max(16, Math.min(22, content * .05));
     const projectFont = Math.max(15, Math.min(22, reel.pitch * .37, reel.rowWidth * .052));
+    const type = projectTypography(reel.rowWidth, reel.pitch, projectFont, ready);
+    const rowWidth = reel.horizontal && type.some(row => row.focusSize <= projectFont)
+        ? Math.max(reel.rowWidth, reel.previewX - reel.previewWidth / 2 - projectFont)
+        : reel.rowWidth;
     const pitch = body * 1.4;
     const spacing = CONFIG.detailsLayout.LETTER_SPACING;
     const linesFor = (key: "experience" | "courses" | "education") =>
@@ -196,9 +200,10 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
         projectStage: {
             compact: true, rows: reel.rows, first: reel.first, block: reel.block,
             previewX: reel.previewX, previewTop: reel.previewTop, topInset: sheetTop,
-            previewWidth: reel.previewWidth, rowWidth: reel.rowWidth, step: reel.step,
+            previewWidth: reel.previewWidth, rowWidth, step: reel.step,
             travel: (projectsData.length - 1) * reel.step,
-            fontSize: projectFont, type: projectTypography(reel.rowWidth, reel.pitch, projectFont, ready),
+            fontSize: projectFont,
+            type: rowWidth === reel.rowWidth ? type : projectTypography(rowWidth, reel.pitch, projectFont, ready),
         },
         modelAnchorY, sectionLines, achievementRows, sections,
         contentHeight, usableHeight, overflow: Math.max(bioY, contentHeight - usableHeight),
