@@ -23,7 +23,7 @@ void main() {
 }
 `;
 
-export const fragment = SWEEP_GLSL + `
+export const silver = SWEEP_GLSL + `
 varying vec3 vNormal;
 varying vec3 vPoint;
 varying vec2 vScreen;
@@ -84,7 +84,7 @@ vec3 inscription(vec3 r, vec3 point) {
   return print * energy * edge * temperature;
 }
 
-void main() {
+vec3 polishedGlass() {
   vec3 p = vPoint;
   vec3 n = normalize(vNormal);
   vec3 eye = normalize(vec3(-p.xy * .31, 1.));
@@ -143,7 +143,13 @@ void main() {
     vec3 beam = mix(vec3(.54,.79,1.15), vec3(.08,.26,.56), paper);
     color = mix(bg, color + (beam - paper * color) * phosphor, edge * smoothstep(0., .08, uBeam.x));
   }
-  gl_FragColor = vec4(mix(bg, color, uPresence), 1.);
+  return mix(bg, color, uPresence);
+}
+`;
+
+export const fragment = silver + `
+void main() {
+  gl_FragColor = vec4(polishedGlass(), 1.);
   #include <colorspace_fragment>
 }
 `;

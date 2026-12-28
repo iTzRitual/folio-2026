@@ -3,6 +3,9 @@ import { BufferGeometry, IcosahedronGeometry, Vector3 } from "three";
 import { createSkullFragments } from "@/lib/skullFragments";
 import { skullParticleLayout } from "@/lib/skullParticles";
 import { createSkullEntranceMotion } from "@/lib/skullEntrance";
+import { verifyGlassCuts } from "./check-glass-cuts";
+
+verifyGlassCuts();
 
 const entrance = createSkullEntranceMotion();
 assert.equal(entrance.sample(0, 1 / 60, true), 0);

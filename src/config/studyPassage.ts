@@ -9,6 +9,7 @@ export const PASSAGE = {
     step: .075,
     unlock: .997,
     threshold: .006,
+    opaque: .68,
   },
   aim: {
     response: 8.5,
@@ -24,6 +25,12 @@ export const PASSAGE = {
   openingSeconds: {
     prism: .84,
     sync: .88,
+    fracture: 1.15,
+    burst: .96,
+  },
+  pieces: {
+    fracture: { count: 18, seed: 173, thickness: .072 },
+    burst: { count: 81, seed: 831, thickness: .038 },
   },
   labels: {
     studio: { action: "Enter studio", cue: "Hold for studio" },

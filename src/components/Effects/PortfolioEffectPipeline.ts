@@ -1,5 +1,5 @@
-import { EffectComposer, EffectPass, RenderPass, ShaderPass, SMAAEffect, SMAAPreset } from "postprocessing";
-import { HalfFloatType, type Camera, type Scene, type ShaderMaterial, type WebGLRenderer, type WebGLRenderTarget } from "three";
+import { EffectComposer, EffectPass, RenderPass, type ShaderPass, SMAAEffect, SMAAPreset } from "postprocessing";
+import { HalfFloatType, type Camera, type Scene, type WebGLRenderer, type WebGLRenderTarget } from "three";
 import { CONFIG } from "@/config/constants";
 import { CustomAberrationEffect } from "./CustomAberrationEffect";
 import { HeaderExclusionEffect } from "./HeaderExclusionEffect";
@@ -22,7 +22,7 @@ export class PortfolioEffectPipeline {
   private readonly aberrationPass: EffectPass;
   private readonly loopPass: EffectPass;
   private readonly antialiasingPass: EffectPass;
-  private readonly passagePass?: ShaderPass;
+  private readonly passagePasses: ShaderPass[] = [];
   private readonly multisampling: number;
   private readonly workstationMultisampling: number;
   private readonly inputBuffers = new Map<number, WebGLRenderTarget>();
@@ -30,7 +30,7 @@ export class PortfolioEffectPipeline {
   private readonly autoClear: boolean;
   private disposed = false;
 
-  constructor(renderer: WebGLRenderer, scene: Scene, camera: Camera, loopShader?: string, passage?: ShaderMaterial) {
+  constructor(renderer: WebGLRenderer, scene: Scene, camera: Camera, loopShader?: string, passage?: { view: ShaderPass; focus?: ShaderPass }) {
     this.renderer = renderer;
     this.autoClear = renderer.autoClear;
     const context = renderer.getContext() as WebGL2RenderingContext;
@@ -58,10 +58,13 @@ export class PortfolioEffectPipeline {
     this.antialiasingPass = new EffectPass(camera, this.antialiasing);
     this.composer.addPass(this.antialiasingPass);
     if (passage) {
-      this.passagePass = new ShaderPass(passage);
-      this.passagePass.enabled = false;
-      this.passagePass.renderToScreen = true;
-      this.composer.addPass(this.passagePass);
+      this.passagePasses.push(passage.view);
+      if (passage.focus) this.passagePasses.push(passage.focus);
+      for (const pass of this.passagePasses) {
+        pass.enabled = false;
+        this.composer.addPass(pass);
+      }
+      this.passagePasses[this.passagePasses.length - 1].renderToScreen = true;
     }
     this.setAntialiasingMode("msaa");
     this.setAberrationEnabled(true);
@@ -89,9 +92,38 @@ export class PortfolioEffectPipeline {
   }
 
   setPassageEnabled(enabled: boolean) {
-    if (!this.passagePass || this.passagePass.enabled === enabled) return;
-    this.passagePass.enabled = enabled;
+    if (!this.passagePasses.length || this.passagePasses[0].enabled === enabled) return;
+    for (const pass of this.passagePasses) pass.enabled = enabled;
     this.updateOutput();
+  }
+
+  preparePassage() {
+    const { inputBuffer, outputBuffer } = this.composer;
+    const header = this.headerPass.renderToScreen;
+    const aberration = this.aberrationPass.renderToScreen;
+    const previous = this.renderer.getRenderTarget();
+    try {
+      if (!header) {
+        this.headerPass.renderToScreen = true;
+        this.headerPass.render(this.renderer, inputBuffer, outputBuffer, 0);
+      }
+      this.aberrationPass.renderToScreen = false;
+      this.aberrationPass.render(this.renderer, inputBuffer, outputBuffer, 0);
+      this.renderPassage();
+    } finally {
+      this.headerPass.renderToScreen = header;
+      this.aberrationPass.renderToScreen = aberration;
+      this.renderer.setRenderTarget(previous);
+    }
+  }
+
+  renderPassage() {
+    let input = this.composer.inputBuffer;
+    let output = this.composer.outputBuffer;
+    for (const pass of this.passagePasses) {
+      pass.render(this.renderer, input, output);
+      [input, output] = [output, input];
+    }
   }
 
   setAntialiasingMode(mode: "msaa" | "smaa" | "workstation") {
@@ -112,7 +144,7 @@ export class PortfolioEffectPipeline {
   }
 
   private updateOutput() {
-    const last = this.passagePass?.enabled ? this.passagePass
+    const last = this.passagePasses[0]?.enabled ? this.passagePasses[0]
       : this.antialiasingPass.enabled ? this.antialiasingPass
       : this.loopPass.enabled ? this.loopPass
       : this.aberrationPass.enabled ? this.aberrationPass

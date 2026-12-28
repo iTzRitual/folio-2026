@@ -1,5 +1,7 @@
+import { ShaderPass } from "postprocessing";
+import type { ComponentType, RefObject } from "react";
 import {
-  Box3, type Camera, CanvasTexture, LinearFilter, MathUtils, Matrix4, Mesh, type Object3D, type Scene,
+  Box3, type BufferGeometry, type Camera, CanvasTexture, Group, LinearFilter, MathUtils, Matrix4, Mesh, type Object3D, type Scene,
   ShaderMaterial, SRGBColorSpace, Vector2, Vector3, Vector4, type WebGLRenderer,
 } from "three";
 import { PASSAGE as P } from "@/config/studyPassage";
@@ -21,9 +23,22 @@ function plate(canvas: HTMLCanvasElement) {
   return texture;
 }
 
+class StudioPass extends ShaderPass {
+  constructor(material: ShaderMaterial, foreground?: Group) {
+    super(material);
+    if (foreground) this.scene.add(foreground);
+  }
+}
+
+export interface PiecesProps {
+  original: RefObject<Mesh<BufferGeometry, ShaderMaterial> | null>;
+}
+
 export interface Transition {
   style: keyof typeof P.openingSeconds;
   fragment: string;
+  focus?: string;
+  Pieces?: ComponentType<PiecesProps>;
 }
 
 export function createPassage(destination: Stop, wake = false, transition?: Transition) {
@@ -31,6 +46,9 @@ export function createPassage(destination: Stop, wake = false, transition?: Tran
   const readySize = new Vector2();
   const hold = { value: 0 };
   const display = new Vector4(.5, .5, .2, .24);
+  const foreground = transition?.Pieces ? new Group() : undefined;
+  if (foreground) foreground.renderOrder = 1;
+  const impact = new Vector2();
   const uniforms = {
     uRoom: { value: null as CanvasTexture | null },
     uRoomAspect: { value: 1 },
@@ -44,15 +62,32 @@ export function createPassage(destination: Stop, wake = false, transition?: Tran
     uPress: { value: 0 },
   };
 
-  function material() {
-    return new ShaderMaterial({
+  const optics = {
+    ...uniforms,
+    uHold: hold,
+    uImpact: { value: impact },
+    uDisplay: { value: display },
+    inputBuffer: { value: null },
+  };
+
+  function passes() {
+    const material = {
       vertexShader: openingVertex,
-      fragmentShader: transition?.fragment ?? openingFragment,
-      uniforms: { ...uniforms, uHold: hold, uDisplay: { value: display }, inputBuffer: { value: null } },
       depthWrite: false,
       depthTest: false,
       toneMapped: false,
-    });
+    };
+    const view = new StudioPass(new ShaderMaterial({
+      ...material,
+      fragmentShader: transition?.fragment ?? openingFragment,
+      uniforms: optics,
+    }), foreground);
+    const focus = transition?.focus ? new ShaderPass(new ShaderMaterial({
+      ...material,
+      fragmentShader: transition.focus,
+      uniforms: { ...optics, inputBuffer: { value: null } },
+    })) : undefined;
+    return { view, focus };
   }
 
   let illuminate: ((lens: Camera) => void) | undefined;
@@ -132,6 +167,10 @@ export function createPassage(destination: Stop, wake = false, transition?: Tran
     return uniforms.uReady.value > 0 && (uniforms.uOpacity.value > 0 || (!!transition && hold.value > 0));
   }
 
+  function opaque() {
+    return !!foreground && motion.phase === "open" && motion.amount >= P.reveal.opaque;
+  }
+
   function dispose() {
     restore();
     motion.reset();
@@ -142,7 +181,10 @@ export function createPassage(destination: Stop, wake = false, transition?: Tran
     uniforms.uReady.value = uniforms.uOpacity.value = uniforms.uAim.value = uniforms.uPress.value = 0;
   }
 
-  return { destination, style: transition?.style, uniforms, motion, capture, material, active, dispose, update, lighting, prepare, wallpaper, restore, ready };
+  return {
+    destination, style: transition?.style, Pieces: transition?.Pieces, foreground, impact, optics, uniforms,
+    motion, capture, passes, active, opaque, dispose, update, lighting, prepare, wallpaper, restore, ready,
+  };
 }
 
 export type Passage = ReturnType<typeof createPassage>;

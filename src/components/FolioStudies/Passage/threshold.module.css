@@ -120,6 +120,31 @@
   clip-path: polygon(0 0, calc(var(--lead) + 4%) 0, calc(var(--lead) - 4%) 100%, 0 100%);
 }
 
+.target:is([data-transition="fracture"],[data-transition="burst"]) .prompt {
+  --spread: calc(.44em * var(--charge));
+  top: calc(100% + clamp(16px, 1.75vw, 30px));
+}
+
+.target:is([data-transition="fracture"],[data-transition="burst"]) .prompt::before,
+.target:is([data-transition="fracture"],[data-transition="burst"]) .prompt::after {
+  background: linear-gradient(63deg, currentColor 19%, transparent 20% 27%, currentColor 28% 50%, transparent 52% 59%, currentColor 60%);
+  box-shadow: none;
+  width: 1.12em;
+  height: .87em;
+  top: .18em;
+  clip-path: polygon(0 53%,34% 10%,87% 2%,56% 40%,100% 32%,63% 98%);
+}
+
+.target:is([data-transition="fracture"],[data-transition="burst"]) .prompt::before {
+  left: -1.61em;
+  transform: translateX(calc(-1 * var(--spread))) rotate(calc(-32deg * var(--charge)));
+}
+
+.target:is([data-transition="fracture"],[data-transition="burst"]) .prompt::after {
+  right: -1.61em;
+  transform: translateX(var(--spread)) scaleX(-1) rotate(calc(-32deg * var(--charge)));
+}
+
 .target[data-transition="sync"] .prompt::before,
 .target[data-transition="sync"] .prompt::after {
   top: 18%;

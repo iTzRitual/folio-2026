@@ -3,6 +3,7 @@ import { PortfolioEffectPipeline, selectAntialiasingSamples } from "@/components
 import { createPassage } from "@/components/FolioStudies/Passage/passage";
 import { prism } from "@/components/FolioStudies/Passage/prism";
 import { sync } from "@/components/FolioStudies/Passage/sync";
+import { fracture, burst } from "@/components/FolioStudies/Passage/Pieces";
 import { WorkstationRedraw } from "@/components/Workstation/WorkstationRedraw";
 import { LoopView } from "@/components/Workstation/LoopView";
 import { driftPhase, setDriftFront } from "@/components/RecordContact/drift";
@@ -115,9 +116,9 @@ export async function checkEffects(renderer: WebGLRenderer) {
       assert(renderer.info.memory.textures === baselineTextures, "Remounts must return GPU textures to baseline");
       assert(renderer.autoClear === autoClear, "Disposal must restore renderer autoClear");
     }
-    for (const transition of [prism, sync]) {
+    for (const transition of [prism, sync, fracture, burst]) {
       const passage = createPassage("studio", false, transition);
-      const pipeline = new PortfolioEffectPipeline(renderer, scene, camera, undefined, passage.material());
+      const pipeline = new PortfolioEffectPipeline(renderer, scene, camera, undefined, passage.passes());
       const background: Scene["background"] = scene.background;
       try {
         await waitForAntialiasing(pipeline);
@@ -133,6 +134,7 @@ export async function checkEffects(renderer: WebGLRenderer) {
         };
         const studio = draw();
         passage.capture(renderer);
+        pipeline.preparePassage();
         scene.background = new Color("#e58d47");
         const hero = draw();
         assert(!passage.active() && hero[0] > studio[0] + 80, "Hover must keep the original output pass");
@@ -141,9 +143,18 @@ export async function checkEffects(renderer: WebGLRenderer) {
         step();
         draw();
         assert(passage.active(), "The live image should be refracted while holding");
-        for (let frame = 0; frame < 120 && !passage.motion.covered; frame++) step();
-        assert(passage.motion.covered, "Both studio transitions must reach full coverage");
         const near = (a: Uint8Array, b: Uint8Array) => a.every((v, i) => Math.abs(v - b[i]) <= 2);
+        let isolated = false;
+        for (let frame = 0; frame < 120 && !passage.motion.covered; frame++) {
+          step();
+          if (!passage.opaque() || isolated) continue;
+          const composite = draw();
+          pipeline.renderPassage();
+          assert(near(capture(), composite), "An opaque view must be identical without the hidden portfolio");
+          isolated = true;
+        }
+        assert(isolated === !!passage.Pieces, "Only the fractured views skip covered frames");
+        assert(passage.motion.covered, "All studio transitions must reach full coverage");
         assert(near(draw(), studio), "The end of the shader must match the captured room");
         for (let frame = 0; frame < 60; frame++) step();
         assert(near(draw(), hero) && !passage.active(), "The transition must release the live scene after entry");

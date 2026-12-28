@@ -8,7 +8,7 @@ export interface EditionSpec {
   field: (typeof fields)[number];
   screen: (typeof screens)[number];
   line: (typeof lines)[number];
-  transition?: "prism" | "sync";
+  transition?: "prism" | "sync" | "fracture" | "burst";
 }
 
 const sheet: EditionSpec = { title: "space", field: "plain", screen: "current", line: "original" };
@@ -29,6 +29,8 @@ const editions = new Map<string, EditionSpec>([
   ["studio", { ...trace, field: "studio", screen: "core" }],
   ["split", { ...studio, transition: "prism" }],
   ["sync", { ...studio, transition: "sync" }],
+  ["fracture", { ...studio, transition: "fracture" }],
+  ["burst", { ...studio, transition: "burst" }],
   ["wake", { ...trace, field: "wake", screen: "core" }],
   ["ride", { ...trace, field: "ride", screen: "core" }],
   ["cut", { ...trace, line: "edit", field: "halo", screen: "core" }],

@@ -50,7 +50,7 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
   const reducedMotion = usePrefersReducedMotion();
 
   useLayoutEffect(() => {
-    const pipeline = new PortfolioEffectPipeline(gl, scene, camera, loopShader?.source, passage?.material());
+    const pipeline = new PortfolioEffectPipeline(gl, scene, camera, loopShader?.source, passage?.passes());
     if (loopShader) {
       const { uniforms } = pipeline.loop;
       loopView.imprint = new loopShader.Registration(
@@ -131,6 +131,7 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
           passage?.prepare(camera);
           pipeline.composer.render(0);
           passage?.capture(gl);
+          if (passage?.style && !reducedMotion) pipeline.preparePassage();
         });
       }
       pipeline.setAntialiasingMode(workstationSurfaceActive ? "workstation" : "msaa");
@@ -142,7 +143,10 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
       const crossing = !looping && !!passage?.active();
       pipeline.setPassageEnabled(crossing);
       pipeline.header.setActive(!workstationSurfaceActive);
-      if (redraw && workstationSurfaceActive && !looping && !preview && !crossing) {
+      if (crossing && passage?.opaque()) {
+        redraw?.invalidate();
+        pipeline.renderPassage();
+      } else if (redraw && workstationSurfaceActive && !looping && !preview && !crossing) {
         redraw.render(pipeline.composer, camera, delta);
       } else {
         redraw?.invalidate();

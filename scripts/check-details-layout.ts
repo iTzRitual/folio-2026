@@ -27,7 +27,7 @@ for (const title of titles) for (const field of fields) for (const screen of scr
 for (const invalid of ["mix", "constructor", "mix-space-ride-core", "mix-trace-foo-core-edit", "mix-trace-halo-core-omit-x"]) {
     assert.equal(readEdition(invalid), undefined);
 }
-for (const [id, transition] of [["split", "prism"], ["sync", "sync"]]) {
+for (const [id, transition] of [["split", "prism"], ["sync", "sync"], ["fracture", "fracture"], ["burst", "burst"]]) {
     assert.deepEqual(readEdition(id), { ...readEdition("mix-trace-studio-current-omit"), transition });
 }
 const clock = frameSample();

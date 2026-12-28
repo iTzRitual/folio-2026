@@ -109,11 +109,22 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
             if (!event.isPrimary || event.button !== 0) return;
             event.preventDefault();
             event.currentTarget.setPointerCapture(event.pointerId);
+            if (passage.foreground && motion.charge === 0) {
+              const rect = event.currentTarget.getBoundingClientRect();
+              passage.impact.set(
+                (event.clientX - rect.x - rect.width * .5) / rect.height,
+                .5 - (event.clientY - rect.y) / rect.height,
+              );
+            }
             motion.begin();
           }}
           onLostPointerCapture={motion.release}
           onPointerCancel={motion.cancel} onPointerUp={motion.release}
-          onClick={event => { if (!event.detail) motion.begin(true); }}
+          onClick={event => {
+            if (event.detail) return;
+            passage.impact.set(0, 0);
+            motion.begin(true);
+          }}
         >
           {!style && <svg width="100%" height="100%" viewBox="0 0 100 100" aria-hidden="true">
             <circle cx="50" cy="50" r="48" strokeOpacity=".22" />

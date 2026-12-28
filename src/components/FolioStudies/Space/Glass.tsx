@@ -1,10 +1,11 @@
 import { useEnvironment, useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
-import { CanvasTexture, Euler, MathUtils, Mesh, Vector2, type Group, type ShaderMaterial } from "three";
+import { CanvasTexture, Euler, MathUtils, Mesh, Vector2, type BufferGeometry, type Group, type ShaderMaterial } from "three";
 import { CONFIG } from "@/config/constants";
 import { SPACE } from "@/config/studySpace";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 import { useFontsReady } from "@/hooks/useFontsReady";
@@ -55,6 +56,8 @@ export function Glass({ frame, reduced, signal }: GlassProps) {
   useEffect(() => () => surface?.shape.dispose(), [surface]);
   useEffect(() => () => map?.dispose(), [map]);
   const head = useRef<Group>(null);
+  const original = useRef<Mesh<BufferGeometry, ShaderMaterial>>(null);
+  const Pieces = useFolioStudy()?.passage?.Pieces;
   const shader = useRef<ShaderMaterial>(null);
   const aim = useRef({ x: 0, y: 0, time: 0, active: false });
   const uniforms = useMemo(() => ({
@@ -117,9 +120,10 @@ export function Glass({ frame, reduced, signal }: GlassProps) {
   if (!surface || !map) return null;
   return (
     <group ref={head} visible={false}>
-      <mesh geometry={surface.shape} rotation={[x, y, z]} raycast={() => null}>
+      <mesh ref={original} geometry={surface.shape} rotation={[x, y, z]} raycast={() => null}>
         <shaderMaterial ref={shader} uniforms={uniforms} vertexShader={vertex} fragmentShader={fragment} toneMapped={false} />
       </mesh>
+      {Pieces && <Pieces original={original} key={surface.shape.uuid} />}
     </group>
   );
 }
