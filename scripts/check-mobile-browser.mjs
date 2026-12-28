@@ -178,6 +178,12 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
     return [r.left, r.top, r.width, r.height].map(Math.round);
   })`);
   const restingControls = await controlRects();
+  const [downloadBox, messageBox, emailBox] = restingControls;
+  assert.ok(
+    Math.abs(downloadBox[0] - emailBox[0]) < 6 &&
+    Math.abs(messageBox[0] + messageBox[2] - emailBox[0] - emailBox[2]) < 6,
+    "The download and message buttons must align with the edges of the email row",
+  );
   await evaluate(`(() => {
     const phone = ${phone};
     window.chatArrival = [];

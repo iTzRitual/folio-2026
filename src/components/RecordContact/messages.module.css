@@ -2,6 +2,7 @@
   display: grid;
   place-items: center;
   aspect-ratio: 1;
+  min-width: 0;
   height: clamp(48px, 6.7dvh, 68px);
   border-radius: 3px;
   background: #fc502c;
