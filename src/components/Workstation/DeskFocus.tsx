@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Group } from "three";
 import { CONFIG } from "@/config/constants";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import type { Journey } from "@/context/SceneJourneyContext";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { rootScrollLock } from "@/lib/rootScrollLock";
@@ -77,6 +78,7 @@ export function DeskFocus({ room, framing, contact, visit, onFocus, ...tools }: 
   visit: NonNullable<Journey["visit"]>;
 }) {
   const tv = useRef<HTMLButtonElement>(null);
+  const passage = useFolioStudy()?.passage;
   const controlsButton = useRef<HTMLButtonElement>(null);
   const keys = useRef<HTMLButtonElement>(null);
   const sleeve = useRef<HTMLButtonElement>(null);
@@ -114,7 +116,7 @@ export function DeskFocus({ room, framing, contact, visit, onFocus, ...tools }: 
     const lens = framing.current;
     const scene = room.current;
     const visible = scene?.visible && !isCaseStudyActive();
-    const available = !!visible && !rootScrollLock.active;
+    const available = !!visible && !rootScrollLock.active && !passage?.motion.covered;
     const desk = available && lens.active && !lens.focused && lens.zoom === 0;
     const reading = available && contact.progress === 1 && !contact.exitView;
     const focused = !!visible && lens.focused && lens.active;

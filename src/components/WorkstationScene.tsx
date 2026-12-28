@@ -13,6 +13,7 @@ import { workstationReveal } from "@/lib/phoneReveal";
 import { portraitDesk } from "@/lib/mobileComposition";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
@@ -109,6 +110,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     rightX,
   } = useHeroLayout();
   const { revealProgressRef, loopProgressRef, loopVariant } = useHeroTransition();
+  const passage = useFolioStudy()?.passage;
   const { scrollVelocityRef, scrollSpeedRef } = useSceneMotion();
   const { camera, gl, scene, size, invalidate } = useThree();
   if (!(camera instanceof THREE.PerspectiveCamera)) {
@@ -776,7 +778,8 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     }
 
     if (!phoneReveal && !bridge) {
-      desktopController.syncSafariReveal(reveal, prefersReducedMotion, desktopPresentation);
+      const directEntry = passage?.motion.covered && reveal >= CONFIG.workstation.GENIE_MINIMIZE_AT;
+      desktopController.syncSafariReveal(reveal, prefersReducedMotion || !!directEntry, desktopPresentation);
     }
 
     if (
