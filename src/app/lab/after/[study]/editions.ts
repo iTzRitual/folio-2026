@@ -1,6 +1,6 @@
 export const titles = ["space", "signature", "interval", "counterpoint", "trace"] as const;
 export const fields = ["plain", "halo", "raster", "studio", "wake", "ride"] as const;
-export const screens = ["current", "core", "glass", "focus"] as const;
+export const screens = ["current", "core", "glass", "focus", "spectrum"] as const;
 export const lines = ["original", "edit", "omit"] as const;
 
 export interface EditionSpec {
@@ -17,6 +17,7 @@ const editions = new Map<string, EditionSpec>([
   ["core", { ...sheet, screen: "core" }],
   ["glass", { ...sheet, screen: "glass" }],
   ["focus", { ...sheet, screen: "focus" }],
+  ["spectrum", { ...sheet, screen: "spectrum" }],
   ["signature", { ...sheet, title: "signature" }],
   ["interval", { ...sheet, title: "interval" }],
   ["counterpoint", { ...sheet, title: "counterpoint" }],

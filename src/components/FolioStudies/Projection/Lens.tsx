@@ -19,10 +19,14 @@ import type { ProjectionState } from "./Row";
 const H = PROJECTION.head;
 const orientation = new Euler(H.pitch, H.angle, H.roll, "ZXY");
 const { damp, clamp, smoothstep, lerp } = MathUtils;
+const prismatic = { PRISMATIC_EMISSION: 1 };
+const neutral = {};
+
+export type ProjectionView = "core" | "glass" | "focus" | "spectrum";
 
 interface LensProps extends ProjectionState {
   height: number;
-  view: "core" | "glass" | "focus";
+  view: ProjectionView;
 }
 
 export function Lens({ selection, gate, reduced, height, view }: LensProps) {
@@ -134,16 +138,17 @@ export function Lens({ selection, gate, reduced, height, view }: LensProps) {
   });
 
   if (!surface) return null;
+  const defines = view === "spectrum" ? prismatic : neutral;
   return (
     <group ref={pivot} visible={false}>
       <mesh raycast={() => null} scale={height}>
         <planeGeometry args={[1.62, 1.42]} />
-        <shaderMaterial uniforms={uniforms} vertexShader={plateVertex} fragmentShader={plateFragment}
+        <shaderMaterial defines={defines} uniforms={uniforms} vertexShader={plateVertex} fragmentShader={plateFragment}
           toneMapped={false} transparent depthWrite={false} />
       </mesh>
       <group ref={sculpture}>
         <mesh geometry={surface.shape} rotation={[x, y, z]} raycast={() => null}>
-          <shaderMaterial uniforms={uniforms} vertexShader={glassVertex} fragmentShader={glassFragment} toneMapped={false} />
+          <shaderMaterial defines={defines} uniforms={uniforms} vertexShader={glassVertex} fragmentShader={glassFragment} toneMapped={false} />
         </mesh>
       </group>
     </group>

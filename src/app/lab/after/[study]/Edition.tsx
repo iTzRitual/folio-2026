@@ -24,6 +24,7 @@ const projections = {
   core: lazy(() => import("@/components/FolioStudies/Projection")),
   glass: lazy(() => import("@/components/FolioStudies/Projection").then(module => ({ default: module.Through }))),
   focus: lazy(() => import("@/components/FolioStudies/Projection").then(module => ({ default: module.Focus }))),
+  spectrum: lazy(() => import("@/components/FolioStudies/Projection").then(module => ({ default: module.Spectrum }))),
 };
 const layouts = { signature, interval, counterpoint, trace, space: undefined };
 const edit = prefaces(afterCopy.edit);

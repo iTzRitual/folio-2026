@@ -144,6 +144,13 @@ void main() {
   float support = 1. - smoothstep(.485, .705, length(p * vec2(.875, 1.)));
   float visibility = support * max(aura, pool);
   vec3 color = mix(bg + .022 * tint, bg * .84, white);
+#ifdef PRISMATIC_EMISSION
+  vec3 prism = mix(vec3(.018,.28,1.), vec3(1.,.27,.048), smoothstep(-.43,.57,q.x - .21 * q.y));
+  float shaft = lobe(d, .197) * smoothstep(.28,.64,abs(q.x));
+  float mist = lobe(q.y * .87, .49) * lobe(abs(q.x) - .73, .37);
+  color.rgb += (.085 * shaft + .051 * mist) * prism * (1. - white) * uOpen;
+  visibility = max(visibility, support * max(.98 * shaft, .73 * mist));
+#endif
   if (uBehind > 0.) {
     vec2 shift = q * lobe(d, .013) * .007;
     float reach = (1. - smoothstep(.028,.216,d)) * smoothstep(.0,.28,uBehind);
@@ -211,6 +218,18 @@ void main() {
   glass += splitLight(slant, .046, .025) * vec3(.38,.57,.79) * smoothstep(.12,.57,r.z) * (.12 + socket);
   glass = mix(glass, bg * vec3(.85,.91,.98), white * (.055 + .23 * facing * socket));
   glass *= 1. - .68 * white * fresnel;
+#ifdef PRISMATIC_EMISSION
+  float bevel = smoothstep(.34, 1., 1. - facing);
+  vec3 smoke = mix(vec3(.1,.19,.3), vec3(.36,.6,.87), sky);
+  float shade = .39 + .27 * socket + .2 * sky;
+  vec3 sleeve = bg * mix(.74, .96, depth) * mix(1., shade, white) + .014 * smoke;
+  vec3 trim = key * (.022 + .66 * fresnel) + fresnel * smoke * .25;
+  trim += splitLight(slant, .024, .023) * vec3(.024,.135,.29) * smoothstep(.21,.89,r.z);
+  trim += splitLight(cut, .038, .017) * vec3(.2,.14,.08) * smoothstep(.19,.82,inner.z) * (.13 + .22 * bevel);
+  vec3 clearGlass = mix(sleeve, glass, .136 + .25 * bevel) + trim * (.31 + .59 * socket);
+  clearGlass *= 1. - .67 * white * fresnel;
+  glass = mix(clearGlass, glass, white * .29);
+#endif
 
   vec2 q = filmPoint();
   float radius = length(q / span);
@@ -235,6 +254,37 @@ void main() {
   float roll = sin(1.1 * uTime) * .22 - uAim.x * .56;
   float keyLight = lobe(st.x - .62 * st.y + roll - .61, .198) + lobe(st.y - st.x * .53 - .68 + .4 * roll, .157);
   float crystal = smoothstep(-.2,.65,inner.z - .48 * r.x);
+#ifdef PRISMATIC_EMISSION
+  float side = smoothstep(.34, .82, abs(st.x));
+  float temple = lobe(inner.y - inner.x * .39 - .18, .29);
+  float arch = smoothstep(-.46, .71, r.y + r.x * .29 + st.y * .54);
+  float wall = .072 + .956 * side * (1. - smoothstep(.24, .60, abs(st.y + .091 * r.y)));
+  wall *= .29 + .48 * arch + .51 * temple;
+  float center = smoothstep(-.45, .62, st.x - st.y * .24);
+  float caustic = d - .026 + (.128 * inner.x - .069 * n.y) * cos(4.3 * p.y) + .036 * inner.y;
+  float split = (2. * center - 1.) * (.017 + .043 * side + .023 * lens);
+  vec3 lines = splitLight(caustic, .04 + .041 * lens, split);
+  vec3 rim = splitLight(d - .009, .009, split * .41);
+  float ghost = lobe(pane(st + inner.xy * .30), .088);
+  vec2 clampUv = clamp(st / span + .5, .012, .988);
+  vec3 source = texture2D(uFrom, clampUv).rgb;
+  if (uChange > 0.) source = mix(source, texture2D(uTo, clampUv).rgb, smoothstep(.08,.92,uChange));
+  vec3 spill = mix(vec3(.29), bounce(st) * 2.8, smoothstep(.04, .51, abs(uChange * 2. - 1.)));
+  vec3 lamp = mix(spill, source, .54 * (1. - smoothstep(-.115,-.009,d)));
+  vec3 flare = mix(vec3(.021,.53,1.), vec3(1.,.165,.04), center);
+  vec3 ink = mix(flare, reflection, .19);
+  vec3 hot = mix(ink, lamp, .33);
+  float surface = (.71 + .42 * crystal + .71 * keyLight + .16 * smoothstep(-.31,.73,n.y)) * wall;
+  float bounceLight = (.74 + .51 * dot(lamp, vec3(.21,.715,.075))) * surface;
+  vec3 radiance = (.78 * lines + .28 * rim) * bounceLight * (.39 + 1.54 * hot);
+  vec3 haze = splitLight(caustic, .118 + .085 * lens, split * 2.4);
+  radiance += (.36 * haze + .066 * lobe(d, .28)) * wall * hot;
+  radiance += splitLight(cut + .09 * inner.y, .11, -.061) * hot * (.096 + .36 * side) * (1. - opening) * crystal;
+  radiance += (.13 * ghost + .083 * echo) * hot;
+  float leak = pane(st + inner.xy * vec2(.37, .81));
+  radiance += splitLight(leak, .091, .065) * (.13 + .074 * keyLight) * ink * crystal * (1. - opening) * depth;
+  radiance += splitLight(inner.x + .26 * inner.y + .87, .094, .061) * (.015 + .21 * bevel) * hot * (.26 + .74 * socket);
+#else
   float filament = (.016 + (1.21 - crystal * .72) * keyLight + .056 * fresnel) * mix(1.,.57,uBehind);
   float caustic = d - .026 + .086 * inner.x * cos(4.3 * p.y);
   vec3 focus = splitLight(caustic, .033 + .023 * lens, .024 + .033 * lens);
@@ -245,9 +295,20 @@ void main() {
   radiance += (light * .041 + .19 * reflection) * echo;
   float leak = pane(st + inner.xy * vec2(.37, .81));
   radiance += splitLight(leak, .11, .073) * (.13 + .048 * keyLight) * light * crystal * (1. - opening) * depth;
+#endif
   vec3 color = glass + uOpen * innerFilm * (.26 + .74 * socket) * (echo + .31);
   if (d < .014) {
+#ifdef PRISMATIC_EMISSION
+    vec2 printPoint = st * vec2(1.094, 1.081) - vec2(.018, -.003);
+    float border = pane(printPoint);
+    float guard = 1. - smoothstep(-.048, .023, border);
+    float fringe = 1. - smoothstep(-.07, .006, border);
+    vec3 screen = picture(clamp(printPoint, -.498 * span, .498 * span), dispersion * (.51 - .39 * fringe));
+    opening *= 1. - smoothstep(-.017, .061, border);
+    radiance *= 1. - guard * .9;
+#else
     vec3 screen = picture(st, dispersion);
+#endif
     float shield = (1. - smoothstep(-.19, -.04, d)) * (1. - .56 * fresnel);
     float clarity = mix(.76, .985, shield);
     float transmission = mix(clarity, .35 + .62 * facing, uBehind);

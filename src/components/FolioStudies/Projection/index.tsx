@@ -15,10 +15,10 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { advanceCvSelection, createCvSelection } from "@/lib/cvPreview";
 import { curlUniforms } from "@/lib/detailsCurl";
 import { projectScroll } from "@/lib/projectScroll";
-import { Lens } from "./Lens";
+import { Lens, type ProjectionView } from "./Lens";
 import { Row } from "./Row";
 
-function Projection({ layout, leftX, top, startTrigger, view }: FeaturedProjectsProps & { view: "core" | "glass" | "focus" }) {
+function Projection({ layout, leftX, top, startTrigger, view }: FeaturedProjectsProps & { view: ProjectionView }) {
   const { pxTo3DWidth: unit, viewport, size } = useHeroLayout();
   const { detailsScrollRef, progressRef, revealProgressRef } = useHeroTransition();
   const reduced = usePrefersReducedMotion();
@@ -81,4 +81,8 @@ export function Through(props: FeaturedProjectsProps) {
 
 export function Focus(props: FeaturedProjectsProps) {
   return <Projection {...props} view="focus" />;
+}
+
+export function Spectrum(props: FeaturedProjectsProps) {
+  return <Projection {...props} view="spectrum" />;
 }
