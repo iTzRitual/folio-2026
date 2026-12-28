@@ -420,6 +420,26 @@ for (const hz of [20, 30, 60, 120]) {
     assert.equal(finite.step(-1), 0);
     bounded.wheel(-1200, 600);
     settle(0, 0);
+    for (const phase of [.17, .37, .49, .51, .73, 1.29, 1.52, 2.44, 3.8, 3.27, 2.55, .82, .18]) {
+        settle(phase, Math.round(phase));
+    }
+    settle(.65, 1);
+    for (let frame = 1; frame <= hz; frame++) {
+        const before = bounded.position;
+        const phase = .65 + frame / hz;
+        finite.advance(phase, 1 / hz, false, phase * 300);
+        assert.ok(bounded.position >= before - 1e-5, "Resuming a snapped strip follows the scroll direction");
+    }
+    settle(1.65, 2);
+    settle(1.35, 1);
+    for (let frame = 1; frame <= hz; frame++) {
+        const before = bounded.position;
+        const phase = 1.35 - frame / hz;
+        finite.advance(phase, 1 / hz, false, phase * 300);
+        assert.ok(bounded.position <= before + 1e-5);
+    }
+    settle(.35, 0);
+    settle(0, 0);
     for (let i = 1; i <= last; i++) settle(i, i);
     assert.equal(finite.step(1, last), last);
     bounded.wheel(1200, 600);

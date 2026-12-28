@@ -19,6 +19,8 @@ export function createCoast(count: number, finite = false) {
   let speed = 0;
   let carry = 0;
   let rest = 0;
+  let stationaryTime = 0;
+  let anchor: number | null = null;
   let wheelLock = 0;
   let bend = 0;
   let focusX = 0;
@@ -109,6 +111,28 @@ export function createCoast(count: number, finite = false) {
     wheelLock = M.lock;
   }
 
+  function settle(delta: number, dt: number, manual: boolean) {
+    if (manual) {
+      stationaryTime = 0;
+      anchor = null;
+      return target;
+    }
+    stationaryTime = Math.abs(delta) > dt * C.snapSpeed ? 0 : stationaryTime + dt;
+    if (stationaryTime >= M.settle) {
+      anchor = target;
+      return Math.round(target);
+    }
+    if (anchor === null) return target;
+    const stop = Math.round(anchor);
+    const travel = target - anchor;
+    const next = stop + Math.sign(travel);
+    if (Math.abs(travel) >= Math.abs(next - anchor)) {
+      anchor = null;
+      return target;
+    }
+    return limit(stop + travel / Math.abs(next - anchor));
+  }
+
   function update(scroll: number, elapsed: number, reduced: boolean, y = scroll, pause = false) {
     const dt = clamp(elapsed, .001, M.maxDt);
     if (previous === null) target = position = limit(scroll);
@@ -155,15 +179,17 @@ export function createCoast(count: number, finite = false) {
         target += carry * dt;
       }
     }
-    const rate = drag?.moved ? M.drag : wheelLock > 0 ? M.steer : rest > 0 ? M.spring : M.scroll;
-    const pull = target - position;
+    const goal = finite ? settle(delta, dt, manual || rest > 0 || reduced) : target;
+    const rate = drag?.moved ? M.drag : wheelLock > 0 ? M.steer : rest > 0 ? M.spring :
+      stationaryTime >= M.settle ? C.snapRate : M.scroll;
+    const pull = goal - position;
     const impulse = (speed - rate * pull) * dt;
     const damping = Math.exp(-rate * dt);
     if (reduced) {
       position = Math.round(target);
       speed = bend = 0;
     } else {
-      const next = target + (impulse - pull) * damping;
+      const next = goal + (impulse - pull) * damping;
       position = limit(next);
       speed = position === next ? (speed - rate * impulse) * damping : 0;
       const pressure = smoothstep(Math.abs(speed), M.onset, M.impulse + M.onset);
@@ -181,6 +207,8 @@ export function createCoast(count: number, finite = false) {
 
   function clear() {
     previous = distance = drag = null;
+    stationaryTime = 0;
+    anchor = null;
     direction = 1;
     target = position = speed = carry = bend = rest = wheelLock = 0;
     focusX = focusY = aimX = aimY = 0;

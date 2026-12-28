@@ -67,6 +67,7 @@ export const RAIL = {
     typeFloor: .835, typeMargin: .48, typeDrag: .2, typeEase: 3.2, gutter: .00305,
     dwell: .23, brake: 9.5, sampleMove: 9, reveal: 17,
     lock: .365, glide: .36, slow: .31, pacing: [.18, .39, .61, .82],
+    snapSpeed: .135, snapRate: 17,
   },
   invert: {
     engage: 2.25, peak: 3.91, attack: 23, release: 8.5, delay: .022, sweep: .51, response: .21,
