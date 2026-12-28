@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { Euler, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { COMPOSITION } from "@/config/studyComposition";
+import { QUOTE, quoteStudies } from "@/config/studyQuote";
+import { quoteDistance, quoteInk, quoteLift, quoteMeasure } from "@/components/FolioStudies/Quote/motion";
 import { PORTRAIT } from "@/config/studyPortrait";
 import { carried, lead, pause, prefaces } from "@/components/FolioStudies/Composition/measure";
 import { afterCopy } from "@/data/afterCopy";
@@ -62,10 +64,29 @@ for (const [viewportWidth, viewportHeight] of [[901, 768], [960, 600], [1024, 84
     assert.ok(availability > theme);
 }
 const edit = prefaces(afterCopy.edit);
+const original = [lead, pause, carried, ...quoteStudies.map(quoteMeasure)];
+for (const study of quoteStudies) {
+    assert.deepEqual(readEdition(`read-${study}`), { ...readEdition("eject", undefined, "pull"), quote: study });
+    const { breaks, hold, from, to } = QUOTE[study];
+    let previousTop = Infinity;
+    for (let frame = 0; frame <= 200; frame++) {
+        const progress = Math.min(1, frame / 100);
+        const distance = quoteDistance(progress, Math.max(frame - 100, 0) / 100);
+        const top = -distance - quoteLift(study, progress, distance);
+        assert.ok(top <= previousTop);
+        previousTop = top;
+        const fills = Array.from({ length: breaks.length + 1 }, (_, i) => quoteInk(study, i, distance));
+        assert.ok(fills.every((value, i) => value >= 0 && value <= (fills[i - 1] ?? 1)));
+        if (distance <= from) assert.ok(fills.every(value => value === 0));
+        if (distance >= to) assert.ok(fills.every(value => value === 1));
+    }
+    assert.equal(quoteLift(study, 1, 1), -hold);
+}
+assert.equal(readEdition("read-missing"), undefined);
 for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     const input = { viewportWidth, viewportHeight };
     const base = calculateDetailsLayout(input);
-    for (const preface of [lead, pause, carried, edit.lead, edit.pause, edit.carried]) {
+    for (const preface of [...original, edit.lead, edit.pause, edit.carried]) {
         const layout = calculateDetailsLayout({ ...input, preface });
         if (mobileComposition(viewportWidth, viewportHeight).compact) {
             assert.deepEqual(layout, base);
@@ -73,7 +94,7 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
         }
         const intro = layout.preface;
         assert.ok(intro && intro.em > 0 && intro.top >= 0);
-        assert.equal(intro.lines.join(" "), [lead, pause, carried].includes(preface) ? heroContent.subtitle : afterCopy.edit.pair.join(" "));
+        assert.equal(intro.lines.join(" "), original.includes(preface) ? heroContent.subtitle : afterCopy.edit.pair.join(" "));
         assert.ok(intro.top + intro.line * intro.lines.length <= intro.height);
         assert.equal(layout.sections.experience.headingY, intro.height);
         assert.equal(layout.sections.skills.headingY, intro.height);
