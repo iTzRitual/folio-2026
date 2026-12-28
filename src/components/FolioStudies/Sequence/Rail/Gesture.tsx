@@ -4,7 +4,7 @@ import { Vector3, type Group } from "three";
 import { PortfolioHtml } from "@/components/PortfolioHtml";
 import { foldStep } from "./fold";
 import { arcStep } from "./arcStep";
-import { RAIL } from "@/config/studyRail";
+import { curvedRail, RAIL } from "@/config/studyRail";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { caseStudyStage } from "@/lib/caseStudyStage";
 import { curlUniforms } from "@/lib/detailsCurl";
@@ -96,7 +96,7 @@ export function Gesture({ grid, motion, gate }: Props) {
           }}
           onPointerMove={e => {
             if (!e.isPrimary) return;
-            if (fold || grid.mode === "arc") motion.aim((e.clientX - size.width / 2) / width, 1 - 2 * e.nativeEvent.offsetY / height);
+            if (fold || curvedRail(grid.mode)) motion.aim((e.clientX - size.width / 2) / width, 1 - 2 * e.nativeEvent.offsetY / height);
             const drag = pointer.current === e.pointerId && motion.pull(e.clientX, e.timeStamp, width);
             e.currentTarget.style.cursor = drag ? "grabbing" : direction(e.clientX) ? "pointer" : "grab";
           }}

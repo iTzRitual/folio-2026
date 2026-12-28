@@ -25,6 +25,13 @@ const collage: Sample[] = [
   },
 ];
 
+export function joinPlate(sample: Sample): Sample {
+  const [x, y, w, h] = sample.box;
+  if (h === 1) return sample;
+  const seam = collage[0].box[2];
+  return { ...sample, box: [seam, y ? .5 : 0, x + w - seam, .5] };
+}
+
 export const reel = projectsData.map(project => ({
   project, plates: project.slug === "galactic-reborn" ? collage : [feature(project.preview)],
 }));

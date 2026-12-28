@@ -1,10 +1,10 @@
 import { MathUtils, PlaneGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, Vector4, type Texture } from "three";
-import { RAIL, railModes, type RailMode } from "@/config/studyRail";
+import { curvedRail, RAIL, railModes, type RailMode } from "@/config/studyRail";
 import { curlUniforms } from "@/lib/detailsCurl";
 import { sweepUniforms } from "@/lib/themeSweep";
 import { clip } from "../../Optic/reel";
 import { foldEdge } from "./fold";
-import { reel, type Sample } from "./materials";
+import { joinPlate, reel, type Sample } from "./materials";
 import { railOffset, type Transport } from "./transport";
 
 function fit(sample: Sample, aspect: number, inset?: readonly [number, number]) {
@@ -23,7 +23,7 @@ function fit(sample: Sample, aspect: number, inset?: readonly [number, number]) 
 
 export function railFilm(mode: RailMode) {
   const { aspect, gap, bend, depth } = railModes[mode];
-  const defines = mode === "fold" ? { FOLDED: 1 } : undefined;
+  const defines = mode === "fold" ? { FOLDED: 1 } : mode === "tide" ? { TIDE: 1 } : undefined;
   const common = {
     ...sweepUniforms, ...curlUniforms,
     uAim: { value: new Vector2() },
@@ -35,7 +35,7 @@ export function railFilm(mode: RailMode) {
     sample,
     i,
     uniforms: {
-      ...common, ...fit(sample, aspect, mode === "arc" ? RAIL.arc.insets.get(project.slug) : undefined),
+      ...common, ...fit(mode === "tide" ? joinPlate(sample) : sample, aspect, curvedRail(mode) ? RAIL.arc.insets.get(project.slug) : undefined),
       uPoster: { value: null as Texture | null },
       uLoop: { value: null as Texture | null },
       uPlay: { value: 0 },
@@ -80,7 +80,7 @@ export function railFilm(mode: RailMode) {
       uniforms.uPoster.value = sources.get(sample.still) ?? null;
       const offset = railOffset(i, motion.position, reel.length);
       uniforms.uOffset.value = offset;
-      if (mode === "arc") {
+      if (curvedRail(mode)) {
         const poster = uniforms.uPoster.value;
         const project = reel[i];
         const still = project.project.slug === "magscan" || project.plates.length > 1;

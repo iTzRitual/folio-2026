@@ -15,9 +15,9 @@ import { projectSpacing, sectionColumn } from "@/components/FolioStudies/Project
 import { sequenceLayout } from "@/components/FolioStudies/Sequence/layout";
 import { createTravel, travel } from "@/components/FolioStudies/Sequence/travel";
 import { sequenceIndex, sequenceStudies } from "@/config/studySequence";
-import { railMode, railModes } from "@/config/studyRail";
+import { RAIL, railMode, railModes } from "@/config/studyRail";
 import { createTransport, railExposure, railLayout, railOffset } from "@/components/FolioStudies/Sequence/Rail/transport";
-import { reel } from "@/components/FolioStudies/Sequence/Rail/materials";
+import { joinPlate, reel } from "@/components/FolioStudies/Sequence/Rail/materials";
 import { foldEdge, foldStep } from "@/components/FolioStudies/Sequence/Rail/fold";
 import { arcPoint, arcStep } from "@/components/FolioStudies/Sequence/Rail/arcStep";
 import { createGesture, cursorLayout } from "@/components/FolioStudies/Sequence/Cursors/motion";
@@ -290,7 +290,18 @@ for (const x of [-1, -.4, 0, .4, 1]) {
 }
 assert.equal(reel.length, projectsData.length);
 assert.deepEqual(reel.map(shot => shot.plates.length), [1,3,1,1,1]);
+assert.equal(railModes.tide.gap, 0);
+assert.ok(RAIL.tide.neck + railModes.tide.depth < 1);
 for (const shot of reel) {
+    const joined = shot.plates.map(joinPlate);
+    const area = joined.reduce((sum, { box: [, , w, h] }) => sum + w * h, 0);
+    assert.ok(Math.abs(area - 1) < 1e-6);
+    for (const [i, { box: [x, y, w, h] }] of joined.entries()) {
+        assert.ok(x >= 0 && y >= 0 && x + w <= 1.001 && y + h <= 1.001);
+        for (const { box: [left, top, width, height] } of joined.slice(0, i)) {
+            assert.ok(left >= x + w || top >= y + h || x >= left + width || y >= top + height);
+        }
+    }
     for (const { box: [x, y, w, h] } of shot.plates) {
         assert.ok(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= 1.001 && y + h <= 1.001);
     }

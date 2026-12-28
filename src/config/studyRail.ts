@@ -1,4 +1,5 @@
 export const railModes = {
+  tide: { stops: 3, aspect: 1.79, size: .596, gap: 0, depth: .45, bend: .138, glide: .0 },
   arc: { stops: 3, aspect: 1.83, size: .589, gap: .041, depth: .72, bend: .093, glide: .0 },
   slide: { stops: 3, aspect: 1.94, size: .66, gap: .047, depth: .06, bend: .103, glide: .0 },
   fold: { stops: 3, aspect: 1.65, size: .491, gap: .022, depth: .0, bend: .0, glide: .0 },
@@ -9,6 +10,10 @@ export type RailMode = keyof typeof railModes;
 
 export function railMode(value: string | undefined): value is RailMode {
   return value !== undefined && Object.hasOwn(railModes, value);
+}
+
+export function curvedRail(mode: RailMode) {
+  return mode === "arc" || mode === "tide";
 }
 
 export const RAIL = {
@@ -27,6 +32,9 @@ export const RAIL = {
     dip: .087, lift: .06, follow: 8.7,
   },
   surface: { segments: [66, 20], rounding: .042, feather: .011 },
+  tide: {
+    neck: .176, weight: 4.76, drift: .21, view: .055, tilt: .208, blur: .011, fringe: .0068,
+  },
   arc: {
     insets: new Map<string, readonly [number, number]>([
       ["magscan", [.053, -.012]],

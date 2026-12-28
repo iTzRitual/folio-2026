@@ -2,7 +2,7 @@ import { RAIL } from "@/config/studyRail";
 import { SWEEP_GLSL } from "@/lib/themeSweep";
 
 const A = RAIL.arc;
-const common = `
+export const common = `
 uniform vec4 uPlate;
 uniform vec3 uLane;
 uniform vec2 uAim;
@@ -70,6 +70,9 @@ void main(){
   float corner = min(${RAIL.surface.rounding}, min(uPlate.z,uPlate.w) * .084);
   vec2 q = (abs(p)-.5) * uPlate.zw + corner;
   float edge = corner - length(max(q, vec2(0.))) - min(0.,max(q.x, q.y));
+#ifdef TIDE
+  edge = .5 - abs(vArc.y);
+#endif
   float aa = max(fwidth(edge), .0004);
   float rise = (vHeight-uCurlFoldY) / uCurlFadeEndRise;
   float fall = (uCurlBottomY-vHeight) / uCurlFadeEndDrop;
@@ -99,6 +102,22 @@ void main(){
     image.b = texture2D(uPoster, f - ab).b;
   }
   if (uPlay > .001) image = mix(image, texture2D(uLoop,f).rgb, uPlay);
+#ifdef TIDE
+  float flare = smoothstep(.44, .96, abs(x));
+  float streak = flare * (.48 + speed * .52);
+  if (streak > .006) {
+    vec2 spread = vec2(side, y * 1.5) * uCrop.zw;
+    vec2 delta = spread * streak * ${RAIL.tide.blur};
+    vec2 prism = spread * streak * ${RAIL.tide.fringe};
+    float bias = streak * 3.65;
+    vec3 outwards = texture2D(uPoster, f + delta, bias).rgb;
+    vec3 inwards = texture2D(uPoster, f - delta, bias).rgb;
+    vec3 blurred = texture2D(uPoster,f,bias).rgb;
+    blurred.r = texture2D(uPoster,f+prism,bias).r;
+    blurred.b = texture2D(uPoster,f-prism,bias).b;
+    image = mix(image, blurred*.62+.19*(inwards+outwards),smoothstep(.0,.48,streak));
+  }
+#endif
   image = sRGBTransferOETF(vec4(image, 1.)).rgb;
   vec3 bg = sRGBTransferOETF(vec4(themeSweptColor(vScreen), 1.)).rgb;
   float light = smoothstep(.34,.75,bg.r);

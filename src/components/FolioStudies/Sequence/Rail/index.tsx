@@ -4,11 +4,12 @@ import type { Group } from "three";
 import { DetailsText } from "@/components/DetailsScene/DetailsText";
 import type { FeaturedProjectsProps } from "@/components/ProjectDirections/types";
 import { CONFIG, FONTS } from "@/config/constants";
-import type { RailMode } from "@/config/studyRail";
+import { curvedRail, type RailMode } from "@/config/studyRail";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
 import { useProjectScroll } from "../../Projection";
 import { Caption } from "./Caption";
+import { tideVertex } from "./tide";
 import { Gesture } from "./Gesture";
 import { arcFragment, arcVertex } from "./arc";
 import { railFragment, railVertex } from "./glass";
@@ -21,6 +22,7 @@ export function Rail(props: FeaturedProjectsProps & { mode: RailMode }) {
   const { pxTo3DWidth: unit, viewport } = useHeroLayout();
   const width = -2 * leftX / unit;
   const grid = railLayout(layout, width, mode);
+  const vertex = mode === "tide" ? tideVertex : mode === "arc" ? arcVertex : railVertex;
   const pictures = useRef<Group>(null);
   const [motion] = useState(() => createTransport(reel.length));
   const [film] = useState(() => railFilm(mode));
@@ -45,7 +47,7 @@ export function Rail(props: FeaturedProjectsProps & { mode: RailMode }) {
     }
     node.visible = true;
     film.render(motion, dt, reduced);
-    const cutoff = mode === "fold" ? 2.5 : mode === "arc" ? 2.1 : .55 + viewport.width / (2 * grid.step * unit);
+    const cutoff = mode === "fold" ? 2.5 : curvedRail(mode) ? 2.1 : .55 + viewport.width / (2 * grid.step * unit);
     for (let i = 0; i < node.children.length; i++) {
       const { uOffset, uPoster } = film.items[i].uniforms;
       node.children[i].visible = !!uPoster.value && Math.abs(uOffset.value) < cutoff;
@@ -63,7 +65,7 @@ export function Rail(props: FeaturedProjectsProps & { mode: RailMode }) {
           {film.items.map(({ uniforms }, index) => (
             <mesh key={index} raycast={() => null} geometry={film.geometry} frustumCulled={false}>
               <shaderMaterial defines={film.defines} uniforms={uniforms}
-                vertexShader={mode === "arc" ? arcVertex : railVertex} fragmentShader={mode === "arc" ? arcFragment : railFragment}
+                vertexShader={vertex} fragmentShader={curvedRail(mode) ? arcFragment : railFragment}
                 toneMapped={false} transparent depthWrite={false} />
             </mesh>
           ))}
