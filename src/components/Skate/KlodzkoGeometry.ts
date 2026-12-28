@@ -2,8 +2,8 @@ import { BufferGeometry, Color, Float32BufferAttribute, ShapeUtils, Vector2, Vec
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
 import { rampHeight, type Course, type ParkBox, type PlanPoint, type Ramp } from "@/lib/skate/course";
-import { boundary, H, perimeter, rampRows } from "@/lib/skate/klodzkoPlan";
-import { groundAt } from "@/lib/skate/terrain";
+import { boundary, H, perimeter } from "@/lib/skate/klodzkoPlan";
+import { groundAt, surfaceRows } from "@/lib/skate/terrain";
 import { railSections } from "@/lib/skate/railSections";
 
 const { concrete: paint, cap } = site;
@@ -43,9 +43,10 @@ class Model {
     this.triangle(i, i + 2, i + 3, top);
   }
 
-  walls(ring: Vector3[], base: Vector3[], color: string) {
+  walls(ring: Vector3[], base: Vector3[], color: string, joined?: (a: Vector3, b: Vector3) => boolean) {
     for (let i = 0; i < ring.length; i++) {
       const j = (i + 1) % ring.length;
+      if (joined?.(ring[i], ring[j])) continue;
       this.quad(ring[j], ring[i], base[i], base[j], color, .64);
     }
   }
@@ -158,8 +159,17 @@ function trimmed(model: Model, ramp: Ramp, ring: Vector3[]) {
   }
 }
 
-function surface(model: Model, ramp: Ramp, floor = 0) {
-  const rows = ramp.profile.map(([u, y]) => rampRows(ramp, u).map(p => vertex(p, ramp.transition ? rampHeight(ramp, p[0], p[1]) : y)));
+function joinedSide(ramp: Ramp, a: Vector3, b: Vector3) {
+  const { axis, left, right, back, front } = ramp;
+  const alongX = axis === "x";
+  const cross = alongX ? "z" : "x";
+  if (a[cross] !== b[cross] || (a[cross] !== (alongX ? back : left) && a[cross] !== (alongX ? front : right))) return false;
+  return Math.min(a[axis], b[axis]) >= (alongX ? left : back) && Math.max(a[axis], b[axis]) <= (alongX ? right : front) &&
+    Math.abs(a.y - rampHeight(ramp, a.x, a.z)) < 1e-8 && Math.abs(b.y - rampHeight(ramp, b.x, b.z)) < 1e-8;
+}
+
+function surface(model: Model, ramp: Ramp, floor = 0, joins: Ramp[] = []) {
+  const rows = surfaceRows(ramp).map(row => row.map(({ x, y, z }) => new Vector3(x, y, z)));
   const ring = perimeter(rows);
   if (ramp.rim && ramp.rim !== "step") return trimmed(model, ramp, ring);
   const color = paint[ramp.finish!];
@@ -172,7 +182,8 @@ function surface(model: Model, ramp: Ramp, floor = 0) {
     }
   }
   if (!floor || ring.some(v => v.y > floor))
-    model.walls(ring, ring.map(v => v.clone().setY(floor)), ramp.rim === "step" ? paint.steel : paint.wall);
+    model.walls(ring, ring.map(v => v.clone().setY(floor)), ramp.rim === "step" ? paint.steel : paint.wall,
+      (a, b) => joins.some(part => joinedSide(part, a, b)));
 }
 
 function gallerySlab(model: Model, { left, right, back, front, top, bottom }: NonNullable<Course["gallery"]>) {
@@ -215,10 +226,11 @@ export function klodzkoGeometry(course: Course) {
   slab(base);
   if (course.gallery) gallerySlab(gallery, course.gallery);
   const stages = SKATE_PARK.landings.map(() => new Model());
+  const joins = course.ramps.filter(ramp => ramp.transition?.crossSlope);
   for (const ramp of course.ramps) {
     if (course.gallery && ramp.base[0] === course.gallery.top) surface(rooftop, ramp, course.gallery.top);
     else if (ramp.base[0] && course.gallery) surface(gallery, ramp, course.gallery.top);
-    else surface(stages[ramp.drop], ramp);
+    else surface(stages[ramp.drop], ramp, 0, joins);
   }
   hardware(stages.at(-1)!, gallery, course);
   return {

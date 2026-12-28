@@ -20,8 +20,16 @@ export function groundAt(ramps: Ramp[], x: number, z: number, ceiling = Infinity
   return y;
 }
 
+export function surfaceRows(ramp: Ramp, outline = false) {
+  return ramp.profile.map(([u, height], i) => {
+    const row = rampRows(ramp, u);
+    const points = outline && i > 0 && i < ramp.profile.length - 1 ? [row[0], row.at(-1)!] : row;
+    return points.map(([x, z]) => ({ x, y: ramp.transition ? rampHeight(ramp, x, z) : height, z }));
+  });
+}
+
 function walls(ramp: Ramp, all: Ramp[]) {
-  const ring = perimeter(ramp.profile.map(([u, y]) => rampRows(ramp, u).map(([x, z]) => ({ x, y: ramp.transition ? rampHeight(ramp, x, z) : y, z }))));
+  const ring = perimeter(surfaceRows(ramp, true));
   const faces: Wall[] = [];
   for (let i = 0; i < ring.length; i++) {
     const { x, y, z } = ring[i], b = ring[(i + 1) % ring.length];
@@ -51,5 +59,8 @@ function walls(ramp: Ramp, all: Ramp[]) {
 export type Surface = ReturnType<typeof walls> & { ramp: Ramp; height: number };
 
 export function terrainContacts(ramps: Ramp[]) {
-  return ramps.map(ramp => ({ ramp, ...walls(ramp, ramps), height: Math.max(...ramp.profile.map(p => p[1])) }));
+  return ramps.map(ramp => ({
+    ramp, ...walls(ramp, ramps),
+    height: Math.max(...ramp.profile.map(p => p[1]), ...(ramp.transition?.heights ?? [])),
+  }));
 }

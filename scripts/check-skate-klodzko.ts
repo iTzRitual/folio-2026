@@ -10,7 +10,7 @@ import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
-import { contains, rampFrame, rampHeight, rampSlope } from "@/lib/skate/course";
+import { contains, profileHeight, rampFrame, rampHeight, rampProfile, rampSample, rampSlope } from "@/lib/skate/course";
 import { lineFrame, makeGrindLines } from "@/lib/skate/edges";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import { advanceGrind, catchGrind, engageGrind } from "@/lib/skate/grind";
@@ -19,6 +19,8 @@ import { atDepth, boundary, H, mini, pipe, west, westRim, X, Z } from "@/lib/ska
 import { createDeskCamera, createOverview } from "@/lib/skate/overview";
 import { createPark } from "@/lib/skate/park";
 import { supportPose } from "@/lib/skate/support";
+import { landing } from "@/lib/skate/surface";
+import { sweptLanding } from "@/lib/skate/terrainCollision";
 import { frameMobileMonitor } from "@/lib/workstationFrame";
 
 const near = (a: number, b: number, tolerance = 1e-6) =>
@@ -104,10 +106,67 @@ const bankSlope = (x: number, z: number) => {
   return rampSlope(part, X(x), Z(z));
 };
 assert(bankSlope(33.3, 9.6) > bankSlope(33.3, 13.5) * 1.5);
-assert(bankSlope(32.1, 9.6) < bankSlope(32.1, 13.5));
+for (const x of [32.1, 32.55, 32.91]) for (const z of [8.98, 9.6, 10.3, 11.4, 12.52, 13.5]) {
+  near(bankSlope(x, z), bankSlope(x, 8));
+  near(park.groundHeight(X(x), Z(z)), park.groundHeight(X(x), Z(8)));
+}
 near(bankSlope(34, 9.6), 0);
 assert(bankSlope(34, 13.5) > .3);
 near(bankSlope(34.4, 13.5), 0);
+const { plaza } = KLODZKO;
+const { quarter } = plaza;
+const bankLip = park.edges!.find(e => e.name === "Bank Lip")!;
+near(bankLip.profile.at(-1)![0], X(quarter.blendStart));
+assert(quarter.blendStart > plaza.ledge.right);
+for (const x of [plaza.start + .1, 14, quarter.blendStart]) for (const z of [8.44, 8.86, 9.12]) {
+  near(park.groundHeight(X(x), Z(z)), H(plaza.height * (z - plaza.foot) / (plaza.crest - plaza.foot)));
+}
+for (const edge of park.edges!.filter(e => ["Bank Lip", "Plaza Coping", "Extension Coping"].includes(e.name))) {
+  for (const t of [.01, .5, .99]) {
+    const s = edge.profile[0][0] * (1 - t) + edge.profile.at(-1)![0] * t;
+    const x = edge.axis === "x" ? s : edge.cross, z = edge.axis === "z" ? s : edge.cross;
+    const y = profileHeight(edge.profile, s);
+    near(y, park.groundHeight(x, z));
+    ray.ray.origin.set(x, 1, z);
+    near(ray.intersectObject(metal, false)[0].point.y, y + H(KLODZKO.coping * .6), 1e-5);
+  }
+}
+const crossings = [
+  { axis: "x", seams: [quarter.left, quarter.right], stations: [8.46, 8.9, 9.12, 9.42, 9.57, 9.8], stage: 3 },
+  { axis: "z", seams: [end.width, ...end.vert], stations: [32.15, 32.6, 32.9, 33.15, 33.38, 33.49], stage: 1 },
+] as const;
+for (const { axis, seams, stations, stage } of crossings) {
+  const acrossX = axis === "x";
+  const mesh = new Mesh(stages[stage], material);
+  const objects = [mesh, new Mesh(stages[4], material)];
+  const cuts = acrossX ? [quarter.blendStart, ...seams] : [...seams, ...end.channelCenter, end.bankStart];
+  const heights = acrossX ? [9.305, 9.695] : [33.64, 33.79, 34.4];
+  for (const cut of cuts) for (const s of [...stations, ...heights]) {
+    const x = X(acrossX ? cut : s), z = Z(acrossX ? s : cut);
+    const sample = (offset: number) => {
+      const u = x + (acrossX ? H(offset) : 0), v = z + (acrossX ? 0 : H(offset));
+      const part = park.ramps.find(r => contains(r, u, v))!;
+      return rampSample(part, x, z);
+    };
+    const a = sample(-.0001), b = sample(.0001);
+    near(a.height, b.height, 1e-9);
+    near(a.dx * a.slope, b.dx * b.slope);
+    near(a.dz * a.slope, b.dz * b.slope);
+    for (const delta of [-.173, -.003, .003, .173]) {
+      const u = x + (acrossX ? H(delta) : 0), v = z + (acrossX ? 0 : H(delta));
+      const part = park.ramps.find(r => contains(r, u, v))!;
+      const p = rampSample(part, u, v);
+      near(profileHeight(rampProfile(part, u, v), p.u), p.height);
+      ray.ray.origin.set(u, 1, v);
+      const hits = ray.intersectObjects(objects, false);
+      near(hits.find(hit => hit.object === mesh)!.point.y, p.height, H(.002));
+      near(hits[0].point.y, park.groundHeight(u, v), H(.002));
+      const impact = { x: u, z: v, ground: p.height, vx: .31, vy: -.27, vz: .21, speed: 0 };
+      landing(impact, part);
+      near(impact.vy, p.slope * (p.dx * impact.vx + p.dz * impact.vz));
+    }
+  }
+}
 for (const rail of park.rails) for (const [u, y] of rail.profile!) {
   ray.ray.origin.set(Math.max(rail.x1 + 1e-5, Math.min(rail.x2 - 1e-5, u)), 1, rail.z1);
   near(ray.intersectObject(metal, false)[0].point.y, y, 1e-5);
@@ -260,6 +319,34 @@ function start(x: number, z: number, heading: number, speed = .42, ceiling = par
 function advance(ticks: number) {
   for (let i = 0; i < ticks; i++) game.update(SKATE.ride.tick);
   return board.mode;
+}
+
+const hull = new BoardHull();
+for (const { axis, seams, stations } of crossings) for (const seam of seams) {
+  const acrossX = axis === "x";
+  const limit = acrossX ? X(seam) : Z(seam);
+  for (const s of stations) for (const sign of [-1, 1]) {
+    const from = seam - sign * .42;
+    const heading = acrossX ? sign === 1 ? 0 : Math.PI : -sign * Math.PI / 2;
+    start(X(acrossX ? from : s), Z(acrossX ? s : from), heading, .56);
+    for (let tick = 0; tick < 18 && sign * (board[axis] - limit) < H(.38); tick++) {
+      const previous = board[axis], { x, y, z } = board.support;
+      assert.equal(advance(1), "ride", `Crossing ${axis}=${seam} at ${s} in direction ${sign}`);
+      assert(sign * (board[axis] - previous) > .001);
+      near(board.y, game.park.groundHeight(board.x, board.z));
+      const p = board.support;
+      assert(Math.hypot(p.x - x, p.y - y, p.z - z) < .01);
+      hull.update(p, board.steer);
+      for (let i = 0; i < hull.points.length; i += 3) {
+        const floor = game.park.groundHeight(p.x + hull.points[i], p.z + hull.points[i + 2]);
+        assert(floor - p.y - hull.points[i + 1] < .00065);
+      }
+    }
+    assert(sign * (board[axis] - limit) >= H(.38));
+    const { x, y, z } = board;
+    board.y -= H(.03);
+    near(sweptLanding(game.park.ramps, board, x, y + H(.03), z), y);
+  }
 }
 
 const lipSpeeds: number[] = [];
@@ -443,7 +530,6 @@ for (const [x, z, heading, speed, pop] of [
   }
 }
 
-const hull = new BoardHull();
 for (const [x, z, heading, speed, pop, flick, turns] of [
   [23.208, 6.404, .254, .769, 40, "kickflip", []],
   [17.957, 7.281, -.997, .783, 8, "ollie", []],

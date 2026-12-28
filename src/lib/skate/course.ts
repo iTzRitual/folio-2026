@@ -32,7 +32,11 @@ export type Ramp = ParkBox & {
   mega?: boolean;
   target?: "sill" | "vinyl";
   bend?: Bend;
-  transition?: { heights: readonly number[]; blend(frame: Frame, z: number): number };
+  transition?: {
+    heights: readonly number[];
+    blend(frame: Frame, z: number, x: number): number;
+    crossSlope?(x: number, z: number): number;
+  };
   finish?: "bank" | "deck" | "tread" | "wall" | "flat";
   rim?: "block" | "ledge" | "step" | "hubba";
 };
@@ -104,8 +108,24 @@ export function profileHeight(profile: Profile, distance: number) {
 export function rampProfile(ramp: Ramp, x: number, z: number) {
   const { transition, profile } = ramp;
   if (!transition) return profile;
-  const t = transition.blend(rampFrame(ramp, x, z), z);
+  const frame = rampFrame(ramp, x, z);
+  const t = transition.blend(frame, z, x);
   if (!t) return profile;
+  if (transition.crossSlope) {
+    const { u, dx, dz, height, slope } = rampSample(ramp, x, z);
+    const along = dx * frame.dx + dz * frame.dz;
+    if (along < 1e-6) {
+      const span = profile.at(-1)![0] - profile[0][0];
+      return [[u - span, height - span * slope], [u + span, height + span * slope]] as const;
+    }
+    if (along < 1) {
+      const tilt = slope * (1 - along * along);
+      return profile.map(([s, h], i): Point => {
+        const distance = (s - u) / along;
+        return [u + distance, h + (transition.heights[i] - h) * t + tilt * distance];
+      });
+    }
+  }
   return profile.map(([u, h], i): Point => [u, h + (transition.heights[i] - h) * t]);
 }
 
@@ -119,13 +139,14 @@ export function rampSample(ramp: Ramp, x: number, z: number) {
   let slope = (k - h) / (b - a);
   const height = h + (k - h) * t;
   if (!transition) return { u, dx, dz, slope, height };
-  const mix = transition.blend(frame, z);
+  const mix = transition.blend(frame, z, x);
   const low = transition.heights[i] - h, high = transition.heights[i + 1] - k;
   const difference = low + (high - low) * t;
   slope += mix * (high - low) / (b - a);
   const step = 1e-5;
-  const ahead = transition.blend(rampFrame(ramp, x + step * dz, z - step * dx), z - step * dx);
-  const cross = difference * (ahead - mix) / step;
+  const rate = transition.crossSlope?.(x, z) ??
+    (transition.blend(rampFrame(ramp, x + step * dz, z - step * dx), z - step * dx, x + step * dz) - mix) / step;
+  const cross = difference * rate;
   const grade = Math.hypot(slope, cross);
   return {
     u, height: height + difference * mix, slope: grade,
