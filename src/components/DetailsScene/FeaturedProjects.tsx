@@ -32,10 +32,10 @@ export function FeaturedProjects(props: FeaturedProjectsProps) {
   const reduced = usePrefersReducedMotion();
   const lenis = useLenis();
   const visited = useRef(false);
-  const Projects = useFolioStudy()?.Projects;
+  const { Projects, projectAnchor } = useFolioStudy() ?? {};
 
   useEffect(() => {
-    if ((!direction && !Projects) || visited.current || location.hash !== "#projects") return;
+    if ((!direction && !projectAnchor) || visited.current || location.hash !== "#projects") return;
     if (!ready || (!lenis && !reduced)) return;
     const frame = requestAnimationFrame(() => {
       visited.current = true;
@@ -46,7 +46,7 @@ export function FeaturedProjects(props: FeaturedProjectsProps) {
       else window.scrollTo(0, target);
     });
     return () => cancelAnimationFrame(frame);
-  }, [Projects, direction, layout, lenis, ready, reduced, size.height]);
+  }, [projectAnchor, direction, layout, lenis, ready, reduced, size.height]);
 
   if (Projects && !direction && !layout.projectStage.compact) {
     return <Suspense fallback={null}><Projects {...props} /></Suspense>;

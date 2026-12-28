@@ -43,6 +43,7 @@ function Sheet({ title, field, screen, line }: EditionSpec) {
     caption: afterCopy[line].pair,
     composition: compose(title, line),
     Projects: projections[screen],
+    projectAnchor: true,
     Backdrop: backgrounds[field],
     passage,
   }), [opening, title, field, screen, line, passage]);
