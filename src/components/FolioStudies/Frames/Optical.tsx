@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Euler, MathUtils, Mesh, Vector2, Vector3, type Group, type Texture } from "three";
 import { useProjectPreviewTextures } from "@/components/DetailsScene/ProjectPreviewOverlay";
 import { CONFIG } from "@/config/constants";
-import { framePoses as F, type FrameStudy } from "@/config/studyFrames";
+import { closeProfile as C, framePoses as F, type FrameStudy, type ProfileStudy } from "@/config/studyFrames";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { projectsData } from "@/data/content";
@@ -17,17 +17,26 @@ import { glassVertex, plateVertex } from "../Projection/light";
 import { polishedSurface } from "../surface";
 import { lensFilm, openFilm } from "./exposure";
 import { lensInspection } from "./inspection";
+import { createProfileFit, fitProfile } from "./profile";
 
 type View = Extract<FrameStudy, keyof typeof F>;
 const { clamp, lerp, damp, smoothstep } = MathUtils;
-const settings = { visor: { VISOR: 1 }, profile: { PROFILE: 1 }, print: { PRINT: 1 } };
+const settings = { visor: { VISOR: 1 }, profile: { PROFILE: 1 }, print: { PRINT: 1 }, near: { FOREGROUND: 1 } };
 
-export function Optical({ view, gate, reduced, selection, height, width }: PictureProps & { view: View }) {
+interface OpticalProps extends PictureProps {
+  view: View;
+  glass?: ProfileStudy;
+  column?: number;
+}
+
+export function Optical({ view, gate, reduced, selection, height, width, glass = "profile", column = 0 }: OpticalProps) {
   const { nodes } = useGLTF(CONFIG.model.MODEL_URL, "/draco/");
   const env = useEnvironment({ files: CONFIG.workstation.ENVIRONMENT_URL });
   const { x, y, z } = useDebugSettings().skullRotation;
   const { viewport } = useHeroLayout();
-  const pose = F[view];
+  const close = glass !== "profile";
+  const pose = close ? C : F[view];
+  const [fit] = useState(createProfileFit);
   const surface = useMemo(() => {
     const source = nodes.Sphere;
     if (!(source instanceof Mesh)) return null;
@@ -59,6 +68,8 @@ export function Optical({ view, gate, reduced, selection, height, width }: Pictu
       uPresence: { value: 0 },
       uTime: { value: 0 },
       uBehind: { value: 0 },
+      uLens: { value: new Vector2() },
+      uFinish: { value: new Vector2() },
     };
     return {
       uniforms: values,
@@ -119,18 +130,23 @@ export function Optical({ view, gate, reduced, selection, height, width }: Pictu
     const open = reduced ? 1 : smoothstep(reveal, -.52, .11) * enter;
     const aim = smoothstep(m.focus, .012, .98);
     const rest = reduced ? 0 : Math.sin(m.time * .69);
-    const span = Math.min(room * F.maxSpan, lerp(pose.width, pose.inspect, aim));
-    const yaw = pose.angle + pose.turn * m.x + .042 * rest + m.index * .115;
-    const tilt = pose.pitch - pose.nod * m.y - m.index * .055 + .013 * rest;
+    if (close) {
+      fitProfile(fit, room, aim, m.x, column);
+      uniforms.uLens.value.set(fit.depth, 1 / C.distance);
+      uniforms.uFinish.value.set(Number(glass === "scatter"), Number(glass === "diffuse"));
+    }
+    const span = close ? fit.span : Math.min(room * F.maxSpan, lerp(pose.width, pose.inspect, aim));
+    const yaw = pose.angle + pose.turn * m.x + (close ? C.rest : .042) * rest + m.index * (close ? C.yawStep : .115);
+    const tilt = pose.pitch - pose.nod * m.y - m.index * (close ? C.tiltStep : .055) + .013 * rest;
     const roll = pose.roll + pose.lean * m.x - .014 * rest;
     const side = view === "profile";
-    const filmX = pose.left + (side ? .022 * aim : .022 * m.x);
+    const filmX = close ? fit.left : pose.left + (side ? .022 * aim : .022 * m.x);
     const filmY = pose.top + (side ? -.051 : -.016) * m.index + .017 * m.y;
     const factor = pose.scale * (1 - .092 * (1 - enter)) * (poster ? lerp(...F.print.size, aim) : 1);
     const edge = Math.min(F.print.rest[0], room * .24 - factor * .405, span * .43);
     const restingX = pose.center + (side ? .027 * aim : .015 * m.x);
-    const ax = poster ? lerp(edge, clamp(px, -edge, edge), near) : restingX;
-    const ay = poster ? lerp(F.print.rest[1] - .024 * m.index, clamp(py, -.249, .246), near) : 0;
+    const ax = close ? fit.center : poster ? lerp(edge, clamp(px, -edge, edge), near) : restingX;
+    const ay = close ? C.centerY : poster ? lerp(F.print.rest[1] - .024 * m.index, clamp(py, -.249, .246), near) : 0;
     m.dx = initial ? ax : damp(m.dx, ax, F.cursor, dt);
     m.dy = initial ? ay : damp(m.dy, ay, F.cursor, dt);
     skull.rotation.set(tilt, yaw - (1 - enter) * .32, roll, "ZXY");
@@ -143,17 +159,18 @@ export function Optical({ view, gate, reduced, selection, height, width }: Pictu
   });
 
   if (!surface) return null;
-  const defines = settings[view];
+  const lens = close ? "near" : view;
+  const defines = settings[lens];
   return (
     <group ref={field} visible={false} scale={height}>
       <mesh raycast={() => null}>
-        <planeGeometry args={[view === "print" ? 2.34 : 1.82, 1.34]} />
-        <shaderMaterial key={view} defines={defines} uniforms={uniforms} vertexShader={plateVertex}
+        <planeGeometry args={[close ? C.plateWidth : view === "print" ? 2.34 : 1.82, 1.34]} />
+        <shaderMaterial key={lens} defines={defines} uniforms={uniforms} vertexShader={plateVertex}
           fragmentShader={openFilm} transparent toneMapped={false} depthWrite={false} />
       </mesh>
       <group ref={head}>
         <mesh geometry={surface.shape} rotation={[x, y, z]} raycast={() => null}>
-          <shaderMaterial key={view} defines={defines} uniforms={uniforms} vertexShader={glassVertex}
+          <shaderMaterial key={lens} defines={defines} uniforms={uniforms} vertexShader={glassVertex}
             fragmentShader={lensFilm} toneMapped={false} />
         </mesh>
       </group>

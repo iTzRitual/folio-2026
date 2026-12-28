@@ -8,6 +8,29 @@ export const frameStudies = [
 
 export type FrameStudy = (typeof frameStudies)[number]["id"];
 
+export const profileStudies = [
+  { id: "profile", name: "Profil" },
+  { id: "clear", name: "Szkło" },
+  { id: "scatter", name: "Widmo" },
+  { id: "diffuse", name: "Poświata" },
+] as const;
+
+export type ProfileStudy = (typeof profileStudies)[number]["id"];
+
+export function profileIndex(param: string | null, delta = 0) {
+  const found = profileStudies.findIndex(({ id }) => id === param);
+  const size = profileStudies.length;
+  return ((Math.max(0, found) + delta) % size + size) % size;
+}
+
+export const closeProfile = {
+  angle: -1.137, pitch: .057, roll: .068, turn: .135, nod: .101, lean: .035,
+  center: .251, scale: .766, width: .994, inspect: 1.052, top: -.008, left: -.468,
+  distance: 4.65, advance: .214, margin: .003, extent: .388, toEdge: .22,
+  gutter: .039, centerY: .014, parallax: .02, settle: .016,
+  rest: .017, yawStep: .064, tiltStep: .071, plateWidth: 2.74,
+} as const;
+
 export function frameIndex(param: string | null, delta = 0) {
   const pos = Math.max(0, frameStudies.findIndex(({ id }) => id === param));
   const size = frameStudies.length;

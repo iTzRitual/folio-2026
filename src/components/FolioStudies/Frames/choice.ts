@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { frameIndex, frameStudies } from "@/config/studyFrames";
+import { frameIndex, frameStudies, profileIndex, profileStudies } from "@/config/studyFrames";
 import { indexTypeChoice, indexTypes, scaleChoice, scaleStudies } from "@/config/studyIndexType";
 import { listIndex, listStudies } from "@/config/studyLists";
 
@@ -15,7 +15,8 @@ function subscribe(change: () => void) {
 }
 
 function snapshot() {
-  return frameIndex(new URLSearchParams(location.search).get("variant"));
+  const query = new URLSearchParams(location.search);
+  return scaleChoice(query.get("scale")) >= 0 ? profileIndex(query.get("glass")) : frameIndex(query.get("variant"));
 }
 
 export function useFrameChoice() {
@@ -71,6 +72,11 @@ export function chooseList(index: number) {
 
 export function stepChoice(delta: number) {
   const url = new URL(location.href);
+  if (currentScale() >= 0) {
+    const index = profileIndex(url.searchParams.get("glass"), delta);
+    choose("glass", profileStudies[index].id);
+    return;
+  }
   const index = frameIndex(url.searchParams.get("variant"), delta);
   choose("variant", frameStudies[index].id);
 }

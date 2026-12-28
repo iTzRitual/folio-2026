@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { frameStudies } from "@/config/studyFrames";
+import { frameStudies, profileStudies } from "@/config/studyFrames";
 import { indexTypes, scaleStudies } from "@/config/studyIndexType";
 import { listStudies } from "@/config/studyLists";
 import { mobileComposition } from "@/lib/mobileComposition";
@@ -75,7 +75,7 @@ export function FrameSwitcher() {
   }, [change, options, scale]);
 
   if (compact) return null;
-  const item = frameStudies[current];
+  const item = (scale >= 0 ? profileStudies : frameStudies)[current];
   return (
     <nav className={styles.bar} data-collapsed={collapsed} lang="pl" aria-label="Wariant podglądu projektów">
       {scale >= 0 && (

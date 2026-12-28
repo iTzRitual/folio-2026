@@ -22,6 +22,9 @@ void place(vec4 point, float depth) {
 
 export const glassVertex = varyings + place + `
 uniform vec2 uBounds;
+#ifdef FOREGROUND
+uniform vec2 uLens;
+#endif
 varying vec3 vNormal;
 
 void main() {
@@ -30,9 +33,17 @@ void main() {
   vPoint.y -= uBounds.y;
   vPoint /= uBounds.x;
   vec4 center = modelViewMatrix[3];
-  center.xy += local.xy;
   vNormal = normalMatrix * normal;
+#ifdef FOREGROUND
+  float z = uLens.x + vPoint.z * uLens.y;
+  float axis = uBounds.y * length(modelViewMatrix[0].xyz);
+  center.y += axis;
+  center.xy += (local.xy - vec2(0., axis)) / (1. - z);
+  place(center, -center.z * z);
+#else
+  center.xy += local.xy;
   place(center, vPoint.z * .021);
+#endif
 }
 `;
 

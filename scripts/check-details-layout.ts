@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { Euler, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { COMPOSITION } from "@/config/studyComposition";
-import { frameIndex, frameStudies } from "@/config/studyFrames";
+import { closeProfile, frameIndex, frameStudies, profileIndex, profileStudies } from "@/config/studyFrames";
+import { PROJECTION } from "@/config/studyProjection";
+import { createProfileFit, fitProfile } from "@/components/FolioStudies/Frames/profile";
 import { listIndex, listStudies } from "@/config/studyLists";
 import { indexTypeChoice, indexTypes, scaleChoice, scaleStudies } from "@/config/studyIndexType";
 import { projectSpacing } from "@/components/FolioStudies/Projection/spacing";
-import { projectIndex, indexRow } from "@/components/FolioStudies/ProjectList/layout";
+import { projectIndex, projectLane, indexRow } from "@/components/FolioStudies/ProjectList/layout";
 import { createListMotion, moveIndex } from "@/components/FolioStudies/ProjectList/motion";
 import { lensInspection } from "@/components/FolioStudies/Frames/inspection";
 import { BYLINE, QUOTE, bylineStudies, quoteStudies } from "@/config/studyQuote";
@@ -163,6 +165,31 @@ for (const [choice, { id, setting }] of scaleStudies.entries()) {
                     assert.ok(index.inset + slot.width + row.extra <= index.lane + 1e-6);
                     assert.equal(slot.height, column.pitch);
                 }
+            }
+        }
+    }
+}
+assert.equal(profileIndex("unknown"), 0);
+assert.equal(profileIndex(null), 0);
+for (const [i, { id }] of profileStudies.entries()) {
+    assert.equal(profileIndex(id), i);
+    assert.equal(profileIndex(id, -1), (i + profileStudies.length - 1) % profileStudies.length);
+    assert.equal(profileIndex(id, 1), (i + 1) % profileStudies.length);
+}
+const fit = createProfileFit();
+for (const { setting } of scaleStudies) {
+    const column = projectLane(setting);
+    for (const room of [1 / PROJECTION.head.maxWidth, 2.47, 2.95, 4.12]) {
+        for (const focus of [0, .35, 1]) {
+            for (const x of [-1, 0, 1]) {
+                fitProfile(fit, room, focus, x, column);
+                const half = fit.span / 2;
+                const height = closeProfile.scale / (1 - fit.depth);
+                assert.ok(fit.span > .5 && fit.depth > 0 && fit.depth + 1 / closeProfile.distance < 1);
+                assert.ok(PROJECTION.head.x + (fit.left - half) / room > column);
+                assert.ok(PROJECTION.head.x + (fit.center + height * closeProfile.extent) / room < 1);
+                assert.ok(fit.left + half < fit.center && fit.left + half > fit.center - height * closeProfile.extent);
+                assert.ok(Math.abs(fit.left) + half < closeProfile.plateWidth / 2);
             }
         }
     }

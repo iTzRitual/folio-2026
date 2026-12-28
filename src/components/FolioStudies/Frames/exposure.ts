@@ -1,7 +1,12 @@
 import { projectionFilm, projectionStudio } from "../Projection/light";
+import { spillOnGlass, spillOnPaper } from "./prism";
 
 const negative = projectionFilm + `
 uniform vec3 uShell;
+#ifdef FOREGROUND
+uniform vec2 uLens;
+uniform vec2 uFinish;
+#endif
 
 vec2 alignFilm(vec2 p) {
   vec2 q = (p - uFilm.xy) * aspect / uFilm.z;
@@ -9,6 +14,10 @@ vec2 alignFilm(vec2 p) {
   q.y += .103 * q.x * q.x - .031 + q.x * (.045 - .086 * uAim.x);
   q.y *= 1.091 + .129 * q.x * q.x;
   q.x *= .966 + .078 * q.x * q.x;
+#elif defined(FOREGROUND)
+  q.y += q.x * (.005 - uAim.y * .024 + .047 * uFinish.x);
+  q *= 1. + (.006 + .052 * uFinish.x) * q.x;
+  q.x += (.093 - .036 * uFinish.x) * smoothstep(-.79, .64, q.x);
 #elif defined(PROFILE)
   q.y += q.x * (.047 - uAim.y * .064);
   q *= 1. + (.113 - .061 * uBehind) * q.x;
@@ -25,6 +34,12 @@ float outline(vec2 q) {
   q.y -= .066 * lower * (1. - smoothstep(-.49, -.17, q.y));
   float radius = .152 * uOpen + .014;
   vec2 v = abs(q) - halfSpan + radius;
+  return min(max(v.x, v.y), 0.) + length(max(v, 0.)) - radius;
+#elif defined(FOREGROUND)
+  float radius = (.057 + .048 * uFinish.x + .139 * uFinish.y) * uOpen;
+  vec2 bounds = .5 * span * vec2(.37 + .63 * uOpen, .091 + .909 * uOpen);
+  bounds.x += (.134 + .036 * uFinish.x) * smoothstep(.034, .368, q.x) * uOpen;
+  vec2 v = abs(q) - bounds + radius;
   return min(max(v.x, v.y), 0.) + length(max(v, 0.)) - radius;
 #elif defined(PROFILE)
   return pane(q);
@@ -76,7 +91,9 @@ void main() {
   float aura = max(ball, floorLight * .48);
   vec3 color = mix(bg + vec3(.008,.015,.025), bg * .88, paper);
   float support = 1. - smoothstep(.53, .655, abs(p.y));
-#ifdef PRINT
+#ifdef FOREGROUND
+  ${spillOnPaper}
+#elif defined(PRINT)
   float paperEdge = .008 * sin(q.x * 7. + q.y * 6. - uAim.y * 3.);
   float edge = 1. - smoothstep(-.043, .028, d + paperEdge);
   vec3 haze = textureLod(uBounce, .5 + .27 * sin(q * 1.33), 8.).rgb;
@@ -119,7 +136,11 @@ void main() {
   if (alpha < .001) discard;
   vec3 p = vPoint;
   vec3 n = normalize(vNormal);
+#ifdef FOREGROUND
+  vec3 view = normalize(vec3(-p.xy * uLens.y, 1. - uLens.x - p.z * uLens.y));
+#else
   vec3 view = normalize(vec3(-.25 * p.xy, 1.));
+#endif
   float facing = clamp(dot(n, view), 0., 1.);
   float fresnel = pow(1. - facing, 2.65);
   vec3 r = reflect(-view, n);
@@ -146,10 +167,15 @@ void main() {
   surface += glintColor * (fresnel * .26 + .046 * crown * volume);
   surface *= 1. - .61 * paper * fresnel;
   vec2 plane = uShell.xy + p.xy * uShell.z;
+#ifdef FOREGROUND
+  plane = uShell.xy + p.xy * uShell.z / (1. - uLens.x - p.z * uLens.y);
+#endif
   vec2 q = alignFilm(plane);
   float d = outline(q);
   vec3 color = surface;
-#ifdef PRINT
+#ifdef FOREGROUND
+  ${spillOnGlass}
+#elif defined(PRINT)
   vec2 hinge = alignFilm(uShell.xy);
   vec2 offset = (q - hinge) * (.664 - .10 * uBehind);
   float radial = dot(p.xy, p.xy);

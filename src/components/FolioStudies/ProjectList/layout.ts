@@ -9,9 +9,12 @@ function divide(title: string) {
   return [title.slice(0, pivot).trim(), title.slice(pivot)];
 }
 
+export function projectLane(type?: IndexType) {
+  return type?.section && type.weight !== 800 ? INDEX_TYPE.column : L.column;
+}
+
 export function projectIndex(style: ListStyle, width: number, pitch: number, ready: boolean, type?: IndexType) {
-  const tuned = type?.section && type.weight !== 800;
-  const lane = width * (tuned ? INDEX_TYPE.column : L.column);
+  const lane = width * projectLane(type);
   const bold = type ? type.weight === 800 : style !== "reverse";
   const weight = type?.weight ?? (bold ? 800 : 300);
   const tracking = type?.section && bold ? L[style].tracking : type?.tracking ?? L[style].tracking;
