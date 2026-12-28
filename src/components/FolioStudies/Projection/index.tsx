@@ -47,21 +47,13 @@ export function ProjectRows({ first, ...props }: ListProps) {
   ));
 }
 
-type Props = FeaturedProjectsProps & { view: Picture; listing?: ComponentType<ListProps>; type?: IndexType; section?: ListStudy };
-
-export function Projection({ layout, leftX, top, startTrigger, view: Preview, listing: Listing = ProjectRows, type, section }: Props) {
-  const { pxTo3DWidth: unit, viewport, size } = useHeroLayout();
+export function useProjectScroll({ layout, top, startTrigger }: FeaturedProjectsProps, bottom: number) {
+  const { pxTo3DWidth: unit, viewport } = useHeroLayout();
   const { detailsScrollRef, progressRef, revealProgressRef } = useHeroTransition();
   const reduced = usePrefersReducedMotion();
   const group = useRef<Group>(null);
   const selection = useRef(createCvSelection());
   const { projectStage: stage, projectLineHeight: pitch } = layout;
-  const width = -2 * leftX / unit;
-  const flow = useMemo(() => section ? sectionColumn(layout, width, section) : null, [layout, width, section]);
-  const column = useMemo(() => flow ?? projectSpacing(stage.first, pitch, layout.headingFontSize, type),
-    [stage.first, pitch, layout.headingFontSize, type, flow]);
-  const height = Math.min(stage.block * P.head.fit, size.height * P.head.maxHeight, flow?.limit ?? width * P.head.maxWidth);
-  const centerY = flow?.pictureY ?? stage.block * P.head.y;
   const gate = useRef({ visible: false, position: 0 });
 
   useFrame((_, dt) => {
@@ -74,7 +66,7 @@ export function Projection({ layout, leftX, top, startTrigger, view: Preview, li
     const origin = viewport.height / 2 - (stage.topInset - distance + scroll.offset) * unit;
     node.position.y = top - scroll.offset * unit;
     node.visible = startTrigger && progressRef.current >= .99 && revealProgressRef.current <= .001 &&
-      origin > -viewport.height / 2 && origin - (centerY + height * .54) * unit < curlUniforms.uCurlFoldY.value;
+      origin > -viewport.height / 2 && origin - bottom * unit < curlUniforms.uCurlFoldY.value;
     gate.current.visible = node.visible;
     if (!node.visible) {
       if (state.active >= 0) selection.current = createCvSelection();
@@ -84,6 +76,23 @@ export function Projection({ layout, leftX, top, startTrigger, view: Preview, li
     gate.current.position = scroll.progress;
     advanceCvSelection(state, position, count, dt);
   }, -2);
+
+  return { group, gate, selection, reduced };
+}
+
+type Props = FeaturedProjectsProps & { view: Picture; listing?: ComponentType<ListProps>; type?: IndexType; section?: ListStudy };
+
+export function Projection(props: Props) {
+  const { layout, leftX, top, startTrigger, view: Preview, listing: Listing = ProjectRows, type, section } = props;
+  const { pxTo3DWidth: unit, size } = useHeroLayout();
+  const { projectStage: stage, projectLineHeight: pitch } = layout;
+  const width = -2 * leftX / unit;
+  const flow = useMemo(() => section ? sectionColumn(layout, width, section) : null, [layout, width, section]);
+  const column = useMemo(() => flow ?? projectSpacing(stage.first, pitch, layout.headingFontSize, type),
+    [stage.first, pitch, layout.headingFontSize, type, flow]);
+  const height = Math.min(stage.block * P.head.fit, size.height * P.head.maxHeight, flow?.limit ?? width * P.head.maxWidth);
+  const centerY = flow?.pictureY ?? stage.block * P.head.y;
+  const { group, gate, selection, reduced } = useProjectScroll(props, centerY + height * .54);
 
   return (
     <group ref={group} position={[leftX, top, 0]}>

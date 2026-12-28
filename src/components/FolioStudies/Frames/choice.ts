@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { frameIndex, frameStudies, profileIndex, profileStudies } from "@/config/studyFrames";
 import { indexTypeChoice, indexTypes, scaleChoice, scaleStudies } from "@/config/studyIndexType";
 import { listIndex, listStudies } from "@/config/studyLists";
+import { sequenceIndex, sequenceStudies } from "@/config/studySequence";
 
 const event = "folio-frame-change";
 
@@ -47,6 +48,18 @@ function currentScale() {
 
 export function useScaleChoice() {
   return useSyncExternalStore(subscribe, currentScale, () => -1);
+}
+
+function currentSequence() {
+  return sequenceIndex(new URLSearchParams(location.search).get("sequence"));
+}
+
+export function useSequenceChoice() {
+  return useSyncExternalStore(subscribe, currentSequence, () => -1);
+}
+
+export function chooseSequence(index: number) {
+  choose("sequence", sequenceStudies[index]?.id);
 }
 
 function choose(key: string, value?: string) {

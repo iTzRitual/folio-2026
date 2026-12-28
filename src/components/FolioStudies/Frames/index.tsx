@@ -7,7 +7,9 @@ import { ProjectList } from "../ProjectList";
 import { projectLane } from "../ProjectList/layout";
 import { Cleavage } from "../Projection/Cleavage";
 import { Ribbon } from "../Projection/Ribbon";
-import { useFrameChoice, useListChoice, useScaleChoice, useTypeChoice } from "./choice";
+import { sequenceStudies } from "@/config/studySequence";
+import { SequenceStage } from "../Sequence";
+import { useFrameChoice, useListChoice, useScaleChoice, useSequenceChoice, useTypeChoice } from "./choice";
 import { Optical } from "./Optical";
 import { useIndexType } from "./useIndexType";
 
@@ -29,6 +31,8 @@ export default function Frames(props: FeaturedProjectsProps) {
   const choice = useListChoice();
   const scale = useScaleChoice();
   const index = useTypeChoice();
+  const sequence = sequenceStudies[useSequenceChoice()];
+  if (sequence) return <SequenceStage key={sequence.id} {...props} mode={sequence.id} />;
   const section = scale < 0 && index < 0 ? listStudies[choice].id : undefined;
   return <Projection {...props} view={Picture} listing={ProjectList} type={type} section={section} />;
 }

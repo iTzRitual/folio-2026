@@ -8,6 +8,9 @@ import { createProfileFit, fitProfile } from "@/components/FolioStudies/Frames/p
 import { listIndex, listStudies } from "@/config/studyLists";
 import { indexTypeChoice, indexTypes, scaleChoice, scaleStudies } from "@/config/studyIndexType";
 import { projectSpacing, sectionColumn } from "@/components/FolioStudies/Projection/spacing";
+import { sequenceLayout } from "@/components/FolioStudies/Sequence/layout";
+import { createTravel, travel } from "@/components/FolioStudies/Sequence/travel";
+import { sequenceIndex, sequenceStudies } from "@/config/studySequence";
 import { projectIndex, projectLane, indexRow } from "@/components/FolioStudies/ProjectList/layout";
 import { createListMotion, moveIndex } from "@/components/FolioStudies/ProjectList/motion";
 import { lensInspection } from "@/components/FolioStudies/Frames/inspection";
@@ -128,6 +131,20 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     const layout = calculateDetailsLayout(view);
     if (layout.projectStage.compact) continue;
     const width = viewportWidth - (calculateHeroSafeZone(view).marginX - layout.sideOutset) * 2;
+    for (const [index, { id }] of sequenceStudies.entries()) {
+        assert.equal(sequenceIndex(id), index);
+        const panel = sequenceLayout(layout, width, false, id);
+        assert.ok(panel.em <= layout.bodyFontSize);
+        assert.equal(panel.heading, layout.headingFontSize);
+        assert.ok(panel.filmHeight > 0 && panel.filmWidth <= width);
+        assert.ok(panel.bottom + layout.projectStage.travel < layout.sections.achievements.headingY - layout.sections.projects.headingY);
+        for (const [i, row] of panel.rows.entries()) {
+            const next = panel.rows[i + 1];
+            assert.ok(row.x >= 0 && row.x + row.hit <= width + .001);
+            assert.ok(row.offset + row.caption <= row.hit + .001);
+            if (panel.horizontal && next) assert.ok(next.x > row.x + row.hit);
+        }
+    }
     for (const { id } of listStudies) {
         const grid = sectionColumn(layout, width, id);
         assert.equal(grid.heading, layout.headingFontSize);
@@ -150,6 +167,30 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
 }
 assert.equal(indexTypeChoice(null), -1);
 assert.equal(indexTypeChoice("unknown"), -1);
+assert.equal(sequenceIndex("missing"), -1);
+for (const fps of [20, 30, 60, 120]) {
+    const motion = createTravel();
+    const selection = createCvSelection();
+    selection.active = 0;
+    travel(motion, selection, 0, 1 / fps, false);
+    for (const target of [1, 4, 3, 0]) {
+        selection.active = target;
+        const sign = Math.sign(target - motion.position);
+        for (let frame = 0; frame < fps; frame++) {
+            const prev = motion.position;
+            travel(motion, selection, target, 1 / fps, false);
+            assert.ok((motion.position - prev) * sign >= 0 && (target - motion.position) * sign >= 0);
+            assert.ok(Math.abs(motion.phase) <= 1);
+        }
+        assert.equal(motion.position, target);
+    }
+    pointAtProject(selection, 3, true);
+    travel(motion, selection, 0, 1 / fps, false);
+    assert.equal(motion.position, 3);
+    pointAtProject(selection, 1, false);
+    travel(motion, selection, 0, 1 / fps, true);
+    assert.equal(motion.position, 1);
+}
 for (const [choice, { id, setting }] of indexTypes.entries()) {
     assert.equal(indexTypeChoice(id), choice);
     for (const [width, pitch] of [[818, 56], [1326, 72], [1772, 94], [2100, 88]]) {

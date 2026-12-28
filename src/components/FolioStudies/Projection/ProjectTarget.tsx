@@ -15,9 +15,10 @@ type Props = Pick<ProjectionState, "gate" | "selection"> & Pick<ComponentProps<"
   group: RefObject<Group | null>;
   hit: RefObject<HTMLDivElement | null>;
   span: number;
+  horizontal?: boolean;
 };
 
-export function ProjectTarget({ index, gate, selection, group, hit, span, design = "plain", ...props }: Props) {
+export function ProjectTarget({ index, gate, selection, group, hit, span, design = "plain", horizontal, ...props }: Props) {
   const { pxTo3DWidth: unit } = useHeroLayout();
   const point = useRef(new Vector3());
 
@@ -47,8 +48,10 @@ export function ProjectTarget({ index, gate, selection, group, hit, span, design
         onFocus={event => { if (event.target.matches(":focus-visible")) choose(true); }}
         onBlur={() => releaseProjectFocus(selection.current)}
         onKeyDown={event => {
-          if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-          const target = projectsData[index + (event.key === "ArrowUp" ? -1 : 1)];
+          const previous = event.key === "ArrowUp" || (horizontal && event.key === "ArrowLeft");
+          const next = event.key === "ArrowDown" || (horizontal && event.key === "ArrowRight");
+          if (!previous && !next) return;
+          const target = projectsData[index + (previous ? -1 : 1)];
           if (!target) return;
           const anchor = document.querySelector<HTMLAnchorElement>(`[data-featured-project="${target.slug}"]`);
           if (!anchor?.getClientRects().length) return;
