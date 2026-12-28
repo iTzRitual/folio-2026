@@ -258,7 +258,7 @@ export function Details({
 
     let changed = false;
     for (const key of DETAILS_SECTION_KEYS) {
-      if (revealedRef.current[key]) continue;
+      if (revealedRef.current[key] || (key === "skills" && !layout.sectionLines.skills.length)) continue;
 
       const worldY =
         groupY + sectionTop + (key === "bio" ? bioLift : 0)
@@ -332,20 +332,22 @@ export function Details({
         {...shared}
       />
 
-      <DetailsSection
-        heading={DETAILS_SECTION_HEADINGS.skills}
-        items={skillItems}
-        headingX={mobile.compact ? leftX : rightTitleX}
-        headingY={sectionY("skills").headingY}
-        bodyX={mobile.compact ? leftX : rightX}
-        columnWidth={mobile.compact ? (rightX - leftX) * .52 : undefined}
-        bodyY={sectionY("skills").bodyY}
-        bodyAnchorX={mobile.compact ? "left" : "right"}
-        direction={"rightToLeft"}
-        startTrigger={startTrigger && !!revealed.skills}
-        staggerStep={CONFIG.detailsTimings.SKILLS_STAGGER_STEP}
-        {...shared}
-      />
+      {skillItems.length > 0 && (
+        <DetailsSection
+          heading={DETAILS_SECTION_HEADINGS.skills}
+          items={skillItems}
+          headingX={mobile.compact ? leftX : rightTitleX}
+          headingY={sectionY("skills").headingY}
+          bodyX={mobile.compact ? leftX : rightX}
+          columnWidth={mobile.compact ? (rightX - leftX) * .52 : undefined}
+          bodyY={sectionY("skills").bodyY}
+          bodyAnchorX={mobile.compact ? "left" : "right"}
+          direction={"rightToLeft"}
+          startTrigger={startTrigger && !!revealed.skills}
+          staggerStep={CONFIG.detailsTimings.SKILLS_STAGGER_STEP}
+          {...shared}
+        />
+      )}
 
       <FeaturedProjects direction={direction} headingGroupRef={projectsHeadingRef} ready={startTrigger && fontsReady} layout={layout} leftX={leftX} top={sectionY("projects").headingY}
         startTrigger={startTrigger && !!revealed.projects} />

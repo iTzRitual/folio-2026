@@ -33,9 +33,14 @@ export function checkDetailsLayout(fontsReady = false) {
         assert(DETAILS_SECTION_HEADINGS[key].length > 0, `${key} has a heading`);
       }
       for (const key of Object.keys(DETAILS_SECTION_CONTENT) as DetailsListSectionKey[]) {
+        if (key === "skills") {
+          assert(layout.sectionLines.skills.length === 0, "Hidden skills have no visible copy");
+          assert(layout.sections.skills.headingY === layout.sections.skills.bottomY, "Hidden skills take no height");
+          continue;
+        }
         assert(layout.sectionLines[key].length > 0, `${key} preserves its copy`);
       }
-      const order = viewportWidth <= 900 ? DETAILS_SECTION_KEYS : WIDE_STACKED_SECTION_KEYS;
+      const order = viewportWidth <= 900 ? DETAILS_SECTION_KEYS.filter(key => key !== "skills") : WIDE_STACKED_SECTION_KEYS;
       for (let index = 1; index < order.length; index++) {
         assert(layout.sections[order[index]].headingY > layout.sections[order[index - 1]].bottomY, `${order[index]} clears the previous section`);
       }
@@ -49,9 +54,15 @@ export function checkDetailsLayout(fontsReady = false) {
       const stage = layout.projectStage;
       {
         const last = projectsData.length - 1;
-        const { projects, skills, achievements } = layout.sections;
+        const { projects, experience, achievements } = layout.sections;
         const pitch = layout.projectLineHeight;
-        assert(projects.headingY > skills.bottomY, "Skills clear the project preview");
+        assert(projects.headingY > experience.bottomY, "Experience clears the project preview");
+        if (stage.compact) {
+          assert(layout.sections.skills.headingY === projects.headingY, "A hidden section inserts no mobile gap");
+        } else {
+          const spacing = layout.headingFontSize * CONFIG.detailsLayout.SECTION_GAP_MULT;
+          assert(Math.abs(projects.headingY - experience.bottomY - spacing) < .001, "Projects follow Experience by one section gap");
+        }
         assert(Math.abs(projects.bottomY - projects.headingY - stage.travel - stage.block) < .001,
           "The project stage owns its full scroll distance");
         assert(projects.bottomY < achievements.headingY, "The last preview clears achievements");

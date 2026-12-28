@@ -7,9 +7,8 @@ import {
     coursesData,
     experienceData,
     projectsData,
-    skillsData,
 } from "@/data/content";
-import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
+import { DETAILS_SECTION_CONTENT, DETAILS_SECTION_HEADINGS, SHOW_SKILLS } from "@/data/detailsContent";
 
 export function NoJsDetails() {
     return (
@@ -123,21 +122,23 @@ export function NoJsDetails() {
                 </ul>
             </div>
 
-            <div className="mb-12">
-                <h3 className="w-full border-b border-(--border) pb-2 text-left text-3xl font-black text-(--text-primary)">
-                    {DETAILS_SECTION_HEADINGS.skills}
-                </h3>
-                <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-                    {skillsData.map((skill) => (
-                        <li
-                            key={skill}
-                            className="text-left text-lg leading-relaxed font-karla text-(--text-body)"
-                        >
-                            - {skill}
-                        </li>
-                    ))}
-                </ul>
-            </div>
+            {SHOW_SKILLS && (
+                <div className="mb-12">
+                    <h3 className="w-full border-b border-(--border) pb-2 text-left text-3xl font-black text-(--text-primary)">
+                        {DETAILS_SECTION_HEADINGS.skills}
+                    </h3>
+                    <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                        {DETAILS_SECTION_CONTENT.skills.wideLines.map((skill) => (
+                            <li
+                                key={skill}
+                                className="text-left text-lg leading-relaxed font-karla text-(--text-body)"
+                            >
+                                - {skill}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
 
             <div className="mb-36">
                 <h3 className="w-full border-b border-(--border) pb-2 text-left text-3xl font-black text-(--text-primary)">

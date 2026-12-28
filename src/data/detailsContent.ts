@@ -7,6 +7,8 @@ import {
   skillsData,
 } from "@/data/content";
 
+export const SHOW_SKILLS = false;
+
 export const DETAILS_SECTION_KEYS = [
   "experience",
   "skills",
@@ -43,7 +45,7 @@ export const DETAILS_SECTION_CONTENT = {
   },
   skills: {
     heading: "Skills",
-    wideLines: skillsData,
+    wideLines: SHOW_SKILLS ? skillsData : [],
   },
   projects: {
     heading: "Featured Projects",

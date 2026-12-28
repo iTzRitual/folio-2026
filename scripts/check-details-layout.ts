@@ -421,7 +421,7 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     }
     assert.deepEqual(sections.experience, original.sections.experience);
     assert.deepEqual(sections.skills, original.sections.skills);
-    assert.ok(sections.projects.headingY < sections.skills.bottomY);
+    assert.equal(sections.projects.headingY, original.sections.projects.headingY);
     assert.ok(sections.projects.headingY > sections.experience.bottomY);
     assert.ok(sections.projects.bodyY + pitch * (projects.length - 1) < sections.achievements.headingY);
     assert.ok(stage.previewX - stage.previewWidth * .5 > layout.bodyColumnOffset + stage.rowWidth

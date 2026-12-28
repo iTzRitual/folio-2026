@@ -45,6 +45,11 @@ export async function checkLayoutBrowser(devtools, sessionId, base) {
         const { layout, restY, transitionDistance, depthScale, scrollHeight } = await contract();
         await wait(`Math.abs(document.querySelector('[data-portfolio-fixture] > main.pointer-events-none').getBoundingClientRect().height - ${scrollHeight}) < 2`, `${label} spacer reflow`);
         for (const [section, lines] of Object.entries(layout.sectionLines)) {
+          if (section === "skills") {
+            assert.equal(lines.length, 0, `${label}: no hidden skills rows`);
+            assert.equal(await evaluate(findLine("Skills")), null, `${label}: no Skills heading`);
+            continue;
+          }
           const first = lines[0];
           const target = Math.max(transitionDistance, Math.min(transitionDistance + layout.overflow, transitionDistance + layout.sections[section].bodyY + (restY - height * 0.45) / depthScale));
           await scroll(target);
@@ -53,15 +58,6 @@ export async function checkLayoutBrowser(devtools, sessionId, base) {
             const row = await evaluate(findLine(line));
             assert.ok(row, `${label}/${section}: every measured line is rendered (${line})`);
             assert.ok(row.x >= -2 && row.x + row.width <= width + 2, `${label}/${section}: row leaves the viewport (${row.x}, ${row.width})`);
-          }
-          if (section === "experience") {
-            const skills = await evaluate(findLine("Skills"));
-            assert.ok(skills, `${label}: Skills heading is present`);
-            for (const line of lines) {
-              const row = await evaluate(findLine(line));
-              assert.ok(row.x + row.width + layout.bodyFontSize < skills.x,
-                `${label}: Experience crowds the Skills heading`);
-            }
           }
           const rect = await evaluate(findLine(first));
           assert.ok(Object.values(rect).slice(0, 4).every(Number.isFinite), `${label}/${section}: finite DOM geometry`);

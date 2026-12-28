@@ -5,7 +5,6 @@ import {
     projectCaptions,
     cvProjectNames,
     achievementsData,
-    skillsData,
     bioVariants,
     DEFAULT_BIO_VARIANT,
     type BioVariant,
@@ -13,6 +12,7 @@ import {
 import {
     DETAILS_SECTION_CONTENT,
     DETAILS_SECTION_HEADINGS,
+    SHOW_SKILLS,
     WIDE_STACKED_SECTION_KEYS,
     type DetailsListSectionKey,
     type DetailsSectionKey,
@@ -155,7 +155,7 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
         wrapText(item.name, content - body * 3.3, body, spacing, ready).map(text => ({ text, href: item.link })));
     const sectionLines = {
         experience: linesFor("experience"),
-        skills: [...skillsData],
+        skills: [...DETAILS_SECTION_CONTENT.skills.wideLines],
         projects: projectsData.map(item => item.title),
         achievements: achievementRows.map(row => row.text),
         education: linesFor("education"),
@@ -173,7 +173,8 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
     place("experience");
     const modelAnchorY = y + Math.min(content, height * .6) * .22;
     y += Math.min(content, height * .6) * .44 + gap * .5;
-    place("skills", Math.ceil(skillsData.length / 2));
+    if (SHOW_SKILLS) place("skills", Math.ceil(sectionLines.skills.length / 2));
+    else sections.skills = { headingY: y, bodyY: y, bottomY: y };
     sections.projects = {
         headingY: y,
         bodyY: y + reel.first,
@@ -252,7 +253,7 @@ export function calculateDetailsLayout({
     const contentWidth = Math.max(safeWidth, L.SHEET_MIN_WIDTH);
     const sideOutset = (contentWidth - safeWidth) / 2;
     const columnSpan = Math.min(viewportWidth, contentWidth * L.COLUMN_SPAN_LIMIT);
-    const skillsInset = columnSpan * L.RIGHT_TITLE_OFFSET_MULT;
+    const skillsInset = SHOW_SKILLS ? columnSpan * L.RIGHT_TITLE_OFFSET_MULT : 0;
 
     const { headingFontSize, bodyFontSize } = desktopTypeSizes(contentWidth);
     const bodyLineHeight = bodyFontSize * L.BODY_LINE_HEIGHT_MULT;
@@ -433,7 +434,8 @@ export function calculateDetailsLayout({
         }
     };
 
-    place("skills", "right");
+    if (SHOW_SKILLS) place("skills", "right");
+    else offsets.skills = { headingY: start, bodyY: start, bottomY: start };
     for (const key of WIDE_STACKED_SECTION_KEYS) {
         if (key === "projects" && cvProjects) {
             placeCvProjects();
@@ -443,7 +445,7 @@ export function calculateDetailsLayout({
             place(key, "left");
             continue;
         }
-        const top = Math.max(cursors.left, offsets.skills.bottomY + sectionGap);
+        const top = Math.max(cursors.left, cursors.right);
         const bottomY = top + projectHeight + projectStage.travel;
         offsets.projects = { headingY: top, bodyY: top + projectStage.first, bottomY };
         cursors.left = bottomY + sectionGap;
