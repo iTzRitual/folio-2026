@@ -16,7 +16,7 @@ import { sweptLanding } from "./terrainCollision";
 import { SafePositions, type Checkpoint } from "./respawn";
 import { SkateRoutes } from "./routes";
 import { lineFrame, makeGrindLines, type GrindLine } from "./edges";
-import { advanceGrind, catchGrind, engageGrind, steerOff, type Grind } from "./grind";
+import { advanceGrind, catchGrind, engageGrind, grindPosition, steerOff, type Grind } from "./grind";
 
 export type { SkateBoard } from "./ride";
 export type SkateEvent =
@@ -218,9 +218,9 @@ export class SkateGame {
       this.emit({ type: "trick", name: "Ceiling Tap", points: ride.nitro.points });
     }
     if (this.rail) {
-      const { line, distance } = this.rail;
+      const { line } = this.rail;
       const at = b[line.axis];
-      if (Math.abs(line.positionAt(distance) - at) > SKATE_COLLISION.skin) {
+      if (Math.abs(grindPosition(this.rail) - at) > SKATE_COLLISION.skin) {
         this.rail.distance = line.distanceAlong(at);
         const { dx, dz } = lineFrame(line, at);
         this.rail.speed = (dx * b.vx + dz * b.vz) * Math.hypot(1, line.slopeAt(at));
@@ -301,8 +301,9 @@ export class SkateGame {
       this.transferTime = ride.transferTime;
       const { line } = this.rail;
       slope = line.slopeAt(b[line.axis]);
-      if (kind === "pop" && this.input.x) {
-        steerOff(this.rail, b, this.input.x, true);
+      const turn = this.input.turnTap || Math.sign(this.rail.steering);
+      if (kind === "pop" && turn) {
+        steerOff(this.rail, b, turn, true);
         this.slideAngle = angleTo(b.heading + this.stance, b.yaw);
       }
     }
@@ -559,7 +560,7 @@ export class SkateGame {
   private targetRail() {
     const b = this.board;
     if (this.lockout || !this.park.supported(b.x, b.z, b.y) || underMonitor(this.park, b)) return;
-    return catchGrind(this.lines, b, this.input, this.transfer === "wall", this.crosswise);
+    return catchGrind(this.lines, b, this.input, this.transfer === "wall", this.crosswise, this.stance);
   }
 
   private lockRail(rail: Grind) {
@@ -568,7 +569,7 @@ export class SkateGame {
     this.rail = rail;
     const trick = engageGrind(rail, this.board, this.park, this.crosswise, this.stance);
     this.slideAngle = angleTo(this.board.heading + this.stance, this.board.yaw);
-    if (rail.weight) {
+    if (this.input.railWeight) {
       const { trace } = this.input;
       trace.end(trace.id, trick.name);
       this.input.cancelJump();

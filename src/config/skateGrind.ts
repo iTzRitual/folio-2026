@@ -11,6 +11,10 @@ export const SKATE_GRIND = {
   wallTransferAlignment: .41,
   boardslideAlignment: .52,
   weightCone: .46,
+  truckBias: .004,
+  heightBias: .0025,
+  tipMargin: .004,
+  tipStart: .017,
   truckPitch: .24,
   slidePitch: .285,
   slideReach: .03 * SKATE_PARK.scale,
@@ -21,7 +25,8 @@ export const SKATE_GRIND = {
   exitSteer: .4,
   popSteer: .58,
   turnTime: .085,
-  turnDeadZone: .3,
+  turnDeadZone: .42,
+  turnRelease: .2,
 } as const;
 
 export const RAIL_TRICKS = {

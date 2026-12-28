@@ -8,6 +8,7 @@ import "./check-skate-transition";
 import "./check-skate-respawn";
 import "./check-skate-marker";
 import "./check-skate-grind";
+import "./check-skate-contact";
 import "./check-skate-slide";
 import "./check-skate-spin";
 import "./check-skate-trick-input";

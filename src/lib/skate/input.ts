@@ -25,6 +25,8 @@ const { push: timing, tick: dt } = SKATE.ride;
 export class SkateInput {
   readonly trace = new SkateTrace();
   private steer = 0;
+  private stickSide = 0;
+  private turn = 0;
   private drive = 0;
   private forward = false;
   private blockedDrive = 0;
@@ -49,6 +51,7 @@ export class SkateInput {
   constructor(readonly onLip: () => boolean = () => false) {}
 
   get x() { return Number(this.wants("right")) - Number(this.wants("left")) || this.steer; }
+  get turnTap() { return this.turn; }
   get spinX() {
     const right = this.spinKeys.has("right") || (this.spinUntil.get("right") ?? 0) > this.tick;
     const left = this.spinKeys.has("left") || (this.spinUntil.get("left") ?? 0) > this.tick;
@@ -80,6 +83,11 @@ export class SkateInput {
   stick(x: number, z: number) {
     this.steer = Math.min(1, Math.max(-1, x));
     this.drive = Math.min(1, Math.max(-1, z));
+    if (Math.abs(this.steer) < SKATE_GRIND.turnRelease) this.stickSide = 0;
+    else if (Math.abs(this.steer) >= SKATE_GRIND.turnDeadZone && Math.sign(this.steer) !== this.stickSide) {
+      this.stickSide = Math.sign(this.steer);
+      this.turn = this.steer;
+    }
     this.pedal();
   }
 
@@ -183,6 +191,7 @@ export class SkateInput {
       this.weight = 0;
     }
     this.active.add(action);
+    if (action === "left" || action === "right") this.turn = action === "left" ? -1 : 1;
     if (action === "up" || action === "down" || action === "brake") this.pedal();
     this.taps.add(action);
     if (action === "jump" || action === "nose") this.release = undefined;
@@ -203,6 +212,7 @@ export class SkateInput {
     this.letGo = false;
     this.impulse = 0;
     this.trace.advance(SKATE.ride.tick);
+    this.turn = 0;
     this.taps.clear();
     this.release = undefined;
     if (this.queue.length) this.queue.shift();
@@ -226,6 +236,7 @@ export class SkateInput {
     this.until.clear();
     this.spinUntil.clear();
     this.queue.length = 0;
+    this.turn = 0;
     this.taps.clear();
     this.impulse = this.nextPush = 0;
     this.pressedAt = this.releasedAt = -Infinity;
