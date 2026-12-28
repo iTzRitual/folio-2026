@@ -6,6 +6,7 @@ import { clip } from "../../Optic/reel";
 import { foldEdge } from "./fold";
 import { createInversion } from "./inversion";
 import { joinPlate, reel, type Sample } from "./materials";
+import { coastOffset, createSpine } from "./spine";
 import { railOffset, type Transport } from "./transport";
 
 function fit(sample: Sample, aspect: number, inset?: readonly [number, number]) {
@@ -28,18 +29,22 @@ export const railDefines: Partial<Record<RailMode, Record<string, number>>> = {
 
 export function railFilm() {
   const inversion = createInversion();
+  const spine = createSpine();
   const common = {
     ...sweepUniforms, ...curlUniforms,
     uAim: { value: new Vector2() },
     uLane: { value: new Vector3() },
     uSpeed: { value: 0 },
     uMix: { value: 0 },
+    uSpine: { value: spine.values },
+    uFinish: { value: 0 },
   };
   const geometry = new PlaneGeometry(1, 1, ...RAIL.surface.segments);
   const items = reel.map(({ project, plates }, i) => plates.map(sample => ({
     slug: project.slug,
     sample,
     i,
+    base: new Vector4(),
     uniforms: {
       ...common,
       uPlate: { value: new Vector4() },
@@ -54,6 +59,7 @@ export function railFilm() {
     },
   }))).flat();
   const sources = new Map<string, Texture>();
+  const loops = new Map<number, ReturnType<typeof clip>>();
   let playing: ReturnType<typeof clip> | undefined;
 
   function stopVideo() {
@@ -63,6 +69,8 @@ export function railFilm() {
 
   function stop() {
     inversion.reset();
+    for (const loop of loops.values()) loop.dispose();
+    loops.clear();
     stopVideo();
   }
 
@@ -90,35 +98,67 @@ export function railFilm() {
 
   function resize(mode: RailMode) {
     style = mode;
-    inversion.reset();
+    stop();
     const { aspect, gap, depth, bend } = railModes[mode];
     common.uLane.value.set(aspect + gap, depth, bend);
-    for (const { sample, slug, uniforms } of items) {
+    for (const { sample, slug, uniforms, base } of items) {
       const plate = mode === "tide" ? joinPlate(sample) : sample;
       const fitted = fit(plate, aspect, curvedRail(mode) ? RAIL.arc.insets.get(slug) : undefined);
-      uniforms.uPlate.value.copy(fitted.uPlate.value);
+      base.copy(fitted.uPlate.value);
+      uniforms.uPlate.value.copy(base);
       uniforms.uCrop.value.copy(fitted.uCrop.value);
     }
   }
 
-  function render(mode: RailMode, motion: Transport, dt: number, reduced: boolean) {
+  function render(mode: RailMode, motion: Transport, dt: number, reduced: boolean, finish: number) {
     if (style !== mode) resize(mode);
+    common.uFinish.value = finish;
     if (mode === "invert") common.uMix.value = inversion.update(motion.speed, dt, reduced);
     common.uSpeed.value = motion.bend;
     common.uAim.value.set(motion.focusX, motion.focusY);
-    if (playing && (reduced || Math.abs(railOffset(playing.index, motion.position, reel.length)) >= RAIL.arc.fade)) stopVideo();
-    for (const { i, uniforms, sample } of items) {
+    const coast = mode === "coast";
+    const { edge: start, fade } = RAIL.arc;
+    if (playing && (reduced || Math.abs(railOffset(playing.index, motion.position, reel.length)) >= fade)) stopVideo();
+    for (const { i, uniforms, sample, base } of items) {
       uniforms.uPoster.value = sources.get(sample.still) ?? null;
-      const offset = railOffset(i, motion.position, reel.length);
+      const offset = (coast ? coastOffset : railOffset)(i, motion.position, reel.length);
       uniforms.uOffset.value = offset;
       if (curvedRail(mode)) {
         const poster = uniforms.uPoster.value;
         const project = reel[i];
         const still = project.project.slug === "magscan" || project.plates.length > 1;
-        if (!reduced && !still && !playing && poster && Math.abs(offset) < RAIL.arc.edge) playing = clip(i, poster);
+        if (coast) {
+          const settings = RAIL.coast;
+          if (project.plates.length > 1) {
+            const fit = settings.gutter * (1 - MathUtils.smoothstep(Math.abs(offset), .07, .83));
+            const row = sample.box[3] < 1;
+            const w = fit * railModes.coast.aspect;
+            const h = row ? fit * 1.75 : 0;
+            uniforms.uPlate.value.set(base.x + (row ? -.5 : .5) * w, base.y - .5 * Math.sign(base.y) * h,
+              base.z + w, base.w + h);
+          }
+          let player = loops.get(i);
+          if (reduced || offset <= settings.near || offset >= settings.far) {
+            player?.dispose();
+            loops.delete(i);
+            uniforms.uPlay.value = 0;
+            uniforms.uLoop.value = poster;
+            continue;
+          }
+          if (!player && !still && poster && Math.abs(offset) < settings.startLoop) {
+            player = clip(i, poster);
+            loops.set(i, player);
+          }
+          const hot = Math.abs(offset) < settings.endLoop;
+          player?.hold(!hot);
+          if (player && hot) uniforms.uLoop.value = player.sample(Math.min(dt, RAIL.motion.maxDt));
+          uniforms.uPlay.value = player?.live ? 1 : 0;
+          continue;
+        }
+        if (!reduced && !still && !playing && poster && Math.abs(offset) < start) playing = clip(i, poster);
         const current = playing?.index === i ? playing : undefined;
         uniforms.uLoop.value = current?.sample(Math.min(dt, RAIL.motion.maxDt)) ?? poster;
-        uniforms.uPlay.value = current ? current.live * (1 - MathUtils.smoothstep(Math.abs(offset), RAIL.arc.edge, RAIL.arc.fade)) : 0;
+        uniforms.uPlay.value = current ? current.live * (1 - MathUtils.smoothstep(Math.abs(offset), start, fade)) : 0;
       }
       if (mode === "fold") {
         const a = foldEdge(offset - .5, motion.focusX, motion.bend);
@@ -129,5 +169,8 @@ export function railFilm() {
     }
   }
 
-  return { geometry, items, render, load, stop };
+  const offsets = reel.map((_, i) => items.find(item => item.i === i)!.uniforms.uOffset);
+  return { geometry, items, render, load, stop, spine, offsets };
 }
+
+export type RailFilm = ReturnType<typeof railFilm>;

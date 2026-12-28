@@ -4,6 +4,7 @@ export const railModes = {
   tide: { stops: 3, aspect: 1.79, size: .596, gap: 0, depth: .45, bend: .138, glide: .0 },
   arc,
   invert: arc,
+  coast: { ...arc, size: .6, gap: .036 },
   slide: { stops: 3, aspect: 1.94, size: .66, gap: .047, depth: .06, bend: .103, glide: .0 },
   fold: { stops: 3, aspect: 1.65, size: .491, gap: .022, depth: .0, bend: .0, glide: .0 },
   loop: { stops: 1, aspect: 1.69, size: .51, gap: .094, depth: .026, bend: .068, glide: .315 },
@@ -16,7 +17,18 @@ export function railMode(value: string | undefined): value is RailMode {
 }
 
 export function curvedRail(mode: RailMode) {
-  return mode === "arc" || mode === "tide" || mode === "invert";
+  return mode === "arc" || mode === "tide" || mode === "invert" || mode === "coast";
+}
+
+export const finishes = [
+  { id: "matte", name: "Mat", key: "M" },
+  { id: "edge", name: "Krawędź", key: "K" },
+  { id: "rush", name: "Pęd", key: "P" },
+] as const;
+
+export function finishIndex(value: string | null) {
+  const index = finishes.findIndex(finish => finish.id === value);
+  return index < 0 ? 2 : index;
 }
 
 export const RAIL = {
@@ -35,6 +47,16 @@ export const RAIL = {
     dip: .087, lift: .06, follow: 8.7,
   },
   surface: { segments: [66, 20], rounding: .042, feather: .011 },
+  coast: {
+    knots: 121, start: -2, span: 6, bias: .9, focus: .376, slope: .545,
+    flat: .153, depth: 1.92, turn: .887, scale: .89, tilt: .066, bow: .137, indent: .024,
+    label: 1.29, velocity: .039, gain: .034, decay: 3.75, response: 8,
+    lead: .58, unfold: .94, startLoop: .39, endLoop: .5, rim: .245, dispersion: .0075,
+    roll: .82, pull: .19, fade: .74, far: 3.27, near: -1.56,
+    typeFloor: .835, typeMargin: .48, typeDrag: .2, typeEase: 3.2, gutter: .00305,
+    dwell: .23, brake: 9.5, sampleMove: 9, reveal: 17,
+    lock: .365, glide: .36, slow: .31, pacing: [.18, .39, .61, .82],
+  },
   invert: {
     engage: 2.25, peak: 3.91, attack: 23, release: 8.5, delay: .022, sweep: .51, response: .21,
   },

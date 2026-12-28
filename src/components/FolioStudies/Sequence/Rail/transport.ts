@@ -26,6 +26,12 @@ export type RailLayout = ReturnType<typeof railLayout>;
 export function railExposure(distance: number, step: number, travel: number, mode: RailMode) {
   if (!travel) return railModes[mode].glide * (MathUtils.smoothstep(distance / step, -1.6, .16) - 1);
   const phase = MathUtils.clamp(distance, 0, travel) / step;
+  if (mode === "coast") {
+    const [a, b, c, d] = RAIL.coast.pacing;
+    const at = phase / (travel / step);
+    const curve = MathUtils.smoothstep(at, a, b) + MathUtils.smoothstep(at, c, d);
+    return MathUtils.lerp(phase, curve * .5 * (travel / step), RAIL.coast.slow);
+  }
   const i = Math.floor(phase);
   return i + MathUtils.smoothstep(phase - i, M.arrival, 1 - M.arrival);
 }
@@ -168,8 +174,16 @@ export function createTransport(count: number) {
     active = position = target = speed = timer = bend = stationary = previous = 0;
   }
 
+  function align(index: number, phase: number) {
+    clear();
+    mode = "scroll";
+    active = position = target = index;
+    previous = phase;
+    shift = index - phase;
+  }
+
   return {
-    step, begin, pull, end, wheel, update, clear, aim,
+    step, begin, pull, end, wheel, update, clear, aim, align,
     get focusX() { return focusX; },
     get focusY() { return focusY; },
     get position() { return position; },

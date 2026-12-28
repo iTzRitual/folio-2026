@@ -9,7 +9,10 @@ export const sequenceStudies = [
   { id: "arc", name: "Panorama II" },
   { id: "tide", name: "Wstęga" },
   { id: "invert", name: "Inwersja" },
+  { id: "coast", name: "H+" },
 ] as const;
+
+export const sequenceKey = (index: number) => index === 10 ? "X" : String((index + 1) % 10);
 
 export type Sequence = typeof sequenceStudies[number]["id"];
 export type IndexSequence = "panorama" | "match";

@@ -1,0 +1,152 @@
+import { Text } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { MathUtils, Shape, Vector3, type Group, type Mesh, type MeshBasicMaterial } from "three";
+import { PortfolioHtml } from "@/components/PortfolioHtml";
+import { CONFIG, FONTS } from "@/config/constants";
+import { RAIL } from "@/config/studyRail";
+import { useHeroLayout } from "@/context/HeroLayoutContext";
+import { useSweptColor } from "@/context/ThemeContext";
+import { useFontsReady } from "@/hooks/useFontsReady";
+import { caseStudyStage } from "@/lib/caseStudyStage";
+import { curlAngle, curlDropOpacity } from "@/lib/detailsCurl";
+import { projectProjection } from "@/lib/projectGallery";
+import { measureTextWidth } from "@/lib/textMetrics";
+import type { ProjectionState } from "../../Projection/types";
+import type { Coast } from "./coast";
+import { coastInk } from "./coastGlass";
+import { reel } from "./materials";
+import type { RailFilm } from "./railFilm";
+import type { RailLayout } from "./transport";
+
+type Props = Pick<ProjectionState, "gate"> & {
+  grid: RailLayout;
+  film: RailFilm;
+  coast: Coast;
+};
+
+const tracking = CONFIG.detailsLayout.LETTER_SPACING;
+
+function linkArrow(width: number, em: number) {
+  const shape = new Shape();
+  const x = width + .67 * em;
+  shape.moveTo(x - em * .29, -em * .23);
+  for (const [a, b] of [[.183, .243], [-.175, .243], [-.175, .318], [.315, .318],
+    [.315, -.172], [.24, -.172], [.24, .187], [-.233, -.287]]) {
+    shape.lineTo(x + a * em, b * em);
+  }
+  shape.closePath();
+  return shape;
+}
+
+export function CoastTitles({ gate, grid, film, coast }: Props) {
+  const { pxTo3DWidth: unit, size } = useHeroLayout();
+  const group = useRef<Group>(null);
+  const links = useRef<HTMLDivElement>(null);
+  const arrows = useRef<Array<Mesh | null>>([]);
+  const point = useRef(new Vector3());
+  const color = useSweptColor("textPrimary", group, useCallback((hex: string) => {
+    group.current?.traverse(child => {
+      if ("material" in child) (child.material as MeshBasicMaterial).color?.set(hex);
+    });
+  }, []));
+  const { em, height, top } = grid;
+  const { spine, offsets } = film;
+  const pixels = height * projectProjection;
+  const emSize = em / height;
+  const ready = useFontsReady();
+  const [ranges] = useState(() => reel.map(() => new Float32Array(4)));
+  const widths = useMemo(() => reel.map(({ project }) =>
+    measureTextWidth(project.title, em, tracking, ready) / height), [ready, em, height]);
+  const shapes = useMemo(() => widths.map(width => linkArrow(width, emSize)), [widths, emSize]);
+
+  useFrame((_, dt) => {
+    const bar = links.current;
+    const node = group.current;
+    if (!node || !bar) return;
+    const y = node.getWorldPosition(point.current).y;
+    const enabled = gate.current.visible && caseStudyStage.progress < .001 &&
+      curlAngle(y) === 0 && curlDropOpacity(y) > .6;
+    if (bar.hidden === enabled) {
+      bar.toggleAttribute("hidden", !enabled);
+      bar.toggleAttribute("inert", !enabled);
+      if (!enabled) coast.hold(-1);
+    }
+    if (!gate.current.visible) return;
+    const active = coast.transport.active;
+    if (bar.dataset.position !== String(active + 1)) bar.dataset.position = String(active + 1);
+    for (let i = 0; i < offsets.length; i++) {
+      const item = bar.children[i] as HTMLAnchorElement;
+      spine.caption(ranges[i], offsets[i].value, widths[i], emSize, size.width * .5 / pixels);
+      const arrow = arrows.current[i];
+      if (arrow) {
+        const material = arrow.material as MeshBasicMaterial;
+        const target = enabled && coast.inspecting === i ? 1 : 0;
+        material.opacity = MathUtils.damp(material.opacity, target, RAIL.coast.reveal, dt);
+        arrow.visible = material.opacity > .01;
+      }
+      if (!enabled) continue;
+      const [at, stretch, scale, alpha] = ranges[i];
+      const end = at + widths[i] * stretch;
+      const x = spine.x(at, 0) * pixels + size.width * .5;
+      const dx = (spine.x(end, 0) - spine.x(at, 0)) * pixels;
+      const lift = spine.label(at, emSize, scale);
+      const dy = (lift - spine.label(end, emSize, scale)) * pixels;
+      const distance = y + lift * height * unit;
+      const visible = alpha > .45 && dx > 1 && x + dx > 0 && x < size.width && !curlAngle(distance) && curlDropOpacity(distance) > .6;
+      if (item.hidden === visible) item.toggleAttribute("hidden", !visible);
+      if (item.dataset.active !== String(i === active)) item.dataset.active = String(i === active);
+      if (!visible) continue;
+      const length = Math.hypot(dx, dy);
+      item.style.transform = "translate3d(" + x + "px," + (-lift * pixels) + "px,0) rotate(" +
+        Math.atan2(dy, dx) + "rad) scale(" + length / (widths[i] * pixels) + "," + scale + ") translateY(-50%)";
+    }
+  });
+
+  return (
+    <group position={[0, -(top + height * .5) * unit, 0]}>
+      <group ref={group} scale={height * unit}>
+        {reel.map(({ project }, i) => (
+          <Text key={project.slug} frustumCulled={false} raycast={() => null}
+            font={FONTS.karlaLight} anchorX="left" anchorY="middle" fontSize={emSize}
+            letterSpacing={tracking} glyphGeometryDetail={CONFIG.detailsCurl.GLYPH_DETAIL}>
+            {project.title}
+            <meshBasicMaterial key={emSize} color={color} transparent depthWrite={false}
+              onBeforeCompile={coastInk(spine.values, ranges[i], emSize)} />
+          </Text>
+        ))}
+        {shapes.map((shape, i) => (
+          <mesh key={i} frustumCulled={false} ref={node => { arrows.current[i] = node; }}
+            visible={false} raycast={() => null}>
+            <shapeGeometry args={[shape]} />
+            <meshBasicMaterial key={emSize} color={color} opacity={0} transparent depthWrite={false}
+              onBeforeCompile={coastInk(spine.values, ranges[i], emSize)} />
+          </mesh>
+        ))}
+      </group>
+      <PortfolioHtml center>
+        <div ref={links} role="group" aria-label="Featured Projects" aria-roledescription="carousel" hidden
+          data-project-controls="" className="relative pointer-events-none font-karla font-light text-transparent"
+          style={{ width: size.width, height: 0, fontSize: em * projectProjection, letterSpacing: tracking + "em", lineHeight: 1.65 }}
+          onKeyDown={event => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            coast.transport.step(event.key === "ArrowLeft" ? -1 : 1);
+          }}>
+          {reel.map(({ project }, i) => (
+            <a key={project.slug} data-featured-project={project.slug} href={project.link} target="_blank" rel="noopener noreferrer"
+              onPointerMove={event => {
+                if (event.pointerType === "mouse") coast.inspect(event.movementX, event.movementY, i, true);
+              }}
+              onPointerLeave={coast.leave}
+              onFocus={() => coast.hold(i)} onBlur={() => coast.hold(-1)}
+              className="scene-focus absolute left-0 top-0 pointer-events-auto cursor-pointer whitespace-nowrap"
+              style={{ width: (widths[i] + emSize) * pixels, transformOrigin: "0 0", color: "transparent" }}>
+              {project.title}
+            </a>
+          ))}
+        </div>
+      </PortfolioHtml>
+    </group>
+  );
+}

@@ -3,6 +3,7 @@ import { frameIndex, frameStudies, profileIndex, profileStudies } from "@/config
 import { indexTypeChoice, indexTypes, scaleChoice, scaleStudies } from "@/config/studyIndexType";
 import { listIndex, listStudies } from "@/config/studyLists";
 import { sequenceIndex, sequenceStudies } from "@/config/studySequence";
+import { finishIndex } from "@/config/studyRail";
 
 const event = "folio-frame-change";
 
@@ -60,6 +61,28 @@ export function useSequenceChoice() {
 
 export function chooseSequence(index: number) {
   choose("sequence", sequenceStudies[index]?.id);
+}
+
+function finish() {
+  return finishIndex(new URLSearchParams(location.search).get("finish"));
+}
+
+function paused() {
+  return new URLSearchParams(location.search).get("pause") === "1";
+}
+
+export function useCoastOptions() {
+  const treatment = useSyncExternalStore(subscribe, finish, () => finishIndex(null));
+  const stopped = useSyncExternalStore(subscribe, paused, () => false);
+  return { treatment, stopped };
+}
+
+export function chooseFinish(id: string) {
+  choose("finish", id);
+}
+
+export function toggleCoast() {
+  choose("pause", paused() ? "0" : "1");
 }
 
 function choose(key: string, value?: string) {

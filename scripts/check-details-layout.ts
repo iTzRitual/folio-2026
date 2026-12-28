@@ -1,3 +1,4 @@
+import { projectProjection } from "@/lib/projectGallery";
 import { cornerLayout } from "@/components/FolioStudies/Sequence/Corner/layout";
 import { advance, createTurn } from "@/components/FolioStudies/Sequence/Corner/turn";
 import { alignment, createCut, nextCut } from "@/components/FolioStudies/Sequence/montage";
@@ -20,6 +21,8 @@ import { createTransport, railExposure, railLayout, railOffset } from "@/compone
 import { joinPlate, reel } from "@/components/FolioStudies/Sequence/Rail/materials";
 import { foldEdge, foldStep } from "@/components/FolioStudies/Sequence/Rail/fold";
 import { arcPoint, arcStep } from "@/components/FolioStudies/Sequence/Rail/arcStep";
+import { createCoast } from "@/components/FolioStudies/Sequence/Rail/coast";
+import { coastOffset, createSpine } from "@/components/FolioStudies/Sequence/Rail/spine";
 import { createInversion } from "@/components/FolioStudies/Sequence/Rail/inversion";
 import { createGesture, cursorLayout } from "@/components/FolioStudies/Sequence/Cursors/motion";
 import { projectIndex, projectLane, indexRow } from "@/components/FolioStudies/ProjectList/layout";
@@ -189,6 +192,19 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
             const { travel, step } = study.projectStage;
             const delta = layout.projectStage.travel - travel;
             const rail = railLayout(study, width, id);
+            if (id === "coast") {
+                const spine = createSpine();
+                const motion = createCoast(projectsData.length).transport;
+                spine.refresh(rail, viewportWidth, motion, 1);
+                const x = (t: number) => .5 + spine.x(t, 0) * rail.height * projectProjection / viewportWidth;
+                assert.ok(x(0) < .4 && x(-.5) > .05 && x(.5) < .64);
+                assert.ok(x(1.5) < .86 && x(2.5) > 1);
+                assert.ok(x(-1.5) < 0 && x(-.5) - x(-1.5) < x(.5) - x(-.5));
+                for (const slot of [0, 1, 2]) {
+                    assert.equal(spine.pick(spine.x(slot, 0), spine.x(slot, 1), 0), -slot);
+                    assert.ok(spine.label(spine.origin(slot), rail.em / rail.height) < 0);
+                }
+            }
             assert.equal(rail.em, layout.bodyFontSize);
             assert.equal(study.sections.projects.headingY, layout.sections.projects.headingY);
             assert.ok(rail.height > 0 && rail.film < width * .75);
@@ -308,6 +324,80 @@ for (const shot of reel) {
     }
 }
 for (const hz of [20, 30, 60, 120]) {
+    const current = createCoast(15);
+    const t = current.transport;
+    const run = (phase: number, y: number, hold = false, reduce = false) => {
+        for (let i = 0; i < hz; i++) current.advance(phase, 1 / hz, reduce, y, hold);
+    };
+    run(0, 0);
+    assert.ok(t.speed > 0 && t.speed <= RAIL.coast.velocity);
+    current.inspect(0, 0, 0);
+    current.inspect(2, 1, 0);
+    run(0, 0);
+    assert.ok(t.speed > .03 && current.inspecting === -1);
+    current.inspect(21, 12, 0);
+    run(0, 0);
+    assert.ok(t.speed < .001);
+    assert.equal(current.inspecting, 0);
+    current.leave();
+    run(0, 0);
+    assert.ok(t.speed > .03);
+    current.inspect(21, 12, 1);
+    run(0, 0);
+    assert.equal(current.inspecting, -1);
+    assert.ok(t.speed < .001);
+    current.inspect(15, 11, 1, true);
+    run(0, 0);
+    assert.equal(current.inspecting, 1);
+    for (let n = 1; n <= 2; n++) {
+        const path = new Set<number>();
+        for (let i = 1; i <= hz; i++) {
+            const v = n - 1 + i / hz;
+            path.add(current.advance(v, 1 / hz, false, v * 300));
+            assert.ok(t.speed > 0);
+        }
+        assert.deepEqual([...path], [n - 1, n]);
+        assert.equal(current.inspecting, -1);
+    }
+    run(2, 650);
+    assert.equal(t.active, 2);
+    assert.ok(t.speed > 0);
+    const leave = t.position;
+    current.suspend();
+    run(2, 630);
+    assert.ok(t.position < leave && t.speed < 0);
+    for (let n = 2; n > 0; n--) {
+        for (let i = 1; i <= hz; i++) {
+            const v = n - i / hz;
+            current.advance(v, 1 / hz, false, 300 * v);
+        }
+        assert.equal(t.active, n - 1);
+    }
+    run(0, -180);
+    assert.ok(t.speed < 0);
+    run(0, -180, true);
+    assert.ok(Math.abs(t.speed) < .001);
+    t.step(-1);
+    run(0, -180, true);
+    assert.equal(t.active, 14);
+    t.begin(320, 0);
+    assert.ok(t.pull(910, 650, 600));
+    assert.ok(t.end(1200));
+    run(0, -180, true);
+    assert.equal(t.active, 0);
+    t.wheel(650, 720);
+    run(0, -180, true);
+    assert.equal(t.active, 14);
+    t.clear();
+    run(0, 0, false, true);
+    run(2, 600, false, true);
+    assert.equal(t.position, 2);
+    assert.equal(t.bend, 0);
+    assert.equal(t.speed, 0);
+    assert.ok(Math.abs(coastOffset(0, 14, 15) + 1) < 1e-6);
+    t.align(2, 1);
+    run(1, 300, true);
+    assert.equal(t.active, 2);
     const forward = createInversion();
     const reverse = createInversion();
     const frame = 1 / hz;

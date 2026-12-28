@@ -137,7 +137,7 @@ void main(){
     image.r = texture2D(uPoster, f + ab).r;
     image.b = texture2D(uPoster, f - ab).b;
   }
-  if (uPlay > .001) image = mix(image, texture2D(uLoop,f).rgb, uPlay);
+  if (uPlay > .001) image = mix(image, sRGBTransferEOTF(texture2D(uLoop,f)).rgb, uPlay);
 #if defined(TIDE) || defined(INVERT)
   float flare = smoothstep(.44, .96, abs(x));
   float streak = flare * (.48 + speed * .52);
