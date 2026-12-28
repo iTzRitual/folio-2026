@@ -10,6 +10,7 @@ import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
 import { useProjectScroll } from "../../Projection";
 import { Caption } from "./Caption";
 import { Gesture } from "./Gesture";
+import { arcFragment, arcVertex } from "./arc";
 import { railFragment, railVertex } from "./glass";
 import { reel } from "./materials";
 import { railFilm } from "./railFilm";
@@ -31,17 +32,20 @@ export function Rail(props: FeaturedProjectsProps & { mode: RailMode }) {
 
   useEffect(() => film.load(), [film]);
 
-  useFrame(() => {
+  useFrame((_, dt) => {
     const node = pictures.current;
     if (!node) return;
     if (!gate.current.visible) {
-      if (node.visible) motion.clear();
+      if (node.visible) {
+        motion.clear();
+        film.stop();
+      }
       node.visible = false;
       return;
     }
     node.visible = true;
-    film.render(motion);
-    const cutoff = mode === "fold" ? 2.5 : .55 + viewport.width / (2 * grid.step * unit);
+    film.render(motion, dt, reduced);
+    const cutoff = mode === "fold" ? 2.5 : mode === "arc" ? 2.1 : .55 + viewport.width / (2 * grid.step * unit);
     for (let i = 0; i < node.children.length; i++) {
       const { uOffset, uPoster } = film.items[i].uniforms;
       node.children[i].visible = !!uPoster.value && Math.abs(uOffset.value) < cutoff;
@@ -58,7 +62,8 @@ export function Rail(props: FeaturedProjectsProps & { mode: RailMode }) {
         <group ref={pictures} position={[0, -(grid.top + grid.height * .5) * unit, 0]} scale={grid.height * unit} visible={false}>
           {film.items.map(({ uniforms }, index) => (
             <mesh key={index} raycast={() => null} geometry={film.geometry} frustumCulled={false}>
-              <shaderMaterial defines={film.defines} uniforms={uniforms} vertexShader={railVertex} fragmentShader={railFragment}
+              <shaderMaterial defines={film.defines} uniforms={uniforms}
+                vertexShader={mode === "arc" ? arcVertex : railVertex} fragmentShader={mode === "arc" ? arcFragment : railFragment}
                 toneMapped={false} transparent depthWrite={false} />
             </mesh>
           ))}

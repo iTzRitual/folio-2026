@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { Vector3, type Group } from "three";
 import { PortfolioHtml } from "@/components/PortfolioHtml";
 import { foldStep } from "./fold";
+import { arcStep } from "./arcStep";
 import { RAIL } from "@/config/studyRail";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { caseStudyStage } from "@/lib/caseStudyStage";
@@ -29,6 +30,7 @@ export function Gesture({ grid, motion, gate }: Props) {
   const direction = (x: number) => {
     const dx = x - size.width / 2;
     if (fold) return foldStep(dx / width, motion.focusX, motion.bend);
+    if (grid.mode === "arc") return arcStep(dx / width, motion.focusX);
     return Math.abs(dx) > boundary ? Math.sign(dx) : 0;
   };
 
@@ -94,7 +96,7 @@ export function Gesture({ grid, motion, gate }: Props) {
           }}
           onPointerMove={e => {
             if (!e.isPrimary) return;
-            if (fold) motion.aim((e.clientX - size.width / 2) / width, 1 - 2 * e.nativeEvent.offsetY / height);
+            if (fold || grid.mode === "arc") motion.aim((e.clientX - size.width / 2) / width, 1 - 2 * e.nativeEvent.offsetY / height);
             const drag = pointer.current === e.pointerId && motion.pull(e.clientX, e.timeStamp, width);
             e.currentTarget.style.cursor = drag ? "grabbing" : direction(e.clientX) ? "pointer" : "grab";
           }}

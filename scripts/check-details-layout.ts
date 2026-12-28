@@ -19,6 +19,7 @@ import { railMode, railModes } from "@/config/studyRail";
 import { createTransport, railExposure, railLayout, railOffset } from "@/components/FolioStudies/Sequence/Rail/transport";
 import { reel } from "@/components/FolioStudies/Sequence/Rail/materials";
 import { foldEdge, foldStep } from "@/components/FolioStudies/Sequence/Rail/fold";
+import { arcPoint, arcStep } from "@/components/FolioStudies/Sequence/Rail/arcStep";
 import { createGesture, cursorLayout } from "@/components/FolioStudies/Sequence/Cursors/motion";
 import { projectIndex, projectLane, indexRow } from "@/components/FolioStudies/ProjectList/layout";
 import { createListMotion, moveIndex } from "@/components/FolioStudies/ProjectList/motion";
@@ -253,7 +254,22 @@ for (const fps of [20, 30, 60, 120]) {
 }
 
 assert.equal(sequenceIndex("missing"), -1);
+assert.equal(railMode("toString"), false);
 for (const x of [-1, -.4, 0, .4, 1]) {
+    let previousArc = -Infinity;
+    for (let n = -120; n <= 120; n++) {
+        const at = n / 60;
+        const projected = arcPoint(at, x);
+        assert.ok(projected > previousArc);
+        assert.ok(Math.abs(projected + arcPoint(-at, -x)) < 1e-6);
+        previousArc = projected;
+    }
+    for (const side of [-1, 1]) {
+        const joint = arcPoint(side * .5, x);
+        assert.equal(arcStep(joint - side * .01, x), 0);
+        assert.equal(arcStep(joint + side * .01, x), side);
+        assert.equal(arcStep(arcPoint(side * 1.65, x), x), 2 * side);
+    }
     for (const speed of [-1, -.5, 0, .5, 1]) {
         let last = -Infinity;
         for (let n = -120; n <= 120; n++) {

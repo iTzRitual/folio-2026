@@ -1,4 +1,5 @@
 export const railModes = {
+  arc: { stops: 3, aspect: 1.83, size: .589, gap: .041, depth: .72, bend: .093, glide: .0 },
   slide: { stops: 3, aspect: 1.94, size: .66, gap: .047, depth: .06, bend: .103, glide: .0 },
   fold: { stops: 3, aspect: 1.65, size: .491, gap: .022, depth: .0, bend: .0, glide: .0 },
   loop: { stops: 1, aspect: 1.69, size: .51, gap: .094, depth: .026, bend: .068, glide: .315 },
@@ -7,7 +8,7 @@ export const railModes = {
 export type RailMode = keyof typeof railModes;
 
 export function railMode(value: string | undefined): value is RailMode {
-  return value === "slide" || value === "loop" || value === "fold";
+  return value !== undefined && Object.hasOwn(railModes, value);
 }
 
 export const RAIL = {
@@ -26,4 +27,12 @@ export const RAIL = {
     dip: .087, lift: .06, follow: 8.7,
   },
   surface: { segments: [66, 20], rounding: .042, feather: .011 },
+  arc: {
+    insets: new Map<string, readonly [number, number]>([
+      ["magscan", [.053, -.012]],
+      ["controller-configurator", [.07, .07]],
+    ]),
+    flat: .29, curve: .53, arcWidth: 1.6, edge: .082, relief: .075, sideDim: .29,
+    shine: .16, roll: .27, drift: .038, pulse: .035, fade: .31, retreat: .119,
+  },
 } as const;

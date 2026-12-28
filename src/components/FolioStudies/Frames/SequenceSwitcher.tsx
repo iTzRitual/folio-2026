@@ -34,7 +34,7 @@ export function SequenceSwitcher({ current }: { current: number }) {
   }, [compact, current]);
   if (compact) return null;
   return (
-    <nav className={styles.bar} data-collapsed={collapsed} lang="pl" aria-label="Projekty w ruchu">
+    <nav className={`${styles.bar} ${styles.sequence}`} data-collapsed={collapsed} lang="pl" aria-label="Projekty w ruchu">
       {!collapsed && <div className={styles.lists}>
         {sequenceStudies.map((item, i) => (
           <button key={item.id} type="button" aria-pressed={i === current} aria-keyshortcuts={String(i + 1)}

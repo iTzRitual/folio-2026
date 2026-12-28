@@ -107,10 +107,12 @@
 }
 
 @media (max-width: 1030px) {
+  .bar.sequence,
   .bar:has(.lists + .lists) {
     font-size: 13px;
   }
 
+  .bar.sequence .lists button,
   .bar:has(.lists + .lists) .lists button {
     padding: 0 7px;
     gap: 4px;
@@ -118,6 +120,12 @@
 
   .bar:has(.lists + .lists) .choice > span {
     width: auto;
+  }
+}
+
+@media (max-width: 960px) {
+  .bar.sequence .lists span {
+    display: none;
   }
 }
 

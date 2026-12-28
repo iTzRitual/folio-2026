@@ -1,6 +1,7 @@
 import { MathUtils } from "three";
 import { RAIL, railModes, type RailMode } from "@/config/studyRail";
 import type { DetailsLayout } from "@/lib/detailsLayout";
+import { arcPoint } from "./arcStep";
 
 const M = RAIL.motion;
 const L = RAIL.layout;
@@ -13,8 +14,8 @@ export function railLayout(layout: DetailsLayout, width: number, mode: RailMode)
   const foot = em * L.foot;
   const maxHeight = stage.panelHeight - top - foot - em * (L.clearance + L.bottom);
   const height = Math.min(maxHeight, stage.block * L.maxScale, width * size / aspect);
-  const film = height * aspect;
-  const step = film + height * gap;
+  const step = height * (aspect + gap);
+  const film = mode === "arc" ? 2 * step * arcPoint(.5 * aspect / (aspect + gap), 0) : height * aspect;
   const y = top + height + foot;
   const arrow = L.arrows * em;
   return { mode, em, top, y, heading, height, film, step, arrow, bottom: y + L.bottom * em };
