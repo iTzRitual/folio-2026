@@ -302,6 +302,17 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     await wait(`scrollY < ${desk - 200}`);
     await press("End", 35);
     await wait(activeCV);
+    await press("PageUp", 33);
+    await at(desk);
+    const interrupted = await evaluate(`(() => {
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }));
+      const end = scrollY;
+      window.scrollBy({ top: -innerHeight / 10, behavior: "instant" });
+      return { end, y: scrollY };
+    })()`);
+    assert.ok(Math.abs(interrupted.end - contact) <= 1 && interrupted.y < contact - 1, "A final native scroll can trail the End key");
+    await at(contact);
+    await wait(activeCV);
     assert.equal(await evaluate("document.querySelector('.js-only-app canvas').getContext('webgl2').getError()"), 0);
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await wait(`!document.querySelector('[data-loop-distance]') && ${activeCV}`);

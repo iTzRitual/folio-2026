@@ -89,11 +89,12 @@ export function settleScroll(
     const end = restingScroll(target, direction, start, desk, contact, step);
     cancel();
     if (end === undefined) return;
-    const y = lenis?.scroll ?? window.scrollY;
     if (!lenis) {
       window.scrollTo({ top: end, behavior: "smooth" });
       return;
     }
+    if (!smooth && Math.abs(lenis.scroll - target) > 1) lenis.resize();
+    const y = lenis.scroll;
     const distance = target < desk ? desk - start : contact - desk;
     const duration = REST.MIN_SECONDS + REST.TRAVEL_SECONDS * Math.min(1, Math.abs(end - y) / distance);
     const slope = smooth && end !== y
@@ -143,13 +144,19 @@ export function settleScroll(
     if (up && lenis) {
       const stops = sceneStops(spacer);
       const distance = lenis.scroll - stops.desk;
+      const atDesk = Math.abs(distance) <= 1;
       const fromCV = distance > 1 && lenis.scroll <= stops.cv + 1;
-      if (fromCV || (Math.abs(distance) <= 1 && (event.repeat || cameraReturning?.()))) {
+      if (fromCV || (atDesk && (event.repeat || cameraReturning?.()))) {
         event.preventDefault();
         if (fromCV && !(activeTravel(lenis) && lenis.direction < 0)) {
           const fraction = distance / (stops.cv - stops.desk);
           moveScene(lenis, stops, "desk", REST.MIN_SECONDS + (REST.VISIT_SECONDS - REST.MIN_SECONDS) * fraction);
         }
+        return;
+      }
+      if (atDesk && event.key !== "ArrowUp") {
+        event.preventDefault();
+        moveScene(lenis, stops, "bio", REST.MIN_SECONDS + REST.TRAVEL_SECONDS);
         return;
       }
     }
