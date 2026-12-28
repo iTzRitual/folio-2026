@@ -1,3 +1,5 @@
+import { cornerLayout } from "@/components/FolioStudies/Sequence/Corner/layout";
+import { advance, createTurn } from "@/components/FolioStudies/Sequence/Corner/turn";
 import { alignment, createCut, nextCut } from "@/components/FolioStudies/Sequence/montage";
 import { MATCH } from "@/config/studySequence";
 import assert from "node:assert/strict";
@@ -138,6 +140,16 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     const width = viewportWidth - (calculateHeroSafeZone(view).marginX - layout.sideOutset) * 2;
     for (const [index, { id }] of sequenceStudies.entries()) {
         assert.equal(sequenceIndex(id), index);
+        if (id === "corner") {
+            const panel = cornerLayout(layout, width, false);
+            assert.ok(panel.left >= 0);
+            assert.equal(panel.heading, layout.headingFontSize);
+            assert.equal(panel.em, layout.bodyFontSize);
+            assert.ok(panel.height > 0);
+            assert.ok(panel.bottom + layout.projectStage.travel < layout.sections.achievements.headingY - layout.sections.projects.headingY);
+            assert.ok(panel.rows.every(row => row.length < panel.lane));
+            continue;
+        }
         if (railMode(id)) {
             const stops = railModes[id].stops;
             const study = calculateDetailsLayout({ ...view, projectStops: stops });
@@ -218,6 +230,20 @@ for (const shot of reel) {
     }
 }
 for (const hz of [20, 30, 60, 120]) {
+    const turn = createTurn();
+    const cursor = createCvSelection();
+    for (const index of [0, 3, 1, 4, 2, 0]) {
+        cursor.active = index;
+        for (let n = 0; n < hz * 2; n++) {
+            advance(turn, cursor, index, 1 / hz, false);
+            assert.ok(turn.phase >= 0 && turn.phase <= 1);
+        }
+        assert.equal(turn.phase < .5 ? turn.left : turn.right, index);
+    }
+    cursor.active = 4;
+    advance(turn, cursor, 0, 1 / hz, true);
+    assert.equal(turn.left, cursor.active);
+    assert.equal(turn.phase, 0);
     const film = createTransport(15);
     const settle = (p: number) => {
         for (let i = 0; i < 2 * hz; i++) film.update(p, 1 / hz, false);

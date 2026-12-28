@@ -9,6 +9,7 @@ import { Cleavage } from "../Projection/Cleavage";
 import { Ribbon } from "../Projection/Ribbon";
 import { sequenceStudies } from "@/config/studySequence";
 import { SequenceStage } from "../Sequence";
+import Corner from "../Sequence/Corner";
 import { Rail } from "../Sequence/Rail";
 import { railMode } from "@/config/studyRail";
 import { useFrameChoice, useListChoice, useScaleChoice, useSequenceChoice, useTypeChoice } from "./choice";
@@ -34,6 +35,7 @@ export default function Frames(props: FeaturedProjectsProps) {
   const scale = useScaleChoice();
   const index = useTypeChoice();
   const sequence = sequenceStudies[useSequenceChoice()];
+  if (sequence?.id === "corner") return <Corner {...props} />;
   if (railMode(sequence?.id)) return <Rail key={sequence.id} {...props} mode={sequence.id} />;
   if (sequence) return <SequenceStage key={sequence.id} {...props} mode={sequence.id} />;
   const section = scale < 0 && index < 0 ? listStudies[choice].id : undefined;
