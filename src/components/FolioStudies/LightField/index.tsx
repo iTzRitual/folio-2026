@@ -9,12 +9,13 @@ import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { sweepUniforms } from "@/lib/themeSweep";
 import type { NotesProps } from "../Composition/types";
+import type { Passage } from "../Passage/passage";
 import { causticFragment, fieldVertex, rasterFragment } from "./light";
 import { makeTrail } from "./trail";
 
 const { damp, smoothstep } = MathUtils;
 
-function LightField({ frame, fragment }: NotesProps & { fragment: string }) {
+export function LightField({ frame, fragment, passage }: NotesProps & { fragment: string; passage?: Passage }) {
   const mesh = useRef<Mesh>(null);
   const material = useRef<ShaderMaterial>(null);
   const { size, viewport } = useHeroLayout();
@@ -22,6 +23,7 @@ function LightField({ frame, fragment }: NotesProps & { fragment: string }) {
   const trail = useMemo(() => makeTrail(), []);
   const uniforms = useMemo(() => ({
     ...sweepUniforms,
+    ...passage?.uniforms,
     uTrace: { value: trail.nodes },
     uReach: { value: trail.reach },
     uEnergy: { value: 0 },
@@ -30,7 +32,7 @@ function LightField({ frame, fragment }: NotesProps & { fragment: string }) {
     uLens: { value: new Vector3() },
     uLean: { value: new Vector2() },
     uTime: { value: 0 },
-  }), [trail]);
+  }), [trail, passage]);
   const reactive = fragment !== causticFragment && !reduced;
 
   useEffect(() => {
@@ -50,6 +52,7 @@ function LightField({ frame, fragment }: NotesProps & { fragment: string }) {
       return;
     }
     const dt = Math.min(delta, .08);
+    if (!plane.visible) trail.clear();
     plane.visible = true;
     const height = f.size * SPACE.glass.height * (1 - .81 * f.closing);
     u.uLens.value.set(

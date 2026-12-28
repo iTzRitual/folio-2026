@@ -1,0 +1,110 @@
+import { transmission } from "../LightField/light";
+
+const glass = `
+uniform sampler2D uRoom;
+uniform float uRoomAspect;
+uniform float uReady;
+
+vec2 cameraUV(vec2 uv) {
+  float ratio = (uSize.x / uSize.y) / uRoomAspect;
+  return (uv - .5) * vec2(min(1.,ratio), min(1.,1./ratio)) + .5;
+}
+
+vec3 photograph(vec2 uv, vec2 dispersion) {
+  vec2 p = cameraUV(uv);
+  vec3 scan = vec3(texture2D(uRoom,p+dispersion).r,texture2D(uRoom,p).g,texture2D(uRoom,p-dispersion).b);
+  return scan;
+}
+`;
+
+export const revealFragment = transmission + glass + `
+uniform float uAim;
+uniform float uPress;
+
+void main() {
+  vec3 bg = themeSweptColor(vUv);
+  float paper = smoothstep(.08,.72,bg.r);
+  vec2 metric = uSize / uSize.y;
+  vec2 q = (vUv - uLens.xy) * metric;
+  float grain = dust(gl_FragCoord.xy);
+  vec4 touch = trail();
+  float radius = length(q) / uLens.z;
+  float focus = exp2(-radius * radius * 2.45) * uAim;
+  float strength = smoothstep(.01,.91,touch.w);
+  vec3 color = halo(q, bg, paper);
+  vec2 surface = vUv * uSize;
+  float rib = smoothstep(.81, 1., cos(.99 * (surface.x + .05 * surface.y)));
+  color += mix(.00095, -.008,paper) * (rib - .14);
+  if (uReady > .5 && (touch.w > .001 || focus > .002 || uPress > 0.)) {
+    vec2 n = touch.yz;
+    float wind = uTime * 1.7;
+    vec2 ring = q / uLens.z;
+    float axis = sin(n.x * 5.2 + n.y * 1.8 + sin(n.y * 5. + wind) * .59);
+    float edge = touch.x + .09 * axis + .03 * sin(n.y * 14. + n.x * 3. + wind);
+    float signal = smoothstep(.0,.5,touch.w) * (1. - smoothstep(.48,1.14,edge));
+    float glow = smoothstep(.013, .72, focus) * .51;
+    float hold = uPress * (1. - smoothstep(.43, .5 + uPress * .61, radius)) * .96;
+    float access = max(glow + hold,signal);
+    float glaze = lobe(edge - .62,.102) * strength;
+    float line = lobe(radius - .57 - uPress * .32,.087) * uPress;
+    vec2 refraction = .089 * n + .032 * vec2(axis,sin(n.x * 5. - wind));
+    vec2 warp = strength * refraction + .041 * ring * (focus + hold);
+    vec2 room = mix(vUv, vec2(.5,.52), .13 * strength + .26 * hold);
+    vec3 photo = photograph(room + warp / metric, (.25 + glaze) * .31 * warp / metric);
+    vec3 mist = mix(vec3(.095,.17,.42),vec3(.692,.82,.98),paper);
+    vec3 foil = split(edge - .59,.093,.092);
+    vec3 arc = split(radius - .57 - uPress * .32,.079,.023);
+    vec3 light = photo * (1.13 + .31 * strength) + mist * (.033 + .035 * axis);
+    color = mix(color,light,clamp(access * (.93 + .136 * grain),0.,1.));
+    color += mix(.26,.64,paper) * (foil * glaze + arc * line) * (.8 + grain * .45);
+  }
+  gl_FragColor = vec4(mix(bg,paperFinish(color,.87,paper),uOpenness),1.);
+  #include <colorspace_fragment>
+}
+`;
+
+export const openingFragment = `
+varying vec2 vUv;
+uniform vec3 uLens;
+uniform vec2 uSize;
+uniform float uOpening;
+uniform float uOpacity;
+` + glass + `
+float band(float x, float w) {
+  float q = x / w;
+  return exp2(-q*q);
+}
+
+void main() {
+  float t = uOpening;
+  vec2 metric = uSize / uSize.y;
+  vec2 center = mix(uLens.xy, vec2(.5), smoothstep(.12,1.,t));
+  vec2 q = (vUv - center) * metric;
+  float rise = smoothstep(.0,.78,t);
+  float height = smoothstep(.16,1.,t);
+  float start = uLens.z * .57;
+  vec2 size = vec2(start * .79, start)
+    + vec2(metric.x * .684 * rise, .717 * height);
+  vec2 v = abs(q / size);
+  float p = 2.08 + 2.36 * smoothstep(.1,.77,t);
+  float contour = pow(pow(v.x,p) + pow(v.y,p),1./p);
+  float arc = (1. - t) * sin(v.x * 2.3 - v.y * 4.2 + 5. * t);
+  float d = contour - 1. + arc * .031;
+  float lens = 1. - smoothstep(.48,1.,t);
+  float alpha = (1. - smoothstep(-.143,.085,d)) * smoothstep(.0,.16,t) * uOpacity;
+  if (alpha < .001) discard;
+  float relief = band(d + .14,.14);
+  float face = band(d + .054,.064);
+  vec2 screen = mix(vUv, vec2(.5,.5) + q / metric, lens);
+  vec2 displacement = (vUv - center) * (.22 * lens + dot(q,q) * .4) * lens;
+  vec2 uv = mix(screen,vec2(.5),.44 * lens) + displacement * (.49 + .49 * relief);
+  vec2 prism = q / metric * lens * (.043 + face * .126);
+  vec3 photo = photograph(uv,prism);
+  float rib = .5 + .5 * cos(vUv.y * uSize.y * 2.64);
+  vec3 fire = vec3(band(d + .123,.068),band(d + .092,.068),band(d + .062,.068));
+  vec3 shade = photo * (1. + lens * (.26 - .17 * rib));
+  shade += (fire * .53 + relief * vec3(.16,.26,.56) + .014) * lens;
+  gl_FragColor = vec4(shade,alpha);
+  #include <colorspace_fragment>
+}
+`;

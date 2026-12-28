@@ -7,6 +7,7 @@ import type { LoaderProps } from "@/components/Loader";
 import type { DetailsLayout, PortraitLayoutOptions } from "@/lib/detailsLayout";
 import type { RelayState } from "@/components/FolioStudies/Relay/state";
 import type { Composition, NotesProps } from "@/components/FolioStudies/Composition/types";
+import type { Passage } from "@/components/FolioStudies/Passage/passage";
 import type { portraitCopyLead } from "@/components/FolioStudies/Portrait/motion";
 import type { createReadingSampling } from "@/components/Effects/CustomAberrationReading";
 import type { readingReveal } from "@/components/DetailsScene/ReadingReveal";
@@ -29,6 +30,7 @@ export interface FolioStudy {
   Projects?: ComponentType<FeaturedProjectsProps>;
   composition?: Composition;
   Backdrop?: ComponentType<NotesProps>;
+  passage?: Passage;
   portrait?: PortraitLayoutOptions & { Film: StudyFilm; copyLead: typeof portraitCopyLead };
   relay?: RelayState;
   experienceInset?: (layout: DetailsLayout, ready: boolean) => number;

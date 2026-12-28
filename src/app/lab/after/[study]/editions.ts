@@ -1,2 +1,4 @@
-export const editions = ["core", "glass", "signature", "interval", "counterpoint", "trace", "halo", "raster"] as const;
+export const editions = [
+  "core", "glass", "signature", "interval", "counterpoint", "trace", "halo", "raster", "studio", "ride",
+] as const;
 export type EditionId = (typeof editions)[number];

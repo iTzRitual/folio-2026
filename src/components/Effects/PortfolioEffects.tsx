@@ -121,11 +121,15 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
       if (preview) {
         previewRef.current = null;
         pipeline.setAntialiasingMode("workstation");
-        pipeline.loop.prepare();
+        pipeline.loop.prepare(!!desktopStudy?.passage);
         pipeline.setLoopEnabled(!!loopVariant && !reducedMotion);
         pipeline.setAberrationEnabled(false);
         pipeline.header.setActive(false);
-        preview(() => pipeline.composer.render(0));
+        preview(() => {
+          desktopStudy?.passage?.prepare(camera);
+          pipeline.composer.render(0);
+          desktopStudy?.passage?.capture(gl);
+        });
       }
       pipeline.setAntialiasingMode(workstationSurfaceActive ? "workstation" : "msaa");
       pipeline.setAberrationEnabled(enabled);
@@ -140,6 +144,7 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
         redraw?.invalidate();
         pipeline.composer.render(delta);
       }
+      desktopStudy?.passage?.composite(gl);
     } finally {
       gl.autoClear = autoClear;
     }

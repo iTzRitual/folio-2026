@@ -2,6 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import type { Camera, Group, Object3D } from "three";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import type { CRTDisplayHandle } from "../CRTDisplay";
 import { crtBounce } from "./crtLight";
@@ -51,6 +52,7 @@ type Props = {
 
 export function StudioRoom({ room, screen, portrait, deskY, children }: Props) {
   const { workstation, lighting } = useDebugSettings();
+  const passage = useFolioStudy()?.passage;
   const journey = useContext(SceneJourneyContext);
   const gl = useThree(state => state.gl);
   const surfaces = useRef<Surfaces | null>(null);
@@ -83,11 +85,18 @@ export function StudioRoom({ room, screen, portrait, deskY, children }: Props) {
     const monitor = root.getObjectByName("CRTMonitor");
     if (monitor) bounce.update(camera, root, monitor.scale.x, texture, lighting.mode);
   }
-  useFrame(() => {
+  useLayoutEffect(() => passage?.lighting(lightView));
+  useFrame(({ size }) => {
+    if (passage && !portrait && screen.current && !room.current?.parent?.visible) {
+      passage.wallpaper(screen.current.desktopScene, size);
+    }
     const feed = screen.current?.cameraFeed;
     if (feed?.dirty) lightView(feed.camera, true);
   }, .7);
-  useFrame(({ camera }) => lightView(journey?.contact?.exitView?.camera ?? camera), .8);
+  useFrame(({ camera }) => {
+    passage?.restore();
+    lightView(journey?.contact?.exitView?.camera ?? camera);
+  }, .8);
   return <StudioMaterials value={surfaces}>
     <StudioScreen value={screen}>
       <StudioLighting value={sunlight}><group ref={room}>{children}</group></StudioLighting>

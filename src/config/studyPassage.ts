@@ -1,0 +1,28 @@
+export const PASSAGE = {
+  reveal: {
+    hold: .62,
+    retreat: .29,
+    open: .58,
+    dissolve: .34,
+    readyFrames: 3,
+    timeout: 1.65,
+    step: .075,
+    unlock: .997,
+    threshold: .006,
+  },
+  aim: {
+    response: 8.5,
+    width: .82,
+    floor: 48,
+    enter: .975,
+    rim: 1.165,
+  },
+  screen: {
+    width: 1680,
+    height: 1100,
+  },
+  labels: {
+    studio: { action: "Enter studio", cue: "Hold for studio" },
+    ride: { action: "Ride fingerboard", cue: "Hold to ride" },
+  },
+} as const;

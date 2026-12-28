@@ -8,6 +8,7 @@ import { IMPRINT } from "@/config/studyImprint";
 import { driftInkMask, driftPhase, setDriftFront } from "@/components/RecordContact/drift";
 import { createRecordJourney } from "@/components/RecordContact/camera";
 import { restingScroll } from "@/components/RecordContact/settleScroll";
+import { verifyPassage } from "./passage-contract";
 import { createLetterPose, paperLift, paperEdgeX, paperWidth } from "@/components/RecordContact/letterPose";
 import { DEFAULT_RECORD_FRAME } from "@/config/recordFrame";
 import { focusDesktopMonitor, frameMobileMonitor, workstationToScreen } from "@/lib/workstationFrame";
@@ -351,3 +352,4 @@ for (const aspect of [390 / 844, 1, 16 / 9, 21 / 9]) {
   }
 }
 console.log("PASS: scroll stages, seamless velocity, seven reversible transitions, three drift paths with complete CV coverage and CRT handoff.");
+verifyPassage();

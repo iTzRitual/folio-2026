@@ -46,8 +46,12 @@ export class ScrollLoopEffect extends Effect {
     this.mode = mode;
   }
 
-  prepare() {
+  prepare(showInput = false) {
     this.view = undefined;
+    if (showInput) {
+      this.mode.value = LOOP_VARIANTS.indexOf("return");
+      this.progress.value = 1;
+    }
   }
 
   configure(view: LoopView, variant: LoopVariant, progress: number, reduced: boolean, lowQuality: boolean) {

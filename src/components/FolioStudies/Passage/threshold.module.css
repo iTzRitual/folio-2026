@@ -1,0 +1,62 @@
+.target {
+  position: relative;
+  pointer-events: auto;
+  user-select: none;
+  touch-action: pan-y;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  outline-offset: 6px;
+  color: var(--text-primary, currentColor);
+}
+
+.target:focus-visible:not([data-state="open"]) {
+  outline: 1px solid currentColor;
+}
+
+.target svg,
+.target > span {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  left: 50%;
+  transition: opacity .16s;
+}
+
+.target svg {
+  top: 50%;
+  width: var(--rim);
+  height: var(--rim);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: .8;
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+.target > span {
+  top: calc(50% + var(--rim) * .5 + 6px);
+  transform: translateX(-50%);
+  color: #fff;
+  background: #101013f5;
+  padding: .18em .32em;
+  font: 700 12px/1.1 var(--font-karla), sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .006em;
+  white-space: nowrap;
+}
+
+.target > span span::before { content: "[ "; }
+.target > span span::after { content: " ]"; }
+.target:not(:focus-visible) span span:last-child,
+.target[data-state="charge"] span span:last-child,
+.target:focus-visible:not([data-state="charge"]) span span:first-child { display: none; }
+
+.target:is(:hover, :focus-visible, [data-state="charge"]):not([data-state="open"]) > span,
+.target[data-state="charge"] svg {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .target svg, .target > span { transition: none; }
+}

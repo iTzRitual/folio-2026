@@ -3,14 +3,15 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Group } from "three";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { acquireRootScrollLock, rootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
 import { skateAudio, type SkateAudio } from "@/lib/skate/audio";
 import styles from "../Workstation/sceneAction.module.css";
 import { SceneAction } from "../Workstation/SceneAction";
 import { actionProjection } from "../Workstation/actionProjection";
+import { loadSession } from "./loadSession";
 
 const origin = (): [number, number] => [0, 0];
-const loadSession = () => import("./Session");
 export type SkateFraming = RefObject<{ active: boolean; zoom: number; focused: boolean }>;
 type Session = Awaited<ReturnType<typeof loadSession>>["Session"];
 
@@ -25,14 +26,7 @@ export function Fingerboard({ framing, portrait, supportY, lockRef }: {
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const cleanup = useRef<() => void>(undefined);
-
-  useFrame(({ camera, size }) => {
-    const lens = framing.current;
-    const room = anchor.current?.parent;
-    const enabled = !!room && lens.active && !lens.focused && !lens.zoom && !rootScrollLock.active && !isCaseStudyActive();
-    if (enabled) target.project(room, camera, size.width, size.height);
-    target.place(button.current, enabled);
-  }, .65);
+  const passage = useFolioStudy()?.passage;
 
   useEffect(() => () => cleanup.current?.(), []);
 
@@ -80,6 +74,15 @@ export function Fingerboard({ framing, portrait, supportY, lockRef }: {
       setFailed(true);
     }
   }
+
+  useFrame(({ camera, size }) => {
+    const lens = framing.current;
+    const room = anchor.current?.parent;
+    const enabled = !!room && lens.active && !lens.focused && !lens.zoom && !rootScrollLock.active && !isCaseStudyActive();
+    if (enabled) target.project(room, camera, size.width, size.height);
+    target.place(button.current, enabled);
+    if (enabled && passage?.motion.enterRide()) void launch();
+  }, .65);
 
   return <group name="Fingerboard" position-y={supportY} ref={anchor}>
     <Html calculatePosition={origin} onOcclude={() => {}} wrapperClass="workstation-control-overlay" zIndexRange={[4, 4]}>
