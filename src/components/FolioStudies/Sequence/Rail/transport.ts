@@ -15,7 +15,7 @@ export function railLayout(layout: DetailsLayout, width: number, mode: RailMode)
   const maxHeight = stage.panelHeight - top - foot - em * (L.clearance + L.bottom);
   const height = Math.min(maxHeight, stage.block * L.maxScale, width * size / aspect);
   const step = height * (aspect + gap);
-  const film = mode === "arc" ? 2 * step * arcPoint(.5 * aspect / (aspect + gap), 0) : height * aspect;
+  const film = mode === "arc" || mode === "invert" ? 2 * step * arcPoint(.5 * aspect / (aspect + gap), 0) : height * aspect;
   const y = top + height + foot;
   const arrow = L.arrows * em;
   return { mode, em, top, y, heading, height, film, step, arrow, bottom: y + L.bottom * em };
@@ -173,6 +173,7 @@ export function createTransport(count: number) {
     get focusX() { return focusX; },
     get focusY() { return focusY; },
     get position() { return position; },
+    get speed() { return speed; },
     get bend() { return bend; },
     get active() { return mod(active, count); },
     get dragging() { return !!drag?.moved; },

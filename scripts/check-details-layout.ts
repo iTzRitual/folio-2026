@@ -20,6 +20,7 @@ import { createTransport, railExposure, railLayout, railOffset } from "@/compone
 import { joinPlate, reel } from "@/components/FolioStudies/Sequence/Rail/materials";
 import { foldEdge, foldStep } from "@/components/FolioStudies/Sequence/Rail/fold";
 import { arcPoint, arcStep } from "@/components/FolioStudies/Sequence/Rail/arcStep";
+import { createInversion } from "@/components/FolioStudies/Sequence/Rail/inversion";
 import { createGesture, cursorLayout } from "@/components/FolioStudies/Sequence/Cursors/motion";
 import { projectIndex, projectLane, indexRow } from "@/components/FolioStudies/ProjectList/layout";
 import { createListMotion, moveIndex } from "@/components/FolioStudies/ProjectList/motion";
@@ -307,6 +308,22 @@ for (const shot of reel) {
     }
 }
 for (const hz of [20, 30, 60, 120]) {
+    const forward = createInversion();
+    const reverse = createInversion();
+    const frame = 1 / hz;
+    for (let n = 0; n < hz; n++) assert.equal(forward.update(1.75, frame, false), 0);
+    for (let n = 0; n < hz; n++) {
+        assert.equal(forward.update(5, frame, false), reverse.update(-5, frame, false));
+    }
+    assert.equal(reverse.update(-5, frame, false), 1);
+    assert.equal(reverse.update(-5, frame, true), 0);
+    let blend = 1;
+    for (let n = 0; n < hz; n++) {
+        const next = forward.update(0, frame, false);
+        assert.ok(next >= 0 && next <= blend);
+        blend = next;
+    }
+    assert.equal(blend, 0);
     const turn = createTurn();
     const cursor = createCvSelection();
     for (const index of [0, 3, 1, 4, 2, 0]) {

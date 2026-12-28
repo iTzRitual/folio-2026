@@ -1,13 +1,20 @@
-import { RAIL } from "@/config/studyRail";
+import { RAIL, railModes } from "@/config/studyRail";
 import { SWEEP_GLSL } from "@/lib/themeSweep";
+import { tideSurface } from "./tide";
 
 const A = RAIL.arc;
-export const common = `
+const B = railModes.tide;
+const common = `
 uniform vec4 uPlate;
 uniform vec3 uLane;
 uniform vec2 uAim;
 uniform float uOffset;
 uniform float uSpeed;
+#ifdef INVERT
+uniform vec4 uJoined;
+uniform float uMix;
+varying float vBlend;
+#endif
 varying vec2 vUV;
 varying vec2 vScreen;
 varying float vHeight;
@@ -15,8 +22,11 @@ varying vec4 vArc;
 `;
 
 export const arcVertex = common + `
-void main(){
-  vec2 p = position.xy * uPlate.zw + uPlate.xy;
+#if defined(TIDE) || defined(INVERT)
+${tideSurface}
+#endif
+#ifndef TIDE
+vec3 arcSurface(vec2 p, out vec4 slope){
   float t = uOffset + p.x / uLane.x;
   float a = abs(t);
   float d = max(0., a - ${A.flat});
@@ -39,13 +49,33 @@ void main(){
   y += ${A.pulse} * roll + .016 * (travel - pulse);
   y += uAim.y * (.020 * wing + .016 * x * facing);
   y -= .018 * d;
-  vec4 world = modelMatrix * vec4(x * uLane.x, y, 0., 1.);
+  slope = vec4(t, p.y, k, wing);
+  return vec3(x * uLane.x, y, projection);
+}
+#endif
+
+void main(){
+  vec2 p = position.xy * uPlate.zw + uPlate.xy;
+#ifdef TIDE
+  vec3 surface = tideSurface(p, uLane, vArc);
+#else
+  vec3 surface = arcSurface(p, vArc);
+#ifdef INVERT
+  vec2 part = position.xy * uJoined.zw + uJoined.xy;
+  vec4 flow;
+  vec3 band = tideSurface(part, vec3(${B.aspect}, ${B.depth}, ${B.bend}), flow);
+  float wave = cos(3.3 * vArc.x + ${RAIL.invert.sweep}*uSpeed);
+  vBlend = uMix + ${RAIL.invert.response} * uMix * (1.-uMix) * wave;
+  surface = mix(surface, band, vBlend);
+  vArc = mix(vArc, flow, vBlend);
+#endif
+#endif
+  vec4 world = modelMatrix * vec4(surface.xy, 0., 1.);
   vec4 eye = viewMatrix * world;
-  gl_Position = projectionMatrix * vec4(eye.xyz / max(.36,projection), 1.);
+  gl_Position = projectionMatrix * vec4(eye.xyz / max(.36,surface.z), 1.);
   vHeight = world.y;
   vScreen = .5 + .5 * gl_Position.xy / gl_Position.w;
   vUV = uv;
-  vArc = vec4(t, p.y, k, wing);
 }
 `;
 
@@ -69,9 +99,15 @@ void main(){
   vec2 p = vUV - .5;
   float corner = min(${RAIL.surface.rounding}, min(uPlate.z,uPlate.w) * .084);
   vec2 q = (abs(p)-.5) * uPlate.zw + corner;
+#ifdef INVERT
+  corner *= 1. - smoothstep(.33,.99,vBlend);
+  q = (abs(p)-.5) * uPlate.zw + corner;
+#endif
   float edge = corner - length(max(q, vec2(0.))) - min(0.,max(q.x, q.y));
 #ifdef TIDE
   edge = .5 - abs(vArc.y);
+#elif defined(INVERT)
+  edge = mix(edge, .5 - abs(vArc.y), smoothstep(.91,1.,vBlend));
 #endif
   float aa = max(fwidth(edge), .0004);
   float rise = (vHeight-uCurlFoldY) / uCurlFadeEndRise;
@@ -102,9 +138,12 @@ void main(){
     image.b = texture2D(uPoster, f - ab).b;
   }
   if (uPlay > .001) image = mix(image, texture2D(uLoop,f).rgb, uPlay);
-#ifdef TIDE
+#if defined(TIDE) || defined(INVERT)
   float flare = smoothstep(.44, .96, abs(x));
   float streak = flare * (.48 + speed * .52);
+  #ifdef INVERT
+  streak *= vBlend;
+  #endif
   if (streak > .006) {
     vec2 spread = vec2(side, y * 1.5) * uCrop.zw;
     vec2 delta = spread * streak * ${RAIL.tide.blur};
@@ -130,6 +169,13 @@ void main(){
   float line = lobe(edge-.0026, .0014 + aa*.28);
   image += (tint*fresnel + dispersion * .127 * (k + .42*speed)) * (1. - .42*light);
   image += tint * line * (.052 + .32 * lobe(stripe, .136) + .16*bend);
+#ifdef INVERT
+  float front = 4.*vBlend*(1.-vBlend);
+  float glassX = x + side * (.14*y + .36 - .92*vBlend);
+  float flicker = lobe(glassX, .079) * front;
+  vec3 band = vec3(lobe(glassX+.025,.018), lobe(glassX,.017), lobe(glassX-.027,.019));
+  image += .072 * tint * flicker + .057 * band * front;
+#endif
   gl_FragColor = sRGBTransferEOTF(vec4(clamp(image, 0., 1.), alpha));
   #include <colorspace_fragment>
 }

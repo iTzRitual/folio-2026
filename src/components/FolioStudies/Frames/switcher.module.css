@@ -21,6 +21,11 @@
   display: none;
 }
 
+.bar.sequence {
+  width: max-content;
+  white-space: nowrap;
+}
+
 .bar button {
   display: grid;
   place-items: center;
@@ -106,13 +111,22 @@
   display: none;
 }
 
-@media (max-width: 1030px) {
+@media (max-width: 1190px) {
   .bar.sequence,
+  .bar.sequence .lists button {
+    font-size: 13px;
+  }
+  .bar.sequence .lists button {
+    padding: 0 7px;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 1030px) {
   .bar:has(.lists + .lists) {
     font-size: 13px;
   }
 
-  .bar.sequence .lists button,
   .bar:has(.lists + .lists) .lists button {
     padding: 0 7px;
     gap: 4px;

@@ -18,7 +18,7 @@ export function SequenceSwitcher({ current }: { current: number }) {
       if (event.key === "h") setCollapsed(value => !value);
       const n = sequenceStudies.length;
       const i = event.key === "ArrowLeft" ? (current + n - 1) % n :
-        event.key === "ArrowRight" ? (current + 1) % n : Number(event.key) - 1;
+        event.key === "ArrowRight" ? (current + 1) % n : event.key === "0" ? 9 : Number(event.key) - 1;
       if (Number.isInteger(i) && sequenceStudies[i]) {
         event.preventDefault();
         chooseSequence(i);
@@ -37,9 +37,9 @@ export function SequenceSwitcher({ current }: { current: number }) {
     <nav className={`${styles.bar} ${styles.sequence}`} data-collapsed={collapsed} lang="pl" aria-label="Projekty w ruchu">
       {!collapsed && <div className={styles.lists}>
         {sequenceStudies.map((item, i) => (
-          <button key={item.id} type="button" aria-pressed={i === current} aria-keyshortcuts={String(i + 1)}
+          <button key={item.id} type="button" aria-pressed={i === current} aria-keyshortcuts={String((i + 1) % 10)}
             onClick={() => chooseSequence(i)}>
-            <span>{i + 1}</span>{item.name}
+            <span>{(i + 1) % 10}</span>{item.name}
           </button>
         ))}
       </div>}

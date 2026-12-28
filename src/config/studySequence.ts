@@ -8,6 +8,7 @@ export const sequenceStudies = [
   { id: "fold", name: "Harmonijka" },
   { id: "arc", name: "Panorama II" },
   { id: "tide", name: "Wstęga" },
+  { id: "invert", name: "Inwersja" },
 ] as const;
 
 export type Sequence = typeof sequenceStudies[number]["id"];

@@ -30,7 +30,7 @@ export function Gesture({ grid, motion, gate }: Props) {
   const direction = (x: number) => {
     const dx = x - size.width / 2;
     if (fold) return foldStep(dx / width, motion.focusX, motion.bend);
-    if (grid.mode === "arc") return arcStep(dx / width, motion.focusX);
+    if (grid.mode === "arc" || grid.mode === "invert") return arcStep(dx / width, motion.focusX);
     return Math.abs(dx) > boundary ? Math.sign(dx) : 0;
   };
 
