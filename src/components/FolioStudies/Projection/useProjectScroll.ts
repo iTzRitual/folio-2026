@@ -8,6 +8,7 @@ import { projectsData } from "@/data/content";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { advanceCvSelection, createCvSelection } from "@/lib/cvPreview";
 import { curlUniforms } from "@/lib/detailsCurl";
+import { detailsEntryOffset } from "@/lib/detailsLayout";
 import { projectScroll } from "@/lib/projectScroll";
 
 export function useProjectScroll({ layout, top, startTrigger }: FeaturedProjectsProps, bottom: number,
@@ -23,14 +24,15 @@ export function useProjectScroll({ layout, top, startTrigger }: FeaturedProjects
   useFrame((_, dt) => {
     const node = group.current;
     if (!node) return;
-    const distance = detailsScrollRef.current - layout.sections.projects.headingY;
+    const entry = detailsEntryOffset(viewport.height, progressRef.current);
+    const distance = detailsScrollRef.current - layout.sections.projects.headingY - entry / unit;
     const state = selection.current;
     const count = projectsData.length;
     const scroll = projectScroll(distance, stage, pitch, count - 1, state.candidate);
     const origin = viewport.height / 2 - (stage.topInset - distance + scroll.offset) * unit;
     node.position.y = top - scroll.offset * unit;
     const edge = visibleTop?.() ?? curlUniforms.uCurlFoldY.value;
-    node.visible = startTrigger && progressRef.current >= .99 && revealProgressRef.current <= .001 &&
+    node.visible = startTrigger && revealProgressRef.current <= .001 &&
       origin > -viewport.height / 2 && origin - bottom * unit < edge;
     gate.current.visible = node.visible;
     if (!node.visible) {
