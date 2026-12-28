@@ -62,7 +62,7 @@ export function LightField({ frame, fragment, passage }: NotesProps & { fragment
     const energy = reactive ? trail.advance(dt, size.width / size.height) : 0;
     plane.visible = halo > .001 || energy > 0;
     if (!plane.visible) return;
-    const height = f.size * SPACE.glass.height * (1 - .81 * f.closing);
+    const height = f.glassHeight;
     u.uLens.value.set(
       .5 + (f.glassX + height * SPACE.glass.offsetX) / viewport.width,
       .5 + (f.glassY + height * SPACE.glass.offsetY) / viewport.height,

@@ -50,6 +50,7 @@ export function compose(layout: HeroLayoutContextType) {
         surname: surname(edge, size, gap),
         glassX: edge + gap * size / 2,
         glassY: y - size * capCenter,
+        glassHeight: size * SPACE.glass.height * (1 - SPACE.glass.shrink * closing),
       };
     },
   };

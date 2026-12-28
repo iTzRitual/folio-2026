@@ -14,6 +14,7 @@ import { FOIL } from "@/config/studyFoil";
 import { advanceSplit, counterPose, meterPose, powerPose, scanPosition, spacePose } from "@/components/FolioStudies/Power/motion";
 import { ENTRANCE } from "@/config/studyEntrance";
 import { first as givenName, spaceTitle } from "@/components/FolioStudies/Space/layout";
+import { createArrival } from "@/components/FolioStudies/Space/arrival";
 import { OFFSET } from "@/config/studyOffset";
 import { SPACE } from "@/config/studySpace";
 import { POWER } from "@/config/studyPower";
@@ -616,6 +617,33 @@ for (const [width, height] of [[390, 844], [980, 768], [1360, 850], [1920, 820],
   }
 }
 console.log("PASS: CRT percentage opens into the hero hint at the same right edge before transferring to WebGL.");
+
+for (const height of [720, 900, 1080]) {
+  const home = createArrival();
+  const limit = height * 9;
+  const near = height * .11;
+  const rest = SPACE.arrival.idleMs + 1;
+  const settle = (target: number, t: number, block = false) => home.settle(target, target, limit, height, t * rest, block);
+  assert.equal(settle(near, 0), false);
+  assert.equal(settle(near, 1), false);
+  assert.equal(settle(height, 2), false);
+  assert.equal(settle(near, 3), false);
+  assert.equal(settle(near, 4), true);
+  assert.equal(settle(near, 5), false);
+  assert.equal(settle(limit - near, 6), false);
+  assert.equal(settle(-near, 7), true);
+  assert.equal(settle(near, 8), false);
+  assert.equal(settle(near, 9, true), false);
+  assert.equal(settle(near, 10), false);
+  assert.equal(settle(near / 2, 11), false);
+  assert.equal(settle(height / 3, 12), false);
+  assert.equal(settle(height / 3, 13), false);
+  assert.equal(home.wheel(height, -2 * height, limit, 0), -height);
+  assert.equal(home.wheel(0, -near, limit, 10), 0);
+  assert.equal(home.wheel(0, -height, limit, rest + 10), -height);
+  assert.equal(home.wheel(limit - near, height, limit, rest + 20), height);
+}
+console.log("PASS: Returning to the glass hero catches wheel overshoot and settles near both sides of the page seam.");
 
 for (const [width, height] of [[320, 640], [390, 844], [1360, 850], [1920, 1080], [3440, 1080]]) {
   const layout = typeset(width, height);

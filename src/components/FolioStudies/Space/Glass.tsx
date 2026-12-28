@@ -97,7 +97,7 @@ export function Glass({ frame, reduced, signal }: GlassProps) {
       + (reduced ? 0 : glass.turn * f.closing);
     const pitch = glass.pitch - motion * (glass.cursorPitch * target.y + glass.drift * Math.sin(time * 1.3));
     const roll = glass.roll * (reduced ? 1 : 1 - f.closing) + motion * glass.drift * .5 * Math.sin(time * .86);
-    const height = f.size * glass.height * (1 - .81 * f.closing);
+    const height = f.glassHeight;
     const scale = height / surface.height;
     node.rotation.set(pitch, yaw, roll, "ZXY");
     node.position.set(

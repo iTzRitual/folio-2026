@@ -8,6 +8,7 @@ import type { LenisOptions } from "lenis";
 import { ReactLenis } from "lenis/react";
 import { Loader, type LoaderHandle } from "@/components/Loader";
 import { SpaceOpening } from "@/components/FolioStudies/Space/Opening";
+import { withHeroArrival } from "@/components/FolioStudies/Space/arrival";
 import { useInputMode } from "@/hooks/useInputMode";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { NoJsContent } from "@/components/NoJs/NoJsContent";
@@ -93,7 +94,10 @@ function Portfolio({ Scene = DynamicScene }: { Scene?: typeof DynamicScene }) {
             return { ...DEBUG_DEFAULTS, lighting: { ...DEBUG_DEFAULTS.lighting, sky } };
         });
     const bioVariant = debugSettings.bio.variant;
-    const stop = useMemo(() => createDeskStop(), []);
+    const stop = useMemo(() => {
+        const desk = createDeskStop();
+        return Scene === StudioScene ? withHeroArrival(desk) : desk;
+    }, [Scene]);
     const { lenisRef, overflowViewports } = usePageScrollRuntime({
         enabled: !rendererFailed,
         loopEnabled,

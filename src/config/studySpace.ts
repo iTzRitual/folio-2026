@@ -12,6 +12,7 @@ export const SPACE = {
     firstAdvance: 3.051,
   },
   center: .481,
+  arrival: { idleMs: 165, seconds: .4 },
   gap: 1.415,
   roles: .0168,
   captionTravel: .28,
@@ -48,6 +49,7 @@ export const SPACE = {
   },
   glass: {
     height: 1.3625,
+    shrink: .81,
     offsetX: .026,
     offsetY: -.015,
     pitch: .055,

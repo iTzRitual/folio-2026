@@ -63,7 +63,7 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
     const hit = target.current;
     if (!node || !f || !hit) return;
     const info = last.current;
-    const enabled = f.entry > aim.enter && f.progress < reveal.threshold && f.alpha > aim.enter
+    const enabled = f.entry > aim.enter && f.progress < (style ? SPACE.close.fade : reveal.threshold) && f.alpha > aim.enter
       && loopProgressRef.current === 0 && !rootScrollLock.active && passage.ready();
     const arrived = revealProgressRef.current >= reveal.unlock;
     if (motion.phase === "rest") info.direct = false;
@@ -75,7 +75,7 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
     if (info.phase !== motion.phase) {
       hit.dataset.state = info.phase = motion.phase;
     }
-    const height = f.size * SPACE.glass.height;
+    const height = f.glassHeight;
     const x = f.glassX + height * SPACE.glass.offsetX;
     const y = f.glassY + height * SPACE.glass.offsetY;
     if (visible) {
