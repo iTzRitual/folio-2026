@@ -839,7 +839,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
 
     previousRevealRef.current = scrollReveal;
     const handheld = portrait && reveal >= CONFIG.workstation.BROWSER_REVEAL_START;
-    updateSurface(handheld ? 1 : crtMorph(reveal, prefersReducedMotion));
+    updateSurface(handheld ? 1 : crtMorph(reveal, prefersReducedMotion, crtScreenRef.current?.preparingFrame));
     const hideHtmlOverlays = reveal >= CONFIG.workstation.BROWSER_REVEAL_START;
 
     syncOverlayRoot(hideHtmlOverlays && events.connected instanceof HTMLElement ? events.connected : null);

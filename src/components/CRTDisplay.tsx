@@ -158,6 +158,7 @@ export type CRTDisplayHandle = {
   readonly cameraFeed: CameraFeed | null;
   setCameraFeed(feed: CameraFeed | null): void;
   light: THREE.Texture;
+  readonly preparingFrame: boolean;
   prepareFrame(onRendered: () => void): void;
   mapContentUv(source: THREE.Vector2, target: THREE.Vector2): boolean;
 };
@@ -237,6 +238,7 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
       get cameraFeed() { return feedRef.current; },
       setCameraFeed: feed => { feedRef.current = feed; },
       light: resources.light.texture,
+      get preparingFrame() { return warmFrame.current !== null; },
       prepareFrame: onRendered => { warmFrame.current = onRendered; },
       mapContentUv: (source, target) =>
         mapMonitorScreenUv(source, target, monitorUniforms),
@@ -312,7 +314,7 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
       screenCamera.bottom = cameraBottom;
       screenCamera.updateProjectionMatrix();
     }
-    material.uniforms.amount.value = crtMorph(revealProgressRef.current, reducedMotion);
+    material.uniforms.amount.value = crtMorph(revealProgressRef.current, reducedMotion, !!onRendered);
     const [center, right, top] = projectedCorners;
     meshRef.current.localToWorld(center.set(0, 0, 0)).project(mainCamera);
     meshRef.current.localToWorld(right.set(width / 2, 0, 0)).project(mainCamera);

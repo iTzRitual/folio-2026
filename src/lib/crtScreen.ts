@@ -24,8 +24,8 @@ export function getCRTReferenceFrame(model: Object3D) {
   };
 }
 
-export function crtMorph(reveal: number, reducedMotion: boolean) {
-  return reducedMotion ? 1 : MathUtils.smoothstep(reveal,
+export function crtMorph(reveal: number, reducedMotion: boolean, preparingFrame = false) {
+  return reducedMotion || preparingFrame ? 1 : MathUtils.smoothstep(reveal,
     CONFIG.workstation.BROWSER_REVEAL_START, CONFIG.workstation.CRT_MORPH_END);
 }
 

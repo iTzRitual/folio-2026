@@ -17,7 +17,7 @@ function moduleFromSource(file, dependencies = {}) {
 }
 const { CONFIG } = moduleFromSource("src/config/constants.ts");
 const { phonePose, workstationReveal } = moduleFromSource("src/lib/phoneReveal.ts", { three: THREE, "@/config/constants": { CONFIG } });
-const { getCRTReferenceFrame } = moduleFromSource("src/lib/crtScreen.ts", { three: THREE, "@/config/constants": { CONFIG } });
+const { crtMorph, getCRTReferenceFrame } = moduleFromSource("src/lib/crtScreen.ts", { three: THREE, "@/config/constants": { CONFIG } });
 const { workstationToScreen, createWorkstationCameraPath, workstationCameraProgress, frameMobileMonitor, mobileMonitorWidth, mobileSpeakers, tabletFactor } = moduleFromSource("src/lib/workstationFrame.ts", { three: THREE, "@/config/constants": { CONFIG } });
 const { applyCaseStudyCamera } = moduleFromSource("src/lib/caseStudyCamera.ts", { three: THREE, "@/config/constants": { CONFIG } });
 function boundsModel(file) {
@@ -159,6 +159,14 @@ checkRecordPlayer(turntable.clone());
 
 const frame = getCRTReferenceFrame(crt);
 const C = CONFIG.workstation;
+const halfway = (C.BROWSER_REVEAL_START + C.CRT_MORPH_END) / 2;
+assert.equal(crtMorph(0, false), 0);
+assert(Math.abs(crtMorph(halfway, false) - 0.5) < 1e-6);
+assert.equal(crtMorph(1, false), 1);
+for (const reveal of [0, C.BROWSER_REVEAL_START, halfway, 1]) {
+  assert.equal(crtMorph(reveal, false, true), crtMorph(1, false), "The studio snapshot uses the live CRT bezel and curvature");
+  assert.equal(crtMorph(reveal, true), 1);
+}
 const skateboard = boundsModel(`public${C.SKATEBOARD_MODEL_URL}`);
 assert(skateboard.getObjectByName("Skateboard_Deck"), "Wall skateboard loads the finished deck");
 const deckBounds = new THREE.Box3().setFromObject(skateboard.getObjectByName("Skateboard_Deck"));
