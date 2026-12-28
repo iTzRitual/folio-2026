@@ -24,8 +24,10 @@ export default function FeaturedRail(props: FeaturedProjectsProps) {
   return <Rail {...props} {...featuredRail} />;
 }
 
-export function Rail(props: FeaturedProjectsProps & { mode: RailMode; treatment: number; stopped: boolean; straighten?: boolean }) {
-  const { leftX, top, startTrigger, layout, mode, treatment, stopped, straighten = true } = props;
+export function Rail(props: FeaturedProjectsProps & {
+  mode: RailMode; treatment: number; stopped: boolean; straighten?: boolean; rounded?: boolean;
+}) {
+  const { leftX, top, startTrigger, layout, mode, treatment, stopped, straighten = true, rounded = true } = props;
   const { pxTo3DWidth: unit, viewport, size } = useHeroLayout();
   const width = -2 * leftX / unit;
   const grid = railLayout(layout, width, mode);
@@ -51,7 +53,7 @@ export function Rail(props: FeaturedProjectsProps & { mode: RailMode; treatment:
     const folded = (origin - curlUniforms.uCurlFoldY.value) / unit - grid.top;
     const level = mode === "finite" && straighten && !reduced ?
       MathUtils.smoothstep(folded / grid.height, 0, RAIL.coast.levelEnd) : 0;
-    film.spine.refresh(grid, size.width, motion, unfold, level);
+    film.spine.refresh(grid, size.width, motion, unfold, level, rounded);
     return active;
   }, floating ? curlScrimCoverY : undefined);
 

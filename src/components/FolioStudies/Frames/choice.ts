@@ -75,11 +75,20 @@ function straightenExit() {
   return new URLSearchParams(location.search).get("exit") !== "curve";
 }
 
+function roundedProfile() {
+  return new URLSearchParams(location.search).get("profile") !== "original";
+}
+
+export function toggleProfile() {
+  choose("profile", roundedProfile() ? "original" : "rounded");
+}
+
 export function useCoastOptions() {
   const treatment = useSyncExternalStore(subscribe, finish, () => finishIndex(null));
   const stopped = useSyncExternalStore(subscribe, paused, () => false);
   const straighten = useSyncExternalStore(subscribe, straightenExit, () => true);
-  return { treatment, stopped, straighten };
+  const rounded = useSyncExternalStore(subscribe, roundedProfile, () => true);
+  return { treatment, stopped, straighten, rounded };
 }
 
 export function chooseFinish(id: string) {

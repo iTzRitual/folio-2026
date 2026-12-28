@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { sequenceIndex, sequenceKey, sequenceStudies } from "@/config/studySequence";
 import { finishes } from "@/config/studyRail";
 import { mobileComposition } from "@/lib/mobileComposition";
-import { chooseFinish, chooseSequence, toggleCoast, useCoastOptions } from "./choice";
+import { chooseFinish, chooseSequence, toggleCoast, toggleProfile, useCoastOptions } from "./choice";
 import styles from "./switcher.module.css";
 
 export function SequenceSwitcher({ current }: { current: number }) {
@@ -10,7 +10,7 @@ export function SequenceSwitcher({ current }: { current: number }) {
   const [compact, setCompact] = useState(false);
   const finite = sequenceStudies[current]?.id === "finite";
   const coast = finite || sequenceStudies[current]?.id === "coast";
-  const { treatment, stopped, straighten } = useCoastOptions();
+  const { treatment, stopped, straighten, rounded } = useCoastOptions();
   useEffect(() => {
     const resize = () => setCompact(mobileComposition(innerWidth, innerHeight).compact);
     function press(event: KeyboardEvent) {
@@ -22,6 +22,7 @@ export function SequenceSwitcher({ current }: { current: number }) {
       if (document.querySelector("[data-project-controls]") && event.key.startsWith("Arrow")) return;
       if (event.key === "h") setCollapsed(value => !value);
       if (coast) {
+        if (finite && event.key === "r") toggleProfile();
         const preset = finishes.find(item => item.key === event.key.toUpperCase());
         if (preset) chooseFinish(preset.id);
         if (event.code === "Space" && !(event.target instanceof Element && event.target.closest("button,a"))) {
@@ -61,6 +62,9 @@ export function SequenceSwitcher({ current }: { current: number }) {
             <span>{item.key}</span>{item.name}
           </button>
         ))}
+        {finite && <button type="button" aria-keyshortcuts="R" aria-pressed={rounded} onClick={toggleProfile}>
+          <span>R</span>Łagodny łuk
+        </button>}
         <button type="button" aria-keyshortcuts="Space" aria-pressed={finite ? straighten : undefined} onClick={() => toggleCoast(finite)}>
           {finite ? "Prostowanie" : stopped ? "Wznów" : "Pauza"}
         </button>

@@ -259,6 +259,26 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
                     }
                 }
                 const curve = spine.values.slice();
+                const curvature = () => {
+                    let peak = 0;
+                    for (let k = -30; k <= 30; k++) {
+                        const t = k * .05;
+                        const change = spine.x(t - .05, 2) - 2 * spine.x(t, 2) + spine.x(t + .05, 2);
+                        peak = Math.max(peak, Math.abs(change));
+                    }
+                    return peak;
+                };
+                const smoothPeak = curvature();
+                const left = spine.x(-half, 0);
+                const right = spine.x(half, 0);
+                assert.equal(spine.x(0, 2), 1);
+                assert.ok(spine.x(.15, 2) < .999 && spine.x(-.15, 2) < .999);
+                spine.refresh(rail, viewportWidth, motion, 1, 0, false);
+                assert.ok(smoothPeak < curvature() * .6);
+                assert.equal(spine.x(0, 2), 1);
+                assert.equal(spine.x(-half, 0), left);
+                assert.equal(spine.x(half, 0), right);
+                spine.refresh(rail, viewportWidth, motion, 1);
                 const height = spine.x(-2, 2);
                 spine.refresh(rail, viewportWidth, motion, 1, .5);
                 assert.ok(Math.abs(spine.x(-2, 2) - (height + RAIL.coast.levelScale) * .5) < 1e-5);

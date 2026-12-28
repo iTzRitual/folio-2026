@@ -16,6 +16,47 @@ function shoulder(d: number) {
   return d - back + back / (1 + C.compression * back);
 }
 
+function profile(length: number) {
+  const back = Math.max(0, length - C.shoulder);
+  const d = Math.max(0, length - C.flat);
+  const recede = d - Math.max(0, d - C.turn) * .45;
+  return {
+    back,
+    near: .91 * back * (1 - Math.exp(-5 * back)),
+    far: C.scale * recede * (1 - Math.exp(-3.7 * d)),
+  };
+}
+
+function smoothProfile(length: number) {
+  const radius = Math.ceil(3 * C.smoothing * density);
+  let back = 0, near = 0, far = 0, total = 0;
+  for (let i = -radius; i <= radius; i++) {
+    const offset = i / density;
+    const weight = Math.exp(-.5 * (offset / C.smoothing) ** 2);
+    const p = profile(Math.abs(length + offset));
+    back += weight * p.back;
+    near += weight * p.near;
+    far += weight * p.far;
+    total += weight;
+  }
+  return { back: back / total, near: near / total, far: far / total };
+}
+
+const center = smoothProfile(0);
+const knots = Array.from({ length: C.knots }, (_, i) => {
+  const t = C.start + i / density;
+  const length = Math.abs(t);
+  const d = Math.max(0, length - C.flat);
+  const compressed = Math.min(length, C.flat) + Math.log1p(C.depth * Math.min(C.turn, d)) / C.depth +
+    Math.max(0, d - C.turn) / (1 + C.depth * C.turn);
+  const rounded = smoothProfile(length);
+  const correction = 1 - smoothstep(length, 0, C.turn);
+  rounded.back -= correction * center.back;
+  rounded.near -= correction * center.near;
+  rounded.far -= correction * center.far;
+  return { t, length, wide: shoulder(length), compressed, original: profile(length), rounded };
+});
+
 export function coastOffset(i: number, position: number, count: number) {
   return railOffset(position, i + C.bias, count) + C.bias;
 }
@@ -33,7 +74,7 @@ export function createSpine() {
     const a = i * 4 + row;
     return lerp(values[a], values[a + 4], sample - i);
   };
-  function refresh(grid: RailLayout, width: number, motion: Transport, enter: number, straighten = 0) {
+  function refresh(grid: RailLayout, width: number, motion: Transport, enter: number, straighten = 0, round = true) {
     const full = width / (projectProjection * grid.height);
     const { focusX, focusY, bend, position } = motion;
     const power = Math.abs(bend);
@@ -49,18 +90,12 @@ export function createSpine() {
     const flatEdge = margin + halfPlate * stride / full;
     focus = lerp(focus, lerp(flatEdge, 1 - flatEdge, mirror.value), straighten);
     for (let i = 0; i < C.knots; i++) {
-      const t = C.start + i / density;
-      const length = Math.abs(t);
+      const { t, length, wide, compressed, original, rounded } = knots[i];
       const compression = t < 0 ? mirror.value : 1 - mirror.value;
-      const back = Math.max(0, length - C.shoulder);
-      const d = Math.max(0, length - C.flat);
-      const compressed = Math.min(length, C.flat) + Math.log1p(C.depth * Math.min(C.turn, d)) / C.depth +
-        Math.max(0, d - C.turn) / (1 + C.depth * C.turn);
-      const axis = Math.sign(t) * lerp(shoulder(length), compressed, compression);
+      const shape = finite && round ? rounded : original;
+      const axis = Math.sign(t) * lerp(wide, compressed, compression);
       const side = smoothstep(length, .14, 1.52) * compression;
-      const edge = 1 - Math.exp(-3.7 * d);
-      const recede = d - Math.max(0, d - C.turn) * .45;
-      const height = 1 / (1 + lerp(.91 * back * (1 - Math.exp(-5 * back)), C.scale * recede * edge, compression));
+      const height = 1 / (1 + lerp(shape.near, shape.far, compression));
       const lens = Math.exp(-8 * (axis - focusX) ** 2) * (1 - height);
       const spring = Math.sin(axis * 4.3 - bend * .83) * bend;
       const fold = 1 - smoothstep(enter, .18 * side, .82 + .18 * side);
@@ -69,7 +104,7 @@ export function createSpine() {
       const tx = focus + slope * axis + .013 * focusX * (1 - height)
         - .043 * power * Math.sign(t) * side * (1 - smoothstep(length, 1.12, 2.45));
       const far = C.tilt * (1 - height);
-      const lift = far - .027 * back * (1 - compression) + .046 * spring + .041 * focusY * lens;
+      const lift = far - .027 * shape.back * (1 - compression) + .046 * spring + .041 * focusY * lens;
       const angle = fold * (.52 + .2 * smoothstep(t, -.48, .82));
       const index = i * 4;
       values[index] = (focus - .5) * full + lerp((tx - focus + fold * .032 + .013 * spring) * full, t * stride, straighten);
