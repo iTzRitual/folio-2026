@@ -83,18 +83,19 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
     if (!pipeline) return;
     const workstationSurfaceActive = revealProgressRef.current >= CONFIG.workstation.BROWSER_REVEAL_START;
     const looping = loopProgressRef.current > 0 && !isCaseStudyActive();
-    const enabled = !looping && !workstationSurfaceActive && qualityTier !== "low" && !reducedMotion;
+    const pointerIntensity = !workstationSurfaceActive && inputMode === "fine" ? motion.pointerIntensityRef.current : 0;
+    const activeHero = desktopStudy?.heroAberration === "full" && progressRef.current < 1 && pointerIntensity > 0;
+    const enabled = !looping && !workstationSurfaceActive && !reducedMotion && (qualityTier !== "low" || activeHero);
     pipeline.header.configure(headerExclusion.strength, headerExclusion.threshold, headerExclusion.softness);
     const effect = pipeline.aberration;
     const taps = inputMode === "coarse" ? CONFIG.customAberration.SCROLL_TAPS_COARSE : CONFIG.customAberration.SCROLL_TAPS;
     effect.setTaps(Math.min(scrollBlur.taps, affordableTaps(size.width, size.height), taps), sampling);
     const aspect = size.width / size.height;
     effect.setGrid(CONFIG.customAberration.COLUMNS, CONFIG.customAberration.COLUMNS / aspect, aspect);
-    const reading = desktopStudy?.steadyTitle ? 1 : MathUtils.smoothstep(progressRef.current, 0, 1);
+    const reading = desktopStudy?.heroAberration === "reading" ? 1 : MathUtils.smoothstep(progressRef.current, 0, 1);
     const { x, y } = motion.pointerVelocityRef.current;
     const limit = CONFIG.customAberration.READING_POINTER_LIMIT_PX;
     const gain = MathUtils.lerp(1, limit / Math.hypot(limit, x * size.width, y * size.height), reading);
-    const pointerIntensity = !workstationSurfaceActive && inputMode === "fine" ? motion.pointerIntensityRef.current : 0;
     effect.setPointer(
       motion.pointerRef.current,
       pointerIntensity,
@@ -104,7 +105,7 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
     const intensity = inputMode === "coarse" ? CONFIG.customAberration.SCROLL_INTENSITY_COARSE : 1;
     const split = scrollBlur.split * intensity * MathUtils.lerp(1, CONFIG.customAberration.READING_SPLIT_MULT, reading);
     effect.setScroll(
-      workstationSurfaceActive ? 0 : motion.scrollVelocityRef.current,
+      workstationSurfaceActive || qualityTier === "low" ? 0 : motion.scrollVelocityRef.current,
       scrollBlur.blur * intensity,
       split,
       scrollBlur.vignetteXWeight,

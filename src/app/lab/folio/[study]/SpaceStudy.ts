@@ -5,5 +5,5 @@ export const spaceStudy: FolioStudy = {
   Hero: lazy(() => import("@/components/FolioStudies/Space")),
   Film: lazy(() => import("@/components/FolioStudies/Optic")),
   hideMobileOrbit: true,
-  steadyTitle: true,
+  heroAberration: "full",
 };

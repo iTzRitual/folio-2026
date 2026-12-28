@@ -18,7 +18,7 @@ const studies: Record<StudyId, FolioStudy | StudyProvider> = {
   axis: {
     Hero: lazy(() => import("@/components/FolioStudies/Axis")),
     hideMobileOrbit: true,
-    steadyTitle: true,
+    heroAberration: "reading",
   },
   prism: { Hero: lazy(() => import("@/components/FolioStudies/Prism")) },
   offset: { Hero: Offset },
@@ -26,7 +26,7 @@ const studies: Record<StudyId, FolioStudy | StudyProvider> = {
     Hero: lazy(() => import("@/components/FolioStudies/Obrys")),
     Film: Optic,
     hideMobileOrbit: true,
-    steadyTitle: true,
+    heroAberration: "reading",
   },
   optic: { Film: Optic },
   space: spaceStudy,

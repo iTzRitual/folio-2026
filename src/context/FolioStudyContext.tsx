@@ -32,7 +32,7 @@ export interface FolioStudy {
   readonly loopShader?: typeof imprint;
   hideOrbit?: boolean;
   hideMobileOrbit?: boolean;
-  steadyTitle?: boolean;
+  heroAberration?: "reading" | "full";
   reading?: typeof readingReveal & { createSampling: typeof createReadingSampling };
 }
 
