@@ -94,7 +94,11 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
       const dy = (lift - spine.label(end, emSize, scale)) * pixels;
       const distance = y + lift * height * unit;
       const visible = alpha > .45 && dx > 1 && x + dx > 0 && x < size.width && !curlAngle(distance) && curlDropOpacity(distance) > .6;
-      if (item.hidden === visible) item.toggleAttribute("hidden", !visible);
+      const tabIndex = i === coast.tabStop ? 0 : -1;
+      if (item.tabIndex !== tabIndex) item.tabIndex = tabIndex;
+      const pending = !visible && tabIndex === 0 && coast.focusing;
+      if (item.hidden === (visible || pending)) item.toggleAttribute("hidden", !visible && !pending);
+      if (pending) item.style.transform = "scale(0)";
       if (item.dataset.active !== String(i === active)) item.dataset.active = String(i === active);
       if (!visible) continue;
       const length = Math.hypot(dx, dy);
@@ -127,19 +131,30 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
       <PortfolioHtml center>
         <div ref={links} role="group" aria-label="Featured Projects" aria-roledescription="carousel" hidden
           data-project-controls="" className="relative pointer-events-none font-karla font-light text-transparent"
-          style={{ width: size.width, height: 0, fontSize: em * projectProjection, letterSpacing: tracking + "em", lineHeight: 1.65 }}
-          onKeyDown={event => {
-            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-            event.preventDefault();
-            coast.transport.step(event.key === "ArrowLeft" ? -1 : 1);
-          }}>
+          style={{ width: size.width, height: 0, fontSize: em * projectProjection, letterSpacing: tracking + "em", lineHeight: 1.65 }}>
           {reel.map(({ project }, i) => (
             <a key={project.slug} data-featured-project={project.slug} href={project.link} target="_blank" rel="noopener noreferrer"
+              aria-keyshortcuts="ArrowLeft ArrowRight"
+              onKeyDown={event => {
+                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || !links.current) return;
+                event.preventDefault();
+                const index = coast.step(event.key === "ArrowLeft" ? -1 : 1, i);
+                const next = links.current.children[index] as HTMLAnchorElement;
+                if (next.hidden) {
+                  next.style.transform = "scale(0)";
+                  next.hidden = false;
+                }
+                event.currentTarget.tabIndex = -1;
+                next.tabIndex = 0;
+                next.focus({ preventScroll: true });
+              }}
               onPointerMove={event => {
                 if (event.pointerType === "mouse") coast.inspect(event.movementX, event.movementY, i, true);
               }}
               onPointerLeave={coast.leave}
-              onFocus={() => coast.hold(i)} onBlur={() => coast.hold(-1)}
+              onFocus={event => { if (event.currentTarget.matches(":focus-visible")) coast.hold(i); }}
+              onBlur={() => coast.hold(-1)}
               className="scene-focus absolute left-0 top-0 pointer-events-auto cursor-pointer whitespace-nowrap"
               style={{ width: (widths[i] + emSize) * pixels, transformOrigin: "0 0", color: "transparent" }}>
               {project.title}

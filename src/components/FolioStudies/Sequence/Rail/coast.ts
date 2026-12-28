@@ -1,6 +1,6 @@
 import { MathUtils } from "three";
 import { RAIL } from "@/config/studyRail";
-import type { Transport } from "./transport";
+import { railOffset, type Transport } from "./transport";
 
 const M = RAIL.motion;
 const C = RAIL.coast;
@@ -51,14 +51,16 @@ export function createCoast(count: number) {
     aimY = clamp(y, -1, 1);
   }
 
-  function step(n: number) {
+  function step(n: number, from?: number) {
     drag = null;
     leave();
     wheelLock = 0;
     direction = Math.sign(n) || direction;
-    target = Math.round(rest > 0 ? target : position) + n;
+    const base = Math.round(rest > 0 ? target : position);
+    target = base + (from === undefined ? 0 : railOffset(from, base, count)) + n;
     rest = C.lead;
     carry = 0;
+    return mod(target, count);
   }
 
   function begin(x: number, t: number) {
@@ -185,8 +187,10 @@ export function createCoast(count: number) {
   };
 
   return {
-    transport, advance: update, inspect, leave,
+    transport, advance: update, inspect, leave, step,
     hold(index: number) { reading = index; },
+    get tabStop() { return reading < 0 ? transport.active : reading; },
+    get focusing() { return rest > 0 && reading === mod(Math.round(target), count); },
     get inspecting() {
       if (reading >= 0) return reading;
       return dwell >= C.dwell && (link || over === transport.active) ? over : -1;

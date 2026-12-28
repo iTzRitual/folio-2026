@@ -398,6 +398,24 @@ for (const hz of [20, 30, 60, 120]) {
     t.align(2, 1);
     run(1, 300, true);
     assert.equal(t.active, 2);
+    current.hold(2);
+    for (const to of [3, 4, 5]) {
+        assert.equal(current.step(1, current.tabStop), to);
+        current.hold(to);
+        assert.equal(current.tabStop, to);
+        assert.ok(current.focusing);
+    }
+    run(1, 300);
+    assert.equal(t.active, 5);
+    assert.equal(current.focusing, false);
+    assert.equal(current.step(-1, 0), 14);
+    current.hold(14);
+    run(1, 300);
+    assert.equal(t.active, 14);
+    assert.equal(current.step(1, 14), 0);
+    current.hold(-1);
+    run(1, 300, true);
+    assert.equal(current.tabStop, 0);
     const forward = createInversion();
     const reverse = createInversion();
     const frame = 1 / hz;
