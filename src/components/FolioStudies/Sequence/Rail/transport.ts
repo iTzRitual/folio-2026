@@ -53,13 +53,20 @@ export function createTransport(count: number) {
   }
   let stationary = 0;
   let previous = 0;
+  let anchor: number | null = null;
+  let shift = 0;
   let active = 0;
+
+  function snap(to: number) {
+    mode = "step";
+    anchor = null;
+    target = to;
+  }
 
   function step(n: number) {
     drag = null;
     const base = mode === "step" ? target : Math.round(position);
-    mode = "step";
-    target = base + n;
+    snap(base + n);
   }
 
   function begin(x: number, time: number) {
@@ -87,8 +94,7 @@ export function createTransport(count: number) {
     drag = null;
     if (!moved) return false;
     const prediction = cancel ? 0 : velocity * M.throw * Math.exp(-M.steer * Math.max(0, time - at) / 1000);
-    target = Math.round(target + MathUtils.clamp(prediction, -M.maxRoll, M.maxRoll));
-    mode = "step";
+    snap(Math.round(target + MathUtils.clamp(prediction, -M.maxRoll, M.maxRoll)));
     return true;
   }
 
@@ -111,18 +117,25 @@ export function createTransport(count: number) {
       position = scroll;
       mode = "scroll";
     }
+    if (mode === "step") {
+      anchor ??= scroll;
+      if (Math.abs(scroll - anchor) > M.resume) {
+        shift = target - anchor;
+        previous = anchor;
+        mode = "scroll";
+      }
+    }
     if (mode === "scroll") {
       stationary = Math.abs(previous - scroll) > M.stop ? 0 : stationary + dt;
       previous = scroll;
-      target = stationary > M.settle ? Math.round(scroll) : scroll;
+      target = stationary > M.settle ? Math.round(scroll + shift) : scroll + shift;
     }
     if (mode === "wheel") {
       timer -= dt;
       if (timer <= 0) {
         const direction = target - wheelStart;
         const skip = Math.abs(direction) > M.wheelStep && Math.abs(direction) < .5;
-        target = skip ? wheelStart + Math.sign(direction) : Math.round(target);
-        mode = "step";
+        snap(skip ? wheelStart + Math.sign(direction) : Math.round(target));
       }
     }
     const before = position;
@@ -148,6 +161,8 @@ export function createTransport(count: number) {
   function clear() {
     drag = null;
     mode = "idle";
+    anchor = null;
+    shift = 0;
     aimX = aimY = focusX = focusY = 0;
     active = position = target = speed = timer = bend = stationary = previous = 0;
   }

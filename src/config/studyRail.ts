@@ -17,7 +17,7 @@ export const RAIL = {
   },
   motion: {
     maxDt: .064, arrival: .14, scroll: 15, steer: 24, drag: 44, throw: .155,
-    settle: .16, threshold: 5, wheelFactor: .93, lock: .115, wheelStep: .13,
+    settle: .16, resume: .115, threshold: 5, wheelFactor: .93, lock: .115, wheelStep: .13,
     maxRoll: 2.25, impulse: 2.83, onset: .52, spring: 12.5, stop: .001,
     hitPadding: .014,
   },

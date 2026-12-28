@@ -313,6 +313,17 @@ for (const hz of [20, 30, 60, 120]) {
     assert.equal(settle(1), 0);
     film.wheel(540, 800);
     assert.equal(settle(1), 1);
+    assert.equal(settle(1.02), 1);
+    assert.equal(settle(2), 2);
+    film.step(5);
+    assert.equal(settle(2), 7);
+    assert.equal(settle(1), 6);
+    assert.equal(settle(0), 5);
+    film.begin(600, 1500);
+    assert.ok(film.pull(0, 1900, 600));
+    assert.ok(film.end(2100));
+    assert.equal(settle(0), 6);
+    assert.equal(settle(1), 7);
     film.clear();
     assert.equal(film.update(2, 1 / hz, true), 2);
     film.step(-1);
