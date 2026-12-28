@@ -111,7 +111,7 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
             motion.begin();
           }}
           onLostPointerCapture={motion.release}
-          onPointerCancel={motion.release} onPointerUp={motion.release}
+          onPointerCancel={motion.cancel} onPointerUp={motion.release}
           onClick={event => { if (!event.detail) motion.begin(true); }}
         >
           <svg width="100%" height="100%" viewBox="0 0 100 100" aria-hidden="true">

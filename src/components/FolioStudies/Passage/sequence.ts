@@ -20,7 +20,8 @@ export function sequence(stop: Stop) {
 
   function begin(skip = false) {
     if (phase !== "rest") return;
-    if (skip) charge = 1;
+    charge = skip ? 1 : 0;
+    amount = 0;
     phase = skip ? "open" : "charge";
     play = stop === "ride";
   }

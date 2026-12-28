@@ -21,6 +21,24 @@ export function verifyPassage() {
     };
 
     for (const to of ["studio", "ride"] as const) {
+      for (const partial of [true, false]) {
+        const { flow, visits, tick } = run(to);
+        const hold = Math.ceil(PASSAGE.reveal.hold * fps);
+        flow.begin();
+        for (let i = 0; i < (partial ? hold - 1 : hold + 2); i++) tick();
+        if (partial) flow.release();
+        else flow.cancel();
+        tick();
+        flow.begin();
+        assert.equal(flow.charge, 0);
+        assert.equal(flow.amount, 0);
+        for (let i = 0; i < hold - 1; i++) tick();
+        assert.equal(flow.phase, "charge");
+        flow.release();
+        for (let i = 0; i < 2 * fps; i++) tick();
+        assert.deepEqual(visits, { desk: 0, ride: 0 });
+      }
+
       for (const reduced of [true, false]) {
         const { flow, visits, tick } = run(to);
         flow.begin();
