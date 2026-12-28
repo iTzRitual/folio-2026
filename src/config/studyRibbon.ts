@@ -1,0 +1,15 @@
+export const RIBBON = {
+  width: .982,
+  bend: .39,
+  perspective: 1.62,
+  gathering: 1.55,
+  sweep: .699,
+  twist: .18,
+  spring: 22,
+  follow: 8,
+  fullSpeed: 10,
+  playAt: .37,
+  posterAt: .63,
+  extent: .54,
+  fade: [-.08, .8],
+} as const;

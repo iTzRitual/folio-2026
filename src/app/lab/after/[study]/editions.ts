@@ -16,6 +16,7 @@ export interface EditionSpec {
   pullback?: boolean;
   quote?: QuoteStudy;
   byline?: BylineStudy;
+  frames?: boolean;
 }
 
 const sheet: EditionSpec = { title: "space", field: "plain", screen: "current", line: "original" };
@@ -50,6 +51,7 @@ const editions = new Map<string, EditionSpec>([
 ]);
 
 export function readEdition(id: string, count?: string | string[], camera?: string | string[]): EditionSpec | undefined {
+  if (id === "frames") return { ...studio, transition: "eject", pullback: true, byline: "even", frames: true };
   const quote = quoteStudies.find(key => id === `read-${key}`);
   if (quote) return { ...studio, transition: "eject", pullback: true, quote };
   const byline = bylineStudies.find(key => id === `byline-${key}`);

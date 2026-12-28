@@ -43,7 +43,7 @@ void main() {
 }
 `;
 
-const common = SWEEP_GLSL + varyings + `
+export const projectionFilm = SWEEP_GLSL + varyings + `
 uniform sampler2D uFrom;
 uniform sampler2D uTo;
 uniform sampler2D uPrintA;
@@ -125,7 +125,7 @@ vec3 bounce(vec2 p) {
 }
 `;
 
-export const plateFragment = common + `
+export const plateFragment = projectionFilm + `
 void main() {
   float alpha = opacity();
   if (alpha < .001) discard;
@@ -169,7 +169,7 @@ void main() {
 }
 `;
 
-export const glassFragment = common + `
+export const projectionStudio = `
 varying vec3 vNormal;
 uniform sampler2D uEnvironment;
 
@@ -185,6 +185,9 @@ vec3 studio(vec3 r) {
        + vec3(.66,.8,1.) * (bar * 1.8 + smoothstep(.47, .94, -r.z) * .49)
        + vec3(.26,.41,.76) * sill;
 }
+`;
+
+export const glassFragment = projectionFilm + projectionStudio + `
 
 void main() {
   float alpha = opacity();

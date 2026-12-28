@@ -1,0 +1,71 @@
+.bar {
+  position: fixed;
+  inset: auto auto max(15px, env(safe-area-inset-bottom)) 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  display: flex;
+  padding: 3px;
+  align-items: center;
+  background: #18181ae8;
+  border: 1px solid #fff3;
+  box-shadow: 0 4px 20px #0001;
+  border-radius: 30px;
+  color: #fafafa;
+  font: 300 15px/1 var(--font-karla), sans-serif;
+  letter-spacing: -.025em;
+  pointer-events: auto;
+  user-select: none;
+}
+
+:global(body:not(:has(div:not([hidden]):not([inert]) > a[data-featured-project][data-active="true"]))) .bar {
+  display: none;
+}
+
+.bar button {
+  display: grid;
+  place-items: center;
+  border-radius: 30px;
+  height: 36px;
+  min-width: 39px;
+  cursor: pointer;
+}
+
+.bar svg {
+  width: 18px;
+  fill: none;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke: currentColor;
+}
+
+.bar button:focus-visible {
+  outline: 2px solid #c3c0ff;
+  outline-offset: -2px;
+}
+
+.bar button:hover {
+  background: #ffffff19;
+}
+
+.choice > span {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 9px;
+  width: 111px;
+}
+
+.index {
+  color: #bfbefb;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar[data-collapsed="true"] button:not(.choice),
+.bar[data-collapsed="true"] strong {
+  display: none;
+}
+
+.bar[data-collapsed="true"] .choice > span {
+  width: auto;
+}

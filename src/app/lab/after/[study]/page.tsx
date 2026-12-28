@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { FrameMeter } from "../FrameMeter";
+import { FrameSwitcher } from "@/components/FolioStudies/Frames/Switcher";
 import { Edition } from "./Edition";
 import { readEdition } from "./editions";
 
@@ -15,5 +16,11 @@ export default async function AfterHours({ params, searchParams }: PageProps<"/l
   const spec = readEdition(study, query.cut, query.camera);
   if (!spec) notFound();
   const measure = query.measure === "1";
-  return <><Edition spec={spec} />{measure && <FrameMeter />}</>;
+  return (
+    <>
+      <Edition spec={spec} />
+      {spec.frames && query.bare !== "1" && <FrameSwitcher />}
+      {measure && <FrameMeter />}
+    </>
+  );
 }

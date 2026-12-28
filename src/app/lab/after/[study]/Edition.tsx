@@ -16,6 +16,7 @@ import Home from "../../../page";
 import type { EditionSpec } from "./editions";
 
 const rooms = lazy(() => import("@/components/FolioStudies/Passage"));
+const frameStudies = lazy(() => import("@/components/FolioStudies/Frames"));
 const backgrounds = {
   plain: undefined,
   halo: lazy(() => import("@/components/FolioStudies/LightField").then(module => ({ default: module.Caustic }))),
@@ -44,7 +45,7 @@ function compose(title: EditionSpec["title"], line: EditionSpec["line"]) {
 
 const transitions = { prism, sync, fracture, burst, phosphor, impulse };
 
-function Sheet({ title, field, screen, line, transition, cut, pullback, quote, byline }: EditionSpec) {
+function Sheet({ title, field, screen, line, transition, cut, pullback, quote, byline, frames }: EditionSpec) {
   const opening = useFolioStudy();
   const passage = useMemo(() => {
     if (field === "wake") return createPassage("studio", true);
@@ -58,11 +59,11 @@ function Sheet({ title, field, screen, line, transition, cut, pullback, quote, b
     ...opening,
     caption: afterCopy[line].pair,
     composition: byline ? bylineLayout(byline) : quote ? quoteLayout(quote) : compose(title, line),
-    Projects: projections[screen],
-    projectAnchor: !quote && !byline,
+    Projects: frames ? frameStudies : projections[screen],
+    projectAnchor: frames || (!quote && !byline),
     Backdrop: backgrounds[field],
     passage,
-  }), [opening, title, field, screen, line, passage, quote, byline]);
+  }), [opening, title, field, screen, line, passage, quote, byline, frames]);
   useEffect(() => () => passage?.dispose(), [passage]);
   return <FolioStudyContext.Provider value={study}><Home /></FolioStudyContext.Provider>;
 }

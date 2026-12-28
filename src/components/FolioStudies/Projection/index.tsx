@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
+import { type ComponentType, useRef } from "react";
 import { type Group } from "three";
 import { DetailsText } from "@/components/DetailsScene/DetailsText";
 import type { FeaturedProjectsProps } from "@/components/ProjectDirections/types";
@@ -16,9 +16,16 @@ import { advanceCvSelection, createCvSelection } from "@/lib/cvPreview";
 import { curlUniforms } from "@/lib/detailsCurl";
 import { projectScroll } from "@/lib/projectScroll";
 import { Lens, type ProjectionView } from "./Lens";
-import { Row } from "./Row";
+import { type ProjectionState, Row } from "./Row";
 
-function Projection({ layout, leftX, top, startTrigger, view }: FeaturedProjectsProps & { view: ProjectionView }) {
+export interface PictureProps extends ProjectionState {
+  height: number;
+  width: number;
+}
+
+type Picture = ProjectionView | ComponentType<PictureProps>;
+
+export function Projection({ layout, leftX, top, startTrigger, view: Preview }: FeaturedProjectsProps & { view: Picture }) {
   const { pxTo3DWidth: unit, viewport, size } = useHeroLayout();
   const { detailsScrollRef, progressRef, revealProgressRef } = useHeroTransition();
   const reduced = usePrefersReducedMotion();
@@ -65,7 +72,11 @@ function Projection({ layout, leftX, top, startTrigger, view }: FeaturedProjects
         </group>
       ))}
       <group position={[width * P.head.x * unit, -centerY * unit, 0]}>
-        <Lens view={view} height={height * unit} selection={selection} gate={gate} reduced={reduced} />
+        {typeof Preview === "string" ? (
+          <Lens view={Preview} height={height * unit} selection={selection} gate={gate} reduced={reduced} />
+        ) : (
+          <Preview width={width * unit} height={height * unit} selection={selection} gate={gate} reduced={reduced} />
+        )}
       </group>
     </group>
   );
