@@ -3,7 +3,7 @@ import { PortfolioEffectPipeline, selectAntialiasingSamples } from "@/components
 import { createPassage, type Transition } from "@/components/FolioStudies/Passage/passage";
 import { prism } from "@/components/FolioStudies/Passage/prism";
 import { sync } from "@/components/FolioStudies/Passage/sync";
-import { fracture, burst, phosphor, impulse, signal as edit } from "@/components/FolioStudies/Passage/Pieces";
+import { fracture, burst, phosphor, impulse, signal as edit, studioEntrance } from "@/components/FolioStudies/Passage/Pieces";
 import { PASSAGE } from "@/config/studyPassage";
 import { WorkstationRedraw } from "@/components/Workstation/WorkstationRedraw";
 import { LoopView } from "@/components/Workstation/LoopView";
@@ -118,7 +118,7 @@ export async function checkEffects(renderer: WebGLRenderer) {
       assert(renderer.autoClear === autoClear, "Disposal must restore renderer autoClear");
     }
     const edits = [
-      edit("tear", "fracture"), edit("eject", "burst"), edit("eject", "fracture", true), edit("recoil", "fracture"),
+      edit("tear", "fracture"), edit("eject", "burst"), edit("eject", "fracture", true), studioEntrance, edit("recoil", "fracture"),
     ];
     const transitions: Transition[] = [prism, sync, fracture, burst, phosphor, impulse, ...edits];
     for (const transition of transitions) {

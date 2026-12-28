@@ -85,3 +85,4 @@ export const fracture: Transition = { style: "fracture", fragment: fractureScene
 export const burst: Transition = { style: "burst", fragment: burstScene, focus, Pieces };
 export const phosphor = signal("phosphor", "fracture");
 export const impulse = signal("impulse", "burst");
+export const studioEntrance = signal("eject", "burst", true);
