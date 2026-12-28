@@ -6,6 +6,7 @@ import { MATCH } from "@/config/studySequence";
 import assert from "node:assert/strict";
 import { Euler, ShaderLib, Vector3, type WebGLProgramParametersWithUniforms } from "three";
 import { CONFIG } from "@/config/constants";
+import { pageScrollEasing } from "@/lib/pageScrollMotion";
 import { COMPOSITION } from "@/config/studyComposition";
 import { closeProfile, frameIndex, frameStudies, profileIndex, profileStudies } from "@/config/studyFrames";
 import { PROJECTION } from "@/config/studyProjection";
@@ -459,6 +460,23 @@ for (const hz of [20, 30, 60, 120]) {
         assert.ok(bounded.position <= before + 1e-5);
     }
     settle(.35, 0);
+    settle(0, 0);
+    for (const goal of [.5, .502, 1.51]) {
+        bounded.align(0, 0);
+        for (let frame = 0; frame < 2 * hz; frame++) {
+            const phase = goal * pageScrollEasing(frame / (hz * CONFIG.scrollTimeline.LENIS_DURATION));
+            const before = bounded.position;
+            finite.advance(phase, 1 / hz, false, phase * 300, false, goal);
+            assert.ok(bounded.position >= before - 1e-5, "A decelerating scroll resolves its final midpoint only once");
+        }
+        assert.equal(bounded.active, Math.round(goal));
+    }
+    bounded.align(0, 0);
+    for (let frame = 0; frame < 3 * hz; frame++) {
+        const phase = frame * .08 / hz;
+        finite.advance(phase, 1 / hz, false, phase * 300);
+    }
+    assert.ok(bounded.position > .2, "Slow continuous movement does not trigger a snap");
     settle(0, 0);
     for (let i = 1; i <= last; i++) settle(i, i);
     assert.equal(finite.step(1, last), last);

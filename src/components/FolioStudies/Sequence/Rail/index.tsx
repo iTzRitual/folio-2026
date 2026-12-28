@@ -1,4 +1,5 @@
 import { useFrame } from "@react-three/fiber";
+import { useLenis } from "lenis/react";
 import { useEffect, useRef, useState } from "react";
 import { MathUtils, type Group } from "three";
 import { DetailsText } from "@/components/DetailsScene/DetailsText";
@@ -41,6 +42,7 @@ export function Rail(props: FeaturedProjectsProps & {
   const running = useRef(motion);
   const [film] = useState(railFilm);
   const { step, travel } = layout.projectStage;
+  const lenis = useLenis();
   const { group, gate, reduced } = useProjectScroll(props, grid.bottom, (distance, dt, reduced, origin) => {
     const scroll = railExposure(distance, step, travel, mode);
     if (running.current !== motion) {
@@ -48,7 +50,9 @@ export function Rail(props: FeaturedProjectsProps & {
       running.current = motion;
     }
     if (!floating) return motion.update(scroll, dt, reduced);
-    const active = coast.advance(scroll, dt, reduced, distance, stopped);
+    const remaining = mode === "finite" && lenis?.isScrolling === "smooth" ? lenis.targetScroll - lenis.animatedScroll : 0;
+    const destination = remaining ? railExposure(distance + remaining, step, travel, mode) : scroll;
+    const active = coast.advance(scroll, dt, reduced, distance, stopped, destination);
     const unfold = reduced ? 1 : MathUtils.clamp(1 + distance / (grid.height * RAIL.coast.unfold), 0, 1);
     const folded = (origin - curlUniforms.uCurlFoldY.value) / unit - grid.top;
     const level = mode === "finite" && straighten && !reduced ?

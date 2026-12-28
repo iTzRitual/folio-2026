@@ -21,6 +21,8 @@ export function createCoast(count: number, finite = false) {
   let rest = 0;
   let stationaryTime = 0;
   let anchor: number | null = null;
+  let destination: number | null = null;
+  let stop = 0;
   let wheelLock = 0;
   let bend = 0;
   let focusX = 0;
@@ -111,20 +113,30 @@ export function createCoast(count: number, finite = false) {
     wheelLock = M.lock;
   }
 
-  function settle(delta: number, dt: number, manual: boolean) {
+  function project(from: number, to: number) {
+    if (from === to) return target;
+    const edge = to > from ? count - 1 : 0;
+    const fraction = Math.min(1, Math.abs((to - from) / (edge - from)));
+    return limit(MathUtils.lerp(target, edge, fraction));
+  }
+
+  function settle(scroll: number, end: number, dt: number, manual: boolean) {
     if (manual) {
       stationaryTime = 0;
-      anchor = null;
+      destination = anchor = null;
       return target;
     }
-    stationaryTime = Math.abs(delta) > dt * C.snapSpeed ? 0 : stationaryTime + dt;
+    const moving = destination === null || Math.abs(end - destination) > 1e-6 || Math.abs(end - scroll) > C.snapReach;
+    destination = end;
+    stationaryTime = moving ? 0 : stationaryTime + dt;
     if (stationaryTime >= M.settle) {
       anchor = target;
-      return Math.round(target);
+      stop = Math.round(project(scroll, end) + 1e-6);
+      return stop;
     }
     if (anchor === null) return target;
-    const stop = Math.round(anchor);
     const travel = target - anchor;
+    if (!travel) return stop;
     const next = stop + Math.sign(travel);
     if (Math.abs(travel) >= Math.abs(next - anchor)) {
       anchor = null;
@@ -133,7 +145,7 @@ export function createCoast(count: number, finite = false) {
     return limit(stop + travel / Math.abs(next - anchor));
   }
 
-  function update(scroll: number, elapsed: number, reduced: boolean, y = scroll, pause = false) {
+  function update(scroll: number, elapsed: number, reduced: boolean, y = scroll, pause = false, end = scroll) {
     const dt = clamp(elapsed, .001, M.maxDt);
     if (previous === null) target = position = limit(scroll);
     const last = previous ?? scroll;
@@ -160,9 +172,7 @@ export function createCoast(count: number, finite = false) {
     if (dwell >= 0) dwell += dt;
     if (finite && !manual) {
       if (delta) {
-        const edge = delta > 0 ? count - 1 : 0;
-        const fraction = Math.min(1, Math.abs(delta / (edge - last)));
-        target = limit(MathUtils.lerp(target, edge, fraction));
+        target = project(last, scroll);
       } else if (dy < 0 && scroll === 0 || dy > 0 && scroll === count - 1) {
         target = scroll;
       }
@@ -179,7 +189,7 @@ export function createCoast(count: number, finite = false) {
         target += carry * dt;
       }
     }
-    const goal = finite ? settle(delta, dt, manual || rest > 0 || reduced) : target;
+    const goal = finite ? settle(scroll, end, dt, manual || rest > 0 || reduced) : target;
     const rate = drag?.moved ? M.drag : wheelLock > 0 ? M.steer : rest > 0 ? M.spring :
       stationaryTime >= M.settle ? C.snapRate : M.scroll;
     const pull = goal - position;
@@ -207,8 +217,8 @@ export function createCoast(count: number, finite = false) {
 
   function clear() {
     previous = distance = drag = null;
-    stationaryTime = 0;
-    anchor = null;
+    stationaryTime = stop = 0;
+    destination = anchor = null;
     direction = 1;
     target = position = speed = carry = bend = rest = wheelLock = 0;
     focusX = focusY = aimX = aimY = 0;
