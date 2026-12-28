@@ -11,11 +11,11 @@ import { projectIndex } from "./layout";
 import { Digit, Marker } from "./Marker";
 import { createListMotion, moveIndex } from "./motion";
 
-function Index({ width, first, pitch, style, type, ...props }: ListProps & { style: ListStyle }) {
+function Index({ width, first, pitch, style, type, body, ...props }: ListProps & { style: ListStyle }) {
   const { pxTo3DWidth: unit } = useHeroLayout();
   const posters = useProjectPreviewTextures();
   const ready = useFontsReady();
-  const layout = useMemo(() => projectIndex(style, width, pitch, ready, type), [style, width, pitch, ready, type]);
+  const layout = useMemo(() => projectIndex(style, width, pitch, ready, type, body), [style, width, pitch, ready, type, body]);
   const [motion] = useState(createListMotion);
   const { gate, selection, reduced } = props;
 

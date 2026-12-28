@@ -22,7 +22,7 @@ export function Marker({ layout, motion, gate }: Props) {
   const { pxTo3DWidth: unit } = useHeroLayout();
   const { style, lane, pitch, inset } = layout;
   const band = style === "reverse";
-  const height = pitch * (band ? L.reverse.height : L.point.diameter);
+  const height = band ? pitch * L.reverse.height : layout.body ? layout.em * L.body.dot : pitch * L.point.diameter;
   const width = band ? lane : height;
   const x = band ? lane / 2 : (inset - height) / 2;
   const shader = useMemo(() => band ? roundedCurlShader({ value: new Vector2(height / width / 2, .5) }) : prismDot,
@@ -37,7 +37,7 @@ export function Marker({ layout, motion, gate }: Props) {
   useFrame(() => {
     const node = group.current;
     if (!gate.current.visible || !node) return;
-    node.position.y = -(motion.cursor - (band ? 0 : L.point.lift)) * pitch * unit;
+    node.position.y = -(motion.cursor - (band || layout.body ? 0 : L.point.lift)) * pitch * unit;
     if (band) {
       const center = node.getWorldPosition(point.current);
       motion.band.value.set(center.x, center.y, width * unit / 2, height * unit / 2);
@@ -75,7 +75,7 @@ export function Digit({ layout, motion, gate, index }: Props & { index: number }
 
   return (
     <group ref={group} position={[(inset - 2 * gap) * unit / 2, 0, 0]}>
-      <Text font={FONTS.karlaExtraBold} fontSize={digit * unit} letterSpacing={tracking}
+      <Text font={layout.body ? FONTS.karlaLight : FONTS.karlaExtraBold} fontSize={digit * unit} letterSpacing={tracking}
         glyphGeometryDetail={CONFIG.detailsCurl.GLYPH_DETAIL} anchorX="center" anchorY="middle">
         {data[index].number}
         <meshBasicMaterial ref={ink} color={color} transparent depthWrite={false} onBeforeCompile={applyCurlShader} />

@@ -8,6 +8,7 @@ import type { FeaturedProjectsProps } from "@/components/ProjectDirections/types
 import { CONFIG, FONTS } from "@/config/constants";
 import { PROJECTION as P } from "@/config/studyProjection";
 import type { IndexType } from "@/config/studyIndexType";
+import type { ListStudy } from "@/config/studyLists";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { projectsData } from "@/data/content";
@@ -18,7 +19,7 @@ import { curlUniforms } from "@/lib/detailsCurl";
 import { projectScroll } from "@/lib/projectScroll";
 import { Lens, type ProjectionView } from "./Lens";
 import { Row } from "./Row";
-import { projectSpacing } from "./spacing";
+import { projectSpacing, sectionColumn, type SectionRow } from "./spacing";
 import type { ProjectionState } from "./types";
 
 export interface PictureProps extends ProjectionState {
@@ -30,6 +31,7 @@ type Picture = ProjectionView | ComponentType<PictureProps>;
 
 export interface ListProps extends ProjectionState {
   type?: IndexType;
+  body?: SectionRow;
   width: number;
   first: number;
   pitch: number;
@@ -45,9 +47,9 @@ export function ProjectRows({ first, ...props }: ListProps) {
   ));
 }
 
-type Props = FeaturedProjectsProps & { view: Picture; listing?: ComponentType<ListProps>; type?: IndexType };
+type Props = FeaturedProjectsProps & { view: Picture; listing?: ComponentType<ListProps>; type?: IndexType; section?: ListStudy };
 
-export function Projection({ layout, leftX, top, startTrigger, view: Preview, listing: Listing = ProjectRows, type }: Props) {
+export function Projection({ layout, leftX, top, startTrigger, view: Preview, listing: Listing = ProjectRows, type, section }: Props) {
   const { pxTo3DWidth: unit, viewport, size } = useHeroLayout();
   const { detailsScrollRef, progressRef, revealProgressRef } = useHeroTransition();
   const reduced = usePrefersReducedMotion();
@@ -55,10 +57,11 @@ export function Projection({ layout, leftX, top, startTrigger, view: Preview, li
   const selection = useRef(createCvSelection());
   const { projectStage: stage, projectLineHeight: pitch } = layout;
   const width = -2 * leftX / unit;
-  const column = useMemo(() => projectSpacing(stage.first, pitch, layout.headingFontSize, type),
-    [stage.first, pitch, layout.headingFontSize, type]);
-  const height = Math.min(stage.block * P.head.fit, size.height * P.head.maxHeight, width * P.head.maxWidth);
-  const centerY = stage.block * P.head.y;
+  const flow = useMemo(() => section ? sectionColumn(layout, width, section) : null, [layout, width, section]);
+  const column = useMemo(() => flow ?? projectSpacing(stage.first, pitch, layout.headingFontSize, type),
+    [stage.first, pitch, layout.headingFontSize, type, flow]);
+  const height = Math.min(stage.block * P.head.fit, size.height * P.head.maxHeight, flow?.limit ?? width * P.head.maxWidth);
+  const centerY = flow?.pictureY ?? stage.block * P.head.y;
   const gate = useRef({ visible: false, position: 0 });
 
   useFrame((_, dt) => {
@@ -88,9 +91,11 @@ export function Projection({ layout, leftX, top, startTrigger, view: Preview, li
         anchorX="left" anchorY="top" calculatedFontSize={column.heading * unit} pixelFontSize={column.heading}
         font={FONTS.karlaLight} fontWeightClass="font-light" role="textPrimary" startTrigger={startTrigger}
         delay={CONFIG.detailsTimings.HEADING_DELAY} letterSpacing={CONFIG.detailsLayout.LETTER_SPACING} />
-      <Listing width={width} first={column.first} pitch={column.pitch} selection={selection} gate={gate} type={column.type}
-        reduced={reduced} startTrigger={startTrigger} />
-      <group position={[width * P.head.x * unit, -centerY * unit, 0]}>
+      <group position={[(flow?.left ?? 0) * unit, 0, 0]}>
+        <Listing width={width} first={column.first} pitch={column.pitch} selection={selection} gate={gate}
+          type={column.type} body={flow?.body} reduced={reduced} startTrigger={startTrigger} />
+      </group>
+      <group position={[(flow?.pictureX ?? width * P.head.x) * unit, -centerY * unit, 0]}>
         {typeof Preview === "string" ? (
           <Lens view={Preview} height={height * unit} selection={selection} gate={gate} reduced={reduced} />
         ) : (

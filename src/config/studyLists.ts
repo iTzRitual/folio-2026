@@ -15,6 +15,12 @@ export function listIndex(param: string | null) {
 }
 
 export const INDEX = {
+  body: {
+    end: .554, pictureX: .795, pictureY: .344, limit: .283,
+    figure: 1.22, note: .76, minNote: 12, inactive: .56, inactiveLight: .82,
+    pitch: 1.62, single: 1.29, gap: .6, dot: .395, caption: 1.08,
+    hanging: { plain: 0, splice: 0, reverse: .8, expand: 0, counter: 2.4, point: .97 },
+  },
   column: .396,
   note: .0139,
   noteTracking: -.031,

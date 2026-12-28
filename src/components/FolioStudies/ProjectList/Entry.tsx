@@ -73,7 +73,7 @@ export function Entry({ layout, row, motion, gate, selection, startTrigger, post
   const shader = useMemo(() => band ? invertOnBand(motion.band) : applyCurlShader, [motion, band]);
   const prism = useMemo(() => style === "point" ? titlePrism(em * unit) : null, [style, em, unit]);
   const last = useRef({ value: -1, before: -1, growth: -1, layout });
-  const noteSize = style === "counter" ? note * .875 : note;
+  const noteSize = style === "counter" && !layout.body ? note * .875 : note;
 
   useFrame((_, dt) => {
     if (!gate.current.visible || !copy.current || !group.current || !title.current || !hit.current) return;
@@ -81,8 +81,9 @@ export function Entry({ layout, row, motion, gate, selection, startTrigger, post
     const value = motion.heights[index];
     const before = motion.before[index];
     const light = mainInk.current && mainInk.current.color.r < .5;
-    const inactive = type?.inactive ?? L[style].inactive;
-    const lightInk = type?.section ? INDEX_TYPE.inkOnPaper : type ? INDEX_TYPE.lightInk : Math.sqrt(inactive);
+    const inactive = layout.body && !band ? L.body.inactive : type?.inactive ?? L[style].inactive;
+    const lightInk = layout.body ? Math.max(inactive, L.body.inactiveLight)
+      : type?.section ? INDEX_TYPE.inkOnPaper : type ? INDEX_TYPE.lightInk : Math.sqrt(inactive);
     const alpha = MathUtils.lerp(light ? lightInk : inactive, 1, value);
     if (mainInk.current) mainInk.current.opacity = alpha;
     if (tailInk.current) tailInk.current.opacity = alpha;
@@ -95,7 +96,7 @@ export function Entry({ layout, row, motion, gate, selection, startTrigger, post
     }
     const old = last.current;
     let growth = value;
-    if (expanded && lite && old.growth >= 0 && value > old.growth && !selection.current.focused) {
+    if (!layout.body && expanded && lite && old.growth >= 0 && value > old.growth && !selection.current.focused) {
       if (overPaper.current) growth = old.growth;
       else if (!reduced && value - old.growth > L.snap) growth = Math.min(value, MathUtils.damp(old.growth, 1, L.ease, dt));
     }
@@ -115,7 +116,7 @@ export function Entry({ layout, row, motion, gate, selection, startTrigger, post
       still.current.position.x = (row.start + (L.splice.space + L.splice.cap / 2) * value) * em * unit;
     }
     if (aside.current) aside.current.position.set(extraX * unit, extraY * unit, 0);
-    hit.current.style.height = height * screen + "px";
+    hit.current.style.setProperty("--row-height", height * screen + "px");
     if (name.current) name.current.style.transform = place(inset, lift, size / em);
     if (suffix.current) suffix.current.style.transform = place(width - row.end * em, 0);
     if (tag.current) {
@@ -139,7 +140,7 @@ export function Entry({ layout, row, motion, gate, selection, startTrigger, post
   const text = {
     font: FONTS.karlaLight, fontSize: noteSize * unit, anchorX: "left", anchorY: "middle",
     letterSpacing: noteTracking, glyphGeometryDetail: CONFIG.detailsCurl.GLYPH_DETAIL,
-    outlineWidth: band ? 0 : noteSize * unit * L.labelInk, outlineColor: color,
+    outlineWidth: band || layout.body ? 0 : noteSize * unit * L.labelInk, outlineColor: color,
     renderOrder: 1,
   } as const;
   const heading = {
@@ -215,14 +216,14 @@ export function Entry({ layout, row, motion, gate, selection, startTrigger, post
         renderOrder={2} materialRef={mask} onHalfway={() => { shown.current = true; }} />
       <ProjectTarget group={group} hit={hit} gate={gate} selection={selection} index={index} span={lane} design={style}
         className="relative pointer-events-auto font-karla text-transparent"
-        style={{ width: lane * screen, height: pitch * screen }}>
+        style={{ width: lane * screen, height: `var(--row-height, ${pitch * screen}px)` }}>
         <a data-featured-project={item.slug} className="scene-focus absolute inset-0 cursor-pointer"
           style={linkStyle} href={item.link} target="_blank" rel="noopener noreferrer">
           <span ref={name} style={{ ...mirror, fontFamily: type?.family, fontWeight: weight, fontSize: em * screen, letterSpacing: tracking + "em" }}>
             {head}{tail && <span ref={suffix} style={mirror}>{item.title.slice(head.length).startsWith(" ") && <span className="sr-only"> </span>}{tail}</span>}
           </span>
           {intro && !lite && <span ref={node => { tag.current = node; }} style={label}>{intro}</span>}
-          {dated && type && <span style={{ ...label, left: "auto", right: 0, transform: "translateY(-50%)" }}>{year}</span>}
+          {dated && (type || layout.body) && <span style={{ ...label, left: "auto", right: (lane - right) * screen, transform: "translateY(-50%)" }}>{year}</span>}
           {sub && <span ref={info} style={{ ...label, pointerEvents: "none" }}>{detail}</span>}
         </a>
         {lite && (

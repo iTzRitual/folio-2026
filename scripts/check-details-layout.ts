@@ -7,7 +7,7 @@ import { PROJECTION } from "@/config/studyProjection";
 import { createProfileFit, fitProfile } from "@/components/FolioStudies/Frames/profile";
 import { listIndex, listStudies } from "@/config/studyLists";
 import { indexTypeChoice, indexTypes, scaleChoice, scaleStudies } from "@/config/studyIndexType";
-import { projectSpacing } from "@/components/FolioStudies/Projection/spacing";
+import { projectSpacing, sectionColumn } from "@/components/FolioStudies/Projection/spacing";
 import { projectIndex, projectLane, indexRow } from "@/components/FolioStudies/ProjectList/layout";
 import { createListMotion, moveIndex } from "@/components/FolioStudies/ProjectList/motion";
 import { lensInspection } from "@/components/FolioStudies/Frames/inspection";
@@ -120,6 +120,31 @@ for (const [i, { id }] of listStudies.entries()) {
                 edge += height;
             }
             assert.ok(Math.abs(edge + pitch / 2 - pitch * index.data.length) < 1e-6);
+        }
+    }
+}
+for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
+    const view = { viewportWidth, viewportHeight };
+    const layout = calculateDetailsLayout(view);
+    if (layout.projectStage.compact) continue;
+    const width = viewportWidth - (calculateHeroSafeZone(view).marginX - layout.sideOutset) * 2;
+    for (const { id } of listStudies) {
+        const grid = sectionColumn(layout, width, id);
+        assert.equal(grid.heading, layout.headingFontSize);
+        assert.equal(grid.body.em, layout.bodyFontSize);
+        assert.ok(Math.abs(grid.left + grid.body.inset - layout.bodyColumnOffset) < 1e-6);
+        assert.equal(grid.first, layout.bodyTopOffset + layout.bodyFontSize / 2);
+        assert.ok(grid.pictureX - grid.limit * .8 > grid.left + grid.body.lane);
+        assert.ok(grid.pitch <= layout.projectLineHeight);
+        if (id === "plain") continue;
+        const index = projectIndex(id, width, grid.pitch, false, undefined, grid.body);
+        assert.ok(index.em > 0 && index.em <= layout.bodyFontSize && index.em < grid.heading);
+        assert.equal(index.weight, 300);
+        assert.equal(index.tracking, CONFIG.detailsLayout.LETTER_SPACING);
+        for (const row of index.data) for (const active of [0, .5, 1]) {
+            const slot = indexRow(index, row, active, 0);
+            assert.equal(slot.size, index.em);
+            assert.ok(index.inset + slot.width + row.extra <= index.lane + 1e-6);
         }
     }
 }

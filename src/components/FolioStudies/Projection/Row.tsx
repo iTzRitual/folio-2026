@@ -14,35 +14,38 @@ import { projectProjection } from "@/lib/projectGallery";
 import { measureTextWidth } from "@/lib/textMetrics";
 import { ProjectTarget } from "./ProjectTarget";
 import type { ProjectionState } from "./types";
+import type { SectionRow } from "./spacing";
 
 interface RowProps extends ProjectionState {
+  body?: SectionRow;
   index: number;
   pitch: number;
   width: number;
   startTrigger: boolean;
 }
 
-function lettering(index: number, width: number, pitch: number, ready: boolean) {
+function lettering(index: number, width: number, pitch: number, ready: boolean, body?: SectionRow) {
   const title = projectsData[index].title;
   const annotation = projectCaptions[projectsData[index].slug];
   const note = "litepaper" in projectsData[index] ? "+ " + annotation : annotation;
-  const label = Math.max(13, width * P.note);
-  const extent = (name: string) => measureTextWidth(name, 100, P.tracking, ready) / 100;
+  const label = body?.note ?? Math.max(13, width * P.note);
+  const tracking = body ? CONFIG.detailsLayout.LETTER_SPACING : P.tracking;
+  const extent = (name: string) => measureTextWidth(name, 100, tracking, ready) / 100;
   const max = Math.max(...projectsData.map(item => extent(item.title)));
-  const em = Math.min(width * P.size, pitch * P.pitch, width * P.column / max);
+  const em = body?.em ?? Math.min(width * P.size, pitch * P.pitch, width * P.column / max);
   const length = extent(title) * em;
-  const extra = note ? measureTextWidth(note, label, P.tracking, ready) : 0;
+  const extra = note ? measureTextWidth(note, label, tracking, ready) : 0;
   const column = Math.max(...projectsData.filter(project => projectCaptions[project.slug]).map(project => extent(project.title)));
-  const next = column * em + label * P.labelGap;
-  return { title, note, em, label, length, next, span: note ? next + extra : length };
+  const next = body ? length + label : column * em + label * P.labelGap;
+  return { title, note, em, label, length, next, span: note ? next + extra : length, tracking };
 }
 
-export function Row({ index, width, pitch, startTrigger, selection, gate, reduced }: RowProps) {
+export function Row({ index, width, pitch, startTrigger, selection, gate, reduced, body }: RowProps) {
   const item = projectsData[index];
   const { pxTo3DWidth: unit } = useHeroLayout();
   const ready = useFontsReady();
-  const { title, note, em, length, next, label, span } = useMemo(
-    () => lettering(index, width, pitch, ready), [index, width, pitch, ready],
+  const { title, note, em, length, next, label, span, tracking } = useMemo(
+    () => lettering(index, width, pitch, ready, body), [index, width, pitch, ready, body],
   );
   const group = useRef<Group>(null);
   const hit = useRef<HTMLDivElement>(null);
@@ -76,7 +79,7 @@ export function Row({ index, width, pitch, startTrigger, selection, gate, reduce
 
   const text = {
     font: FONTS.karlaLight,
-    letterSpacing: P.tracking,
+    letterSpacing: tracking,
     glyphGeometryDetail: CONFIG.detailsCurl.GLYPH_DETAIL,
     anchorX: "left",
     anchorY: "middle",
@@ -112,7 +115,7 @@ export function Row({ index, width, pitch, startTrigger, selection, gate, reduce
         materialRef={mask} onHalfway={() => { shown.current = true; }} />
       <ProjectTarget group={group} hit={hit} gate={gate} selection={selection} index={index} span={span}
         className="flex pointer-events-auto font-karla font-light text-transparent"
-        style={{ width: measure, height: pitch * projectProjection, fontSize: em * projectProjection, letterSpacing: `${P.tracking}em` }}>
+        style={{ width: measure, height: pitch * projectProjection, fontSize: em * projectProjection, letterSpacing: `${tracking}em` }}>
         <a data-featured-project={item.slug} className="scene-focus flex flex-1 items-center cursor-pointer whitespace-nowrap"
           style={{ color: "transparent" }} href={item.link} target="_blank" rel="noopener noreferrer">
           {title}
