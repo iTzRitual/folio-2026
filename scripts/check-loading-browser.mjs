@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 function observeLoader() {
-  const sample = window.loadingSample = { values: [], positions: [], exit: 0, revealShaders: 0, earlyHero: false, painted: false };
+  const sample = window.loadingSample = { values: [], positions: [], exit: 0, revealShaders: 0, earlyHero: false, painted: false, raster: false, cleared: false };
   const webgl = WebGL2RenderingContext.prototype;
   const shaderSource = webgl.shaderSource;
   webgl.shaderSource = function(shader, source) {
@@ -13,10 +13,17 @@ function observeLoader() {
     if (strip) {
       const digits = strip.querySelector("[data-loading-value]");
       const value = Number.parseInt(digits?.textContent, 10);
+      const marker = strip.querySelector("[data-loading-marker]");
+      if (value === 100 && marker && !marker.hidden && marker.style.getPropertyValue("--wash") === "100%") sample.cleared = true;
       if (Number.isFinite(value) && sample.values.at(-1) !== value) {
         sample.values.push(value);
-        const marker = strip.querySelector("[data-loading-marker]");
         if (marker && !marker.hidden && marker.offsetWidth > 0) {
+          if (!sample.raster && value > 0 && value < 100) {
+            const signal = digits.parentElement;
+            const style = getComputedStyle(signal);
+            sample.raster = signal.textContent.endsWith("%") && style.backgroundClip === "text"
+              && style.backgroundImage.includes("repeating-linear-gradient") && style.getPropertyValue("--wash").trim() === "0%";
+          }
           const { left, right } = marker.getBoundingClientRect();
           sample.positions.push({ value, left, right, width: innerWidth });
         }
@@ -73,13 +80,14 @@ export async function checkLoadingBrowser(devtools, sessionId, base) {
       await evaluate("window.releaseRoomModel()");
     }
     await wait("window.loadingSample?.exit > 0");
-    const { values, positions, exit, revealShaders, earlyHero, painted } = await evaluate("window.loadingSample");
+    const { values, positions, exit, revealShaders, earlyHero, painted, raster, cleared } = await evaluate("window.loadingSample");
     assert(!earlyHero, "The CRT has the only visible heading until the counter is complete");
     await wait("!!document.querySelector('[data-hero-title]:not([hidden])')");
     assert(!await evaluate("document.body.innerText.includes('Scroll to explore CV')"), "No scroll hint after the handoff");
     if (reduced) {
       assert(!positions.length, "Reduced motion keeps the percentage stationary");
     } else {
+      assert(raster && cleared, "The digits and percent sign share the CRT raster and clear before leaving at 100%");
       assert(positions.length > 3 && positions[0].value === 0 && positions.at(-1).value === 100);
       const margin = positions[0].left;
       assert(margin > 0 && margin < positions[0].width * .2);

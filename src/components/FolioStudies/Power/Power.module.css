@@ -2,6 +2,8 @@
   --halo: #7abeff;
   --warm: #ff826c;
   --cool: #6bc7ff;
+  --warm-gain: .28;
+  --cool-gain: .43;
   --phosphor: #d7edff;
   position: fixed;
   inset: 0;
@@ -66,13 +68,13 @@
 
 .warm {
   color: var(--warm);
-  opacity: .28;
+  opacity: var(--warm-gain);
   transform: scale(.998, .994);
 }
 
 .cool {
   color: var(--cool);
-  opacity: .43;
+  opacity: var(--cool-gain);
   transform: scale(1.002, 1.009);
 }
 
@@ -86,6 +88,8 @@
 }
 
 .marker {
+  --cell: .665em;
+  --wash: 0%;
   position: absolute;
   left: 0;
   bottom: max(5.55%, 1rem + env(safe-area-inset-bottom));
@@ -96,15 +100,38 @@
 }
 
 .figure {
+  display: block;
+  animation: acquire calc(var(--power-on) * .46) cubic-bezier(.16, .69, .32, 1) backwards;
+}
+
+.counterSignal {
+  --signal: calc(100% - var(--wash));
   display: flex;
   align-items: flex-start;
   width: max-content;
-  animation: acquire calc(var(--power-on) * .46) cubic-bezier(.16, .69, .32, 1) backwards;
+  margin-left: calc(-1 * var(--cell));
+  padding-left: var(--cell);
+  color: transparent;
+  background:
+    linear-gradient(var(--text-primary) var(--wash), transparent var(--wash)),
+    repeating-linear-gradient(var(--scan-ink) 0 var(--scan-width), var(--phosphor) var(--scan-width) var(--pitch));
+  background-clip: text;
+  filter:
+    drop-shadow(-.02em 0 color-mix(in srgb, var(--warm) calc(var(--signal) * var(--warm-gain)), transparent))
+    drop-shadow(.024em 0 color-mix(in srgb, var(--cool) calc(var(--signal) * var(--cool-gain)), transparent));
+}
+
+@media (forced-colors: active) {
+  .counterSignal {
+    background: none;
+    color: CanvasText;
+    filter: none;
+  }
 }
 
 .number {
   display: grid;
-  grid-template-columns: repeat(2, .665em);
+  grid-template-columns: repeat(2, var(--cell));
   text-align: center;
   letter-spacing: -.025em;
 }
@@ -116,7 +143,6 @@
 .unit {
   font-size: .48em;
   margin: .25em 0 0 .14em;
-  color: var(--phosphor);
 }
 
 .meter {
@@ -239,7 +265,8 @@
     transition: transform 68ms cubic-bezier(.18, .54, .38, 1);
   }
 
-  .sync {
+  .sync,
+  .counterSignal {
     animation: sync var(--power-on) ease-out calc(var(--power-on) * .42) backwards;
   }
 

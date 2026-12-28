@@ -625,6 +625,13 @@ for (const [width, height] of [[320, 640], [390, 844], [1360, 850], [1920, 1080]
   assert.equal(counterPose(layout, .5, 0).anchor, width / 2);
   assert.ok(initial.anchor > 0 && end.anchor < width);
   assert.ok(initial.size >= POWER.counter.minSize && initial.size <= POWER.counter.maxSize);
+  assert.equal(end.sweep, 0);
+  const [start, finish] = POWER.counter.sweep;
+  assert.equal(counterPose(layout, 1, start).sweep, 0);
+  const halfway = counterPose(layout, 1, (start + finish) / 2);
+  assert.ok(Math.abs(halfway.sweep - .5) < 1e-8 && halfway.exit === 0);
+  const clean = counterPose(layout, 1, finish);
+  assert.ok(clean.sweep === 1 && clean.exit < 1);
   assert.equal(counterPose(layout, 1, POWER.counter.exit[0]).exit, 0);
   assert.equal(counterPose(layout, 1, SPACE.signal.copy[0]).exit, 1);
   for (const ms of [1000 / 144, 1000 / 60, 1000 / 24, 850]) {
@@ -643,7 +650,7 @@ for (const [width, height] of [[320, 640], [390, 844], [1360, 850], [1920, 1080]
     assert.equal(displayed, 1);
   }
 }
-console.log("PASS: CRT digits travel between the title margins, cap large frame steps and clear before the caption.");
+console.log("PASS: CRT digits travel between the title margins, clear their scanlines at 100% and leave before the caption.");
 
 for (const [width, height] of [[980, 768], [1201, 1200], [1360, 850], [1920, 820], [3440, 1080]]) {
   const layout = typeset(width, height);

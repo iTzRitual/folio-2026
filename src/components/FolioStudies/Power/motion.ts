@@ -19,6 +19,7 @@ export const field = {
   aspectRatio: width / band,
   view: `0 ${(height - band) / 2} ${width} ${band}`,
   pitch: SIGNATURE.em * POWER.pitch,
+  pitchRatio: face * POWER.pitch,
 };
 
 export function scanPosition(loading: number, reveal = 0) {
@@ -39,6 +40,7 @@ export function counterPose(layout: SignatureLayout, loading: number, reveal: nu
   return {
     anchor: layout.cx + (loading - .5) * layout.width,
     size: Math.min(counter.maxSize, Math.max(counter.minSize, layout.width * counter.size)),
+    sweep: smooth(reveal, ...counter.sweep),
     exit: smooth(reveal, ...counter.exit),
   };
 }

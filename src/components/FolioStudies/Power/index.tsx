@@ -132,7 +132,7 @@ export default function Power({ space, ...props }: OpeningProps & { space?: bool
                   <defs>
                     <pattern id={lines} width={em} height={field.pitch} patternUnits="userSpaceOnUse">
                       <rect width={em} height={field.pitch} stroke="none" />
-                      <rect width={em} height={field.pitch * .32} stroke="none" fill="var(--bg)" opacity=".34" />
+                      <rect width={em} height={field.pitch * POWER.line.height} stroke="none" fill="var(--bg)" opacity={POWER.line.opacity} />
                     </pattern>
                   </defs>
                   <use href={source} fill={pattern} stroke={pattern} />
