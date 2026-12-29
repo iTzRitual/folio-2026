@@ -45,7 +45,7 @@ export function MonitorFocus({ framing, onFocus }: {
   }, .1);
   return (
     <Html calculatePosition={origin} wrapperClass="workstation-control-overlay" zIndexRange={[3, 3]}>
-      <button ref={enter} hidden type="button" aria-label="Log in to CRT"
+      <button ref={enter} hidden type="button" data-scene-item="screen" aria-label="Log in to CRT"
         style={{
           width: width * 135 + "vw",
           height: width * 136 + "vw",

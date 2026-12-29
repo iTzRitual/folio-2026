@@ -1,9 +1,11 @@
 import { useEffect, useRef, type ComponentProps } from "react";
 import { CONFIG } from "@/config/constants";
+import type { SceneTarget } from "@/config/sceneHints";
+import { discovered } from "@/lib/sceneHints";
 import styles from "./sceneAction.module.css";
 import hold from "./holdProgress.module.css";
 
-type Props = ComponentProps<"button"> & { label: string };
+type Props = ComponentProps<"button"> & { label: string; item?: SceneTarget };
 type SurfaceHint = { action: string; x: number; y: number };
 const hintEvent = "workstation-action";
 
@@ -11,9 +13,9 @@ export function hintSurface(canvas: HTMLCanvasElement, detail: SurfaceHint | nul
   canvas.dispatchEvent(new CustomEvent(hintEvent, { bubbles: true, detail }));
 }
 
-export function SceneAction({ label, className = styles.target, onClick, onPointerDown, ...props }: Props) {
+export function SceneAction({ label, item, className = styles.target, onClick, onPointerDown, ...props }: Props) {
   const press = useRef({ x: 0, y: 0 });
-  return <button type="button" className={className} aria-label={label} data-scene-action={label} {...props}
+  return <button type="button" className={className} aria-label={label} data-scene-action={label} data-scene-item={item} {...props}
     onPointerDown={event => {
       press.current.x = event.clientX;
       press.current.y = event.clientY;
@@ -22,6 +24,7 @@ export function SceneAction({ label, className = styles.target, onClick, onPoint
     onClick={event => {
       if (event.detail && Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > CONFIG.monitor.TAP_SLOP) return;
       onClick?.(event);
+      if (item && item !== "deck" && !event.defaultPrevented) discovered.mark(item);
     }} />;
 }
 

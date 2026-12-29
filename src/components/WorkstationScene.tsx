@@ -8,6 +8,8 @@ import { CONFIG } from "@/config/constants";
 import { MonitorLogin } from "./Mobile/MonitorLogin";
 import { MonitorFocus } from "./Mobile/MonitorFocus";
 import { DeskFocus } from "./Workstation/DeskFocus";
+import { SceneHints } from "./Workstation/Discovery/SceneHints";
+import { discovered } from "@/lib/sceneHints";
 import { PhoneReveal } from "./Mobile/PhoneReveal";
 import { workstationReveal } from "@/lib/phoneReveal";
 import { portraitDesk } from "@/lib/mobileComposition";
@@ -143,6 +145,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   }, []);
   const focusMonitor = useCallback((focused: boolean, code = false, controls = false) => {
     if (focused && !framing.current.active) return;
+    if (focused && portrait) discovered.mark("screen");
     framing.current.focused = focused;
     framing.current.openCode = focused && code;
     if (focused) {
@@ -150,7 +153,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       setPanelOpen(controls);
     }
     if (focused && !controls && !monitorState.power) monitorState.power = true;
-  }, [monitorState]);
+  }, [monitorState, portrait]);
   const { inputMode, qualityTier } = useSceneCapabilities();
   const { theme, setTheme } = useTheme();
   const { page: pageGroupRef, surface: surfaceGroupRef } = loopView;
@@ -1462,6 +1465,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   return (
     <group>
       {portrait && <MonitorFocus framing={framing} onFocus={focusMonitor} />}
+      <SceneHints room={surfaceGroupRef} portrait={portrait} />
       {!portrait && journey?.contact && journey.visit && (
         <DeskFocus room={surfaceGroupRef} framing={framing} contact={journey.contact} visit={journey.visit}
           onFocus={focusMonitor} panel={panelOpen} onPanel={setPanelOpen} onResize={resizeMonitor}

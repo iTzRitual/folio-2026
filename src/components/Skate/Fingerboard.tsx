@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Group } from "three";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
+import { discovered } from "@/lib/sceneHints";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { acquireRootScrollLock, rootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
 import { skateAudio, type SkateAudio } from "@/lib/skate/audio";
@@ -65,6 +66,7 @@ export function Fingerboard({ framing, portrait, supportY, lockRef }: {
       setFailed(false);
       setSession({ View: Session, audio, ready() {
         if (cleanup.current !== cancel) return;
+        discovered.mark("deck");
         stopLoading();
         setLoading(false);
       } });
@@ -86,7 +88,7 @@ export function Fingerboard({ framing, portrait, supportY, lockRef }: {
 
   return <group name="Fingerboard" position-y={supportY} ref={anchor}>
     <Html calculatePosition={origin} onOcclude={() => {}} wrapperClass="workstation-control-overlay" zIndexRange={[4, 4]}>
-      <SceneAction ref={button} label={failed ? "Retry fingerboard" : "Ride fingerboard"} hidden
+      <SceneAction ref={button} item="deck" label={failed ? "Retry fingerboard" : "Ride fingerboard"} hidden
         onPointerEnter={() => void loadSession().catch(() => {})} onClick={launch} />
       {loading && <button className={styles.back} type="button" onClick={close}>Loading park · Cancel</button>}
     </Html>

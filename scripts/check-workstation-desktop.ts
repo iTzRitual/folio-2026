@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { CONFIG } from "@/config/constants";
 import { workstationReveal } from "@/lib/phoneReveal";
+import { createHintHistory, createScanClock } from "@/lib/sceneHints";
+import { SCENE_HINTS } from "@/config/sceneHints";
 import { WorkstationDesktop, type DesktopPresentation, type WindowAppId } from "@/lib/workstationDesktop";
 
 function fixture() {
@@ -282,3 +284,47 @@ for (const destination of [bridge, 0.02, 0]) {
 }
 
 console.log("PASS: Genie follows its clock after crossing the camera threshold, reverses in place and respects Dock commands at 30/60/120 FPS and reduced motion.");
+
+{
+  const values = new Map<string, string>();
+  const session = () => ({
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, value); },
+  });
+  const desk = createHintHistory(session, "desk");
+  assert.equal(desk.seen("screen"), false);
+  desk.mark("screen");
+  assert.equal(desk.seen("screen"), true);
+  assert.equal(desk.seen("panel"), false);
+  assert.equal(desk.seen("back"), false);
+  desk.mark("sleeve");
+  assert.equal(desk.seen("player"), true);
+  assert.equal(desk.seen("record"), false);
+  const restored = createHintHistory(session, "desk");
+  assert.equal(restored.seen("screen"), true);
+  assert.equal(restored.seen("deck"), false);
+  assert.equal(createHintHistory(session, "other").seen("screen"), false);
+  const blocked = createHintHistory(() => { throw Error("Storage unavailable"); }, "desk");
+  blocked.mark("deck");
+  assert.equal(blocked.seen("deck"), true);
+  assert.equal(blocked.seen("keyboard"), false);
+}
+
+for (const fps of [30, 60, 120]) {
+  const clock = createScanClock();
+  const dt = 1 / fps;
+  assert.ok(clock.time < 0);
+  for (let n = 0; n < fps; n++) clock.advance(dt);
+  const phase = clock.radius;
+  assert.ok(phase > 0 && phase < 1);
+  for (let n = 0; n < Math.round(SCENE_HINTS.period * fps); n++) clock.advance(dt);
+  assert.ok(Math.abs(clock.radius - phase) < 1e-8);
+  clock.leave();
+  assert.ok(clock.radius > 1.5, "A return to the desk must not retrigger the scanner");
+  const paused = clock.time;
+  clock.leave();
+  assert.equal(clock.time, paused);
+  for (let n = 0; n < fps * 5; n++) clock.advance(dt);
+  assert.ok(clock.radius < 1, "The next scan includes previously used objects");
+}
+console.log("PASS: scene markers remember successful actions independently of the repeating scan.");

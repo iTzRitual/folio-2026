@@ -34,9 +34,9 @@ export function ContactLinks({ contact, phoneLock, visit }: {
         <Messages screen={messages} reduced={reduced} lockRef={phoneLock} controls={controls} />
         : undefined} />
     </div>
-    <SceneAction ref={element => player.attach(element)} label="Spin record" data-scene-on="Pause record" className={styles.record}
+    <SceneAction ref={element => player.attach(element)} item="record" label="Spin record" data-scene-on="Pause record" className={styles.record}
       aria-pressed={!reduced} onClick={() => player.toggle()} hidden />
-    <SceneAction ref={back} label="Back to desk" style={{ position: "fixed", zIndex: 20 }}
+    <SceneAction ref={back} item="back" label="Back to desk" style={{ position: "fixed", zIndex: 20 }}
       onClick={() => visit?.("desk")} hidden />
     <SceneTooltip />
   </>;

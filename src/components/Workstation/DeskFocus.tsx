@@ -150,11 +150,11 @@ export function DeskFocus({ room, framing, contact, visit, onFocus, ...tools }: 
   }
 
   return <Html calculatePosition={origin} wrapperClass="workstation-control-overlay" zIndexRange={[3, 3]}>
-    <SceneAction ref={tv} label="Use TV" hidden onClick={event => enter(event.currentTarget)} />
-    <SceneAction ref={controlsButton} label="Use controls" hidden onClick={event => enter(event.currentTarget, false, true)} />
-    <SceneAction ref={keys} label="Open code" hidden onClick={event => enter(event.currentTarget, true)} />
-    <SceneAction ref={turntable} label="View CV" hidden tabIndex={-1} onClick={() => visit("cv")} />
-    <SceneAction ref={sleeve} label="View CV" hidden onClick={() => visit("cv")} />
+    <SceneAction ref={tv} item="screen" label="Use TV" hidden onClick={event => enter(event.currentTarget)} />
+    <SceneAction ref={controlsButton} item="panel" label="Use controls" hidden onClick={event => enter(event.currentTarget, false, true)} />
+    <SceneAction ref={keys} item="keyboard" label="Open code" hidden onClick={event => enter(event.currentTarget, true)} />
+    <SceneAction ref={turntable} item="player" label="View CV" hidden tabIndex={-1} onClick={() => visit("cv")} />
+    <SceneAction ref={sleeve} item="sleeve" label="View CV" hidden onClick={() => visit("cv")} />
     <button ref={leave} className={styles.back} type="button" aria-label="Back to desk" aria-keyshortcuts="Escape" hidden
       onClick={() => onFocus(false)}>
       <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5" fill="none" aria-hidden="true">
