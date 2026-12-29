@@ -154,11 +154,11 @@ for (const edge of park.edges!.filter(e => ["Bank Lip", "Plaza Coping", "Extensi
   }
 }
 const plazaMesh = new Mesh(stages[3], material);
-const wingX = quarter.right + quarter.corner;
+const wingX = quarter.right + .001;
 const quarterX = X((quarter.left + quarter.right) / 2);
 const crestY = park.groundHeight(quarterX, Z(plaza.crest));
 const exitY = H(plaza.height * (plaza.right - quarter.right) / (plaza.right - plaza.end));
-for (const z of [plaza.crest, 9.4, 9.5, 9.62, 9.685, quarter.lip]) {
+for (const z of [plaza.crest, 9.51, 9.62, 9.685, quarter.lip]) {
   const y = park.groundHeight(quarterX, Z(z));
   const arc = (y - crestY) / (H(quarter.top) - crestY);
   const edgeY = exitY + (H(quarter.top) - exitY) * arc;
@@ -168,19 +168,24 @@ for (const z of [plaza.crest, 9.4, 9.5, 9.62, 9.685, quarter.lip]) {
     near(park.groundHeight(X(x), Z(z)), H(plaza.height * (plaza.right - x) / (plaza.right - plaza.end)));
   }
 }
-for (const z of [plaza.crest + .02, 9.48, 9.63, quarter.lip, quarter.lip + .12]) {
-  const ground = (x: number) => park.groundHeight(X(x), Z(z));
-  near(ground(quarter.right - .00001), ground(quarter.right + .00001));
-  let y = ground(quarter.right);
-  for (let i = 1; i <= 32; i++) {
-    const x = quarter.right + quarter.corner * i / 32;
-    const next = ground(x);
-    assert(next <= y && y - next < H(.05));
-    ray.ray.origin.set(X(x), 1, Z(z));
-    near(ray.intersectObject(plazaMesh, false)[0].point.y, next, H(.001));
-    y = next;
+const rollIn = park.ramps.find(r => r.axis === "z" && r.right === X(quarter.right) && r.transition)!;
+for (let lane = 0; lane <= 8; lane++) {
+  const x = X(quarter.right - quarter.joinWidth * lane / 8 - .00001);
+  const tilt = (z: number) => {
+    const sample = rampSample(rollIn, x, z);
+    return Math.atan(sample.slope * sample.dz);
+  };
+  let angle = tilt(Z(plaza.crest) - H(.00001));
+  for (const [z] of rollIn.profile) {
+    if (z < Z(plaza.crest) || z > Z(plaza.crest + quarter.rollIn)) continue;
+    const next = tilt(z + H(.00001));
+    assert(next >= angle - 1e-6 && next - angle < Math.PI / 60);
+    angle = next;
   }
-  near(y, H(plaza.height * (plaza.right - wingX) / (plaza.right - plaza.end)));
+  for (const z of [9.28, 9.32, 9.34, 9.37, 9.41, 9.48, 9.53]) {
+    ray.ray.origin.set(x, 1, Z(z));
+    near(ray.intersectObject(plazaMesh, false)[0].point.y, park.groundHeight(x, Z(z)), H(.001));
+  }
 }
 const crossings = [
   { axis: "x", seams: [quarter.left, quarter.right], stations: [8.43, 8.54, 8.65, 8.84, 8.98, 9.10], stage: 3 },
@@ -403,17 +408,31 @@ function boardRotation() {
   const { roll, yaw, pitch } = board.support;
   return new Quaternion().setFromEuler(new Euler(roll, yaw, pitch, "YZX"));
 }
-for (const z of [9.1, 9.25, 9.33, 9.44, 9.55, 9.65, 9.81]) for (const sign of [-1, 1]) {
+for (const z of [9.1, 9.18, 9.25]) for (const sign of [-1, 1]) {
   const seam = X(quarter.right);
   start(seam - sign * H(.5), Z(z), sign === 1 ? 0 : Math.PI, .56);
   for (let tick = 0; tick < 24 && sign * (board.x - seam) < H(.38); tick++) {
     const prev = board.x, rotation = boardRotation();
     assert.equal(advance(1), "ride", `Plaza corner at ${z} in direction ${sign}`);
     assert(sign * (board.x - prev) > 0);
-    if (z <= plaza.crest) assert(rotation.angleTo(boardRotation()) < Math.PI / 24);
+    assert(rotation.angleTo(boardRotation()) < Math.PI / 24);
     near(board.y, park.groundHeight(board.x, board.z));
   }
   assert(sign * (board.x - seam) >= H(.38));
+}
+
+for (const x of [23.25, 23.45, 23.65, 23.85, 23.91, 23.99, 24.048]) for (const sign of [-1, 1]) {
+  const target = Z(plaza.crest + sign * quarter.rollIn);
+  start(X(x), Z(sign > 0 ? 8.85 : 9.51), -sign * Math.PI / 2, .43);
+  for (let tick = 0; tick < 24 && sign * (board.z - target) < 0; tick++) {
+    const previous = board.z, rotation = boardRotation(), { x: px, y: py, z: pz } = board.support;
+    assert.equal(advance(1), "ride", `Plaza roll-in at ${x} in direction ${sign}`);
+    assert(sign * (board.z - previous) > 0);
+    assert(rotation.angleTo(boardRotation()) < Math.PI / 22);
+    assert(Math.hypot(board.support.x - px, board.support.y - py, board.support.z - pz) < H(.13));
+    near(board.y, park.groundHeight(board.x, board.z));
+  }
+  assert(sign * (board.z - target) >= 0);
 }
 
 const lipSpeeds: number[] = [];

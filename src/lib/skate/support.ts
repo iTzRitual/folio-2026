@@ -139,7 +139,12 @@ class SupportFrame {
   private seatAcross(park: Park, b: Contact, heading: number, patch: NonNullable<Ramp["wheelPatch"]>) {
     const { x, z } = b;
     const c = Math.cos(heading), s = Math.sin(heading);
-    const height = (u: number, v: number) => park.groundHeight(x + c * u + s * v, Math.min(patch.front, z - s * u + c * v));
+    const height = (u: number, v: number) => {
+      const px = x + c * u + s * v, pz = Math.min(patch.front, z - s * u + c * v);
+      const y = park.groundHeight(px, pz);
+      if (x > patch.seam || px <= patch.seam || pz <= patch.crest) return y;
+      return y + s * s * (park.groundHeight(patch.seam, pz) - y);
+    };
     const fl = height(halfBase, -tread), fr = height(halfBase, tread);
     const rl = height(-halfBase, -tread), rr = height(-halfBase, tread);
     const along = (fl + fr - rl - rr) / (4 * halfBase);
