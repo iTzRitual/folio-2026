@@ -71,7 +71,7 @@ export class SetDown {
     const descend = ease(position,.30,geometry.landing.contact);
     this.frame(disc.position,state,shot);
     const spin = (state.deck?.rotation ?? 0) - this.start;
-    const size = CONFIG.workstation.VINYL.RADIUS / .485;
+    const size = CONFIG.workstation.VINYL.RADIUS;
     this.rotation.copy(shot.camera.quaternion).multiply(this.aim.setFromAxisAngle(spindle,-.31));
     if (this.reverse) this.rotation.multiply(this.aim.setFromAxisAngle(spindle, -this.start));
     disc.quaternion.slerpQuaternions(this.normal,this.rotation,grab);

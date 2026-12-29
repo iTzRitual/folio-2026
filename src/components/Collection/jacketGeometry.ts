@@ -1,11 +1,11 @@
 import { BufferGeometry, Float32BufferAttribute, MathUtils } from "three";
 import { CONFIG } from "@/config/constants";
 import type { Album } from "./catalogue";
+import { insertStock, jacketStock } from "./jacketStock";
 
 const cfg = CONFIG.workstation.VINYL.JACKET;
-const unit = 1 / (CONFIG.workstation.RECORD_SIZE * 1000);
 const { clamp, smoothstep } = MathUtils;
-const { PI, sin, cos, abs, min, sqrt } = Math;
+const { PI, sin, abs, min, sqrt } = Math;
 const arc = (v: number) => 1 - sqrt(1 - clamp(v,0,1) ** 2);
 
 function divisions(count: number, start: number, end: number) {
@@ -20,9 +20,7 @@ export function jacketForms() {
   const shapes = new Map<string, BufferGeometry>();
 
   function get(album: Album, form: Form) {
-    const key = form === "insert" ? form : form === "shelf"
-      ? album.format + album.media.length + Math.round(album.mm/3)
-      : album.id + form;
+    const key = form === "insert" ? form : album.id + form;
     let shape = shapes.get(key);
     if (!shape) {
       shape = jacketGeometry(album,form);
@@ -46,16 +44,28 @@ export function jacketGeometry(album: Album, mode: Form = "cover") {
   const mm = insert ? cfg.STOCK_MM * 2 : leaf ? album.mm / 2 : album.mm;
   const thickness = clamp(cfg.STOCK_MM / mm,.045,.24);
   const split = rigid ? cfg.LID_SPLIT : album.media.length === 3 ? cfg.TRIPLE_SPLIT : cfg.GATEFOLD_SPLIT;
-  const depth = rigid ? .066 : insert ? .18 : book ? .21 : .31;
-  const finish = (album.id.charCodeAt(0) + 3*album.id.charCodeAt(album.id.length-1)) % 11;
-  const phase = finish * .714;
-  const bend = unit * (rigid ? .85 : insert ? .52 : min(mm*.61,cfg.SPINE_BEND_MM)) * (.96 + .09*cos(phase));
+  const paper = insert ? insertStock : jacketStock[album.id];
+  const unit = 1 / paper.size;
+  const wear = paper.wear;
+  const phase = paper.heel*2.7;
+  const depth = min(.38, paper.radius/mm);
+  const bend = unit * mm * depth;
   const seam = unit * cfg.SEAM_MM * (rigid ? .67 : insert ? .5 : 1);
-  const sag = unit * (rigid ? .06 : insert ? .56 : .67+.14*cos(phase));
-  const turn = unit * (rigid ? .48 : cfg.HEEL_MM + .44*sin(phase) + .17*min(mm,6));
+  const sag = unit * (rigid ? .06 : .133 + .83*wear);
+  const turn = unit * paper.heel;
   const count = compact ? cfg.RACK_SEGMENTS : cfg.CLOSE_SEGMENTS;
   const xs = divisions(count,bend,seam);
-  const ys = divisions(count,turn,turn);
+  const steps = divisions(count,turn,turn);
+  const dents = leaf ? [] : paper.dents.map(({fromTop,span,pinch,drift}) => {
+    const y = fromTop < 0 ? -fromTop*unit : 1 - fromTop*unit;
+    const reach = span*unit;
+    for (const t of compact ? [-1,0,1] : [-1,-.5,0,.5,1]) {
+      const row = y + t*reach;
+      if (row > 0 && row < 1 && steps.every(step => abs(step-row) > .21*unit)) steps.push(row);
+    }
+    return { y, reach, pinch, drift };
+  });
+  const ys = steps.sort((a,b) => a-b);
   const slot = !insert && !rigid;
   const opening = slot ? cfg.LIP_MM * (book ? .64 : 1) / mm : 0;
   const nodes: number[] = [];
@@ -85,15 +95,26 @@ export function jacketGeometry(album: Album, mode: Form = "cover") {
     const shoulder = smoothstep(x,.015,.1) * (1-smoothstep(x,.82,.99));
     const wave = sin(PI*y);
     const centre = 2*t-1;
-    const bow = rigid ? 0 : .053*shoulder*wave + .048*lip*wave;
-    const belly = .5 - depth*fold - .132*arc(1-edge/seam) + bow;
-    const relief = (1-abs(centre)) * (rigid ? .006 : .096) * wave;
+    const bow = rigid ? 0 : (.027+.042*wear)*shoulder*wave + .048*lip*wave;
+    const belly = (.5 - depth*fold) * (1.-.264*arc(1-edge/seam)) + bow;
+    const relief = (1-abs(centre)) * (rigid ? .006 : .08+wear*.15) * wave;
     const bias = sin(phase+2.6*x+2*y)*min(.37*unit,sag);
+    const binding = 1 - smoothstep(x,.001,.097);
+    let drift = 0;
+    let pinch = 0;
+    if (binding) {
+      for (const dent of dents) {
+        const dentWeight = (1-smoothstep(abs(y-dent.y),0,dent.reach))*binding;
+        drift += dentWeight*dent.drift;
+        pinch += dentWeight*dent.pinch;
+      }
+    }
     const flare = lip*wave*opening;
     const dx = (1-2*x)*corner * (1-.36*x) - bend*relief*(1-x) +
-      sag*wave*(sin(4.5*y+phase) - centre*.55*lip) - recess;
+      sag*wave*(sin(4.5*y+phase) - centre*.55*lip) + pinch * unit - recess;
     const dy = sag*sin(PI*x)*sin(phase+4.4*x+1.6*y) + sag*lip*centre*(y-.5);
-    nodes.push(x-.5+dx, y-.5+dy, centre*(belly + .29*flare) + bias/(mm*unit)*wave);
+    const z = centre*(belly*(1-pinch) + .29*flare) + (drift + bias/unit*wave)/mm;
+    nodes.push(x-.5+dx, y-.5+dy, z);
     detail.push(part, centre*flare, recess/unit,.5 + centre*(.5-depth*fold));
   }
 

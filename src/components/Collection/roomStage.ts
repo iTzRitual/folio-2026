@@ -26,7 +26,7 @@ export function stage(gl: WebGLRenderer, state: Journey) {
   const scene = new Scene();
   const prints = printCache();
   const forms = jacketForms();
-  const platter = new CircleGeometry(.485,144);
+  const platter = new CircleGeometry(1,144);
   const square = new PlaneGeometry(1.47,1.47);
   const ray = new Raycaster();
   const shelf = state.kinetic && state.edition === "d" ? new ShelfPicking() : null;

@@ -1,5 +1,6 @@
 import type { WebGLRenderer } from "three";
 import { CONFIG } from "@/config/constants";
+import { jacketStock } from "./jacketStock";
 import sleeves from "./sleeves.json";
 
 const root = "/textures/pressings/";
@@ -7,7 +8,8 @@ const root = "/textures/pressings/";
 export const catalogue = sleeves.map(album => ({
   ...album,
   file: root + album.id + "/front.webp",
-  depth: album.mm / (1000 * CONFIG.workstation.RECORD_SIZE),
+  side: jacketStock[album.id].size / 1000,
+  depth: album.mm / jacketStock[album.id].size,
 }));
 
 export const featuredRecord = catalogue.findIndex(album => album.file === CONFIG.workstation.RECORD_COVER_URL);

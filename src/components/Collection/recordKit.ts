@@ -45,6 +45,7 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
   const windowSize = twin ? settings.TWIN_WINDOW : album.format === "window" ? settings.WINDOW : 0;
   const discs = media.map((stock,number) => {
     const disc = new Mesh(platter,wax(index,proof,pointer));
+    disc.scale.setScalar(CONFIG.workstation.VINYL.RADIUS/album.side);
     disc.name = album.title + " · " + (number + 1);
     disc.userData.volume = number;
     const uniforms = disc.material.uniforms;

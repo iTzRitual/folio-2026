@@ -32,7 +32,7 @@ export function DeskCollectionProps({ supportY, portrait }: { supportY: number; 
     featured?.dispose();
   }, [featured]);
   const position = (p: { x: number; y: number; z: number }): [number, number, number] => [p.x, supportY + p.y, p.z];
-  const recordSize = CONFIG.workstation.RECORD_SIZE;
+  const recordSize = catalogue[index].side;
   const thickness = catalogue[index].depth * recordSize;
   const lean = MathUtils.degToRad(CONFIG.workstation.FEATURED_RECORD_LEAN);
   return <group name="DeskCollectionProps">

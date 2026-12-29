@@ -7,6 +7,7 @@ import { catalogue, geometry, leaves, printFile } from "@/components/Collection/
 import { Cut, separate } from "@/components/Collection/choreography";
 import { ShelfPicking } from "@/components/Collection/shelfPicking";
 import { jacketForms } from "@/components/Collection/jacketGeometry";
+import { jacketStock } from "@/components/Collection/jacketStock";
 import { Journey } from "@/components/Collection/journey";
 import { collectionTarget } from "@/components/Collection/materials";
 import { photo } from "@/components/Collection/photo";
@@ -45,6 +46,7 @@ for (const [i,record] of catalogue.entries()) {
   }
 }
 
+assert.deepEqual(Object.keys(jacketStock).sort(),catalogue.map(album => album.id).sort());
 const forms = jacketForms();
 for (const album of catalogue) {
   const shape = forms.get(album,"cover");
@@ -55,6 +57,12 @@ for (const album of catalogue) {
   const normal = shape.getAttribute("normal");
   const spine = new Set<number>();
   const slots = new Set<number>();
+  const stock = jacketStock[album.id];
+  const paperSize = stock.size;
+  assert.ok(Math.abs(album.side*album.depth*1000-album.mm)<1e-6);
+  let thinnest = 1;
+  let previousZ = 0;
+  let rowStart = 0;
   for (let i=0;i<position.count;i++) {
     const panel = fold.getX(i);
     const x = position.getX(i);
@@ -69,12 +77,22 @@ for (const album of catalogue) {
     if (panel === 2) {
       assert.ok(normal.getX(i)<0);
       assert.ok(Math.abs(y+.5-uv.getY(i))<.002);
-      assert.ok(Math.abs(z-fold.getW(i)+.5)<.2);
+      const start = uv.getX(i) === 0;
+      if (start) rowStart = z;
+      else assert.ok(z > previousZ,album.id);
+      if (uv.getX(i) === 1) thinnest = Math.min(thinnest,z-rowStart);
+      previousZ = z;
+      const at = (1-uv.getY(i))*paperSize;
+      const creased = stock.dents.some(dent => Math.abs(at-(dent.fromTop<0?paperSize:0)-dent.fromTop) < dent.span);
+      if (!creased) assert.ok(Math.abs(z-fold.getW(i)+.5)<.2,album.id);
       spine.add(fold.getW(i));
     }
     if (panel === 4 && fold.getZ(i)>2) slots.add(uv.getX(i));
   }
   assert.ok(spine.size>3);
+  assert.ok(thinnest*album.mm > .51,album.id);
+  if (album.id === "fire-jericho") assert.ok(thinnest < .5);
+  if (album.id === "enemy") assert.ok(thinnest > .64);
   const double = album.format === "twin" || album.format === "gatefold" && album.media.length > 1;
   assert.equal(slots.size/2,album.format === "box" ? 0 : double ? 2 : 1,album.id);
 }
@@ -125,7 +143,7 @@ for (const edition of ["d","e"] as const) {
   sleeve.update(1/60,journey,shot,false);
   assert.ok(sleeve.center.distanceTo(shot.sleeve)<.00001);
   assert.ok(sleeve.rotation.angleTo(shot.orientation)<.00001);
-  assert.ok(Math.abs(sleeve.scale-CONFIG.workstation.RECORD_SIZE)<.00001);
+  assert.ok(Math.abs(sleeve.scale-catalogue[sleeve.index].side)<.00001);
   shot.dispose();
   assert.ok(featured.visible && open.visible && !hidden.visible);
   assert.ok(first.equals(main.matrixWorld));

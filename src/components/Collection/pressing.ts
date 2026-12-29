@@ -3,6 +3,7 @@ import {
 } from "three";
 import { recordSurface, waxUniforms } from "@/lib/vinylStock";
 import { catalogue } from "./catalogue";
+import { jacketStock } from "./jacketStock";
 
 const vertexShader = `
   varying vec2 st;
@@ -72,6 +73,7 @@ const sleeve = stock + `
   uniform float lap;
   uniform float scoreLine;
   uniform float gloss;
+  uniform float wear;
   uniform float focus;
   uniform float loaded;
   uniform float lift;
@@ -155,7 +157,6 @@ const sleeve = stock + `
     float grain = sharp * (.061 * tooth + .032 * fibres) + .045 * pulp;
     float edgeWear = noise2d(p * 63.);
     float corner = 1. - smoothstep(.0, .058, length(edge));
-    float wear = .36+.53*fract(seed*.614);
     float abrasion = wear*(.00032 + .0015 * edgeWear * edgeWear + .0045 * corner)
                     * (.93 + .86 * tooth + .51 * pulp);
     float wrapInk = hasSpines * (1.-smoothstep(.416,.5,abs(panel.w-.5)));
@@ -171,7 +172,7 @@ const sleeve = stock + `
     float radius = length(uv - .5);
     float press = (radius - .477 + .0016 * pulp) / .012;
     float ring = bell(press) * (.38 + .62 * edgeWear) * (1. - .48 * lift);
-    float relief = .165 * ridge + .126 * crease*wear + .052 * press * ring + .18*rollover;
+    float relief = (.052 + .113*wear) * ridge + .126 * crease*wear + .052 * press * ring * wear + .18*rollover;
 
     vec3 paper = vec3(.266,.246,.232) + .028*pulp;
     vec3 ink = panel.x > 0. ? mix(paper,coverInk(texture2D(artwork, st)),frontInk)
@@ -180,8 +181,8 @@ const sleeve = stock + `
     float seam = lap*exp(-abs(uv.x)*24.);
     vec3 pigment = mix(paper, ink, loaded) * (1.-.32*seam);
     pigment *= (1. + grain) * (1. - relief);
-    pigment += .029 * ring + .058 * bell((hinge + .0031) / (.0014 + px));
-    pigment += .075 * bell((cornerLine + .0021) / (.0008 + px));
+    pigment += .029 * ring * wear + .058 * bell((hinge + .0031) / (.0014 + px));
+    pigment += .08 * wear * bell((cornerLine + .0021) / (.0008 + px));
     pigment = mix(pigment, vec3(.885, .824, .724) + .14 * tooth, .72 * scuff);
 
     float bow = (uv.y - .42) * (uv.y - .42) * .14 + .027 * ring * press;
@@ -307,7 +308,8 @@ export function jacket(index: number, texture: Texture, pointer: Vector2, desk =
       rearInk: new Uniform(0),
       aperture: new Uniform([0,0]),
       lap: new Uniform(0),
-      gloss: new Uniform(album.format === "box" ? .88 : .62),
+      gloss: new Uniform(jacketStock[album.id].gloss),
+      wear: new Uniform(jacketStock[album.id].wear),
       focus: new Uniform(0),
       loaded: new Uniform(1),
       light: new Uniform(0),

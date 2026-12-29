@@ -7,7 +7,7 @@ import { deskLight, shelfLight } from "./pressing";
 
 const { damp, lerp, smoothstep: s, smootherstep: ease } = MathUtils;
 const { abs, sin, exp, PI, min, max } = Math;
-const side = CONFIG.workstation.RECORD_SIZE;
+const standard = CONFIG.workstation.RECORD_SIZE;
 const sleeve = CONFIG.workstation.VINYL.SLEEVE;
 const count = catalogue.length;
 const print = geometry.print;
@@ -41,15 +41,16 @@ export class Cut {
   raised = 0;
   part = 0;
   spin = 0;
-  scale: number = side;
+  scale: number;
   shade = 0;
   private distance = 0;
   private comparing = false;
   private tug = 0;
   private retreat = 0;
   constructor(readonly index: number, original = 0) {
+    this.scale = catalogue[index].side;
     this.slide = Number(index === original);
-    this.slot.set(slots[index].x, sleeve.RACK_Y, sleeve.RACK_Z + sin(index * 17) * .003);
+    this.slot.set(slots[index].x, sleeve.RACK_Y + (this.scale-standard)*.5, sleeve.RACK_Z + sin(index * 17) * .003);
   }
 
   update(dt: number, state: Journey, shot: CabinetShot, blocked: boolean) {
@@ -116,6 +117,7 @@ export class Cut {
 
   private pull(state: Journey, shot: CabinetShot) {
     const { index: i, center, slot, rotation, peek, slide } = this;
+    const { side } = catalogue[i];
     const { camera } = shot;
     const { aspect } = camera;
     const narrow = 1 - s(aspect, .66, 1.33);
@@ -173,7 +175,7 @@ export class Cut {
     const leafArc = page ? sin(PI * ease(state.openAmount,.26,1) * ease(state.sheetAmount,0,1)) : 0;
     const reach = turnArc * .5 + leafArc * (page?.hinged ? 1 : page?.poster ? .84 : .45);
     const projected = lerp(framed * (1-tiltCard*.056*narrow),pageSize,unfolding);
-    const distance = 1/projected + 2 * reach * Math.tan(MathUtils.degToRad(camera.fov)*.5);
+    const distance = side/(standard*projected) + 2 * reach * Math.tan(MathUtils.degToRad(camera.fov)*.5);
     atFrame(focus, camera, lerp(u,pageX,unfolding),lerp(v,collection.BASELINE,unfolding),1/distance);
     const hover = state.relay ? 0 : (1-zoom) * peek;
     const gesture = this.tug * (1-zoom);
@@ -295,7 +297,7 @@ export class Cut {
     center.y += air * (.193 + .126 * i / (count-1));
     center.x -= air * (.066 + .147 * i / (count-1));
     rotation.slerp(angle,open);
-    this.scale = side * (1 - .024 * active * state.intent) * (i === state.inRoom ? 1 : lerp(.20,1,s(open,0,.39)));
+    this.scale = catalogue[i].side * (1 - .024 * active * state.intent) * (i === state.inRoom ? 1 : lerp(.20,1,s(open,0,.39)));
     this.vinyl = s(open,.59,1) * s(peak,.04,.99) * lerp(.106,.56-tall*.058,zoom);
     this.spin = -open*.56 + d*.454;
     this.light = .19 + .81 * open * (.66 + .34*peak + .165*leaf);
