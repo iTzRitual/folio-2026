@@ -31,8 +31,7 @@ export function concreteMap(park: Course) {
   }
   for (const x of [roller.left, roller.right, pyramid.left, pyramid.right]) seam(x, 0, x, plaza.foot);
   for (const x of [6.54, plaza.left, plaza.right]) seam(x, x === 6.54 ? 0 : plaza.foot, x, depth);
-  seam(14.2, plaza.crest, 14.2, depth);
-  seam(18.8, plaza.quarter.lip + plaza.quarter.width, 18.8, depth);
+  for (const x of [14.2, 18.8]) seam(x, plaza.crest, x, depth);
   for (const z of [4, plaza.foot]) seam(west.at(0, z), z, end.toe, z);
   for (const [x, z] of [[pyramid.right, 4], [plaza.right, plaza.foot], [end.toe, join], [end.toe, end.width]]) {
     seam(dome.x, dome.z, x, z);
@@ -65,9 +64,7 @@ export function concreteMap(park: Course) {
   }
   seam(alcove.wall, 0, alcove.deckEnd, 0);
   seam(end.toe, join, end.toe, depth);
-  seam(end.toe, join, end.toe + end.run, join);
-  seam(end.toe + end.run, end.width, alcove.deckEnd, end.width);
-  for (const z of end.vert) seam(end.toe + end.vertRun + end.platform, z, alcove.deckEnd, z);
+  for (const [i, z] of [join, end.width, ...end.vert].entries()) seam(end.toe, z, i ? alcove.deckEnd : end.toe + end.run, z);
   for (const point of [west.last(0, site.hip.pocket[0]), west.last(0, site.hip.pocket[1])]) {
     const z = (point[1] - origin.z) / unit;
     seam(west.at(0, z), z, 0, z + .68);

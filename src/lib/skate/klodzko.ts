@@ -1,6 +1,6 @@
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import { atDepth, clip, east, gallery, galleryStrips, H, join, megaLip, mini, nitroStrip, outline, pipe, radialBump, streetlights, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
-import { profileHeight } from "./course";
+import { profileHeight, profileSegment } from "./course";
 import type { Bend, Course, Edge, PlanPoint, Point, Profile, Rail, Ramp } from "./course";
 
 const { depth, unit, origin, end, hip, dome, roller, pyramid, plaza, mega, halfpipe } = site;
@@ -34,10 +34,6 @@ function rollIn(toe: Profile, { run, height, entry, lip }: typeof end.channel | 
 
 function flat(a: number, b: number, height: number): Profile {
   return [[a, height], [b, height]];
-}
-
-function section(profile: Profile, from: number, to: number): Profile {
-  return [[from, profileHeight(profile, from)], ...profile.filter(([u]) => u > from && u < to), [to, profileHeight(profile, to)]];
 }
 
 function pipeCurve(side: 1 | -1) {
@@ -108,29 +104,22 @@ export function createKlodzko(): Course {
       profile: axis === "x" ? flat(ramp.left, ramp.right, y) : flat(ramp.back, ramp.front, y) });
   }
 
-  function blend(drop: number, axis: Ramp["axis"], from: number, to: number, first: Profile, last: Profile, endRate = 0) {
-    const stations = [...new Set([...first, ...last].map(([u]) => u))].sort((a, b) => a - b);
-    const profile = stations.map((u): Point => [u, profileHeight(first, u)]);
-    const ramp = add(drop, "bank", axis, profile, Math.min(from, to), Math.max(from, to));
-    const alongX = axis === "x";
-    const start = alongX ? Z(from) : X(from), stop = alongX ? Z(to) : X(to);
-    const span = stop - start;
-    const position = (x: number, z: number) => Math.max(0, Math.min(1, ((alongX ? z : x) - start) / span));
-    const bend = clip(() => Math.min(start, stop), () => Math.max(start, stop), axis);
-    bend.rows = u => samples(site.blendSegments, t => {
-      const v = start + span * t;
-      return alongX ? [u, v] : [v, u];
-    });
+  function plazaJoint(left: number, right: number, from: Profile, to: Profile, curved: boolean) {
+    const ramp = add(3, "bank", "z", from, left, right, { quarter: curved });
+    const span = ramp.right - ramp.left;
+    const position = (x: number) => Math.max(0, Math.min(1, (x - ramp.left) / span));
+    const bend = clip(() => ramp.left, () => ramp.right, "z");
+    bend.rows = z => samples(site.blendSegments, t => [ramp.left + span * t, z]);
     ramp.bend = bend;
     ramp.transition = {
-      heights: stations.map(u => H(profileHeight(last, u))),
-      blend(_, z, x) {
-        const t = position(x, z);
-        return t * t * (3 - 2 * t - endRate * (1 - t));
+      heights: to.map(([, y]) => H(y)),
+      blend(_, __, x) {
+        const t = position(x);
+        return t * t * (3 - 2 * t);
       },
-      crossSlope(x, z) {
-        const t = position(x, z);
-        return (alongX ? -1 : 1) * t * (6 * (1 - t) - endRate * (2 - 3 * t)) / span;
+      crossSlope(x) {
+        const t = position(x);
+        return 6 * t * (1 - t) / span;
       },
     };
   }
@@ -235,10 +224,11 @@ export function createKlodzko(): Course {
     kicker.kind = "kicker";
     kicker.target = target;
   }
-  const [vertStart, vertEnd] = end.vert, [channelStart, channelEnd] = end.channelCenter;
+  const [vertStart, vertEnd] = end.vert;
   const split = Math.round((tallCurve.length - 1) * end.split);
   const common = tallCurve.slice(0, split + 1);
-  const channel = rollIn(common, end.channel), roll = rollIn(common, end.bank);
+  add(1, "bank", "x", rollIn(common, end.channel), end.width, vertStart);
+  add(1, "bank", "x", rollIn(common, end.bank), vertEnd, depth);
   const extensionCurve = arc(end.toe, end.vertRun, end.vertHeight).map(([x, y], i, curve): Point => {
     if (i <= split) return tallCurve[i];
     const t = (i - split) / (curve.length - 1 - split);
@@ -249,18 +239,8 @@ export function createKlodzko(): Course {
   const vert = add(1, "bank", "x", extensionCurve, vertStart, vertEnd, { quarter: true });
   coping("Extension Coping", vert);
   const vertLip = end.toe + end.vertRun;
-  const apron = vertLip + end.platform;
-  const extensionDeck: Profile = [...extensionCurve, [apron, end.vertHeight]];
-  add(1, "deck", "x", flat(vertLip, apron, end.vertHeight), vertStart, vertEnd);
-  blend(1, "x", end.width, channelStart, [...tallCurve, [deckEnd, end.height]], channel);
-  add(1, "bank", "x", channel, channelStart, channelEnd);
-  blend(1, "x", vertStart, channelEnd, extensionDeck, section(channel, end.toe, apron));
-  blend(1, "x", vertEnd, end.bankStart, extensionDeck, section(roll, end.toe, apron));
-  add(1, "bank", "x", roll, end.bankStart, depth);
-  const channelExit = section(channel, apron, deckEnd), bankExit = section(roll, apron, deckEnd);
-  add(1, "deck", "x", channelExit, channelEnd, vertStart);
-  blend(1, "x", vertStart, vertEnd, channelExit, bankExit);
-  add(1, "deck", "x", bankExit, vertEnd, end.bankStart);
+  add(1, "deck", "x", flat(vertLip, vertLip + end.platform, end.vertHeight), vertStart, vertEnd);
+  add(1, "deck", "z", [[vertStart, end.channel.height], [vertEnd, end.bank.height]], vertLip + end.platform, deckEnd);
 
   add(2, "bank", "x", samples(32, t => [dome.radius * t, dome.height * (1 - cos(PI * t)) / 2]),
     0, depth, { bend: radialBump(), local: true });
@@ -282,26 +262,70 @@ export function createKlodzko(): Course {
   const entry: Profile = [[left, 0], [start, height]];
   add(3, "deck", "x", entry, foot, stairs.back, { bend: clip(flank, () => Z(stairs.back), "x") });
   add(3, "deck", "x", entry, stairs.front, depth);
-  const collar = quarter.lip + quarter.width;
   const landing = flat(start, quarter.left, height);
-  add(3, "deck", "x", flat(start, quarter.blendStart, height), crest, collar);
-  add(3, "deck", "x", landing, collar, stairs.back);
+  add(3, "deck", "x", landing, crest, stairs.back);
   add(3, "deck", "x", landing, stairs.back, stairs.front, { rim: "step" });
   add(3, "deck", "x", landing, stairs.front, depth);
-  add(3, "deck", "x", flat(quarter.left, stop, height), collar, depth);
-  add(3, "deck", "x", [[stop, height], [right, 0]], collar, depth);
-  const bankProfile: Profile = [[foot, 0], [crest, height]];
-  const bankWall = add(3, "bank", "z", bankProfile, left, quarter.blendStart,
-    { bend: clip(bank, () => X(quarter.blendStart), "z") });
-  coping("Bank Lip", { ...bankWall, left: X(start) });
-  const plazaCurve = arc(foot, quarter.lip - foot, quarter.top);
-  const quarterFace = add(3, "bank", "z", plazaCurve, quarter.left, quarter.right, { quarter: true });
-  coping("Plaza Coping", quarterFace);
-  const wingProfile: Profile = [...plazaCurve, [collar, quarter.top]];
-  add(3, "deck", "x", flat(quarter.left, quarter.right, quarter.top), quarter.lip, collar);
-  blend(3, "z", quarter.left, quarter.blendStart, wingProfile, [...bankProfile, [collar, height]]);
-  const exitRate = height * (right - quarter.right) / ((right - stop) * quarter.top);
-  blend(3, "z", quarter.right, right, wingProfile, flat(foot, collar, 0), exitRate);
+  add(3, "deck", "x", flat(quarter.left, stop, height), quarter.lip + quarter.width, depth);
+  add(3, "deck", "x", [[stop, height], [right, 0]], quarter.lip + quarter.width, depth);
+  const shoulderX = quarter.left - quarter.joinWidth;
+  const bankWall = add(3, "bank", "z", [[foot, 0], [crest, height]], left, shoulderX,
+    { bend: clip(bank, () => X(shoulderX), "z") });
+  coping("Bank Lip", { ...bankWall, left: X(start), right: X(quarter.left) });
+  const face = arc(foot, quarter.lip - foot, quarter.top);
+  const mid = profileHeight(face, crest);
+  const lower = [...face.filter(([z]) => z < crest), [crest, mid] as const];
+  const upperArc = face.filter(([z]) => z > crest);
+  const straight = lower.map(([z]): Point => [z, height * (z - foot) / (crest - foot)]);
+  const curved = lower.map(([z]): Point => {
+    const t = (z - foot) / (crest - foot);
+    return [z, height * t * t * (2 - t)];
+  });
+  const cap = upperArc.map(([z, y]): Point => [z, height + (quarter.top - height) * (y - mid) / (quarter.top - mid)]);
+  const exitHeight = height * (right - quarter.right) / (right - stop);
+  const exitSlope = lower.map(([z]): Point => [z, exitHeight * (z - foot) / (crest - foot)]);
+  const center = [...lower, ...upperArc];
+  const cornerHeight = quarter.top - exitHeight;
+  const cornerRun = quarter.lip - crest;
+  const exitGrade = exitHeight / (crest - foot) * cornerRun / cornerHeight;
+  const turn = upperArc.map(([z]): Point => {
+    const t = (z - crest) / cornerRun;
+    return [z, exitHeight + cornerHeight * t * (exitGrade + t * (1 - exitGrade))];
+  });
+  const innerLeft = quarter.left + quarter.joinWidth, innerRight = quarter.right - quarter.joinWidth;
+  plazaJoint(shoulderX, quarter.left, straight, curved, false);
+  plazaJoint(quarter.left, innerLeft, [...curved, ...cap], center, true);
+  const quarterFace = add(3, "bank", "z", face, innerLeft, innerRight, { quarter: true });
+  plazaJoint(innerRight, quarter.right, center, [...exitSlope, ...turn], true);
+  coping("Plaza Coping", { ...quarterFace, left: X(quarter.left), right: X(quarter.right) });
+  add(3, "deck", "x", flat(quarter.left, quarter.right, quarter.top), quarter.lip, quarter.lip + quarter.width);
+  add(3, "bank", "z", [[foot, 0], [crest, exitHeight]],
+    quarter.right, right, { bend: clip(() => X(quarter.right), v => X(right) - H(right - quarter.right) *
+      ((v - Z(foot)) / H(crest - foot)), "z") });
+  const wingEnd = quarter.lip + quarter.width;
+  const drop = quarter.corner * height / (right - stop);
+  const fillet = samples(site.blendSegments * 2, u => {
+    const t = u * u * (3 - 2 * u);
+    return [quarter.right + quarter.corner * t, exitHeight - drop * t];
+  });
+  const along = scale([[crest, exitHeight], ...turn, [wingEnd, quarter.top]], "z");
+  const diagonal = (x: number) => Z(foot) + H(crest - foot) * ((X(right) - x) / H(right - quarter.right));
+  const bend = clip(diagonal, () => Z(wingEnd), "x");
+  bend.rows = x => [[x, diagonal(x)], ...along.map(([z]): Point => [x, z])];
+  const cornerRamp = add(3, "deck", "x", [...fillet, [right, 0]], foot, wingEnd, { bend });
+  cornerRamp.transition = {
+    heights: [...fillet.map(([x, y]) => {
+      const t = (x - quarter.right) / quarter.corner;
+      return H(y + (1 - t) ** 3 * (cornerHeight * (1 + 3 * t) + drop * t));
+    }), 0],
+    blend: (_, z) => z <= Z(crest) ? 0 : (profileHeight(along, z) - H(exitHeight)) / H(cornerHeight),
+    crossSlope(_, z) {
+      if (z <= Z(crest)) return 0;
+      const i = profileSegment(along, z);
+      const [a, u] = along[i], [b, v] = along[i + 1];
+      return (u - v) / ((b - a) * H(cornerHeight));
+    },
+  };
 
   for (let i = 0; i < stairs.count - 1; i++) {
     const x = start - (stairs.count - 1 - i) * stairs.tread;

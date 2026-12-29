@@ -115,10 +115,32 @@ assert(bankSlope(34, 13.5) > .3);
 near(bankSlope(34.4, 13.5), 0);
 const { plaza } = KLODZKO;
 const { quarter } = plaza;
-const bankLip = park.edges!.find(e => e.name === "Bank Lip")!;
-near(bankLip.profile.at(-1)![0], X(quarter.blendStart));
-assert(quarter.blendStart > plaza.ledge.right);
-for (const x of [plaza.start + .1, 14, quarter.blendStart]) for (const z of [8.44, 8.86, 9.12]) {
+const shoulderX = quarter.left - quarter.joinWidth;
+assert(shoulderX > plaza.ledge.right);
+for (const [name, first, last, cross, top] of [
+  ["Bank Lip", plaza.start, quarter.left, plaza.crest, plaza.height],
+  ["Plaza Coping", quarter.left, quarter.right, quarter.lip, quarter.top],
+  ["Extension Coping", ...end.vert, end.toe + end.vertRun, end.vertHeight],
+] as const) {
+  const edge = park.edges!.find(e => e.name === name)!;
+  const along = edge.axis === "x" ? X : Z;
+  near(edge.cross, edge.axis === "x" ? Z(cross) : X(cross));
+  near(edge.profile[0][0], along(first));
+  near(edge.profile.at(-1)![0], along(last));
+  for (const [, y] of edge.profile) near(y, H(top));
+}
+for (const [a, b, y] of [
+  [end.width, end.vert[0], end.channel.height],
+  [end.vert[0], end.vert[1], end.vertHeight],
+  [end.vert[1], KLODZKO.depth, end.bank.height],
+]) {
+  const mid = (a + b) / 2;
+  for (const z of [a + .001, mid, b - .001]) {
+    near(park.groundHeight(X(33.54), Z(z)), park.groundHeight(X(33.54), Z(mid)));
+    near(park.groundHeight(X(z > end.vert[1] ? 34.3 : 33.95), Z(z)), H(y));
+  }
+}
+for (const x of [plaza.start + .1, 14, shoulderX]) for (const z of [8.44, 8.86, 9.12]) {
   near(park.groundHeight(X(x), Z(z)), H(plaza.height * (z - plaza.foot) / (plaza.crest - plaza.foot)));
 }
 for (const edge of park.edges!.filter(e => ["Bank Lip", "Plaza Coping", "Extension Coping"].includes(e.name))) {
@@ -131,17 +153,32 @@ for (const edge of park.edges!.filter(e => ["Bank Lip", "Plaza Coping", "Extensi
     near(ray.intersectObject(metal, false)[0].point.y, y + H(KLODZKO.coping * .6), 1e-5);
   }
 }
+const plazaMesh = new Mesh(stages[3], material);
+const wingX = quarter.right + quarter.corner;
+for (const z of [plaza.crest + .02, 9.48, 9.63, quarter.lip, quarter.lip + .12]) {
+  const ground = (x: number) => park.groundHeight(X(x), Z(z));
+  near(ground(quarter.right - .00001), ground(quarter.right + .00001));
+  let y = ground(quarter.right);
+  for (let i = 1; i <= 32; i++) {
+    const x = quarter.right + quarter.corner * i / 32;
+    const next = ground(x);
+    assert(next <= y && y - next < H(.05));
+    ray.ray.origin.set(X(x), 1, Z(z));
+    near(ray.intersectObject(plazaMesh, false)[0].point.y, next, H(.001));
+    y = next;
+  }
+  near(y, H(plaza.height * (plaza.right - wingX) / (plaza.right - plaza.end)));
+}
 const crossings = [
-  { axis: "x", seams: [quarter.left, quarter.right], stations: [8.46, 8.9, 9.12, 9.42, 9.57, 9.8], stage: 3 },
-  { axis: "z", seams: [end.width, ...end.vert], stations: [32.15, 32.6, 32.9, 33.15, 33.38, 33.49], stage: 1 },
+  { axis: "x", seams: [quarter.left, quarter.right], stations: [8.43, 8.54, 8.65, 8.84, 8.98, 9.10], stage: 3 },
+  { axis: "z", seams: [end.width, ...end.vert], stations: [32.12, 32.35, 32.5, 32.63, 32.79, 32.91], stage: 1 },
 ] as const;
 for (const { axis, seams, stations, stage } of crossings) {
   const acrossX = axis === "x";
   const mesh = new Mesh(stages[stage], material);
   const objects = [mesh, new Mesh(stages[4], material)];
-  const cuts = acrossX ? [quarter.blendStart, ...seams] : [...seams, ...end.channelCenter, end.bankStart];
-  const heights = acrossX ? [9.305, 9.695] : [33.64, 33.79, 34.4];
-  for (const cut of cuts) for (const s of [...stations, ...heights]) {
+  const cuts = acrossX ? [shoulderX, quarter.left + quarter.joinWidth, quarter.right - quarter.joinWidth, ...seams] : seams;
+  for (const cut of cuts) for (const s of stations) {
     const x = X(acrossX ? cut : s), z = Z(acrossX ? s : cut);
     const sample = (offset: number) => {
       const u = x + (acrossX ? H(offset) : 0), v = z + (acrossX ? 0 : H(offset));
@@ -347,6 +384,18 @@ for (const { axis, seams, stations } of crossings) for (const seam of seams) {
     board.y -= H(.03);
     near(sweptLanding(game.park.ramps, board, x, y + H(.03), z), y);
   }
+}
+
+for (const z of [9.1, 9.25, 9.33, 9.44, 9.55, 9.65, 9.81]) for (const sign of [-1, 1]) {
+  const seam = X(quarter.right);
+  start(seam - sign * H(.5), Z(z), sign === 1 ? 0 : Math.PI, .56);
+  for (let tick = 0; tick < 24 && sign * (board.x - seam) < H(.38); tick++) {
+    const prev = board.x;
+    assert.equal(advance(1), "ride", `Plaza corner at ${z} in direction ${sign}`);
+    assert(sign * (board.x - prev) > 0);
+    near(board.y, park.groundHeight(board.x, board.z));
+  }
+  assert(sign * (board.x - seam) >= H(.38));
 }
 
 const lipSpeeds: number[] = [];

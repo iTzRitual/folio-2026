@@ -183,7 +183,7 @@ function surface(model: Model, ramp: Ramp, floor = 0, joins: Ramp[] = []) {
   }
   if (!floor || ring.some(v => v.y > floor))
     model.walls(ring, ring.map(v => v.clone().setY(floor)), ramp.rim === "step" ? paint.steel : paint.wall,
-      (a, b) => joins.some(part => joinedSide(part, a, b)));
+      (a, b) => joins.some(part => part !== ramp && joinedSide(part, a, b)));
 }
 
 function gallerySlab(model: Model, { left, right, back, front, top, bottom }: NonNullable<Course["gallery"]>) {

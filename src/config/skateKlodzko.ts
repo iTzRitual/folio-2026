@@ -11,7 +11,7 @@ const end = {
   channel: { run: 2.08, height: 1.24, entry: .58, lip: .18 },
   bank: { run: 2.45, height: 1.05, entry: .25, lip: .1 },
   vert: [10.52, 12.22], vertRun: 1.86, vertHeight: 1.88, platform: .34,
-  split: .5, channelCenter: [9.58, 9.72], bankStart: 13.48,
+  split: .5,
 } as const;
 const wall = end.toe - end.skew * end.corner;
 const deckEnd = wall + (length - wall) * 1.5;
@@ -89,11 +89,11 @@ export const KLODZKO = {
     left: 9.15, start: 11.1, end: 23.3, right: 25.5, foot: 8.3, crest: 9.32, height: .54,
     stairs: { back: 9.94, front: 11.78, tread: .53, count: 3 },
     hubba: { left: 8.8, right: 11.54, width: .25, height: .48 },
-    quarter: { left: 19.2, right: 24.05, lip: 9.71, top: .94, width: .2, blendStart: 17.4 },
+    quarter: { left: 19.2, right: 24.05, lip: 9.71, top: .94, width: .2, joinWidth: .8, corner: .36 },
     ledge: { left: 15.26, right: 17.32, z: 8.72, width: .5, height: .41 },
     block: { left: 20.76, right: 23.14, z: 13.15, height: 1.03 },
   },
-  blendSegments: 36,
+  blendSegments: 16,
   cap: { thickness: .125, overhang: .044, rim: .049, bevel: .012 },
   coping: .031,
   joint: .018,
