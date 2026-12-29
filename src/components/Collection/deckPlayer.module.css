@@ -166,6 +166,11 @@
   }
   .player[data-place=cabinet] .content { max-height: calc(100dvh - var(--t) - var(--b) - 96px); }
 }
+@media (orientation: portrait) and (max-width: 730px) {
+  .player[data-place=cabinet]:not([data-compact]) .content {
+    max-height: min(450px, calc(36dvh - 46px));
+  }
+}
 @media (max-width: 645px), (max-height: 530px), (aspect-ratio < 26/25) {
   .player[data-compact]:is([data-place=skate], [data-place=crt], [data-place=cv]) header > :not(.title),
   .player[data-compact]:is([data-place=skate], [data-place=crt], [data-place=cv]) .title > :not(.record) { display: none; }

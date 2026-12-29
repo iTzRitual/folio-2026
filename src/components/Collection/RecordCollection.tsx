@@ -372,7 +372,7 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
       {createPortal(<SceneAction ref={front} hidden label="Browse records" data-cabinet-rack=""
         className={styles.object} aria-haspopup="dialog" onFocus={prefetch}
         onClick={event => show(event.currentTarget, !event.detail)}>
-        <span aria-hidden="true">[ VINYL COLLECTION ]</span>
+        <span aria-hidden="true">[ VINYL<span> COLLECTION</span> ]</span>
       </SceneAction>, document.body)}
       {session && createPortal(<Lightbox state={session} view={current} dialog={dialog} />, document.body)}
       {album !== undefined && player && host?.current && createPortal(

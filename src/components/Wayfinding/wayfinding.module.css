@@ -46,9 +46,10 @@
   height: 48px;
 }
 
-@media (orientation: portrait), (max-width: 730px) {
-  :global(body:has([data-deck-player][data-place=cabinet]:not([data-compact]))) .cue[data-desk-cue] {
-    top: max(calc(100dvh - 526px - max(10px, 2.4dvh, env(safe-area-inset-bottom))), 26px + env(safe-area-inset-top)) !important;
+@media (orientation: portrait) {
+  .cue[data-desk-cue] { --player-height: 27dvh }
+  :global(body:has([data-deck-player][data-place=cabinet])) .cue[data-desk-cue] {
+    top: calc(100dvh - var(--player-height) - 30px - max(10px, 2.4dvh, env(safe-area-inset-bottom))) !important;
   }
 }
 
@@ -164,6 +165,13 @@
 }
 .object[data-cabinet-rack] { z-index: 7 }
 .object[data-cabinet-rack] > span { top: 62% }
+@media (orientation: portrait) and (max-width: 730px) {
+  .cue[data-desk-cue] { --player-height: min(496px, 36dvh) }
+}
+@media (orientation: portrait), (max-width: 730px) {
+  .object[data-cabinet-rack] > span { left: 39% }
+  .object[data-cabinet-rack] > span > span { display: none }
+}
 .object[data-cabinet-paper] > span { top: 76% }
 .object[data-cabinet-platter] > span { left: 69% }
 .object[data-cabinet-platter] > span::before { content: "[+]" }

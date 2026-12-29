@@ -44,6 +44,7 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
   let previous: Parameters<Journey["frame"]>[2]["workstation"] | undefined;
   let previousScale = 0;
   let previousPortrait = false;
+  let albumFraming = 0;
   return {
     contact,
     frame(camera, crt, settings, width, portrait, delta) {
@@ -64,6 +65,9 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
         cabinet.wanted = false;
         cabinet.amount = 0;
       }
+      const selected = Number(player.hasAlbum);
+      albumFraming = reduced || !cabinet.amount ? selected :
+        MathUtils.damp(albumFraming, selected, shot.REFRAME, dt);
       const show = Number(cabinet.wanted);
       const change = dt / shot.DURATION;
       cabinet.amount = reduced ? show : MathUtils.clamp(show, cabinet.amount - change, cabinet.amount + change);
@@ -95,7 +99,9 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
         const tall = 1 - MathUtils.smootherstep(camera.aspect, .55, 1.18);
         const span = MathUtils.lerp(WIDTH, NARROW_WIDTH, tall);
         const distance = Math.max(HEIGHT, span / camera.aspect) / (2 * Math.tan(MathUtils.degToRad(FOV / 2)));
-        aim.set(x + MathUtils.lerp(LOOK.x, PHONE.look, tall), y + LOOK.y, z + LOOK.z);
+        const panel = 1 - MathUtils.smootherstep(camera.aspect, PHONE.fullPanel, PHONE.clearPanel);
+        const lower = MathUtils.lerp(PHONE.idle, PHONE.album, albumFraming);
+        aim.set(x + MathUtils.lerp(LOOK.x, PHONE.look, tall), y + LOOK.y - lower * panel, z + LOOK.z);
         end.copy(aim);
         end.x += distance * MathUtils.lerp(EYE.x, PHONE.x, tall);
         end.y += distance * MathUtils.lerp(EYE.y, PHONE.y, tall);

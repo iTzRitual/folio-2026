@@ -72,6 +72,9 @@ export function ThemeSweep() {
     camera.layers.enable(THEME_SWEEP_LAYER);
     if (workstationActive) camera.layers.disable(THEME_SWEEP_LAYER);
 
+    if (workstationActive && !wasWorkstationActive.current) {
+      backdrop.current?.set(CONFIG.workstation.STUDIO_VOID.backdrop);
+    }
     if (!workstationActive && wasWorkstationActive.current) {
       backdrop.current?.set(run.to.bg);
       for (const [, name] of CSS_VARS) style.removeProperty(name);

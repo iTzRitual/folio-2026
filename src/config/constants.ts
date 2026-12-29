@@ -397,6 +397,7 @@ export const CONFIG = {
     STUDIO_SKY: "moon" as "moon" | "sunset",
     STUDIO_VOID: {
       color: "#060815",
+      backdrop: "#02030c",
       start: -.06,
       end: -.57,
       sideStart: 1.48,
@@ -620,10 +621,14 @@ export const CONFIG = {
     TURNTABLE_ROTATION: { x: 0, y: -3, z: 0 },
     TURNTABLE_SCALE: 1,
     CABINET_VIEW: {
-      DURATION: 1.06, FOV: 41, HEIGHT: 1.02, WIDTH: 1.21,
-      LOOK: { x: .045, y: -.109, z: .083 },
-      EYE: { x: .31, y: .49, z: .815 },
-      ARC: .105, NARROW_WIDTH: .96, PHONE: { x: .365, y: .67, z: .646, look: .069, back: .685 },
+      DURATION: 1.06, FOV: 41, HEIGHT: 1.01, WIDTH: 1.17, REFRAME: 6,
+      LOOK: { x: .056, y: -.096, z: .085 },
+      EYE: { x: .563, y: .49, z: .665 },
+      ARC: .105, NARROW_WIDTH: 1.074,
+      PHONE: {
+        x: .579, y: .56, z: .593, look: .039, back: .598,
+        idle: .082, album: .351, fullPanel: .5, clearPanel: .94,
+      },
     },
     WAYFINDING: {
       EDGE: .045, HEIGHT: .425, RETURN_EDGE: .082, RETURN_HEIGHT: .53, TOUCH_RETURN_HEIGHT: .283,
