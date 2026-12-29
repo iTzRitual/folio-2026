@@ -1,6 +1,6 @@
 import { Group, Mesh, MeshBasicMaterial, Euler, MathUtils, Matrix4, PerspectiveCamera, Quaternion, Vector3, type Camera, type Object3D } from "three";
 import { CONFIG } from "@/config/constants";
-import { geometry } from "./catalogue";
+import { catalogue, geometry } from "./catalogue";
 import type { Journey } from "./journey";
 
 const { lerp, smoothstep, smootherstep, degToRad } = MathUtils;
@@ -98,7 +98,7 @@ export class CabinetShot {
         print.updateWorldMatrix(true, false);
         this.basis.multiplyMatrices(this.inverse, print.matrixWorld);
         this.basis.decompose(this.sleeve, this.orientation, diagonal);
-        this.sleeve.addScaledVector(look.set(0, 0, 1).applyQuaternion(this.orientation), -.011 * RECORD_SIZE);
+        this.sleeve.addScaledVector(look.set(0, 0, 1).applyQuaternion(this.orientation), -.5 * catalogue[this.state.inRoom].depth * RECORD_SIZE);
       }
       this.cover.visible = (liveShelf || state.opened <= .001) && this.visible;
     }

@@ -1,9 +1,9 @@
 import { Euler, MathUtils, Quaternion, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
 import { atFrame, type CabinetShot } from "./CabinetShot";
-import { catalogue, geometry } from "./catalogue";
+import { catalogue, geometry, leaves } from "./catalogue";
 import type { Journey } from "./journey";
-import { deskLight, shelfLight, sleeveDepth } from "./pressing";
+import { deskLight, shelfLight } from "./pressing";
 
 const { damp, lerp, smoothstep: s, smootherstep: ease } = MathUtils;
 const { abs, sin, exp, PI, min, max } = Math;
@@ -11,6 +11,15 @@ const side = CONFIG.workstation.RECORD_SIZE;
 const sleeve = CONFIG.workstation.VINYL.SLEEVE;
 const count = catalogue.length;
 const print = geometry.print;
+const collection = CONFIG.workstation.VINYL.COLLECTION;
+const pitch = (sleeve.RACK_WIDTH - catalogue.reduce((sum, album) => sum + album.mm / 1000, 0)) / (count - 1);
+const slots = catalogue.map((album, i) => {
+  const offset = catalogue.slice(0, i).reduce((sum, item) => sum + item.mm / 1000, 0);
+  return {
+    x: sleeve.RACK_X + offset + album.mm / 2000 + i * pitch,
+    yaw: lerp(sleeve.FIRST_YAW, sleeve.LAST_YAW, i / (count - 1)),
+  };
+});
 const tilt = new Euler(0,0,0,"YXZ");
 const focus = new Vector3(), angle = new Quaternion(), turn = new Quaternion();
 const foot = new Vector3(), edge = new Vector3();
@@ -39,7 +48,7 @@ export class Cut {
   private retreat = 0;
   constructor(readonly index: number, original = 0) {
     this.slide = Number(index === original);
-    this.slot.set(.052 + .304 * index / (count - 1), -.220, .091 + sin(index * 17) * .007);
+    this.slot.set(slots[index].x, sleeve.RACK_Y, sleeve.RACK_Z + sin(index * 17) * .003);
   }
 
   update(dt: number, state: Journey, shot: CabinetShot, blocked: boolean) {
@@ -94,13 +103,13 @@ export class Cut {
 
   shelve(offset: number, peek = 0, dip = 0) {
     const i = this.index;
-    const parted = Math.sign(offset) * .016 * exp(-.4 * abs(offset));
-    const yaw = 1.53 - i * .037 - sleeve.PEEK_ANGLE * peek;
-    const lean = -.046 - .017 * sin(i * 5.3);
+    const parted = Math.sign(offset) * sleeve.PART * exp(-.24 * abs(offset));
+    const yaw = slots[i].yaw - sleeve.PEEK_ANGLE * peek;
+    const lean = -.027 - .005 * sin(i * 5.3);
     this.center.copy(this.slot);
     this.center.x += parted * .68;
-    this.center.z += .023 * exp(-abs(offset)*.88);
-    this.rotation.setFromEuler(tilt.set(lean, yaw - .048 * dip, .002 * sin(i*5) + geometry.browse.bend * dip));
+    this.center.z += sleeve.NEIGHBOUR_LIFT * exp(-abs(offset)*.88);
+    this.rotation.setFromEuler(tilt.set(lean, yaw - .007 * dip, .002 * sin(i*5) + geometry.browse.bend * dip));
     return parted;
   }
 
@@ -123,7 +132,9 @@ export class Cut {
     const tall = min(sleeve.PORTRAIT_HEIGHT, aspect * .811);
     const portrait = state.kinetic ? 1 - s(aspect,.54,1.08) : 1 - s(aspect,.48,.86);
     const flip = ease(state.turn,0,1) * Number(i === state.selected);
-    const gap = state.kinetic ? print.offset + .31 * sin(PI * portrait) : .563-.06*portrait;
+    const extension = state.kinetic ? print.offset + .31 * sin(PI * portrait) : .563-.06*portrait;
+    const spread = state.kinetic ? collection.STAGGER * (catalogue[i].media.length - 1) : 0;
+    const gap = extension + spread;
     const height = state.kinetic
       ? min(print.height / (1 + portrait * gap), aspect * print.width / (1 + (1-portrait) * gap))
       : min(.681, aspect * (.588 + .257*portrait));
@@ -144,12 +155,23 @@ export class Cut {
     const tucked = min(spanLimit * aspect, size);
     const lateral = min(thumb - sleeve.SHIFT, sleeve.GUTTER + spanLimit - tucked / (2 * aspect));
     const u = lerp(centerU,handoff,tension) + (lateral-thumb) * space * (1-vertical);
-    const up = state.kinetic ? .46 + .49*gap*height*portrait : .466+.12*portrait;
+    const turnArc = sin(PI*flip);
+    const up = state.kinetic ? .46 + .49*gap*height*portrait * (1-turnArc) : .466+.12*portrait;
     const stackY = lerp(.578,sleeve.PORTRAIT_Y,s(aspect,.54,.91));
     const restY = lerp(lerp(.469 + .109 * narrow,stackY,compact),up,zoom);
     const v = lerp(restY,lerp(top ? .462 : .477,top ? .659 : .345,stack),tension) + sleeve.DROP * space * vertical;
     const framed = lerp(size,lerp(tucked,size*sleeve.PORTRAIT_SCALE,vertical),space);
-    atFrame(focus, camera, u, v, framed * (1-tiltCard*.056*narrow));
+    const selected = i === state.selected;
+    const unfolding = selected ? ease(state.openAmount,.16,.89) : 0;
+    const page = unfolding ? leaves(catalogue[i],state.volume)[state.page] : undefined;
+    const book = page?.right;
+    const pageSize = min(collection.FOLD_HEIGHT,aspect*collection.BOOK_WIDTH/(book ? 2 : 1));
+    const pageX = book ? .5 + .5 * pageSize / aspect : .5;
+    const leafArc = page ? sin(PI * ease(state.openAmount,.26,1)) : 0;
+    const reach = turnArc * .5 + leafArc * (page?.hinged ? 1 : .45);
+    const projected = lerp(framed * (1-tiltCard*.056*narrow),pageSize,unfolding);
+    const distance = 1/projected + 2 * reach * Math.tan(MathUtils.degToRad(camera.fov)*.5);
+    atFrame(focus, camera, lerp(u,pageX,unfolding),lerp(v,collection.BASELINE,unfolding),1/distance);
     const hover = state.relay ? 0 : (1-zoom) * peek;
     const gesture = this.tug * (1-zoom);
     const give = gesture * held;
@@ -158,18 +180,18 @@ export class Cut {
     focus.y -= .021 * give;
     const shift = s(draw,0,.49);
     const parted = this.shelve(offset,peek,dip);
-    center.x += sleeve.SPREAD * this.part - sleeve.PULL_LEFT * i / (count-1) * (hover + 2*dip);
-    center.z += .105 * hover + geometry.browse.extension * dip;
+    center.z += sleeve.PROBE * hover + geometry.browse.extension * dip;
     center.z += .04 * s(state.intent,0,1) * exp(-offset*offset * 3);
-    center.z = lerp(center.z,.474,shift);
+    center.z = lerp(center.z,sleeve.DRAW_Z,shift);
+    center.x += sleeve.SPREAD * this.part - (center.z-slot.z) / Math.tan(slots[i].yaw);
     center.y += .011 * shift + .003 * hover;
     this.spine.copy(slot);
     this.spine.x += parted;
     this.spine.z += .157;
     if (state.kinetic) {
-      const neutral = 1.53 - i * .037;
+      const neutral = slots[i].yaw;
       const frontEdge = .5 * side * Math.cos(neutral);
-      this.spine.x += .017 - frontEdge;
+      this.spine.x += pitch * .45 - frontEdge;
       this.spine.z = slot.z + .5 * side * Math.sin(neutral);
     }
     this.spine.project(camera);
@@ -188,6 +210,7 @@ export class Cut {
       -.053 - pointer.y * (.117 - close*.036) + close * .031,
       -.092 + pointer.x * (.157-close*.064) + close * .069 + tiltCard * .15 + sleeve.TURN * space * (1-vertical),
       (.058 + .035 * pointer.x) * (1-tension) - .037 * close + tiltCard * (.057 + .088*narrow) + .048 * give));
+    if (unfolding) angle.slerp(camera.quaternion,.85*unfolding);
     rotation.slerp(angle, facing);
     if (state.kinetic && state.returning && !state.changing && i === state.original && i !== state.selected) {
       const t = 1 - opened;
@@ -209,7 +232,9 @@ export class Cut {
     }
     const available = s(draw,.57,1);
     this.spin = -.36 * available;
-    this.vinyl = available * open * lerp(reveal,gap,zoom) * (1-tension) * (1-sleeve.TUCK*space);
+    const dieCut = catalogue[i].format === "window" || catalogue[i].format === "twin";
+    const expose = selected ? ease(state.exchange,0,1) * (1-ease(state.openAmount,0,.32)) : 1-zoom;
+    this.vinyl = expose * available * open * lerp(dieCut ? 0 : reveal,extension,zoom) * (1-tension) * (1-sleeve.TUCK*space);
     const span = max(min(.278,aspect * sleeve.PAIR_WIDTH), (1 - 2*lerp(.269,.389,stack)) * aspect * .86);
     this.scale = side * (1 - .014 * held * state.intent - .027 * give) * lerp(1, min(.968,span/size), tension*held);
     this.light = lerp(i === state.inRoom ? deskLight : shelfLight, (.088 + .46 * peek) * (1-zoom) + .916 * s(draw,.06,.86), open);
@@ -227,7 +252,7 @@ export class Cut {
     const wing = 1 - exp(-distance * .41);
     const sign = Math.sign(d);
     const swing = sign * wing;
-    const delay = Math.abs(i-state.inRoom);
+    const delay = 7 * Math.abs(i-state.inRoom) / (count - 1);
     const open = ease(opened, .205 + delay*.024, .79 + delay*.029);
     const zoom = s(state.zoom,0,1);
     const active = s(peak, .10, 1);
@@ -252,7 +277,7 @@ export class Cut {
       (-.093 - .63*swing + .17*pointer.x*peak - .074*leaf)*(1-zoom) + .138*pointer.x*zoom, roll));
     if (i !== state.inRoom) {
       center.copy(shot.sleeve);
-      center.x -= .006 * (1+i);
+      center.x -= .006 * (1+7*i/(count-1));
       center.y -= .012;
       rotation.copy(shot.orientation);
     } else {
@@ -261,8 +286,8 @@ export class Cut {
     }
     center.lerp(focus,open);
     const air = sin(open*PI);
-    center.y += air * (.193 + .018 * i);
-    center.x -= air * (.066 + .021 * i);
+    center.y += air * (.193 + .126 * i / (count-1));
+    center.x -= air * (.066 + .147 * i / (count-1));
     rotation.slerp(angle,open);
     this.scale = side * (1 - .024 * active * state.intent) * (i === state.inRoom ? 1 : lerp(.20,1,s(open,0,.39)));
     this.vinyl = s(open,.59,1) * s(peak,.04,.99) * lerp(.106,.56-tall*.058,zoom);
@@ -285,7 +310,7 @@ function stackWeight(aspect: number) {
 
 function extent(cut: Cut, normal: Vector3) {
   const { x, y, z } = axis.copy(normal).applyQuaternion(inverse.copy(cut.rotation).conjugate());
-  return cut.scale * ((.5 + cut.vinyl) * abs(x) + (.5 + cut.raised) * abs(y) + .5 * sleeveDepth * abs(z));
+  return cut.scale * ((.5 + cut.vinyl) * abs(x) + (.5 + cut.raised) * abs(y) + .5 * catalogue[cut.index].depth * abs(z));
 }
 
 function guideSleeve(cut: Cut, camera: CabinetShot["camera"], fromRight: boolean) {

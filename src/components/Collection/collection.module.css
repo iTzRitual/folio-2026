@@ -172,3 +172,66 @@
 @media (prefers-reduced-motion: reduce) {
   .exhibit *, .label > div { transition: none !important; animation: none !important }
 }
+
+.pick { position: relative; display: flex; align-items: center; gap: .35em; min-height: 44px }
+.pick span { translate: 0 -.16em }
+.pick select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: auto;
+  width: 100%;
+  cursor: pointer;
+}
+.pick:focus-within { outline: 1.5px solid white; outline-offset: 3px }
+.pick:hover { color: #fff }
+.edition {
+  position: absolute;
+  max-width: 100%;
+  top: max(env(safe-area-inset-top), var(--top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  align-items: center;
+  font: 600 clamp(11.5px,.85vw,14px)/1.2 "Helvetica Neue",Arial,sans-serif;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: #faf9f5;
+}
+.exhibit[data-zoom][data-phase=open] .edition { display:flex; opacity: var(--caption,1) }
+.edition svg { width: 1.65em; margin: auto }
+.edition button { padding: .3em .78em }
+.edition button[aria-pressed=false] { opacity: .53 }
+.edition button:hover { opacity: 1 }
+.edition button[aria-pressed=true] { text-decoration: underline; text-underline-offset: .35em }
+.side { margin: 0 .92em; letter-spacing: .02em; color: #f0eee7b8 }
+.label { text-wrap: balance }
+.exhibit[data-print] .label h3[data-long] { font-size: clamp(24px,2.77vw,61px) }
+@media (min-aspect-ratio: 11/10) and (min-width: 801px) {
+  .exhibit[data-print] .footer:not([data-comparing]) .label { max-width: 37% }
+  .exhibit[data-print] .label h3 { font-size: clamp(25px,3vw,64px) }
+  .exhibit[data-print] .transport { left: 59% }
+  .exhibit[data-print] .label h3[data-long] { font-size: clamp(22px,2.27vw,52px) }
+}
+@media (max-aspect-ratio: 11/10), (max-width: 800px) {
+  .exhibit[data-print] { --top: max(8px,2dvh) }
+  .edition { top: calc(max(var(--top),env(safe-area-inset-top)) + 40px) }
+  .exhibit[data-print] .label h3[data-long] { font-size: clamp(18px,4.7vw,34px) }
+}
+@media (max-width: 385px) {
+  .exhibit[data-print] .header { font-size: 13px }
+  .exhibit[data-print] .transport button { font-size: 10px }
+  .exhibit[data-print] .label p { font-size: 13px }
+  .edition button { padding-inline: .36em }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  .exhibit[data-print] .header { font-size: clamp(11px,3.2dvh,15px) }
+  .exhibit[data-print] .footer:not([data-comparing]) .label { max-width: 38% }
+  .exhibit[data-print] .label h3, .exhibit[data-print] .label h3[data-long] { font-size: 4.1dvh }
+  .exhibit[data-print] .label p { font-size: 3.2dvh }
+  .edition { top: max(0px,env(safe-area-inset-top)); font-size: 10px }
+  .edition button { padding-inline: .25em }
+  .exhibit[data-print] .transport button { font-size: 10px }
+}

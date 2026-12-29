@@ -3,7 +3,7 @@
 import { useLoader } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { MathUtils, Vector2 } from "three";
-import { kineticEdition } from "./Collection/catalogue";
+import { catalogue, kineticEdition } from "./Collection/catalogue";
 import { deskLight, jacket } from "./Collection/pressing";
 import { WorkstationTextureLoader } from "./Workstation/WorkstationTextureLoader";
 import { CONFIG } from "@/config/constants";
@@ -29,7 +29,7 @@ export function DeskCollectionProps({ supportY, portrait }: { supportY: number; 
   useEffect(() => () => featured?.dispose(), [featured]);
   const position = (p: { x: number; y: number; z: number }): [number, number, number] => [p.x, supportY + p.y, p.z];
   const recordSize = CONFIG.workstation.RECORD_SIZE;
-  const thickness = CONFIG.workstation.RECORD_THICKNESS;
+  const thickness = catalogue[index].depth * recordSize;
   const lean = MathUtils.degToRad(CONFIG.workstation.FEATURED_RECORD_LEAN);
   return <group name="DeskCollectionProps">
     <group name="FeaturedRecord" position={position(w.featuredRecordPosition)}>

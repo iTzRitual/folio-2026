@@ -24,10 +24,7 @@ import type { stage } from "./theatre";
 import type { stage as studioStage } from "./roomStage";
 
 const origin = (): [number, number] => [0, 0];
-const prepare = (name: string, kinetic: boolean) => Promise.all([
-  name === "d" || name === "e" ? import("./roomStage") : import("./theatre"),
-  kinetic ? import("./zoetrope") : undefined,
-]);
+const prepare = (name: string) => name === "d" || name === "e" ? import("./roomStage") : import("./theatre");
 type View = ReturnType<typeof stage> | ReturnType<typeof studioStage>;
 type Reservation = { session: Journey; view?: View; until: number };
 
@@ -92,7 +89,7 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
       button.current.hidden || !atRest()) return;
     const variant = edition();
     const kinetic = kineticEdition();
-    const load = prepare(variant,kinetic);
+    const load = prepare(variant);
     if (variant !== "d" && variant !== "e") {
       void load.catch(() => undefined);
       return;
@@ -103,8 +100,8 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
       until: performance.now() + CONFIG.workstation.VINYL.PREVIEW_RETAIN_MS,
     };
     reserved.current = held;
-    void load.then(([module,print]) => {
-      if (reserved.current === held) held.view = module.stage(gl,held.session,print);
+    void load.then(module => {
+      if (reserved.current === held) held.view = module.stage(gl,held.session);
     }).catch(() => { if (reserved.current === held) releaseStock(); });
   }
 
@@ -134,10 +131,7 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
     visited.current = true;
     discovered.mark("sleeve");
     dwell.current = Infinity;
-    if (requested) {
-      opened.startAt(requested);
-      if (requested === catalogue[opened.selected]?.id) opened.inspect();
-    }
+    if (requested) opened.startAt(requested,true);
     setSession(opened);
   }
 
@@ -229,8 +223,10 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
       setPlace(view);
       if (album !== undefined) setCompact(true);
     }
-    if (session?.changing) cabinet?.approach(true);
-    if (album !== undefined && ((!inStudio && !gaming.session && !skate) || session?.changing)) closePlayer();
+    if (session?.changing) {
+      cabinet?.approach(true);
+      if (album !== session.selected && appleAlbum(session.selected)) setAlbum(session.selected);
+    } else if (album !== undefined && !inStudio && !gaming.session && !skate) closePlayer();
     const desk = !!scene?.visible && atRest() && !lens.focused && !lens.zoom && !rootScrollLock.active &&
       !isCaseStudyActive() && !passage?.motion.covered;
     const flat = portrait && !cabinet?.ready;
@@ -350,8 +346,8 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
     if (hold?.session === session && hold.view) current.current = hold.view;
     else {
       hold?.view?.dispose();
-      prepare(session.edition, session.kinetic).then(([module, print]) => {
-        if (live && session.active) current.current = module.stage(gl, session, print);
+      prepare(session.edition).then(module => {
+        if (live && session.active) current.current = module.stage(gl, session);
       }).catch(() => { if (live) session.leave(); });
     }
     return () => {
@@ -380,7 +376,7 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
       </SceneAction>, document.body)}
       {session && createPortal(<Lightbox state={session} view={current} dialog={dialog} />, document.body)}
       {album !== undefined && player && host?.current && createPortal(
-        <DeckPlayer key={album} index={album} player={player} host={host.current} place={place}
+        <DeckPlayer key={album} index={album} cueing={!!session?.changing} player={player} host={host.current} place={place}
           compact={compact} setCompact={setCompact} close={closePlayer} />, host.current)}
     </Html>
   </>;

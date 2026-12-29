@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useSyncExternalStore, type PointerEvent, type RefObject } from "react";
-import { appleAlbum, catalogue } from "./catalogue";
+import { appleAlbum, catalogue, leaves } from "./catalogue";
 import type { Journey } from "./journey";
 import type { stage } from "./theatre";
 import hints from "../Workstation/sceneAction.module.css";
@@ -20,10 +20,14 @@ export function Lightbox({ state, view, dialog }: Player) {
   const index = useSyncExternalStore(state.subscribe, state.snapshot, state.snapshot);
   const destination = useSyncExternalStore(state.subscribe, state.destination, state.destination);
   const companion = useSyncExternalStore(state.subscribe, state.companion, state.companion);
+  useSyncExternalStore(state.subscribe, state.detail, state.detail);
+  const choice = catalogue[destination];
+  const pages = leaves(choice,state.wanted);
+  const sheet = pages[state.sleevePage];
   const second = companion < 0 ? null : catalogue[companion];
   const album = catalogue[index];
   const available = !!appleAlbum(destination);
-  const putLabel = available ? "Open album" : "Put on deck";
+  const putLabel = "Put on deck";
   const tip = useRef<HTMLDivElement>(null);
 
   function follow(e: PointerEvent<HTMLElement>, hit: number) {
@@ -36,12 +40,13 @@ export function Lightbox({ state, view, dialog }: Player) {
     }
     const card = catalogue[hit];
     const picking = hit !== state.selected;
-    const disc = state.kinetic ? "Drag to spin" : putLabel;
+    const disc = state.hitVolume >= 0 && state.hitVolume !== state.volume ? "Take LP " + (state.hitVolume+1)
+      : state.kinetic ? "Drag to spin" : putLabel;
     const label = picking ? "Pull " + card.title : !state.inspecting
-      ? "View sleeve" : state.disc === hit ? disc : state.reversed ? "Flip back" : "Flip sleeve";
+      ? "View sleeve" : state.spreading ? "Close sleeve" : state.disc === hit ? disc : state.reversed ? "Flip back" : "Flip sleeve";
     const text = "[ " + label + " ]";
     if (node.firstChild!.textContent !== text) node.firstChild!.textContent = text;
-    const gutter = picking ? 114 : 70;
+    const gutter = Math.min(innerWidth*.5, node.offsetWidth*.5+14);
     const x = Math.max(gutter,Math.min(innerWidth-gutter,e.clientX));
     const top = e.clientY > innerHeight-58;
     node.style.transform = "translate3d("+x+"px,"+(e.clientY+(top?-36:21))+"px,0) translateX(-50%)";
@@ -87,10 +92,19 @@ export function Lightbox({ state, view, dialog }: Player) {
       state.back();
     }}
     onKeyDown={event => {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.key === "Tab") return;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.key === "Tab" || event.target instanceof HTMLSelectElement) return;
       tip.current?.removeAttribute("data-open");
       const step = state.edition === "c" && !state.inspecting ? (innerWidth > 1.07 * innerHeight ? 4 : 2) : 1;
       switch (event.key) {
+        case "1":
+        case "2":
+        case "3":
+          if (!event.repeat) state.choose(+event.key-1);
+          break;
+        case "g":
+        case "G":
+          if (!event.repeat) state.contents(state.sleevePage+1 < pages.length ? state.sleevePage+1 : -1);
+          break;
         case "r":
         case "R":
           if (!state.kinetic || !state.inspecting) return;
@@ -158,19 +172,49 @@ export function Lightbox({ state, view, dialog }: Player) {
       <button type="button" className={styles.exit} onClick={() => state.leave()} aria-keyshortcuts="Escape">
         <Arrow back /><span>{state.source.cabinet ? "Back to cabinet" : "Back to desk"}</span>
       </button>
-      <h2>Vinyl collection</h2>
+      <h2 className={styles.pick}>
+        Vinyl collection <span aria-hidden="true">⌄</span>
+        <select data-pressing-list="" aria-label="Select album" value={choice.id}
+          onChange={event => {
+            const next = catalogue.findIndex(item => item.id === event.target.value);
+            if (next >= 0) state.go(next);
+            dialog.current?.focus({ preventScroll: true });
+          }}>
+          {catalogue.map(item => <option key={item.id} value={item.id}>{item.artist} — {item.title}</option>)}
+        </select>
+      </h2>
     </div>
+    {state.kinetic && <nav aria-label="Physical edition" className={styles.edition}>
+      {sheet ? <>
+        {pages.length > 1 && <button type="button" aria-label="Previous print" data-detail-control=""
+          onClick={() => state.contents((state.sleevePage+pages.length-1)%pages.length)}><Arrow back /></button>}
+        <button type="button" data-detail-control="" onClick={() => state.contents(-1)}>
+          [ {sheet.name}{pages.length > 1 ? " " + (state.sleevePage+1) + "/" + pages.length : ""} × ]
+        </button>
+        {pages.length > 1 && <button type="button" aria-label="Next print" data-detail-control=""
+          onClick={() => state.contents((state.sleevePage+1)%pages.length)}><Arrow /></button>}
+      </> : <>
+        {choice.media.length > 1 && choice.media.map((_,n) => <button key={n} type="button" data-detail-control=""
+          aria-label={"Select LP " + (n+1)} aria-keyshortcuts={String(n+1)}
+          aria-pressed={state.wanted === n} onClick={() => state.choose(n)}>
+          LP {n+1}
+        </button>)}
+        <span className={styles.side} aria-live="polite">Side {String.fromCharCode(65+state.wanted*2+Number(state.reversed))}</span>
+        {pages.length > 0 && <button type="button" aria-keyshortcuts="G" data-detail-control=""
+          onClick={() => state.contents(0)}>[ Inside ]</button>}
+      </>}
+    </nav>}
     <div className={styles.footer} data-comparing={second ? "" : undefined}>
       <section data-now={index} aria-live="polite" aria-atomic="true" className={styles.label}>
         <div key={index}>
           <span className={styles.sr}>{index+1} of {catalogue.length}</span>
-          <h3>{album.title}</h3>
+          <h3 data-long={album.title.length > 18 ? "" : undefined}>{album.title}</h3>
           <p>{album.artist}<span>{album.year}</span></p>
         </div>
       </section>
       {second && <section className={styles.label} aria-live="polite">
         <div>
-          <h3>{second.title}</h3>
+          <h3 data-long={second.title.length > 18 ? "" : undefined}>{second.title}</h3>
           <p>{second.artist}<span>{second.year}</span></p>
         </div>
       </section>}
@@ -183,18 +227,19 @@ export function Lightbox({ state, view, dialog }: Player) {
     </div>
     <div className={styles.transport}>
       <p className={styles.waiting} role="status">Opening collection…</p>
-      {state.kinetic && <button type="button" className={styles.flip} data-detail-control="" aria-keyshortcuts="R"
+      {state.kinetic && !sheet && <button type="button" className={styles.flip} data-detail-control="" aria-keyshortcuts="R"
         onClick={() => state.spin()}>[ Spin ]</button>}
       {state.room && <button type="button" className={styles.flip} data-detail-control="" aria-keyshortcuts="P"
         aria-label={available ? "Put on deck and open album in Apple Music" : undefined}
         onClick={() => state.put()}>[ {putLabel} ]</button>}
-      {state.room && <button type="button" className={styles.flip} data-detail-control="" aria-keyshortcuts="F" onClick={() => state.flip()}>
+      {sheet && <button type="button" className={styles.flip} data-detail-control="" onClick={() => state.contents(-1)}>[ Close ]</button>}
+      {state.room && !sheet && <button type="button" className={styles.flip} data-detail-control="" aria-keyshortcuts="F" onClick={() => state.flip()}>
         {state.kinetic ? "[ Flip ]" : <><span className={styles.sideB}>[ Flip sleeve ]</span><span className={styles.sideA}>[ Flip back ]</span></>}
       </button>}
       <button type="button" className={styles.inspect} onClick={() => state.inspect()}>
         <span className={styles.zoomIn}>[ View sleeve ]</span><span className={styles.zoomOut}>[ Put back ]</span>
       </button>
     </div>
-    <span className={styles.sr} id="pressing-help">Use arrow keys, drag, or use your wheel to move between records. Enter opens the sleeve. {state.room && "F flips it over. P sets it on the turntable. "}{state.kinetic && "R spins the record. "}Escape goes back.</span>
+    <span className={styles.sr} id="pressing-help">Use arrow keys, drag, or use your wheel to move between records. Enter opens the sleeve. {state.room && "F flips it over. P sets it on the turntable. "}{state.kinetic && "1, 2 and 3 select an LP. G opens or turns the printed pages. R spins the record. "}Escape goes back.</span>
   </dialog>;
 }

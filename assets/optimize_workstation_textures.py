@@ -59,7 +59,6 @@ if __name__ == "__main__":
     covers = MODELS.parent / "textures" / "music-cabinet"
     for source, output, limit in [
         ("walnut.jpg", "lamp-walnut.webp", 256),
-        ("the-prodigy-one-love.webp", "one-love-sleeve.webp", 512),
     ]:
         with Image.open(covers / source) as image:
             image.thumbnail((limit, limit), Image.Resampling.LANCZOS)

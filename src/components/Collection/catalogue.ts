@@ -2,24 +2,53 @@ import type { WebGLRenderer } from "three";
 import { CONFIG } from "@/config/constants";
 import sleeves from "./sleeves.json";
 
-export const catalogue = [
-  {
-    id: "one-love",
-    title: "One Love",
-    artist: "The Prodigy",
-    year: 1993,
-    color: "#78B9FA",
-    file: CONFIG.workstation.RECORD_COVER_URL,
-  },
-  ...sleeves.map(album => ({ ...album, file: "/folio-studies/sleeves/" + album.file })),
-];
+const root = "/textures/pressings/";
 
-const releases: Readonly<Record<string, string | undefined>> = {
-  "one-love": "pl/album/one-love-ep/314228966",
-};
+export const catalogue = sleeves.map(album => ({
+  ...album,
+  file: root + album.id + "/front.webp",
+  depth: album.mm / (1000 * CONFIG.workstation.RECORD_SIZE),
+}));
 
-export function appleAlbum(index: number) {
-  return releases[catalogue[index]?.id];
+function printSequence(album: Album, record: number) {
+  const sheets: { name: string; left: string; right?: string; hinged?: boolean }[] = [];
+  if (album.prints.includes("insideL") && album.prints.includes("insideR")) {
+    sheets.push({ name: "Gatefold", left: "insideL", right: "insideR", hinged: true });
+  }
+  const insert = "inner" + (record + 1);
+  if (album.prints.includes(insert + "a")) {
+    const reverse = album.prints.includes(insert + "b");
+    const box = album.format === "box";
+    sheets.push({
+      name: box ? "Box" : "Inner sleeve", left: box ? "front" : insert + "a",
+      right: box ? insert + "a" : reverse ? insert + "b" : undefined,
+    });
+  }
+  for (const [key, name] of [["credits","Credits"],["lenticular","Print"],["insert1","Insert I"],["insert3","Insert II"]]) {
+    if (album.prints.includes(key)) {
+      sheets.push({ name, left: key, right: key === "insert1" ? "insert2" : key === "insert3" ? "insert4" : undefined });
+    }
+  }
+  return sheets.map(page => ({
+    ...page,
+    right: page.right && album.prints.includes(page.right) ? page.right : undefined,
+  }));
+}
+
+const sequences = new Map(catalogue.map(album => [album,album.media.map((_,n) => printSequence(album,n))]));
+
+export function leaves(album: Album, record: number) {
+  return sequences.get(album)?.[record] ?? [];
+}
+
+export function printFile(index: number, surface: string) {
+  const album = catalogue[index];
+  if (surface === "front") return album.file;
+  return album.prints.includes(surface) ? root + album.id + "/" + surface + ".webp" : undefined;
+}
+
+export function appleAlbum(index: number, part = 0) {
+  return catalogue[index]?.apple[part];
 }
 
 export type Edition = "a" | "b" | "c" | "d" | "e";

@@ -13,16 +13,17 @@ type Props = {
   host: HTMLDialogElement;
   place: DeckView;
   compact: boolean;
+  cueing: boolean;
   setCompact: (compact: boolean) => void;
   close: () => void;
 };
 
-function AlbumFrame({ index }: { index: number }) {
+function AlbumFrame({ index, part }: { index: number; part: number }) {
   const [delayed, setDelayed] = useState(false);
   const [ready, setReady] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const album = catalogue[index];
-  const path = appleAlbum(index);
+  const path = appleAlbum(index,part);
 
   useEffect(() => {
     if (ready) return;
@@ -38,15 +39,17 @@ function AlbumFrame({ index }: { index: number }) {
       </button> : "Opening Apple Music…"}
     </div>}
     <iframe key={attempt} title={album.title + " · " + album.artist + " on Apple Music"}
-      height="450" allow="encrypted-media; fullscreen; picture-in-picture"
+      height="450" allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
       referrerPolicy="strict-origin-when-cross-origin" onLoad={() => setReady(true)}
       src={"https://embed.music.apple.com/" + path + "?theme=dark"} />
   </div>;
 }
 
-export function DeckPlayer({ index, player, host, place, compact, setCompact, close }: Props) {
+export function DeckPlayer({ index, player, host, place, compact, cueing, setCompact, close }: Props) {
   const album = catalogue[index];
-  const path = appleAlbum(index);
+  const [part, setPart] = useState(0);
+  const path = appleAlbum(index,part);
+  const names = album.id === "firestarter" ? ["Original EP","Andy C remix"] : ["Part 1","Part 2"];
   const toggle = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [tracks, setTracks] = useState<File[]>([]);
@@ -88,7 +91,7 @@ export function DeckPlayer({ index, player, host, place, compact, setCompact, cl
 
   return <section aria-label={tracks.length ? "Local player" : "Apple Music player"}
     data-deck-player={tracks.length ? "local" : "apple"} data-place={place} data-compact={compact || undefined}
-    className={styles.player} data-lenis-prevent=""
+    className={styles.player} data-lenis-prevent="" inert={cueing} data-cueing={cueing || undefined}
     onKeyDown={event => {
       if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing || event.repeat) return;
       event.stopPropagation();
@@ -126,7 +129,13 @@ export function DeckPlayer({ index, player, host, place, compact, setCompact, cl
       </button>
     </header>
     <div ref={content} id="deck-album" className={styles.content} inert={compact}>
-      {tracks.length ? <LocalTracks files={tracks} player={player} /> : <AlbumFrame index={index} />}
+      {tracks.length ? <LocalTracks files={tracks} player={player} /> : <>
+        {album.apple.length > 1 && <nav aria-label="Album parts" className={styles.parts}>
+          {album.apple.map((url,n) => <button key={url} type="button" aria-pressed={part === n}
+            onClick={() => setPart(n)}>{names[n]}</button>)}
+        </nav>}
+        <AlbumFrame key={part} index={index} part={part} />
+      </>}
     </div>
     {drag && <span className={styles.drop}>Drop audio here</span>}
   </section>;

@@ -1,58 +1,562 @@
 [
   {
-    "id": "clash-relay",
-    "title": "Clash Relay",
-    "artist": "Pincer FM",
-    "year": 1994,
-    "color": "#DFFF05",
-    "file": "clash-relay.jpg"
+    "id": "sorry",
+    "title": "Never Ending Sorry",
+    "artist": "Agnieszka Chylińska",
+    "year": 2022,
+    "edition": "",
+    "catalog": "19658775301",
+    "mm": 7.8,
+    "color": "#e1cfb1",
+    "format": "gatefold",
+    "media": [
+      "black"
+    ],
+    "prints": [
+      "back",
+      "insideL",
+      "insideR",
+      "label1a",
+      "inner1a",
+      "label1b",
+      "inner1b",
+      "insert1",
+      "insert2",
+      "insert3",
+      "insert4"
+    ],
+    "apple": [
+      "pl/album/never-ending-sorry/1649214493"
+    ]
   },
   {
-    "id": "no-stairwell-light",
-    "title": "No Stairwell Light",
-    "artist": "Rook Estate",
-    "year": 2004,
-    "color": "#ABABA6",
-    "file": "no-stairwell-light.jpg"
+    "id": "appetite",
+    "title": "Appetite for Destruction",
+    "artist": "Guns N’ Roses",
+    "year": 1987,
+    "edition": "",
+    "catalog": "00720642414811",
+    "mm": 4.2,
+    "color": "#e88b36",
+    "format": "single",
+    "media": [
+      "black"
+    ],
+    "prints": [
+      "back",
+      "label1a",
+      "inner1a",
+      "label1b",
+      "inner1b"
+    ],
+    "apple": [
+      "pl/album/appetite-for-destruction/1377813284"
+    ]
   },
   {
-    "id": "fluid-index",
-    "title": "Fluid Index",
-    "artist": "Ova Meridian",
-    "year": 2001,
-    "color": "#0650FF",
-    "file": "fluid-index.jpg"
+    "id": "keeper1",
+    "title": "Keeper of the Seven Keys, Part I",
+    "artist": "Helloween",
+    "year": 1987,
+    "edition": "",
+    "catalog": "BMGRM062LP",
+    "mm": 6.6,
+    "color": "#588edc",
+    "format": "gatefold",
+    "media": [
+      "black"
+    ],
+    "prints": [
+      "back",
+      "insideL",
+      "insideR",
+      "label1a",
+      "label1b"
+    ],
+    "apple": [
+      "pl/album/keeper-of-the-seven-keys-pt-1-2024-remaster/1747310393"
+    ]
   },
   {
-    "id": "half-a-field",
-    "title": "Half a Field",
-    "artist": "Marl & Oss",
-    "year": 1998,
-    "color": "#EA7146",
-    "file": "half-a-field.jpg"
+    "id": "keeper2",
+    "title": "Keeper of the Seven Keys, Part II",
+    "artist": "Helloween",
+    "year": 1988,
+    "edition": "",
+    "catalog": "BMGRM063LP",
+    "mm": 6.8,
+    "color": "#bc5725",
+    "format": "gatefold",
+    "media": [
+      "black"
+    ],
+    "prints": [
+      "back",
+      "insideL",
+      "insideR",
+      "label1a",
+      "label1b"
+    ],
+    "apple": [
+      "pl/album/keeper-of-the-seven-keys-pt-2-2024-remaster/1747310697"
+    ]
   },
   {
-    "id": "overload-practice",
-    "title": "Overload Practice",
-    "artist": "Kiln Dept.",
+    "id": "bad",
+    "title": "Bad",
+    "artist": "Michael Jackson",
+    "year": 1987,
+    "edition": "",
+    "catalog": "88875143741",
+    "mm": 6.8,
+    "color": "#c0333c",
+    "format": "gatefold",
+    "media": [
+      "black"
+    ],
+    "prints": [
+      "back",
+      "insideL",
+      "insideR",
+      "label1a",
+      "inner1a",
+      "label1b",
+      "inner1b"
+    ],
+    "apple": [
+      "pl/album/bad/559334659"
+    ]
+  },
+  {
+    "id": "oxygene",
+    "title": "Oxygène",
+    "artist": "Jean-Michel Jarre",
+    "year": 1976,
+    "edition": "",
+    "catalog": "2344 068",
+    "mm": 3,
+    "color": "#a1c8cc",
+    "format": "single",
+    "media": [
+      "black"
+    ],
+    "prints": [
+      "back",
+      "label1a",
+      "label1b"
+    ],
+    "apple": [
+      "pl/album/oxyg%C3%A8ne/1719812323"
+    ]
+  },
+  {
+    "id": "china",
+    "title": "The Concerts in China",
+    "artist": "Jean-Michel Jarre",
+    "year": 1982,
+    "edition": "",
+    "catalog": "2612 039",
+    "mm": 5.9,
+    "color": "#bf4232",
+    "format": "gatefold",
+    "media": [
+      "black",
+      "black"
+    ],
+    "prints": [
+      "back",
+      "insideL",
+      "insideR",
+      "label1a",
+      "inner1a",
+      "label1b",
+      "inner1b",
+      "label2a",
+      "inner2a",
+      "label2b",
+      "inner2b"
+    ],
+    "apple": [
+      "pl/album/the-concerts-in-china-40th-anniversary-remastered/1854473726"
+    ]
+  },
+  {
+    "id": "autobahn",
+    "title": "Autobahn",
+    "artist": "Kraftwerk",
+    "year": 1974,
+    "edition": "Picture disc",
+    "catalog": "5021732411891",
+    "mm": 3.9,
+    "color": "#2882cf",
+    "format": "window",
+    "media": [
+      "picture"
+    ],
+    "prints": [
+      "back",
+      "label1a",
+      "label1b",
+      "credits"
+    ],
+    "apple": [
+      "pl/album/autobahn-remastered/726154713"
+    ]
+  },
+  {
+    "id": "sober",
+    "title": "Come Over When You’re Sober",
+    "artist": "Lil Peep",
+    "year": 2018,
+    "edition": "Pt. 1 + Pt. 2",
+    "catalog": "19075893371",
+    "mm": 6.4,
+    "color": "#e4aed7",
+    "format": "gatefold",
+    "media": [
+      "pink",
+      "black"
+    ],
+    "prints": [
+      "back",
+      "insideL",
+      "insideR",
+      "label1a",
+      "label1b",
+      "label2a",
+      "label2b"
+    ],
+    "apple": [
+      "pl/album/come-over-when-youre-sober-pt-1/1709756917",
+      "pl/album/come-over-when-youre-sober-pt-2/1438793639"
+    ]
+  },
+  {
+    "id": "fugazi",
+    "title": "Fugazi",
+    "artist": "Marillion",
+    "year": 1984,
+    "edition": "2021 Remix",
+    "catalog": "0190295016487",
+    "mm": 6.4,
+    "color": "#bee1c3",
+    "format": "gatefold",
+    "media": [
+      "black"
+    ],
+    "prints": [
+      "back",
+      "insideL",
+      "insideR",
+      "label1a"
+    ],
+    "apple": [
+      "pl/album/fugazi-2021-stereo-remix/1577601656"
+    ]
+  },
+  {
+    "id": "milosc",
+    "title": "Miłość w czasach popkultury",
+    "artist": "Myslovitz",
+    "year": 1999,
+    "edition": "25th Anniversary",
+    "catalog": "19658798191",
+    "mm": 7.6,
+    "color": "#7882c1",
+    "format": "gatefold",
+    "media": [
+      "clear",
+      "clear"
+    ],
+    "prints": [
+      "back",
+      "label1a"
+    ],
+    "apple": [
+      "pl/album/mi%C5%82o%C5%9B%C4%87-w-czasach-popkultury-25th-anniversary-edition/1729126964"
+    ]
+  },
+  {
+    "id": "technique",
+    "title": "New Technique EP",
+    "artist": "Nu:Logic",
+    "year": 2010,
+    "edition": "",
+    "catalog": "NHS179",
+    "mm": 5.6,
+    "color": "#babac5",
+    "format": "single",
+    "media": [
+      "black",
+      "black"
+    ],
+    "prints": [
+      "back"
+    ],
+    "apple": [
+      "pl/album/new-technique-ep/1684594544"
+    ]
+  },
+  {
+    "id": "pompeii",
+    "title": "At Pompeii MCMLXXII",
+    "artist": "Pink Floyd",
+    "year": 2025,
+    "edition": "",
+    "catalog": "19802876231",
+    "mm": 10.5,
+    "color": "#b9a79b",
+    "format": "gatefold",
+    "media": [
+      "black",
+      "black"
+    ],
+    "prints": [
+      "back",
+      "insideL",
+      "insideR",
+      "label1a",
+      "inner1a",
+      "label1b",
+      "inner1b",
+      "label2a",
+      "inner2a",
+      "label2b",
+      "inner2b"
+    ],
+    "apple": [
+      "pl/album/pink-floyd-at-pompeii-mcmlxxii-2025-mix/1797084920"
+    ]
+  },
+  {
+    "id": "fire-jericho",
+    "title": "Fire / Jericho",
+    "artist": "The Prodigy",
+    "year": 1992,
+    "edition": "",
+    "catalog": "XLT-30",
+    "mm": 3,
+    "color": "#e2e434",
+    "format": "single",
+    "media": [
+      "black"
+    ],
+    "prints": [
+      "back",
+      "label1a",
+      "label1b"
+    ],
+    "apple": [
+      "pl/album/fire-jericho-single/7060062"
+    ]
+  },
+  {
+    "id": "firestarter",
+    "title": "Firestarter ×30",
+    "artist": "The Prodigy",
     "year": 1996,
-    "color": "#FA3C19",
-    "file": "overload-practice.jpg"
+    "edition": "",
+    "catalog": "XL1644T",
+    "mm": 3.8,
+    "color": "#d74d58",
+    "format": "single",
+    "media": [
+      "black"
+    ],
+    "prints": [
+      "back",
+      "label1a",
+      "label1b"
+    ],
+    "apple": [
+      "pl/album/firestarter-ep/1540686675",
+      "pl/album/firestarter-andy-c-remix-single/1628442247"
+    ]
   },
   {
-    "id": "vespertine-fold",
-    "title": "Vespertine Fold",
-    "artist": "Soft Quarry",
-    "year": 2006,
-    "color": "#F589BE",
-    "file": "vespertine-fold.jpg"
+    "id": "fat-land",
+    "title": "The Fat of the Land",
+    "artist": "The Prodigy",
+    "year": 1997,
+    "edition": "",
+    "catalog": "XLLP 121",
+    "mm": 5.1,
+    "color": "#648ca7",
+    "format": "single",
+    "media": [
+      "black",
+      "black"
+    ],
+    "prints": [
+      "back",
+      "label1a",
+      "inner1a",
+      "label1b",
+      "inner1b",
+      "label2a",
+      "inner2a",
+      "label2b",
+      "inner2b"
+    ],
+    "apple": [
+      "pl/album/the-fat-of-the-land-expanded-edition/574422728"
+    ]
   },
   {
-    "id": "subway-pollen",
-    "title": "Subway Pollen",
-    "artist": "Nib Unit",
-    "year": 2002,
-    "color": "#37E5BC",
-    "file": "subway-pollen.jpg"
+    "id": "enemy",
+    "title": "The Day Is My Enemy",
+    "artist": "The Prodigy",
+    "year": 2015,
+    "edition": "Deluxe box",
+    "catalog": "HOSPBOX005",
+    "mm": 17,
+    "color": "#e5812b",
+    "format": "box",
+    "media": [
+      "red",
+      "yellow",
+      "black"
+    ],
+    "prints": [
+      "back",
+      "label1a",
+      "inner1a",
+      "label1b",
+      "label2a",
+      "inner2a",
+      "label2b",
+      "label3a",
+      "inner3a",
+      "label3b",
+      "credits",
+      "lenticular"
+    ],
+    "apple": [
+      "pl/album/the-day-is-my-enemy/1895921683"
+    ]
+  },
+  {
+    "id": "psycho",
+    "title": "Romantic Psycho",
+    "artist": "Quebonafide",
+    "year": 2020,
+    "edition": "JPN Liquid",
+    "catalog": "QQ102",
+    "mm": 10.6,
+    "color": "#1cbcc3",
+    "format": "twin",
+    "media": [
+      "rose-fluid",
+      "smoke-fluid"
+    ],
+    "prints": [
+      "back",
+      "insideL",
+      "insideR",
+      "label1a",
+      "label2b"
+    ],
+    "apple": [
+      "pl/album/romantic-psycho/1633288384"
+    ]
+  },
+  {
+    "id": "jelly",
+    "title": "HEAVIER JELLY",
+    "artist": "SOFT PLAY",
+    "year": 2024,
+    "edition": "",
+    "catalog": "964150051",
+    "mm": 3.2,
+    "color": "#00ad9a",
+    "format": "single",
+    "media": [
+      "black"
+    ],
+    "prints": [
+      "back",
+      "label1a",
+      "inner1a",
+      "inner1b"
+    ],
+    "apple": [
+      "pl/album/heavier-jelly/1800251529"
+    ]
+  },
+  {
+    "id": "oswiecenie",
+    "title": "1-800-OŚWIECENIE",
+    "artist": "Taco Hemingway",
+    "year": 2023,
+    "edition": "",
+    "catalog": "2020-026W",
+    "mm": 6.9,
+    "color": "#ea424f",
+    "format": "gatefold",
+    "media": [
+      "black",
+      "black"
+    ],
+    "prints": [
+      "back",
+      "insideL",
+      "insideR",
+      "label1a",
+      "inner1a"
+    ],
+    "apple": [
+      "pl/album/1-800-o%C5%9Bwiecenie/1706519739"
+    ]
+  },
+  {
+    "id": "justice",
+    "title": "Grand Theft Auto VI",
+    "artist": "Justice",
+    "year": 2026,
+    "edition": "Original Score",
+    "catalog": "BEC5618641",
+    "mm": 10.4,
+    "color": "#c279d4",
+    "format": "gatefold",
+    "media": [
+      "clear",
+      "clear",
+      "clear"
+    ],
+    "prints": [
+      "back",
+      "insideL",
+      "insideR",
+      "label1a",
+      "label2a",
+      "label3a"
+    ],
+    "apple": [
+      "pl/album/grand-theft-auto-vi-original-score/6844984231"
+    ]
+  },
+  {
+    "id": "stranger",
+    "title": "Stranger Things 5",
+    "artist": "Various Artists",
+    "year": 2025,
+    "edition": "Sea Blue Marble",
+    "catalog": "19958408091",
+    "mm": 4.7,
+    "color": "#a72438",
+    "format": "single",
+    "media": [
+      "marble"
+    ],
+    "prints": [
+      "back",
+      "label1a",
+      "inner1a",
+      "disc1a",
+      "inner1b"
+    ],
+    "apple": [
+      "pl/album/stranger-things-soundtrack-from-the-netflix-series/1862239251"
+    ]
   }
 ]

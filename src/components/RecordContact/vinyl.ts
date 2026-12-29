@@ -1,7 +1,8 @@
 import {
-  CanvasTexture, MeshStandardMaterial, RepeatWrapping, RingGeometry, Vector3, Vector4, type Object3D, type Texture,
+  MeshStandardMaterial, RingGeometry, Texture, Vector3, Vector4, type Object3D,
 } from "three";
 import { CONFIG } from "@/config/constants";
+import { recordSurface, stockNumber, waxUniforms } from "@/lib/vinylStock";
 import type { RecordPrint } from "@/lib/recordPlayer";
 
 const record = CONFIG.workstation.VINYL;
@@ -18,10 +19,14 @@ const surface = `
   vec4 profile = texture2D(grooves, vec2(r, 0.5));
   float width = max(fwidth(r) * 0.5, 0.0001);
   float paper = 1.0 - smoothstep(labelRadius - width, labelRadius + width, r);
-  vec2 scan = vec2(0.496, 0.498) + vRecord * vec2(0.462, 0.456) / labelRadius;
+  if (stock > 7.5) paper = 0.;
+  vec2 scan = vec2(0.5) + .5 * vRecord / labelRadius;
   vec3 printColor = texture2D(map, scan).rgb;
   float grain = profile.r;
   vec3 lacquer = vec3(0.008, 0.009, 0.013) * (0.44 + grain + profile.a * 0.58);
+  vec4 body = resin(vRecord,r,profile.a,(grain-.5)*.045,0.,vec3(.055,.058,.068));
+  if (stock > .5) lacquer = sRGBTransferEOTF(vec4(body.rgb,1.)).rgb;
+  diffuseColor.a = mix(body.a,1.,paper);
   diffuseColor.rgb = mix(lacquer, printColor * (0.78 + 0.24 * grain), paper);
 `;
 
@@ -57,12 +62,6 @@ const glint = `
   outgoingLight *= 1.0 - occlusion;
 `;
 
-const illustration = `
-  float definition = 1. - smoothstep(.016, .055, width);
-  vec3 design = animatedPrint(vec3(0.), vRecord, motionPhase, definition);
-  diffuseColor.rgb += design * design * .84;
-`;
-
 export function createVinyl(label: Texture, grooves: Texture, print?: RecordPrint) {
   const geometry = new RingGeometry(record.HOLE_RADIUS, radius, record.SEGMENTS, 2);
   const position = geometry.getAttribute("position");
@@ -80,21 +79,18 @@ export function createVinyl(label: Texture, grooves: Texture, print?: RecordPrin
   const armLine = new Vector4();
   const tip = new Vector3();
   label.anisotropy = 4;
-  const material = new MeshStandardMaterial({ map: label, name: "XLT-21 AA" });
-  const ink = print ? new CanvasTexture(print.image) : null;
-  const motionPhase = { value: 0 };
+  const ink = print?.surface ? new Texture(print.surface) : null;
   if (ink) {
-    ink.flipY = false;
-    ink.premultiplyAlpha = true;
-    ink.wrapS = RepeatWrapping;
+    ink.anisotropy = 4;
+    ink.needsUpdate = true;
   }
-  material.customProgramCacheKey = () => print ? "picture-disc" : "pressed-vinyl";
+  const coating = waxUniforms(ink ?? label);
+  coating.stock.value = stockNumber(print?.stock ?? "black");
+  coating.variance.value = print?.number ?? 0;
+  const material = new MeshStandardMaterial({ map: label, name: "Pressed vinyl", transparent: coating.stock.value > 0 });
+  material.customProgramCacheKey = () => "printed-record";
   material.onBeforeCompile = shader => {
-    if (print && ink) {
-      shader.uniforms.inkMap = { value: ink };
-      shader.uniforms.seed = { value: print.seed };
-      shader.uniforms.motionPhase = motionPhase;
-    }
+    Object.assign(shader.uniforms,coating);
     shader.uniforms.grooves = { value: grooves };
     shader.uniforms.armLine = { value: armLine };
     shader.uniforms.labelRadius = { value: record.LABEL_RADIUS / radius };
@@ -107,9 +103,9 @@ export function createVinyl(label: Texture, grooves: Texture, print?: RecordPrin
       uniform sampler2D grooves;
       uniform vec4 armLine;
       uniform float labelRadius;
-      ${print ? print.stock + "\nuniform float motionPhase;" : ""}
+      ${recordSurface}
       ${shader.fragmentShader
-        .replace("#include <map_fragment>", print ? surface + illustration : surface)
+        .replace("#include <map_fragment>", surface)
         .replace("#include <normal_fragment_maps>", gloss)
         .replace("#include <opaque_fragment>", glint + "\n#include <opaque_fragment>")}
     `;
@@ -117,7 +113,8 @@ export function createVinyl(label: Texture, grooves: Texture, print?: RecordPrin
 
   function pose(disc: Object3D, arm: Object3D, rotation: number) {
     disc.rotation.z = rotation;
-    motionPhase.value = rotation;
+    coating.bath.value = rotation * .08;
+    coating.drift.value = Math.sin(rotation * .21) * .27;
     const offset = record.TIP_OFFSET;
     tip.set(offset.x, offset.y, offset.z).applyQuaternion(arm.quaternion).add(arm.position);
     const x = tip.x - center.x, y = center.z - tip.z;

@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { Box3, Group, Matrix4, PerspectiveCamera, Vector3 } from "three";
 import { OBB } from "three/examples/jsm/math/OBB.js";
 import { CabinetShot } from "@/components/Collection/CabinetShot";
-import { catalogue, geometry } from "@/components/Collection/catalogue";
+import { catalogue, geometry, leaves, printFile } from "@/components/Collection/catalogue";
 import { Cut, separate } from "@/components/Collection/choreography";
-import { sleeveDepth } from "@/components/Collection/pressing";
 import { Journey } from "@/components/Collection/journey";
 import { collectionTarget } from "@/components/Collection/materials";
 import { photo } from "@/components/Collection/photo";
 import sleevePreviews from "@/components/Collection/sleevePreviews.json";
 import { CONFIG } from "@/config/constants";
 import { RecordPlayer } from "@/lib/recordPlayer";
+import { stockNumber } from "@/lib/vinylStock";
 
 const target = collectionTarget();
 assert.equal(target.depthBuffer, true);
@@ -24,6 +25,21 @@ for (const payload of Object.values(sleevePreviews)) {
   const bytes = Buffer.from(payload.split(",")[1], "base64");
   assert.equal(bytes.toString("ascii",8,12), "WEBP");
   assert.ok(bytes.length > 50 && bytes.length < 4096);
+}
+
+assert.equal(new Set(catalogue.map(a => a.id)).size,catalogue.length);
+for (const [i,record] of catalogue.entries()) {
+  assert.ok(record.depth > 0 && record.depth < .1);
+  assert.ok(existsSync("public" + record.file));
+  assert.ok(printFile(i,"back"));
+  for (const print of record.prints) assert.ok(existsSync("public" + printFile(i,print)),record.id + " " + print);
+  for (const [n,stock] of record.media.entries()) {
+    assert.ok(stockNumber(stock) >= 0);
+    for (const spread of leaves(record,n)) {
+      assert.ok(printFile(i,spread.left));
+      if (spread.right) assert.ok(printFile(i,spread.right));
+    }
+  }
 }
 
 const end = catalogue.length - 1;
@@ -219,7 +235,7 @@ for (const [width, height, fps] of [[1440,810,30], [1242,1000,60], [1080,960,120
   const rack = catalogue.map((_,i) => new Cut(i));
   const bounds = rack.map(() => new OBB());
   const screen = rack.map(() => new Box3());
-  const paper = new Box3(new Vector3(-.5,-.5,-sleeveDepth/2),new Vector3(.5,.5,sleeveDepth/2));
+  const paper = new Box3();
   const pose = new Matrix4();
   const scale = new Vector3();
   const advance = (frames: number) => {
@@ -231,6 +247,8 @@ for (const [width, height, fps] of [[1440,810,30], [1242,1000,60], [1080,960,120
       for (const cut of rack) {
         const i = cut.index;
         pose.compose(cut.center,cut.rotation,scale.setScalar(cut.scale));
+        const sleeveDepth = catalogue[i].depth;
+        paper.min.set(-.5,-.5,-sleeveDepth/2);
         paper.max.set(.5 + cut.vinyl,.5 + cut.raised,sleeveDepth/2);
         bounds[i].fromBox3(paper).applyMatrix4(pose);
         for (let j=0; j<i; j++) {
@@ -414,6 +432,72 @@ for (const fps of [30, 60, 120]) {
   const stopped = picture.twirl;
   progress(picture);
   assert.equal(picture.twirl, stopped);
+}
+
+for (const reduced of [true,false]) {
+  const box = catalogue.findIndex(item => item.id === "enemy");
+  const collection = new Journey("d",source,reduced,false,new RecordPlayer(true),true);
+  collection.prepared = true;
+  collection.startAt("enemy",true);
+  progress(collection,230);
+  assert.equal(collection.selected,box);
+  assert.ok(collection.inspecting);
+  assert.deepEqual(catalogue[box].media,["red","yellow","black"]);
+  collection.choose(-1);
+  collection.choose(3);
+  assert.equal(collection.wanted,0);
+  collection.choose(2);
+  if (!reduced) {
+    progress(collection,6);
+    assert.ok(collection.exchange < 1);
+    assert.equal(collection.volume,0);
+  }
+  progress(collection);
+  assert.equal(collection.volume,2);
+  assert.equal(collection.exchange,1);
+  collection.disc = box;
+  collection.hitVolume = 1;
+  collection.press(12,104,116,720,box);
+  collection.release(12,755,box);
+  progress(collection);
+  assert.equal(collection.volume,1);
+  collection.flip();
+  progress(collection);
+  assert.equal(collection.turn,1);
+  collection.contents(0);
+  progress(collection);
+  assert.equal(collection.openAmount,1);
+  assert.equal(collection.turn,0);
+  collection.contents(1);
+  progress(collection);
+  assert.equal(collection.page,1);
+  assert.equal(collection.movingPrint,false);
+  collection.back();
+  progress(collection);
+  assert.ok(collection.inspecting);
+  assert.equal(collection.openAmount,0);
+  collection.contents(0);
+  progress(collection);
+  collection.choose(0);
+  collection.choose(2);
+  let ready = false;
+  let volume = -1;
+  collection.assign(() => {
+    if (!ready) return false;
+    volume = collection.volume;
+    return true;
+  });
+  collection.put();
+  progress(collection);
+  assert.equal(volume,-1);
+  ready = true;
+  progress(collection);
+  assert.equal(volume,2);
+  assert.equal(collection.openAmount,0);
+  collection.go(0);
+  assert.equal(collection.wanted,0);
+  assert.equal(collection.volume,0);
+  assert.ok(!collection.spreading);
 }
 
 const still = openPrint(true);

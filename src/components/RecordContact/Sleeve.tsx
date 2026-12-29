@@ -3,7 +3,7 @@
 import { useFrame, useLoader } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { MathUtils, Matrix4, SRGBColorSpace, TextureLoader, type Mesh, type Group, type Object3D } from "three";
+import { MathUtils, Matrix4, TextureLoader, type Mesh, type Group, type Object3D } from "three";
 import type { Journey } from "@/context/SceneJourneyContext";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { CONFIG } from "@/config/constants";
@@ -20,8 +20,6 @@ import { createActionMotion } from "./actions";
 import { paperTexture } from "./print";
 import { useSelection, useSleeveTexture } from "./useSelection";
 import { kineticEdition } from "../Collection/catalogue";
-import { originalPressing } from "../Collection/pressing";
-import * as pictureDisc from "../Collection/zoetrope";
 import { mountShelf } from "../Collection/physicalShelf";
 import { createVinyl } from "./vinyl";
 
@@ -68,13 +66,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const label = useSleeveTexture(original, "label");
   const grooves = useLoader(TextureLoader, record.GROOVES);
   const print = useSelection()?.print;
-  const initial = useMemo(() => {
-    if (print || !kineticEdition()) return null;
-    const pressing = originalPressing(pictureDisc);
-    pressing.label.colorSpace = SRGBColorSpace;
-    return pressing;
-  }, [print]);
-  const vinyl = useMemo(() => createVinyl(initial?.label ?? label, grooves, initial?.design ?? print), [initial, label, grooves, print]);
+  const vinyl = useMemo(() => createVinyl(label, grooves, print), [label, grooves, print]);
   const stock = useMemo(() => paperTexture(), []);
   const surface = useMemo(() => createPaperSurface(stock, ink), [stock, ink]);
   const lastFlat = useRef(-1);
@@ -95,7 +87,6 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     const cabinet = letter.current?.parent?.children[0];
     if (cabinet && kineticEdition()) return mountShelf(cabinet,player);
   }, [player]);
-  useEffect(() => () => initial?.label.dispose(), [initial]);
   useEffect(() => () => stock.dispose(), [stock]);
   useEffect(() => () => {
     vinyl.geometry.dispose();

@@ -21,8 +21,9 @@ export const grooveYaw = Math.atan2(dx, dz) + swing - Math.atan2(tip.x, reachZ);
 
 export type RecordPrint = {
   stock: string;
-  seed: number;
-  image: HTMLCanvasElement;
+  number: number;
+  reverse: boolean;
+  surface?: HTMLCanvasElement | HTMLImageElement;
 };
 
 export type Selection = {

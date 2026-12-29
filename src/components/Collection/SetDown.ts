@@ -8,6 +8,7 @@ import type { Cut } from "./choreography";
 
 const { smootherstep: ease, lerp } = MathUtils;
 const spindle = new Vector3(0,0,1);
+const reverseFace = new Quaternion().setFromAxisAngle(new Vector3(0,1,0),Math.PI);
 
 export class SetDown {
   private center = new Vector3();
@@ -28,6 +29,7 @@ export class SetDown {
     disc.parent!.matrixWorld.decompose(this.startSleeve,this.front,this.scale);
     disc.matrixWorld.decompose(this.center,this.normal,this.scale);
     this.reverse = state.turn > .5;
+    if (this.reverse) this.normal.multiply(reverseFace);
     scene.add(disc);
   }
 

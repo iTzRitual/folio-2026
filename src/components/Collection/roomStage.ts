@@ -4,26 +4,26 @@ import {
 } from "three";
 import { CONFIG } from "@/config/constants";
 import { CabinetShot } from "./CabinetShot";
-import { catalogue, geometry, inFront } from "./catalogue";
+import { catalogue, inFront } from "./catalogue";
 import { approachSlot, Cut, separate } from "./choreography";
 import type { Journey } from "./journey";
 import { shadow } from "./materials";
-import { photo } from "./photo";
-import { labelPrint, pressing, sleeveDepth, type PictureDisc } from "./pressing";
+import { printCache } from "./printCache";
+import { recordKit } from "./recordKit";
 import { SetDown } from "./SetDown";
 import { shelfProof } from "./physicalShelf";
 import { shelfShadows } from "./shelfShadows";
 import { viewfinder } from "./viewfinder";
 
-const { damp, smoothstep } = MathUtils;
+const { smoothstep } = MathUtils;
 
-export function stage(gl: WebGLRenderer, state: Journey, print?: PictureDisc) {
+export function stage(gl: WebGLRenderer, state: Journey) {
   const shot = new CabinetShot(state);
   const { camera } = shot;
   const finder = viewfinder(gl, state);
   const scene = new Scene();
-  const label = photo(CONFIG.workstation.VINYL.LABEL, catalogue[0].artist);
-  const paper = new BoxGeometry(1,1,sleeveDepth);
+  const prints = printCache();
+  const paper = new BoxGeometry();
   const platter = new CircleGeometry(.485,144);
   const square = new PlaneGeometry(1.47,1.47);
   const ray = new Raycaster();
@@ -33,25 +33,21 @@ export function stage(gl: WebGLRenderer, state: Journey, print?: PictureDisc) {
   const reflection = new Vector2();
 
   const rack = catalogue.map((album,i) => {
-    const group = new Group();
     const rest = new Cut(i);
     rest.shelve(i-state.original);
-    const art = photo(album.file,album.title,true);
-    const proof = shelfProof(album,state.kinetic);
-    const stock = pressing(i,art.texture,i ? art.texture : label.texture,reflection,print);
-    const card = new Mesh(paper,stock.card);
-    const disc = new Mesh(platter,stock.disc);
+    const proof = shelfProof(album);
+    const kit = recordKit(i,paper,platter,reflection,prints,proof.texture);
+    const { group } = kit;
     const cast = new Mesh(square,shadow());
     const hue = new Color(album.color).convertLinearToSRGB();
-    card.userData.album = disc.userData.album = i;
     cast.position.set(.03,-.061,-.036);
-    group.add(cast,disc,card);
+    group.add(cast);
     scene.add(group);
-    return { art, proof, group, rest, cut: cuts[i], card, disc, cast, stock, hue };
+    return { proof, group, rest, cut: cuts[i], cast, kit, hue };
   });
   const shade = state.edition === "d" ? shelfShadows(cuts) : null;
   if (shade) scene.add(shade.mesh);
-  const targets = rack.flatMap(r => [r.card,r.disc]);
+  const targets = rack.flatMap(r => r.kit.targets);
   finder.focus.visible = false;
   scene.add(finder.backdrop, finder.focus,shot.joinery);
   let fixed = false;
@@ -65,17 +61,12 @@ export function stage(gl: WebGLRenderer, state: Journey, print?: PictureDisc) {
   let lastX = 0, lastY = 0, lastZoom = -1, lastTurn = -1, lastHover = -1;
   const { controls } = finder;
 
-  const staged = new Set<number>();
-  const distance = (item: typeof rack[number]) => Math.abs(item.cut.index - state.original);
-  const order = rack.slice().sort((a,b) => distance(a) - distance(b));
-  const preview = order.slice(0, CONFIG.workstation.VINYL.TOUCH_PREVIEW_COUNT);
-  let printed = 0;
   let compiled = false;
-  let labelReady = false;
+  let revision = 0;
+  let lastDetail = -1;
 
   function warm(room: Group) {
-    if (disposed || staged.size === rack.length && labelReady) return;
-    const batch = !elapsed && state.source.portrait ? preview : order;
+    if (disposed) return;
     if (!compiled) {
       const previous = gl.getRenderTarget();
       try {
@@ -89,26 +80,13 @@ export function stage(gl: WebGLRenderer, state: Journey, print?: PictureDisc) {
       }
       compiled = true;
     }
-    if (staged.size === batch.length && labelReady) return;
-    for (const { art } of batch) art.load();
-    batch.some(item => item.art.decode());
-    if (!labelReady && label.ready()) {
-      gl.initTexture(label.texture);
-      labelReady = true;
-    }
-    if (printed < batch.length) {
-      const { stock } = batch[printed++];
-      gl.initTexture(stock.card.uniforms.plate.value);
-      if (stock.motion) gl.initTexture(stock.motion.inkMap.value);
-    }
-    const next = batch.find(r => !staged.has(r.cut.index) && r.art.ready());
-    if (!next) return;
-    gl.initTexture(next.art.texture);
-    staged.add(next.cut.index);
+    const next = prints.update(gl,state);
+    if (next !== revision) quiet = 0;
+    revision = next;
   }
 
   function hovered() {
-    state.disc = -1;
+    state.disc = state.hitVolume = -1;
     if (!captured || state.returning) return -2;
     if (state.browse && state.dragged) {
       if (state.reach >= .08) return state.sourceSlot;
@@ -121,7 +99,10 @@ export function stage(gl: WebGLRenderer, state: Journey, print?: PictureDisc) {
       (!state.inspecting || h.object.userData.album === state.selected));
     if (hit) {
       const i = Number(hit.object.userData.album);
-      if (hit.object === rack[i].disc) state.disc = i;
+      if (hit.object.userData.volume !== undefined) {
+        state.disc = i;
+        state.hitVolume = hit.object.userData.volume;
+      }
       return i;
     }
     return state.edition === "d" && !state.inspecting
@@ -130,23 +111,22 @@ export function stage(gl: WebGLRenderer, state: Journey, print?: PictureDisc) {
 
   state.assign(() => {
     const { selected, deck } = state;
-    const pressing = rack[selected];
-    if (!deck || !staged.has(selected) || !captured) return;
-    if (selected || pressing.stock.print) {
-      const label = labelPrint(pressing.stock.disc.uniforms.plate.value);
-      deck.replace({ index: selected, art: pressing.art.image(), label, print: pressing.stock.print });
-    } else deck.replace(null);
-    pressing.disc.material.transparent = true;
-    move.take(pressing.disc,scene,state);
+    if (!deck || !captured) return false;
+    const { kit } = rack[selected];
+    const record = kit.take(state);
+    if (!record) return false;
+    deck.replace(record);
+    move.take(kit.discs[state.volume],scene,state);
     state.swap();
+    return true;
   });
 
   function shoot(main: Camera, room: Group, delta: number) {
     if (disposed) return;
     elapsed += delta;
     warm(room);
-    const available = staged.size === rack.length;
-    state.prepared = available || staged.has(state.original) && (!state.reduced || elapsed > .52) || elapsed > 1.8;
+    const available = !!prints.get(state.original,"front");
+    state.prepared = state.prepared || available || elapsed > 1.8;
     state.update(delta);
     valid = false;
     if (state.opened <= 0) {
@@ -167,8 +147,10 @@ export function stage(gl: WebGLRenderer, state: Journey, print?: PictureDisc) {
     }
     const stable = fixed && freeze && !state.manual && !state.dragging && !state.browse && !state.pullHint && state.position === state.target &&
       state.turn === lastTurn && state.hovering === lastHover &&
-      state.selected === onFilm && state.zoom === lastZoom && available &&
+      state.selected === onFilm && state.zoom === lastZoom && !state.movingPrint && state.detail() === lastDetail &&
+      (state.reduced || !catalogue[state.selected].media[state.volume].endsWith("-fluid")) &&
       Math.hypot(lastX-state.pointer.x,lastY-state.pointer.y) < .00018;
+    lastDetail = state.detail();
     lastX = state.pointer.x;
     lastY = state.pointer.y;
     lastZoom = state.zoom;
@@ -194,50 +176,15 @@ export function stage(gl: WebGLRenderer, state: Journey, print?: PictureDisc) {
     }
     separate(cuts,camera,state);
     if (!state.returning) state.present(cuts);
-    for (const { group, cut, card, disc, cast, stock, art, proof } of rack) {
-      const full = staged.has(cut.index);
+    for (const { group, cut, cast, kit, proof } of rack) {
+      const full = !!prints.get(cut.index,"front");
       group.visible = (full || proof.ready()) && (state.edition !== "e" || cut.index === state.inRoom || !state.changing && opened > .21+.024*Math.abs(state.inRoom-cut.index));
       if (!group.visible) continue;
       group.position.copy(cut.center);
       group.quaternion.copy(cut.rotation);
       group.scale.setScalar(cut.scale);
-      const uniforms = card.material.uniforms;
-      uniforms.artwork.value = full ? art.texture : proof.texture;
-      uniforms.focus.value = MathUtils.lerp(Number(cut.index === state.inRoom),Math.max(state.focus[cut.index],.75*cut.peek),motion);
-      uniforms.light.value = Math.min(1,cut.light);
-      uniforms.loaded.value = reduced || cut.index === state.original ? 1 : damp(uniforms.loaded.value,1,25,dt);
-      const amount = cut.vinyl + cut.raised;
-      uniforms.lift.value = Math.min(1,amount*2);
-      disc.visible = amount > .003 && (cut.index > 0 || label.ready());
-      disc.material.uniforms.light.value = uniforms.light.value;
-      if (stock.motion) {
-        const { motionInk, motionPhase } = stock.motion;
-        if (state.changing && selected === cut.index) {
-          motionInk.value = Math.min(motionInk.value, 1-.54*smoothstep(1-opened,.38,geometry.landing.contact));
-          const angle = (state.deck?.rotation ?? 0) - motionPhase.value;
-          motionPhase.value += Math.atan2(Math.sin(angle),Math.cos(angle)) * smoothstep(1-opened,.50,geometry.landing.contact);
-        } else {
-          const light = state.touching ? 1 : smoothstep(Math.abs(state.manual),.025,geometry.print.spin);
-          const ink = geometry.print.exposure + (1-geometry.print.exposure)*light;
-          motionInk.value = smoothstep(amount,.08,.72) * ink;
-          motionPhase.value = (cut.spin - amount * .85 + state.twirl) * (state.turn < .5 ? 1 : -1);
-        }
-      }
-      if (state.changing && selected === cut.index) {
-        move.carry(disc,state,shot);
-        const { contact, release } = geometry.landing;
-        const exposure = smoothstep(1-opened,.425,contact);
-        disc.material.uniforms.light.value = 1-.64*exposure;
-        disc.material.uniforms.atDeck.value = exposure;
-        disc.material.uniforms.inHand.value = 1-smoothstep(1-opened,contact,release);
-      } else {
-        disc.position.set(cut.vinyl,cut.raised,0);
-        disc.rotation.z = cut.spin - amount * .85 + state.twirl;
-        if (selected === cut.index && disc.visible) {
-          shift.copy(disc.position).multiplyScalar(cut.scale).applyQuaternion(cut.rotation).add(cut.center).project(camera);
-          state.placeSpindle(.5 + shift.x*.5,.5 - shift.y*.5);
-        }
-      }
+      kit.pose(state,cut,dt,motion);
+      kit.records(state,cut,dt,move,shot);
       cast.position.z = cut.rotation.dot(camera.quaternion) ** 2 < .5 ? .036 : -.036;
       cast.visible = cut.shade > .03;
       cast.material.uniforms.strength.value = cut.shade;
@@ -271,16 +218,16 @@ export function stage(gl: WebGLRenderer, state: Journey, print?: PictureDisc) {
           finder.focusShelf(state.zoom);
           for (const { group, cut } of rack) if (cut.slide > .28) group.visible = false;
           gl.render(scene,camera);
-          finder.backdrop.visible = shade.mesh.visible = false;
+          finder.backdrop.visible = shade.mesh.visible = shot.joinery.visible = false;
           finder.focus.visible = true;
-          for (const { group, cut, proof } of rack) group.visible = cut.slide > .28 && (staged.has(cut.index) || proof.ready());
+          for (const { group, cut, proof } of rack) group.visible = cut.slide > .28 && (!!prints.get(cut.index,"front") || proof.ready());
         }
         gl.setRenderTarget(finder.image);
         gl.render(scene,camera);
         if (field) {
           finder.focus.visible = false;
-          finder.backdrop.visible = shade.mesh.visible = true;
-          for (const { group, cut, proof } of rack) group.visible = staged.has(cut.index) || proof.ready();
+          finder.backdrop.visible = shade.mesh.visible = shot.joinery.visible = true;
+          for (const { group, cut, proof } of rack) group.visible = !!prints.get(cut.index,"front") || proof.ready();
         }
         captured = true;
       }
@@ -302,12 +249,11 @@ export function stage(gl: WebGLRenderer, state: Journey, print?: PictureDisc) {
     scene.clear();
     shade?.dispose();
     for (const item of rack) {
-      item.stock.dispose();
+      item.kit.dispose();
       item.cast.material.dispose();
-      item.art.dispose();
       item.proof.dispose();
     }
-    for (const resource of [paper,platter,square,label,finder]) resource.dispose();
+    for (const resource of [paper,platter,square,prints,finder]) resource.dispose();
   }
 
   return { warm, shoot, draw, hovered, dispose };

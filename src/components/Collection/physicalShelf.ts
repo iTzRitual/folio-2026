@@ -1,32 +1,17 @@
-import { getImageProps } from "next/image";
 import { BoxGeometry, Group, Mesh, SRGBColorSpace, Vector2, type Object3D } from "three";
 import type { RecordPlayer } from "@/lib/recordPlayer";
 import { catalogue, type Album } from "./catalogue";
 import { Cut } from "./choreography";
 import { photo } from "./photo";
-import { jacket, shelfLight, sleeveDepth } from "./pressing";
+import { jacket, shelfLight } from "./pressing";
 import sleevePreviews from "./sleevePreviews.json";
 import { shelfShadows } from "./shelfShadows";
 
 const previews: Readonly<Record<string, string>> = sleevePreviews;
 const originalProps = /^(Sleeve.folded|Photographic.collection|The.Prodigy|Pressed.twelve)/;
 
-export function shelfProof(album: Album, detailed: boolean) {
-  const proof = photo(previews[album.id],album.title);
-  if (!detailed) return proof;
-  const image = new Image();
-  image.decoding = "async";
-  image.fetchPriority = "low";
-  image.onload = () => {
-    proof.texture.dispose();
-    proof.texture.image = image;
-    proof.texture.needsUpdate = true;
-  };
-  image.src = getImageProps({ src: album.file, alt: album.title, width: 192, height: 192 }).props.src;
-  return { ...proof, dispose() {
-    image.onload = null;
-    proof.dispose();
-  } };
+export function shelfProof(album: Album) {
+  return photo(previews[album.id],album.title);
 }
 
 export function mountShelf(model: Object3D, player: RecordPlayer) {
@@ -36,18 +21,21 @@ export function mountShelf(model: Object3D, player: RecordPlayer) {
   });
   const shelf = new Group();
   shelf.name = "Sleeve_folded_collection";
-  const paper = new BoxGeometry(1,1,sleeveDepth);
+  const paper = new BoxGeometry();
+  const spines = photo("/textures/pressings/rack.webp","Record spines");
   const pointer = new Vector2();
   const rack = catalogue.map((album,index) => {
     const cut = new Cut(index);
-    const art = shelfProof(album,true);
+    const art = shelfProof(album);
     art.texture.colorSpace = SRGBColorSpace;
     const stock = jacket(index,art.texture,pointer,true);
     stock.card.uniforms.light.value = shelfLight;
+    stock.card.uniforms.spines.value = spines.texture;
+    stock.card.uniforms.hasSpines.value = 1;
     const card = new Mesh(paper,stock.card);
     card.name = album.title;
     card.raycast = () => null;
-    card.scale.setScalar(cut.scale);
+    card.scale.set(cut.scale,cut.scale,cut.scale*album.depth);
     shelf.add(card);
     return { cut, card, art, stock };
   });
@@ -78,6 +66,7 @@ export function mountShelf(model: Object3D, player: RecordPlayer) {
       art.dispose();
       stock.dispose();
     }
+    spines.dispose();
     shade.dispose();
     paper.dispose();
   };

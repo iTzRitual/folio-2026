@@ -20,8 +20,21 @@ deck.activate({} as HTMLButtonElement, false);
 assert.deepEqual(activations, ["pointer", "keyboard"]);
 assert.equal(deck.loaded, false);
 assert.equal(deck.audio, null);
-assert.equal(appleAlbum(0), "pl/album/one-love-ep/314228966");
-for (let index = 1; index < catalogue.length; index++) assert.equal(appleAlbum(index), undefined);
+assert.equal(catalogue.length,22);
+assert.equal(catalogue.flatMap(album => album.media).length,34);
+const paths = new Set<string>();
+for (const [index, album] of catalogue.entries()) {
+  assert.ok(album.apple.length >= 1);
+  for (const [part, path] of album.apple.entries()) {
+    assert.equal(appleAlbum(index,part), path);
+    assert.match(path, /^pl\/album\/[a-zA-Z0-9%_-]+\/\d+$/);
+    paths.add(path);
+  }
+  assert.equal(appleAlbum(index,album.apple.length),undefined);
+}
+assert.equal(paths.size,24);
+assert.equal(appleAlbum(catalogue.findIndex(album => album.id === "bad")), "pl/album/bad/559334659");
+assert.equal(appleAlbum(catalogue.findIndex(album => album.id === "justice")), "pl/album/grand-theft-auto-vi-original-score/6844984231");
 
 const paper = {} as HTMLCanvasElement;
 deck.replace({ index: 0, art: paper, label: paper });

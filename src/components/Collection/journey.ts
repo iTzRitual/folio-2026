@@ -1,10 +1,12 @@
 import { MathUtils, Vector2 } from "three";
-import { catalogue, geometry, type Edition } from "./catalogue";
+import { CONFIG } from "@/config/constants";
+import { catalogue, geometry, leaves, type Edition } from "./catalogue";
 import type { RecordPlayer } from "@/lib/recordPlayer";
 import type { Origin } from "./layout";
 
 const { clamp, damp, lerp } = MathUtils;
 const end = catalogue.length - 1;
+const print = CONFIG.workstation.VINYL.COLLECTION;
 const index = (n: number) => clamp(n, 0, end);
 
 export class Journey {
@@ -14,6 +16,19 @@ export class Journey {
   target = 0;
   relay = false;
   private choice = 0;
+  volume = 0;
+  wanted = 0;
+  sleevePage = -1;
+  page = 0;
+  openAmount = 0;
+  exchange = 1;
+  sheetAmount = 1;
+  hitVolume = -1;
+  private pressedVolume = -1;
+  readonly detail = () => (this.wanted * 100 + this.sleevePage + 1) * 2 + Number(this.reversed);
+  private changed() {
+    for (const listener of this.listeners) listener();
+  }
   private displayed = -1;
   private pendingPut = false;
   captionOpacity = 1;
@@ -34,6 +49,11 @@ export class Journey {
   private set selected(next: number) {
     if (this.choice !== next) {
       this.choice = next;
+      this.sleevePage = -1;
+      this.openAmount = this.page = 0;
+      this.volume = this.wanted = 0;
+      this.exchange = this.sheetAmount = 1;
+      this.hitVolume = -1;
       if (this.kinetic) this.manual = this.twirl = 0;
       this.reversed = false;
       this.turn = 0;
@@ -102,6 +122,7 @@ export class Journey {
   private pickup = 0;
   private lastWheel = 0;
   private initialRecord = -1;
+  private initialInspect = false;
   private hold = 0;
   private pointerID = -1;
   private from = new Vector2();
@@ -125,34 +146,63 @@ export class Journey {
   private down = new Vector2();
   private center = new Vector2();
   private velocityAtTip = 0;
-  private action?: () => void;
+  private action?: () => boolean | void;
 
   constructor(readonly edition: Edition, readonly source: Origin, public reduced: boolean,
     public keyboard = false, readonly deck?: RecordPlayer, readonly kinetic = false) {
     this.original = this.room ? deck?.current()?.index ?? 0 : 0;
     this.choice = this.target = this.position = this.original;
+    this.volume = this.wanted = this.room ? deck?.current()?.print?.number ?? 0 : 0;
     this.focus.fill(0);
     this.focus[this.original] = 1;
   }
 
   get inRoom() { return this.changing ? this.selected : this.original; }
+  get spreading() { return this.sleevePage >= 0; }
+  get movingPrint() {
+    return this.openAmount !== +this.spreading || this.exchange < 1 || this.volume !== this.wanted ||
+      this.sheetAmount < 1 || (this.spreading && this.page !== this.sleevePage);
+  }
   get touching() { return this.needle !== -1; }
 
   spin() {
-    if (!this.kinetic || !this.inspecting || this.returning || this.touching) return;
+    if (!this.kinetic || !this.inspecting || this.returning || this.touching || this.spreading) return;
     const direction = this.reversed ? 1 : -1;
     if (this.reduced) this.twirl += direction * Math.PI / 14;
     else this.manual = direction * geometry.print.spin;
   }
 
-  put() {
-    if (!this.room || !this.inspecting || !this.prepared || this.returning) return;
-    this.pendingPut = this.displayed >= 0 && (this.choice !== this.displayed || this.captionOpacity < 1 ||
-      this.zoom < .96 || this.turn !== +this.reversed);
-    if (!this.pendingPut) this.action?.();
+  choose(number: number) {
+    if (this.returning || !this.inspecting || !this.kinetic || this.dragging ||
+      !Number.isInteger(number) || !catalogue[this.selected].media[number]) return;
+    this.pendingPut = false;
+    this.wanted = number;
+    this.sleevePage = -1;
+    this.changed();
   }
 
-  assign(fn?: () => void) { this.action = fn; }
+  contents(page = this.spreading ? -1 : 0) {
+    if (!this.kinetic || !this.inspecting || this.returning || this.dragging) return;
+    if (page !== -1 && !leaves(catalogue[this.selected],this.wanted)[page]) return;
+    this.pendingPut = false;
+    this.sleevePage = page;
+    if (page >= 0) {
+      this.reversed = false;
+      this.manual = 0;
+      if (!this.openAmount) this.page = page;
+    }
+    this.changed();
+  }
+
+  put() {
+    if (!this.room || !this.inspecting || !this.prepared || this.returning) return;
+    if (this.spreading) this.contents(-1);
+    this.pendingPut = this.movingPrint || this.displayed >= 0 &&
+      (this.choice !== this.displayed || this.captionOpacity < 1 || this.zoom < .96 || this.turn !== +this.reversed);
+    if (!this.pendingPut) this.pendingPut = this.action?.() === false;
+  }
+
+  assign(fn?: () => boolean | void) { this.action = fn; }
 
   swap() {
     this.changing = true;
@@ -190,9 +240,12 @@ export class Journey {
     this.browsed = true;
   }
 
-  startAt(id: string | null) {
+  startAt(id: string | null, inspect = false) {
     const first = catalogue.findIndex(album => album.id === id);
-    if (first >= 0 && first !== this.selected) this.initialRecord = first;
+    if (first < 0) return;
+    this.initialInspect = inspect;
+    if (first !== this.selected) this.initialRecord = first;
+    else if (inspect) this.inspect();
   }
 
   go(to: number) {
@@ -217,7 +270,10 @@ export class Journey {
 
   flip() {
     if (!this.room || this.returning || !this.inspecting) return;
+    this.pendingPut = false;
+    this.sleevePage = -1;
     this.reversed = !this.reversed;
+    this.changed();
   }
 
   inspect(at = this.selected) {
@@ -227,13 +283,20 @@ export class Journey {
     if (this.edition === "c" && !this.inspecting) this.position = this.target;
     this.inspecting = different || !this.inspecting;
     this.reversed = false;
+    this.sleevePage = -1;
+    this.changed();
   }
 
   back() {
+    if (this.spreading) {
+      this.contents(-1);
+      return;
+    }
     if (this.inspecting) {
       this.reversed = false;
       this.inspecting = false;
       this.go(this.selected);
+      this.changed();
     } else {
       this.leave();
     }
@@ -243,6 +306,7 @@ export class Journey {
     if (this.returning) return;
     this.pendingPut = false;
     this.returning = true;
+    this.sleevePage = -1;
     this.reversed = false;
     this.inspecting = false;
     this.showPair(-1);
@@ -314,7 +378,9 @@ export class Journey {
     this.showPair(-1);
     this.initialRecord = -1;
     this.from.set(x, y);
-    if (this.room && this.inspecting && this.disc === this.selected && hit === this.selected) {
+    this.pressedVolume = this.hitVolume;
+    if (this.room && this.inspecting && this.disc === this.selected && hit === this.selected &&
+        (this.pressedVolume < 0 || this.pressedVolume === this.volume) && !this.spreading) {
       this.spindle(id,x,y,innerWidth,innerHeight,time);
     }
     this.snapWheel();
@@ -405,7 +471,9 @@ export class Journey {
         : this.target + toss;
       this.go(dest);
     } else if (hit >= 0 && hit === this.queued) {
-      if (this.room && this.inspecting && hit === this.selected) this.flip();
+      if (this.kinetic && this.inspecting && this.pressedVolume >= 0 && this.pressedVolume === this.hitVolume) this.choose(this.hitVolume);
+      else if (this.spreading) this.contents(-1);
+      else if (this.room && this.inspecting && hit === this.selected) this.flip();
       else if (this.edition === "c" || hit === this.selected) this.inspect(hit);
       else this.go(hit);
     } else if (hit === -1 && this.queued === -1) {
@@ -470,7 +538,10 @@ export class Journey {
     }
     if (this.initialRecord >= 0 && !this.returning && this.opened === 1) {
       this.hold += dt;
-      if (fast || this.hold >= .26) this.go(this.initialRecord);
+      if (fast || this.hold >= .26) {
+        if (this.initialInspect) this.inspect(this.initialRecord);
+        else this.go(this.initialRecord);
+      }
     }
     if (this.settling) {
       this.settling = Math.max(0, this.settling - dt);
@@ -508,8 +579,23 @@ export class Journey {
       this.manual = after;
       if (Math.abs(this.manual) < .02) this.manual = 0;
     }
-    const rest = Number(this.reversed);
-    this.turn = fast ? rest : this.turn + clamp(rest - this.turn, -dt/.57, dt/.57);
+    const rest = Number(this.reversed && !this.openAmount);
+    const turnStep = dt / print.TURN_SECONDS;
+    this.turn = fast ? +this.reversed : this.turn + clamp(rest - this.turn, -turnStep, turnStep);
+    const exchange = Number(this.wanted === this.volume);
+    const swap = dt / print.DISC_TRAVEL_SECONDS;
+    this.exchange = fast ? 1 : this.exchange + clamp(exchange - this.exchange,-swap,swap);
+    if (fast || this.exchange === 0) {
+      this.volume = this.wanted;
+      if (!fast && !this.openAmount) this.manual = geometry.print.spin * (this.reversed ? .4 : -.4);
+    }
+    const leaf = Number(this.spreading && this.turn === 0);
+    const unfolding = dt / print.BOOK_SECONDS;
+    this.openAmount = fast ? leaf : this.openAmount + clamp(leaf-this.openAmount,-unfolding,unfolding);
+    const visible = Number(!this.spreading || this.page === this.sleevePage);
+    const sheet = dt / print.PAGE_SECONDS;
+    this.sheetAmount = fast ? 1 : this.sheetAmount + clamp(visible - this.sheetAmount,-sheet,sheet);
+    if (fast || this.sheetAmount === 0) this.page = Math.max(0,this.sleevePage);
     if (this.pendingPut && !this.dragging) this.put();
     if (fast) this.pointer.set(0,0);
     else this.pointer.lerp(this.cursor, 1 - Math.exp(-7 * dt));
