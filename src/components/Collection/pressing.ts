@@ -50,11 +50,12 @@ const imprints: Record<string, Imprint> = {
   },
 };
 
-function typeset(album: typeof catalogue[number], style: Imprint) {
+function typeset(album: typeof catalogue[number], style: Imprint, scale: number) {
   const canvas = document.createElement("canvas");
-  canvas.width = 1024;
-  canvas.height = 320;
+  canvas.width = 1024 * scale;
+  canvas.height = 320 * scale;
   const ctx = canvas.getContext("2d")!;
+  ctx.scale(scale,scale);
   const { ink, paper, face, spine } = style;
   const title = style.caps ? album.title.toUpperCase() : album.title;
   const artist = style.caps ? album.artist.toUpperCase() : album.artist;
@@ -73,7 +74,7 @@ function typeset(album: typeof catalogue[number], style: Imprint) {
     ctx.fillText(text, x, y + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2, width);
   };
 
-  fill(0, 0, canvas.width, canvas.height, paper);
+  fill(0, 0, 1024, 320, paper);
   if (spine === "center") {
     print(artist + "     /     " + title, 512, 16, 20, 820, "center");
   } else if (spine === "block") {
@@ -211,6 +212,22 @@ const sleeve = stock + `
   uniform float lift;
   varying vec3 face;
 
+  vec3 coverInk(vec4 ink) {
+    #ifdef DESK
+      return sRGBTransferOETF(ink).rgb;
+    #else
+      return ink.rgb;
+    #endif
+  }
+
+  vec4 jacketColor(vec3 color) {
+    #ifdef DESK
+      return linearToOutputTexel(sRGBTransferEOTF(vec4(color,1.)));
+    #else
+      return vec4(color,1.);
+    #endif
+  }
+
   float boxInk(vec2 p, vec2 span) {
     vec2 d = abs(p) - span * .5;
     vec2 aa = max(fwidth(d) * .55, vec2(.0001));
@@ -242,7 +259,7 @@ const sleeve = stock + `
 
   vec3 scan(vec2 p) {
     vec2 t = crop.xy + vec2(p.x, -p.y) * crop.z;
-    return texture2D(artwork, t).rgb;
+    return coverInk(texture2D(artwork, t));
   }
 
   float screenDots(vec2 p, float amount) {
@@ -321,7 +338,7 @@ const sleeve = stock + `
       vec3 cobalt = vec3(.023, .108, .451);
       vec3 cyan = vec3(.5, .96, .994);
       vec2 q = p - vec2(.50,.55);
-      vec3 chrome = texture2D(artwork, crop.xy + vec2(q.x,-q.y) * crop.z, 1.3).rgb;
+      vec3 chrome = coverInk(texture2D(artwork, crop.xy + vec2(q.x,-q.y) * crop.z, 1.3));
       float value = smoothstep(.105, .965, chrome.r);
       float contour = value * 7.;
       float thickness = clamp(fwidth(contour), .02, .75);
@@ -430,7 +447,7 @@ const sleeve = stock + `
       base = mix(vec3(.08, .062, .05), vec3(.68, .592, .478),
                  smoothstep(openWidth, openWidth + .18, across));
     } else if (abs(face.y) > .5) {
-      base = texture2D(artwork, vec2(st.x, .5 + .497 * face.y)).rgb;
+      base = coverInk(texture2D(artwork, vec2(st.x, .5 + .497 * face.y)));
       base *= .71 + .26 * lip;
     }
     return base * (.94 + .1 * fuzz - .15 * lip) + .086 * lip;
@@ -451,7 +468,7 @@ const sleeve = stock + `
       float across = abs(strip.y - .5);
       vec3 binding = foldedEdge(strip, across);
       float rim = bell((across - .452) * 29.);
-      gl_FragColor = vec4(binding * illumination + vec3(.08, .105, .135) * rim, 1.);
+      gl_FragColor = jacketColor(binding * illumination + vec3(.08, .105, .135) * rim);
       return;
     }
 
@@ -483,7 +500,7 @@ const sleeve = stock + `
     float ring = bell(press) * (.38 + .62 * edgeWear) * (1. - .48 * lift);
     float relief = .1 * ridge + .145 * crease + .052 * press * ring;
 
-    vec3 ink = face.z > 0. ? texture2D(artwork, st).rgb : reversePrint(st);
+    vec3 ink = face.z > 0. ? coverInk(texture2D(artwork, st)) : reversePrint(st);
     vec3 pigment = mix(printed(vec2(8., 50.)), ink, loaded);
     pigment *= (1. + grain) * (1. - relief);
     pigment += .029 * ring + .04 * bell((hinge + .0026) / (.0012 + px));
@@ -502,7 +519,7 @@ const sleeve = stock + `
     sheen += vec3(.10, .125, .16) * bell((d - .0016) / (.00095 + px)) * (.6 + .4 * st.y);
     float shelf = mix(.73 + .27 * st.y, 1., light);
     vec3 color = pigment * illumination * shelf;
-    gl_FragColor = vec4(color + sheen * (1. - color * .76), 1.);
+    gl_FragColor = jacketColor(color + sheen * (1. - color * .76));
   }
 `;
 
@@ -590,18 +607,43 @@ const lacquer = (print?: PictureDisc) => stock + (print ? print.zoetrope + `
   }
 `;
 
-export function pressing(index: number, texture: Texture, label: Texture, pointer: Vector2, print?: PictureDisc) {
+export function labelPrint(plate: CanvasTexture) {
+  const label = document.createElement("canvas");
+  label.width = label.height = 288;
+  label.getContext("2d")!.drawImage(plate.image,736,32,288,288,0,0,288,288);
+  return label;
+}
+
+function recordPrint(index: number, inkMap: CanvasTexture, print: PictureDisc) {
+  return { image: inkMap.image as HTMLCanvasElement, stock: pigment + print.zoetrope, seed: index + 1 };
+}
+
+export function originalPressing(print: PictureDisc) {
+  const album = catalogue[0];
+  const atlas = typeset(album,imprints[album.id],1);
+  const label = new CanvasTexture(labelPrint(atlas));
+  const ink = print.printMap(0);
+  const design = recordPrint(0,ink,print);
+  ink.dispose();
+  atlas.dispose();
+  return { label, design };
+}
+
+export const sleeveDepth = .022;
+export const shelfLight = .12;
+export const deskLight = .48;
+
+export function jacket(index: number, texture: Texture, pointer: Vector2, desk = false) {
   const album = catalogue[index];
   const style = imprints[album.id] ?? imprints["one-love"];
-  const atlas = typeset(album, style);
-  const source = label.image as { src?: string } | null;
-  const usePlate = label === texture || /\/xlt21-aa\.jpg(?:[?#]|$)/i.test(source?.src ?? "");
+  const atlas = typeset(album, style, desk ? .25 : 1);
   const shared = {
     plate: new Uniform(atlas),
     pointer: new Uniform(pointer),
     seed: new Uniform(index + 1),
   };
   const card = new ShaderMaterial({
+    defines: desk ? { DESK: 1 } : {},
     name: "Sleeve · " + album.title,
     vertexShader,
     fragmentShader: sleeve,
@@ -618,6 +660,17 @@ export function pressing(index: number, texture: Texture, label: Texture, pointe
       lift: new Uniform(0),
     },
   });
+  return { card, shared, dispose() {
+    card.dispose();
+    atlas.dispose();
+  } };
+}
+
+export function pressing(index: number, texture: Texture, label: Texture, pointer: Vector2, print?: PictureDisc) {
+  const album = catalogue[index];
+  const sleeve = jacket(index, texture, pointer);
+  const source = label.image as { src?: string } | null;
+  const usePlate = label === texture || /\/xlt21-aa\.jpg(?:[?#]|$)/i.test(source?.src ?? "");
   const inkMap = print?.printMap(index);
   const motion = inkMap ? {
     inkMap: new Uniform(inkMap),
@@ -631,7 +684,7 @@ export function pressing(index: number, texture: Texture, label: Texture, pointe
     side: DoubleSide,
     toneMapped: false,
     uniforms: {
-      ...shared,
+      ...sleeve.shared,
       ...motion,
       labelMap: new Uniform(label),
       usePlate: new Uniform(usePlate),
@@ -641,13 +694,12 @@ export function pressing(index: number, texture: Texture, label: Texture, pointe
     },
   });
   return {
-    card, disc, motion,
-    print: inkMap && print ? { image: inkMap.image as HTMLCanvasElement, stock: pigment + print.zoetrope, seed: index + 1 } : undefined,
+    card: sleeve.card, disc, motion,
+    print: inkMap && print ? recordPrint(index,inkMap,print) : undefined,
     dispose() {
-      card.dispose();
+      sleeve.dispose();
       disc.dispose();
       inkMap?.dispose();
-      atlas.dispose();
     },
   };
 }

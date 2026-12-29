@@ -1,13 +1,16 @@
 "use client";
 
 import { useLoader } from "@react-three/fiber";
-import { MathUtils } from "three";
+import { useEffect, useMemo } from "react";
+import { MathUtils, Vector2 } from "three";
+import { kineticEdition } from "./Collection/catalogue";
+import { deskLight, jacket } from "./Collection/pressing";
 import { WorkstationTextureLoader } from "./Workstation/WorkstationTextureLoader";
 import { CONFIG } from "@/config/constants";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { Block } from "./WorkstationPrimitives";
 import { EdifierSpeakers } from "./EdifierSpeakers";
-import { useSleeveTexture } from "./RecordContact/useSelection";
+import { useSelection, useSleeveTexture } from "./RecordContact/useSelection";
 import { WorkstationAsset } from "./WorkstationAsset";
 
 const noRaycast = () => null;
@@ -15,6 +18,15 @@ const noRaycast = () => null;
 export function DeskCollectionProps({ supportY, portrait }: { supportY: number; portrait: boolean }) {
   const { workstation: w } = useDebugSettings();
   const artwork = useSleeveTexture(useLoader(WorkstationTextureLoader, CONFIG.workstation.RECORD_COVER_URL), "art");
+  const index = useSelection()?.index ?? 0;
+  const featured = useMemo(() => {
+    if (!kineticEdition()) return null;
+    const stock = jacket(index,artwork,new Vector2(),true);
+    stock.card.uniforms.light.value = deskLight;
+    stock.card.uniforms.focus.value = 1;
+    return stock;
+  }, [index,artwork]);
+  useEffect(() => () => featured?.dispose(), [featured]);
   const position = (p: { x: number; y: number; z: number }): [number, number, number] => [p.x, supportY + p.y, p.z];
   const recordSize = CONFIG.workstation.RECORD_SIZE;
   const thickness = CONFIG.workstation.RECORD_THICKNESS;
@@ -27,7 +39,8 @@ export function DeskCollectionProps({ supportY, portrait }: { supportY: number; 
             <Block size={[recordSize, recordSize, thickness]} color="#232b2b" />
             <mesh name="RecordSleeve" position={[0, 0, thickness / 2 + 0.0001]} raycast={noRaycast}>
               <planeGeometry args={[recordSize, recordSize]} />
-              <meshStandardMaterial map={artwork} roughness={0.66} />
+              {featured ? <primitive object={featured.card} attach="material" /> :
+                <meshStandardMaterial map={artwork} roughness={0.66} />}
             </mesh>
           </group>
         </group>

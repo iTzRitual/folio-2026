@@ -3,6 +3,7 @@ import type { Cut } from "./choreography";
 import { geometry } from "./catalogue";
 
 const lip = geometry.shelf.surface;
+const centerX = .2145, centerZ = .008;
 const vector = new Vector3();
 
 export function shelfShadows(cuts: readonly Cut[]) {
@@ -16,7 +17,7 @@ export function shelfShadows(cuts: readonly Cut[]) {
       varying vec2 grain;
       void main() {
         vec4 p = modelMatrix * vec4(position,1.);
-        grain = p.xz;
+        grain = vec2(position.x + ${centerX}, ${centerZ} - position.y);
         gl_Position = projectionMatrix * viewMatrix * p;
       }
     `,
@@ -40,14 +41,18 @@ export function shelfShadows(cuts: readonly Cut[]) {
   });
   const mesh = new Mesh(new PlaneGeometry(.401,.501), material);
   mesh.rotation.x = -Math.PI * .5;
-  mesh.position.set(.2145,lip,.008);
+  mesh.position.set(centerX,lip,centerZ);
   return {
     mesh,
-    align(open: number) {
+    align(open: number, excluded = -1) {
       material.uniforms.open.value = MathUtils.smoothstep(open,.53,.9);
       for (const cut of cuts) {
         const { rotation, center, scale } = cut;
         const foot = feet[cut.index];
+        if (cut.index === excluded) {
+          foot.w = 0;
+          continue;
+        }
         const support = vector.set(0,-scale*.5,0).applyQuaternion(rotation).add(center);
         foot.set(support.x,support.z,0,1-MathUtils.smoothstep(support.y-lip,.001,.076));
         const axis = vector.set(1,0,0).applyQuaternion(rotation);

@@ -3,6 +3,7 @@ import { CONFIG } from "@/config/constants";
 import { atFrame, type CabinetShot } from "./CabinetShot";
 import { catalogue, geometry } from "./catalogue";
 import type { Journey } from "./journey";
+import { deskLight, shelfLight } from "./pressing";
 
 const { damp, lerp, smoothstep: s, smootherstep: ease } = MathUtils;
 const { abs, sin, exp, PI, min, max } = Math;
@@ -79,6 +80,18 @@ export class Cut {
     this.vinyl *= 1-raised;
   }
 
+  shelve(offset: number, peek = 0, dip = 0) {
+    const i = this.index;
+    const parted = Math.sign(offset) * .016 * exp(-.4 * abs(offset));
+    const yaw = 1.53 - i * .037 - .118 * peek;
+    const lean = -.046 - .017 * sin(i * 5.3);
+    this.center.copy(this.slot);
+    this.center.x += parted * .68;
+    this.center.z += .023 * exp(-abs(offset)*.88);
+    this.rotation.setFromEuler(tilt.set(lean, yaw - .048 * dip, .002 * sin(i*5) + geometry.browse.bend * dip));
+    return parted;
+  }
+
   private pull(state: Journey, shot: CabinetShot) {
     const { index: i, center, slot, rotation, peek, slide } = this;
     const { camera } = shot;
@@ -114,19 +127,16 @@ export class Cut {
     const restY = lerp(.469 + .109 * narrow,up,zoom);
     const v = lerp(restY,lerp(top ? .462 : .477,top ? .659 : .345,stack),tension);
     atFrame(focus, camera, u, v, size * (1-tiltCard*.056*narrow));
-    const parted = Math.sign(offset) * .016 * exp(-.4 * Math.abs(offset));
-    const yaw = 1.53 - i * .037 - .118 * peek;
     const hover = state.relay ? 0 : (1-zoom) * peek;
     const gesture = this.tug * (1-zoom);
     const give = gesture * held;
     const dip = gesture * (1-s(draw,.05,.255));
     focus.x -= (.007 + .009*narrow) * give;
     focus.y -= .021 * give;
-    const lean = -.046 - .017 * sin(i * 5.3);
     const shift = s(draw,0,.49);
-    center.copy(slot);
-    center.x += parted * .68 + .033 * this.part;
-    center.z += .023 * exp(-abs(offset)*.88) + .105 * hover + geometry.browse.extension * dip;
+    const parted = this.shelve(offset,peek,dip);
+    center.x += .033 * this.part;
+    center.z += .105 * hover + geometry.browse.extension * dip;
     center.z += .04 * s(state.intent,0,1) * exp(-offset*offset * 3);
     center.z = lerp(center.z,.474,shift);
     center.y += .011 * shift + .003 * hover;
@@ -144,7 +154,6 @@ export class Cut {
     center.y += sin(PI * held) * (.02+.039*narrow);
     center.z += sin(PI * held) * .018;
     const facing = s(draw, .245, .989);
-    rotation.setFromEuler(tilt.set(lean, yaw - .048 * dip, .002 * sin(i*5) + geometry.browse.bend * dip));
     if (dip > .0001) {
       foot.set(0,-side*.5,0).applyQuaternion(rotation);
       edge.set(1,0,0).applyQuaternion(rotation);
@@ -157,10 +166,22 @@ export class Cut {
       -.092 + pointer.x * (.157-close*.064) + close * .069 + tiltCard * .15,
       (.058 + .035 * pointer.x) * (1-tension) - .037 * close + tiltCard * (.057 + .088*narrow) + .048 * give));
     rotation.slerp(angle, facing);
-    if (i === state.inRoom && opened < 1) {
+    if (state.kinetic && state.returning && !state.changing && i === state.original && i !== state.selected) {
+      const t = 1 - opened;
+      const draw = ease(t,.11,.405);
+      const across = ease(t,.36,.61);
+      const home = ease(t,.59,.8);
+      center.z = lerp(center.z,.474,draw);
+      center.y += .011 * draw;
+      center.x = lerp(center.x,shot.sleeve.x + .028,across);
+      center.y = lerp(center.y,shot.sleeve.y,across);
+      center.lerp(shot.sleeve,home);
+      rotation.slerp(shot.orientation,across);
+    } else if (i === state.inRoom && opened < 1) {
       center.lerp(shot.sleeve, 1-open);
       center.y += (.046 + .042*narrow) * sin(open * PI);
-      center.z += .146 * sin(open * PI);
+      const clearance = state.kinetic ? .16 * (1-open) ** 2 : 0;
+      center.z += (.146 + clearance) * sin(open * PI);
       rotation.slerp(shot.orientation,1-open);
     }
     const available = s(draw,.57,1);
@@ -168,7 +189,7 @@ export class Cut {
     this.vinyl = available * open * lerp(reveal,gap,zoom) * (1-tension);
     const span = max(.278, (1 - 2*lerp(.269,.389,stack)) * aspect * .86);
     this.scale = side * (1 - .014 * held * state.intent - .027 * give) * lerp(1, min(.968,span/size), tension*held);
-    this.light = lerp(i === state.inRoom ? .48 : .12, (.088 + .46 * peek) * (1-zoom) + .916 * s(draw,.06,.86), open);
+    this.light = lerp(i === state.inRoom ? deskLight : shelfLight, (.088 + .46 * peek) * (1-zoom) + .916 * s(draw,.06,.86), open);
     this.shade = held * open * .81;
   }
 

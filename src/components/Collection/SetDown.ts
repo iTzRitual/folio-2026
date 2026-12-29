@@ -1,6 +1,7 @@
 import { MathUtils, Quaternion, Vector3, type Mesh, type Scene } from "three";
 import { CONFIG } from "@/config/constants";
 import { geometry } from "./catalogue";
+import { deskLight } from "./pressing";
 import type { Journey } from "./journey";
 import { type CabinetShot } from "./CabinetShot";
 import type { Cut } from "./choreography";
@@ -43,7 +44,7 @@ export class SetDown {
     cut.center.lerp(shot.sleeve,home);
     cut.rotation.slerpQuaternions(this.front,shot.orientation,ease(t,.115,.39));
     cut.shade *= 1-draw;
-    cut.light = lerp(1,.4,across);
+    cut.light = lerp(1,state.kinetic ? deskLight : .4,across);
   }
 
   frame(out: Vector3, state: Journey, shot: CabinetShot) {

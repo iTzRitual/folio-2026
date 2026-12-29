@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, CircleGeometry, Color, Group, MathUtils, Mesh, PlaneGeometry, Raycaster, Scene, Vector3,
+  BoxGeometry, CircleGeometry, Color, Group, MathUtils, Mesh, PlaneGeometry, Raycaster, Scene, Vector2, Vector3,
   type Camera, type WebGLRenderer,
 } from "three";
 import { CONFIG } from "@/config/constants";
@@ -9,14 +9,13 @@ import { approachSlot, Cut, separate } from "./choreography";
 import type { Journey } from "./journey";
 import { shadow } from "./materials";
 import { photo } from "./photo";
-import { pressing, type PictureDisc } from "./pressing";
+import { labelPrint, pressing, sleeveDepth, type PictureDisc } from "./pressing";
 import { SetDown } from "./SetDown";
-import sleevePreviews from "./sleevePreviews.json";
+import { shelfProof } from "./physicalShelf";
 import { shelfShadows } from "./shelfShadows";
 import { viewfinder } from "./viewfinder";
 
 const { damp, smoothstep } = MathUtils;
-const previews: Readonly<Record<string, string>> = sleevePreviews;
 
 export function stage(gl: WebGLRenderer, state: Journey, print?: PictureDisc) {
   const shot = new CabinetShot(state);
@@ -24,18 +23,22 @@ export function stage(gl: WebGLRenderer, state: Journey, print?: PictureDisc) {
   const finder = viewfinder(gl, state);
   const scene = new Scene();
   const label = photo(CONFIG.workstation.VINYL.LABEL, catalogue[0].artist);
-  const paper = new BoxGeometry(1,1,.022);
+  const paper = new BoxGeometry(1,1,sleeveDepth);
   const platter = new CircleGeometry(.485,144);
   const square = new PlaneGeometry(1.47,1.47);
   const ray = new Raycaster();
   const shift = new Vector3();
   const cuts = catalogue.map((_,i) => new Cut(i,state.original));
   const move = new SetDown();
+  const reflection = new Vector2();
+
   const rack = catalogue.map((album,i) => {
     const group = new Group();
+    const rest = new Cut(i);
+    rest.shelve(i-state.original);
     const art = photo(album.file,album.title,true);
-    const proof = photo(previews[album.id],album.title);
-    const stock = pressing(i,art.texture,i ? art.texture : label.texture,state.pointer,print);
+    const proof = shelfProof(album,state.kinetic);
+    const stock = pressing(i,art.texture,i ? art.texture : label.texture,reflection,print);
     const card = new Mesh(paper,stock.card);
     const disc = new Mesh(platter,stock.disc);
     const cast = new Mesh(square,shadow());
@@ -44,7 +47,7 @@ export function stage(gl: WebGLRenderer, state: Journey, print?: PictureDisc) {
     cast.position.set(.03,-.061,-.036);
     group.add(cast,disc,card);
     scene.add(group);
-    return { art, proof, group, cut: cuts[i], card, disc, cast, stock, hue };
+    return { art, proof, group, rest, cut: cuts[i], card, disc, cast, stock, hue };
   });
   const shade = state.edition === "d" ? shelfShadows(cuts) : null;
   if (shade) scene.add(shade.mesh);
@@ -129,16 +132,9 @@ export function stage(gl: WebGLRenderer, state: Journey, print?: PictureDisc) {
     const { selected, deck } = state;
     const pressing = rack[selected];
     if (!deck || !staged.has(selected) || !captured) return;
-    if (selected) {
-      const label = document.createElement("canvas");
-      label.width = label.height = 288;
-      const c = label.getContext("2d");
-      if (!c) return;
-      c.drawImage(pressing.stock.disc.uniforms.plate.value.image,736,32,288,288,0,0,288,288);
+    if (selected || pressing.stock.print) {
+      const label = labelPrint(pressing.stock.disc.uniforms.plate.value);
       deck.replace({ index: selected, art: pressing.art.image(), label, print: pressing.stock.print });
-    } else if (pressing.stock.print) {
-      if (!label.ready()) return;
-      deck.replace({ index: selected, art: pressing.art.image(), label: label.image(), print: pressing.stock.print });
     } else deck.replace(null);
     pressing.disc.material.transparent = true;
     move.take(pressing.disc,scene,state);
@@ -164,7 +160,7 @@ export function stage(gl: WebGLRenderer, state: Journey, print?: PictureDisc) {
       fixed = false;
       inFront.delete(gl);
     }
-    liveShelf = !captured && !available && state.opened < CONFIG.workstation.VINYL.SHELF_HANDOFF;
+    liveShelf = state.opened < CONFIG.workstation.VINYL.SHELF_HANDOFF && (state.kinetic || !captured && !available);
     if (!shot.update(main,room,move,liveShelf)) {
       state.leave();
       return;
@@ -185,10 +181,16 @@ export function stage(gl: WebGLRenderer, state: Journey, print?: PictureDisc) {
 
   function place(dt: number) {
     const { selected, reduced, opened, zoom } = state;
+    const motion = state.kinetic ? smoothstep(opened,.23,.47) : 1;
+    reflection.copy(state.pointer).multiplyScalar(motion);
     const blocked = cuts.some(cut => cut.index !== selected && cut.slide > .63);
-    for (const cut of cuts) {
+    for (const { cut, rest } of rack) {
       cut.update(dt,state,shot,blocked);
       if (state.changing && selected === cut.index) move.file(cut,state,shot);
+      else if (motion < 1 && state.returning && !state.changing && cut.index !== state.original) {
+        cut.center.lerp(rest.center,1-motion);
+        cut.rotation.slerp(rest.rotation,1-motion);
+      }
     }
     separate(cuts,camera,state);
     if (!state.returning) state.present(cuts);
@@ -201,7 +203,7 @@ export function stage(gl: WebGLRenderer, state: Journey, print?: PictureDisc) {
       group.scale.setScalar(cut.scale);
       const uniforms = card.material.uniforms;
       uniforms.artwork.value = full ? art.texture : proof.texture;
-      uniforms.focus.value = Math.max(state.focus[cut.index],.75*cut.peek);
+      uniforms.focus.value = MathUtils.lerp(Number(cut.index === state.inRoom),Math.max(state.focus[cut.index],.75*cut.peek),motion);
       uniforms.light.value = Math.min(1,cut.light);
       uniforms.loaded.value = reduced || cut.index === state.original ? 1 : damp(uniforms.loaded.value,1,25,dt);
       const amount = cut.vinyl + cut.raised;
@@ -240,7 +242,7 @@ export function stage(gl: WebGLRenderer, state: Journey, print?: PictureDisc) {
       cast.visible = cut.shade > .03;
       cast.material.uniforms.strength.value = cut.shade;
     }
-    shade?.align(opened);
+    shade?.align(state.kinetic ? 1 : opened);
     controls.power.value = state.changing ? smoothstep(opened,.51,1) : smoothstep(opened,.26,1);
     controls.lift.value = zoom;
     controls.tint.value.lerp(rack[selected].hue,reduced ? 1 : 1 - Math.exp(-6.3*dt));
