@@ -13,7 +13,7 @@ import { printCache } from "./printCache";
 import { recordKit } from "./recordKit";
 import { SetDown } from "./SetDown";
 import { shelfProof } from "./physicalShelf";
-import { ShelfPicking } from "./shelfPicking";
+import { nearDiscRim, ShelfPicking } from "./shelfPicking";
 import { shelfShadows } from "./shelfShadows";
 import { viewfinder } from "./viewfinder";
 
@@ -91,6 +91,8 @@ export function stage(gl: WebGLRenderer, state: Journey) {
   function hovered() {
     state.disc = state.hitVolume = -1;
     if (!captured || state.returning) return -2;
+    const inspecting = state.kinetic && state.inspecting;
+    if (inspecting && (state.movingPrint || state.turn !== +state.reversed)) return -2;
     if (state.browse && state.dragged && state.reach >= .08) return state.sourceSlot;
     ray.setFromCamera(state.cursor,camera);
     const fixedSlots = shelf && !state.inspecting && state.opened === 1;
@@ -109,6 +111,16 @@ export function stage(gl: WebGLRenderer, state: Journey) {
         state.hitVolume = hit.object.userData.volume;
       }
       return i;
+    }
+    if (inspecting && !state.spreading) {
+      const { discs } = rack[state.selected].kit;
+      const last = (state.volume + discs.length - 1) % discs.length;
+      const outer = discs[last];
+      if (discs.length > 1 && outer.visible && outer.parent?.visible && nearDiscRim(ray.ray,outer.matrixWorld)) {
+        state.disc = state.selected;
+        state.hitVolume = last;
+        return state.selected;
+      }
     }
     return !fixedSlots && state.edition === "d" && !state.inspecting
       ? approachSlot(cuts, state.cursor.x, state.cursor.y, camera.aspect) : -1;

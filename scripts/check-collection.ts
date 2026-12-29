@@ -5,7 +5,7 @@ import { OBB } from "three/examples/jsm/math/OBB.js";
 import { CabinetShot } from "@/components/Collection/CabinetShot";
 import { catalogue, geometry, leaves, printFile } from "@/components/Collection/catalogue";
 import { Cut, separate } from "@/components/Collection/choreography";
-import { ShelfPicking } from "@/components/Collection/shelfPicking";
+import { nearDiscRim, ShelfPicking } from "@/components/Collection/shelfPicking";
 import { jacketForms } from "@/components/Collection/jacketGeometry";
 import { jacketStock } from "@/components/Collection/jacketStock";
 import { Journey } from "@/components/Collection/journey";
@@ -16,6 +16,19 @@ import { CONFIG } from "@/config/constants";
 import { RecordPlayer } from "@/lib/recordPlayer";
 import { stockNumber } from "@/lib/vinylStock";
 import { VinylFluid } from "@/lib/vinylFluid";
+
+for (const yaw of [-.24,Math.PI+.24]) {
+  const view = new PerspectiveCamera(35,1.6);
+  const cast = new Raycaster();
+  const pose = new Matrix4().makeRotationY(yaw).setPosition(-.82,.22,-3);
+  for (const [radius,expected] of [[.7,false],[1.045,true],[1.14,false]] as const) {
+    for (const angle of [0,Math.PI/2,Math.PI]) {
+      const tip = new Vector3(Math.cos(angle)*radius,Math.sin(angle)*radius,0).applyMatrix4(pose).project(view);
+      cast.setFromCamera(new Vector2(tip.x,tip.y),view);
+      assert.equal(nearDiscRim(cast.ray,pose),expected);
+    }
+  }
+}
 
 const target = collectionTarget();
 assert.equal(target.depthBuffer, true);

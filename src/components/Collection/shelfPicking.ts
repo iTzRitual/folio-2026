@@ -1,9 +1,20 @@
-import { Box3, MathUtils, Ray, Vector3, type PerspectiveCamera, type Vector2 } from "three";
+import { Box3, MathUtils, Matrix4, Plane, Ray, Vector3, type PerspectiveCamera, type Vector2 } from "three";
+import { CONFIG } from "@/config/constants";
 import { catalogue } from "./catalogue";
 import { Cut } from "./choreography";
 
 const point = new Vector3();
 const local = new Ray();
+const inverseDisc = new Matrix4();
+const surface = new Plane(new Vector3(0,0,1));
+const reach = 1 + CONFIG.workstation.VINYL.COLLECTION.RIM_TOLERANCE;
+
+export function nearDiscRim(ray: Ray, world: Matrix4) {
+  local.copy(ray).applyMatrix4(inverseDisc.copy(world).invert());
+  if (!local.intersectPlane(surface,point)) return false;
+  const radiusSq = point.lengthSq();
+  return radiusSq >= 1 && radiusSq <= reach * reach;
+}
 
 export class ShelfPicking {
   private selected = -1;
