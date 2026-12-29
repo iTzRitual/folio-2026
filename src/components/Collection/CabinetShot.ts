@@ -89,7 +89,7 @@ export class CabinetShot {
       this.platter.updateWorldMatrix(true,false);
       this.basis.multiplyMatrices(this.inverse,this.platter.matrixWorld);
       this.basis.decompose(this.spindle,this.turntable,diagonal);
-      this.platter.visible = this.spinning && 1 - state.opened >= geometry.landing.contact;
+      this.platter.visible = (state.deck?.loaded ?? this.spinning) && 1 - state.opened >= geometry.landing.contact;
       state.deck?.cue(1-state.opened);
     }
     if (this.cover) {
@@ -178,7 +178,7 @@ export class CabinetShot {
   release() {
     this.restore();
     if (this.cover) this.cover.visible = this.visible;
-    if (this.platter) this.platter.visible = this.spinning;
+    if (this.platter) this.platter.visible = this.state.deck?.loaded ?? this.spinning;
     if (this.cabinet) this.state.deck?.cue(1);
     for (const [object, original] of this.props) object.visible = original;
   }

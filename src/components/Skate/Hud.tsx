@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useSyncExternalStore, type PointerEvent } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
+import { createPortal } from "react-dom";
 import type { SkateSession } from "@/lib/skate/session";
 import { Guide } from "./Guide";
 import { FlickPad } from "./FlickPad";
@@ -100,17 +101,30 @@ function Hints({ run }: { run: SkateSession }) {
 
 export function SkateHud({ run, trail }: { run: SkateSession; trail: PointerTrail }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [host] = useState(() => document.querySelector<HTMLDialogElement>("dialog[data-music-host][open]"));
   useSyncExternalStore(run.subscribe, run.snapshot, run.snapshot);
   useLayoutEffect(() => {
-    const node = dialog.current!;
+    const node = host ?? dialog.current!;
+    if (host) {
+      host.removeAttribute("open");
+      host.setAttribute("aria-label", "Fingerboard");
+    }
+    const cancel = (event: Event) => { event.preventDefault(); run.leave(); };
+    node.addEventListener("cancel", cancel);
     node.showModal();
     node.focus({ preventScroll: true });
-    return () => node.close();
-  }, []);
+    return () => {
+      node.removeEventListener("cancel", cancel);
+      node.close();
+      if (host) {
+        host.setAttribute("aria-label", "Album player");
+        host.toggleAttribute("open", !!host.querySelector("[data-deck-player]"));
+      }
+    };
+  }, [host, run]);
   const { score, usingPad: pad, paused, leaving, started, focused } = run;
   const riding = started && !paused && !leaving;
-  return <dialog ref={dialog} className={styles.hud} aria-label="Fingerboard" data-lenis-prevent=""
-    onCancel={e => { e.preventDefault(); run.leave(); }} data-leaving={leaving || undefined}>
+  const content = <>
     {riding && <FlickPad run={run} trail={trail} />}
     <div className={styles.announcer} role="status">
       Session {format.format(score.total)} · Best combo {format.format(score.best.score)}
@@ -146,5 +160,8 @@ export function SkateHud({ run, trail }: { run: SkateSession; trail: PointerTrai
       {!pad && <Touch run={run} />}
     </>}
     {paused && <Guide run={run} />}
-  </dialog>;
+  </>;
+  const attributes = { className: styles.hud, "data-lenis-prevent": "", "data-leaving": leaving || undefined };
+  if (host) return createPortal(<div {...attributes}>{content}</div>, host);
+  return <dialog ref={dialog} aria-label="Fingerboard" {...attributes}>{content}</dialog>;
 }

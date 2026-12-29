@@ -9,6 +9,7 @@ import { MonitorLogin } from "./Mobile/MonitorLogin";
 import { MonitorFocus } from "./Mobile/MonitorFocus";
 import { Wayfinding } from "./Wayfinding";
 import { RecordCollection } from "./Collection/RecordCollection";
+import { SpeakerControls } from "./Workstation/SpeakerControls";
 import { DeskFocus } from "./Workstation/DeskFocus";
 import { SceneHints } from "./Workstation/Discovery/SceneHints";
 import { discovered } from "@/lib/sceneHints";
@@ -875,7 +876,9 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     const focus = CONFIG.workstation.TV_FOCUS;
     const atDesk = reveal >= (portrait ? CONFIG.mobile.DESK.INTERACTION_START : focus.READY)
       && !returning && !journey?.contact?.progress;
-    lens.active = atDesk && (handheld || desktopFocus) && capture.ready && !bridge;
+    const cabinet = journey?.contact?.cabinet;
+    if (cabinet?.wanted && (scrollReveal < CONFIG.workstation.TV_FOCUS.READY || returning)) cabinet.approach(false);
+    lens.active = !cabinet?.wanted && !cabinet?.amount && atDesk && (handheld || desktopFocus) && capture.ready && !bridge;
     if (!gaming.session && !lens.active && lens.focused) focusMonitor(false);
     const feed = crtScreenRef.current?.cameraFeed;
     const zoomed = feed?.focused ?? lens.focused;
@@ -1473,7 +1476,8 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     <group>
       {portrait && <MonitorFocus framing={framing} onFocus={focusMonitor} />}
       {journey?.contact && journey.visit && <Wayfinding room={surfaceGroupRef} framing={framing} />}
-      {journey?.contact && <RecordCollection room={surfaceGroupRef} framing={framing} portrait={portrait} />}
+      {journey?.contact && <RecordCollection room={surfaceGroupRef} framing={framing} portrait={portrait} gaming={gaming} />}
+      {journey?.contact && <SpeakerControls room={surfaceGroupRef} framing={framing} contact={journey.contact} />}
       <SceneHints room={surfaceGroupRef} portrait={portrait} />
       {!portrait && journey?.contact && journey.visit && (
         <DeskFocus room={surfaceGroupRef} framing={framing} contact={journey.contact} visit={journey.visit}

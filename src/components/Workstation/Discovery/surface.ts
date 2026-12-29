@@ -1,19 +1,20 @@
 import {
   Box3, DoubleSide, Matrix4, Mesh, NoBlending, ShaderMaterial,
-  Vector4, type Camera, type Group, type Object3D, type Scene,
+  Vector4, type Camera, type Group, type Material, type Object3D, type Scene,
 } from "three";
 import { sceneTargets, type SceneTarget } from "@/config/sceneHints";
 
-const masks = [
+export const maskColors = [
   new Vector4(1, 0, 0, 0),
   new Vector4(1, 1, 0, 0),
   new Vector4(0, 0, 1, 0),
   new Vector4(0, 0, 0, 1),
+  new Vector4(0, 1, 0, 0),
   new Vector4(0, 0, 0, 0),
 ];
 
 export function newMasks() {
-  return masks.map((value, i) => new ShaderMaterial({
+  return maskColors.map((value, i) => new ShaderMaterial({
     uniforms: { dye: { value } },
     vertexShader: `
       void main(){
@@ -32,6 +33,19 @@ export function newMasks() {
   }));
 }
 
+function drawsColor(material: Material) {
+  return material.visible && material.colorWrite && (!material.transparent || material.opacity > 0);
+}
+
+function visibleSpeakerPart(source: Object3D, camera: Camera) {
+  if (!(source instanceof Mesh) || !source.layers.test(camera.layers)) return false;
+  for (let node: Object3D | null = source; node; node = node.parent) {
+    if (!node.visible) return false;
+  }
+  const { material } = source;
+  return Array.isArray(material) ? material.some(drawsColor) : drawsColor(material);
+}
+
 const box = new Box3();
 const modelView = new Matrix4();
 const projection = new Matrix4();
@@ -40,8 +54,9 @@ export function makeSurface(key: SceneTarget | null, matte: Scene, masks: Shader
   const spec = key && sceneTargets[key];
   const proxies: { source: Object3D; mesh: Mesh }[] = [];
   const bounds = new Box3();
-  const names = spec?.names ?? ["ContactSheet"];
-  const channel = spec?.channel ?? 4;
+  const names = spec && "maskRoot" in spec ? [spec.maskRoot] : spec?.names ?? ["ContactSheet"];
+  const channel = spec?.channel ?? maskColors.length - 1;
+  const isSpeaker = key === "leftSpeaker" || key === "rightSpeaker";
   const isDisc = key === "record";
   const selector = `button[data-scene-item="${key}"]`;
   let owner: Group | null = null;
@@ -93,19 +108,20 @@ export function makeSurface(key: SceneTarget | null, matte: Scene, masks: Shader
       }
       bounds.makeEmpty();
       for (const { source, mesh } of proxies) {
+        mesh.visible = !isSpeaker || visibleSpeakerPart(source, camera);
+        if (!mesh.visible) continue;
         source.updateWorldMatrix(true, false);
         if (!mesh.matrix.equals(source.matrixWorld)) {
           mesh.matrix.copy(source.matrixWorld);
           mesh.matrixWorldNeedsUpdate = true;
         }
-        mesh.visible = true;
         if (!spec) continue;
         modelView.multiplyMatrices(camera.matrixWorldInverse, source.matrixWorld);
         projection.multiplyMatrices(camera.projectionMatrix, modelView);
         box.copy(mesh.geometry.boundingBox!).applyMatrix4(projection);
         bounds.union(box);
       }
-      this.enabled = proxies.length > 0;
+      this.enabled = isSpeaker ? !bounds.isEmpty() : proxies.length > 0;
       if (!spec || !this.enabled) return;
       this.x = (1 + bounds.min.x) * width * .5;
       this.y = (1 - bounds.max.y) * height * .5;

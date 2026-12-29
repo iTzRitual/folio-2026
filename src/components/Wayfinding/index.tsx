@@ -10,6 +10,7 @@ import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { portraitDesk } from "@/lib/mobileComposition";
 import { rootScrollLock, subscribeRootScrollLock } from "@/lib/rootScrollLock";
+import { actionProjection } from "../Workstation/actionProjection";
 import { SceneAction } from "../Workstation/SceneAction";
 import { cabinetAnchor } from "./cabinet";
 import { attract, Direction, focusCue, release } from "./Direction";
@@ -22,7 +23,7 @@ type Props = {
 
 const origin = (): [number, number] => [0, 0];
 const W = CONFIG.workstation.WAYFINDING;
-const enterLabel = "View my CV";
+const enterLabel = "View music cabinet";
 const exitLabel = "Back to desk";
 const hitArea = { "--range": W.RADIUS + "px", "--release": W.RELEASE_RADIUS + "px", "--touch": W.TOUCH_RADIUS + "px" } as CSSProperties;
 
@@ -34,11 +35,21 @@ export function Wayfinding({ room, framing }: Props) {
   const cue = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const [place] = useState(cabinetAnchor);
-  const pending = useRef<"desk" | "cv" | null>(null);
+  const paper = useRef<HTMLButtonElement>(null);
+  const player = useRef<HTMLButtonElement>(null);
+  const [surfaces] = useState(() => ({
+    paper: actionProjection("ContactSheet"),
+    player: actionProjection("Chassis_UpperShell"),
+  }));
+  const pending = useRef<"desk" | "cv" | "cabinet" | null>(null);
 
-  function go(stage: "desk" | "cv", keyboard: boolean) {
+  function go(stage: "desk" | "cv" | "cabinet", keyboard: boolean) {
     if (!contact || rootScrollLock.active || isCaseStudyActive()) return;
     pending.current = keyboard ? stage : null;
+    if (stage === "cabinet" || (stage === "desk" && contact.cabinet.ready)) {
+      contact.cabinet.approach(stage === "cabinet");
+      return;
+    }
     journey?.visit?.(stage);
   }
 
@@ -60,11 +71,13 @@ export function Wayfinding({ room, framing }: Props) {
       if (event.target instanceof HTMLElement && event.target.matches('[data-passage="studio"]') &&
         (event.key === "Enter" || event.key === " ")) pending.current = "desk";
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || rootScrollLock.active ||
-        contact?.progress !== 1 || contact.exitView || isCaseStudyActive() ||
+        !contact || (event.target instanceof Element && event.target.closest("[data-deck-player]")) ||
+        (contact.progress !== 1 && !contact.cabinet.ready) || contact.exitView || isCaseStudyActive() ||
         contact.messages?.current?.dataset.open === "true") return;
       event.preventDefault();
       pending.current = "desk";
-      journey?.visit?.("desk");
+      if (contact.cabinet.ready) contact.cabinet.approach(false);
+      else journey?.visit?.("desk");
     }, options);
     return () => {
       unsubscribe();
@@ -79,15 +92,37 @@ export function Wayfinding({ room, framing }: Props) {
       !motion?.covered && motion?.phase !== "open" && !loopProgressRef.current;
     const desk = visible && lens.active && contact.progress === 0;
     const reading = visible && contact.progress === 1 && !contact.exitView && contact.messages?.current?.dataset.open !== "true";
+    const resting = visible && contact.cabinet.ready;
+    if (resting && room.current) {
+      surfaces.paper.project(room.current, camera, size.width, size.height);
+      surfaces.player.project(room.current, camera, size.width, size.height);
+      if (player.current) {
+        const action = contact.player.action;
+        if (player.current.dataset.sceneAction !== action) {
+          player.current.toggleAttribute("data-album", contact.player.hasAlbum);
+          player.current.dataset.sceneAction = action;
+          player.current.setAttribute("aria-label", action);
+        }
+      }
+      for (const [box, anchor] of [[paper.current, surfaces.paper.anchor], [player.current, surfaces.player.anchor]] as const) {
+        if (!box || !anchor.width || !anchor.height) continue;
+        const counter = 100 / (anchor.width * size.width) + " " + 100 / (anchor.height * size.height);
+        if (box.style.getPropertyValue("--inverse") !== counter) box.style.setProperty("--inverse", counter);
+      }
+    }
+    surfaces.paper.place(paper.current, resting);
+    surfaces.player.place(player.current, resting);
     const button = cue.current;
     const exit = back.current;
     if (button.hidden === desk) button.hidden = !desk;
-    if (exit.hidden === reading) exit.hidden = !reading;
+    if (exit.hidden === (reading || resting)) exit.hidden = !reading && !resting;
     if (desk && room.current) place(button, room.current, camera, size.width, size.height);
-    if (reading) {
+    if (reading || resting) {
       const phone = portraitDesk(size.width, size.height);
       const x = size.width - Math.max((phone ? .09 : W.RETURN_EDGE) * size.width, phone ? 36 : W.RADIUS);
-      const y = size.height * (phone ? W.TOUCH_RETURN_HEIGHT : W.RETURN_HEIGHT);
+      const shot = CONFIG.workstation.CABINET_VIEW;
+      const returnY = shot.PHONE.back;
+      const y = size.height * (phone && resting ? returnY : phone ? W.TOUCH_RETURN_HEIGHT : W.RETURN_HEIGHT);
       const left = Math.round(x) + "px";
       const top = Math.round(y) + "px";
       if (exit.style.left !== left) exit.style.left = left;
@@ -96,6 +131,7 @@ export function Wayfinding({ room, framing }: Props) {
     if (!pending.current || !visible) return;
     const links = contact.links.current;
     const target = pending.current === "desk" ? desk && button
+      : pending.current === "cabinet" ? resting && paper.current
       : reading && links && !links.hidden && !links.inert && links.querySelector<HTMLAnchorElement>("a[download]");
     if (target) {
       pending.current = null;
@@ -104,10 +140,14 @@ export function Wayfinding({ room, framing }: Props) {
   }, .7);
 
   return <Html calculatePosition={origin}>{createPortal(<>
+    <SceneAction ref={paper} data-cabinet-paper="" label="View my CV" className={styles.object} hidden
+      onClick={event => go("cv", !event.detail)}><span aria-hidden="true">[ CV ]</span></SceneAction>
+    <SceneAction ref={player} data-cabinet-platter="" label="View my vinyl collection" aria-haspopup="dialog"
+      className={styles.object} hidden onClick={event => contact?.player.activate(event.currentTarget, !event.detail)}><span aria-hidden="true" /></SceneAction>
     <SceneAction ref={cue} label={enterLabel} data-attached-caption="" className={styles.cue} data-cv-cue="c" style={hitArea}
       onFocus={focusCue} onPointerEnter={attract} onPointerMove={attract} onPointerLeave={release} onPointerCancel={release}
-      hidden onClick={event => go("cv", !event.detail)}>
-      <Direction label="CV" caption={enterLabel} />
+      hidden onClick={event => go("cabinet", !event.detail)}>
+      <Direction label="Cabinet" caption={enterLabel} />
     </SceneAction>
     <SceneAction ref={back} label={exitLabel} data-attached-caption="" className={styles.cue} data-desk-cue="" style={hitArea}
       onFocus={focusCue} onPointerEnter={attract} onPointerMove={attract} onPointerLeave={release} onPointerCancel={release} aria-keyshortcuts="Escape"

@@ -18,6 +18,7 @@ import { Letter } from "./Letter";
 import { contactTarget, createRecordJourney } from "./camera";
 import { SceneAction, SceneTooltip } from "../Workstation/SceneAction";
 import styles from "./contact.module.css";
+import music from "../Collection/deckPlayer.module.css";
 
 const CameraPanel = dynamic(() => import("./CameraPanel"), { ssr: false });
 const Messages = dynamic(() => import("./Messages"), { ssr: false });
@@ -35,8 +36,8 @@ export function ContactLinks({ contact, phoneLock, visit }: {
         <Messages screen={messages} reduced={reduced} lockRef={phoneLock} controls={controls} />
         : undefined} />
     </div>
-    <SceneAction ref={element => player.attach(element)} item="record" label="Spin record" data-scene-on="Pause record" className={styles.record}
-      aria-pressed={!reduced} onClick={() => player.toggle()} hidden />
+    <SceneAction ref={element => player.attach(element)} item="record" label={player.action} aria-haspopup="dialog" className={styles.record}
+      onClick={event => player.activate(event.currentTarget, !event.detail)} hidden />
     <SceneAction ref={back} item="back" label="Back to desk" aria-hidden="true" tabIndex={-1} style={{ position: "fixed", zIndex: 20 }}
       onClick={() => visit?.("desk")} hidden />
     <SceneTooltip />
@@ -154,6 +155,7 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
 
   return <SceneJourneyContext value={value}>
     <div ref={room}>{children}</div>
+    <dialog ref={journey.contact?.musicHost} data-music-host="" aria-label="Album player" className={music.host} />
     <div ref={travel} data-record-distance="" style={{ height: CONFIG.workstation.CONTACT_VH + "dvh" }} />
     {loopEnabled && <div data-loop-distance="" style={{ height: LOOP_VIEWPORTS * 100 + "dvh" }} />}
     {showCamera && journey.contact && <CameraPanel contact={journey.contact} />}

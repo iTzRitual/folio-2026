@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { CONFIG } from "@/config/constants";
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3 } from "three";
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Vector3 } from "three";
 import { actionProjection } from "@/components/Workstation/actionProjection";
 import { workstationReveal } from "@/lib/phoneReveal";
 import { createHintHistory, createScanClock } from "@/lib/sceneHints";
-import { SCENE_HINTS } from "@/config/sceneHints";
+import { SCENE_HINTS, sceneTargets } from "@/config/sceneHints";
+import { makeSurface, maskColors, newMasks } from "@/components/Workstation/Discovery/surface";
 import { WorkstationDesktop, type DesktopPresentation, type WindowAppId } from "@/lib/workstationDesktop";
 
 {
@@ -363,3 +364,44 @@ for (const fps of [30, 60, 120]) {
   assert.ok(clock.radius < 1, "The next scan includes previously used objects");
 }
 console.log("PASS: scene markers remember successful actions independently of the repeating scan.");
+
+{
+  const room = new Group();
+  const camera = new PerspectiveCamera(45, 1, .1, 100);
+  camera.position.z = 8;
+  camera.updateMatrixWorld();
+  const masks = newMasks();
+  const box = new BoxGeometry();
+  const wood = new MeshBasicMaterial();
+  for (const key of ["leftSpeaker", "rightSpeaker"] as const) {
+    const matte = new Scene();
+    const surface = makeSurface(key, matte, masks);
+    const cabinet = new Group();
+    cabinet.name = sceneTargets[key].maskRoot;
+    const body = new Mesh(box, wood);
+    body.name = sceneTargets[key].names[0];
+    const grille = new Mesh(box, wood);
+    grille.position.x = .5;
+    const helper = new Mesh(box, wood);
+    helper.position.x = 40;
+    helper.visible = false;
+    cabinet.add(body, grille, helper);
+    room.add(cabinet);
+    surface.project(room, camera, 500, 500);
+    assert.equal(matte.children.filter(part => part.visible).length, 2);
+    assert.ok(surface.w > 0 && surface.w < 150);
+    assert.ok(!maskColors[surface.channel].equals(maskColors[sceneTargets.player.channel]));
+    const width = surface.w;
+    grille.layers.set(1);
+    surface.project(room, camera, 500, 500);
+    assert.ok(surface.w < width);
+    cabinet.visible = false;
+    surface.project(room, camera, 500, 500);
+    assert.ok(!surface.enabled);
+    assert.ok(matte.children.every(part => !part.visible));
+  }
+  for (const mask of masks) mask.dispose();
+  box.dispose();
+  wood.dispose();
+}
+console.log("PASS: speaker scans include visible cabinet parts and stay separate from the record player.");

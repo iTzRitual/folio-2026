@@ -84,7 +84,7 @@ function createSceneHints(portrait: boolean) {
     for (const item of items) {
       const { spec, key, x, y, w, h } = item;
       if (!item.enabled || !spec || !key || x > width || x+w < 0 || y > height || y+h < 0) continue;
-      let show = key !== "back";
+      let show = key !== "back" && !(key === "sleeve" && item.button?.hasAttribute("data-side-cover"));
       if (key === "player" && sleeve?.enabled && sleeve.u > 14) {
         const end = Math.min(x+w, sleeve.x);
         const start = Math.max(x, 0);

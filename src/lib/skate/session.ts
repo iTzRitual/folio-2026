@@ -169,6 +169,7 @@ export class SkateSession {
     this.gripButton = window.matchMedia?.("(pointer: coarse)").matches ? "Grind" : "RMB";
     const key = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing) return;
+      if (typeof Element !== "undefined" && event.target instanceof Element && event.target.closest("[data-deck-player]")) return;
       this.preferKeyboard();
       if (event.code === "Escape") this.leave();
       else if (event.code === "KeyP") this.togglePause();

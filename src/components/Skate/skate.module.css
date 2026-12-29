@@ -16,6 +16,7 @@
   outline: 0;
   overflow: hidden;
   user-select: none;
+  pointer-events: auto;
   touch-action: none;
   overscroll-behavior: contain;
   background: transparent;

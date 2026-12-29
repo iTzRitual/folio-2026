@@ -159,8 +159,8 @@ export function DeskFocus({ room, framing, contact, visit, onFocus, ...tools }: 
     <SceneAction ref={node => {
       turntable.current = node;
       contact.player.attachDesk(node);
-    }} item="player" label="Spin record" data-scene-on="Pause record" hidden
-      aria-pressed={!contact.reduced} onClick={() => contact.player.toggle()} />
+    }} item="player" label={contact.player.action} aria-haspopup="dialog" hidden
+      onClick={event => contact.player.activate(event.currentTarget, !event.detail)} />
     <button ref={leave} className={styles.back} type="button" aria-label="Back to desk" aria-keyshortcuts="Escape" hidden
       onClick={() => onFocus(false)}>
       <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5" fill="none" aria-hidden="true">

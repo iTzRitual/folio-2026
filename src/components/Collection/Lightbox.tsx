@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useSyncExternalStore, type PointerEvent, type RefObject } from "react";
-import { catalogue } from "./catalogue";
+import { appleAlbum, catalogue } from "./catalogue";
 import type { Journey } from "./journey";
 import type { stage } from "./theatre";
 import hints from "../Workstation/sceneAction.module.css";
@@ -22,6 +22,8 @@ export function Lightbox({ state, view, dialog }: Player) {
   const companion = useSyncExternalStore(state.subscribe, state.companion, state.companion);
   const second = companion < 0 ? null : catalogue[companion];
   const album = catalogue[index];
+  const available = !!appleAlbum(destination);
+  const putLabel = available ? "Open album" : "Put on deck";
   const tip = useRef<HTMLDivElement>(null);
 
   function follow(e: PointerEvent<HTMLElement>, hit: number) {
@@ -34,7 +36,7 @@ export function Lightbox({ state, view, dialog }: Player) {
     }
     const card = catalogue[hit];
     const picking = hit !== state.selected;
-    const disc = state.kinetic ? "Drag to spin" : "Put on deck";
+    const disc = state.kinetic ? "Drag to spin" : putLabel;
     const label = picking ? "Pull " + card.title : !state.inspecting
       ? "View sleeve" : state.disc === hit ? disc : state.reversed ? "Flip back" : "Flip sleeve";
     const text = "[ " + label + " ]";
@@ -154,7 +156,7 @@ export function Lightbox({ state, view, dialog }: Player) {
     {state.room && <div ref={tip} aria-hidden="true" className={hints.tip} data-record-tip=""><span /></div>}
     <div className={styles.header}>
       <button type="button" className={styles.exit} onClick={() => state.leave()} aria-keyshortcuts="Escape">
-        <Arrow back /><span>Back to desk</span>
+        <Arrow back /><span>{state.source.cabinet ? "Back to cabinet" : "Back to desk"}</span>
       </button>
       <h2>Vinyl collection</h2>
     </div>
@@ -184,7 +186,8 @@ export function Lightbox({ state, view, dialog }: Player) {
       {state.kinetic && <button type="button" className={styles.flip} data-detail-control="" aria-keyshortcuts="R"
         onClick={() => state.spin()}>[ Spin ]</button>}
       {state.room && <button type="button" className={styles.flip} data-detail-control="" aria-keyshortcuts="P"
-        onClick={() => state.put()}>[ Put on deck ]</button>}
+        aria-label={available ? "Put on deck and open album in Apple Music" : undefined}
+        onClick={() => state.put()}>[ {putLabel} ]</button>}
       {state.room && <button type="button" className={styles.flip} data-detail-control="" aria-keyshortcuts="F" onClick={() => state.flip()}>
         {state.kinetic ? "[ Flip ]" : <><span className={styles.sideB}>[ Flip sleeve ]</span><span className={styles.sideA}>[ Flip back ]</span></>}
       </button>}

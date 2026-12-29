@@ -12,12 +12,14 @@ export type Journey = {
   visit?: (stage: "desk" | "cv") => void;
   deskLock?: RefObject<RootScrollLockLease | null>;
   contact?: {
+    cabinet: { wanted: boolean; amount: number; ready: boolean; approach: (value: boolean) => void };
     seek: (progress: number) => void;
     setFraming: (frame: RecordFrame) => void;
     getFraming: () => RecordFrame;
     exitView: LoopView | null;
     arrival: number;
     player: RecordPlayer;
+    musicHost: RefObject<HTMLDialogElement | null>;
     back: RefObject<HTMLButtonElement | null>;
     reduced: boolean;
     links: RefObject<HTMLDivElement | null>;

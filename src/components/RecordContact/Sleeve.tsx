@@ -89,6 +89,9 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const screen = useMemo(() => new Matrix4(), []);
   const { player } = contact;
   useLayoutEffect(() => {
+    if (platter.current) platter.current.visible = player.loaded;
+  }, [player]);
+  useLayoutEffect(() => {
     const cabinet = letter.current?.parent?.children[0];
     if (cabinet && kineticEdition()) return mountShelf(cabinet,player);
   }, [player]);

@@ -13,6 +13,12 @@ export function contactTarget(progress: number, reduced: boolean) {
 
 export function createRecordJourney(reduced: boolean, messages = false): Journey {
   const paper = CONFIG.workstation.PAPER;
+  const shot = CONFIG.workstation.CABINET_VIEW;
+  const player = new RecordPlayer(true);
+  const cabinet = {
+    wanted: false, amount: 0, ready: false,
+    approach(value: boolean) { this.wanted = value; },
+  };
   const end = new Vector3();
   const aim = new Vector3();
   const focus = new Vector3();
@@ -20,6 +26,7 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
   let scroll = 0;
   let framing = DEFAULT_RECORD_FRAME;
   const contact: NonNullable<Journey["contact"]> = {
+    cabinet,
     seek(value: number) { scroll = contactTarget(value, reduced); },
     setFraming(value: RecordFrame) { framing = value; },
     getFraming: () => framing,
@@ -29,7 +36,8 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
     exitView: null,
     arrival: 1,
     progress: 0,
-    player: new RecordPlayer(),
+    player,
+    musicHost: createRef<HTMLDialogElement>(),
     back: createRef<HTMLButtonElement>(),
     reduced,
   };
@@ -52,15 +60,25 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
         MathUtils.clamp(MathUtils.damp(contact.progress, requested, 12, dt),
           contact.progress - step, contact.progress + step);
       contact.progress = Math.abs(u - requested) < .0001 ? requested : u;
+      if (contact.progress === 1 || contact.exitView) {
+        cabinet.wanted = false;
+        cabinet.amount = 0;
+      }
+      const show = Number(cabinet.wanted);
+      const change = dt / shot.DURATION;
+      cabinet.amount = reduced ? show : MathUtils.clamp(show, cabinet.amount - change, cabinet.amount + change);
+      cabinet.ready = cabinet.amount === 1 && contact.progress === 0;
+      const weight = MathUtils.smootherstep(cabinet.amount, 0, 1);
       const uCamera = Math.min(1, contact.progress / .94);
       const t = uCamera + uCamera * uCamera * (1 - uCamera);
-      const zoom = MathUtils.lerp(1, Math.tan(MathUtils.degToRad(camera.fov / 2)) /
-        Math.tan(MathUtils.degToRad(framing.fov / 2)), t);
+      const base = Math.tan(MathUtils.degToRad(camera.fov / 2));
+      const shelfZoom = weight ? MathUtils.lerp(1, base / Math.tan(MathUtils.degToRad(shot.FOV / 2)), weight) : 1;
+      const zoom = MathUtils.lerp(shelfZoom, base / Math.tan(MathUtils.degToRad(framing.fov / 2)), t);
       if (camera.zoom !== zoom) {
         camera.zoom = zoom;
         camera.updateProjectionMatrix();
       }
-      if (!t) return;
+      if (!t && !weight) return;
       const w = settings.workstation;
       if (previous !== w || previousScale !== scale || previousPortrait !== portrait) {
         previous = w;
@@ -72,6 +90,25 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
           .multiply(new Matrix4().makeTranslation(0, crt.supportY + w.deskPosition.y, 0));
       }
       const { x, y, z } = w.cabinetPosition;
+      if (weight) {
+        const { EYE, PHONE, LOOK, FOV, HEIGHT, WIDTH, NARROW_WIDTH, ARC } = shot;
+        const tall = 1 - MathUtils.smootherstep(camera.aspect, .55, 1.18);
+        const span = MathUtils.lerp(WIDTH, NARROW_WIDTH, tall);
+        const distance = Math.max(HEIGHT, span / camera.aspect) / (2 * Math.tan(MathUtils.degToRad(FOV / 2)));
+        aim.set(x + MathUtils.lerp(LOOK.x, PHONE.look, tall), y + LOOK.y, z + LOOK.z);
+        end.copy(aim);
+        end.x += distance * MathUtils.lerp(EYE.x, PHONE.x, tall);
+        end.y += distance * MathUtils.lerp(EYE.y, PHONE.y, tall);
+        end.z += distance * MathUtils.lerp(EYE.z, PHONE.z, tall);
+        end.applyMatrix4(matrix);
+        aim.applyMatrix4(matrix);
+        focus.set(0,0,-1).applyQuaternion(camera.quaternion).multiplyScalar(scale * distance).add(camera.position);
+        focus.lerp(aim, weight);
+        camera.position.lerp(end, weight);
+        camera.position.y += scale * ARC * Math.sin(Math.PI * weight);
+        camera.lookAt(focus);
+        if (!t) return;
+      }
       const narrow = 1 - MathUtils.smoothstep(camera.aspect, .52, 1.42);
       const phone = 1 - MathUtils.smoothstep(camera.aspect, .37, .6);
       const bend = 4 * t * (1 - t);

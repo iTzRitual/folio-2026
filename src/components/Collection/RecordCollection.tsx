@@ -1,9 +1,10 @@
 import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useContext, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
+import { useCallback, useContext, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { Group } from "three";
 import { CONFIG } from "@/config/constants";
+import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
@@ -15,8 +16,9 @@ import { SceneAction } from "../Workstation/SceneAction";
 import { sceneStops } from "../RecordContact/settleScroll";
 import { Direction } from "../Wayfinding/Direction";
 import styles from "../Wayfinding/wayfinding.module.css";
-import { edition, inFront, kineticEdition } from "./catalogue";
+import { appleAlbum, catalogue, edition, inFront, kineticEdition } from "./catalogue";
 import { Journey } from "./journey";
+import { DeckPlayer, type DeckView } from "./DeckPlayer";
 import { Lightbox } from "./Lightbox";
 import type { stage } from "./theatre";
 import type { stage as studioStage } from "./roomStage";
@@ -42,15 +44,31 @@ type Props = {
   room: RefObject<Group | null>;
   framing: RefObject<{ active: boolean; focused: boolean; zoom: number }>;
   portrait: boolean;
+  gaming: { readonly session: unknown };
 };
 
-export function RecordCollection({ room, framing, portrait }: Props) {
+export function RecordCollection({ room, framing, portrait, gaming }: Props) {
   const button = useRef<HTMLButtonElement>(null);
   const passage = useFolioStudy()?.passage;
   const frame = useContext(SceneJourneyContext);
   const deskLock = frame?.deskLock;
+  const cabinet = frame?.contact?.cabinet;
+  const player = frame?.contact?.player;
+  const host = frame?.contact?.musicHost;
+  const { revealProgressRef, loopProgressRef } = useHeroTransition();
+  const front = useRef<HTMLButtonElement>(null);
+  const [rack] = useState(() => actionProjection(catalogue[0].title, ...catalogue.slice(1).map(album => album.title)));
+  const atRest = () => framing.current.active || cabinet?.ready;
   const reduced = usePrefersReducedMotion();
   const [sleeve] = useState(() => actionProjection("RecordSleeve"));
+  const [album, setAlbum] = useState<number>();
+  const [compact, setCompact] = useState(false);
+  const [place, setPlace] = useState<DeckView>("cabinet");
+  const pending = useRef<{ keyboard: boolean } | null>(null);
+  const closePlayer = useCallback(() => {
+    setAlbum(undefined);
+    player?.setPlaying(false);
+  }, [player]);
   const [session, setSession] = useState<Journey | null>(null);
   const current = useRef<View | null>(null);
   const restore = useRef(false);
@@ -71,7 +89,7 @@ export function RecordCollection({ room, framing, portrait }: Props) {
   function prefetch() {
     const networking = navigator as Navigator & { connection?: { saveData?: boolean } };
     if (networking.connection?.saveData || document.hidden || session || reserved.current || restore.current || !button.current ||
-      button.current.hidden || !framing.current.active) return;
+      button.current.hidden || !atRest()) return;
     const variant = edition();
     const kinetic = kineticEdition();
     const load = prepare(variant,kinetic);
@@ -101,14 +119,13 @@ export function RecordCollection({ room, framing, portrait }: Props) {
   }, [gl]);
 
   function show(el: HTMLButtonElement, keyboard: boolean, requested?: string | null) {
-    if (rootScrollLock.active || !framing.current.active || session || el.hidden) return;
+    if (rootScrollLock.active || !atRest() || session || el.hidden) return;
     const r = el.getBoundingClientRect();
     const source = {
       x: (r.left + r.width / 2) / window.innerWidth, y: (r.top + r.height / 2) / window.innerHeight,
-      height: r.height / window.innerHeight, width: r.width / window.innerWidth, portrait,
+      height: r.height / window.innerHeight, width: r.width / window.innerWidth, portrait, cabinet: !!cabinet?.ready,
     };
     const candidate = reserved.current?.session;
-    const player = frame?.contact?.player;
     if (candidate && (candidate.original !== (player?.current()?.index ?? 0) || candidate.deck !== player ||
       candidate.kinetic !== kineticEdition() || candidate.edition !== edition())) releaseStock();
     const opened = reserved.current?.session ?? new Journey(edition(), source, reduced, keyboard, player, kineticEdition());
@@ -117,16 +134,46 @@ export function RecordCollection({ room, framing, portrait }: Props) {
     visited.current = true;
     discovered.mark("sleeve");
     dwell.current = Infinity;
-    if (requested) opened.startAt(requested);
+    if (requested) {
+      opened.startAt(requested);
+      if (requested === catalogue[opened.selected]?.id) opened.inspect();
+    }
     setSession(opened);
   }
+
+  const fromDeck = useEffectEvent((source: HTMLButtonElement, keyboard: boolean) => {
+    if (!player || session || rootScrollLock.active) return;
+    if (player.hasAlbum) {
+      if (album === undefined) player.setPlaying(!reduced);
+      setAlbum(player.current()?.index ?? 0);
+      setCompact(false);
+      return;
+    }
+    if (atRest()) return show(source, keyboard);
+    if (frame?.contact?.progress === 1) {
+      pending.current = { keyboard };
+      frame.visit?.("desk");
+    }
+  });
+  useEffect(() => {
+    if (!player?.library) return;
+    const unbind = player.bindLibrary((source, keyboard) => fromDeck(source, keyboard));
+    const clear = () => { pending.current = null; };
+    window.addEventListener("wheel", clear, { passive: true });
+    window.addEventListener("pointerdown", clear);
+    return () => {
+      unbind();
+      window.removeEventListener("wheel", clear);
+      window.removeEventListener("pointerdown", clear);
+    };
+  }, [player]);
 
   const preview = useEffectEvent((el: HTMLButtonElement) =>
     show(el, false, new URLSearchParams(location.search).get("record")));
   useEffect(() => {
     if (process.env.NODE_ENV !== "development" && process.env.NEXT_PUBLIC_FOLIO_STUDIES !== "1") return;
     const start = new URLSearchParams(location.search).get("start");
-    if (start !== "desk" && start !== "vinyl") return;
+    if (start !== "desk" && start !== "vinyl" && start !== "cabinet") return;
     const controller = new AbortController();
     const { signal } = controller;
     const until = performance.now() + 60000;
@@ -148,6 +195,10 @@ export function RecordCollection({ room, framing, portrait }: Props) {
           moved = true;
         }
       } else if (button.current && !button.current.hidden) {
+        if (start === "cabinet") {
+          cabinet?.approach(true);
+          return cancel();
+        }
         if (!present) {
           previewStock();
           present = time;
@@ -164,23 +215,44 @@ export function RecordCollection({ room, framing, portrait }: Props) {
       cancel();
       cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [cabinet]);
 
   useFrame(({ size, camera }) => {
     const lens = framing.current;
     const scene = room.current;
-    const desk = !!scene?.visible && lens.active && !lens.focused && !lens.zoom && !rootScrollLock.active &&
+    const inStudio = revealProgressRef.current >= CONFIG.workstation.BROWSER_REVEAL_START &&
+      !loopProgressRef.current && !isCaseStudyActive();
+    const skate = album !== undefined && host?.current?.matches(":modal");
+    const view = skate ? "skate" : lens.focused || gaming.session ? "crt" : frame?.contact?.progress ? "cv"
+      : cabinet?.wanted ? "cabinet" : "desk";
+    if (place !== view) {
+      setPlace(view);
+      if (album !== undefined && (view !== "desk" || portrait || size.width < 1024)) setCompact(true);
+    }
+    if (session?.changing) cabinet?.approach(true);
+    if (album !== undefined && ((!inStudio && !gaming.session && !skate) || session?.changing)) closePlayer();
+    const desk = !!scene?.visible && atRest() && !lens.focused && !lens.zoom && !rootScrollLock.active &&
       !isCaseStudyActive() && !passage?.motion.covered;
-    const projected = !portrait && scene && (desk || session?.returning)
+    const flat = portrait && !cabinet?.ready;
+    const projected = !flat && scene && (desk || session?.returning)
       && sleeve.project(scene, camera, size.width, size.height);
+    const rackButton = front.current;
+    const openFront = !!desk && !!cabinet?.ready && !!scene && !!rackButton && rack.project(scene, camera, size.width, size.height);
+    if (openFront) {
+      const { width, height } = rack.anchor;
+      const inverse = 100 / (width * size.width) + " " + 100 / (height * size.height);
+      if (rackButton.style.getPropertyValue("--inverse") !== inverse) rackButton.style.setProperty("--inverse", inverse);
+    }
+    rack.place(rackButton, openFront);
     if (session?.returning) {
       inFront.delete(gl);
       if (projected) Object.assign(session.source, sleeve.anchor, { portrait });
     }
     const node = button.current;
     if (node) {
+      if (node.hasAttribute("data-side-cover") !== !!cabinet?.ready) node.toggleAttribute("data-side-cover", !!cabinet?.ready);
       const { x, width } = sleeve.anchor;
-      const link = portrait || !projected || (x + width / 2) * size.width < 44;
+      const link = flat || !projected || (x + width / 2) * size.width < 44;
       if (desk && (link ? !node.hasAttribute("data-shelf-link") : !node.dataset.sceneItem)) {
         node.toggleAttribute("data-shelf-link", link);
         if (link) delete node.dataset.sceneItem;
@@ -190,12 +262,17 @@ export function RecordCollection({ room, framing, portrait }: Props) {
         if (node.hidden) node.hidden = false;
       } else sleeve.place(node, !!desk);
     }
+    if (pending.current && desk && node && !node.hidden && !session) {
+      const { keyboard } = pending.current;
+      pending.current = null;
+      show(node, keyboard);
+    }
     if (!session) {
       const now = performance.now();
       const hold = reserved.current;
       if (!desk || button.current?.hidden) {
         hoverAt.current = 0;
-        if (!scene?.visible || !lens.active || lens.focused || lens.zoom) dwell.current = 0;
+        if (!scene?.visible || !atRest() || lens.focused || lens.zoom) dwell.current = 0;
         if (hold) releaseStock();
       } else if (hold) {
         if (now > hold.until) releaseStock();
@@ -234,6 +311,13 @@ export function RecordCollection({ room, framing, portrait }: Props) {
       inFront.delete(gl);
       restore.current = session.keyboard;
       session.end();
+      if (session.changing) {
+        const linked = Boolean(appleAlbum(session.selected));
+        session.deck?.setAlbum(linked);
+        session.deck?.setPlaying(!session.reduced);
+        setAlbum(linked ? session.selected : undefined);
+        setCompact(false);
+      }
       setSession(null);
       return;
     }
@@ -289,7 +373,15 @@ export function RecordCollection({ room, framing, portrait }: Props) {
         onClick={event => show(event.currentTarget, !event.detail || event.currentTarget.matches(":focus-visible"))}>
         <Direction label="Vinyl collection" />
       </SceneAction>, document.body)}
+      {createPortal(<SceneAction ref={front} hidden label="Browse records" data-cabinet-rack=""
+        className={styles.object} aria-haspopup="dialog" onFocus={prefetch}
+        onClick={event => show(event.currentTarget, !event.detail)}>
+        <span aria-hidden="true">[ VINYL COLLECTION ]</span>
+      </SceneAction>, document.body)}
       {session && createPortal(<Lightbox state={session} view={current} dialog={dialog} />, document.body)}
+      {album !== undefined && player && host?.current && createPortal(
+        <DeckPlayer key={album} index={album} player={player} host={host.current} place={place}
+          compact={compact} setCompact={setCompact} close={closePlayer} />, host.current)}
     </Html>
   </>;
 }

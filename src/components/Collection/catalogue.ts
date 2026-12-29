@@ -14,6 +14,14 @@ export const catalogue = [
   ...sleeves.map(album => ({ ...album, file: "/folio-studies/sleeves/" + album.file })),
 ];
 
+const releases: Readonly<Record<string, string | undefined>> = {
+  "one-love": "pl/album/one-love-ep/314228966",
+};
+
+export function appleAlbum(index: number) {
+  return releases[catalogue[index]?.id];
+}
+
 export type Edition = "a" | "b" | "c" | "d" | "e";
 export type Album = typeof catalogue[number];
 

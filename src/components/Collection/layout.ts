@@ -5,7 +5,7 @@ import { catalogue, geometry, type Edition } from "./catalogue";
 const { abs, sin, min, max, exp, sign, tan } = Math;
 const { lerp, smoothstep } = MathUtils;
 export type Pose = ReturnType<typeof cratePose>;
-export type Origin = { x: number; y: number; width: number; height: number; portrait: boolean };
+export type Origin = { x: number; y: number; width: number; height: number; portrait: boolean; cabinet?: boolean };
 const span = 2 * tan(geometry.field * Math.PI / 360);
 
 function shelf(i: number, position: number, aspect: number) {

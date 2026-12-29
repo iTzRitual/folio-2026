@@ -5,13 +5,14 @@ import {
 } from "three";
 import { SCENE_HINTS, sceneTargets, type SceneTarget } from "@/config/sceneHints";
 import { fragmentShader, vertexShader } from "./shader";
-import { makeSurface, newMasks, type Surface } from "./surface";
+import { makeSurface, maskColors, newMasks, type Surface } from "./surface";
 
 export function createHintPass(portrait: boolean) {
   const matte = new Scene();
   const materials = newMasks();
   const ids = Object.keys(sceneTargets) as SceneTarget[];
-  const items = ids.filter(id => !portrait || id === "screen" || id === "deck" || id === "record")
+  const items = ids.filter(id => !portrait || id === "screen" || id === "deck" || id === "record" ||
+      id === "leftSpeaker" || id === "rightSpeaker")
     .map(id => makeSurface(id, matte, materials));
   const paper = makeSurface(null, matte, materials);
   const target = new WebGLRenderTarget(1, 1, { stencilBuffer: false });
@@ -51,7 +52,8 @@ export function createHintPass(portrait: boolean) {
     rect.setXYZW(used, x, y, w, h);
     point.setXYZW(used, u, v, opacity, brightness);
     light.setXY(used, heat, approach);
-    channels.setXYZW(used, +(channel === 0), +(channel === 1), +(channel === 2), +(channel === 3));
+    const color = maskColors[channel];
+    channels.setXYZW(used, color.x, color.y, color.z, color.w);
     used++;
   }
 

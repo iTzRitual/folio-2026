@@ -19,6 +19,12 @@ export const sceneTargets = {
   deck: {
     names: ["Skateboard_Deck", "Truck_Nose", "Truck_Tail"], channel: 2, point: [.906, .53], delay: .95,
   },
+  leftSpeaker: {
+    names: ["LeftSpeakerCase"], maskRoot: "LeftSpeaker", channel: 4, point: [.45, .35], delay: .48,
+  },
+  rightSpeaker: {
+    names: ["RightSpeakerCase"], maskRoot: "RightSpeaker", channel: 4, point: [.55, .35], delay: .48,
+  },
   sleeve: {
     names: ["RecordSleeve"], channel: 2, point: [.606, .535], delay: 1.26,
   },

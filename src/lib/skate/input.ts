@@ -282,6 +282,7 @@ export class SkateInput {
       if (!Object.hasOwn(keys, event.code)) return;
       const action = keys[event.code as keyof typeof keys];
       const down = event.type === "keydown";
+      if (down && typeof Element !== "undefined" && event.target instanceof Element && event.target.closest("[data-deck-player]")) return;
       if (down && (event.ctrlKey || event.metaKey || event.altKey || event.isComposing)) return;
       if (!down && !this.keyboard.has(event.code)) return;
       event.preventDefault();

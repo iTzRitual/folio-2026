@@ -53,7 +53,14 @@ export const fragmentShader = `
     return min(max(d.x,d.y),0.) + length(max(d,0.));
   }
   float lineAt(float d) { return 1. - smoothstep(-.55,.55,d); }
-  float mask(vec2 d) { return dot(texture2D(maskMap,uv+d*texel),channel); }
+  float mask(vec2 d) {
+    vec4 dye = texture2D(maskMap,uv+d*texel);
+    if (channel.g > .5) {
+      float panel = min(dye.r, dye.g);
+      return channel.r > .5 ? panel : dye.g - panel;
+    }
+    return dot(dye,channel);
+  }
   vec4 cardinal(float r) {
     return vec4(mask(vec2(-r,0.)),mask(vec2(r,0.)),mask(vec2(0.,-r)),mask(vec2(0.,r)));
   }

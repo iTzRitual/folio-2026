@@ -32,7 +32,26 @@ export type Selection = {
   print?: RecordPrint;
 };
 
+export type LocalTransport = {
+  readonly started: boolean;
+  readonly paused: boolean;
+  volume: number;
+  toggle(): void;
+};
+
+type DeckAction = (source: HTMLButtonElement, keyboard: boolean) => void;
+
 export class RecordPlayer {
+  constructor(readonly library = false) {
+    this.loaded = !library;
+    this.speed = Number(!library);
+    this.playing = !library;
+  }
+
+  loaded: boolean;
+  audio: LocalTransport | null = null;
+  private firstDrop = false;
+  private open: DeckAction | null = null;
   private record: Selection | null = null;
   private listeners = new Set<() => void>();
   readonly current = () => this.record;
@@ -43,7 +62,11 @@ export class RecordPlayer {
   };
 
   replace(selection: Selection | null) {
+    this.firstDrop = !this.loaded;
+    this.loaded = true;
+    if (this.firstDrop) this.cue(0);
     this.record = selection;
+    this.syncButton();
     for (const listener of this.listeners) listener();
   }
 
@@ -51,12 +74,13 @@ export class RecordPlayer {
   private swing = 0;
 
   cue(change: number) {
+    if (change >= 1) this.firstDrop = false;
     this.lift = MathUtils.smoothstep(change,0,.066) * (1 - MathUtils.smoothstep(change,.847,.958));
-    this.swing = MathUtils.smootherstep(change,.042,.18) * (1 - MathUtils.smootherstep(change,.7,.856));
+    this.swing = (this.firstDrop ? 1 : MathUtils.smootherstep(change,.042,.18)) * (1 - MathUtils.smootherstep(change,.7,.856));
   }
 
-  get pitch() { return MathUtils.lerp(this.tilt,raised,this.lift); }
-  get yaw() { return MathUtils.lerp(grooveYaw,.113,this.swing); }
+  get pitch() { return this.loaded ? MathUtils.lerp(this.tilt,raised,this.lift) : 0; }
+  get yaw() { return this.loaded ? MathUtils.lerp(grooveYaw,this.firstDrop ? 0 : .113,this.swing) : 0; }
   button: HTMLButtonElement | null = null;
   private deskButton: HTMLButtonElement | null = null;
   rotation = 0;
@@ -65,9 +89,43 @@ export class RecordPlayer {
   private speed = 1;
   private reduced = false;
 
+  get action() {
+    if (!this.library) return "Spin record";
+    return this.hasAlbum ? "View album" : "View my vinyl collection";
+  }
+
+  hasAlbum = false;
+  get spinning() { return this.playing; }
+
   private syncButton() {
-    this.button?.setAttribute("aria-pressed", String(this.playing));
-    this.deskButton?.setAttribute("aria-pressed", String(this.playing));
+    for (const button of [this.button, this.deskButton]) {
+      if (!button) continue;
+      if (this.library) {
+        button.removeAttribute("aria-pressed");
+        button.setAttribute("aria-haspopup", "dialog");
+      } else button.setAttribute("aria-pressed", String(this.playing));
+      button.setAttribute("aria-label", this.action);
+      button.setAttribute("data-scene-action", this.action);
+    }
+  }
+
+  setAlbum(available: boolean) {
+    this.hasAlbum = available;
+    this.syncButton();
+  }
+
+  bindLibrary(handler: DeckAction) {
+    this.open = handler;
+    return () => { if (this.open === handler) this.open = null; };
+  }
+
+  activate(source: HTMLButtonElement, keyboard: boolean) {
+    if (this.library) this.open?.(source, keyboard);
+    else this.toggle();
+  }
+
+  toggle() {
+    this.setPlaying(!this.playing);
   }
 
   attachDesk(node: HTMLButtonElement | null) {
@@ -80,8 +138,10 @@ export class RecordPlayer {
     this.syncButton();
   }
 
-  toggle() {
-    this.playing = !this.playing;
+  setPlaying(playing: boolean) {
+    playing = playing && this.loaded;
+    if (this.playing === playing) return;
+    this.playing = playing;
     if (this.reduced) this.speed = Number(this.playing);
     this.syncButton();
   }
@@ -89,7 +149,7 @@ export class RecordPlayer {
   advance(delta: number, reduced: boolean) {
     if (this.reduced !== reduced) {
       this.reduced = reduced;
-      this.playing = !reduced;
+      if (!this.library) this.playing = !reduced;
       this.speed = Number(this.playing);
       this.tilt = down;
       this.syncButton();

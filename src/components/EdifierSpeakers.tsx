@@ -15,12 +15,13 @@ export function EdifierSpeakers({ supportY, portrait }: { supportY: number; port
   const positions = portrait
     ? mobileSpeakers(workstation.monitorPosition.x, tablet)
     : [workstation.leftSpeakerPosition, workstation.rightSpeakerPosition];
-  const models = useMemo(() => ["Edifier_Passive", "Edifier_Active"].map(name => {
+  const models = useMemo(() => ["Edifier_Passive", "Edifier_Active"].map((name, index) => {
     const source = scene.getObjectByName(name);
     if (!source) throw new Error(`Missing speaker model: ${name}`);
     const model = source.clone(true);
     model.traverse(object => {
       if (!(object instanceof Mesh)) return;
+      if (object.name.startsWith("Walnut")) object.name = index ? "RightSpeakerCase" : "LeftSpeakerCase";
       object.raycast = () => null;
       object.material = Array.isArray(object.material) ? object.material.map(material => material.clone()) : object.material.clone();
     });

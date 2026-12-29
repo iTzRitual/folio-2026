@@ -45,6 +45,13 @@
   width: auto;
   height: 48px;
 }
+
+@media (orientation: portrait), (max-width: 730px) {
+  :global(body:has([data-deck-player][data-place=cabinet]:not([data-compact]))) .cue[data-desk-cue] {
+    top: max(calc(100dvh - 526px - max(10px, 2.4dvh, env(safe-area-inset-bottom))), 26px + env(safe-area-inset-top)) !important;
+  }
+}
+
 .sign {
   position: relative;
   display: flex;
@@ -127,4 +134,42 @@
 }
 @keyframes appear {
   from { opacity: 0 }
+}
+
+.object {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 8;
+  width: 100px;
+  height: 100px;
+  transform-origin: 0 0;
+  cursor: pointer;
+  background: transparent;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.object > span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  scale: var(--inverse);
+  transform-origin: 0 0;
+  padding: 3px 4px;
+  font: 600 13px/1 "Helvetica Neue", Arial, sans-serif;
+  color: #efeff3;
+  background: #080b10d4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.object[data-cabinet-rack] { z-index: 7 }
+.object[data-cabinet-rack] > span { top: 62% }
+.object[data-cabinet-paper] > span { top: 76% }
+.object[data-cabinet-platter] > span { left: 69% }
+.object[data-cabinet-platter] > span::before { content: "[+]" }
+.object[data-cabinet-platter][data-album] > span::before { content: "[ ♫ ]" }
+.object:is(:focus-visible,:hover) > span { background: white; color: #101113 }
+.object:focus-visible { background: #b2d8ff3b; outline: 1px solid #fff9 }
+@media (hover: hover) and (pointer: fine) {
+  .object:hover > span { opacity: 0 }
 }
