@@ -205,7 +205,7 @@ assert.ok(Number.isInteger(album.position));
 assert.ok(updates > 0);
 detach();
 
-for (const [width, height, fps] of [[1440,810,30], [1242,1000,60], [1080,960,120], [820,1180,60], [390,844,30]]) {
+for (const [width, height, fps] of [[1440,810,30], [1242,1000,60], [1080,960,120], [820,1180,60], [390,844,30], [360,854,60]]) {
   const room = new Group();
   const cabinet = new Group();
   cabinet.name = "MusicCabinet";
@@ -256,6 +256,7 @@ for (const [width, height, fps] of [[1440,810,30], [1242,1000,60], [1080,960,120
     }
     advance(fps*.25);
     assert.equal(state.companion(),next);
+    assert.ok(screen[current].min.x > -1 && screen[next].max.x < 1, `sleeves outside ${width}×${height}`);
     state.release(1,540,next);
     advance(fps*.7);
     assert.equal(state.selected,next);

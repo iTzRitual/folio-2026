@@ -210,7 +210,7 @@ export class Cut {
     const available = s(draw,.57,1);
     this.spin = -.36 * available;
     this.vinyl = available * open * lerp(reveal,gap,zoom) * (1-tension) * (1-sleeve.TUCK*space);
-    const span = max(.278, (1 - 2*lerp(.269,.389,stack)) * aspect * .86);
+    const span = max(min(.278,aspect * sleeve.PAIR_WIDTH), (1 - 2*lerp(.269,.389,stack)) * aspect * .86);
     this.scale = side * (1 - .014 * held * state.intent - .027 * give) * lerp(1, min(.968,span/size), tension*held);
     this.light = lerp(i === state.inRoom ? deskLight : shelfLight, (.088 + .46 * peek) * (1-zoom) + .916 * s(draw,.06,.86), open);
     this.shade = held * open * .81;
