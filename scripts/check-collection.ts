@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { Box3, Group, Matrix4, PerspectiveCamera, Vector3 } from "three";
+import { Box3, Group, Matrix4, PerspectiveCamera, Raycaster, Vector2, Vector3 } from "three";
 import { OBB } from "three/examples/jsm/math/OBB.js";
 import { CabinetShot } from "@/components/Collection/CabinetShot";
 import { catalogue, geometry, leaves, printFile } from "@/components/Collection/catalogue";
 import { Cut, separate } from "@/components/Collection/choreography";
+import { ShelfPicking } from "@/components/Collection/shelfPicking";
 import { Journey } from "@/components/Collection/journey";
 import { collectionTarget } from "@/components/Collection/materials";
 import { photo } from "@/components/Collection/photo";
@@ -233,6 +234,24 @@ for (const [width, height, fps] of [[1440,810,30], [1242,1000,60], [1080,960,120
   const camera = new PerspectiveCamera(35,width/height);
   assert.ok(shot.update(camera,room,{ frame() { assert.fail("unexpected turntable cue"); } }));
   const rack = catalogue.map((_,i) => new Cut(i));
+  const shelf = new ShelfPicking();
+  const ray = new Raycaster();
+  const pointer = new Vector2();
+  const original = new Vector3();
+  for (const featured of [0,Math.floor(end/2),end]) {
+    const slots = rack.filter(item => item.index !== featured);
+    for (const direction of [slots,slots.slice().reverse()]) {
+      for (const cut of direction) {
+        cut.shelve(cut.index-featured);
+        for (const height of [-.42,0,.42]) {
+          original.set(-.5,height,0).multiplyScalar(cut.scale).applyQuaternion(cut.rotation).add(cut.center).project(shot.camera);
+          pointer.set(original.x,original.y);
+          ray.setFromCamera(pointer,shot.camera);
+          assert.equal(shelf.hit(ray.ray,pointer,shot.camera,featured),cut.index);
+        }
+      }
+    }
+  }
   const bounds = rack.map(() => new OBB());
   const screen = rack.map(() => new Box3());
   const paper = new Box3();

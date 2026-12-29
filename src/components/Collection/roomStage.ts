@@ -12,6 +12,7 @@ import { printCache } from "./printCache";
 import { recordKit } from "./recordKit";
 import { SetDown } from "./SetDown";
 import { shelfProof } from "./physicalShelf";
+import { ShelfPicking } from "./shelfPicking";
 import { shelfShadows } from "./shelfShadows";
 import { viewfinder } from "./viewfinder";
 
@@ -27,6 +28,7 @@ export function stage(gl: WebGLRenderer, state: Journey) {
   const platter = new CircleGeometry(.485,144);
   const square = new PlaneGeometry(1.47,1.47);
   const ray = new Raycaster();
+  const shelf = state.kinetic && state.edition === "d" ? new ShelfPicking() : null;
   const shift = new Vector3();
   const cuts = catalogue.map((_,i) => new Cut(i,state.original));
   const move = new SetDown();
@@ -88,13 +90,15 @@ export function stage(gl: WebGLRenderer, state: Journey) {
   function hovered() {
     state.disc = state.hitVolume = -1;
     if (!captured || state.returning) return -2;
-    if (state.browse && state.dragged) {
-      if (state.reach >= .08) return state.sourceSlot;
-      const nearest = approachSlot(cuts, state.cursor.x, state.cursor.y, camera.aspect);
-      if (nearest >= 0) return nearest;
-    }
+    if (state.browse && state.dragged && state.reach >= .08) return state.sourceSlot;
     ray.setFromCamera(state.cursor,camera);
-    const hits = ray.intersectObjects(targets,false);
+    const fixedSlots = shelf && !state.inspecting && state.opened === 1;
+    if (fixedSlots) {
+      const slot = shelf.hit(ray.ray,state.cursor,camera,state.selected);
+      if (slot >= 0) return slot;
+    }
+    const surfaces = fixedSlots || state.inspecting ? rack[state.selected].kit.targets : targets;
+    const hits = ray.intersectObjects(surfaces,false);
     const hit = hits.find(h => h.object.visible && h.object.parent?.visible &&
       (!state.inspecting || h.object.userData.album === state.selected));
     if (hit) {
@@ -105,7 +109,7 @@ export function stage(gl: WebGLRenderer, state: Journey) {
       }
       return i;
     }
-    return state.edition === "d" && !state.inspecting
+    return !fixedSlots && state.edition === "d" && !state.inspecting
       ? approachSlot(cuts, state.cursor.x, state.cursor.y, camera.aspect) : -1;
   }
 
