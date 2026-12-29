@@ -4,6 +4,7 @@ import { useLoader } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { MathUtils, Vector2 } from "three";
 import { catalogue, featuredRecord, kineticEdition } from "./Collection/catalogue";
+import { jacketGeometry } from "./Collection/jacketGeometry";
 import { deskLight, jacket } from "./Collection/pressing";
 import { WorkstationTextureLoader } from "./Workstation/WorkstationTextureLoader";
 import { CONFIG } from "@/config/constants";
@@ -24,9 +25,12 @@ export function DeskCollectionProps({ supportY, portrait }: { supportY: number; 
     const stock = jacket(index,artwork,new Vector2(),true);
     stock.card.uniforms.light.value = deskLight;
     stock.card.uniforms.focus.value = 1;
-    return stock;
+    return { ...stock, paper: jacketGeometry(catalogue[index],"shelf") };
   }, [index,artwork]);
-  useEffect(() => () => featured?.dispose(), [featured]);
+  useEffect(() => () => {
+    featured?.paper.dispose();
+    featured?.dispose();
+  }, [featured]);
   const position = (p: { x: number; y: number; z: number }): [number, number, number] => [p.x, supportY + p.y, p.z];
   const recordSize = CONFIG.workstation.RECORD_SIZE;
   const thickness = catalogue[index].depth * recordSize;
@@ -36,12 +40,14 @@ export function DeskCollectionProps({ supportY, portrait }: { supportY: number; 
       <group rotation={[0, MathUtils.degToRad(CONFIG.workstation.FEATURED_RECORD_YAW), 0]}>
         <group position={[0, thickness / 2 * Math.sin(lean), 0]} rotation={[-lean, 0, 0]}>
           <group position={[0, recordSize / 2, 0]}>
-            <Block size={[recordSize, recordSize, thickness]} color="#232b2b" />
-            <mesh name="RecordSleeve" position={[0, 0, thickness / 2 + 0.0001]} raycast={noRaycast}>
-              <planeGeometry args={[recordSize, recordSize]} />
-              {featured ? <primitive object={featured.card} attach="material" /> :
-                <meshStandardMaterial map={artwork} roughness={0.66} />}
-            </mesh>
+            {featured ? <mesh name="RecordSleeve" geometry={featured.paper} material={featured.card}
+              scale={[recordSize,recordSize,thickness]} raycast={noRaycast} /> : <>
+              <Block size={[recordSize, recordSize, thickness]} color="#232b2b" />
+              <mesh name="RecordSleeve" position={[0, 0, thickness / 2 + 0.0001]} raycast={noRaycast}>
+                <planeGeometry args={[recordSize, recordSize]} />
+                <meshStandardMaterial map={artwork} roughness={0.66} />
+              </mesh>
+            </>}
           </group>
         </group>
       </group>

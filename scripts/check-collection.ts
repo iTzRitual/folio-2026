@@ -6,6 +6,7 @@ import { CabinetShot } from "@/components/Collection/CabinetShot";
 import { catalogue, geometry, leaves, printFile } from "@/components/Collection/catalogue";
 import { Cut, separate } from "@/components/Collection/choreography";
 import { ShelfPicking } from "@/components/Collection/shelfPicking";
+import { jacketForms } from "@/components/Collection/jacketGeometry";
 import { Journey } from "@/components/Collection/journey";
 import { collectionTarget } from "@/components/Collection/materials";
 import { photo } from "@/components/Collection/photo";
@@ -43,6 +44,41 @@ for (const [i,record] of catalogue.entries()) {
     }
   }
 }
+
+const forms = jacketForms();
+for (const album of catalogue) {
+  const shape = forms.get(album,"cover");
+  assert.equal(shape,forms.get(album,"cover"));
+  const position = shape.getAttribute("position");
+  const fold = shape.getAttribute("foldData");
+  const uv = shape.getAttribute("uv");
+  const normal = shape.getAttribute("normal");
+  const spine = new Set<number>();
+  const slots = new Set<number>();
+  for (let i=0;i<position.count;i++) {
+    const panel = fold.getX(i);
+    const x = position.getX(i);
+    const y = position.getY(i);
+    const z = position.getZ(i);
+    assert.ok(Math.abs(x)<.51 && Math.abs(y)<.51 && Math.abs(z)<.79);
+    if (Math.abs(panel) === 1) {
+      assert.ok(panel*normal.getZ(i)>0);
+      assert.ok(Math.abs((uv.getX(i)-.5)*panel-x)<.014);
+      assert.ok(Math.abs(uv.getY(i)-.5-y)<.006);
+    }
+    if (panel === 2) {
+      assert.ok(normal.getX(i)<0);
+      assert.ok(Math.abs(y+.5-uv.getY(i))<.002);
+      assert.ok(Math.abs(z-fold.getW(i)+.5)<.2);
+      spine.add(fold.getW(i));
+    }
+    if (panel === 4 && fold.getZ(i)>2) slots.add(uv.getX(i));
+  }
+  assert.ok(spine.size>3);
+  const double = album.format === "twin" || album.format === "gatefold" && album.media.length > 1;
+  assert.equal(slots.size/2,album.format === "box" ? 0 : double ? 2 : 1,album.id);
+}
+forms.dispose();
 
 const end = catalogue.length - 1;
 const source = { x: .25, y: .5, width: .25, height: .33, portrait: false };

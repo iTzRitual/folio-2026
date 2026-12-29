@@ -1,7 +1,8 @@
-import { BoxGeometry, Group, Mesh, SRGBColorSpace, Vector2, type Object3D } from "three";
+import { Group, Mesh, SRGBColorSpace, Vector2, type Object3D } from "three";
 import type { RecordPlayer } from "@/lib/recordPlayer";
 import { catalogue, featuredRecord, type Album } from "./catalogue";
 import { Cut } from "./choreography";
+import { jacketForms } from "./jacketGeometry";
 import { photo } from "./photo";
 import { jacket, shelfLight } from "./pressing";
 import sleevePreviews from "./sleevePreviews.json";
@@ -21,7 +22,7 @@ export function mountShelf(model: Object3D, player: RecordPlayer) {
   });
   const shelf = new Group();
   shelf.name = "Sleeve_folded_collection";
-  const paper = new BoxGeometry();
+  const forms = jacketForms();
   const spines = photo("/textures/pressings/rack.webp","Record spines");
   const pointer = new Vector2();
   const rack = catalogue.map((album,index) => {
@@ -32,7 +33,7 @@ export function mountShelf(model: Object3D, player: RecordPlayer) {
     stock.card.uniforms.light.value = shelfLight;
     stock.card.uniforms.spines.value = spines.texture;
     stock.card.uniforms.hasSpines.value = 1;
-    const card = new Mesh(paper,stock.card);
+    const card = new Mesh(forms.get(album,"shelf"),stock.card);
     card.name = album.title;
     card.raycast = () => null;
     card.scale.set(cut.scale,cut.scale,cut.scale*album.depth);
@@ -66,8 +67,8 @@ export function mountShelf(model: Object3D, player: RecordPlayer) {
       art.dispose();
       stock.dispose();
     }
+    forms.dispose();
     spines.dispose();
     shade.dispose();
-    paper.dispose();
   };
 }

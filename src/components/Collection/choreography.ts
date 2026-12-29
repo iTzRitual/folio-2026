@@ -12,6 +12,7 @@ const sleeve = CONFIG.workstation.VINYL.SLEEVE;
 const count = catalogue.length;
 const print = geometry.print;
 const collection = CONFIG.workstation.VINYL.COLLECTION;
+const jacket = CONFIG.workstation.VINYL.JACKET;
 const pitch = (sleeve.RACK_WIDTH - catalogue.reduce((sum, album) => sum + album.mm / 1000, 0)) / (count - 1);
 const slots = catalogue.map((album, i) => {
   const offset = catalogue.slice(0, i).reduce((sum, item) => sum + item.mm / 1000, 0);
@@ -135,8 +136,9 @@ export class Cut {
     const extension = state.kinetic ? print.offset + .31 * sin(PI * portrait) : .563-.06*portrait;
     const spread = state.kinetic ? collection.STAGGER * (catalogue[i].media.length - 1) : 0;
     const gap = extension + spread;
+    const diagonalInset = 1 - portrait * (1-portrait) * spread * .76;
     const height = state.kinetic
-      ? min(print.height / (1 + portrait * gap), aspect * print.width / (1 + (1-portrait) * gap))
+      ? min(print.height / (1 + portrait * gap), aspect * print.width / (1 + (1-portrait) * gap)) * diagonalInset
       : min(.681, aspect * (.588 + .257*portrait));
     const size = lerp(lerp(width,tall,vertical), height, zoom);
     const inset = firstOnShelf ? sleeve.EDGE_SHIFT * (1 - s(aspect,sleeve.WIDE,1.63)) : 0;
@@ -207,9 +209,12 @@ export class Cut {
       const level = geometry.shelf.surface + .0015 + .003 * hover + .011 * shift;
       center.y = lerp(center.y,level-foot.y-edge.y*pivot,s(dip,0,.05));
     }
+    const leverage = 1 / (1 + spread * 1.64);
+    const pitchRange = state.kinetic ? lerp(.117,jacket.TILT_X*leverage,close) : .117-close*.036;
+    const yawRange = state.kinetic ? lerp(.157,jacket.TILT_Y*leverage,close) : .157-close*.064;
     angle.copy(camera.quaternion).multiply(turnTo(
-      -.053 - pointer.y * (.117 - close*.036) + close * .031,
-      -.092 + pointer.x * (.157-close*.064) + close * .069 + tiltCard * .15 + sleeve.TURN * space * (1-vertical),
+      -.053 - pointer.y * pitchRange + close * .031,
+      -.092 + pointer.x * yawRange + close * .069 + tiltCard * .15 + sleeve.TURN * space * (1-vertical),
       (.058 + .035 * pointer.x) * (1-tension) - .037 * close + tiltCard * (.057 + .088*narrow) + .048 * give));
     if (unfolding) angle.slerp(camera.quaternion,.85*unfolding);
     rotation.slerp(angle, facing);

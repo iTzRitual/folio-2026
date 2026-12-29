@@ -1,5 +1,5 @@
 import {
-  Group, MathUtils, Mesh, Vector3, type BoxGeometry, type Camera, type CircleGeometry,
+  Group, MathUtils, Mesh, Vector3, type Camera, type CircleGeometry,
   type ShaderMaterial, type Texture, type Vector2,
 } from "three";
 import { CONFIG } from "@/config/constants";
@@ -8,6 +8,7 @@ import { stockNumber } from "@/lib/vinylStock";
 import { catalogue, geometry, leaves, printFile } from "./catalogue";
 import type { CabinetShot } from "./CabinetShot";
 import type { Cut } from "./choreography";
+import type { jacketForms } from "./jacketGeometry";
 import type { Journey } from "./journey";
 import { poster } from "./poster";
 import { jacket, wax } from "./pressing";
@@ -32,12 +33,13 @@ function spindle(disc: Mesh, state: Journey, camera: Camera) {
   state.placeSpindle(.5 + point.x*.5,.5 - point.y*.5);
 }
 
-export function recordKit(index: number, paper: BoxGeometry, platter: CircleGeometry, pointer: Vector2,
+export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, platter: CircleGeometry, pointer: Vector2,
   cache: PrintCache, proof: Texture) {
   const album = catalogue[index];
   const group = new Group();
-  const card = new Mesh(paper, jacket(index,proof,pointer).card);
-  const wing = new Mesh(paper, jacket(index,proof,pointer).card);
+  const cover = forms.get(album,"shelf");
+  const card = new Mesh(cover, jacket(index,proof,pointer).card);
+  const wing = new Mesh(cover, jacket(index,proof,pointer).card);
   const { media, depth } = album;
   const twin = album.format === "twin";
   const windowSize = twin ? settings.TWIN_WINDOW : album.format === "window" ? settings.WINDOW : 0;
@@ -104,6 +106,7 @@ export function recordKit(index: number, paper: BoxGeometry, platter: CircleGeom
     full.aperture.value[0] = aperture;
     full.aperture.value[1] = twin ? aperture : 0;
     if (foldout) foldout.visible = false;
+    card.geometry = cut.slide > .04 || cut.peek > .1 ? forms.get(album,"cover") : cover;
     card.visible = true;
     card.scale.set(1,1,depth);
     card.position.z = 0;
@@ -136,6 +139,7 @@ export function recordKit(index: number, paper: BoxGeometry, platter: CircleGeom
       return;
     }
     const right = page.right ? face(page.right) : left;
+    wing.geometry = card.geometry = forms.get(album,page.hinged ? "leaf" : "insert");
     lap.focus.value = full.focus.value;
     lap.light.value = full.light.value;
     lap.lift.value = 1;

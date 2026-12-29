@@ -1,11 +1,12 @@
 import {
-  BoxGeometry, CircleGeometry, Color, Group, MathUtils, Mesh, PlaneGeometry, Raycaster, Scene, Vector2, Vector3,
+  CircleGeometry, Color, Group, MathUtils, Mesh, PlaneGeometry, Raycaster, Scene, Vector2, Vector3,
   type Camera, type WebGLRenderer,
 } from "three";
 import { CONFIG } from "@/config/constants";
 import { CabinetShot } from "./CabinetShot";
 import { catalogue, inFront } from "./catalogue";
 import { approachSlot, Cut, separate } from "./choreography";
+import { jacketForms } from "./jacketGeometry";
 import type { Journey } from "./journey";
 import { shadow } from "./materials";
 import { printCache } from "./printCache";
@@ -24,7 +25,7 @@ export function stage(gl: WebGLRenderer, state: Journey) {
   const finder = viewfinder(gl, state);
   const scene = new Scene();
   const prints = printCache();
-  const paper = new BoxGeometry();
+  const forms = jacketForms();
   const platter = new CircleGeometry(.485,144);
   const square = new PlaneGeometry(1.47,1.47);
   const ray = new Raycaster();
@@ -38,7 +39,7 @@ export function stage(gl: WebGLRenderer, state: Journey) {
     const rest = new Cut(i);
     rest.shelve(i-state.original);
     const proof = shelfProof(album);
-    const kit = recordKit(i,paper,platter,reflection,prints,proof.texture);
+    const kit = recordKit(i,forms,platter,reflection,prints,proof.texture);
     const { group } = kit;
     const cast = new Mesh(square,shadow());
     const hue = new Color(album.color).convertLinearToSRGB();
@@ -257,7 +258,7 @@ export function stage(gl: WebGLRenderer, state: Journey) {
       item.cast.material.dispose();
       item.proof.dispose();
     }
-    for (const resource of [paper,platter,square,prints,finder]) resource.dispose();
+    for (const resource of [forms,platter,square,prints,finder]) resource.dispose();
   }
 
   return { warm, shoot, draw, hovered, dispose };

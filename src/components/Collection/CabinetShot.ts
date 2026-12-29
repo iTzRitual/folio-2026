@@ -98,7 +98,9 @@ export class CabinetShot {
         print.updateWorldMatrix(true, false);
         this.basis.multiplyMatrices(this.inverse, print.matrixWorld);
         this.basis.decompose(this.sleeve, this.orientation, diagonal);
-        this.sleeve.addScaledVector(look.set(0, 0, 1).applyQuaternion(this.orientation), -.5 * catalogue[this.state.inRoom].depth * RECORD_SIZE);
+        if (!state.kinetic) {
+          this.sleeve.addScaledVector(look.set(0, 0, 1).applyQuaternion(this.orientation), -.5 * catalogue[state.inRoom].depth * RECORD_SIZE);
+        }
       }
       this.cover.visible = (liveShelf || state.opened <= .001) && this.visible;
     }

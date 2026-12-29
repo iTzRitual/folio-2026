@@ -6,17 +6,25 @@ import { catalogue } from "./catalogue";
 
 const vertexShader = `
   varying vec2 st;
-  varying vec3 face;
+  #ifdef JACKET
+    attribute vec4 foldData;
+    uniform float lift;
+    varying vec4 panel;
+  #endif
   varying vec3 surface;
   varying vec3 eye;
   varying vec3 radial;
 
   void main() {
     st = uv;
-    face = normal;
+    vec3 sheet = position;
+    #ifdef JACKET
+      panel = foldData;
+      sheet.z += foldData.y * lift;
+    #endif
     surface = normalize(normalMatrix * normal);
     radial = normalMatrix * vec3(position.xy, 0.);
-    vec4 p = modelViewMatrix * vec4(position, 1.);
+    vec4 p = modelViewMatrix * vec4(sheet, 1.);
     eye = -p.xyz;
     gl_Position = projectionMatrix * p;
   }
@@ -62,12 +70,12 @@ const sleeve = stock + `
   uniform float rearInk;
   uniform vec2 aperture;
   uniform float lap;
-  uniform float binding;
+  uniform float scoreLine;
   uniform float gloss;
   uniform float focus;
   uniform float loaded;
   uniform float lift;
-  varying vec3 face;
+  varying vec4 panel;
 
   vec3 coverInk(vec4 ink) {
     #ifdef DESK
@@ -85,16 +93,35 @@ const sleeve = stock + `
     #endif
   }
 
-  vec3 foldedEdge(vec2 strip, float across) {
-    vec3 stockColor = coverInk(texture2D(artwork, vec2(.003, st.y))).rgb;
-    if (face.x < -.5 && hasSpines > .5) {
-      float u = mix(.003,.997,strip.x);
-      float v = (seed-.5+binding*(strip.y-.5)*.86)/${catalogue.length.toFixed(1)};
-      vec3 ink = texture2D(spines,vec2(u,1.-v)).rgb;
-      return ink*(1.-.19*smoothstep(.28,.5,across));
+  vec3 spinePrint() {
+    float u = mix(.003,.997,1.-st.y);
+    float v = (seed-.5+(.5-panel.w)*.89)/${catalogue.length.toFixed(1)};
+    return texture2D(spines,vec2(u,1.-v)).rgb;
+  }
+
+  vec3 foldedEdge(vec3 n, vec3 ray, vec3 illumination) {
+    float section = abs(panel.x);
+    float t = section > 2.5 && section < 3.5 ? st.y : st.x;
+    float fibre = hash(floor(st*vec2(819.,1471.)) + seed) - .5;
+    float across = abs(t - .5);
+    float bevel = smoothstep(.34,.485,across);
+    float gleam = pow(max(dot(ray,normalize(vec3(-.65,.71,.24))),0.),14.);
+    vec3 front = coverInk(texture2D(artwork, vec2(.003,st.y)));
+    if (section < 2.5) {
+      vec3 ink = mix(front,spinePrint(),hasSpines);
+      float skim = .024 * bevel + .095*gleam + .018*fibre;
+      return (ink * (1.-.21*bevel) + vec3(.79,.88,1.)*skim) * illumination;
     }
-    float slit = (face.x > .5 ? .68 : .19)*bell(10.*across);
-    return mix(stockColor,vec3(.764,.715,.653),.15+.16*across) * (1.-slit);
+    vec2 sampleAt = section > 3.5 ? vec2(.998,st.y) : vec2(st.x,panel.x > 0. ? .998 : .002);
+    front = coverInk(texture2D(artwork,sampleAt));
+    vec3 rear = coverInk(texture2D(reverseFace,vec2(1.-sampleAt.x,sampleAt.y)));
+    vec3 color = mix(rear,front,max(1.-rearInk,smoothstep(.47,.53,t)));
+    float raw = section > 3.5 ? .68 : .122;
+    float contact = exp(-2.8*panel.z);
+    float grain = .82+.11*fibre+.065*abs(n.y);
+    color = mix(color,vec3(.785,.727,.637),raw*.78);
+    color = mix(vec3(.026,.019,.016),color*grain,contact);
+    return illumination*(color + (.027*bevel+.059*gleam)*contact);
   }
 
   void main() {
@@ -107,17 +134,13 @@ const sleeve = stock + `
     vec3 illumination = exposure(level);
     illumination *= .85 + .15 * smoothstep(-.4, .9, dot(n, normalize(vec3(-.5, .61, .8))));
 
-    if (abs(face.z) < .5) {
-      vec2 strip = abs(face.x) > .5 ? vec2(1. - st.y, 1. - st.x) : st;
-      float across = abs(strip.y - .5);
-      vec3 binding = foldedEdge(strip, across);
-      float rim = bell((across - .452) * 29.);
-      gl_FragColor = jacketColor(binding * illumination + vec3(.08, .105, .135) * rim);
+    if (abs(panel.x) > 1.5) {
+      gl_FragColor = jacketColor(foldedEdge(n,r,illumination));
       return;
     }
 
-    vec2 uv = vec2(face.z > 0. ? st.x : 1. - st.x, st.y);
-    float windowSize = face.z > .5 ? aperture.x : aperture.y;
+    vec2 uv = vec2(panel.x > 0. ? st.x : 1. - st.x, st.y);
+    float windowSize = panel.x > .5 ? aperture.x : aperture.y;
     float bore = length(st - .5) - windowSize;
     if (windowSize > 0. && bore < 0.) discard;
     vec2 edge = min(uv, 1. - uv);
@@ -132,29 +155,32 @@ const sleeve = stock + `
     float grain = sharp * (.061 * tooth + .032 * fibres) + .045 * pulp;
     float edgeWear = noise2d(p * 63.);
     float corner = 1. - smoothstep(.0, .058, length(edge));
-    float abrasion = (.00045 + .0018 * edgeWear * edgeWear + .005 * corner)
+    float wear = .36+.53*fract(seed*.614);
+    float abrasion = wear*(.00032 + .0015 * edgeWear * edgeWear + .0045 * corner)
                     * (.93 + .86 * tooth + .51 * pulp);
-    float scuff = 1. - smoothstep(abrasion - px, abrasion + px, d);
-    float nick = length(edge) - .0032 + .001 * pulp;
-    if (nick < 0.) discard;
+    float wrapInk = hasSpines * (1.-smoothstep(.416,.5,abs(panel.w-.5)));
+    float scuff = (1. - smoothstep(abrasion - px, abrasion + px, d)) * (1.-wrapInk*.96);
 
-    float hinge = uv.x - .014 - .00055 * pulp;
-    float ridge = bell(hinge / (.00185 + px));
+    float hinge = uv.x - scoreLine - .00043 * pulp;
+    float ridge = bell(hinge / (.0024 + px));
+    float edgeLight = smoothstep(.015,.74,angle);
+    float rollover = edgeLight * (1.-smoothstep(.0,.017,d));
     vec2 fold = mix(uv, 1. - uv, step(vec2(.5), fract(seed * vec2(.43, .71))));
     float cornerLine = dot(fold, vec2(.73, 1.)) - .048 - .036 * fract(seed * .32) + .0007 * pulp;
     float crease = bell(cornerLine / (.00076 + px)) * (.54 + .46 * edgeWear);
     float radius = length(uv - .5);
     float press = (radius - .477 + .0016 * pulp) / .012;
     float ring = bell(press) * (.38 + .62 * edgeWear) * (1. - .48 * lift);
-    float relief = .1 * ridge + .145 * crease + .052 * press * ring;
+    float relief = .165 * ridge + .126 * crease*wear + .052 * press * ring + .18*rollover;
 
     vec3 paper = vec3(.266,.246,.232) + .028*pulp;
-    vec3 ink = face.z > 0. ? mix(paper,coverInk(texture2D(artwork, st)),frontInk)
+    vec3 ink = panel.x > 0. ? mix(paper,coverInk(texture2D(artwork, st)),frontInk)
                           : mix(paper,coverInk(texture2D(reverseFace, st)),rearInk);
+    if (wrapInk > .0) ink = mix(ink,spinePrint(),wrapInk);
     float seam = lap*exp(-abs(uv.x)*24.);
     vec3 pigment = mix(paper, ink, loaded) * (1.-.32*seam);
     pigment *= (1. + grain) * (1. - relief);
-    pigment += .029 * ring + .04 * bell((hinge + .0026) / (.0012 + px));
+    pigment += .029 * ring + .058 * bell((hinge + .0031) / (.0014 + px));
     pigment += .075 * bell((cornerLine + .0021) / (.0008 + px));
     pigment = mix(pigment, vec3(.885, .824, .724) + .14 * tooth, .72 * scuff);
 
@@ -167,7 +193,9 @@ const sleeve = stock + `
     vec3 moon = vec3(.69, .827, 1.) * (sheet * (1. + .53 * film) + .085 * angle * angle);
     vec3 lamp = vec3(1., .682, .414) * bell((glint + .39) * 7.) * (.018 + .068 * st.x);
     vec3 sheen = (moon + lamp) * (.4 + .74 * gloss) * (.53 + .47 * focus) * (.68 + .32 * light);
-    sheen += vec3(.10, .125, .16) * bell((d - .0016) / (.00095 + px)) * (.6 + .4 * st.y);
+    float wrap = bell((angle-.192)/.157)*(1.-smoothstep(0.,.019,d));
+    sheen += vec3(.139, .154, .169)*wrap*(.63+.32*gloss) +
+      vec3(.042, .051, .067)*bell((d - .0016) / (.00095 + px))*(.6+.4*st.y);
     float shelf = mix(.73 + .27 * st.y, 1., light);
     vec3 color = pigment * illumination * shelf;
     gl_FragColor = jacketColor(color + sheen * (1. - color * .76));
@@ -262,7 +290,7 @@ export const deskLight = .48;
 export function jacket(index: number, texture: Texture, pointer: Vector2, desk = false) {
   const album = catalogue[index];
   const card = new ShaderMaterial({
-    defines: desk ? { DESK: 1 } : {},
+    defines: desk ? { JACKET: 1, DESK: 1 } : { JACKET: 1 },
     name: "Sleeve · " + album.title,
     vertexShader,
     fragmentShader: sleeve,
@@ -274,7 +302,7 @@ export function jacket(index: number, texture: Texture, pointer: Vector2, desk =
       reverseFace: new Uniform(texture),
       spines: new Uniform(texture),
       hasSpines: new Uniform(0),
-      binding: new Uniform(1),
+      scoreLine: new Uniform(album.format === "box" ? -.1 : .009 + album.depth*.31),
       frontInk: new Uniform(1),
       rearInk: new Uniform(0),
       aperture: new Uniform([0,0]),
