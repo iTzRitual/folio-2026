@@ -590,7 +590,8 @@ export class Journey {
     const unfolding = dt / print.BOOK_SECONDS;
     this.openAmount = fast ? leaf : this.openAmount + clamp(leaf-this.openAmount,-unfolding,unfolding);
     const visible = Number(!this.spreading || this.page === this.sleevePage);
-    const sheet = dt / print.PAGE_SECONDS;
+    const showingPoster = this.spreading && leaves(catalogue[this.choice],this.volume)[this.page]?.poster;
+    const sheet = dt / (showingPoster ? print.BOOK_SECONDS : print.PAGE_SECONDS);
     this.sheetAmount = fast ? 1 : this.sheetAmount + clamp(visible - this.sheetAmount,-sheet,sheet);
     if (fast || this.sheetAmount === 0) this.page = Math.max(0,this.sleevePage);
     if (this.pendingPut && !this.dragging) this.put();
