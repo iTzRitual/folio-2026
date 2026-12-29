@@ -4,6 +4,7 @@ import {
 } from "three";
 import { CONFIG } from "@/config/constants";
 import type { Selection } from "@/lib/recordPlayer";
+import { VinylFluid } from "@/lib/vinylFluid";
 import { stockNumber } from "@/lib/vinylStock";
 import { catalogue, geometry, leaves, printFile } from "./catalogue";
 import type { CabinetShot } from "./CabinetShot";
@@ -60,6 +61,16 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
   group.add(...targets);
   const face = (key: string) => cache.get(index,key)?.texture;
   let playingBack = false;
+  const fluids: VinylFluid[] = [];
+  let outgoing: VinylFluid | undefined;
+
+  function liquid(volume: number) {
+    return fluids[volume] ??= new VinylFluid(media[volume] === "smoke-fluid");
+  }
+
+  function flowing() {
+    return fluids.some((fluid,n) => discs[n].visible && fluid.moving);
+  }
 
   function take(state: Journey): Selection | undefined {
     const { volume, reversed } = state;
@@ -80,9 +91,13 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
       label = blank;
     }
     playingBack = reversed;
+    if (stock.endsWith("-fluid")) {
+      outgoing = liquid(volume);
+      outgoing.carried = !state.reduced;
+    }
     return {
       index, art: art.image(), label,
-      print: { stock, number: volume, reverse: reversed, surface: surface?.image() },
+      print: { stock, number: volume, reverse: reversed, surface: surface?.image(), fluid: outgoing },
     };
   }
 
@@ -103,7 +118,7 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
     full.hasSpines.value = Number(cache.spines.ready());
     full.spines.value = full.hasSpines.value ? cache.spines.texture : proof;
     full.lap.value = 0;
-    const aperture = selected && !state.changing && cut.slide > .7 && state.zoom > .004 && progress < .24 ? windowSize : 0;
+    const aperture = selected && !state.changing && cut.slide > .7 && (twin || state.zoom > .004) && progress < .24 ? windowSize : 0;
     full.aperture.value[0] = aperture;
     full.aperture.value[1] = twin ? aperture : 0;
     if (foldout) foldout.visible = false;
@@ -180,6 +195,8 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
       const uniforms = disc.material.uniforms;
       const stock = media[n];
       const dieCut = card.material.uniforms.aperture.value[0] > 0;
+      const wasVisible = disc.visible;
+      const previousAngle = disc.rotation.z;
       disc.visible = flying || !state.changing && (active && amount > .003 || dieCut || exposure > 0);
       if (!disc.visible) continue;
       const a = face("label" + (n+1) + "a");
@@ -208,25 +225,36 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
         const angle = state.kinetic
           ? state.reduced ? 0 : settings.REVEAL_ANGLE * (1 - state.zoom**2 * smoothstep(state.exchange,0,1))
           : cut.spin - amount * .85;
-        disc.rotation.z = active && selected ? angle + state.twirl : 0;
+        disc.rotation.z = active && selected ? (twin ? angle * exposure : angle) + state.twirl : 0;
         disc.renderOrder = count-rank;
         if (selected && active) spindle(disc,state,shot.camera);
       }
       if (stock.endsWith("-fluid")) {
-        const theta = disc.rotation.z;
-        const down = uniforms.down.value;
-        const sign = rear || flip ? -1 : 1;
-        down.set(-Math.sin(theta)*sign,-Math.cos(theta));
-        uniforms.drift.value = damp(uniforms.drift.value,clamp(-state.manual*.115,-1,1)*sign,5,dt);
-        if (!state.reduced) uniforms.bath.value += dt;
+        const fluid = liquid(n);
+        const sign = flip ? -1 : 1;
+        if (flying && 1-state.opened >= geometry.landing.contact) {
+          fluid.carried = false;
+        } else if (!state.reduced) {
+          disc.updateWorldMatrix(true,false);
+          const m = disc.matrixWorld.elements;
+          const size = Math.hypot(m[0],m[1],m[2]);
+          const angle = disc.rotation.z - previousAngle;
+          const speed = flying ? state.deck?.angularVelocity ?? 0 :
+            wasVisible ? Math.atan2(Math.sin(angle),Math.cos(angle)) / dt : 0;
+          fluid.advance(dt, -sign*m[1]/size, -m[5]/size, sign*clamp(speed,-18,18));
+        }
+        uniforms.swirlMap.value = fluid.texture;
+        uniforms.liquidPose.value.set(sign,fluid.lag);
       }
     }
   }
 
   function dispose() {
+    if (outgoing) outgoing.carried = false;
+    for (const fluid of fluids) if (fluid && fluid !== outgoing) fluid.texture.dispose();
     foldout?.geometry.dispose();
     for (const mesh of targets) mesh.material.dispose();
   }
 
-  return { group, targets, discs, pose, records, take, dispose };
+  return { group, targets, discs, pose, records, take, flowing, dispose };
 }

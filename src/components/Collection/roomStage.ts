@@ -153,7 +153,7 @@ export function stage(gl: WebGLRenderer, state: Journey) {
     const stable = fixed && freeze && !state.manual && !state.dragging && !state.browse && !state.pullHint && state.position === state.target &&
       state.turn === lastTurn && state.hovering === lastHover &&
       state.selected === onFilm && state.zoom === lastZoom && !state.movingPrint && state.detail() === lastDetail &&
-      (state.reduced || !catalogue[state.selected].media[state.volume].endsWith("-fluid")) &&
+      (state.reduced || !rack[state.selected].kit.flowing()) &&
       Math.hypot(lastX-state.pointer.x,lastY-state.pointer.y) < .00018;
     lastDetail = state.detail();
     lastX = state.pointer.x;

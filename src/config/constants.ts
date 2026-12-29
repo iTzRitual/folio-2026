@@ -678,6 +678,13 @@ export const CONFIG = {
       BEVEL: .0005,
       SEGMENTS: 112,
       RPM: 100 / 3,
+      LIQUID: {
+        INNER: .363, OUTER: .962, RINGS: 23, SECTORS: 144,
+        STEP: 1 / 48, PASSES: 4, MAX_COURANT: .32,
+        RESPONSE: .128, MOBILITY: .485, RADIAL_GAIN: 11,
+        TENSION: .012, COHESION: 3.9, TRAIL: 1.65,
+        IDLE_SECONDS: 27, REST_THRESHOLD: .000083, REST_SECONDS: 1.2,
+      },
       GROOVE_RADIUS: 0.126,
       CENTER: { x: -0.015, y: 0.064, z: -0.009 },
       PIVOT: { x: 0.139, y: 0.073, z: -0.123 },

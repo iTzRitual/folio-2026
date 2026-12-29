@@ -1,4 +1,7 @@
 import { Vector2, type Texture } from "three";
+import { CONFIG } from "@/config/constants";
+
+const { INNER, OUTER, SECTORS, RINGS } = CONFIG.workstation.VINYL.LIQUID;
 
 export const waxTypes = ["black", "red", "yellow", "pink", "clear", "marble", "rose-fluid", "smoke-fluid", "picture"] as const;
 
@@ -10,9 +13,7 @@ export function waxUniforms(texture: Texture) {
   return {
     stock: { value: 0 },
     swirlMap: { value: texture },
-    down: { value: new Vector2(0,-1) },
-    drift: { value: 0 },
-    bath: { value: 0 },
+    liquidPose: { value: new Vector2(1,0) },
     variance: { value: 0 },
   };
 }
@@ -20,9 +21,7 @@ export function waxUniforms(texture: Texture) {
 export const recordSurface = `
   uniform float stock;
   uniform sampler2D swirlMap;
-  uniform vec2 down;
-  uniform float drift;
-  uniform float bath;
+  uniform vec2 liquidPose;
   uniform float variance;
 
   float beadHash(vec2 xy) {
@@ -39,45 +38,65 @@ export const recordSurface = `
                mix(beadHash(i+vec2(0,1)),beadHash(i+vec2(1,1)),f.x),f.y);
   }
 
-  mat2 rotateBath(float angle) {
-    float c = cos(angle);
-    float s = sin(angle);
-    return mat2(c,s,-s,c);
+  vec2 sampleMixture(vec2 st) {
+    vec2 grid = vec2(${SECTORS}.,${RINGS}.);
+    vec2 cell = st * grid - .5;
+    vec2 f = fract(cell);
+    vec2 a = 1. - f;
+    vec2 w0 = a*a*a / 6.;
+    vec2 w1 = (4. - 6.*f*f + 3.*f*f*f) / 6.;
+    vec2 w3 = f*f*f / 6.;
+    vec2 h = w0+w1;
+    vec2 base = floor(cell) + .5;
+    vec2 lower = (base - w0/h) / grid;
+    vec2 upper = (base + 1. + w3/(1.-h)) / grid;
+    vec2 lo = mix(texture2D(swirlMap,vec2(upper.x,lower.y)).rg, texture2D(swirlMap,lower).rg,h.x);
+    vec2 hi = mix(texture2D(swirlMap,upper).rg,texture2D(swirlMap,vec2(lower.x,upper.y)).rg,h.x);
+    return mix(hi,lo,h.y);
   }
 
-  vec3 suspension(vec2 pos, float r, float grain) {
+  vec4 suspension(vec2 pos, float r, float grain, float grooves, float light) {
     bool rose = stock < 6.5;
-    vec2 g = down;
-    vec2 flow = vec2(dot(pos,vec2(-g.y,g.x)), dot(pos,g));
-    float pool = sin(bath*.57 + flow.x*2.7 + variance)*.045;
-    float wave = .10*sin(flow.x*5.-bath*.83) + pool;
-    float angle = drift * (.86 + .4*r) + wave;
-    vec2 q = rotateBath(angle) * flow;
-    q += .18*vec2(cloud(4.*q+bath*.09), cloud(4.*q-bath*.12));
-    vec2 eddy = q*2.73 + vec2(variance*7.8, bath*.13);
-    float broad = cloud(eddy);
-    float band = cloud(eddy*2.52 + broad*3.6);
-    float detail = cloud(eddy*6.9 + band*2.25 + vec2(.15*bath,0.));
-    float stain = .72*broad + .25*band + .07*detail;
-    float field = stain + (.15 + .18*(1.-abs(drift))) * flow.y + wave;
-    float spread = max(.004,fwidth(field));
-    float mass = smoothstep(.49-spread,.49+spread,field);
-    float edge = exp(-60.*abs(field-.49));
-    vec3 base = rose ? vec3(.255,.034,.079) : vec3(.104,.09,.133);
-    vec3 milk = rose ? vec3(.99,.597,.555) : vec3(.83,.815,.874);
-    vec3 body = mix(base, milk * (.73+.23*band+.16*detail), mass);
-    body += (milk-base)*(.20*band + .12*cloud(23.*q+bath*.06)) - .084*edge;
-    vec2 clusters = flow*9. + vec2(0.,-.7*bath) + vec2(wave,angle)*1.5;
-    float bubble = beadHash(floor(clusters)+variance);
-    vec2 uv = fract(clusters)-.5;
-    float radius = .042 + .255*pow(bubble,4.);
-    float d = length(uv) - radius;
-    float aa = max(fwidth(d),.006);
-    float pockets = (1.-smoothstep(-aa,aa,d)) * smoothstep(.67,.89,bubble);
-    body = mix(body,mix(base,milk,1.-mass),pockets*(.65+.27*band));
-    body += (1.-smoothstep(.0,.05,abs(d))) * pockets * (.12-.66*uv.y);
-    float seal = smoothstep(.955,.969,r)+1.-smoothstep(.343,.367,r);
-    return mix(body,base*.63,seal*.76) + grain;
+    float c = cos(liquidPose.y), s = sin(liquidPose.y);
+    vec2 p = mat2(c,s,-s,c) * vec2(pos.x * liquidPose.x,pos.y);
+    vec2 f = p + (rose ? vec2(5.2,.7) : vec2(.5,8.9));
+    vec2 bends = vec2(cloud(9.*f),cloud(11.*f + 4.1)) - .5;
+    float film = cloud(28.*f + 3.*bends);
+    vec2 uv = p + bends * .019 + (film-.5) * .003;
+    float radius = max(.01,length(uv));
+    float angle = atan(uv.y,uv.x) * .15915494309 + .5;
+    float depth = log(radius / ${INNER}) * ${1 / Math.log(OUTER / INNER)};
+    vec2 flow = sampleMixture(vec2(angle,depth));
+    float wash = flow.g - flow.r;
+    float residual = smoothstep(.05,.46,abs(wash));
+    float haze = cloud(f*6.1 + bends*1.6 + wash);
+    float island = cloud(f*16.8 + bends*2.7 + haze);
+    float grit = cloud(f*59. + vec2(island,film));
+    float ripple = (haze-.5)*.21 + (film-.5)*.046 + (grit-.5)*.016;
+    float surface = flow.r - .5 + ripple + wash*(.22 + .37*island);
+    float pockets = cloud(f*34.7 + 4.1*bends + vec2(film,island));
+    float drops = smoothstep(.74,.97,island*.75 + pockets*.38 + .13*haze);
+    surface += (flow.g - .5) * drops * .78;
+    float foam = smoothstep(.71,.95,pockets + .2*(grit-.5)) * (residual + .32*drops);
+    surface += foam * .35;
+    float width = max(.006,.61*fwidth(surface));
+    float pigment = smoothstep(-width-.028,width+.028,surface);
+    float meniscus = 1.-smoothstep(.0,.052+width,abs(surface));
+    float trail = clamp(.48*flow.g + .29*haze + .17*film + .06*grit,0.,1.);
+    vec3 clear = rose ? vec3(.98,.394,.30) : vec3(.635,.635,.707);
+    vec3 tint = rose ? vec3(.755,.065,.088) : vec3(.27,.247,.32);
+    vec3 oil = rose ? vec3(.32,.008,.036) : vec3(.034,.026,.067);
+    float stain = clamp(trail*.76 + .31*residual + .33*drops + foam*.38,0.,1.);
+    vec3 lens = mix(clear,tint,stain);
+    vec3 body = mix(lens,mix(tint,oil,clamp(.17+.86*trail,0.,1.)),pigment);
+    float shine = .46 * max(0.,-.12+.64*film+.41*island);
+    body += meniscus * (shine - .26*pigment) + .047 * residual * (grit-.5) + .15*foam*(pigment-.39);
+    float bead = smoothstep(.958,.97,r) + 1.-smoothstep(.347,.363,r);
+    body = mix(body,mix(tint,clear,.24),.83*bead);
+    body *= .91 + .095*grooves;
+    float opacity = mix(.79 + .17*stain,.979,pigment);
+    opacity += .14*light + .2*bead + .09*meniscus;
+    return vec4(clamp(body + grain,0.,1.),clamp(opacity,0.,1.));
   }
 
   vec4 resin(vec2 coord, float r, float grooves, float grain, float light, vec3 base) {
@@ -88,8 +107,7 @@ export const recordSurface = `
       hue = texture2D(swirlMap,coord*.496+.5).rgb;
       hue *= .89+.06*grooves + grain;
     } else if (stock > 5.5) {
-      hue = suspension(coord,r,grain);
-      alpha = .967;
+      return suspension(coord,r,grain,grooves,light);
     } else if (stock > 4.5) {
       hue = texture2D(swirlMap,coord*.494+.5).rgb;
       hue *= .98 + .07*grooves + grain;

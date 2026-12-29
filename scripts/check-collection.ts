@@ -15,6 +15,7 @@ import sleevePreviews from "@/components/Collection/sleevePreviews.json";
 import { CONFIG } from "@/config/constants";
 import { RecordPlayer } from "@/lib/recordPlayer";
 import { stockNumber } from "@/lib/vinylStock";
+import { VinylFluid } from "@/lib/vinylFluid";
 
 const target = collectionTarget();
 assert.equal(target.depthBuffer, true);
@@ -607,6 +608,66 @@ assert.equal(transfers,1);
 
 const deck = new RecordPlayer();
 const paper = {} as HTMLCanvasElement;
+function fluidProfile(fluid: VinylFluid) {
+  const { density, grid: { x, y, area } } = fluid;
+  let mass = 0, bottom = 0, edge = 0;
+  for (let i=0; i<density.length; i++) {
+    assert.ok(density[i] >= -1e-6 && density[i] <= 1+1e-6);
+    const volume = area[i] * density[i];
+    mass += volume;
+    if (y[i] < 0) bottom += volume;
+    if (x[i]*x[i]+y[i]*y[i] > .84**2) edge += volume;
+  }
+  return { mass, bottom: bottom/mass, edge: edge/mass };
+}
+
+const psycho = catalogue.findIndex(album => album.id === "psycho");
+assert.deepEqual(catalogue[psycho].media, ["rose-fluid", "smoke-fluid"]);
+for (const [number, stock] of catalogue[psycho].media.entries()) {
+  const reverse = !!number;
+  const fluid = new VinylFluid(reverse);
+  const initial = fluidProfile(fluid);
+  const fps = reverse ? 30 : 60;
+  const vertical = (seconds: number) => {
+    for (let i=0; i<seconds*fps; i++) fluid.advance(1/fps, 0, -1, 0);
+    return fluidProfile(fluid);
+  };
+  const first = vertical(.5);
+  const settled = vertical(9.5);
+  assert.ok(first.bottom > initial.bottom && first.bottom < initial.bottom+.04);
+  assert.ok(settled.bottom > initial.bottom+.12);
+  const table = new RecordPlayer(true);
+  fluid.carried = true;
+  table.replace({ index: psycho, art: paper, label: paper, print: { stock, number, reverse, fluid } });
+  const held = fluid.texture.version;
+  table.setPlaying(true);
+  table.advance(.1, false);
+  assert.equal(held, fluid.texture.version);
+  fluid.carried = false;
+  const spin = (seconds: number) => {
+    for (let i=0; i<seconds*fps; i++) table.advance(1/fps, false);
+    return fluidProfile(fluid);
+  };
+  const starting = spin(.5);
+  assert.ok(Math.abs(starting.edge - settled.edge) < .02);
+  assert.ok(reverse ? fluid.lag > 0 : fluid.lag < 0);
+  const outer = spin(12);
+  assert.ok(outer.edge > settled.edge+.09);
+  assert.ok(Math.abs(outer.mass/initial.mass-1) < .00001);
+  table.setPlaying(false);
+  spin(2);
+  assert.ok(!fluid.moving);
+  const stopped = fluid.texture.version;
+  spin(1);
+  assert.equal(fluid.texture.version, stopped);
+  table.setPlaying(true);
+  table.advance(.4, true);
+  assert.equal(fluid.texture.version, stopped);
+  vertical(.5);
+  assert.ok(fluid.texture.version > stopped);
+  fluid.texture.dispose();
+}
+
 deck.replace({ index: 4, art: paper, label: paper });
 const session = launch("d", false, deck);
 assert.equal(session.selected, 4);

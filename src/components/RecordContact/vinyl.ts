@@ -79,14 +79,16 @@ export function createVinyl(label: Texture, grooves: Texture, print?: RecordPrin
   const armLine = new Vector4();
   const tip = new Vector3();
   label.anisotropy = 4;
-  const ink = print?.surface ? new Texture(print.surface) : null;
-  if (ink) {
+  const fluid = print?.fluid;
+  const ink = fluid?.texture ?? (print?.surface ? new Texture(print.surface) : null);
+  if (ink && !fluid) {
     ink.anisotropy = 4;
     ink.needsUpdate = true;
   }
   const coating = waxUniforms(ink ?? label);
   coating.stock.value = stockNumber(print?.stock ?? "black");
   coating.variance.value = print?.number ?? 0;
+  if (fluid) coating.liquidPose.value.set(print?.reverse ? -1 : 1, fluid.lag);
   const material = new MeshStandardMaterial({ map: label, name: "Pressed vinyl", transparent: coating.stock.value > 0 });
   material.customProgramCacheKey = () => "printed-record";
   material.onBeforeCompile = shader => {
@@ -113,8 +115,7 @@ export function createVinyl(label: Texture, grooves: Texture, print?: RecordPrin
 
   function pose(disc: Object3D, arm: Object3D, rotation: number) {
     disc.rotation.z = rotation;
-    coating.bath.value = rotation * .08;
-    coating.drift.value = Math.sin(rotation * .21) * .27;
+    if (fluid) coating.liquidPose.value.y = fluid.lag;
     const offset = record.TIP_OFFSET;
     tip.set(offset.x, offset.y, offset.z).applyQuaternion(arm.quaternion).add(arm.position);
     const x = tip.x - center.x, y = center.z - tip.z;

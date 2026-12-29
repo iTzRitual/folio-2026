@@ -1,5 +1,6 @@
 import { MathUtils } from "three";
 import { CONFIG } from "@/config/constants";
+import type { VinylFluid } from "./vinylFluid";
 
 const vinyl = CONFIG.workstation.VINYL;
 const turn = 2 * Math.PI;
@@ -24,6 +25,7 @@ export type RecordPrint = {
   number: number;
   reverse: boolean;
   surface?: HTMLCanvasElement | HTMLImageElement;
+  fluid?: VinylFluid;
 };
 
 export type Selection = {
@@ -97,6 +99,7 @@ export class RecordPlayer {
 
   hasAlbum = false;
   get spinning() { return this.playing; }
+  get angularVelocity() { return -radiansPerSecond * this.speed; }
 
   private syncButton() {
     for (const button of [this.button, this.deskButton]) {
@@ -166,5 +169,9 @@ export class RecordPlayer {
       this.tilt = MathUtils.lerp(raised, down, MathUtils.smootherstep(next, 0, 1));
     }
     if (seconds) this.rotation = (this.rotation - radiansPerSecond * seconds) % turn;
+    const print = this.record?.print;
+    if (print?.fluid && !print.fluid.carried && !reduced) {
+      print.fluid.advance(delta, 0, 0, print.reverse ? -this.angularVelocity : this.angularVelocity);
+    }
   }
 }
