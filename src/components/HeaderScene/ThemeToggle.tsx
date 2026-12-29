@@ -60,6 +60,8 @@ export function ThemeToggle({
           pixelFontSize={pixelFontSize}
           startTrigger={startTrigger}
           bold={segment.text === theme}
+          pressed={segment.text === theme}
+          hitWidth={widths[index] * pixelFontSize / calculatedFontSize}
           delay={delay + index * CONFIG.header.REVEAL_STAGGER}
           onActivate={segment.onActivate}
           onMeasure={(width) => measure(index, width)}

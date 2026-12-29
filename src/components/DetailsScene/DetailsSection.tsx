@@ -2,6 +2,7 @@
 
 import { memo, type RefObject } from "react";
 import type { Group } from "three";
+import { RevealSection } from "./CurlRevealBlock";
 import { DetailsText } from "./DetailsText";
 import { DetailsLink, type ProjectLinkPreview } from "./DetailsLink";
 import { CONFIG, FONTS } from "@/config/constants";
@@ -55,7 +56,7 @@ export const DetailsSection = memo(function DetailsSection({
 }: DetailsSectionProps) {
 
     return (
-        <>
+        <RevealSection active={startTrigger}>
             <group ref={headingGroupRef}>
                 {headingLines(heading).map((line, index) => (
                     <DetailsText
@@ -128,6 +129,6 @@ export const DetailsSection = memo(function DetailsSection({
                     <DetailsText key={`${heading}-${index}`} quiet={quietCopy} {...shared} />
                 );
             })}
-        </>
+        </RevealSection>
     );
 });

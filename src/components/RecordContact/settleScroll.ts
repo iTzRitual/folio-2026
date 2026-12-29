@@ -1,4 +1,5 @@
 import type Lenis from "lenis";
+import { portraitDesk } from "@/lib/mobileComposition";
 import { CONFIG } from "@/config/constants";
 import { wrapScroll } from "@/lib/scrollLoop";
 import { rootScrollLock } from "@/lib/rootScrollLock";
@@ -7,7 +8,9 @@ const { REST, REVEAL_VIEWPORTS } = CONFIG.workstation;
 
 export function sceneStops(spacer: HTMLElement) {
   const desk = spacer.offsetTop - innerHeight;
-  return { bio: Math.floor(desk - innerHeight * REVEAL_VIEWPORTS), desk, cv: desk + Math.max(1, spacer.offsetHeight) };
+  const bio = Math.floor(desk - innerHeight * REVEAL_VIEWPORTS);
+  const phone = portraitDesk(innerWidth, innerHeight) ? Math.round(bio + (desk - bio) * CONFIG.mobile.PHONE.REST) : desk;
+  return { bio, phone, desk, cv: desk + Math.max(1, spacer.offsetHeight) };
 }
 
 type Stops = ReturnType<typeof sceneStops>;
@@ -59,10 +62,19 @@ export function restingScroll(target: number, direction: number, start: number, 
   return target < a + (b - a) * threshold ? a : b;
 }
 
+export function phoneLanding(target: number, direction: number, { bio, phone, desk }: Stops, step = false) {
+  if (Math.abs(target - phone) <= 1) return;
+  const [a, b] = target < phone ? [bio, phone] : [phone, desk];
+  const fraction = step ? 0 : CONFIG.mobile.PHONE.COMMIT;
+  const threshold = direction === 0 ? .5 : direction > 0 ? fraction : 1 - fraction;
+  return target < a + (b - a) * threshold ? a : b;
+}
+
 export function settleScroll(
   spacer: HTMLElement,
   getLenis: () => Lenis | undefined = () => undefined,
   cameraReturning?: () => boolean,
+  reduced = false,
 ) {
   const signal = new AbortController();
   const options = { passive: true, signal: signal.signal };
@@ -86,11 +98,13 @@ export function settleScroll(
     const smooth = lenis?.isScrolling === "smooth";
     const raw = smooth ? lenis.targetScroll : window.scrollY;
     const target = lenis?.options.infinite ? wrapScroll(raw, lenis.limit) : raw;
-    const end = restingScroll(target, direction, start, desk, contact, step);
+    const end = stops.phone < desk && target > start + 1 && target < desk - 1
+      ? phoneLanding(target, direction, stops, step)
+      : restingScroll(target, direction, start, desk, contact, step);
     cancel();
     if (end === undefined) return;
     if (!lenis) {
-      window.scrollTo({ top: end, behavior: "smooth" });
+      window.scrollTo({ top: end, behavior: reduced ? "instant" : "smooth" });
       return;
     }
     if (!smooth && Math.abs(lenis.scroll - target) > 1) lenis.resize();
@@ -100,7 +114,7 @@ export function settleScroll(
     const slope = smooth && end !== y
       ? Math.min(2, Math.max(0, CONFIG.scrollTimeline.LENIS_DECAY * (target - y) * duration / (end - y)))
       : 0;
-    moveScene(lenis, stops, end === desk ? "desk" : end === contact ? "cv" : "bio", duration, slope);
+    moveScene(lenis, stops, end === desk ? "desk" : end === contact ? "cv" : end === stops.phone ? "phone" : "bio", duration, slope);
   }
 
   function schedule() {
@@ -156,7 +170,7 @@ export function settleScroll(
       }
       if (atDesk && event.key !== "ArrowUp") {
         event.preventDefault();
-        moveScene(lenis, stops, "bio", REST.MIN_SECONDS + REST.TRAVEL_SECONDS);
+        moveScene(lenis, stops, stops.phone < stops.desk ? "phone" : "bio", REST.MIN_SECONDS + REST.TRAVEL_SECONDS);
         return;
       }
     }

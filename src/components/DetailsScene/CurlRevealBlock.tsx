@@ -1,10 +1,13 @@
 "use client";
 
 import {
+    createContext,
+    useContext,
     useLayoutEffect,
     useMemo,
     useRef,
     useState,
+    type ReactNode,
     type RefObject,
 } from "react";
 import gsap from "gsap";
@@ -13,6 +16,8 @@ import { Vector2, Vector3, type Mesh, type MeshBasicMaterial } from "three";
 import { curlDropOpacity, curlRiseOpacity } from "@/lib/detailsCurl";
 import { CONFIG } from "@/config/constants";
 import { STUDY_REVEAL } from "@/config/studyReveal";
+import { useHeroLayout } from "@/context/HeroLayoutContext";
+import { mobileComposition } from "@/lib/mobileComposition";
 import { useDesktopRevealStudy } from "./useCurlFade";
 import { roundedCurlShader } from "@/lib/revealBlockShader";
 import type { TextBounds } from "@/lib/textBounds";
@@ -50,11 +55,31 @@ const ease = gsap.parseEase("power4.inOut");
 const cover = gsap.parseEase("power2.inOut");
 const clear = gsap.parseEase("power2.in");
 
+const ReflowContext = createContext(false);
+
+export function RevealSection({ active, children }: { active: boolean; children: ReactNode }) {
+    const { size: { width, height } } = useHeroLayout();
+    const device = useDesktopRevealStudy()?.device;
+    const compact = !!device && mobileComposition(width, height, device).compact;
+    const [layout, setLayout] = useState({ width, compact, settled: false });
+    const reflow = layout.width !== width || layout.compact !== compact;
+    if (reflow && !layout.settled && (compact || layout.compact)) {
+        setLayout({ width, compact, settled: active });
+    }
+    return <ReflowContext value={layout.settled}>{children}</ReflowContext>;
+}
+
 export function CurlRevealBlock(props: CurlRevealBlockProps) {
+    const settled = useContext(ReflowContext);
+    const { startTrigger, onHalfway } = props;
+    useLayoutEffect(() => {
+        if (settled && startTrigger) onHalfway();
+    }, [settled, startTrigger, onHalfway]);
+
     // The wipe is one-shot. Leaving the mesh in the graph afterwards keeps it
     // in every frame's traversal and transparent sort for nothing.
     const [spent, setSpent] = useState(false);
-    if (spent || !props.startTrigger) return null;
+    if (spent || settled || !startTrigger) return null;
     return <LineWipe {...props} finish={setSpent} />;
 }
 

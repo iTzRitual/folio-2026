@@ -4,7 +4,8 @@ import { SIGNATURE } from "@/config/studySignature";
 import { SPACE } from "@/config/studySpace";
 import { heroContent } from "@/data/content";
 import { mix, smooth, typeset, type SignatureLayout } from "../Entrance/signature";
-import { spaceTitle } from "../Space/layout";
+import { mobileComposition, type StudioDevice } from "@/lib/mobileComposition";
+import { spaceTitle, studioTitle } from "../Space/layout";
 
 export const [first, last] = heroContent.title.split(" ");
 const { artboard, axis, fieldHeight, span, travel } = POWER;
@@ -72,12 +73,22 @@ function signature(layout: SignatureLayout) {
   return { x, surname: x + advance * size, size, y: cy + size * axis };
 }
 
-export function spacePose(layout: SignatureLayout, reveal: number, split: number) {
+export function spacePose(layout: SignatureLayout, reveal: number, split: number, device?: StudioDevice) {
   const { signal, center, karla } = SPACE;
   const start = signature(layout);
   const target = spaceTitle(layout.cx - layout.width / 2, layout.cx + layout.width / 2);
   const open = smooth(reveal, ...signal.open);
   const t = 1 - (1 - signal.lead * split) * (1 - open) ** signal.ease;
+  if (device && mobileComposition(layout.cx * 2, layout.height, device).compact) {
+    const title = studioTitle(layout.cx * 2, layout.height, device);
+    const vertical = title.page.horizontal ? t : 1 - (1 - open) ** signal.ease;
+    const spread = title.page.horizontal ? t : smooth(vertical, .32, 1);
+    const size = mix(start.size, title.size, spread);
+    return {
+      first: { x: mix(start.x, title.x, spread), y: mix(start.y, title.y, vertical), size },
+      last: { x: mix(start.surname, title.surnameX, spread), y: mix(start.y, title.surnameY, vertical), size },
+    };
+  }
   const size = mix(start.size, target.em, t);
   const y = mix(start.y, layout.height * center + target.em * karla.cap / 2, t);
   return {

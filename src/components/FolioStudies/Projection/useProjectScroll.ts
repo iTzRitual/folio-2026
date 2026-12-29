@@ -19,7 +19,7 @@ export function useProjectScroll({ layout, top, startTrigger }: FeaturedProjects
   const group = useRef<Group>(null);
   const selection = useRef(createCvSelection());
   const { projectStage: stage, projectLineHeight: pitch } = layout;
-  const gate = useRef({ visible: false, position: 0 });
+  const gate = useRef({ visible: false, position: 0, origin: 0 });
 
   useFrame((_, dt) => {
     const node = group.current;
@@ -41,8 +41,9 @@ export function useProjectScroll({ layout, top, startTrigger }: FeaturedProjects
     }
     const position = stage.travel ? distance / stage.step : distance / pitch + (count - 1) / 2;
     gate.current.position = scroll.progress;
+    gate.current.origin = origin;
     if (drive) state.active = drive(distance, dt, reduced, origin);
-    else advanceCvSelection(state, position, count, dt);
+    else if (!stage.rail?.flow) advanceCvSelection(state, position, count, dt);
   }, -2);
 
   return { group, gate, selection, reduced };

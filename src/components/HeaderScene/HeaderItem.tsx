@@ -21,6 +21,8 @@ interface HeaderItemProps {
   pixelFontSize: number;
   startTrigger: boolean;
   bold?: boolean;
+  pressed?: boolean;
+  hitWidth?: number;
   delay?: number;
   revealMode?: "block" | "fade";
   href?: string;
@@ -36,6 +38,8 @@ export function HeaderItem({
   pixelFontSize,
   startTrigger,
   bold = false,
+  pressed,
+  hitWidth,
   delay = 0,
   revealMode = "block",
   href,
@@ -143,21 +147,16 @@ export function HeaderItem({
   const label = (
     <p className="m-0 p-0">{text}</p>
   );
-  const hitPadPx = Math.max(
-    CONFIG.header.HIT_PAD_EM * pixelFontSize,
-    (44 - pixelFontSize) / 2,
-  );
-
-  const hitPad = (
-    <span
-      aria-hidden
-      className="absolute inset-x-0 block"
-      style={{
-        top: `${-hitPadPx}px`,
-        bottom: `${-hitPadPx}px`,
-      }}
-    />
-  );
+  const target = CONFIG.mobile.STUDIO.HEADER_TARGET;
+  const hitStyle: React.CSSProperties = {
+    ...twinStyle,
+    touchAction: "manipulation",
+    width: "max-content",
+    minWidth: target,
+    paddingBlock: Math.max(CONFIG.header.HIT_PAD_EM * pixelFontSize, (target - pixelFontSize) / 2),
+    marginLeft: hitWidth ? Math.min(0, (hitWidth - target) / 2) : 0,
+    textAlign: hitWidth ? "center" : anchorX,
+  };
 
   const twinBody =
     revealMode === "fade" ? (
@@ -206,27 +205,26 @@ export function HeaderItem({
           <a
             href={href}
             className={`${twinClass} relative`}
-            style={twinStyle}
+            style={hitStyle}
             onMouseEnter={handleEnter}
             onMouseLeave={handleLeave}
             onFocus={() => { focusedRef.current = true; }}
             onBlur={() => { focusedRef.current = false; }}
           >
-            {hitPad}
             {twinBody}
           </a>
         ) : onActivate ? (
           <button
             type="button"
             className={`${twinClass} relative bg-transparent border-0 cursor-pointer`}
-            style={twinStyle}
+            style={hitStyle}
+            aria-pressed={pressed}
             onClick={onActivate}
             onMouseEnter={handleEnter}
             onMouseLeave={handleLeave}
             onFocus={() => { focusedRef.current = true; }}
             onBlur={() => { focusedRef.current = false; }}
           >
-            {hitPad}
             {twinBody}
           </button>
         ) : (

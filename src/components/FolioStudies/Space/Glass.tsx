@@ -9,6 +9,7 @@ import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 import { useFontsReady } from "@/hooks/useFontsReady";
+import { mobileComposition } from "@/lib/mobileComposition";
 import { getFontFamily } from "@/lib/textMetrics";
 import { sweepUniforms } from "@/lib/themeSweep";
 import { polishedSurface } from "../surface";
@@ -47,7 +48,7 @@ export function Glass({ frame, reduced, signal }: GlassProps) {
   const { nodes } = useGLTF(CONFIG.model.MODEL_URL, "/draco/");
   const environment = useEnvironment({ files: CONFIG.workstation.ENVIRONMENT_URL });
   const { x, y, z } = useDebugSettings().skullRotation;
-  const { viewport } = useHeroLayout();
+  const { viewport, size } = useHeroLayout();
   const { inputMode } = useSceneCapabilities();
   const ready = useFontsReady();
   const map = useMemo(() => ready ? lettering() : null, [ready]);
@@ -57,7 +58,8 @@ export function Glass({ frame, reduced, signal }: GlassProps) {
   useEffect(() => () => map?.dispose(), [map]);
   const head = useRef<Group>(null);
   const original = useRef<Mesh<BufferGeometry, ShaderMaterial>>(null);
-  const Pieces = useFolioStudy()?.passage?.Pieces;
+  const study = useFolioStudy();
+  const Pieces = study?.device && mobileComposition(size.width, size.height, study.device).compact ? undefined : study?.passage?.Pieces;
   const shader = useRef<ShaderMaterial>(null);
   const aim = useRef({ x: 0, y: 0, time: 0, active: false });
   const uniforms = useMemo(() => ({
@@ -76,7 +78,7 @@ export function Glass({ frame, reduced, signal }: GlassProps) {
     const node = head.current;
     const f = frame.current;
     if (!node || !f || !surface || !shader.current) return;
-    node.visible = f.progress < close.disappear && f.alpha > 0 && f.entry > 0;
+    node.visible = f.glassHeight > 0 && f.progress < close.disappear && f.alpha > 0 && f.entry > 0;
     if (!node.visible) return;
     const target = aim.current;
     const dt = Math.min(delta, .07);

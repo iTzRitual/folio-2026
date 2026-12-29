@@ -25,11 +25,11 @@ export function Header() {
   const { theme, setTheme } = useTheme();
 
   const contentWidth = viewport.width - 2 * marginX;
-  const mobile = mobileComposition(size.width, size.height);
-  const journey = useContext(SceneJourneyContext);
   const study = useFolioStudy();
+  const mobile = mobileComposition(size.width, size.height, study?.device);
+  const journey = useContext(SceneJourneyContext);
   const visit = study?.portrait && !mobile.compact && journey?.visit;
-  const composition = mobile.compact ? undefined : study?.composition;
+  const composition = mobile.compact && !mobile.studio ? undefined : study?.composition;
   const pending = useRef<{ from: Element; until: number } | null>(null);
   const openPaper = () => {
     if (!visit) return;
@@ -40,7 +40,7 @@ export function Header() {
     visit("cv");
   };
   const calculatedFontSize = mobile.compact
-    ? Math.max(13, Math.min(18, size.width * .0365)) * pxTo3DWidth
+    ? (mobile.studio ? mobile.header : Math.max(13, Math.min(18, size.width * .0365))) * pxTo3DWidth
     : Math.max(contentWidth * fontSize, (composition?.minSize ?? 0) * pxTo3DWidth);
   const pixelFontSize = calculatedFontSize / pxTo3DWidth;
   const y = viewport.height / 2 - (mobile.compact ? mobile.top : CONFIG.header.MARGIN_Y_PX) * pxTo3DHeight;
@@ -86,7 +86,7 @@ export function Header() {
         delay={delayAt(1)}
       />}
       <ThemeToggle
-        position={[mobile.compact ? leftX + contentWidth * .467 : slots[2], 0, 0]}
+        position={[mobile.studio ? leftX : mobile.compact ? leftX + contentWidth * .467 : slots[2], 0, 0]}
         calculatedFontSize={calculatedFontSize}
         pixelFontSize={pixelFontSize}
         startTrigger={startTrigger}
@@ -94,8 +94,8 @@ export function Header() {
         theme={theme}
         onSelect={setTheme}
       />
-      {!mobile.compact && <Clock
-        position={[slots[3], 0, 0]}
+      {(!mobile.compact || mobile.studio) && <Clock
+        position={[mobile.studio ? -calculatedFontSize * 3 : slots[3], 0, 0]}
         calculatedFontSize={calculatedFontSize}
         pixelFontSize={pixelFontSize}
         startTrigger={startTrigger}

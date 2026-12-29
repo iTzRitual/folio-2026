@@ -1,5 +1,6 @@
 import { useEffectEvent, useLayoutEffect } from "react";
 import { useFolioStudy } from "@/context/FolioStudyContext";
+import { mobileComposition } from "@/lib/mobileComposition";
 import type { OpeningProps } from "./index";
 import { openingHandoff } from "./progress";
 import { typeset, type SignatureLayout } from "./signature";
@@ -16,7 +17,7 @@ export function useOpeningFrame(
   end: number,
   draw: (frame: Stage) => void,
 ) {
-  const clock = useFolioStudy()?.entryProgress;
+  const { entryProgress: clock, device } = useFolioStudy() ?? {};
   const canLeave = useEffectEvent(() => ready);
   const begin = useEffectEvent(() => onPresent?.());
   const finish = useEffectEvent(onComplete);
@@ -26,8 +27,14 @@ export function useOpeningFrame(
     let frame = 0;
     let start: number | null = null;
     const done = openingHandoff(end);
-    let layout = typeset(innerWidth, innerHeight);
-    const resize = () => { layout = typeset(innerWidth, innerHeight); };
+    const measure = () => {
+      const layout = typeset(innerWidth, innerHeight);
+      const page = mobileComposition(innerWidth, innerHeight, device);
+      if (page.studio) layout.width = page.content;
+      return layout;
+    };
+    let layout = measure();
+    const resize = () => { layout = measure(); };
     const born = performance.now();
     let last = born;
 
@@ -53,5 +60,5 @@ export function useOpeningFrame(
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
     };
-  }, [clock, progress, end]);
+  }, [clock, device, progress, end]);
 }

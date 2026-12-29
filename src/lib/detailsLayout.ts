@@ -1,4 +1,5 @@
-import { mobileComposition, projectReel } from "./mobileComposition";
+import { mobileComposition, projectReel, type StudioDevice } from "./mobileComposition";
+import { featuredRail, railModes } from "@/config/studyRail";
 import { CONFIG } from "@/config/constants";
 import {
     projectsData,
@@ -34,6 +35,7 @@ export interface DetailsLayout {
     projectLineHeight: number;
     projectStage: {
         compact: boolean;
+        rail?: { inset: number; height: number; flow?: { focus: number; label: number; span: number } };
         rows: number;
         first: number;
         block: number;
@@ -56,6 +58,7 @@ export interface DetailsLayout {
     sideOutset: number;
     skillsInset: number;
     bioLines: string[];
+    bioLineHeight?: number;
     portrait?: { sheetWidth: number; copyRight: number };
     preface?: PrefaceLayout;
     bioImageWidth: number;
@@ -104,6 +107,7 @@ interface DetailsLayoutInput {
     editedPacing?: boolean;
     cvProjects?: boolean;
     projectStops?: ProjectStops;
+    device?: StudioDevice;
     portrait?: PortraitLayoutOptions;
     preface?: PrefaceMeasure;
 }
@@ -142,10 +146,48 @@ function projectTypography(width: number, pitch: number, fontSize: number, ready
     });
 }
 
-function mobileDetailsLayout(width: number, height: number, bio: BioVariant, ready: boolean): DetailsLayout {
-    const reel = projectReel(width, height);
-    const { content, heading, sheetTop } = reel;
-    const body = Math.max(16, Math.min(22, content * .05));
+function balancedLines(text: string, width: number, body: number, spacing: number, ready: boolean) {
+    const wrap = (limit: number) => wrapText(text, limit, body, spacing, ready);
+    const lines = wrap(width);
+    if (lines.length < 2) return lines;
+    let low = width / 2;
+    let high = width;
+    while (high - low > 1) {
+        const test = (low + high) / 2;
+        if (wrap(test).length > lines.length) low = test;
+        else high = test;
+    }
+    return wrap(high);
+}
+
+function verticalRail(viewWidth: number, content: number, height: number, sheetTop: number, heading: number, body: number) {
+    const V = CONFIG.mobile.STUDIO.VERTICAL_RAIL;
+    const floor = height * (1 - CONFIG.detailsCurl.RADIUS_MULT);
+    const span = floor - sheetTop;
+    const width = viewWidth > height ? Math.min(viewWidth * V.WIDE_WIDTH, content) : content;
+    const preview = width / railModes[featuredRail.mode].aspect;
+    const label = Math.min(body, V.LABEL_MAX, Math.max(V.LABEL_MIN, preview * V.LABEL_SCALE));
+    const head = heading * V.HEAD;
+    const film = Math.min(preview, Math.max(label * V.GAP, span - head - label * V.FOOT));
+    const first = head + film / 2;
+    const step = Math.round(film + label * V.GAP);
+    const block = first + film / 2 + label * V.FOOT;
+    const focus = span / 2 - first;
+    return {
+        rail: { inset: 0, height: film, flow: { focus, label, span } },
+        rows: projectsData.length, first, block, panelHeight: block, step, travel: step * (projectsData.length - 1),
+    };
+}
+
+function mobileDetailsLayout(width: number, height: number, bio: BioVariant, ready: boolean, device?: StudioDevice): DetailsLayout {
+    const reel = projectReel(width, height, device);
+    const { content, sheetTop, studio, columns, offset } = reel;
+    const S = CONFIG.mobile.STUDIO;
+    const axis = studio?.variant === "a";
+    const heading = columns ? Math.min(reel.heading, content * .041) : reel.heading;
+    const body = studio ? reel.body : Math.max(16, Math.min(22, content * .05));
+    const measure = content - offset;
+    const usableHeight = studio ? height - sheetTop - Math.max(height * .109, reel.bottom) : height * .845 - sheetTop;
     const projectFont = Math.max(15, Math.min(22, reel.pitch * .37, reel.rowWidth * .052));
     const type = projectTypography(reel.rowWidth, reel.pitch, projectFont, ready);
     const rowWidth = reel.horizontal && type.some(row => row.focusSize <= projectFont)
@@ -153,10 +195,31 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
         : reel.rowWidth;
     const pitch = body * 1.4;
     const spacing = CONFIG.detailsLayout.LETTER_SPACING;
-    const linesFor = (key: "experience" | "courses" | "education") =>
-        wrapParagraphs(DETAILS_SECTION_CONTENT[key].wideLines, content * .98, body, spacing, ready);
+    const linesFor = (key: "experience" | "courses" | "education") => {
+        const source = DETAILS_SECTION_CONTENT[key].wideLines;
+        const max = measure * .98;
+        if (!studio) return wrapParagraphs(source, max, body, spacing, ready);
+        const stacked = source.some(item => measureTextWidth(item, body, spacing, ready) > max);
+        return source.flatMap((item, index) => {
+            const date = item.indexOf(" / ");
+            const company = item.lastIndexOf(" @ ");
+            const split = date > 0 && (!axis || measureTextWidth(item.slice(0, company), body, spacing, ready) > max)
+                ? date + 2 : company;
+            const lines = stacked && split > 0
+                ? [item.slice(0, split), item.slice(split)].flatMap(part => {
+                    const employer = part.lastIndexOf(" @ ");
+                    if (employer < 0 || measureTextWidth(part.trim(), body, spacing, ready) <= max) {
+                        return balancedLines(part, max, body, spacing, ready);
+                    }
+                    return [part.slice(0, employer), part.slice(employer)].flatMap(piece =>
+                        balancedLines(piece, max, body, spacing, ready));
+                })
+                : wrapText(item, max, body, spacing, ready);
+            return index ? ["", ...lines] : lines;
+        });
+    };
     const achievementRows = achievementsData.flatMap(item =>
-        wrapText(item.name, content - body * 3.3, body, spacing, ready).map(text => ({ text, href: item.link })));
+        (studio ? balancedLines : wrapText)(item.name, measure - body * 3.3, body, spacing, ready).map(text => ({ text, href: item.link })));
     const sectionLines = {
         experience: linesFor("experience"),
         skills: [...DETAILS_SECTION_CONTENT.skills.wideLines],
@@ -167,56 +230,79 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
     };
     const sections = {} as Record<DetailsSectionKey, DetailsSectionOffsets>;
     const gap = Math.min(height * .125, 125);
+    const lead = columns ? heading * .3 : heading * 1.65;
     let y = 0;
     const place = (key: DetailsListSectionKey, count = sectionLines[key].length, line = pitch) => {
-        const bodyY = y + heading * (DETAILS_SECTION_HEADINGS[key].includes("\n") ? 2.8 : 1.65);
+        const bodyY = y + lead + (!columns && DETAILS_SECTION_HEADINGS[key].includes("\n") ? heading * 1.15 : 0);
         const bottomY = bodyY + count * line;
         sections[key] = { headingY: y, bodyY, bottomY };
         y = bottomY + gap;
     };
     place("experience");
     const modelAnchorY = y + Math.min(content, height * .6) * .22;
-    y += Math.min(content, height * .6) * .44 + gap * .5;
+    if (!studio) y += Math.min(content, height * .6) * .44 + gap * .5;
     if (SHOW_SKILLS) place("skills", Math.ceil(sectionLines.skills.length / 2));
     else sections.skills = { headingY: y, bodyY: y, bottomY: y };
+    const settings = S.RAIL;
+    const plate = axis ? S.AXIS.plate : S.TYPE.plate;
+    const head = heading * settings.head;
+    const foot = body * settings.clearance;
+    const film = Math.max(60, Math.min(width * plate / railModes[featuredRail.mode].aspect, usableHeight - head - foot));
+    const inset = Math.max(0, (usableHeight - head - film - foot) * (axis ? .37 : .2));
+    const vertical = studio && (width <= height || (studio.touch && height >= S.VERTICAL_RAIL.TABLET_MIN_HEIGHT));
+    const flow = vertical ? verticalRail(width, content, height, sheetTop, heading, body) : undefined;
+    const block = flow?.block ?? (studio ? inset + head + film + foot : reel.block);
+    const step = flow?.step ?? (studio ? Math.round(Math.max(124, height * settings.step)) : reel.step);
+    const first = flow?.first ?? reel.first;
+    const travel = (projectsData.length - 1) * step;
     sections.projects = {
         headingY: y,
-        bodyY: y + reel.first,
-        bottomY: y + (projectsData.length - 1) * reel.step + reel.block,
+        bodyY: y + first,
+        bottomY: y + travel + block,
     };
-    y = sections.projects.bottomY + gap * .4;
+    y = sections.projects.bottomY + gap * (studio ? 1 : .4);
     place("achievements", achievementRows.length + achievementsData.length, pitch);
     place("education");
     place("courses");
-    const bioImageWidth = Math.min(content * .75, height * .46);
+    const bioImageWidth = columns ? offset * .85 : Math.min(content * (axis ? .7 : .75), height * .46);
     const bioImageHeight = bioImageWidth * CONFIG.detailsLayout.BIO_IMAGE_ASPECT;
-    const bioLines = wrapParagraphs(bioVariants[bio], content * .975, body, spacing, ready);
-    const bioImageY = y + height * .18;
-    const bioY = bioImageY + bioImageHeight + Math.max(heading, height * .128);
+    const fitBio = studio && !columns && width < height;
+    const available = fitBio ? height - sheetTop - Math.max(reel.bottom, height * CONFIG.detailsCurl.RADIUS_MULT) : usableHeight;
+    const minPitch = fitBio ? body * S.BIO_MIN_LEADING : pitch;
+    const wrapBio = (span: number) => wrapParagraphs(bioVariants[bio], span * .975, body, spacing, ready);
+    const indented = wrapBio(measure);
+    const expand = fitBio && offset > 0 && indented.length * minPitch > available;
+    const bioLines = expand ? wrapBio(content) : indented;
+    const bioLineHeight = Math.max(minPitch, Math.min(pitch, available / bioLines.length));
+    const bioImageY = y + height * (studio ? .045 : .18);
+    const bioY = columns ? bioImageY : bioImageY + bioImageHeight + Math.max(heading, height * (studio ? .14 : .128));
     const textY = bioY + heading * 1.6;
-    const contentHeight = textY + bioLines.length * pitch;
+    const bioHeight = bioLines.length * bioLineHeight;
+    const bioRoom = Math.max(usableHeight, Math.min(bioHeight, available));
+    const contentHeight = textY + bioHeight;
     sections.bio = { headingY: bioY, bodyY: textY, bottomY: contentHeight };
-    const usableHeight = height * .845 - sheetTop;
     return {
         headingFontSize: heading, bodyFontSize: body, bodyLineHeight: pitch,
-        projectLineHeight: reel.pitch, bodyTopOffset: heading * 1.65, bodyColumnOffset: 0,
-        bodyMaxWidth: content, sideOutset: 0, skillsInset: 0, bioLines, bioImageWidth, bioImageHeight,
-        bioImageXOffset: content - bioImageWidth, bioImageY, bioTextOffset: 0, bioTextMaxWidth: content,
+        projectLineHeight: reel.pitch, bodyTopOffset: lead, bodyColumnOffset: offset,
+        bodyMaxWidth: measure, sideOutset: 0, skillsInset: 0, bioLines, bioLineHeight, bioImageWidth, bioImageHeight,
+        bioImageXOffset: columns ? 0 : (content - bioImageWidth) * (axis ? .5 : 1), bioImageY,
+        bioTextOffset: expand ? 0 : offset, bioTextMaxWidth: expand ? content : measure,
         projectStage: {
-            compact: true, rows: reel.rows, first: reel.first, block: reel.block, panelHeight: reel.block,
+            compact: true, rows: flow?.rows ?? reel.rows, first, block, panelHeight: block,
+            rail: flow?.rail ?? (studio ? { inset, height: film } : undefined),
             previewX: reel.previewX, previewTop: reel.previewTop, topInset: sheetTop,
-            previewWidth: reel.previewWidth, rowWidth, step: reel.step,
-            travel: (projectsData.length - 1) * reel.step,
+            previewWidth: reel.previewWidth, rowWidth, step, travel,
             fontSize: projectFont,
             type: rowWidth === reel.rowWidth ? type : projectTypography(rowWidth, reel.pitch, projectFont, ready),
         },
         modelAnchorY, sectionLines, achievementRows, sections,
-        contentHeight, usableHeight, overflow: Math.max(bioY, contentHeight - usableHeight),
+        contentHeight, usableHeight: bioRoom, overflow: Math.max(bioY, contentHeight - bioRoom),
     };
 }
 
-export function desktopSheetTop(viewportHeight: number, marginY: number) {
-    return viewportHeight / 2 - marginY * CONFIG.detailsLayout.SECTION_TOP_OFF_MULT;
+export function desktopSheetTop(viewportHeight: number, marginY: number, tablet = false) {
+    const lift = tablet ? CONFIG.mobile.STUDIO.VERTICAL_RAIL.TABLET_LIFT : 0;
+    return viewportHeight * (.5 + lift) - marginY * CONFIG.detailsLayout.SECTION_TOP_OFF_MULT;
 }
 
 export function detailsEntryOffset(viewportHeight: number, progress: number) {
@@ -242,11 +328,13 @@ export function calculateDetailsLayout({
     editedPacing = false,
     cvProjects = false,
     projectStops,
+    device,
     portrait: portraitOptions,
     preface: measurePreface,
 }: DetailsLayoutInput): DetailsLayout {
-    if (mobileComposition(viewportWidth, viewportHeight).compact) {
-        return mobileDetailsLayout(viewportWidth, viewportHeight, bioVariant, fontsReady);
+    const { compact, tablet } = mobileComposition(viewportWidth, viewportHeight, device);
+    if (compact) {
+        return mobileDetailsLayout(viewportWidth, viewportHeight, bioVariant, fontsReady, device);
     }
     const { marginX, marginY, extraMarginX } = calculateHeroSafeZone({
         viewportWidth,
@@ -299,8 +387,7 @@ export function calculateDetailsLayout({
         fontsReady,
     );
 
-    const topInset =
-        viewportHeight * -L.TARGET_BASE_Y_MULT + marginY * L.SECTION_TOP_OFF_MULT;
+    const topInset = viewportHeight * (.5 - L.TARGET_BASE_Y_MULT) - desktopSheetTop(viewportHeight, marginY, tablet);
     const bottomInset = marginY * L.SECTION_TOP_OFF_MULT;
     const usableHeight = Math.max(0, viewportHeight - topInset - bottomInset);
     const lead = headingFontSize * L.PROJECT_HEADROOM;
@@ -338,6 +425,10 @@ export function calculateDetailsLayout({
         fontSize,
         type: projectTypography(rowWidth, projectLineHeight, fontSize, fontsReady),
     };
+
+    if (tablet && projectStops === "all" && !cvProjects) {
+        Object.assign(projectStage, verticalRail(viewportWidth, safeWidth, viewportHeight, topInset, headingFontSize, bodyFontSize));
+    }
 
     const sectionLines: Record<DetailsListSectionKey, string[]> = {
         experience: [...DETAILS_SECTION_CONTENT.experience.wideLines],

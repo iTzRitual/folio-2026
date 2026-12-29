@@ -58,6 +58,11 @@ export function Letter({ renderControls, alternatePrint }: {
           <path d="m3 12 6 6L21 6" />
         </svg>
       </button>
+      <div className={styles.profiles}>
+        {links.map(({ label, href }) => (
+          <a key={label} href={href} target="_blank" rel="noreferrer">{label}</a>
+        ))}
+      </div>
     </div>
   );
 

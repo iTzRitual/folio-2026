@@ -79,9 +79,9 @@
 }
 .modal .chat { font-size: clamp(15px, 5.85cqw, 18px) }
 .screen[data-keyboard] .chat {
-  --pad: 16px;
+  --pad: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
   font-size: 17px;
-  padding: env(safe-area-inset-top) 0 10px;
+  padding: env(safe-area-inset-top) 0 12px;
 }
 .screen[data-keyboard] :is(.status, .indicator) { display: none }
 .chat :is(button,a) {
@@ -338,7 +338,17 @@
   .modal .header { padding-block: 1px }
   .modal .header strong { font-size: 12px }
   @media (orientation: landscape) {
-    .modal .suggestions { display: none }
+    .modal .suggestions {
+      flex-shrink: 0;
+      padding-block: 4px 6px;
+      scroll-snap-type: x proximity;
+      scroll-padding-inline: var(--pad);
+    }
+    .modal .suggestions button { padding-inline: .5em; scroll-snap-align: start }
+    .modal .thread:has(+ .suggestions) { flex-direction: column-reverse }
+    .modal .history { padding-block: 4px }
+    .modal .chat .history p { padding: .3em .45em }
+    .modal .chat { padding-bottom: 8px }
   }
   .modal .composer label { padding-left: 6px }
   .modal .composer button { margin: 3px 3px 3px 1px }
@@ -348,10 +358,23 @@
 @container (max-width: 150px) {
   .modal .review a svg { display: none }
 }
+@container (max-height: 360px) {
+  .screen[data-keyboard] .history { padding-block: 6px; gap: 4px }
+  .screen[data-keyboard] .suggestions {
+    flex: none;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: safe end;
+    scrollbar-width: none;
+  }
+  .screen[data-keyboard] .suggestions button { flex: none; padding-inline: .62em }
+}
 @container (max-height: 260px) {
   .screen[data-keyboard] .header { padding-block: 0 }
   .screen[data-keyboard] .suggestions { display: none }
-  .screen[data-keyboard] .history { padding-block: 4px; gap: 4px }
+  .screen[data-keyboard] .thread { flex-direction: column-reverse }
+  .screen[data-keyboard] .history { padding-block: 0 }
+  .screen[data-keyboard] .history p { padding-block: .26em }
   .screen[data-keyboard] .composer textarea { max-height: 1.22em }
 }
 @media (hover: hover) and (pointer: fine) {

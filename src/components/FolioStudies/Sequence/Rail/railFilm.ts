@@ -1,4 +1,5 @@
 import { MathUtils, PlaneGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, Vector4, type Texture } from "three";
+import { CONFIG } from "@/config/constants";
 import { coastRail, curvedRail, RAIL, railModes, type RailMode } from "@/config/studyRail";
 import { curlUniforms } from "@/lib/detailsCurl";
 import { sweepUniforms } from "@/lib/themeSweep";
@@ -27,11 +28,18 @@ export const railDefines: Partial<Record<RailMode, Record<string, number>>> = {
   fold: { FOLDED: 1 }, tide: { TIDE: 1 }, invert: { INVERT: 1 },
 };
 
-export function railFilm() {
+type VerticalPlayback = {
+  path: Float32Array;
+  visible: boolean[];
+  keep: boolean[];
+};
+
+export function railFilm(vertical?: VerticalPlayback) {
   const inversion = createInversion();
   const spine = createSpine();
   const common = {
     ...sweepUniforms, ...curlUniforms,
+    ...(vertical && { uVerticalPath: { value: vertical.path } }),
     uAim: { value: new Vector2() },
     uLane: { value: new Vector3() },
     uSpeed: { value: 0 },
@@ -41,7 +49,8 @@ export function railFilm() {
     uLevel: spine.level,
     uFinish: { value: 0 },
   };
-  const geometry = new PlaneGeometry(1, 1, ...RAIL.surface.segments);
+  const segments = vertical ? CONFIG.mobile.STUDIO.VERTICAL_RAIL.SEGMENTS : RAIL.surface.segments;
+  const geometry = new PlaneGeometry(1, 1, ...segments);
   const items = reel.map(({ project, plates }, i) => plates.map(sample => ({
     slug: project.slug,
     sample,
@@ -75,6 +84,10 @@ export function railFilm() {
   }
 
   function stop() {
+    for (const { uniforms } of items) {
+      uniforms.uPlay.value = 0;
+      uniforms.uLoop.value = uniforms.uPoster.value;
+    }
     inversion.reset();
     for (const loop of loops.values()) loop.dispose();
     loops.clear();
@@ -118,7 +131,7 @@ export function railFilm() {
     }
   }
 
-  function render(mode: RailMode, motion: Transport, dt: number, reduced: boolean, finish: number) {
+  function render(mode: RailMode, motion: Pick<Transport, "speed" | "bend" | "focusX" | "focusY" | "position" | "active">, dt: number, reduced: boolean, finish: number, compact = false) {
     if (style !== mode) resize(mode);
     common.uFinish.value = finish;
     if (mode === "invert") common.uMix.value = inversion.update(motion.speed, dt, reduced);
@@ -151,14 +164,15 @@ export function railFilm() {
             continue;
           }
           let player = loops.get(i);
-          if (reduced || !spine.visible(offset)) {
+          const keep = vertical ? vertical.keep[i] : spine.visible(offset) && (!compact || motion.active === i);
+          if (reduced || !keep) {
             player?.dispose();
             loops.delete(i);
             uniforms.uPlay.value = 0;
             uniforms.uLoop.value = poster;
             continue;
           }
-          const hot = mode === "finite" ? spine.inView(i) : Math.abs(offset) < settings.endLoop;
+          const hot = vertical ? vertical.visible[i] : mode === "finite" ? spine.inView(i) : Math.abs(offset) < settings.endLoop;
           const start = mode === "finite" ? hot : !still && Math.abs(offset) < settings.startLoop;
           if (!player && poster && start) {
             player = clip(i, poster, 0, 0, sample.motion?.src);

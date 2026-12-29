@@ -7,6 +7,7 @@ import { loadSession } from "@/components/Skate/loadSession";
 import { sceneStops } from "@/components/RecordContact/settleScroll";
 import { PASSAGE as P } from "@/config/studyPassage";
 import { SPACE } from "@/config/studySpace";
+import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
@@ -17,7 +18,7 @@ import styles from "./threshold.module.css";
 
 const { aim, reveal } = P;
 
-export function Threshold({ frame, passage }: NotesProps & { passage: Passage }) {
+export function Threshold({ frame, passage, compact = false }: NotesProps & { passage: Passage; compact?: boolean }) {
   const { motion, destination, style } = passage;
   const { action, cue } = P.labels[destination];
   const anchor = useRef<Group>(null);
@@ -29,6 +30,12 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
   const { size, viewport, pxTo3DHeight } = useHeroLayout();
   const { revealProgressRef, loopProgressRef } = useHeroTransition();
   const lenis = useLenis();
+  const { inputMode } = useSceneCapabilities();
+  const touchCue = compact || inputMode === "coarse";
+  const threshold = style && !touchCue ? SPACE.close.fade : reveal.threshold;
+  const origin = useRef({ x: 0, y: 0 });
+  const held = useRef(false);
+  const touching = useRef(false);
   const reduced = usePrefersReducedMotion();
   const preload = () => {
     if (destination === "ride") void loadSession().catch(() => {});
@@ -37,6 +44,15 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
   useEffect(() => {
     const signal = new AbortController();
     const settings = { signal: signal.signal };
+    const clear = () => { held.current = false; };
+    window.addEventListener("pointerdown", clear, { ...settings, capture: true });
+    window.addEventListener("touchstart", clear, { ...settings, capture: true, passive: true });
+    window.addEventListener("click", event => {
+      if (!held.current || !event.detail) return;
+      clear();
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, { ...settings, capture: true });
     window.addEventListener("blur", motion.cancel, settings);
     window.addEventListener("keydown", event => {
       if (event.key === "Escape") motion.cancel();
@@ -51,6 +67,7 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
   const jump = useCallback(() => {
     const spacer = document.querySelector<HTMLElement>("[data-record-distance]");
     if (!spacer || rootScrollLock.active) return false;
+    held.current = touching.current && !last.current.direct;
     const { desk } = sceneStops(spacer);
     if (lenis?.limit) lenis.scrollTo(desk, { immediate: true, force: true });
     else window.scrollTo({ top: desk, behavior: "instant" });
@@ -63,11 +80,11 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
     const hit = target.current;
     if (!node || !f || !hit) return;
     const info = last.current;
-    const enabled = f.entry > aim.enter && f.progress < (style ? SPACE.close.fade : reveal.threshold) && f.alpha > aim.enter
-      && loopProgressRef.current === 0 && !rootScrollLock.active && passage.ready();
+    const enabled = f.entry > aim.enter && f.progress < threshold && f.alpha > aim.enter
+      && loopProgressRef.current === 0 && !rootScrollLock.active && (compact || passage.ready());
     const arrived = revealProgressRef.current >= reveal.unlock;
     if (motion.phase === "rest") info.direct = false;
-    const instant = reduced || info.direct;
+    const instant = compact || reduced || info.direct;
     motion.step(delta, instant, enabled, arrived, jump);
     const visible = enabled && !motion.covered;
     if (hit.hidden === visible) hit.hidden = !visible;
@@ -88,6 +105,7 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
         info.radius = radius;
       }
       if (info.charge !== motion.charge) {
+        if (touchCue) hit.style.setProperty("--charge", String(motion.charge));
         if (style) hit.dataset.charge = String(motion.charge);
         else if (indicator.current) indicator.current.style.strokeDashoffset = String(1 - motion.charge);
         info.charge = motion.charge;
@@ -103,14 +121,21 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
       <PortfolioHtml center className="pointer-events-none" zIndexRange={[5, 5]}>
         <button ref={target} hidden type="button" className={styles.target}
           aria-label={action} data-passage={destination} data-transition={style}
-          data-scene-action={style ? action : undefined} data-scene-hold={style ? cue : undefined}
+          data-scene-action={style && !touchCue ? action : undefined} data-scene-hold={style ? cue : undefined}
           onPointerEnter={event => { last.current.over = event.pointerType !== "touch"; preload(); }}
           onPointerLeave={() => { last.current.over = false; }}
           onFocus={event => { last.current.key = event.currentTarget.matches(":focus-visible"); preload(); }}
           onBlur={() => { last.current.key = false; motion.release(); }}
+          onContextMenu={event => { if (touchCue) event.preventDefault(); }}
+          onPointerMove={event => {
+            if (event.pointerType !== "touch" || motion.phase !== "charge") return;
+            if (Math.hypot(event.clientX - origin.current.x, event.clientY - origin.current.y) > 10) motion.cancel();
+          }}
           onPointerDown={event => {
             if (!event.isPrimary || event.button !== 0) return;
-            event.preventDefault();
+            touching.current = event.pointerType === "touch";
+            origin.current = { x: event.clientX, y: event.clientY };
+            if (event.pointerType !== "touch") event.preventDefault();
             event.currentTarget.setPointerCapture(event.pointerId);
             if (passage.foreground && motion.charge === 0) {
               const rect = event.currentTarget.getBoundingClientRect();
@@ -130,6 +155,11 @@ export function Threshold({ frame, passage }: NotesProps & { passage: Passage })
             motion.begin(true);
           }}
         >
+          {style && touchCue && (
+            <span aria-hidden="true" className={styles.cue}>
+              <span data-fill={`[ ${cue} ]`}>[ {cue} ]</span>
+            </span>
+          )}
           {!style && <svg width="100%" height="100%" viewBox="0 0 100 100" aria-hidden="true">
             <circle cx="50" cy="50" r="48" strokeOpacity=".22" />
             <circle ref={indicator} cx="50" cy="50" r="48" pathLength="1" strokeDasharray="1" strokeDashoffset="1" />

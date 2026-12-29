@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, type ComponentType } from "react";
+import type { StudioDevice } from "@/lib/mobileComposition";
 import type { Texture } from "three";
 import type { CvFilmProps, FeaturedProjectsProps } from "@/components/ProjectDirections/types";
 import type { LoaderProps } from "@/components/Loader";
@@ -16,6 +17,8 @@ import type imprint from "@/components/FolioStudies/Imprint";
 type StudyFilm = ComponentType<CvFilmProps & { layout: DetailsLayout }>;
 
 export interface FolioStudy {
+  device?: StudioDevice;
+  projectIndex?: { read: () => number; publish: (index: number) => void };
   Loading?: ComponentType<LoaderProps>;
   entryProgress?: {
     read(): number;

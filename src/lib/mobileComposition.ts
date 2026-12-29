@@ -3,24 +3,52 @@ import { projectsData } from "@/data/content";
 
 const M = CONFIG.mobile;
 
-export function mobileComposition(width: number, height: number) {
-  const compact = width <= M.MAX_WIDTH || (width <= 1200 && width / height < 1.15);
+export type StudioDevice = {
+  variant: "a" | "b" | "pick";
+  touch?: boolean;
+  ribbon?: "soft" | "deep";
+  safe: { top: number; side: number; bottom: number };
+};
+
+const S = M.STUDIO;
+
+export function mobileComposition(width: number, height: number, device?: StudioDevice) {
+  const compact = width <= M.MAX_WIDTH || (width <= 1200 && width / height < 1.15) ||
+    (!!device && width <= S.LANDSCAPE_WIDTH && height <= S.LANDSCAPE_HEIGHT);
+  const tablet = !compact && !!device?.touch && width <= S.VERTICAL_RAIL.TABLET_MAX_WIDTH && height >= S.VERTICAL_RAIL.TABLET_MIN_HEIGHT;
   const horizontal = width > height * 1.22;
-  const edge = width * M.EDGE;
+  const studio: StudioDevice | undefined = !compact || !device ? undefined : device.variant !== "pick" ? device : {
+    ...device, variant: width >= S.COLUMN_WIDTH && width < height ? "b" : "a",
+  };
+  const edge = Math.max(width * M.EDGE, studio ? studio.safe.side + S.SAFE_GAP : 0);
   const content = width - edge * 2;
-  const top = Math.min(M.TOP, height * .068);
+  const top = Math.max(Math.min(M.TOP, height * .068), studio ? studio.safe.top + S.HEADER_TARGET / 2 + 2 : 0);
+  const bottom = Math.max(Math.min(height * .068, 54), studio ? studio.safe.bottom + S.HEADER_TARGET / 2 : 0);
+  const header = Math.max(S.HEADER_MIN, Math.min(S.HEADER_MAX, width * .039, height * .043));
+  const body = Math.max(S.BODY_MIN, Math.min(S.BODY_MAX, content * .05, height * .043));
+  const columns = studio?.variant === "b" && width >= S.COLUMN_WIDTH;
+  const offset = studio?.variant === "b" ? content * (columns ? S.COLUMN : S.INDENT) : 0;
+  const quote = Math.min(body, (content - offset) / 16.4);
+  if (studio) {
+    const masthead = top + Math.max(26, Math.min(50, height * .053));
+    const signature = Math.min((content - 128) / 8.25, content * .07, height * .061, 48);
+    const sheetTop = masthead + signature + Math.max(quote * 3.5, Math.min(height * S.QUOTE_ROOM, quote * 7));
+    return { compact, tablet, horizontal, top, bottom, header, body, quote, columns, offset, edge, content, masthead, signature, sheetTop, studio };
+  }
   const masthead = top + Math.max(26, Math.min(42, height * .044));
   const signature = Math.min(content * .079, height * .055);
   const sheetTop = masthead + signature + Math.min(height * .092, 86);
-  return { compact, horizontal, top, edge, content, masthead, signature, sheetTop };
+  return { compact, tablet, horizontal, top, bottom, header, body, quote, columns, offset, edge, content, masthead, signature, sheetTop, studio };
 }
 
 export function portraitDesk(width: number, height: number) {
-  return width < height && mobileComposition(width, height).compact;
+  const phone = width > height && width <= S.LANDSCAPE_WIDTH && height <= S.LANDSCAPE_HEIGHT &&
+    typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+  return phone || (width < height && mobileComposition(width, height).compact);
 }
 
-export function projectReel(width: number, height: number) {
-  const page = mobileComposition(width, height);
+export function projectReel(width: number, height: number, device?: StudioDevice) {
+  const page = mobileComposition(width, height, device);
   const side = page.horizontal;
   const minPitch = CONFIG.detailsLayout.PROJECT_ROW_MIN_PX;
   const heading = Math.min(42, width * .086, height * .071);

@@ -88,10 +88,11 @@ export function Details({
   const coursesHeadingRef = useRef<Group>(null);
   const bioRef = useRef<Group>(null);
   const [search] = useState(() => typeof window !== "undefined" ? window.location.search : "");
-  const mobile = mobileComposition(size.width, size.height);
+  const study = useFolioStudy();
+  const device = study?.device;
+  const mobile = mobileComposition(size.width, size.height, device);
   const direction = mobile.compact ? null : projectDirection(search);
   const editedPacing = previewPacing(search);
-  const study = useFolioStudy();
   const projectStops = study?.projectStops;
   const portrait = prefersReducedMotion ? undefined : study?.portrait;
   const preface = study?.composition?.preface;
@@ -106,10 +107,11 @@ export function Details({
         editedPacing,
         cvProjects: direction === "cv",
         projectStops,
+        device,
         bioVariant,
         fontsReady,
       }),
-    [size.width, size.height, bioVariant, fontsReady, editedPacing, direction, portrait, preface, projectStops],
+    [size.width, size.height, bioVariant, fontsReady, editedPacing, direction, portrait, preface, projectStops, device],
   );
 
   const headingSize = layout.headingFontSize * pxTo3DWidth;
@@ -122,7 +124,7 @@ export function Details({
   const quietCopy = !!direction && editedPacing && !prefersReducedMotion;
   const sectionTop = mobile.compact
     ? viewport.height / 2 - mobile.sheetTop * pxTo3DHeight - targetBaseY
-    : desktopSheetTop(viewport.height, marginY);
+    : desktopSheetTop(viewport.height, marginY, mobile.tablet);
 
   const sectionY = (key: DetailsSectionKey) => {
     const offsets = layout.sections[key];
@@ -309,7 +311,7 @@ export function Details({
     pxTo3DWidth,
   };
 
-  const standardPreview = direction === "a" || (!direction && (!study?.Projects || layout.projectStage.compact));
+  const standardPreview = direction === "a" || (!direction && (!study?.Projects || (layout.projectStage.compact && !device)));
   const content = (
     <group
       position={[0, -sectionTravel, CONFIG.scene.DETAILS_GROUP_Z]}
@@ -419,7 +421,7 @@ export function Details({
         textX={leftX + layout.bioTextOffset * pxTo3DWidth}
         headingFontSize={headingSize}
         bodyFontSize={bodySize}
-        bodyLineHeight={bodyLineHeight}
+        bodyLineHeight={(layout.bioLineHeight ?? layout.bodyLineHeight) * pxTo3DHeight}
         pxTo3DWidth={pxTo3DWidth}
         startTrigger={startTrigger && !!revealed.bio}
       />

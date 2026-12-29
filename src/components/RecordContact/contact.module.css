@@ -45,6 +45,7 @@
   height: 100%;
   opacity: var(--flat, 1);
 }
+.profiles { display: none }
 .profile {
   top: 164px;
   height: 27px;
@@ -139,6 +140,28 @@
 @media (max-height: 520px) {
   .download, .copy { height: 44px }
 }
+@media (width < 990px), (height < 570px), (aspect-ratio < 6/5), (pointer: coarse) {
+  .actions[data-messages] :is(.profile, .printedEmail) { display: none }
+  .controls:has([aria-controls="contact-messages"]:not([aria-expanded=true])) .profiles {
+    grid-column: 1 / -1;
+    display: flex;
+    align-self: stretch;
+    justify-self: stretch;
+    justify-content: space-between;
+    color: #fff;
+    font-size: 15px;
+    text-shadow: 0 1px 3px #000;
+  }
+  .profiles a {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+    touch-action: manipulation;
+  }
+}
 @media (width < 990px), (height < 570px), (aspect-ratio < 6/5) {
   .actions[data-messages] {
     pointer-events: none;
@@ -152,16 +175,18 @@
   .controls:has([aria-controls="contact-messages"]) {
     position: fixed;
     left: 50%;
-    top: max(var(--preview-toolbar, 0px), min(85px, clamp(14px, 14dvh - 60px, 7dvh)));
+    top: max(var(--preview-toolbar, 0px), env(safe-area-inset-top) + clamp(8px, 10dvh - 45px, 7dvh));
+    row-gap: 8px;
     bottom: auto;
     transform-origin: 50% 50%;
     transform: translate(-50%, calc((1 - var(--presence, 0)) * 14px)) rotate(-1.55deg) scale(var(--preview-fit, 1));
   }
   @media (aspect-ratio >= 26/25) {
     .controls:has([aria-controls="contact-messages"]) {
-      left: 72%;
-      top: 50%;
-      transform: translate(-50%, -50%) rotate(-2.35deg);
+      left: min(74%, 100% - 130px - env(safe-area-inset-right));
+      top: auto;
+      bottom: max(5dvh, env(safe-area-inset-bottom) + 6px);
+      transform: translateX(-50%) rotate(-2.35deg);
     }
   }
 }

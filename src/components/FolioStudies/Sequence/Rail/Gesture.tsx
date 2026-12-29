@@ -4,6 +4,7 @@ import { Vector3, type Group } from "three";
 import { PortfolioHtml } from "@/components/PortfolioHtml";
 import { foldStep } from "./fold";
 import { arcStep } from "./arcStep";
+import { CONFIG } from "@/config/constants";
 import { curvedRail, RAIL } from "@/config/studyRail";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { caseStudyStage } from "@/lib/caseStudyStage";
@@ -119,13 +120,17 @@ export function Gesture({ grid, motion, gate, spine, coast }: Props) {
             if (coast && e.pointerType !== "mouse") {
               if (pointer.current !== e.pointerId) return;
               const dy = Math.abs(e.clientY - press.current.y);
-              if (!motion.dragging && dy >= RAIL.motion.threshold && dy > Math.abs(e.clientX - press.current.x)) {
+              const dx = Math.abs(e.clientX - press.current.x);
+              if (!motion.dragging && dy >= RAIL.motion.threshold && dy > dx) {
                 cancel();
                 return;
               }
+              if (!motion.dragging && dx < dy * 1.3) return;
             }
             if (fold || curvedRail(grid.mode)) motion.aim((e.clientX - size.width * (spine?.focus ?? .5)) / width, 1 - 2 * e.nativeEvent.offsetY / height);
-            const drag = pointer.current === e.pointerId && motion.pull(e.clientX, e.timeStamp, width);
+            const travel = grid.compact && coast && e.pointerType === "touch"
+              ? Math.min(width, size.width * CONFIG.mobile.STUDIO.RAIL.swipe) : width;
+            const drag = pointer.current === e.pointerId && motion.pull(e.clientX, e.timeStamp, travel);
             const dir = direction(e.clientX, e.nativeEvent.offsetY);
             if (e.pointerType === "mouse") coast?.inspect(e.movementX, e.movementY, dir === null ? null : motion.active + dir);
             const open = coast ? dir === 0 : !!dir;

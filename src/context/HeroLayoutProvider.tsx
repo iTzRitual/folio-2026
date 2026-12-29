@@ -1,3 +1,4 @@
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { mobileComposition } from "@/lib/mobileComposition";
 import { useThree } from "@react-three/fiber";
 import { ReactNode, useMemo } from "react";
@@ -22,6 +23,7 @@ export function HeroLayoutProvider({
   startAnimation,
 }: HeroLayoutProviderProps) {
   const { size } = useThree();
+  const device = useFolioStudy()?.device;
   const viewport = useMemo(() => {
     const height = 2 * Math.tan(CONFIG.scene.CAMERA_FOV * Math.PI / 360) * CONFIG.scene.CAMERA_REST_Z;
     return { width: height * size.width / size.height, height };
@@ -40,7 +42,7 @@ export function HeroLayoutProvider({
       viewportHeight: size.height,
     });
 
-    const mobile = mobileComposition(size.width, size.height);
+    const mobile = mobileComposition(size.width, size.height, device);
     const marginX = (mobile.compact ? mobile.edge : marginXPx) * pxTo3DWidth;
     const marginY = marginYPx * pxTo3DHeight;
     const extraMarginX = extraMarginXPx * pxTo3DWidth;
@@ -56,7 +58,8 @@ export function HeroLayoutProvider({
 
     const contentWidth = viewport.width - 2 * marginX;
     const titleFontSize = contentWidth * CONFIG.heroLayout.TITLE_FONT_SIZE;
-    const titleSettledFontSize = titleFontSize * CONFIG.title.TARGET_SCALE;
+    const signature = mobile.tablet ? CONFIG.mobile.STUDIO.VERTICAL_RAIL.TABLET_SIGNATURE : 1;
+    const titleSettledFontSize = titleFontSize * CONFIG.title.TARGET_SCALE * signature;
     const titleY =
       -viewport.height / 2 +
       marginY +
@@ -97,7 +100,7 @@ export function HeroLayoutProvider({
       grabAreaRadius,
       stickyAreaRadius,
     };
-  }, [viewport, size]);
+  }, [viewport, size, device]);
 
   const animationValue: AnimationContextType = useMemo(
     () => ({

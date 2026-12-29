@@ -32,20 +32,20 @@ export function FeaturedProjects(props: FeaturedProjectsProps) {
   const reduced = usePrefersReducedMotion();
   const lenis = useLenis();
   const visited = useRef(false);
-  const { Projects, projectAnchor } = useFolioStudy() ?? {};
+  const { Projects, projectAnchor, device } = useFolioStudy() ?? {};
   const previousTravel = useRef(layout.projectStage.travel);
 
   useEffect(() => {
     const previous = previousTravel.current;
     const travel = layout.projectStage.travel;
     previousTravel.current = travel;
-    if (!projectAnchor || !ready || previous === travel) return;
+    if (device || !projectAnchor || !ready || previous === travel) return;
     const start = scrollTimeline(size.height, 0, false).transition + layout.sections.projects.headingY;
     const offset = window.scrollY - start;
     if (offset <= travel || offset > previous + size.height * .5) return;
     if (lenis) lenis.scrollTo(start + travel, { immediate: true });
     else window.scrollTo(0, start + travel);
-  }, [projectAnchor, ready, layout, lenis, size.height]);
+  }, [projectAnchor, ready, layout, lenis, size.height, device]);
 
   useEffect(() => {
     if ((!direction && !projectAnchor) || visited.current || location.hash !== "#projects") return;
@@ -61,7 +61,7 @@ export function FeaturedProjects(props: FeaturedProjectsProps) {
     return () => cancelAnimationFrame(frame);
   }, [projectAnchor, direction, layout, lenis, ready, reduced, size.height]);
 
-  if (Projects && !direction && !layout.projectStage.compact) {
+  if (Projects && !direction && (!layout.projectStage.compact || layout.projectStage.rail)) {
     return <Suspense fallback={null}><Projects {...props} /></Suspense>;
   }
 

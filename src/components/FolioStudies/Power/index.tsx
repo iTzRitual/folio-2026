@@ -6,6 +6,7 @@ import { OFFSET } from "@/config/studyOffset";
 import { POWER } from "@/config/studyPower";
 import { SIGNATURE } from "@/config/studySignature";
 import { SPACE } from "@/config/studySpace";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { heroContent } from "@/data/content";
 import type { OpeningProps } from "../Entrance";
 import { smooth, type SignatureLayout } from "../Entrance/signature";
@@ -28,6 +29,7 @@ export function PowerSpace(props: OpeningProps) {
 }
 
 export default function Power({ space, ...props }: OpeningProps & { space?: boolean }) {
+  const device = useFolioStudy()?.device;
   const backdrop = space ? SPACE.signal.paper : travel.paper;
   const meterStyle = {
     top: `${OFFSET.footer * 100}%`,
@@ -95,7 +97,7 @@ export default function Power({ space, ...props }: OpeningProps & { space?: bool
     if (prev.layout !== layout) plate.current!.setAttribute("transform", plateTransform(layout));
     else if (prev.reveal === reveal && prev.split === split) return;
 
-    const frame = space ? spacePose(layout, reveal, split) : powerPose(layout, reveal, split);
+    const frame = space ? spacePose(layout, reveal, split, device) : powerPose(layout, reveal, split);
     given.current!.setAttribute("transform", printWord(frame.first));
     family.current!.setAttribute("transform", printWord(frame.last));
     prev.layout = layout;

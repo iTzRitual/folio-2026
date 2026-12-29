@@ -1,4 +1,5 @@
 import { MathUtils } from "three";
+import { CONFIG } from "@/config/constants";
 import { RAIL, railModes, type RailMode } from "@/config/studyRail";
 import type { DetailsLayout } from "@/lib/detailsLayout";
 import { arcPoint } from "./arcStep";
@@ -10,16 +11,18 @@ const mod = MathUtils.euclideanModulo;
 export function railLayout(layout: DetailsLayout, width: number, mode: RailMode) {
   const { bodyFontSize: em, headingFontSize: heading, projectStage: stage } = layout;
   const { aspect, size, gap } = railModes[mode];
-  const top = heading * L.head;
-  const foot = em * L.foot;
+  const mobile = CONFIG.mobile.STUDIO.RAIL;
+  const inset = stage.rail?.inset ?? 0;
+  const top = stage.rail?.flow ? stage.first - stage.rail.height * .5 : inset + heading * (stage.rail ? mobile.head : L.head);
+  const foot = em * (stage.rail ? mobile.foot : L.foot);
   const room = stage.panelHeight - em * L.clearance;
   const maxHeight = (mode === "finite" ? Math.min(room, layout.usableHeight) : room) - top - foot - em * L.bottom;
-  const height = Math.min(maxHeight, stage.block * L.maxScale, width * size / aspect);
+  const height = stage.rail?.height ?? Math.min(maxHeight, stage.block * L.maxScale, width * size / aspect);
   const step = height * (aspect + gap);
   const film = mode === "arc" || mode === "invert" ? 2 * step * arcPoint(.5 * aspect / (aspect + gap), 0) : height * aspect;
   const y = top + height + foot;
   const arrow = L.arrows * em;
-  return { mode, width, em, top, y, heading, height, film, step, arrow, bottom: y + L.bottom * em };
+  return { mode, width, em, inset, compact: !!stage.rail, top, y, heading, height, film, step, arrow, bottom: y + L.bottom * em };
 }
 
 export type RailLayout = ReturnType<typeof railLayout>;

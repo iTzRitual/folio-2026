@@ -1,3 +1,11 @@
+import { sampleVertical, verticalPath } from "@/components/FolioStudies/Sequence/Rail/verticalPath";
+import { projectScroll } from "@/lib/projectScroll";
+import { readingPosition } from "@/lib/readingPosition";
+import { phoneLanding } from "@/components/RecordContact/settleScroll";
+import { typeset } from "@/components/FolioStudies/Entrance/signature";
+import { spacePose } from "@/components/FolioStudies/Power/motion";
+import { studioTitle } from "@/components/FolioStudies/Space/layout";
+import { SPACE } from "@/config/studySpace";
 import { projectProjection } from "@/lib/projectGallery";
 import { cornerLayout } from "@/components/FolioStudies/Sequence/Corner/layout";
 import { advance, createTurn } from "@/components/FolioStudies/Sequence/Corner/turn";
@@ -51,6 +59,143 @@ import { createProjectFlight, advanceProjectFlight, projectOffset, projectPlayba
 import { checkDetailsLayout, detailsLayoutViewports } from "./details-layout-contract";
 
 console.log(checkDetailsLayout());
+
+const touchScreen = (width: number, height: number) => ({
+    width, height,
+    layout: calculateDetailsLayout({
+        viewportWidth: width, viewportHeight: height, projectStops: "all",
+        device: { variant: "pick", safe: { top: 0, bottom: 0, side: 0 }, touch: true },
+    }),
+});
+
+for (const [width, height] of [[320, 568], [390, 844], [430, 932], [744, 1133], [768, 1024],
+    [820, 1180], [1024, 1366], [1180, 820], [1366, 1024]]) {
+    const portrait = touchScreen(width, height);
+    const rotated = touchScreen(height, width);
+    const { projectStage: stage, sections, projectLineHeight } = portrait.layout;
+    const rail = stage.rail;
+    assert.ok(rail?.flow);
+    const { span, label, focus } = rail.flow;
+    const filmWidth = rail.height * railModes[featuredRail.mode].aspect;
+    assert.ok(filmWidth <= width && filmWidth > width * .55);
+    assert.ok(stage.first + rail.height / 2 + label * 1.8 < span);
+    assert.ok(stage.step >= rail.height + label * 3);
+    assert.ok(sections.projects.bottomY < sections.achievements.headingY);
+    const last = projectsData.length - 1;
+    for (let i = 0; i <= last; i++) {
+        const distance = stage.step * i - focus;
+        const scroll = projectScroll(distance, stage, projectLineHeight, last, -1);
+        assert.equal(scroll.offset, 0);
+        assert.equal(scroll.index, i);
+        const at = sections.projects.headingY + height * (CONFIG.scrollTimeline.VIEWPORTS - 1) + distance;
+        const y = readingPosition(portrait, rotated, at, i)!;
+        const next = rotated.layout.projectStage;
+        const offset = y - width * (CONFIG.scrollTimeline.VIEWPORTS - 1) - rotated.layout.sections.projects.headingY;
+        assert.equal(projectScroll(offset, next, rotated.layout.projectLineHeight, last, -1).index, i);
+    }
+    for (const deep of [false, true]) {
+        const path = verticalPath(false, span / filmWidth, deep);
+        const still = verticalPath(true, span / filmWidth, deep);
+        for (const x of [-.5, 0, .5]) {
+            let previous = -Infinity;
+            for (let row = 0; row <= 100; row++) {
+                const t = row / 100;
+                const p = sampleVertical(path, t, x);
+                const y = t * span - p.lift * filmWidth;
+                assert.ok(y > previous && Math.abs(p.x) <= .501);
+                assert.ok(p.scale > .72 && p.scale <= 1);
+                assert.ok(p.baseline <= p.lift + 1e-6);
+                const flat = sampleVertical(still, t, x);
+                assert.ok(flat.x === x && flat.lift === 0 && flat.scale === 1);
+                previous = y;
+            }
+        }
+        assert.equal(sampleVertical(path, .5, 0).scale, 1);
+        assert.ok(sampleVertical(path, 0, 0).x < 0 && sampleVertical(path, 1, 0).x > 0);
+    }
+}
+for (const [width, height] of [[1024, 768], [1180, 820], [1280, 720], [1366, 1024]]) {
+    const { projectStage: tablet } = touchScreen(width, height).layout;
+    const { projectStage: desktop } = calculateDetailsLayout({
+        viewportWidth: width, viewportHeight: height, projectStops: "all",
+    });
+    assert.ok(tablet.rail?.flow);
+    assert.ok(tablet.rail.height >= height * .5);
+    assert.ok(tablet.topInset < desktop.topInset);
+    assert.ok(tablet.topInset + tablet.block <= height * (1 - CONFIG.detailsCurl.RADIUS_MULT) + .001);
+    assert.equal(desktop.rail?.flow, undefined);
+}
+assert.equal(touchScreen(844, 390).layout.projectStage.rail?.flow, undefined);
+assert.equal(touchScreen(1600, 900).layout.projectStage.rail, undefined);
+
+for (const [width, height] of detailsLayoutViewports) {
+    const view = { viewportWidth: width, viewportHeight: height, projectStops: railModes[featuredRail.mode].stops };
+    for (const variant of ["a", "b", "pick"] as const) {
+        const safe = width < height ? { top: 47, bottom: 34, side: 0 } : { top: 0, bottom: 21, side: 47 };
+        const device = { variant, safe };
+        const layout = calculateDetailsLayout({ ...view, device });
+        if (!layout.projectStage.compact) {
+            assert.deepEqual(layout, calculateDetailsLayout(view));
+            continue;
+        }
+        const { page, x, y, surnameX, surnameY, size, glassHeight, glassX } = studioTitle(width, height, device);
+        const pose = spacePose(typeset(width, height), SPACE.signal.open[1], 1, device);
+        for (const [word, left, baseline] of [[pose.first, x, y], [pose.last, surnameX, surnameY]] as const) {
+            assert.ok(Math.abs(word.x - left) < .001 && Math.abs(word.y - baseline) < .001);
+            assert.ok(Math.abs(word.size - size) < .001);
+        }
+        assert.ok(page.edge >= safe.side && page.top >= safe.top + 22 && page.bottom >= safe.bottom + 22);
+        assert.ok(page.sheetTop > page.masthead + page.signature + page.quote * (1 + BYLINE.leading));
+        assert.ok(glassHeight >= 48 && glassX > page.edge && glassX < width - page.edge);
+        assert.equal(layout.sectionLines.skills.length, 0);
+        const rail = railLayout(layout, page.content, featuredRail.mode);
+        const stage = layout.projectStage;
+        assert.ok(rail.compact && rail.top + rail.height + rail.em * 2 <= layout.usableHeight + 1);
+        assert.equal(stage.travel, (projectsData.length - 1) * stage.step);
+        assert.equal(stage.topInset, page.sheetTop);
+        assert.ok(layout.sections.achievements.headingY > layout.sections.projects.bottomY);
+        assert.ok(layout.contentHeight <= layout.overflow + layout.usableHeight + .001);
+        assert.equal(layout.overflow / height, calculateDetailsOverflowViewports({ ...view, device }));
+    }
+}
+
+for (const variant of ["a", "b", "pick"] as const) {
+    const device = { variant, safe: { top: 0, side: 0, bottom: 0 } };
+    const page = (width: number, height: number) => ({
+        width, height, layout: calculateDetailsLayout({ viewportWidth: width, viewportHeight: height, device, projectStops: "all" }),
+    });
+    const phone = page(390, 844);
+    const tablet = page(820, 1180);
+    for (const current of [phone, tablet]) {
+        const { width, height } = current;
+        const before = current.layout;
+        const start = height * (CONFIG.scrollTimeline.VIEWPORTS - 1);
+        for (const next of [page(height, width), page(width, height - 76)]) {
+            const after = next.layout;
+            const offset = next.height * (CONFIG.scrollTimeline.VIEWPORTS - 1);
+            for (const id of ["experience", "achievements", "education", "courses", "bio"] as const) {
+                const y = start + before.sections[id].headingY;
+                const result = readingPosition(current, next, y)!;
+                const target = offset + after.sections[id].headingY;
+                assert.ok(Math.abs(result - target) < 1, JSON.stringify({ variant, width, id, result, target, before: before.overflow, after: after.overflow }));
+            }
+            const pinned = start + before.sections.projects.headingY + before.projectStage.step * 2;
+            const mapped = readingPosition(current, next, pinned, 4)!;
+            assert.equal(Math.round((mapped - offset - after.sections.projects.headingY) / after.projectStage.step), width === next.width ? 2 : 4);
+        }
+    }
+    if (variant === "pick") {
+        assert.equal(studioTitle(390, 844, device).axis, true);
+        assert.equal(studioTitle(820, 1180, device).axis, false);
+        assert.equal(page(1180, 820).layout.projectStage.compact, false);
+    }
+}
+const stops = { bio: 100, phone: 610, desk: 1100, cv: 1800 };
+assert.equal(phoneLanding(220, 1, stops), stops.phone);
+assert.equal(phoneLanding(720, 1, stops), stops.desk);
+assert.equal(phoneLanding(490, -1, stops), stops.bio);
+assert.equal(phoneLanding(960, -1, stops), stops.phone);
+assert.equal(phoneLanding(610, 1, stops), undefined);
 
 for (const title of titles) for (const field of fields) for (const screen of screens) for (const line of lines) {
     assert.deepEqual(readEdition(["mix", title, field, screen, line].join("-")), { title, field, screen, line });

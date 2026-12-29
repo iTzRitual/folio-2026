@@ -8,6 +8,7 @@ const { DESK_STOP } = CONFIG.workstation;
 
 export function createDeskStop() {
   let top = Infinity;
+  let phone = Infinity;
   let contact = Infinity;
   let touchMin = -Infinity;
   let touchMax = Infinity;
@@ -112,6 +113,10 @@ export function createDeskStop() {
     const start = window.scrollY;
     touchMin = start > top + 1 || (start >= top - 1 && cameraReturning()) ? top : -Infinity;
     touchMax = start < top - 1 ? top : start < contact - 1 ? contact : Infinity;
+    if (phone < top && !(event.target instanceof Element && event.target.closest("[data-passage]"))) {
+      if (start < phone - 1) touchMax = phone;
+      if (start > phone + 1 && start <= top + 1) touchMin = Math.max(touchMin, phone);
+    }
     touchUntil = Infinity;
   }
 
@@ -137,8 +142,9 @@ export function createDeskStop() {
     };
   }
 
-  function measure(start: number, end: number) {
-    if (top === start && contact === end) return;
+  function measure(start: number, end: number, pause = start) {
+    if (top === start && contact === end && phone === pause) return;
+    phone = pause;
     contact = end;
     top = start;
     previousY = window.scrollY;
@@ -155,7 +161,7 @@ export function createDeskStop() {
       onArrival();
       approaching = false;
     }
-    if (touching && !rootScrollLock.active) {
+    if (touching && !rootScrollLock.active && !lenis?.userData.resizeScene) {
       const stop = Math.max(touchMin, Math.min(touchMax, y));
       if (y !== stop) {
         if (lenis) lenis.scrollTo(stop, { immediate: true });

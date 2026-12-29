@@ -3,7 +3,7 @@
 import { Canvas, flushSync as flushScene, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { flushSync as flushCanvas } from "react-dom";
 import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { PMREMGenerator, WebGLRenderer, type WebGLRendererParameters } from "three";
+import { type Group, PMREMGenerator, WebGLRenderer, type WebGLRendererParameters } from "three";
 import Model from "./Model";
 import { HeroText } from "./HeroText";
 import { Header } from "./Header";
@@ -38,6 +38,8 @@ import { useStableSceneViewport } from "@/hooks/useStableSceneViewport";
 import { SceneMotionProvider } from "@/context/SceneMotionContext";
 import { SceneVisibilityContext } from "@/context/SceneVisibilityContext";
 import { OrbitSignalContext, useOrbitSignal } from "@/context/OrbitSignalContext";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { PhoneReveal } from "./Mobile/PhoneReveal";
 import { portraitDesk } from "@/lib/mobileComposition";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { bioImage, PROJECT_ORBIT_MEDIA } from "@/data/content";
@@ -138,6 +140,9 @@ function SceneContent({
 }) {
   useStableSceneViewport();
   const workstationReady = useRef(false);
+  const page = useRef<Group>(null);
+  const reduced = usePrefersReducedMotion();
+  const mobile = useThree(state => portraitDesk(state.size.width, state.size.height));
   const workstationPreview = useRef<WorkstationPreview | null>(null);
   const loopView = useMemo(() => new LoopView(), []);
 
@@ -156,17 +161,23 @@ function SceneContent({
 
               <Suspense fallback={null}>
                 <WorkstationScene readyRef={workstationReady} previewRef={workstationPreview} loopView={loopView} redraw={redraw} onProgress={onWorkstationProgress} onFailure={onFailure}>
-                  <directionalLight intensity={3} position={[0, 3, 2]} />
-                  <Model isDebug={isDebug} />
-
-                  <Header />
-                  <HeroText />
-                  <Details bioVariant={bioVariant} />
-                  <CurlEdgeFade />
-                  <CaseStudyScene />
+                  <group ref={page}>
+                    <directionalLight intensity={3} position={[0, 3, 2]} />
+                    <Model isDebug={isDebug} />
+                    <Header />
+                    <HeroText />
+                    <Details bioVariant={bioVariant} />
+                    <CurlEdgeFade />
+                    <CaseStudyScene />
+                  </group>
                   <SceneReady onReady={onReady} />
                 </WorkstationScene>
               </Suspense>
+              {reduced && mobile && (
+                <Suspense fallback={null}>
+                  <PhoneReveal still={page} scale={2} />
+                </Suspense>
+              )}
               <PortfolioEffects previewRef={workstationPreview} loopView={loopView} redraw={redraw} />
             </CaseStudyProvider>
           </ProjectHoverProvider>

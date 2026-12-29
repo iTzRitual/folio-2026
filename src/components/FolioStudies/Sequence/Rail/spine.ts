@@ -1,4 +1,5 @@
 import { MathUtils } from "three";
+import { CONFIG } from "@/config/constants";
 import { RAIL, railModes } from "@/config/studyRail";
 import { projectProjection } from "@/lib/projectGallery";
 import { reel } from "./materials";
@@ -82,10 +83,17 @@ export function createSpine() {
     level.value = straighten;
     mirror.value = finite ? smoothstep(position / Math.max(1, last), C.transferStart, C.transferEnd) : 0;
     const margin = (1 - grid.width * projectProjection / width) / 2;
-    const slope = finite ? clamp((aspect + gap) * C.maxStretch / full, C.minSlope, C.slope) : C.slope;
+    const slope = grid.compact ? clamp((aspect + gap) / full, CONFIG.mobile.STUDIO.RAIL.minSlope, CONFIG.mobile.STUDIO.RAIL.slope)
+      : finite ? clamp((aspect + gap) * C.maxStretch / full, C.minSlope, C.slope) : C.slope;
     const shift = Math.min(0, margin + slope * shoulder(halfPlate) - C.focus);
-    focus = lerp(C.focus, 1 - C.focus, mirror.value);
-    if (finite) focus += shift * (smoothstep(last - position, 0, 1) - smoothstep(position, 0, 1));
+    const start = grid.compact ? Math.min(.5, margin + slope * shoulder(halfPlate)) : C.focus;
+    focus = lerp(start, 1 - start, mirror.value);
+    if (grid.compact) {
+      const room = .5 - start;
+      const center = smoothstep(Math.min(position, last - position), 0, 1.5);
+      focus = lerp(focus, .5, center * smoothstep(room, .05, .25));
+    }
+    if (finite && !grid.compact) focus += shift * (smoothstep(last - position, 0, 1) - smoothstep(position, 0, 1));
     const stride = (aspect + gap) * C.levelScale;
     const flatEdge = margin + halfPlate * stride / full;
     focus = lerp(focus, lerp(flatEdge, 1 - flatEdge, mirror.value), straighten);
@@ -171,7 +179,7 @@ export function createSpine() {
     return C.start + (a + ratio) / density;
   }
 
-  function caption(range: Float32Array, offset: number, width: number, em: number, half: number) {
+  function caption(range: Float32Array, offset: number, width: number, em: number, half: number, touch = false, active = false) {
     let at = origin(offset);
     let originX = x(at, 0);
     const end = x(offset - origin(0), 0);
@@ -195,6 +203,12 @@ export function createSpine() {
     range[1] = (parameter(originX + length) - at) / width;
     range[2] = scale;
     range[3] = smoothstep(span / width, .48, .77);
+    if (touch) {
+      const arrow = x(at + width * range[1], 0) + em * scale;
+      const margin = Math.min(half + originX, half - arrow);
+      const clearance = active ? 1 : smoothstep(end - arrow, 0, em * .4);
+      range[3] *= smoothstep(margin, 0, em * .6) * clearance;
+    }
   }
 
   function visible(offset: number) {

@@ -9,6 +9,7 @@ import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { portraitDesk } from "@/lib/mobileComposition";
 import { usePhoneGrip } from "../Hands/useGrip";
 import { useStudioSubject } from "../Workstation/StudioRoom";
+import { HEADER_LAYER } from "../Effects/HeaderExclusionEffect";
 import { PhoneDevice } from "./PhoneDevice";
 import { phonePose } from "@/lib/phoneReveal";
 import type { PortfolioCapture } from "../Workstation/PortfolioCapture";
@@ -27,6 +28,7 @@ uniform float edge;
 uniform float ratio;
 uniform float tilt;
 uniform float logoZoom;
+uniform bool landscape;
 varying vec2 vUv;
 void main(){
   vec2 halfSize = .5 * vec2(${phone.DISPLAY_WIDTH}.,${phone.DISPLAY_HEIGHT}.);
@@ -34,7 +36,8 @@ void main(){
   float radius = 9.3*smoothstep(0.,.24,edge);
   vec2 q = abs(p)-halfSize+radius;
   if (length(max(q,0.)) > radius) discard;
-  vec2 uv = (vUv-.5)*max(vec2(1.),vec2(ratio,1./ratio))+.5;
+  vec2 coord = landscape ? vec2(vUv.y,1.-vUv.x) : vUv;
+  vec2 uv = (coord-.5)*max(vec2(1.),vec2(ratio,1./ratio))+.5;
   if (logoZoom > 0.) uv = (uv - .5) * logoZoom + .5;
   else uv.y += smoothstep(0.,.47,edge)*(.5-.44*max(1.,1./ratio));
   vec3 color = texture2D(page,clamp(uv,vec2(.001),vec2(.999))).rgb;
@@ -74,9 +77,11 @@ export function PhoneReveal({
   surface,
   capture,
   scale,
+  still,
 }: {
-  surface: RefObject<THREE.Group | null>;
-  capture: PortfolioCapture;
+  surface?: RefObject<THREE.Group | null>;
+  capture?: PortfolioCapture;
+  still?: RefObject<THREE.Group | null>;
   scale: number;
 }) {
   const { revealProgressRef } = useHeroTransition();
@@ -104,18 +109,27 @@ export function PhoneReveal({
       vertexShader,
       fragmentShader: displayShader,
       toneMapped: false,
-      uniforms: { page: { value: null }, edge: { value: 0 }, ratio: { value: 1 }, logoZoom: { value: 0 }, tilt: { value: 0 } },
+      uniforms: { landscape: { value: false }, page: { value: null }, edge: { value: 0 }, ratio: { value: 1 }, logoZoom: { value: 0 }, tilt: { value: 0 } },
     });
-    return { target, background, display };
-  }, []);
-  const { target, background, display } = resources;
+    const sheet = still ? new THREE.WebGLRenderTarget(1, 1) : null;
+    const lens = still ? new THREE.PerspectiveCamera(CONFIG.scene.CAMERA_FOV) : null;
+    if (sheet && lens) {
+      sheet.texture.colorSpace = THREE.SRGBColorSpace;
+      lens.position.z = CONFIG.scene.CAMERA_REST_Z;
+      lens.layers.enable(HEADER_LAYER);
+    }
+    return { target, background, display, sheet, lens, clear: new THREE.Color() };
+  }, [still]);
+  const { target, background, display, sheet, lens } = resources;
+  const blank = useRef(true);
   useEffect(
     () => () => {
       target.dispose();
+      sheet?.dispose();
       background.dispose();
       display.dispose();
     },
-    [target, background, display],
+    [target, background, display, sheet],
   );
   useFrame(({ camera, gl, scene: world, size }) => {
     const returning = journey?.phone;
@@ -124,16 +138,12 @@ export function PhoneReveal({
     const p = raising ? THREE.MathUtils.lerp(phone.HIDE_AT, phone.PULL_START, Math.min(1, returning.progress / .68)) : revealProgressRef.current;
     const layer = foreground.current;
     const phoneGroup = device.current;
-    if (
-      !layer ||
-      !phoneGroup ||
-      !surface.current?.visible ||
-      !capture.target ||
-      p < CONFIG.workstation.BROWSER_REVEAL_START ||
-      p >= phone.HIDE_AT ||
-      !(camera instanceof THREE.PerspectiveCamera)
-    )
+    const page = sheet ?? capture?.target;
+    if (!layer || !phoneGroup || !page || (!still && !surface?.current?.visible) ||
+      p < CONFIG.workstation.BROWSER_REVEAL_START || p >= phone.HIDE_AT || !(camera instanceof THREE.PerspectiveCamera)) {
+      blank.current = true;
       return;
+    }
     const pose = phonePose(p, camera.aspect, camera.fov);
     const scale = Math.min(1, phone.BACKGROUND_HEIGHT / size.height);
     target.setSize(Math.round(size.width * scale), Math.round(size.height * scale));
@@ -141,21 +151,41 @@ export function PhoneReveal({
     const autoClear = gl.autoClear;
     try {
       gl.autoClear = true;
-      gl.setRenderTarget(target);
-      gl.render(world, camera);
+      if (!sheet || blank.current || sheet.width !== size.width || sheet.height !== size.height) {
+        if (still?.current && sheet && lens) {
+          sheet.setSize(size.width, size.height);
+          lens.aspect = camera.aspect;
+          lens.updateProjectionMatrix();
+          gl.setRenderTarget(sheet);
+          gl.getClearColor(resources.clear);
+          const alpha = gl.getClearAlpha();
+          if (world.background instanceof THREE.Color) gl.setClearColor(world.background);
+          try {
+            gl.render(still.current, lens);
+          } finally {
+            gl.setClearColor(resources.clear, alpha);
+          }
+        }
+        gl.setRenderTarget(target);
+        gl.render(world, camera);
+        blank.current = false;
+      }
     } finally {
       gl.setRenderTarget(prior);
       gl.autoClear = autoClear;
     }
     background.uniforms.pixel.value.set(5 / size.width, 5 / size.height);
     background.uniforms.focus.value = pose.focus;
-    display.uniforms.page.value = raising ? returning.display ?? capture.target.texture : capture.target.texture;
+    display.uniforms.page.value = raising ? returning.display ?? page.texture : page.texture;
     display.uniforms.logoZoom.value = raising
       ? THREE.MathUtils.lerp(1, .32 / .14 * Math.max(1, camera.aspect), THREE.MathUtils.smoothstep(returning.progress, .45, .66))
       : 0;
     display.uniforms.edge.value = pose.show;
-    display.uniforms.ratio.value = raising ? 1 : phone.DISPLAY_WIDTH / (phone.DISPLAY_HEIGHT * camera.aspect);
-    display.uniforms.tilt.value = pose.pitch * 0.5 + pose.roll;
+    const wide = !raising && camera.aspect > 1;
+    const aspect = phone.DISPLAY_WIDTH / phone.DISPLAY_HEIGHT;
+    display.uniforms.landscape.value = wide;
+    display.uniforms.ratio.value = raising ? 1 : (wide ? 1 / aspect : aspect) / camera.aspect;
+    display.uniforms.tilt.value = pose.pitch * 0.5 + pose.roll + (wide ? Math.PI / 2 : 0);
     layer.position.copy(camera.position);
     layer.parent!.worldToLocal(layer.position);
     layer.quaternion.copy(camera.quaternion);

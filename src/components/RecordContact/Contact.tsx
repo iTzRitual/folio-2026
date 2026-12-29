@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { SceneJourneyContext, type Journey } from "@/context/SceneJourneyContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { staticPhoneFrame } from "@/lib/phoneReveal";
 import { LOOP_VIEWPORTS } from "@/lib/scrollLoop";
 import { rootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
 import { CONFIG } from "@/config/constants";
@@ -93,9 +94,9 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
     const scene = room.current!;
     const preview = pathname === "/lab/loops";
     const inRoom = preview || messages;
-    const active = inRoom && !reduced;
+    const active = inRoom && (!reduced || (!!study?.device && window.matchMedia("(pointer: coarse)").matches));
     const detach = active ? stop.listen(preview ? undefined : journey.contact) : undefined;
-    const release = active ? settleScroll(spacer, () => lenisRef.current?.lenis, stop.cameraReturning) : undefined;
+    const release = active ? settleScroll(spacer, () => lenisRef.current?.lenis, stop.cameraReturning, reduced) : undefined;
     const arrive = () => {
       if (journey.contact) journey.contact.arrival = 0;
     };
@@ -113,13 +114,14 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
         journey.contact.arrival = 1;
       }
       if (preview && progress === 1 && journey.contact) journey.contact.progress = 1;
-      const away = inRoom && contactTarget(progress, reduced) > .09;
+      const holdingPhone = reduced && stops.phone < desk && staticPhoneFrame((y - bio) / (desk - bio)) === CONFIG.mobile.PHONE.REST;
+      const away = inRoom && (holdingPhone || contactTarget(progress, reduced) > .09);
       if (scene.inert !== away) scene.inert = away;
     };
     const measure = () => {
       const previous = stops;
       stops = sceneStops(spacer);
-      if (active) stop.measure(stops.desk, stops.cv);
+      if (active) stop.measure(stops.desk, stops.cv, stops.phone);
       if (previous.desk !== stops.desk || previous.cv !== stops.cv || previous.bio !== stops.bio) {
         const lenis = lenisRef.current?.lenis;
         const resize = activeTravel(lenis);
@@ -148,7 +150,7 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", measure);
     };
-  }, [pathname, reduced, journey, stop, lenisRef, messages]);
+  }, [pathname, reduced, journey, stop, lenisRef, messages, study?.device]);
 
   return <SceneJourneyContext value={value}>
     <div ref={room}>{children}</div>

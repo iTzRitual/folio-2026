@@ -5,6 +5,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useLenis } from "lenis/react";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { staticPhoneFrame } from "@/lib/phoneReveal";
+import { portraitDesk } from "@/lib/mobileComposition";
 import { rootScrollLock } from "@/lib/rootScrollLock";
 import { loopProgress, scrollTimeline, type LoopVariant } from "@/lib/scrollLoop";
 
@@ -55,7 +57,8 @@ export function HeroTransitionProvider({
       revealProgressRef.current = Math.min(requested, revealProgressRef.current + Math.min(delta, 0.05) / CONFIG.workstation.REVEAL_CATCH_UP_SECONDS);
       catchingUp.current = revealProgressRef.current < requested;
     } else {
-      revealProgressRef.current = requested;
+      revealProgressRef.current = reducedMotion && portraitDesk(size.width, size.height)
+        ? staticPhoneFrame(requested) : requested;
     }
   }, -4);
 

@@ -40,7 +40,7 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
   const { inputMode, qualityTier } = useSceneCapabilities();
   const { progressRef, revealProgressRef, loopProgressRef, loopVariant } = useHeroTransition();
   const study = useFolioStudy();
-  const desktopStudy = study && !mobileComposition(size.width, size.height).compact ? study : undefined;
+  const desktopStudy = study && !mobileComposition(size.width, size.height, study.device).compact ? study : undefined;
   const loopShader = desktopStudy?.loopShader;
   const passage = desktopStudy?.passage;
   const sampling = useMemo(() => desktopStudy?.reading?.createSampling(), [desktopStudy]);

@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type Lenis from "lenis";
 import type { LenisRef } from "lenis/react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { previewPacing, projectDirection } from "@/lib/projectGallery";
-import { calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
+import { readingPosition, type ReadingPage } from "@/lib/readingPosition";
+import { calculateDetailsLayout, calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
 import { scrollTimeline } from "@/lib/scrollLoop";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import {
@@ -42,6 +43,12 @@ export function usePageScrollRuntime({
 }: PageScrollRuntimeOptions) {
   const study = useFolioStudy();
   const projectStops = study?.projectStops;
+  const device = study?.device;
+  const projectIndex = study?.projectIndex;
+  const page = useRef<ReadingPage | null>(null);
+  const position = useRef(0);
+  const reading = useRef<{ page: ReadingPage; y: number } | null>(null);
+  const restore = useRef<number | undefined>(undefined);
   const contactHold = study?.loopShader?.contactHold;
   const preface = study?.composition?.preface?.measure;
   const portrait = prefersReducedMotion ? undefined : study?.portrait;
@@ -59,12 +66,38 @@ export function usePageScrollRuntime({
         editedPacing: previewPacing(window.location.search),
         cvProjects: projectDirection(window.location.search) === "cv",
         projectStops,
+        device,
         preface,
         portrait,
         bioVariant,
         fontsReady,
       };
-      const next = calculateDetailsOverflowViewports(input);
+      const layout = calculateDetailsLayout(input);
+      const next = layout.overflow / input.viewportHeight;
+      if (device && fontsReady) {
+        const previous = page.current;
+        const current = { width: input.viewportWidth, height: input.viewportHeight, layout };
+        const resized = previous && (previous.width !== current.width || previous.height !== current.height || previous.layout.overflow !== layout.overflow);
+        if (resized && (previous.layout.projectStage.compact || layout.projectStage.compact ||
+          previous.layout.projectStage.rail?.flow || layout.projectStage.rail?.flow) && !rootScrollLock.active) {
+          const active = projectIndex?.read();
+          const source = reading.current ?? { page: previous, y: position.current };
+          const y = readingPosition(source.page, current, source.y, active);
+          const { height, layout: origin } = source.page;
+          const distance = source.y - scrollTimeline(height, origin.overflow / height, false).transition;
+          const onList = distance >= origin.sections.education.headingY && distance < origin.sections.courses.bottomY;
+          reading.current = onList ? source : null;
+          if (y !== undefined) {
+            position.current = restore.current = Math.round(y);
+            const lenis = lenisRef.current?.lenis;
+            if (lenis) {
+              lenis.resize();
+              lenis.scrollTo(position.current, { immediate: true });
+            } else window.scrollTo({ top: position.current, behavior: "instant" });
+          }
+        }
+        page.current = current;
+      }
       if (previousPortrait.current !== portrait && !rootScrollLock.active) {
         const previous = calculateDetailsOverflowViewports({ ...input, portrait: previousPortrait.current });
         const height = input.viewportHeight;
@@ -86,17 +119,36 @@ export function usePageScrollRuntime({
     update();
 
     let debounce: number | undefined;
+    const remember = () => {
+      if (page.current?.width !== innerWidth || page.current.height !== innerHeight) return;
+      if (Math.abs(position.current - window.scrollY) >= 1) reading.current = null;
+      position.current = window.scrollY;
+    };
     const onResize = () => {
+      if (device) return update();
       window.clearTimeout(debounce);
       debounce = window.setTimeout(update, RESIZE_DEBOUNCE_MS);
     };
 
-    window.addEventListener("resize", onResize);
+    if (device) window.addEventListener("scroll", remember, { passive: true });
+    window.addEventListener("resize", onResize, true);
     return () => {
       window.clearTimeout(debounce);
-      window.removeEventListener("resize", onResize);
+      window.removeEventListener("scroll", remember);
+      window.removeEventListener("resize", onResize, true);
     };
-  }, [enabled, bioVariant, fontsReady, portrait, preface, projectStops]);
+  }, [enabled, bioVariant, fontsReady, portrait, preface, projectStops, device, projectIndex]);
+
+  useLayoutEffect(() => {
+    const y = restore.current;
+    restore.current = undefined;
+    if (y === undefined || rootScrollLock.active || Math.abs(window.scrollY - y) < 1) return;
+    const lenis = lenisRef.current?.lenis;
+    if (lenis) {
+      lenis.resize();
+      lenis.scrollTo(y, { immediate: true });
+    } else window.scrollTo({ top: y, behavior: "instant" });
+  }, [overflowViewports, device]);
 
   useEffect(() => {
     lenisRef.current?.lenis?.resize();

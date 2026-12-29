@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, type ComponentType } from "react";
 import type { LoaderProps } from "@/components/Loader";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { mobileComposition } from "@/lib/mobileComposition";
 import { IS_REPEAT_VISIT } from "@/lib/visitSession";
 import { openingPercentHold, openingProgress } from "./progress";
@@ -23,6 +24,7 @@ export function Entrance({ ref, ready, onComplete, onPresent, Visual, counter }:
   const progress = useRef(0);
   const canDismiss = useMemo(() => openingPercentHold(), []);
   const [leaving, setLeaving] = useState(false);
+  const device = useFolioStudy()?.device;
   const reduced = usePrefersReducedMotion();
   const number = useRef<HTMLSpanElement>(null);
   useImperativeHandle(ref, () => meter, [meter]);
@@ -36,7 +38,7 @@ export function Entrance({ ref, ready, onComplete, onPresent, Visual, counter }:
       number.current.textContent = counter ? `${percent}%` : String(percent).padStart(3, "0");
     }
     if (value < 1) return false;
-    if (reduced || mobileComposition(innerWidth, innerHeight).compact) {
+    if (reduced || (!device && mobileComposition(innerWidth, innerHeight).compact)) {
       if (counter && !canDismiss(printed, ms)) return false;
       onComplete();
     } else setLeaving(true);

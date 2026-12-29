@@ -9,7 +9,10 @@ export default async function nextConfig(phase: string): Promise<NextConfig> {
   return {
     devIndicators: false,
     reactStrictMode: false,
-    env: { FOLIO_MODELS: JSON.stringify(models) },
+    env: {
+      FOLIO_MODELS: JSON.stringify(models),
+      NEXT_PUBLIC_FOLIO_STUDIES: process.env.FOLIO_STUDIES === "1" ? "1" : "0",
+    },
     outputFileTracingExcludes: { "/*": ["./raw/hands-e/**/*"] },
     async headers() {
       return [{

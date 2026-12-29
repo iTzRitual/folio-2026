@@ -2,7 +2,8 @@
   position: relative;
   pointer-events: auto;
   user-select: none;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
+  -webkit-touch-callout: none;
   background: none;
   border: 0;
   border-radius: 50%;
@@ -22,6 +23,39 @@
   opacity: 0;
   left: 50%;
   transition: opacity .16s;
+}
+
+.target > .cue {
+  top: calc(100% + .55em);
+  transform: translateX(-50%);
+  font: 300 clamp(13px, min(3.8vw, 4.2dvh), 17px)/1 var(--font-karla), sans-serif;
+  letter-spacing: -.025em;
+  white-space: nowrap;
+  opacity: 1;
+  color: var(--text-secondary);
+  pointer-events: auto;
+  padding: .8em .4em;
+  margin-top: -.8em;
+}
+
+.cue > span {
+  position: relative;
+  padding: .12em .25em;
+}
+
+.cue > span::after {
+  content: attr(data-fill);
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  color: var(--bg);
+  background: var(--text-primary);
+  clip-path: inset(0 calc(100% * (1 - var(--charge, 0))) 0 0);
+}
+
+.target[data-transition]:focus-visible .cue {
+  text-decoration: underline;
+  text-underline-offset: .26em;
 }
 
 .target svg {

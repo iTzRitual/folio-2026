@@ -1,6 +1,7 @@
 import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef, type RefObject } from "react";
+import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { CONFIG } from "@/config/constants";
 import { mobileMonitorWidth } from "@/lib/workstationFrame";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
@@ -15,6 +16,7 @@ export function MonitorFocus({ framing, onFocus }: {
 }) {
   const size = useThree(state => state.size);
   const gaming = useGamingController();
+  const { revealProgressRef } = useHeroTransition();
   const width = mobileMonitorWidth(size.width / size.height, false);
   const enter = useRef<HTMLButtonElement>(null);
   const leave = useRef<HTMLButtonElement>(null);
@@ -37,7 +39,7 @@ export function MonitorFocus({ framing, onFocus }: {
 
   useFrame(() => {
     const lens = framing.current;
-    const visible = lens.active && !gaming.session && !isCaseStudyActive();
+    const visible = lens.active && revealProgressRef.current >= desk.INTERACTION_START && !gaming.session && !isCaseStudyActive();
     const hideEnter = !visible || lens.focused || lens.zoom > 0;
     const hideLeave = !visible || !lens.focused;
     if (enter.current && enter.current.hidden !== hideEnter) enter.current.hidden = hideEnter;

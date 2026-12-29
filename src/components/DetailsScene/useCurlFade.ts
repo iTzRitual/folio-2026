@@ -16,7 +16,7 @@ import {
 export function useDesktopRevealStudy() {
     const study = useFolioStudy();
     const { size } = useHeroLayout();
-    return (study?.Hero || study?.Film) && !mobileComposition(size.width, size.height).compact ? study : undefined;
+    return (study?.Hero || study?.Film) && (study.device || !mobileComposition(size.width, size.height).compact) ? study : undefined;
 }
 
 export function useCurlFade<T extends HTMLElement = HTMLDivElement>(

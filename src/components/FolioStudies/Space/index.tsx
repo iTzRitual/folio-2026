@@ -33,7 +33,8 @@ export default function Space() {
   const Backdrop = study?.Backdrop;
   const { progressRef, loopProgressRef } = useHeroTransition();
   const reduced = usePrefersReducedMotion();
-  const type = useMemo(() => compose(layout), [layout]);
+  const device = study?.device;
+  const type = useMemo(() => compose(layout, device), [layout, device]);
   const intro = useRef(0);
   const frame = useRef<Frame | null>(null);
 
@@ -46,7 +47,7 @@ export default function Space() {
     const previous = frame.current;
     if (previous?.type === type && previous.entry === intro.current && previous.progress === progress && previous.alpha === alpha) return;
     publication?.publish(intro.current);
-    const pose = type.at(progress, publication ? 1 : intro.current);
+    const pose = type.at(reduced && type.title ? Number(progress >= .4) : progress, publication ? 1 : intro.current);
     frame.current = { ...pose, type, entry: intro.current, progress, alpha };
   }, -3);
 
@@ -65,7 +66,7 @@ export default function Space() {
       {Backdrop && <Backdrop frame={frame} />}
       <Glass frame={frame} reduced={reduced} signal={!!publication && !reduced} />
       <Line frame={frame} title="first" size={type.em} place={f => [f.x, f.y, f.size, 1]}>{first}</Line>
-      <Line frame={frame} title="last" size={type.em} place={f => [f.surname, f.y, f.size, 1]}>{last}</Line>
+      <Line frame={frame} title="last" size={type.em} place={f => [f.surname, f.surnameY, f.size, 1]}>{last}</Line>
       {Notes ? <Notes frame={frame} /> : <>
         <Line frame={frame} size={roleSize} color="textStacked" place={f => [
           leftX, roleY(f), roleSize,

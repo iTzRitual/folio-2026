@@ -2,6 +2,7 @@
 
 import { memo, Suspense, type RefObject } from "react";
 import type { Group } from "three";
+import { RevealSection } from "./CurlRevealBlock";
 import { DetailsText } from "./DetailsText";
 import { AnimatedRevealImage } from "./AnimatedRevealImage";
 import { CONFIG, FONTS } from "@/config/constants";
@@ -49,7 +50,7 @@ export const BioSection = memo(function BioSection({
     quietCopy,
 }: BioSectionProps) {
     return (
-        <group ref={groupRef}>
+        <RevealSection active={startTrigger}><group ref={groupRef}>
             <DetailsText
                 text={heading}
                 position={[headingX, headingY, 0]}
@@ -109,6 +110,6 @@ export const BioSection = memo(function BioSection({
                     />
                 ),
             )}
-        </group>
+        </group></RevealSection>
     );
 });

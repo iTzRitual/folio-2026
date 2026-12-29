@@ -21,7 +21,7 @@ const LABEL_EXIT_END = CONFIG.heroText.LABEL_EXIT_END;
 export function HeroText() {
   const { size } = useHeroLayout();
   const study = useFolioStudy();
-  if (mobileComposition(size.width, size.height).compact) return <MobileHero />;
+  if (!study?.device && mobileComposition(size.width, size.height).compact) return <MobileHero />;
   const Hero = study?.Hero ?? DesktopHero;
   return <Hero />;
 }

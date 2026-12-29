@@ -5,6 +5,7 @@ import { MathUtils, Shape, Vector3, type Group, type Mesh, type MeshBasicMateria
 import { PortfolioHtml } from "@/components/PortfolioHtml";
 import { CONFIG, FONTS } from "@/config/constants";
 import { RAIL } from "@/config/studyRail";
+import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useSweptColor } from "@/context/ThemeContext";
 import { useFontsReady } from "@/hooks/useFontsReady";
@@ -27,7 +28,7 @@ type Props = Pick<ProjectionState, "gate"> & {
 
 const tracking = CONFIG.detailsLayout.LETTER_SPACING;
 
-function linkArrow(width: number, em: number) {
+export function linkArrow(width: number, em: number) {
   const shape = new Shape();
   const x = width + .67 * em;
   shape.moveTo(x - em * .29, -em * .23);
@@ -51,6 +52,8 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
     });
   }, []));
   const { em, height, top } = grid;
+  const { inputMode } = useSceneCapabilities();
+  const touch = grid.compact || inputMode === "coarse";
   const { spine, offsets } = film;
   const pixels = height * projectProjection;
   const emSize = em / height;
@@ -76,11 +79,11 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
     if (bar.dataset.position !== String(active + 1)) bar.dataset.position = String(active + 1);
     for (let i = 0; i < offsets.length; i++) {
       const item = bar.children[i] as HTMLAnchorElement;
-      spine.caption(ranges[i], offsets[i].value, widths[i], emSize, size.width * .5 / pixels);
+      spine.caption(ranges[i], offsets[i].value, widths[i], emSize, size.width * .5 / pixels, touch, i === active);
       const arrow = arrows.current[i];
       if (arrow) {
         const material = arrow.material as MeshBasicMaterial;
-        const target = enabled && coast.inspecting === i ? 1 : 0;
+        const target = enabled && (coast.inspecting === i || touch) ? 1 : 0;
         material.opacity = MathUtils.damp(material.opacity, target, RAIL.coast.reveal, dt);
         arrow.visible = material.opacity > .01;
       }
@@ -96,9 +99,16 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
       const tabIndex = i === coast.tabStop ? 0 : -1;
       if (item.tabIndex !== tabIndex) item.tabIndex = tabIndex;
       const pending = !visible && tabIndex === 0 && coast.focusing;
-      if (item.hidden === (visible || pending)) item.toggleAttribute("hidden", !visible && !pending);
-      if (pending) item.style.transform = "scale(0)";
-      if (item.dataset.active !== String(i === active)) item.dataset.active = String(i === active);
+      const exposed = visible || pending || touch;
+      if (item.hidden === exposed) item.toggleAttribute("hidden", !exposed);
+      const clipped = touch && !visible;
+      if (clipped !== !!item.style.clipPath) item.style.clipPath = clipped ? "inset(50%)" : "";
+      if (clipped) item.style.transform = "translate3d(0,0,0)";
+      else if (pending) item.style.transform = "scale(0)";
+      if (item.dataset.active !== String(i === active)) {
+        item.dataset.active = String(i === active);
+        item.setAttribute("aria-current", String(i === active));
+      }
       if (!visible) continue;
       const length = Math.hypot(dx, dy);
       item.style.transform = "translate3d(" + x + "px," + (-lift * pixels) + "px,0) rotate(" +
@@ -141,7 +151,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
                 const index = coast.step(event.key === "ArrowLeft" ? -1 : 1, i);
                 if (index === i) return;
                 const next = links.current.children[index] as HTMLAnchorElement;
-                if (next.hidden) {
+                if (next.hidden || next.style.clipPath) {
                   next.style.transform = "scale(0)";
                   next.hidden = false;
                 }
@@ -156,7 +166,10 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
               onFocus={event => { if (event.currentTarget.matches(":focus-visible")) coast.hold(i); }}
               onBlur={() => coast.hold(-1)}
               className="scene-focus absolute left-0 top-0 pointer-events-auto cursor-pointer whitespace-nowrap"
-              style={{ width: (widths[i] + emSize) * pixels, transformOrigin: "0 0", color: "transparent" }}>
+              style={{
+                width: (widths[i] + emSize) * pixels, minHeight: touch ? 53 : undefined,
+                alignContent: "center", touchAction: "manipulation", transformOrigin: "0 0", color: "transparent",
+              }}>
               {project.title}
             </a>
           ))}
