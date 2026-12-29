@@ -17,6 +17,7 @@ import { PortfolioEffectPipeline } from "./PortfolioEffectPipeline";
 import type { LoopView } from "../Workstation/LoopView";
 import type { WorkstationRedraw } from "../Workstation/WorkstationRedraw";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
+import { inFront } from "../Collection/catalogue";
 
 function affordableTaps(width: number, height: number) {
   const config = CONFIG.customAberration;
@@ -82,6 +83,10 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
   useFrame((_, delta) => {
     const pipeline = pipelineRef.current;
     if (!pipeline) return;
+    if (inFront.has(gl)) {
+      redraw?.invalidate();
+      return;
+    }
     const workstationSurfaceActive = revealProgressRef.current >= CONFIG.workstation.BROWSER_REVEAL_START;
     const looping = loopProgressRef.current > 0 && !isCaseStudyActive();
     const pointerIntensity = !workstationSurfaceActive && inputMode === "fine" ? motion.pointerIntensityRef.current : 0;

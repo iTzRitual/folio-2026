@@ -111,14 +111,18 @@ function checkRecordPlayer(model) {
   }
 
   const attrs = new Map();
+  const desk = new Map();
   player.attach({ setAttribute: (name, value) => attrs.set(name, value) });
+  player.attachDesk({ setAttribute: (name, value) => desk.set(name, value) });
   assert.equal(attrs.get("aria-pressed"), "true");
+  assert.deepEqual(desk, attrs);
   const down = checkPose(0);
   const contactPitch = player.pitch;
   player.advance(15 / vinyl.RPM, false);
   near(player.rotation, -Math.PI / 2);
   player.toggle();
   assert.equal(attrs.get("aria-pressed"), "false");
+  assert.deepEqual(desk, attrs);
   player.advance(vinyl.CUE_SECONDS / 2, false);
   const halfway = player.pitch;
   player.advance(vinyl.CUE_SECONDS, false);
@@ -137,11 +141,13 @@ function checkRecordPlayer(model) {
   player.advance(3, true);
   assert.equal(player.rotation, still);
   assert.equal(attrs.get("aria-pressed"), "false");
+  assert.deepEqual(desk, attrs);
   assert.deepEqual(checkPose(0), down);
   player.toggle();
   player.advance(15 / vinyl.RPM, true);
   near(player.rotation, (still - Math.PI / 2) % (2 * Math.PI));
   player.attach(null);
+  player.attachDesk(null);
 
   function interrupted(fps) {
     const motor = new RecordPlayer();

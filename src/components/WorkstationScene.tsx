@@ -7,6 +7,8 @@ import * as THREE from "three";
 import { CONFIG } from "@/config/constants";
 import { MonitorLogin } from "./Mobile/MonitorLogin";
 import { MonitorFocus } from "./Mobile/MonitorFocus";
+import { Wayfinding } from "./Wayfinding";
+import { RecordCollection } from "./Collection/RecordCollection";
 import { DeskFocus } from "./Workstation/DeskFocus";
 import { SceneHints } from "./Workstation/Discovery/SceneHints";
 import { discovered } from "@/lib/sceneHints";
@@ -1470,6 +1472,8 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   return (
     <group>
       {portrait && <MonitorFocus framing={framing} onFocus={focusMonitor} />}
+      {journey?.contact && journey.visit && <Wayfinding room={surfaceGroupRef} framing={framing} />}
+      {journey?.contact && <RecordCollection room={surfaceGroupRef} framing={framing} portrait={portrait} />}
       <SceneHints room={surfaceGroupRef} portrait={portrait} />
       {!portrait && journey?.contact && journey.visit && (
         <DeskFocus room={surfaceGroupRef} framing={framing} contact={journey.contact} visit={journey.visit}

@@ -24,6 +24,7 @@ const compiledFiles = new Set();
 
 function compile(sourceFile) {
   const absoluteSource = path.resolve(sourceFile);
+  if (path.extname(absoluteSource) === ".json") return absoluteSource;
   if (compiledFiles.has(absoluteSource)) return outputPath(absoluteSource);
   compiledFiles.add(absoluteSource);
 

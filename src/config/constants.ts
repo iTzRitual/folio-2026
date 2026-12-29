@@ -614,7 +614,16 @@ export const CONFIG = {
     TURNTABLE_POSITION: { x: 0.17, y: 0, z: 0.025 },
     TURNTABLE_ROTATION: { x: 0, y: -3, z: 0 },
     TURNTABLE_SCALE: 1,
+    WAYFINDING: {
+      EDGE: .045, HEIGHT: .425, RETURN_EDGE: .082, RETURN_HEIGHT: .53, TOUCH_RETURN_HEIGHT: .283,
+      RADIUS: 56, TOUCH_RADIUS: 24, PULL: .62, REACH: 21, GAP: 3,
+    },
     VINYL: {
+      POINTER_PREPARE_MS: 110,
+      PREVIEW_RETAIN_MS: 9000,
+      TOUCH_PREPARE_MS: 790,
+      TOUCH_PREVIEW_COUNT: 3,
+      SHELF_HANDOFF: 0.19,
       LABEL: "/textures/music-cabinet/xlt21-aa.jpg",
       GROOVES: "/textures/music-cabinet/xlt21-grooves.png",
       RADIUS: .149,

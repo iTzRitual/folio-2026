@@ -1,7 +1,8 @@
 import {
-  MeshStandardMaterial, RingGeometry, Vector3, Vector4, type Object3D, type Texture,
+  CanvasTexture, MeshStandardMaterial, RepeatWrapping, RingGeometry, Vector3, Vector4, type Object3D, type Texture,
 } from "three";
 import { CONFIG } from "@/config/constants";
+import type { RecordPrint } from "@/lib/recordPlayer";
 
 const record = CONFIG.workstation.VINYL;
 const radius = record.RADIUS;
@@ -56,7 +57,13 @@ const glint = `
   outgoingLight *= 1.0 - occlusion;
 `;
 
-export function createVinyl(label: Texture, grooves: Texture) {
+const illustration = `
+  float definition = 1. - smoothstep(.016, .055, width);
+  vec3 design = animatedPrint(vec3(0.), vRecord, motionPhase, definition);
+  diffuseColor.rgb += design * design * .84;
+`;
+
+export function createVinyl(label: Texture, grooves: Texture, print?: RecordPrint) {
   const geometry = new RingGeometry(record.HOLE_RADIUS, radius, record.SEGMENTS, 2);
   const position = geometry.getAttribute("position");
   const normal = geometry.getAttribute("normal");
@@ -74,8 +81,20 @@ export function createVinyl(label: Texture, grooves: Texture) {
   const tip = new Vector3();
   label.anisotropy = 4;
   const material = new MeshStandardMaterial({ map: label, name: "XLT-21 AA" });
-  material.customProgramCacheKey = () => "pressed-vinyl";
+  const ink = print ? new CanvasTexture(print.image) : null;
+  const motionPhase = { value: 0 };
+  if (ink) {
+    ink.flipY = false;
+    ink.premultiplyAlpha = true;
+    ink.wrapS = RepeatWrapping;
+  }
+  material.customProgramCacheKey = () => print ? "picture-disc" : "pressed-vinyl";
   material.onBeforeCompile = shader => {
+    if (print && ink) {
+      shader.uniforms.inkMap = { value: ink };
+      shader.uniforms.seed = { value: print.seed };
+      shader.uniforms.motionPhase = motionPhase;
+    }
     shader.uniforms.grooves = { value: grooves };
     shader.uniforms.armLine = { value: armLine };
     shader.uniforms.labelRadius = { value: record.LABEL_RADIUS / radius };
@@ -88,8 +107,9 @@ export function createVinyl(label: Texture, grooves: Texture) {
       uniform sampler2D grooves;
       uniform vec4 armLine;
       uniform float labelRadius;
+      ${print ? print.stock + "\nuniform float motionPhase;" : ""}
       ${shader.fragmentShader
-        .replace("#include <map_fragment>", surface)
+        .replace("#include <map_fragment>", print ? surface + illustration : surface)
         .replace("#include <normal_fragment_maps>", gloss)
         .replace("#include <opaque_fragment>", glint + "\n#include <opaque_fragment>")}
     `;
@@ -97,6 +117,7 @@ export function createVinyl(label: Texture, grooves: Texture) {
 
   function pose(disc: Object3D, arm: Object3D, rotation: number) {
     disc.rotation.z = rotation;
+    motionPhase.value = rotation;
     const offset = record.TIP_OFFSET;
     tip.set(offset.x, offset.y, offset.z).applyQuaternion(arm.quaternion).add(arm.position);
     const x = tip.x - center.x, y = center.z - tip.z;
@@ -105,5 +126,5 @@ export function createVinyl(label: Texture, grooves: Texture) {
     armLine.set(c * x + s * y, c * y - s * x, c * u + s * v, c * v - s * u);
   }
 
-  return { geometry, material, pose };
+  return { geometry, material, pose, ink };
 }

@@ -1,0 +1,58 @@
+[
+  {
+    "id": "clash-relay",
+    "title": "Clash Relay",
+    "artist": "Pincer FM",
+    "year": 1994,
+    "color": "#DFFF05",
+    "file": "clash-relay.jpg"
+  },
+  {
+    "id": "no-stairwell-light",
+    "title": "No Stairwell Light",
+    "artist": "Rook Estate",
+    "year": 2004,
+    "color": "#ABABA6",
+    "file": "no-stairwell-light.jpg"
+  },
+  {
+    "id": "fluid-index",
+    "title": "Fluid Index",
+    "artist": "Ova Meridian",
+    "year": 2001,
+    "color": "#0650FF",
+    "file": "fluid-index.jpg"
+  },
+  {
+    "id": "half-a-field",
+    "title": "Half a Field",
+    "artist": "Marl & Oss",
+    "year": 1998,
+    "color": "#EA7146",
+    "file": "half-a-field.jpg"
+  },
+  {
+    "id": "overload-practice",
+    "title": "Overload Practice",
+    "artist": "Kiln Dept.",
+    "year": 1996,
+    "color": "#FA3C19",
+    "file": "overload-practice.jpg"
+  },
+  {
+    "id": "vespertine-fold",
+    "title": "Vespertine Fold",
+    "artist": "Soft Quarry",
+    "year": 2006,
+    "color": "#F589BE",
+    "file": "vespertine-fold.jpg"
+  },
+  {
+    "id": "subway-pollen",
+    "title": "Subway Pollen",
+    "artist": "Nib Unit",
+    "year": 2002,
+    "color": "#37E5BC",
+    "file": "subway-pollen.jpg"
+  }
+]

@@ -7,13 +7,14 @@ import { CONFIG } from "@/config/constants";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { Block } from "./WorkstationPrimitives";
 import { EdifierSpeakers } from "./EdifierSpeakers";
+import { useSleeveTexture } from "./RecordContact/useSelection";
 import { WorkstationAsset } from "./WorkstationAsset";
 
 const noRaycast = () => null;
 
 export function DeskCollectionProps({ supportY, portrait }: { supportY: number; portrait: boolean }) {
   const { workstation: w } = useDebugSettings();
-  const artwork = useLoader(WorkstationTextureLoader, CONFIG.workstation.RECORD_COVER_URL);
+  const artwork = useSleeveTexture(useLoader(WorkstationTextureLoader, CONFIG.workstation.RECORD_COVER_URL), "art");
   const position = (p: { x: number; y: number; z: number }): [number, number, number] => [p.x, supportY + p.y, p.z];
   const recordSize = CONFIG.workstation.RECORD_SIZE;
   const thickness = CONFIG.workstation.RECORD_THICKNESS;

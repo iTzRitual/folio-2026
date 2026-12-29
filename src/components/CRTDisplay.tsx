@@ -11,6 +11,7 @@ import {
 } from "react";
 import * as THREE from "three";
 import { CONFIG } from "@/config/constants";
+import { inFront } from "./Collection/catalogue";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import {
@@ -258,6 +259,7 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
   }, [resources]);
 
   useFrame(({ camera: mainCamera, gl, size, scene: world }, delta) => {
+    if (inFront.has(gl)) return;
     monitorRuntime.update(monitorUniforms, monitorState, delta, reducedMotion);
     if (!meshRef.current) return;
     if (!warmFrame.current && (!meshRef.current.parent?.visible || revealProgressRef.current < CONFIG.workstation.BROWSER_REVEAL_START)) return;

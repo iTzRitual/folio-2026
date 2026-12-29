@@ -161,8 +161,8 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     await escape();
     await wait(`!!${tv} && !${leave}`);
     assert.ok(Math.abs(await evaluate("scrollY") - desk) <= 1, "TV focus is independent of page scroll");
-    const tapScene = async label => {
-      const target = `[...document.querySelectorAll('button[data-scene-action="${label}"]:not([hidden])')].at(-1)`;
+    const tapScene = async (label, selector = `[data-scene-action="${label}"]`) => {
+      const target = `[...document.querySelectorAll('button${selector}:not([hidden])')].at(-1)`;
       await wait(`!!${target}`);
       const point = await evaluate(`(() => {
         const el = ${target};
@@ -179,10 +179,10 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     await wait(`!!${leave} && !${tv} && !!document.querySelector('button[aria-pressed="true"]')`);
     await escape();
     await wait(`!!${tv} && !${leave}`);
-    await tapScene("View CV");
+    await tapScene("View my CV", '[data-cv-cue="c"]');
     await at(contact);
     await wait(activeCV);
-    await tapScene("Back to desk");
+    await tapScene("Back to desk", "[data-desk-cue]");
     await at(desk);
     await wait(`!!${tv}`);
     await send("Emulation.setTouchEmulationEnabled", { enabled: false });

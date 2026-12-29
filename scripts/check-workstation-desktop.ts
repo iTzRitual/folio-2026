@@ -1,9 +1,40 @@
 import assert from "node:assert/strict";
 import { CONFIG } from "@/config/constants";
+import { BoxGeometry, Group, Mesh, PerspectiveCamera, Vector3 } from "three";
+import { actionProjection } from "@/components/Workstation/actionProjection";
 import { workstationReveal } from "@/lib/phoneReveal";
 import { createHintHistory, createScanClock } from "@/lib/sceneHints";
 import { SCENE_HINTS } from "@/config/sceneHints";
 import { WorkstationDesktop, type DesktopPresentation, type WindowAppId } from "@/lib/workstationDesktop";
+
+{
+  const room = new Group();
+  const surface = new Mesh(new BoxGeometry(2.4, .04, 1));
+  surface.name = "Desk_Tabletop";
+  const crt = new Mesh(new BoxGeometry(.46, .43, .49));
+  crt.name = "CRT_Housing";
+  crt.position.set(.03, .235, -.16);
+  room.add(surface, crt);
+  const target = actionProjection(surface.name, crt.name);
+  const camera = new PerspectiveCamera(38, 1.6, .01, 100);
+  camera.position.set(-1.6, .81, 2.4);
+  camera.lookAt(0, .1, 0);
+  camera.updateMatrixWorld();
+  const hit = (x: number, y: number, z: number) => {
+    const p = new Vector3(x, y, z).project(camera);
+    return target.contains((1 + p.x) * 720, (1 - p.y) * 450);
+  };
+  assert.ok(target.project(room, camera, 1440, 900));
+  assert.ok(hit(0, .4, 0));
+  assert.ok(hit(-1.09, .02, .44));
+  assert.ok(hit(1.09, .02, -.4));
+  assert.equal(hit(-1.1, .6, .4), false);
+  assert.equal(hit(0, -.5, .52), false);
+  surface.geometry.dispose();
+  crt.geometry.dispose();
+  surface.material.dispose();
+  crt.material.dispose();
+}
 
 function fixture() {
   const desktop = new WorkstationDesktop();
@@ -298,10 +329,14 @@ console.log("PASS: Genie follows its clock after crossing the camera threshold, 
   assert.equal(desk.seen("panel"), false);
   assert.equal(desk.seen("back"), false);
   desk.mark("sleeve");
-  assert.equal(desk.seen("player"), true);
+  assert.equal(desk.seen("player"), false);
   assert.equal(desk.seen("record"), false);
+  desk.mark("player");
+  assert.equal(desk.seen("record"), true);
   const restored = createHintHistory(session, "desk");
   assert.equal(restored.seen("screen"), true);
+  assert.equal(restored.seen("sleeve"), true);
+  assert.equal(restored.seen("player"), true);
   assert.equal(restored.seen("deck"), false);
   assert.equal(createHintHistory(session, "other").seen("screen"), false);
   const blocked = createHintHistory(() => { throw Error("Storage unavailable"); }, "desk");

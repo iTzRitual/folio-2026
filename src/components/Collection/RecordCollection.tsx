@@ -1,0 +1,295 @@
+import { Html } from "@react-three/drei";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useContext, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
+import type { Group } from "three";
+import { CONFIG } from "@/config/constants";
+import { useFolioStudy } from "@/context/FolioStudyContext";
+import { SceneJourneyContext } from "@/context/SceneJourneyContext";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { isCaseStudyActive } from "@/lib/caseStudyStage";
+import { discovered } from "@/lib/sceneHints";
+import { acquireRootScrollLock, rootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
+import { actionProjection } from "../Workstation/actionProjection";
+import { SceneAction } from "../Workstation/SceneAction";
+import { sceneStops } from "../RecordContact/settleScroll";
+import { Direction } from "../Wayfinding/Direction";
+import styles from "../Wayfinding/wayfinding.module.css";
+import { edition, inFront, kineticEdition } from "./catalogue";
+import { Journey } from "./journey";
+import { Lightbox } from "./Lightbox";
+import type { stage } from "./theatre";
+import type { stage as studioStage } from "./roomStage";
+
+const origin = (): [number, number] => [0, 0];
+const prepare = (name: string, kinetic: boolean) => Promise.all([
+  name === "d" || name === "e" ? import("./roomStage") : import("./theatre"),
+  kinetic ? import("./zoetrope") : undefined,
+]);
+type View = ReturnType<typeof stage> | ReturnType<typeof studioStage>;
+type Reservation = { session: Journey; view?: View; until: number };
+
+function anchorDesk(lease?: RefObject<RootScrollLockLease | null>) {
+  const lock = acquireRootScrollLock(window.scrollY, { preventNativeScroll: true });
+  if (lease) lease.current = lock;
+  return () => {
+    if (lease?.current === lock) lease.current = null;
+    lock.release();
+  };
+}
+
+type Props = {
+  room: RefObject<Group | null>;
+  framing: RefObject<{ active: boolean; focused: boolean; zoom: number }>;
+  portrait: boolean;
+};
+
+export function RecordCollection({ room, framing, portrait }: Props) {
+  const button = useRef<HTMLButtonElement>(null);
+  const passage = useFolioStudy()?.passage;
+  const frame = useContext(SceneJourneyContext);
+  const deskLock = frame?.deskLock;
+  const reduced = usePrefersReducedMotion();
+  const [sleeve] = useState(() => actionProjection("RecordSleeve"));
+  const [session, setSession] = useState<Journey | null>(null);
+  const current = useRef<View | null>(null);
+  const restore = useRef(false);
+  const visited = useRef(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const gl = useThree(state => state.gl);
+
+  const reserved = useRef<Reservation | null>(null);
+  const dwell = useRef(0);
+  const hoverAt = useRef(0);
+
+  function releaseStock() {
+    const held = reserved.current;
+    reserved.current = null;
+    held?.view?.dispose();
+  }
+
+  function prefetch() {
+    const networking = navigator as Navigator & { connection?: { saveData?: boolean } };
+    if (networking.connection?.saveData || document.hidden || session || reserved.current || restore.current || !button.current ||
+      button.current.hidden || !framing.current.active) return;
+    const variant = edition();
+    const kinetic = kineticEdition();
+    const load = prepare(variant,kinetic);
+    if (variant !== "d" && variant !== "e") {
+      void load.catch(() => undefined);
+      return;
+    }
+    const source = { x: .5, y: .5, height: 0, width: 0, portrait };
+    const held: Reservation = {
+      session: new Journey(variant,source,reduced,false,frame?.contact?.player,kinetic),
+      until: performance.now() + CONFIG.workstation.VINYL.PREVIEW_RETAIN_MS,
+    };
+    reserved.current = held;
+    void load.then(([module,print]) => {
+      if (reserved.current === held) held.view = module.stage(gl,held.session,print);
+    }).catch(() => { if (reserved.current === held) releaseStock(); });
+  }
+
+  const previewStock = useEffectEvent(prefetch);
+  useEffect(() => {
+    const onVisibilityChange = () => { if (document.hidden) releaseStock(); };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      releaseStock();
+    };
+  }, [gl]);
+
+  function show(el: HTMLButtonElement, keyboard: boolean, requested?: string | null) {
+    if (rootScrollLock.active || !framing.current.active || session || el.hidden) return;
+    const r = el.getBoundingClientRect();
+    const source = {
+      x: (r.left + r.width / 2) / window.innerWidth, y: (r.top + r.height / 2) / window.innerHeight,
+      height: r.height / window.innerHeight, width: r.width / window.innerWidth, portrait,
+    };
+    const candidate = reserved.current?.session;
+    const player = frame?.contact?.player;
+    if (candidate && (candidate.original !== (player?.current()?.index ?? 0) || candidate.deck !== player ||
+      candidate.kinetic !== kineticEdition() || candidate.edition !== edition())) releaseStock();
+    const opened = reserved.current?.session ?? new Journey(edition(), source, reduced, keyboard, player, kineticEdition());
+    if (opened === candidate) opened.enter(source, keyboard);
+    if (visited.current || requested) opened.skipHint();
+    visited.current = true;
+    discovered.mark("sleeve");
+    dwell.current = Infinity;
+    if (requested) opened.startAt(requested);
+    setSession(opened);
+  }
+
+  const preview = useEffectEvent((el: HTMLButtonElement) =>
+    show(el, false, new URLSearchParams(location.search).get("record")));
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development" && process.env.NEXT_PUBLIC_FOLIO_STUDIES !== "1") return;
+    const start = new URLSearchParams(location.search).get("start");
+    if (start !== "desk" && start !== "vinyl") return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const until = performance.now() + 60000;
+    let present = 0;
+    let moved = false;
+    let frame = 0;
+    const cancel = () => controller.abort();
+    for (const key of ["pointerdown", "wheel", "keydown"]) {
+      window.addEventListener(key, cancel, { signal, passive: true });
+    }
+    function seek(time: number) {
+      if (signal.aborted || time > until) return cancel();
+      if (!moved) {
+        const spacer = document.querySelector<HTMLElement>("[data-record-distance]");
+        const stops = spacer && sceneStops(spacer);
+        if (stops && document.querySelector('.js-only-app[data-renderer-status="ready"]') && !document.querySelector("[data-loader-count]")) {
+          window.scrollTo({ top: stops.desk, behavior: "instant" });
+          if (start === "desk") return cancel();
+          moved = true;
+        }
+      } else if (button.current && !button.current.hidden) {
+        if (!present) {
+          previewStock();
+          present = time;
+        }
+        if (time - present >= 550) {
+          preview(button.current);
+          return cancel();
+        }
+      }
+      frame = requestAnimationFrame(seek);
+    }
+    frame = requestAnimationFrame(seek);
+    return () => {
+      cancel();
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  useFrame(({ size, camera }) => {
+    const lens = framing.current;
+    const scene = room.current;
+    const desk = !!scene?.visible && lens.active && !lens.focused && !lens.zoom && !rootScrollLock.active &&
+      !isCaseStudyActive() && !passage?.motion.covered;
+    const projected = !portrait && scene && (desk || session?.returning)
+      && sleeve.project(scene, camera, size.width, size.height);
+    if (session?.returning) {
+      inFront.delete(gl);
+      if (projected) Object.assign(session.source, sleeve.anchor, { portrait });
+    }
+    const node = button.current;
+    if (node) {
+      const { x, width } = sleeve.anchor;
+      const link = portrait || !projected || (x + width / 2) * size.width < 44;
+      if (desk && (link ? !node.hasAttribute("data-shelf-link") : !node.dataset.sceneItem)) {
+        node.toggleAttribute("data-shelf-link", link);
+        if (link) delete node.dataset.sceneItem;
+        else node.dataset.sceneItem = "sleeve";
+      }
+      if (desk && link) {
+        if (node.hidden) node.hidden = false;
+      } else sleeve.place(node, !!desk);
+    }
+    if (!session) {
+      const now = performance.now();
+      const hold = reserved.current;
+      if (!desk || button.current?.hidden) {
+        hoverAt.current = 0;
+        if (!scene?.visible || !lens.active || lens.focused || lens.zoom) dwell.current = 0;
+        if (hold) releaseStock();
+      } else if (hold) {
+        if (now > hold.until) releaseStock();
+        else if (scene && hold.view && "warm" in hold.view) hold.view.warm(scene);
+      } else if (hoverAt.current && now - hoverAt.current >= CONFIG.workstation.VINYL.POINTER_PREPARE_MS) {
+        hoverAt.current = Infinity;
+        prefetch();
+      } else if (portrait) {
+        if (!dwell.current) dwell.current = now;
+        else if (now - dwell.current >= CONFIG.workstation.VINYL.TOUCH_PREPARE_MS) {
+          dwell.current = Infinity;
+          prefetch();
+        }
+      }
+    }
+    if (!session && desk && restore.current && button.current && !button.current.hidden) {
+      button.current.focus({ preventScroll: true });
+      restore.current = document.activeElement !== button.current;
+    }
+  }, .68);
+
+  useFrame(({ camera }, delta) => {
+    const view = current.current;
+    if (!view || !("shoot" in view) || !session?.active || !dialog.current?.open || !room.current) return;
+    session.motionPreference(reduced);
+    view.shoot(camera, room.current, delta);
+  }, .693);
+
+  useFrame((_, delta) => {
+    if (!session || !session.active || !dialog.current?.open) return;
+    session.motionPreference(reduced);
+    const view = current.current;
+    if (view) view.draw(delta);
+
+    if (session.closing) {
+      inFront.delete(gl);
+      restore.current = session.keyboard;
+      session.end();
+      setSession(null);
+      return;
+    }
+    const panel = dialog.current;
+    if (session.room) {
+      const ink = session.captionOpacity.toFixed(3);
+      if (panel.style.getPropertyValue("--caption") !== ink) panel.style.setProperty("--caption", ink);
+    }
+    const phase = session.returning ? "out" : !session.opened ? "wait" : session.opened === 1 ? "open" : "in";
+    if (panel.dataset.phase !== phase) panel.dataset.phase = phase;
+    if (panel.hasAttribute("data-zoom") !== session.inspecting) {
+      if (!session.inspecting && document.activeElement?.hasAttribute("data-detail-control")) panel.focus({ preventScroll: true });
+      panel.toggleAttribute("data-zoom", session.inspecting);
+    }
+    if (panel.hasAttribute("data-grab") !== session.dragged) panel.toggleAttribute("data-grab", session.dragged);
+    if (panel.hasAttribute("data-hot") !== (session.hovering >= 0)) panel.toggleAttribute("data-hot", session.hovering >= 0);
+    if (panel.hasAttribute("data-flipped") !== session.reversed) panel.toggleAttribute("data-flipped", session.reversed);
+    const onDisc = session.disc === session.selected && session.hovering === session.selected;
+    if (panel.hasAttribute("data-disc") !== onDisc) panel.toggleAttribute("data-disc", onDisc);
+    const enlarge = session.hovering === session.selected || session.edition === "c";
+    if (panel.hasAttribute("data-enlarge") !== enlarge) panel.toggleAttribute("data-enlarge", enlarge);
+  }, 3);
+
+  useEffect(() => {
+    if (!session) return;
+    let live = true;
+    const release = anchorDesk(deskLock);
+    const hold = reserved.current;
+    reserved.current = null;
+    if (hold?.session === session && hold.view) current.current = hold.view;
+    else {
+      hold?.view?.dispose();
+      prepare(session.edition, session.kinetic).then(([module, print]) => {
+        if (live && session.active) current.current = module.stage(gl, session, print);
+      }).catch(() => { if (live) session.leave(); });
+    }
+    return () => {
+      live = false;
+      current.current?.dispose();
+      current.current = null;
+      release();
+    };
+  }, [session, gl, deskLock]);
+
+  return <>
+    <Html calculatePosition={origin} wrapperClass="workstation-control-overlay" zIndexRange={[4, 4]}>
+      {createPortal(<SceneAction ref={button} className={styles.sleeve} label="View my vinyl collection"
+        hidden aria-haspopup="dialog" onFocus={prefetch}
+        onPointerMove={event => {
+          if (event.pointerType !== "touch" && !hoverAt.current) hoverAt.current = performance.now();
+        }}
+        onPointerLeave={() => { hoverAt.current = 0; }}
+        onClick={event => show(event.currentTarget, !event.detail || event.currentTarget.matches(":focus-visible"))}>
+        <Direction label="Vinyl collection" />
+      </SceneAction>, document.body)}
+      {session && createPortal(<Lightbox state={session} view={current} dialog={dialog} />, document.body)}
+    </Html>
+  </>;
+}

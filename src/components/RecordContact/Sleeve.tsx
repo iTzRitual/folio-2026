@@ -18,6 +18,7 @@ import { createLetterPose, createReadingGrip, paperLift, paperProgress, sheetWid
 import { createPaperSurface } from "./paper";
 import { createActionMotion } from "./actions";
 import { paperTexture } from "./print";
+import { useSelection, useSleeveTexture } from "./useSelection";
 import { createVinyl } from "./vinyl";
 
 const record = CONFIG.workstation.VINYL;
@@ -59,9 +60,11 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const { workstation: w } = useDebugSettings();
   const { x, y, z } = w.turntablePosition;
   const arm = useMemo(() => model.getObjectByName("Tonearm_Pivot"), [model]);
-  const [ink, label] = useLoader(WorkstationTextureLoader, sleeveMaps);
+  const [ink, original] = useLoader(WorkstationTextureLoader, sleeveMaps);
+  const label = useSleeveTexture(original, "label");
   const grooves = useLoader(TextureLoader, record.GROOVES);
-  const vinyl = useMemo(() => createVinyl(label, grooves), [label, grooves]);
+  const print = useSelection()?.print;
+  const vinyl = useMemo(() => createVinyl(label, grooves, print), [label, grooves, print]);
   const stock = useMemo(() => paperTexture(), []);
   const surface = useMemo(() => createPaperSurface(stock, ink), [stock, ink]);
   const lastFlat = useRef(-1);
@@ -78,6 +81,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   useEffect(() => () => stock.dispose(), [stock]);
   useEffect(() => () => {
     vinyl.geometry.dispose();
+    vinyl.ink?.dispose();
     vinyl.material.dispose();
   }, [vinyl]);
   useEffect(() => () => { arm?.rotation.set(0,0,0); }, [arm]);

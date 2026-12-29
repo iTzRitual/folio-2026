@@ -1,0 +1,274 @@
+import { Euler, MathUtils, Quaternion, Vector3 } from "three";
+import { CONFIG } from "@/config/constants";
+import { atFrame, type CabinetShot } from "./CabinetShot";
+import { catalogue, geometry } from "./catalogue";
+import type { Journey } from "./journey";
+
+const { damp, lerp, smoothstep: s, smootherstep: ease } = MathUtils;
+const { abs, sin, exp, PI, min, max } = Math;
+const side = CONFIG.workstation.RECORD_SIZE;
+const count = catalogue.length;
+const print = geometry.print;
+const tilt = new Euler(0,0,0,"YXZ");
+const focus = new Vector3(), angle = new Quaternion(), turn = new Quaternion();
+const foot = new Vector3(), edge = new Vector3();
+
+function turnTo(x: number, y: number, z: number) {
+  return turn.setFromEuler(tilt.set(x,y,z));
+}
+
+export class Cut {
+  readonly center = new Vector3();
+  readonly rotation = new Quaternion();
+  readonly slot = new Vector3();
+  readonly spine = new Vector3();
+  slide = 0;
+  peek = 0;
+  light = 0;
+  vinyl = 0;
+  raised = 0;
+  part = 0;
+  spin = 0;
+  scale: number = side;
+  shade = 0;
+  private distance = 0;
+  private comparing = false;
+  private tug = 0;
+  constructor(readonly index: number, original = 0) {
+    this.slide = Number(index === original);
+    this.slot.set(.052 + .304 * index / (count - 1), -.220, .091 + sin(index * 17) * .007);
+  }
+
+  update(dt: number, state: Journey, shot: CabinetShot, blocked: boolean) {
+    const { selected, hovering, reduced, returning, edition } = state;
+    const show = selected === this.index;
+    const point = !returning && !state.dragging && hovering === this.index && !state.inspecting;
+    const hand = state.sourceSlot >= 0 ? state.sourceSlot : state.dragging ? -1 : hovering;
+    const lifting = hand === this.index && state.sourceSlot >= 0;
+    const hold = state.sourceSlot >= 0 ? state.reach : 0;
+    const aim = show ? blocked ? .16 : 1 - .86 * hold : lifting ? .83 * hold : 0;
+    this.slide = reduced ? Number(show) : this.slide + MathUtils.clamp(aim-this.slide,-dt/.32,dt/.43);
+    const pair = state.browse;
+    this.distance = this.index - state.position;
+    this.comparing = state.relay && !reduced;
+    if (pair) {
+      this.comparing = this.index === pair.left || this.index === pair.right;
+      if (this.comparing) this.distance = Number(this.index === pair.right) - pair.travel;
+    }
+    if (this.comparing) this.slide = 1 - s(abs(this.distance),.482,.976);
+    const gap = hand < 0 || hand === selected || state.inspecting ? 0 : this.index - hand;
+    this.part = reduced ? 0 : damp(this.part, Math.sign(gap) * exp(-.72 * abs(gap)), 14, dt);
+    const cue = this.index === (state.original + 1) % count ? state.hint : 0;
+    const follow = pair && this.comparing ? s(pair.travel,0,.108) * (1-s(pair.travel,.108,.27)) : 0;
+    const tug = show || cue ? max(state.pullHint,follow) : follow;
+    this.tug = reduced ? 0 : damp(this.tug,tug,22,dt);
+    const fingertip = pair && lifting ? 1 - s(hold,0,.62) : 0;
+    this.peek = reduced ? 0 : damp(this.peek, max(+point,cue,fingertip), 16, dt);
+    if (edition === "d") this.pull(state, shot);
+    else this.fan(state, shot);
+    const portrait = state.kinetic ? 1 - s(shot.camera.aspect,.54,1.08) : 1 - s(shot.camera.aspect,.48,.86);
+    const raised = s(state.zoom,0,1) * portrait;
+    if (show && state.turn) {
+      const t = ease(state.turn,0,1);
+      const touch = sin(PI*t);
+      this.rotation.multiply(turnTo(.043*touch, t * PI, .095*touch));
+      this.vinyl *= 1 - .984 * Math.sqrt(touch);
+      this.shade *= 1 - touch;
+    }
+    this.raised = this.vinyl * raised;
+    this.vinyl *= 1-raised;
+  }
+
+  private pull(state: Journey, shot: CabinetShot) {
+    const { index: i, center, slot, rotation, peek, slide } = this;
+    const { camera } = shot;
+    const { aspect } = camera;
+    const narrow = 1 - s(aspect, .66, 1.33);
+    const { pointer, opened } = state;
+    const zoom = s(state.zoom, 0, 1);
+    const open = ease(opened, .23, .95);
+    const draw = i === state.inRoom && state.selected === state.inRoom && opened < 1 ? 1 : slide * ease(opened,.47,.94);
+    const held = s(draw, .29, 1);
+    const close = held * zoom;
+    const width = min(.603, aspect * .443);
+    const tall = min(.515, aspect * .811);
+    const portrait = state.kinetic ? 1 - s(aspect,.54,1.08) : 1 - s(aspect,.48,.86);
+    const flip = ease(state.turn,0,1) * Number(i === state.selected);
+    const gap = state.kinetic ? print.offset + .31 * sin(PI * portrait) : .563-.06*portrait;
+    const height = state.kinetic
+      ? min(print.height / (1 + portrait * gap), aspect * print.width / (1 + (1-portrait) * gap))
+      : min(.681, aspect * (.588 + .257*portrait));
+    const size = lerp(lerp(width,tall,narrow), height, zoom);
+    const thumb = lerp(.266,.463,narrow);
+    const reveal = lerp(.135,.070,narrow);
+    const offset = this.distance;
+    const tension = this.comparing && abs(offset) < 1 ? s(abs(offset),0,.484) * (1-zoom) : 0;
+    const top = offset < 0;
+    const tiltCard = tension * (top ? 1 : -1);
+    const balance = state.kinetic ? gap * .49 : .27;
+    const centerU = lerp(thumb, .5 - balance * size / aspect * (1-portrait) * (1 - 2*flip), zoom);
+    const stack = 1 - s(aspect,.7,1);
+    const handoff = lerp(top ? .269 : .731, top ? .389 : .612, stack);
+    const u = lerp(centerU,handoff,tension);
+    const up = state.kinetic ? .46 + .49*gap*height*portrait : .466+.12*portrait;
+    const restY = lerp(.469 + .109 * narrow,up,zoom);
+    const v = lerp(restY,lerp(top ? .462 : .477,top ? .659 : .345,stack),tension);
+    atFrame(focus, camera, u, v, size * (1-tiltCard*.056*narrow));
+    const parted = Math.sign(offset) * .016 * exp(-.4 * Math.abs(offset));
+    const yaw = 1.53 - i * .037 - .118 * peek;
+    const hover = state.relay ? 0 : (1-zoom) * peek;
+    const gesture = this.tug * (1-zoom);
+    const give = gesture * held;
+    const dip = gesture * (1-s(draw,.05,.255));
+    focus.x -= (.007 + .009*narrow) * give;
+    focus.y -= .021 * give;
+    const lean = -.046 - .017 * sin(i * 5.3);
+    const shift = s(draw,0,.49);
+    center.copy(slot);
+    center.x += parted * .68 + .033 * this.part;
+    center.z += .023 * exp(-abs(offset)*.88) + .105 * hover + geometry.browse.extension * dip;
+    center.z += .04 * s(state.intent,0,1) * exp(-offset*offset * 3);
+    center.z = lerp(center.z,.474,shift);
+    center.y += .011 * shift + .003 * hover;
+    this.spine.copy(slot);
+    this.spine.x += parted;
+    this.spine.z += .157;
+    if (state.kinetic) {
+      const neutral = 1.53 - i * .037;
+      const frontEdge = .5 * side * Math.cos(neutral);
+      this.spine.x += .017 - frontEdge;
+      this.spine.z = slot.z + .5 * side * Math.sin(neutral);
+    }
+    this.spine.project(camera);
+    center.lerp(focus, held);
+    center.y += sin(PI * held) * (.02+.039*narrow);
+    center.z += sin(PI * held) * .018;
+    const facing = s(draw, .245, .989);
+    rotation.setFromEuler(tilt.set(lean, yaw - .048 * dip, .002 * sin(i*5) + geometry.browse.bend * dip));
+    if (dip > .0001) {
+      foot.set(0,-side*.5,0).applyQuaternion(rotation);
+      edge.set(1,0,0).applyQuaternion(rotation);
+      const pivot = MathUtils.clamp((geometry.shelf.depth-center.z-foot.z)/edge.z,-side*.5,side*.5);
+      const level = geometry.shelf.surface + .0015 + .003 * hover + .011 * shift;
+      center.y = lerp(center.y,level-foot.y-edge.y*pivot,s(dip,0,.05));
+    }
+    angle.copy(camera.quaternion).multiply(turnTo(
+      -.053 - pointer.y * (.117 - close*.036) + close * .031,
+      -.092 + pointer.x * (.157-close*.064) + close * .069 + tiltCard * .15,
+      (.058 + .035 * pointer.x) * (1-tension) - .037 * close + tiltCard * (.057 + .088*narrow) + .048 * give));
+    rotation.slerp(angle, facing);
+    if (i === state.inRoom && opened < 1) {
+      center.lerp(shot.sleeve, 1-open);
+      center.y += (.046 + .042*narrow) * sin(open * PI);
+      center.z += .146 * sin(open * PI);
+      rotation.slerp(shot.orientation,1-open);
+    }
+    const available = s(draw,.57,1);
+    this.spin = -.36 * available;
+    this.vinyl = available * open * lerp(reveal,gap,zoom) * (1-tension);
+    const span = max(.278, (1 - 2*lerp(.269,.389,stack)) * aspect * .86);
+    this.scale = side * (1 - .014 * held * state.intent - .027 * give) * lerp(1, min(.968,span/size), tension*held);
+    this.light = lerp(i === state.inRoom ? .48 : .12, (.088 + .46 * peek) * (1-zoom) + .916 * s(draw,.06,.86), open);
+    this.shade = held * open * .81;
+  }
+
+  private fan(state: Journey, shot: CabinetShot) {
+    const { position, pointer, velocity, opened } = state;
+    const { index: i, center, rotation, peek } = this;
+    const { camera } = shot, { aspect } = camera;
+    const portrait = 1 - s(aspect, .58, 1.2);
+    const d = i - position;
+    const distance = abs(d);
+    const peak = exp(-distance*distance*4.3);
+    const wing = 1 - exp(-distance * .41);
+    const sign = Math.sign(d);
+    const swing = sign * wing;
+    const delay = Math.abs(i-state.inRoom);
+    const open = ease(opened, .205 + delay*.024, .79 + delay*.029);
+    const zoom = s(state.zoom,0,1);
+    const active = s(peak, .10, 1);
+    const advance = position / (count-1);
+    const leaf = peek * (1 - active) * (1 - zoom);
+    const breathe = (1-zoom) * (1-state.intent*.035);
+    const width = min(.63, aspect * lerp(.43,.825,portrait));
+    const tall = 1 - s(aspect,.48,.86);
+    const flip = ease(state.turn,0,1) * Number(i === state.selected);
+    const height = lerp(width * (1 - wing * .40 + .05 * leaf), min(.685,aspect*(.59+.255*tall)) * (1 - .31*wing),zoom);
+    const hub = lerp(.33, .661, advance) * (1-portrait) + (.458 + advance*.054) * portrait;
+    const hand = (pointer.x*.014 - velocity*.007) * breathe * (1 - wing);
+    const u = (hub + hand + swing * (.455 - .222*portrait) + sign*leaf*.025);
+    const v = .443 + wing*.087 - .038*leaf + .06*portrait + pointer.y*.009 + swing*.036;
+    const centerX = .5 - .27 * height / aspect * (1-tall) * (1-2*flip)*peak;
+    const pulled = lerp(u,centerX + sign * s(distance,0,1) * (.931 + .192*portrait), zoom);
+    const y = lerp(v + portrait * (.038 * distance - .24 * wing),.463 + .12*tall + sign*wing*.168, zoom);
+    atFrame(focus,camera,pulled,y,height);
+    const swingZ = -swing * (.497 + .36 * portrait);
+    const roll = (-.056 + swingZ - .025 * velocity + leaf * sign * .085) * (1-zoom);
+    angle.copy(camera.quaternion).multiply(turnTo(-.06 - pointer.y * (.094*peak + .012),
+      (-.093 - .63*swing + .17*pointer.x*peak - .074*leaf)*(1-zoom) + .138*pointer.x*zoom, roll));
+    if (i !== state.inRoom) {
+      center.copy(shot.sleeve);
+      center.x -= .006 * (1+i);
+      center.y -= .012;
+      rotation.copy(shot.orientation);
+    } else {
+      center.copy(shot.sleeve);
+      rotation.copy(shot.orientation);
+    }
+    center.lerp(focus,open);
+    const air = sin(open*PI);
+    center.y += air * (.193 + .018 * i);
+    center.x -= air * (.066 + .021 * i);
+    rotation.slerp(angle,open);
+    this.scale = side * (1 - .024 * active * state.intent) * (i === state.inRoom ? 1 : lerp(.20,1,s(open,0,.39)));
+    this.vinyl = s(open,.59,1) * s(peak,.04,.99) * lerp(.106,.56-tall*.058,zoom);
+    this.spin = -open*.56 + d*.454;
+    this.light = .19 + .81 * open * (.66 + .34*peak + .165*leaf);
+    this.shade = open * (.65 + peak*.29);
+    this.spine.copy(center).project(camera);
+  }
+}
+
+const sight = new Vector3();
+const axis = new Vector3();
+const ray = new Vector3();
+
+function beyond(cut: Cut, eye: CabinetShot["camera"], side: -1 | 1) {
+  const depth = ray.copy(cut.center).sub(eye.position).dot(sight);
+  const x = axis.set(1,0,0).applyQuaternion(cut.rotation).dot(sight);
+  const y = axis.set(0,1,0).applyQuaternion(cut.rotation).dot(sight);
+  const z = axis.set(0,0,1).applyQuaternion(cut.rotation).dot(sight);
+  return depth + side * cut.scale * (.5 * (abs(x) + abs(y)) + .012 * abs(z) + abs(x)*cut.vinyl);
+}
+
+export function separate(cuts: readonly Cut[], eye: CabinetShot["camera"], state: Journey) {
+  if (state.edition !== "d" || state.changing) return;
+  const front = state.relay ? cuts[Math.round(state.position)] : cuts.reduce((near, cut) => cut.slide > near.slide ? cut : near);
+  if (front.slide === 0) return;
+  eye.getWorldDirection(sight);
+  const far = beyond(front,eye,1);
+  let nearest = far;
+  for (const cut of cuts) {
+    if (cut !== front && cut.slide > 0) nearest = min(nearest,beyond(cut,eye,-1)-.012);
+  }
+  if (nearest <= 0 || nearest >= far) return;
+  const factor = nearest/far;
+  front.center.lerp(eye.position,1-factor);
+  front.scale *= factor;
+}
+
+export function approachSlot(cuts: readonly Cut[], x: number, y: number, aspect: number) {
+  let nearest = -1;
+  let gap = Infinity;
+  for (const cut of cuts) {
+    if (cut.slide > .5) continue;
+    const touch = cut.spine;
+    const du = Math.abs(touch.x - x);
+    const scale = min(1, aspect);
+    if (du * aspect < .084 * scale && Math.abs(y-touch.y) < .49 * max(.51,scale) && du < gap) {
+      gap = du;
+      nearest = cut.index;
+    }
+  }
+  return nearest;
+}

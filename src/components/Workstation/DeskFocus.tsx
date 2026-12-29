@@ -81,15 +81,16 @@ export function DeskFocus({ room, framing, contact, visit, onFocus, ...tools }: 
   const passage = useFolioStudy()?.passage;
   const controlsButton = useRef<HTMLButtonElement>(null);
   const keys = useRef<HTMLButtonElement>(null);
-  const sleeve = useRef<HTMLButtonElement>(null);
+  const sheet = useRef<HTMLButtonElement>(null);
   const turntable = useRef<HTMLButtonElement>(null);
   const leave = useRef<HTMLButtonElement>(null);
   const focusReturn = useRef<HTMLButtonElement | null>(null);
   const targets = useMemo(() => ({
     controls: actionProjection("CRT_ControlPanel"),
     tv: actionProjection("CRT_Housing"),
+    desk: actionProjection("Desk_Tabletop", "CRT_Housing", "Keyboard_Chassis"),
     keys: actionProjection("Keyboard_Chassis", "Keyboard_Legends"),
-    sleeve: actionProjection("RecordSleeve"),
+    sheet: actionProjection("ContactSheet"),
     turntable: actionProjection("Chassis_UpperShell"),
   }), []);
 
@@ -120,18 +121,19 @@ export function DeskFocus({ room, framing, contact, visit, onFocus, ...tools }: 
     const desk = available && lens.active && !lens.focused && lens.zoom === 0;
     const reading = available && contact.progress === 1 && !contact.exitView;
     const focused = !!visible && lens.focused && lens.active;
-    if (scene && (desk || reading || focused)) targets.tv.project(scene, camera, size.width, size.height);
+    if (scene && (desk || focused)) targets.tv.project(scene, camera, size.width, size.height);
+    if (scene && reading) targets.desk.project(scene, camera, size.width, size.height);
     if (scene && desk) {
       targets.controls.project(scene, camera, size.width, size.height);
       targets.keys.project(scene, camera, size.width, size.height);
-      targets.sleeve.project(scene, camera, size.width, size.height);
+      targets.sheet.project(scene, camera, size.width, size.height);
       targets.turntable.project(scene, camera, size.width, size.height);
     }
     targets.controls.place(controlsButton.current, desk);
     targets.tv.place(tv.current, desk);
-    targets.tv.place(contact.back.current, reading);
+    targets.desk.place(contact.back.current, reading);
     targets.keys.place(keys.current, desk);
-    targets.sleeve.place(sleeve.current, desk);
+    targets.sheet.place(sheet.current, desk);
     targets.turntable.place(turntable.current, desk);
     if (leave.current && leave.current.hidden === focused) {
       leave.current.hidden = !focused;
@@ -153,8 +155,12 @@ export function DeskFocus({ room, framing, contact, visit, onFocus, ...tools }: 
     <SceneAction ref={tv} item="screen" label="Use TV" hidden onClick={event => enter(event.currentTarget)} />
     <SceneAction ref={controlsButton} item="panel" label="Use controls" hidden onClick={event => enter(event.currentTarget, false, true)} />
     <SceneAction ref={keys} item="keyboard" label="Open code" hidden onClick={event => enter(event.currentTarget, true)} />
-    <SceneAction ref={turntable} item="player" label="View CV" hidden tabIndex={-1} onClick={() => visit("cv")} />
-    <SceneAction ref={sleeve} item="sleeve" label="View CV" hidden onClick={() => visit("cv")} />
+    <SceneAction ref={sheet} label="View CV" hidden onClick={() => visit("cv")} />
+    <SceneAction ref={node => {
+      turntable.current = node;
+      contact.player.attachDesk(node);
+    }} item="player" label="Spin record" data-scene-on="Pause record" hidden
+      aria-pressed={!contact.reduced} onClick={() => contact.player.toggle()} />
     <button ref={leave} className={styles.back} type="button" aria-label="Back to desk" aria-keyshortcuts="Escape" hidden
       onClick={() => onFocus(false)}>
       <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5" fill="none" aria-hidden="true">

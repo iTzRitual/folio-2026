@@ -1,0 +1,107 @@
+.cue, .sleeve {
+  position: fixed;
+  inset: 0 auto auto 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  color: #fff;
+  background: transparent;
+  white-space: nowrap;
+  font: 600 clamp(12px, .87vw, 15px)/1.15 "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cue[hidden], .sleeve[hidden], :global(body:has(dialog[data-collection][open])) :is(.cue, .sleeve) { display: none }
+
+.cue {
+  z-index: 31;
+  translate: -50% -50%;
+  border-radius: 50%;
+  width: calc(2 * var(--touch));
+  height: calc(2 * var(--touch));
+}
+.sleeve {
+  width: 100px;
+  height: 100px;
+  z-index: 6;
+  transform-origin: 0 0;
+}
+.sleeve:not([data-shelf-link]) > span { display: none }
+.sleeve:not([data-shelf-link]):focus-visible {
+  outline: none;
+  background: #e4f6ff21;
+  box-shadow: inset 0 0 0 1px #fffb;
+}
+.sleeve[data-shelf-link] {
+  inset: auto auto max(11dvh, env(safe-area-inset-bottom)) max(6vw, env(safe-area-inset-left));
+  transform: none !important;
+  clip-path: none !important;
+  z-index: 30;
+  width: auto;
+  height: 48px;
+}
+.sign {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  gap: 5px;
+  padding: 3px 4px;
+  background: rgb(5 6 9 / 86%);
+  box-shadow: 0 1px 5px #0003;
+  pointer-events: none;
+}
+.sign::before, .sign::after {
+  content: "";
+  height: 1.15em;
+  width: 5px;
+  border-block: 2px solid;
+}
+.sign::before { border-left: 2px solid }
+.sign::after { border-right: 2px solid }
+.sign[data-right] svg { transform: rotate(180deg); order: 1 }
+.sign[data-right]::after { order: 2 }
+
+.cue:focus-visible, .sleeve[data-shelf-link]:focus-visible { outline: none }
+:is(.cue, .sleeve):focus-visible .sign { outline: 2px solid #13151a }
+:is(.cue, .sleeve):is(:focus-visible, :active) .sign {
+  background: #f2f7ff;
+  color: #080b10;
+}
+@media (hover: hover) and (pointer: fine) {
+  .cue::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--touch) - var(--range));
+    clip-path: var(--guard, none);
+    border-radius: 50%;
+  }
+  .cue .sign > span { display: none }
+  :is(.cue, .sleeve):hover .sign, :global(body:has([data-scene-item="back"]:hover)) .cue[data-desk-cue] .sign {
+    background: #f2f7ff;
+    color: #080b10;
+  }
+}
+@media (pointer: coarse), (hover: none) {
+  .cue .sign { gap: 2px; padding-inline: 2px }
+  .cue .sign::before, .cue .sign::after { width: 4px }
+  .cue svg { width: 9px }
+  .cue[data-desk-cue] { width: 66px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cue { animation: appear 180ms ease-out }
+  .sign { transition: color 120ms, background-color 120ms, transform 260ms cubic-bezier(.23, 1, .32, 1) }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .cue:hover .sign {
+    transform: translate3d(var(--pull-x, 0px), var(--pull-y, 0px), 0);
+    transition-duration: 120ms, 120ms, 115ms;
+  }
+}
+@keyframes appear {
+  from { opacity: 0 }
+}

@@ -1,0 +1,487 @@
+import assert from "node:assert/strict";
+import { Group, PerspectiveCamera, Vector3 } from "three";
+import { CabinetShot } from "@/components/Collection/CabinetShot";
+import { catalogue, geometry } from "@/components/Collection/catalogue";
+import { Cut } from "@/components/Collection/choreography";
+import { Journey } from "@/components/Collection/journey";
+import { collectionTarget } from "@/components/Collection/materials";
+import { photo } from "@/components/Collection/photo";
+import sleevePreviews from "@/components/Collection/sleevePreviews.json";
+import { CONFIG } from "@/config/constants";
+import { RecordPlayer } from "@/lib/recordPlayer";
+
+const target = collectionTarget();
+assert.equal(target.depthBuffer, true);
+assert.equal(target.samples, CONFIG.antialiasing.WORKSTATION_MSAA_SAMPLES);
+assert.equal(target.resolveDepthBuffer, false);
+target.dispose();
+
+assert.deepEqual(Object.keys(sleevePreviews), catalogue.map(album => album.id));
+for (const payload of Object.values(sleevePreviews)) {
+  assert.ok(payload.startsWith("data:image/webp;base64,"));
+  const bytes = Buffer.from(payload.split(",")[1], "base64");
+  assert.equal(bytes.toString("ascii",8,12), "WEBP");
+  assert.ok(bytes.length > 50 && bytes.length < 4096);
+}
+
+const end = catalogue.length - 1;
+const source = { x: .25, y: .5, width: .25, height: .33, portrait: false };
+
+for (const edition of ["d","e"] as const) {
+  const room = new Group();
+  const cabinet = new Group();
+  const shelf = new Group();
+  const featured = new Group();
+  const print = new Group();
+  const open = new Group();
+  const hidden = new Group();
+  cabinet.name = "MusicCabinet";
+  featured.name = "FeaturedRecord";
+  print.name = "RecordSleeve";
+  print.position.set(-.238,.182,.146);
+  print.rotation.set(-.1,.23,.015);
+  open.name = "Sleeve.folded";
+  hidden.name = "Pressed.twelve";
+  hidden.visible = false;
+  room.add(cabinet);
+  cabinet.add(shelf,featured);
+  shelf.add(open,hidden);
+  featured.add(print);
+  const journey = new Journey(edition,source,false,false,undefined,edition === "d");
+  const shot = new CabinetShot(journey);
+  const main = new PerspectiveCamera(37,1.6,.01,100);
+  main.position.set(.84,.24,1.32);
+  main.updateMatrixWorld(true);
+  const first = main.matrixWorld.clone();
+  const move = { frame() { assert.fail("unexpected turntable cue"); } };
+  const sleeve = new Cut(0);
+  journey.opened = CONFIG.workstation.VINYL.SHELF_HANDOFF;
+  assert.ok(shot.update(main,room,move,true));
+  assert.ok(featured.visible && open.visible && !hidden.visible);
+  const atSwitch = main.matrixWorld.clone();
+  assert.ok(!first.equals(atSwitch));
+  shot.restore();
+  assert.ok(first.equals(main.matrixWorld));
+  assert.ok(shot.update(main,room,move,false));
+  assert.ok(!featured.visible && !hidden.visible);
+  assert.equal(open.visible,edition === "e");
+  assert.ok(main.matrixWorld.equals(atSwitch));
+  sleeve.update(1/60,journey,shot,false);
+  assert.ok(sleeve.center.distanceTo(shot.sleeve)<.00001);
+  assert.ok(sleeve.rotation.angleTo(shot.orientation)<.00001);
+  assert.ok(Math.abs(sleeve.scale-CONFIG.workstation.RECORD_SIZE)<.00001);
+  shot.dispose();
+  assert.ok(featured.visible && open.visible && !hidden.visible);
+  assert.ok(first.equals(main.matrixWorld));
+}
+
+
+function progress(state: Journey, frames = 100, seconds = 1/60) {
+  for (let i=0; i<frames; i++) state.update(seconds);
+}
+
+function launch(edition: "d" | "e", reduce = false, deck?: RecordPlayer) {
+  const view = new Journey(edition, source, reduce, true, deck);
+  progress(view, 8);
+  assert.equal(view.opened, 0);
+  view.prepared = true;
+  progress(view);
+  assert.equal(view.opened, 1);
+  return view;
+}
+
+const album = launch("d");
+const credit = launch("d");
+const covers = catalogue.map((_, i) => ({ slide: Number(i === 0) }));
+credit.present(covers);
+credit.inspect();
+progress(credit);
+let placed = 0;
+credit.assign(() => { placed++; });
+credit.go(3);
+credit.present(covers);
+assert.equal(credit.snapshot(), 0);
+assert.equal(credit.destination(), 3);
+covers[0].slide = .52;
+credit.present(covers);
+assert.equal(credit.captionOpacity, 0);
+credit.put();
+credit.go(0);
+covers[0].slide = 1;
+credit.present(covers);
+progress(credit);
+assert.equal(credit.snapshot(), 0);
+assert.equal(credit.captionOpacity, 1);
+assert.equal(placed, 0);
+credit.go(4);
+credit.put();
+covers[0].slide = 0;
+covers[4].slide = .86;
+credit.present(covers);
+progress(credit);
+assert.equal(credit.snapshot(), 4);
+assert.ok(credit.captionOpacity > 0 && credit.captionOpacity < 1);
+assert.equal(placed, 0);
+covers[4].slide = 1;
+credit.present(covers);
+progress(credit);
+assert.equal(placed, 1);
+const fan = launch("e");
+fan.present(covers);
+fan.go(6);
+fan.position = 2.8;
+fan.present(covers);
+assert.equal(fan.captionOpacity, 0);
+progress(fan);
+fan.present(covers);
+assert.equal(fan.captionOpacity, 1);
+assert.equal(fan.snapshot(), 6);
+const directed = launch("d");
+directed.startAt(catalogue[3].id);
+progress(directed, 4);
+assert.equal(directed.selected, 0);
+progress(directed);
+assert.equal(directed.selected, 3);
+directed.startAt("outside-the-catalogue");
+progress(directed);
+assert.equal(directed.selected, 3);
+const interrupted = launch("e");
+interrupted.startAt(catalogue[6].id);
+interrupted.scroll(0, 115, 0, 0);
+progress(interrupted);
+assert.equal(interrupted.selected, 1);
+let updates = 0;
+const detach = album.subscribe(() => updates++);
+album.press(2, 600, 440, 0, 0);
+album.move(3, 380, 440, 60, 1440, 900);
+assert.equal(album.target, 0);
+album.move(2, 380, 440, 70, 1440, 900);
+progress(album, 15);
+assert.equal(album.comparison(), 0);
+assert.equal(album.snapshot(), 0);
+assert.equal(album.selected, 1);
+assert.ok(Math.abs(album.position - .51) < .02);
+album.move(2, 595, 440, 170, 1440, 900);
+album.release(2, 310, 0);
+progress(album);
+assert.equal(album.comparison(), -1);
+assert.equal(album.position, 0);
+
+album.press(3, 1070, 440, 350, 0);
+album.move(3, 5, 455, 446, 1440, 900);
+album.release(3, 448, 1);
+progress(album);
+assert.equal(album.position, 1);
+assert.equal(album.selected, 1);
+assert.equal(album.relay, false);
+album.press(4, 800, 370, 550, 2);
+album.move(4, 770, 570, 700, 1440, 900);
+assert.ok(album.reach > .8);
+assert.equal(album.snapshot(), 2);
+assert.equal(album.selected, 1);
+album.release(4, 710, 2);
+assert.equal(album.relay, false);
+progress(album);
+assert.equal(album.selected, 2);
+assert.equal(album.sourceSlot, -1);
+
+album.press(6, 885, 370, 760, 3);
+album.move(6, 730, 570, 830, 1440, 900);
+assert.equal(album.snapshot(), 3);
+album.cancel();
+assert.equal(album.snapshot(), 2);
+
+album.press(5, 610, 540, 920, 2);
+album.move(5, 398, 540, 990, 1440, 900);
+assert.equal(album.comparison(), 2);
+album.cancel();
+progress(album);
+assert.equal(album.comparison(), -1);
+assert.equal(album.dragging, false);
+assert.equal(album.target, album.position);
+assert.ok(Number.isInteger(album.position));
+assert.ok(updates > 0);
+detach();
+
+for (const fps of [30, 60, 120]) {
+  const firstLook = new Journey("d",source,false,false,undefined,true);
+  firstLook.prepared = true;
+  firstLook.opened = 1;
+  const shot = new CabinetShot(firstLook);
+  const spine = new Cut(1);
+  const edge = new Vector3();
+  let overhang = 0;
+  for (let frame=0; frame<fps*2; frame++) {
+    firstLook.update(1/fps);
+    spine.update(1/fps, firstLook, shot, false);
+    for (let j=-32; j<=32; j++) {
+      edge.set(spine.scale*j/64,-spine.scale/2,0).applyQuaternion(spine.rotation).add(spine.center);
+      if (edge.z <= geometry.shelf.depth) assert.ok(edge.y >= geometry.shelf.surface);
+      else overhang = Math.max(overhang,geometry.shelf.surface-edge.y);
+    }
+  }
+  shot.dispose();
+  assert.ok(overhang > .01);
+  const repeat = new Journey("d",source,false,false,undefined,true);
+  repeat.skipHint();
+  repeat.prepared = true;
+  repeat.opened = 1;
+  progress(repeat,Math.round(fps * geometry.browse.lift),1/fps);
+  assert.equal(repeat.pullHint,0);
+  assert.equal(repeat.hint,0);
+  const rack = new Journey("d",source,false,false,undefined,true);
+  const wait = (time = .65) => progress(rack,Math.ceil(fps * time),1/fps);
+  rack.prepared = true;
+  wait(geometry.approach + geometry.browse.lift);
+  assert.ok(rack.pullHint > .95);
+  assert.equal(rack.comparison(),-1);
+  assert.equal(rack.position,0);
+  wait();
+  assert.equal(rack.pullHint,0);
+  assert.equal(rack.hint,geometry.browse.rest);
+  wait(2);
+  assert.equal(rack.pullHint,0);
+  assert.equal(rack.selected,0);
+  rack.press(1,780,317,100,1);
+  rack.move(1,1140,320,160,1440,900);
+  rack.skim(end);
+  wait();
+  assert.equal(rack.sourceSlot,end);
+  assert.equal(rack.reach,0);
+  assert.equal(rack.hint,0);
+  assert.equal(rack.pullHint,0);
+  rack.move(1,1120,565,220,1440,900);
+  rack.skim(2);
+  wait();
+  assert.equal(rack.comparison(),0);
+  assert.equal(rack.companion(),end);
+  assert.equal(rack.selected,0);
+  rack.move(1,1120,317,440,1440,900);
+  wait();
+  assert.equal(rack.companion(),-1);
+  rack.release(1,455,end);
+  wait();
+  assert.equal(rack.selected,0);
+  assert.equal(rack.browse,undefined);
+  rack.press(2,197,245,600,4);
+  rack.move(2,135,498,700,390,844);
+  wait();
+  rack.release(2,730,4);
+  wait();
+  assert.equal(rack.selected,4);
+  assert.equal(rack.companion(),-1);
+  assert.equal(rack.browse,undefined);
+  rack.press(3,104,245,910,0);
+  rack.move(3,128,524,1050,390,844);
+  wait();
+  assert.equal(rack.comparison(),4);
+  assert.equal(rack.companion(),0);
+  rack.cancel();
+  wait();
+  assert.equal(rack.selected,4);
+  assert.equal(rack.comparison(),-1);
+  assert.equal(rack.companion(),-1);
+}
+
+for (const edition of ["d","e"] as const) {
+  for (const reduce of [false,true]) {
+    const gallery = launch(edition, reduce);
+    gallery.scroll(0, 116, 0, 800);
+    progress(gallery);
+    assert.equal(gallery.position, 1);
+    gallery.scroll(107, 30, 0, 1100);
+    progress(gallery);
+    assert.equal(gallery.position, 2);
+    gallery.scroll(0, 5400, 0, 1600);
+    progress(gallery);
+    assert.equal(gallery.position, end);
+    gallery.scroll(0, -8200, 0, 1800);
+    progress(gallery);
+    assert.equal(gallery.position, 0);
+    gallery.inspect(3);
+    progress(gallery);
+    assert.equal(gallery.zoom, 1);
+    gallery.flip();
+    progress(gallery);
+    assert.equal(gallery.turn, 1);
+    gallery.go(4);
+    assert.equal(gallery.reversed, false);
+    assert.equal(gallery.turn, 0);
+    gallery.back();
+    progress(gallery);
+    assert.equal(gallery.zoom, 0);
+    assert.equal(gallery.opened, 1);
+    gallery.back();
+    gallery.go(0);
+    progress(gallery);
+    assert.equal(gallery.closing, true);
+    assert.equal(gallery.selected, 4);
+  }
+}
+
+function openPrint(reduced = false) {
+  const sleeve = new Journey("d", source, reduced, true, undefined, true);
+  sleeve.prepared = true;
+  progress(sleeve);
+  sleeve.inspect();
+  progress(sleeve, 275);
+  assert.equal(sleeve.zoom, 1);
+  assert.equal(sleeve.manual, 0);
+  return sleeve;
+}
+
+for (const fps of [30, 60, 120]) {
+  const picture = openPrint();
+  const from = picture.twirl;
+  picture.spin();
+  progress(picture, fps, 1 / fps);
+  assert.ok(picture.twirl - from < -1.84 && picture.twirl - from > -1.90);
+  picture.flip();
+  progress(picture, fps, 1 / fps);
+  picture.spin();
+  assert.ok(picture.manual > 0);
+  picture.motionPreference(true);
+  assert.equal(picture.manual, 0);
+  picture.go(4);
+  assert.equal(picture.twirl, 0);
+  picture.go(3);
+  picture.spin();
+  const stopped = picture.twirl;
+  progress(picture);
+  assert.equal(picture.twirl, stopped);
+}
+
+const still = openPrint(true);
+assert.equal(still.twirl, 0);
+still.spin();
+assert.ok(still.twirl < 0);
+still.back();
+const angle = still.twirl;
+still.spin();
+assert.equal(still.twirl, angle);
+
+const touch = openPrint();
+let transfers = 0;
+touch.assign(() => { transfers++; });
+touch.placeSpindle(.5,.5);
+touch.press(1, 660, 300, 0, 0);
+touch.spindle(1, 660, 300, 960, 600, 0);
+const mark = touch.twirl;
+touch.move(1, 480, 120, 80, 960, 600);
+assert.ok(Math.abs(touch.twirl - mark - Math.PI / 2) < .001);
+touch.cancel();
+assert.equal(transfers,0);
+touch.put();
+assert.equal(transfers,1);
+
+const deck = new RecordPlayer();
+const paper = {} as HTMLCanvasElement;
+deck.replace({ index: 4, art: paper, label: paper });
+const session = launch("d", false, deck);
+assert.equal(session.selected, 4);
+assert.equal(session.inRoom, 4);
+session.go(2);
+let changes = 0;
+session.assign(() => {
+  changes++;
+  session.swap();
+});
+session.put();
+assert.equal(changes, 0);
+session.inspect();
+progress(session);
+session.put();
+session.put();
+assert.equal(changes, 1);
+assert.equal(session.inRoom, 2);
+assert.equal(session.changing, true);
+progress(session, 150);
+assert.equal(session.closing, true);
+const reserved = new Journey("d", { ...source }, false, false, deck);
+reserved.enter({ ...source, portrait: true, x: .6 }, true);
+assert.equal(reserved.keyboard, true);
+assert.equal(reserved.source.x, .6);
+assert.equal(reserved.source.portrait, true);
+assert.equal(reserved.selected, 4);
+
+async function checkCoverLoading() {
+  const environment = globalThis as unknown as Record<string, unknown>;
+  const oldImage = environment.Image;
+  const oldDecode = environment.createImageBitmap;
+  let loads = 0;
+  let releases = 0;
+  let reject = false;
+  const bitmap = { close() { releases++; } };
+  class TestImage {
+    onload?: () => void;
+    set src(_url: string) {
+      loads++;
+      this.onload?.();
+    }
+  }
+  try {
+    environment.Image = TestImage;
+    environment.createImageBitmap = (data: unknown, opt: ImageBitmapOptions) => {
+      assert(data instanceof TestImage);
+      assert.equal(opt.imageOrientation, "flipY");
+      return reject ? Promise.reject(new Error("unsupported bitmap")) : Promise.resolve(bitmap);
+    };
+    const cover = photo("/cover.jpg", "A", true);
+    assert.equal(loads, 0);
+    cover.load();
+    cover.load();
+    assert.equal(loads, 1);
+    assert(!cover.ready());
+    assert(cover.decode());
+    assert(!cover.decode());
+    await Promise.resolve();
+    assert(cover.ready());
+    assert.equal(cover.texture.image, bitmap);
+    assert(!cover.texture.flipY);
+    const original = cover.image();
+    assert(original instanceof TestImage);
+    cover.dispose();
+    cover.dispose();
+    assert.equal(cover.image(), original);
+    assert.equal(releases, 1);
+
+    const closed = photo("/cover.jpg", "B", true);
+    closed.load();
+    assert(closed.decode());
+    closed.dispose();
+    await Promise.resolve();
+    assert(!closed.ready());
+    assert.equal(releases, 2);
+
+    reject = true;
+    const fallback = photo("/cover.jpg", "C", true);
+    fallback.load();
+    assert(fallback.decode());
+    await Promise.resolve();
+    assert(fallback.ready());
+    assert.equal(fallback.texture.image, fallback.image());
+    assert(fallback.texture.flipY);
+    fallback.dispose();
+
+    environment.createImageBitmap = () => { throw new TypeError("unknown image orientation"); };
+    const legacy = photo("/cover.jpg", "Legacy", true);
+    legacy.load();
+    assert(legacy.decode());
+    assert(legacy.ready());
+    assert.equal(legacy.texture.image, legacy.image());
+    assert(legacy.texture.flipY);
+    legacy.dispose();
+
+    const eager = photo("/cover.jpg", "D");
+    assert(eager.ready());
+    assert(!eager.decode());
+    eager.dispose();
+  } finally {
+    if (oldImage === undefined) delete environment.Image;
+    else environment.Image = oldImage;
+    if (oldDecode === undefined) delete environment.createImageBitmap;
+    else environment.createImageBitmap = oldDecode;
+  }
+}
+
+checkCoverLoading().then(() => console.log("Record collection, staged artwork, handoff and playback checks passed."));

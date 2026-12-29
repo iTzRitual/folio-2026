@@ -29,7 +29,7 @@ export const sceneTargets = {
     names: ["VinylRecord"], channel: 2, point: [.73, .42], delay: 0,
   },
   back: {
-    names: ["CRT_Housing", "CRT_Bezel", "CRT_Glass", "CRT_Screen", "CRT_RearCasing"],
+    names: ["Desk_Tabletop", "CRT_Housing", "CRT_Bezel", "CRT_Glass", "CRT_Screen", "CRT_RearCasing", "Keyboard_Chassis"],
     channel: 0, point: [.32, .36], delay: .78,
   },
 } as const;
