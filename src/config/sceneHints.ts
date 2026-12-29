@@ -1,7 +1,7 @@
 export const SCENE_HINTS = {
   lead: .24, period: 7.8, speed: .64, start: .12, trail: .38,
   approach: 14, release: 7.2, reach: 142, maxStep: .13,
-  maskLimit: 2550, maskScale: 1.24, padding: 12, markerSize: 24,
+  maskLimit: 2550, maskScale: 1.24, padding: 12, markerSize: 24, visitedBrightness: .72,
 } as const;
 
 export const sceneTargets = {

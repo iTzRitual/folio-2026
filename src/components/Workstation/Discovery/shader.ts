@@ -1,12 +1,12 @@
 export const vertexShader = `
   attribute vec4 box, pick;
-  attribute vec3 mark;
+  attribute vec4 mark;
   attribute vec2 signal;
   uniform vec2 screen;
   uniform vec4 settings;
   varying vec2 pixel;
   varying vec4 bounds, channel;
-  varying vec3 marker;
+  varying vec4 marker;
   varying vec2 cue;
   void main() {
     bounds = box;
@@ -27,7 +27,7 @@ export const fragmentShader = `
   uniform float radius;
   varying vec2 pixel;
   varying vec4 bounds, channel;
-  varying vec3 marker;
+  varying vec4 marker;
   varying vec2 cue;
 
   vec2 texel;
@@ -100,7 +100,7 @@ export const fragmentShader = `
     float plate = lineAt(tile);
     vec4 r = vec4(vec3(.008,.015,.04),(.24*gauss(max(tile,0.)*.29)+.54*plate));
     r = layer(r, mix(frost,vec3(1.),.5),plate*sat(ink-.13));
-    r = layer(r, mix(vec3(1.),vec3(.023,.039,.08),smoothstep(.35,.91,ink)), lineAt(shape));
+    r = layer(r, mix(vec3(marker.w),vec3(.023,.039,.08),smoothstep(.35,.91,ink)), lineAt(shape));
     r.a *= intro * (1.-hot*.80);
     return r;
   }

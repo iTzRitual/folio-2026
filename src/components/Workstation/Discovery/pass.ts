@@ -26,7 +26,7 @@ export function createHintPass(portrait: boolean) {
     return attr;
   };
   const rect = slot("box", 4);
-  const point = slot("mark", 3);
+  const point = slot("mark", 4);
   const light = slot("signal", 2);
   const channels = slot("pick", 4);
   const attributes = [rect, point, light, channels];
@@ -46,10 +46,10 @@ export function createHintPass(portrait: boolean) {
   const clear = new Color();
   let used = 0;
 
-  function pack(object: Surface, opacity: number) {
+  function pack(object: Surface, opacity: number, brightness: number) {
     const { x, y, w, h, u, v, heat, approach, channel } = object;
     rect.setXYZW(used, x, y, w, h);
-    point.setXYZ(used, u, v, opacity);
+    point.setXYZW(used, u, v, opacity, brightness);
     light.setXY(used, heat, approach);
     channels.setXYZW(used, +(channel === 0), +(channel === 1), +(channel === 2), +(channel === 3));
     used++;

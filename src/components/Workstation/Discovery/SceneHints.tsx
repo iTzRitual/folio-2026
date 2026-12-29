@@ -84,7 +84,7 @@ function createSceneHints(portrait: boolean) {
     for (const item of items) {
       const { spec, key, x, y, w, h } = item;
       if (!item.enabled || !spec || !key || x > width || x+w < 0 || y > height || y+h < 0) continue;
-      let show = !discovered.seen(key);
+      let show = true;
       if (key === "player" && sleeve?.enabled && sleeve.u > 14) {
         const end = Math.min(x+w, sleeve.x);
         const start = Math.max(x, 0);
@@ -101,7 +101,7 @@ function createSceneHints(portrait: boolean) {
       item.approach = reduced ? +over : damp(item.approach, strength, approach, step);
       const delay = portrait && key === "deck" ? .49 : spec.delay;
       const opacity = show ? reduced ? 1 : smoothstep(clock.time - delay * .22, -.02, .33) : 0;
-      pass.pack(item, opacity);
+      pass.pack(item, opacity, discovered.seen(key) ? SCENE_HINTS.visitedBrightness : 1);
     }
     pass.draw(gl, camera, width, height, scan ? clock.radius : null);
   }
