@@ -233,6 +233,10 @@ export const CONFIG = {
       INDENT: .095,
       COLUMN: .37,
       QUOTE_ROOM: .148,
+      STACKED: {
+        leading: .88, glass: .418, role: .052, join: .29, lift: .21,
+        cueColumn: 160, landscape: 1.12, minColumns: 424, holdThreshold: .055,
+      },
       AXIS: { glass: .43, height: .232, gap: .048, role: .044, plate: .78 },
       TYPE: { glass: .35, height: .29, gap: .042, role: .046, plate: .88 },
       VERTICAL_RAIL: {

@@ -5,6 +5,7 @@ import { Vector2, Vector3, type Group } from "three";
 import { PortfolioHtml } from "@/components/PortfolioHtml";
 import { loadSession } from "@/components/Skate/loadSession";
 import { sceneStops } from "@/components/RecordContact/settleScroll";
+import { CONFIG } from "@/config/constants";
 import { PASSAGE as P } from "@/config/studyPassage";
 import { SPACE } from "@/config/studySpace";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
@@ -18,7 +19,9 @@ import styles from "./threshold.module.css";
 
 const { aim, reveal } = P;
 
-export function Threshold({ frame, passage, compact = false }: NotesProps & { passage: Passage; compact?: boolean }) {
+type Props = NotesProps & { passage: Passage; compact: boolean; stacked: boolean };
+
+export function Threshold({ frame, passage, compact, stacked }: Props) {
   const { motion, destination, style } = passage;
   const { action, cue } = P.labels[destination];
   const anchor = useRef<Group>(null);
@@ -31,8 +34,10 @@ export function Threshold({ frame, passage, compact = false }: NotesProps & { pa
   const { revealProgressRef, loopProgressRef } = useHeroTransition();
   const lenis = useLenis();
   const { inputMode } = useSceneCapabilities();
-  const touchCue = compact || inputMode === "coarse";
-  const threshold = style && !touchCue ? SPACE.close.fade : reveal.threshold;
+  const layer = stacked ? CONFIG.header.HTML_Z_INDEX : 5;
+  const touchCue = stacked || compact || inputMode === "coarse";
+  const threshold = stacked ? CONFIG.mobile.STUDIO.STACKED.holdThreshold
+    : style && !touchCue ? SPACE.close.fade : reveal.threshold;
   const origin = useRef({ x: 0, y: 0 });
   const held = useRef(false);
   const touching = useRef(false);
@@ -105,7 +110,7 @@ export function Threshold({ frame, passage, compact = false }: NotesProps & { pa
         info.radius = radius;
       }
       if (info.charge !== motion.charge) {
-        if (touchCue) hit.style.setProperty("--charge", String(motion.charge));
+        if (touchCue) hit.style.setProperty("--charge", String(stacked ? motion.tension : motion.charge));
         if (style) hit.dataset.charge = String(motion.charge);
         else if (indicator.current) indicator.current.style.strokeDashoffset = String(1 - motion.charge);
         info.charge = motion.charge;
@@ -118,9 +123,9 @@ export function Threshold({ frame, passage, compact = false }: NotesProps & { pa
 
   return (
     <group ref={anchor}>
-      <PortfolioHtml center className="pointer-events-none" zIndexRange={[5, 5]}>
+      <PortfolioHtml center className="pointer-events-none" zIndexRange={[layer, layer]}>
         <button ref={target} hidden type="button" className={styles.target}
-          aria-label={action} data-passage={destination} data-transition={style}
+          aria-label={action} data-stacked={stacked || undefined} data-passage={destination} data-transition={style}
           data-scene-action={style && !touchCue ? action : undefined} data-scene-hold={style ? cue : undefined}
           onPointerEnter={event => { last.current.over = event.pointerType !== "touch"; preload(); }}
           onPointerLeave={() => { last.current.over = false; }}
@@ -137,7 +142,8 @@ export function Threshold({ frame, passage, compact = false }: NotesProps & { pa
             origin.current = { x: event.clientX, y: event.clientY };
             if (event.pointerType !== "touch") event.preventDefault();
             event.currentTarget.setPointerCapture(event.pointerId);
-            if (passage.foreground && motion.charge === 0) {
+            if (stacked && event.target !== event.currentTarget) passage.impact.set(0, 0);
+            else if (passage.foreground && motion.charge === 0) {
               const rect = event.currentTarget.getBoundingClientRect();
               passage.impact.set(
                 (event.clientX - rect.x - rect.width * .5) / rect.height,

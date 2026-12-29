@@ -4,6 +4,7 @@ import { SPACE } from "@/config/studySpace";
 import type { HeroLayoutContextType } from "@/context/HeroLayoutContext";
 import { mobileComposition, type StudioDevice } from "@/lib/mobileComposition";
 import { heroContent } from "@/data/content";
+import { stackedTitle } from "./stackedTitle";
 
 const { lerp, smoothstep } = MathUtils;
 const { karla, close } = SPACE;
@@ -29,8 +30,16 @@ export function spaceTitle(leftX: number, rightX: number) {
 const S = CONFIG.mobile.STUDIO;
 const capCenter = karla.baseline - karla.cap / 2;
 
+export function hasStudioTitle(width: number, height: number, device: StudioDevice) {
+  const page = mobileComposition(width, height, device);
+  return page.compact || (device.variant === "pick" && page.tablet);
+}
+
 export function studioTitle(width: number, height: number, device: StudioDevice) {
   const page = mobileComposition(width, height, device);
+  if (device.variant === "pick") {
+    return stackedTitle(width, height, page, device.safe, { firstStart, lastStart, lastEnd });
+  }
   const { top, bottom, content, horizontal: inline, header } = page;
   const axis = page.studio?.variant !== "b";
   const spec = axis ? S.AXIS : S.TYPE;
@@ -55,15 +64,22 @@ export function studioTitle(width: number, height: number, device: StudioDevice)
   const surnameY = inline ? y : glassY + (glassHeight + cap) / 2 + gap + cue;
   const roleY = inline ? Math.max(y + size * .7, y + cap / 2 + role) :
     axis ? surnameY + cap / 2 + size * .26 + role * 1.38 : y + cap / 2 + role * 1.52;
-  return { page, left, right, roleY, role, axis, x, y: y + karla.cap / 2 * size, size,
+  return { page, edge: page.edge, stacked: false, left, right, roleY, role, axis, x, y: y + karla.cap / 2 * size, size,
     surnameX, surnameY: surnameY + karla.cap / 2 * size, glassX, glassY, glassHeight };
 }
 
 function compactType(layout: HeroLayoutContextType, title: ReturnType<typeof studioTitle>) {
   const { viewport, pxTo3DWidth: unit } = layout;
-  const { page, size, x, y, surnameX, surnameY, glassX, glassY, glassHeight } = title;
+  const { page, edge, size, x, y, surnameX, surnameY, glassX, glassY, glassHeight } = title;
   const em = size * unit;
-  const target = page.edge - firstStart * page.signature;
+  const inline = page.horizontal && !title.stacked;
+  const signature = page.tablet ? layout.titleSettledFontSize / unit : page.signature;
+  const target = edge - firstStart * signature;
+  const middle = Math.min(size, (layout.size.width - 2 * edge) / (advance + lastEnd - firstStart));
+  const joined = edge - firstStart * middle;
+  const masthead = page.tablet
+    ? (viewport.height / 2 - layout.titleSettledBottomY - layout.titleSettledFontSize) / unit
+    : page.masthead;
   const left = (value: number) => value * unit - viewport.width / 2;
   const top = (value: number) => viewport.height / 2 - value * unit;
   return {
@@ -71,23 +87,25 @@ function compactType(layout: HeroLayoutContextType, title: ReturnType<typeof stu
     at(progress: number) {
       const travel = 1 - (1 - progress) ** close.ease;
       const fit = smoothstep(progress, 0, close.fit);
-      const tuck = smoothstep(progress, 0, close.labels);
-      const closing = smoothstep(progress, .06, close.labels);
-      const middle = Math.min(size, page.content / (advance + lastEnd - firstStart));
-      const font = lerp(lerp(size, middle, tuck), page.signature, fit);
-      const firstX = lerp(lerp(x, page.edge - firstStart * font, tuck), target, fit);
-      const firstY = lerp(y - size * karla.baseline, page.masthead, travel);
+      const tuck = smoothstep(progress, 0, title.stacked ? S.STACKED.join : close.labels);
+      const closing = smoothstep(progress, title.stacked ? S.STACKED.lift : .06, close.labels);
+      const font = lerp(lerp(size, middle, tuck), signature, fit);
+      const firstX = lerp(lerp(x, title.stacked ? joined : edge - firstStart * font, tuck), target, fit);
+      const lastX = title.stacked
+        ? lerp(lerp(surnameX, joined + advance * middle, tuck), target + advance * signature, fit)
+        : lerp(surnameX, firstX + advance * font, tuck);
+      const firstY = lerp(y - size * karla.baseline, masthead, travel);
       return {
         x: left(firstX), y: top(firstY), size: font * unit, closing,
-        surname: left(page.horizontal
+        surname: left(inline
           ? firstX + (advance + (SPACE.gap - closedGap) * (1 - closing)) * font
-          : lerp(surnameX, firstX + advance * font, tuck)),
+          : lastX),
         surnameY: top(firstY + (surnameY - y) * (1 - closing)),
-        glassX: left(page.horizontal
+        glassX: left(inline
           ? firstX + (firstEnd + (SPACE.gap * .5) * (1 - closing)) * font
           : lerp(glassX, firstX + firstEnd * font, closing ** 2)),
         glassY: top(firstY + font * capCenter + (glassY - y + size * karla.cap / 2) * (1 - closing)),
-        glassHeight: (page.horizontal ? font * SPACE.glass.height * (1 - closing)
+        glassHeight: (inline ? font * SPACE.glass.height * (1 - closing)
           : glassHeight * (1 - smoothstep(progress, 0, close.labels * .62))) * unit,
       };
     },
@@ -95,7 +113,7 @@ function compactType(layout: HeroLayoutContextType, title: ReturnType<typeof stu
 }
 
 export function compose(layout: HeroLayoutContextType, device?: StudioDevice) {
-  if (device && mobileComposition(layout.size.width, layout.size.height, device).compact) {
+  if (device && hasStudioTitle(layout.size.width, layout.size.height, device)) {
     return compactType(layout, studioTitle(layout.size.width, layout.size.height, device));
   }
   const { leftX, rightX, viewport, titleSettledBottomY, titleSettledFontSize, titleFontSize } = layout;

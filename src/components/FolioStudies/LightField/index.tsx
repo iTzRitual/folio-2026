@@ -51,7 +51,7 @@ export function LightField({ frame, fragment, passage }: NotesProps & { fragment
     if (!u || !plane || !f) return;
     const continuous = reactive && !!passage?.style && !loopProgressRef.current &&
       revealProgressRef.current < CONFIG.workstation.BROWSER_REVEAL_START;
-    const halo = f.type.title && !f.type.title.page.horizontal
+    const halo = f.type.title && (f.type.title.stacked || !f.type.title.page.horizontal)
       ? 1 - smoothstep(f.progress, 0, SPACE.close.labels * .62) : 1 - smoothstep(f.progress, ...F.fadeOut);
     const amount = f.alpha * smoothstep(f.entry, ...F.fadeIn) * (continuous ? 1 : halo);
     if (amount <= .001) {

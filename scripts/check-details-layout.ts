@@ -185,8 +185,20 @@ for (const variant of ["a", "b", "pick"] as const) {
         }
     }
     if (variant === "pick") {
-        assert.equal(studioTitle(390, 844, device).axis, true);
-        assert.equal(studioTitle(820, 1180, device).axis, false);
+        const touch = { ...device, touch: true };
+        for (const [width, height] of [[320, 568], [390, 844], [844, 390], [820, 1180], [1180, 820], [1366, 1024]]) {
+            const title = studioTitle(width, height, touch);
+            const { x, y, surnameX, surnameY, size, roleY, glassX, glassY, glassHeight, page } = title;
+            const first = x + size * SPACE.karla.leftBearing;
+            const last = surnameX + size * SPACE.karla.lastBearing;
+            assert.ok(title.stacked && Math.abs(first - last) < .001);
+            assert.ok(y < surnameY && surnameY < roleY);
+            assert.ok(glassX > x && glassY - glassHeight / 2 - CONFIG.mobile.STUDIO.HEADER_TARGET > page.top);
+            const pose = spacePose(typeset(width, height), SPACE.signal.open[1], 1, touch);
+            assert.ok(Math.abs(pose.last.x - surnameX) < .001 && Math.abs(pose.last.y - surnameY) < .001);
+        }
+        assert.equal(studioTitle(390, 844, touch).page.studio?.variant, "a");
+        assert.equal(studioTitle(820, 1180, touch).page.studio?.variant, "b");
         assert.equal(page(1180, 820).layout.projectStage.compact, false);
     }
 }

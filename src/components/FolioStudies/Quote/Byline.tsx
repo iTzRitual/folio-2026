@@ -16,7 +16,7 @@ import { desktopSheetTop, desktopTypeSizes } from "@/lib/detailsLayout";
 import { mobileComposition } from "@/lib/mobileComposition";
 import { headerContent, heroContent } from "@/data/content";
 import { Line } from "../Space/Line";
-import { studioTitle } from "../Space/layout";
+import { hasStudioTitle, studioTitle } from "../Space/layout";
 import { corners } from "../Composition";
 import type { Composition, NotesProps } from "../Composition/types";
 import { createQuoteInk } from "./ink";
@@ -102,7 +102,8 @@ function PocketNotes({ frame, title, study }: NotesProps & { title: ReturnType<t
   const font = role * unit;
   const meta = page.header * unit;
   const footer = -top + page.bottom * unit + meta / 2;
-  const sticky = Math.max(13, Math.min(page.content * .038, size.height * .042, 20)) * unit;
+  const sticky = page.tablet ? (rightX - leftX) * CONFIG.heroLayout.PROFESSION_FONT_SIZE
+    : Math.max(13, Math.min(page.content * .038, size.height * .042, 20)) * unit;
   const [first, second] = heroContent.professions;
   const space = page.sheetTop - page.masthead - page.signature * baseline;
   const gap = bylineGap(study, space, page.quote);
@@ -127,7 +128,7 @@ function PocketNotes({ frame, title, study }: NotesProps & { title: ReturnType<t
       <Line frame={frame} size={meta} right place={f => [rightX, footer, meta, fade(f.progress)]}>
         {headerContent.availability}
       </Line>
-      {bylineLines.map((text, row) => (
+      {page.compact && bylineLines.map((text, row) => (
         <Row key={text} frame={frame} row={row} em={page.quote * unit} gap={gap * unit} inset={page.offset * unit} leave={leave} />
       ))}
     </>
@@ -137,17 +138,17 @@ function PocketNotes({ frame, title, study }: NotesProps & { title: ReturnType<t
 function Byline({ study, frame }: NotesProps & { study: BylineStudy }) {
   const { size, leftX, rightX, viewport, marginY, titleSettledBottomY, titleSettledFontSize, pxTo3DWidth: unit } = useHeroLayout();
   const device = useFolioStudy()?.device;
-  const title = useMemo(() => device && mobileComposition(size.width, size.height, device).compact
+  const title = useMemo(() => device && hasStudioTitle(size.width, size.height, device)
     ? studioTitle(size.width, size.height, device) : null, [size, device]);
-  if (title) return <PocketNotes frame={frame} title={title} study={study} />;
+  const notes = title ? <PocketNotes frame={frame} title={title} study={study} /> : null;
   const { compact, tablet } = mobileComposition(size.width, size.height, device);
-  if (compact) return null;
+  if (compact) return notes;
   const { bodyFontSize } = desktopTypeSizes((rightX - leftX) / unit);
   const em = bodyFontSize * unit;
   const baselineY = titleSettledBottomY + titleSettledFontSize * (1 - baseline);
   const sheet = desktopSheetTop(viewport.height, marginY, tablet) + CONFIG.detailsLayout.TARGET_BASE_Y_MULT * viewport.height;
   const gap = bylineGap(study, baselineY - sheet, em);
-  return <><corners.Notes frame={frame} />{bylineLines.map((text, row) => <Row key={text} frame={frame} row={row} em={em} gap={gap} />)}</>;
+  return <>{notes ?? <corners.Notes frame={frame} />}{bylineLines.map((text, row) => <Row key={text} frame={frame} row={row} em={em} gap={gap} />)}</>;
 }
 
 export function bylineLayout(study: BylineStudy): Composition {
