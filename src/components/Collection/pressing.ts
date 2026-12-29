@@ -108,7 +108,7 @@ const sleeve = stock + `
     illumination *= .85 + .15 * smoothstep(-.4, .9, dot(n, normalize(vec3(-.5, .61, .8))));
 
     if (abs(face.z) < .5) {
-      vec2 strip = abs(face.x) > .5 ? vec2(1. - st.y, st.x) : st;
+      vec2 strip = abs(face.x) > .5 ? vec2(1. - st.y, 1. - st.x) : st;
       float across = abs(strip.y - .5);
       vec3 binding = foldedEdge(strip, across);
       float rim = bell((across - .452) * 29.);

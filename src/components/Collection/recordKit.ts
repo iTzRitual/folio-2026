@@ -175,7 +175,10 @@ export function recordKit(index: number, paper: BoxGeometry, platter: CircleGeom
         const z = (count-1)*.5-rank;
         const layer = twin && !exposure ? .5-n : (rear ? -z : z);
         disc.position.set(cut.vinyl*extent,cut.raised*extent,settings.LEAF_DEPTH*layer);
-        disc.rotation.z = active ? cut.spin - amount * .85 + state.twirl : -.36;
+        const angle = state.kinetic
+          ? state.reduced ? 0 : settings.REVEAL_ANGLE * (1 - state.zoom**2 * smoothstep(state.exchange,0,1))
+          : cut.spin - amount * .85;
+        disc.rotation.z = active && selected ? angle + state.twirl : 0;
         disc.renderOrder = count-rank;
         if (selected && active) spindle(disc,state,shot.camera);
       }

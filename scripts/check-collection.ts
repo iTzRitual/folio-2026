@@ -429,6 +429,7 @@ function openPrint(reduced = false) {
   progress(sleeve, 275);
   assert.equal(sleeve.zoom, 1);
   assert.equal(sleeve.manual, 0);
+  assert.equal(sleeve.twirl, 0);
   return sleeve;
 }
 
@@ -469,6 +470,7 @@ for (const reduced of [true,false]) {
   collection.choose(-1);
   collection.choose(3);
   assert.equal(collection.wanted,0);
+  collection.spin();
   collection.choose(2);
   if (!reduced) {
     progress(collection,6);
@@ -477,6 +479,8 @@ for (const reduced of [true,false]) {
   }
   progress(collection);
   assert.equal(collection.volume,2);
+  assert.equal(collection.twirl,0);
+  assert.equal(collection.manual,0);
   assert.equal(collection.exchange,1);
   collection.disc = box;
   collection.hitVolume = 1;

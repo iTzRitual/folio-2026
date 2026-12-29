@@ -103,7 +103,6 @@ export const geometry = {
     maxRelease: 5.2,
     drag: 1.53,
     exposure: .80,
-    extract: .765,
     width: .856,
     height: .702,
     offset: .979,

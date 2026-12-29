@@ -566,12 +566,9 @@ export class Journey {
     if ((this.dragged || this.wheel !== 0) && !this.returning) this.selected = Math.round(this.target);
     this.velocity = fast ? 0 : damp(this.velocity, clamp((this.position - before) / dt, -4, 4), 16, dt);
     this.intent = fast ? 0 : damp(this.intent, this.dragged ? 1 : 0, 15, dt);
-    const from = this.zoom;
     this.zoom = fast ? +this.inspecting : damp(this.zoom, +this.inspecting, this.kinetic ? 7.6 : 11.6, dt);
-    if (!fast && this.kinetic && !this.dragging && from < geometry.print.extract && this.zoom >= geometry.print.extract) {
-      this.spin();
-    }
     if (Math.abs(this.zoom - +this.inspecting) < .0005) this.zoom = +this.inspecting;
+    if (this.kinetic && !this.zoom && !this.inspecting) this.twirl = this.manual = 0;
     if (!this.touching && this.manual && !fast) {
       const friction = this.kinetic ? geometry.print.drag : 3.8;
       const after = damp(this.manual,0,friction,dt);
@@ -586,8 +583,8 @@ export class Journey {
     const swap = dt / print.DISC_TRAVEL_SECONDS;
     this.exchange = fast ? 1 : this.exchange + clamp(exchange - this.exchange,-swap,swap);
     if (fast || this.exchange === 0) {
+      if (this.volume !== this.wanted && this.kinetic) this.twirl = this.manual = 0;
       this.volume = this.wanted;
-      if (!fast && !this.openAmount) this.manual = geometry.print.spin * (this.reversed ? .4 : -.4);
     }
     const leaf = Number(this.spreading && this.turn === 0);
     const unfolding = dt / print.BOOK_SECONDS;
