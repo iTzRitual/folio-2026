@@ -51,7 +51,7 @@ export function Wayfinding({ room, framing }: Props) {
       if (back.current) back.current.hidden = true;
     });
     window.addEventListener("pointerdown", cancel, options);
-    window.addEventListener("blur", cancel, options);
+    window.addEventListener("blur", cancel, { signal: controller.signal });
     window.addEventListener("wheel", cancel, { ...options, passive: true });
     window.addEventListener("keydown", event => {
       cancel();
