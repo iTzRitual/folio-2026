@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { Group, PerspectiveCamera, Vector3 } from "three";
+import { Box3, Group, Matrix4, PerspectiveCamera, Vector3 } from "three";
+import { OBB } from "three/examples/jsm/math/OBB.js";
 import { CabinetShot } from "@/components/Collection/CabinetShot";
 import { catalogue, geometry } from "@/components/Collection/catalogue";
-import { Cut } from "@/components/Collection/choreography";
+import { Cut, separate } from "@/components/Collection/choreography";
+import { sleeveDepth } from "@/components/Collection/pressing";
 import { Journey } from "@/components/Collection/journey";
 import { collectionTarget } from "@/components/Collection/materials";
 import { photo } from "@/components/Collection/photo";
@@ -202,6 +204,68 @@ assert.equal(album.target, album.position);
 assert.ok(Number.isInteger(album.position));
 assert.ok(updates > 0);
 detach();
+
+for (const [width, height, fps] of [[1440,810,30], [1242,1000,60], [1080,960,120], [820,1180,60], [390,844,30]]) {
+  const room = new Group();
+  const cabinet = new Group();
+  cabinet.name = "MusicCabinet";
+  room.add(cabinet);
+  const state = new Journey("d",source,false,false,undefined,true);
+  state.prepared = true;
+  state.opened = 1;
+  const shot = new CabinetShot(state);
+  const camera = new PerspectiveCamera(35,width/height);
+  assert.ok(shot.update(camera,room,{ frame() { assert.fail("unexpected turntable cue"); } }));
+  const rack = catalogue.map((_,i) => new Cut(i));
+  const bounds = rack.map(() => new OBB());
+  const screen = rack.map(() => new Box3());
+  const paper = new Box3(new Vector3(-.5,-.5,-sleeveDepth/2),new Vector3(.5,.5,sleeveDepth/2));
+  const pose = new Matrix4();
+  const scale = new Vector3();
+  const advance = (frames: number) => {
+    for (let frame=0; frame<frames; frame++) {
+      state.update(1/fps);
+      const blocked = rack.some(c => c.index !== state.selected && c.slide > .63);
+      for (const cut of rack) cut.update(1/fps,state,shot,blocked);
+      separate(rack,shot.camera,state);
+      for (const cut of rack) {
+        const i = cut.index;
+        pose.compose(cut.center,cut.rotation,scale.setScalar(cut.scale));
+        paper.max.set(.5 + cut.vinyl,.5 + cut.raised,sleeveDepth/2);
+        bounds[i].fromBox3(paper).applyMatrix4(pose);
+        for (let j=0; j<i; j++) {
+          assert.ok(!bounds[i].intersectsOBB(bounds[j]), `sleeves ${j}/${i} intersect at ${width}×${height}`);
+        }
+        screen[i].copy(paper).applyMatrix4(pose.premultiply(shot.camera.matrixWorldInverse).premultiply(shot.camera.projectionMatrix));
+      }
+    }
+  };
+  advance(fps*1.5);
+  for (const next of [1,0,end,6]) {
+    const current = state.selected;
+    state.aim(.55,.34,1,1);
+    state.hover(next);
+    advance(fps * .6);
+    if (width > height && next <= 1) {
+      assert.ok(screen[current].max.x < screen[next].min.x, `no gap before sleeve ${next} at ${width}×${height}`);
+    }
+    state.press(1,550,340,0,next);
+    for (let n=1; n<=12; n++) {
+      state.move(1,550,340+20*n,20*n,1000,1000);
+      advance(Math.ceil(.02*fps));
+    }
+    advance(fps*.25);
+    assert.equal(state.companion(),next);
+    state.release(1,540,next);
+    advance(fps*.7);
+    assert.equal(state.selected,next);
+  }
+  for (const next of [5,end,3,1,0,end,-1]) {
+    state.hover(next);
+    advance(2);
+  }
+  shot.dispose();
+}
 
 for (const fps of [30, 60, 120]) {
   const firstLook = new Journey("d",source,false,false,undefined,true);

@@ -3,11 +3,12 @@ import { CONFIG } from "@/config/constants";
 import { atFrame, type CabinetShot } from "./CabinetShot";
 import { catalogue, geometry } from "./catalogue";
 import type { Journey } from "./journey";
-import { deskLight, shelfLight } from "./pressing";
+import { deskLight, shelfLight, sleeveDepth } from "./pressing";
 
 const { damp, lerp, smoothstep: s, smootherstep: ease } = MathUtils;
 const { abs, sin, exp, PI, min, max } = Math;
 const side = CONFIG.workstation.RECORD_SIZE;
+const sleeve = CONFIG.workstation.VINYL.SLEEVE;
 const count = catalogue.length;
 const print = geometry.print;
 const tilt = new Euler(0,0,0,"YXZ");
@@ -35,6 +36,7 @@ export class Cut {
   private distance = 0;
   private comparing = false;
   private tug = 0;
+  private retreat = 0;
   constructor(readonly index: number, original = 0) {
     this.slide = Number(index === original);
     this.slot.set(.052 + .304 * index / (count - 1), -.220, .091 + sin(index * 17) * .007);
@@ -57,16 +59,23 @@ export class Cut {
       if (this.comparing) this.distance = Number(this.index === pair.right) - pair.travel;
     }
     if (this.comparing) this.slide = 1 - s(abs(this.distance),.482,.976);
-    const gap = hand < 0 || hand === selected || state.inspecting ? 0 : this.index - hand;
-    this.part = reduced ? 0 : damp(this.part, Math.sign(gap) * exp(-.72 * abs(gap)), 14, dt);
-    const cue = this.index === (state.original + 1) % count ? state.hint : 0;
+    const hintSlot = (state.original + 1) % count;
+    const browsing = !returning && !state.inspecting && hand >= 0 && hand !== selected;
+    const gap = this.index - (browsing ? hand : hintSlot);
+    const spread = browsing ? 1 : state.pullHint;
+    this.part = reduced ? 0 : damp(this.part, Math.sign(gap) * exp(-.72 * abs(gap)) * spread, 14, dt);
+    const cue = this.index === hintSlot ? state.hint : 0;
     const follow = pair && this.comparing ? s(pair.travel,0,.108) * (1-s(pair.travel,.108,.27)) : 0;
     const tug = show || cue ? max(state.pullHint,follow) : follow;
     this.tug = reduced ? 0 : damp(this.tug,tug,22,dt);
     const fingertip = pair && lifting ? 1 - s(hold,0,.62) : 0;
     this.peek = reduced ? 0 : damp(this.peek, max(+point,cue,fingertip), 16, dt);
-    if (edition === "d") this.pull(state, shot);
-    else this.fan(state, shot);
+    if (edition === "d") {
+      const room = gap ? spread : 0;
+      const speed = room > this.retreat ? sleeve.RETREAT : sleeve.RELEASE;
+      this.retreat = reduced ? 0 : damp(this.retreat, room, speed, dt);
+      this.pull(state, shot);
+    } else this.fan(state, shot);
     const portrait = state.kinetic ? 1 - s(shot.camera.aspect,.54,1.08) : 1 - s(shot.camera.aspect,.48,.86);
     const raised = s(state.zoom,0,1) * portrait;
     if (show && state.turn) {
@@ -78,12 +87,15 @@ export class Cut {
     }
     this.raised = this.vinyl * raised;
     this.vinyl *= 1-raised;
+    if (edition === "d" && this.slide > 0 && this.slide < 1 && state.opened === 1) {
+      guideSleeve(this,shot.camera,this.comparing && this.distance >= 0);
+    }
   }
 
   shelve(offset: number, peek = 0, dip = 0) {
     const i = this.index;
     const parted = Math.sign(offset) * .016 * exp(-.4 * abs(offset));
-    const yaw = 1.53 - i * .037 - .118 * peek;
+    const yaw = 1.53 - i * .037 - sleeve.PEEK_ANGLE * peek;
     const lean = -.046 - .017 * sin(i * 5.3);
     this.center.copy(this.slot);
     this.center.x += parted * .68;
@@ -103,16 +115,21 @@ export class Cut {
     const draw = i === state.inRoom && state.selected === state.inRoom && opened < 1 ? 1 : slide * ease(opened,.47,.94);
     const held = s(draw, .29, 1);
     const close = held * zoom;
-    const width = min(.603, aspect * .443);
-    const tall = min(.515, aspect * .811);
+    const vertical = 1 - s(aspect,sleeve.STACKED,sleeve.SIDE_BY_SIDE);
+    const compact = 1 - s(aspect,sleeve.COMPACT,sleeve.WIDE);
+    const firstOnShelf = i !== 0;
+    const trim = sleeve.COMPACT_TRIM * compact + (firstOnShelf ? sleeve.EDGE_TRIM : 0);
+    const width = min(.603, aspect * (.443 - trim));
+    const tall = min(sleeve.PORTRAIT_HEIGHT, aspect * .811);
     const portrait = state.kinetic ? 1 - s(aspect,.54,1.08) : 1 - s(aspect,.48,.86);
     const flip = ease(state.turn,0,1) * Number(i === state.selected);
     const gap = state.kinetic ? print.offset + .31 * sin(PI * portrait) : .563-.06*portrait;
     const height = state.kinetic
       ? min(print.height / (1 + portrait * gap), aspect * print.width / (1 + (1-portrait) * gap))
       : min(.681, aspect * (.588 + .257*portrait));
-    const size = lerp(lerp(width,tall,narrow), height, zoom);
-    const thumb = lerp(.266,.463,narrow);
+    const size = lerp(lerp(width,tall,vertical), height, zoom);
+    const inset = firstOnShelf ? sleeve.EDGE_SHIFT * (1 - s(aspect,sleeve.WIDE,1.63)) : 0;
+    const thumb = lerp(.266 - sleeve.SHIFT * compact - inset,.463,vertical);
     const reveal = lerp(.135,.070,narrow);
     const offset = this.distance;
     const tension = this.comparing && abs(offset) < 1 ? s(abs(offset),0,.484) * (1-zoom) : 0;
@@ -120,13 +137,19 @@ export class Cut {
     const tiltCard = tension * (top ? 1 : -1);
     const balance = state.kinetic ? gap * .49 : .27;
     const centerU = lerp(thumb, .5 - balance * size / aspect * (1-portrait) * (1 - 2*flip), zoom);
-    const stack = 1 - s(aspect,.7,1);
+    const stack = stackWeight(aspect);
     const handoff = lerp(top ? .269 : .731, top ? .389 : .612, stack);
-    const u = lerp(centerU,handoff,tension);
+    const space = this.retreat * (1-tension) * open * (1-zoom);
+    const spanLimit = (firstOnShelf ? sleeve.FIRST_VISIBLE_WIDTH : sleeve.WIDTH) - sleeve.PULL_TRIM * compact;
+    const tucked = min(spanLimit * aspect, size);
+    const lateral = min(thumb - sleeve.SHIFT, sleeve.GUTTER + spanLimit - tucked / (2 * aspect));
+    const u = lerp(centerU,handoff,tension) + (lateral-thumb) * space * (1-vertical);
     const up = state.kinetic ? .46 + .49*gap*height*portrait : .466+.12*portrait;
-    const restY = lerp(.469 + .109 * narrow,up,zoom);
-    const v = lerp(restY,lerp(top ? .462 : .477,top ? .659 : .345,stack),tension);
-    atFrame(focus, camera, u, v, size * (1-tiltCard*.056*narrow));
+    const stackY = lerp(.578,sleeve.PORTRAIT_Y,s(aspect,.54,.91));
+    const restY = lerp(lerp(.469 + .109 * narrow,stackY,compact),up,zoom);
+    const v = lerp(restY,lerp(top ? .462 : .477,top ? .659 : .345,stack),tension) + sleeve.DROP * space * vertical;
+    const framed = lerp(size,lerp(tucked,size*sleeve.PORTRAIT_SCALE,vertical),space);
+    atFrame(focus, camera, u, v, framed * (1-tiltCard*.056*narrow));
     const hover = state.relay ? 0 : (1-zoom) * peek;
     const gesture = this.tug * (1-zoom);
     const give = gesture * held;
@@ -135,7 +158,7 @@ export class Cut {
     focus.y -= .021 * give;
     const shift = s(draw,0,.49);
     const parted = this.shelve(offset,peek,dip);
-    center.x += .033 * this.part;
+    center.x += sleeve.SPREAD * this.part - sleeve.PULL_LEFT * i / (count-1) * (hover + 2*dip);
     center.z += .105 * hover + geometry.browse.extension * dip;
     center.z += .04 * s(state.intent,0,1) * exp(-offset*offset * 3);
     center.z = lerp(center.z,.474,shift);
@@ -163,7 +186,7 @@ export class Cut {
     }
     angle.copy(camera.quaternion).multiply(turnTo(
       -.053 - pointer.y * (.117 - close*.036) + close * .031,
-      -.092 + pointer.x * (.157-close*.064) + close * .069 + tiltCard * .15,
+      -.092 + pointer.x * (.157-close*.064) + close * .069 + tiltCard * .15 + sleeve.TURN * space * (1-vertical),
       (.058 + .035 * pointer.x) * (1-tension) - .037 * close + tiltCard * (.057 + .088*narrow) + .048 * give));
     rotation.slerp(angle, facing);
     if (state.kinetic && state.returning && !state.changing && i === state.original && i !== state.selected) {
@@ -186,7 +209,7 @@ export class Cut {
     }
     const available = s(draw,.57,1);
     this.spin = -.36 * available;
-    this.vinyl = available * open * lerp(reveal,gap,zoom) * (1-tension);
+    this.vinyl = available * open * lerp(reveal,gap,zoom) * (1-tension) * (1-sleeve.TUCK*space);
     const span = max(.278, (1 - 2*lerp(.269,.389,stack)) * aspect * .86);
     this.scale = side * (1 - .014 * held * state.intent - .027 * give) * lerp(1, min(.968,span/size), tension*held);
     this.light = lerp(i === state.inRoom ? deskLight : shelfLight, (.088 + .46 * peek) * (1-zoom) + .916 * s(draw,.06,.86), open);
@@ -254,28 +277,53 @@ const sight = new Vector3();
 const axis = new Vector3();
 const ray = new Vector3();
 
-function beyond(cut: Cut, eye: CabinetShot["camera"], side: -1 | 1) {
-  const depth = ray.copy(cut.center).sub(eye.position).dot(sight);
-  const x = axis.set(1,0,0).applyQuaternion(cut.rotation).dot(sight);
-  const y = axis.set(0,1,0).applyQuaternion(cut.rotation).dot(sight);
-  const z = axis.set(0,0,1).applyQuaternion(cut.rotation).dot(sight);
-  return depth + side * cut.scale * (.5 * (abs(x) + abs(y)) + .012 * abs(z) + abs(x)*cut.vinyl);
+const inverse = new Quaternion();
+
+function stackWeight(aspect: number) {
+  return 1 - s(aspect,.7,1);
 }
 
+function extent(cut: Cut, normal: Vector3) {
+  const { x, y, z } = axis.copy(normal).applyQuaternion(inverse.copy(cut.rotation).conjugate());
+  return cut.scale * ((.5 + cut.vinyl) * abs(x) + (.5 + cut.raised) * abs(y) + .5 * sleeveDepth * abs(z));
+}
+
+function guideSleeve(cut: Cut, camera: CabinetShot["camera"], fromRight: boolean) {
+  const stack = fromRight ? stackWeight(camera.aspect) : 1;
+  const edgeX = (1 - 2 * sleeve.MARGIN) / camera.projectionMatrix.elements[0];
+  ray.copy(cut.center).sub(camera.position);
+  edge.set(1,0,-edgeX * stack).applyQuaternion(camera.quaternion);
+  const left = ray.dot(edge) - extent(cut,edge);
+  edge.set(1,0,edgeX).applyQuaternion(camera.quaternion);
+  const right = ray.dot(edge) + extent(cut,edge);
+  const unfold = s(cut.slide,0,sleeve.GUIDE_IN) * (1-s(cut.slide,sleeve.GUIDE_OUT,1));
+  edge.set(1,0,0).applyQuaternion(camera.quaternion);
+  cut.center.addScaledVector(edge,min(max(-left,0),-right) * unfold);
+}
+
+const lifted: Cut[] = [];
+
 export function separate(cuts: readonly Cut[], eye: CabinetShot["camera"], state: Journey) {
-  if (state.edition !== "d" || state.changing) return;
-  const front = state.relay ? cuts[Math.round(state.position)] : cuts.reduce((near, cut) => cut.slide > near.slide ? cut : near);
-  if (front.slide === 0) return;
+  if (state.edition !== "d" || state.changing || state.opened <= CONFIG.workstation.VINYL.SHELF_HANDOFF) return;
   eye.getWorldDirection(sight);
-  const far = beyond(front,eye,1);
-  let nearest = far;
+  let nearest = Infinity;
   for (const cut of cuts) {
-    if (cut !== front && cut.slide > 0) nearest = min(nearest,beyond(cut,eye,-1)-.012);
+    if (cut.slide > 0) lifted.push(cut);
+    else nearest = min(nearest, ray.copy(cut.center).sub(eye.position).dot(sight) - extent(cut,sight));
   }
-  if (nearest <= 0 || nearest >= far) return;
-  const factor = nearest/far;
-  front.center.lerp(eye.position,1-factor);
-  front.scale *= factor;
+  if (lifted.length > 1) lifted.sort((a,b) => a.slide-b.slide);
+  for (const cut of lifted) {
+    const depth = ray.copy(cut.center).sub(eye.position).dot(sight);
+    const reach = extent(cut,sight);
+    const limit = nearest - sleeve.CLEARANCE;
+    const factor = limit > 0 && depth + reach > limit ? limit / (depth + reach) : 1;
+    if (factor < 1) {
+      cut.center.lerp(eye.position,1-factor);
+      cut.scale *= factor;
+    }
+    nearest = min(nearest,(depth-reach)*factor);
+  }
+  lifted.length = 0;
 }
 
 export function approachSlot(cuts: readonly Cut[], x: number, y: number, aspect: number) {
