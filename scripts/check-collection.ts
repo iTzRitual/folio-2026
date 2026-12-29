@@ -456,6 +456,10 @@ for (const fps of [30, 60, 120]) {
 for (const reduced of [true,false]) {
   const box = catalogue.findIndex(item => item.id === "enemy");
   const collection = new Journey("d",source,reduced,false,new RecordPlayer(true),true);
+  assert.equal(catalogue[collection.original].id, "fire-jericho");
+  assert.equal(catalogue[collection.selected].file, CONFIG.workstation.RECORD_COVER_URL);
+  assert.equal(printFile(collection.selected,"label1a"), CONFIG.workstation.VINYL.LABEL);
+  assert.equal(collection.deck?.hasAlbum, false);
   collection.prepared = true;
   collection.startAt("enemy",true);
   progress(collection,230);

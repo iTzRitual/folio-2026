@@ -1,6 +1,6 @@
 import { BoxGeometry, Group, Mesh, SRGBColorSpace, Vector2, type Object3D } from "three";
 import type { RecordPlayer } from "@/lib/recordPlayer";
-import { catalogue, type Album } from "./catalogue";
+import { catalogue, featuredRecord, type Album } from "./catalogue";
 import { Cut } from "./choreography";
 import { photo } from "./photo";
 import { jacket, shelfLight } from "./pressing";
@@ -44,7 +44,7 @@ export function mountShelf(model: Object3D, player: RecordPlayer) {
   shelf.add(shade.mesh);
 
   function arrange() {
-    const featured = player.current()?.index ?? 0;
+    const featured = player.current()?.index ?? featuredRecord;
     for (const { cut, card } of rack) {
       card.visible = cut.index !== featured;
       cut.shelve(cut.index - featured);

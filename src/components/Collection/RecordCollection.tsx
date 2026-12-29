@@ -16,7 +16,7 @@ import { SceneAction } from "../Workstation/SceneAction";
 import { sceneStops } from "../RecordContact/settleScroll";
 import { Direction } from "../Wayfinding/Direction";
 import styles from "../Wayfinding/wayfinding.module.css";
-import { appleAlbum, catalogue, edition, inFront, kineticEdition } from "./catalogue";
+import { appleAlbum, catalogue, edition, featuredRecord, inFront, kineticEdition } from "./catalogue";
 import { Journey } from "./journey";
 import { DeckPlayer, type DeckView } from "./DeckPlayer";
 import { Lightbox } from "./Lightbox";
@@ -123,7 +123,7 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
       height: r.height / window.innerHeight, width: r.width / window.innerWidth, portrait, cabinet: !!cabinet?.ready,
     };
     const candidate = reserved.current?.session;
-    if (candidate && (candidate.original !== (player?.current()?.index ?? 0) || candidate.deck !== player ||
+    if (candidate && (candidate.original !== (player ? player.current()?.index ?? featuredRecord : 0) || candidate.deck !== player ||
       candidate.kinetic !== kineticEdition() || candidate.edition !== edition())) releaseStock();
     const opened = reserved.current?.session ?? new Journey(edition(), source, reduced, keyboard, player, kineticEdition());
     if (opened === candidate) opened.enter(source, keyboard);
@@ -139,7 +139,7 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
     if (!player || session || rootScrollLock.active) return;
     if (player.hasAlbum) {
       if (album === undefined) player.setPlaying(!reduced);
-      setAlbum(player.current()?.index ?? 0);
+      setAlbum(player.current()?.index ?? featuredRecord);
       setCompact(false);
       return;
     }

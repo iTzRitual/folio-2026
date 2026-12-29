@@ -4,7 +4,7 @@ import {
   WebGLRenderTarget, FramebufferTexture, type WebGLRenderer,
 } from "three";
 import { CONFIG } from "@/config/constants";
-import { catalogue, geometry, inFront } from "./catalogue";
+import { catalogue, featuredRecord, geometry, inFront } from "./catalogue";
 import { inspect, positionOf, reveal } from "./layout";
 import { collectionTarget, copy, cover, room, shadow, wax } from "./materials";
 import { photo } from "./photo";
@@ -31,7 +31,7 @@ export function stage(gl: WebGLRenderer, state: Journey) {
   const stock = new BoxGeometry(1, 1, geometry.thickness);
   const spindle = new CircleGeometry(geometry.inner * .5, 144);
   const shadowPlane = new PlaneGeometry(1.47, 1.47);
-  const label = photo(CONFIG.workstation.VINYL.LABEL, catalogue[0].artist);
+  const label = photo(CONFIG.workstation.VINYL.LABEL, catalogue[featuredRecord].artist);
   const sleeves = catalogue.map((album, i) => {
     const art = photo(album.file, album.title);
     const color = new Color(album.color).convertLinearToSRGB();

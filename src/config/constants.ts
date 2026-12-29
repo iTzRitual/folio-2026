@@ -28,6 +28,7 @@ export const FONTS = {
   karlaExtraBold: "/fonts/Karla-ExtraBold.ttf",
 } as const;
 
+const featuredSleeve = "/textures/pressings/fire-jericho";
 const packedModels: Record<string, string> = JSON.parse(process.env.FOLIO_MODELS ?? "{}");
 const roomModel = (name: string) => packedModels[name] ?? `/glbs/${name}.glb`;
 
@@ -657,7 +658,7 @@ export const CONFIG = {
         INSET: .87, FOLD_HEIGHT: .64, BOOK_WIDTH: .872, BASELINE: .465,
         FACE_LIMIT: 4, FRONT_PIXELS: 192, PROFILE: .967,
       },
-      LABEL: "/textures/pressings/sorry/label1a.webp",
+      LABEL: featuredSleeve + "/label1a.webp",
       GROOVES: "/textures/music-cabinet/xlt21-grooves.png",
       RADIUS: .149,
       LABEL_RADIUS: .05,
@@ -684,7 +685,7 @@ export const CONFIG = {
     CABINET_POSITION: { x: -1.101, y: 0.225, z: -0.35 },
     CABINET_SIZE: { x: 0.882, y: 0.945, z: 0.53 },
     CABINET_MODEL_URL: roomModel("music-cabinet"),
-    RECORD_COVER_URL: "/textures/pressings/sorry/front.webp",
+    RECORD_COVER_URL: featuredSleeve + "/front.webp",
     CABINET_PANEL: 0.024,
     CABINET_PLINTH: 0.063,
     HEADPHONES_MODEL_URL: "/glbs/dt-990-pro.glb",

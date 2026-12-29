@@ -1,6 +1,6 @@
 import { MathUtils, Vector2 } from "three";
 import { CONFIG } from "@/config/constants";
-import { catalogue, geometry, leaves, type Edition } from "./catalogue";
+import { catalogue, featuredRecord, geometry, leaves, type Edition } from "./catalogue";
 import type { RecordPlayer } from "@/lib/recordPlayer";
 import type { Origin } from "./layout";
 
@@ -150,7 +150,7 @@ export class Journey {
 
   constructor(readonly edition: Edition, readonly source: Origin, public reduced: boolean,
     public keyboard = false, readonly deck?: RecordPlayer, readonly kinetic = false) {
-    this.original = this.room ? deck?.current()?.index ?? 0 : 0;
+    this.original = this.room && deck ? deck.current()?.index ?? featuredRecord : 0;
     this.choice = this.target = this.position = this.original;
     this.volume = this.wanted = this.room ? deck?.current()?.print?.number ?? 0 : 0;
     this.focus.fill(0);

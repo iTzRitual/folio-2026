@@ -10,6 +10,8 @@ export const catalogue = sleeves.map(album => ({
   depth: album.mm / (1000 * CONFIG.workstation.RECORD_SIZE),
 }));
 
+export const featuredRecord = catalogue.findIndex(album => album.file === CONFIG.workstation.RECORD_COVER_URL);
+
 function printSequence(album: Album, record: number) {
   const sheets: { name: string; left: string; right?: string; hinged?: boolean }[] = [];
   if (album.prints.includes("insideL") && album.prints.includes("insideR")) {

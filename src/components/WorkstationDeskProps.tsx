@@ -3,7 +3,7 @@
 import { useLoader } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { MathUtils, Vector2 } from "three";
-import { catalogue, kineticEdition } from "./Collection/catalogue";
+import { catalogue, featuredRecord, kineticEdition } from "./Collection/catalogue";
 import { deskLight, jacket } from "./Collection/pressing";
 import { WorkstationTextureLoader } from "./Workstation/WorkstationTextureLoader";
 import { CONFIG } from "@/config/constants";
@@ -18,7 +18,7 @@ const noRaycast = () => null;
 export function DeskCollectionProps({ supportY, portrait }: { supportY: number; portrait: boolean }) {
   const { workstation: w } = useDebugSettings();
   const artwork = useSleeveTexture(useLoader(WorkstationTextureLoader, CONFIG.workstation.RECORD_COVER_URL), "art");
-  const index = useSelection()?.index ?? 0;
+  const index = useSelection()?.index ?? featuredRecord;
   const featured = useMemo(() => {
     if (!kineticEdition()) return null;
     const stock = jacket(index,artwork,new Vector2(),true);
