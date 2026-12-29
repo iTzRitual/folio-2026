@@ -136,6 +136,27 @@ class SupportFrame {
     return n + this.slope * (t - start);
   }
 
+  private seatAcross(park: Park, b: Contact, heading: number, patch: NonNullable<Ramp["wheelPatch"]>) {
+    const { x, z } = b;
+    const c = Math.cos(heading), s = Math.sin(heading);
+    const height = (u: number, v: number) => park.groundHeight(x + c * u + s * v, Math.min(patch.front, z - s * u + c * v));
+    const fl = height(halfBase, -tread), fr = height(halfBase, tread);
+    const rl = height(-halfBase, -tread), rr = height(-halfBase, tread);
+    const along = (fl + fr - rl - rr) / (4 * halfBase);
+    const across = (fr + rr - fl - rl + 2 * (height(0, tread) - height(0, -tread))) / (8 * tread);
+    const t = Math.min(1, (x - patch.left) / (patch.seam - patch.left));
+    const mix = t * t * (3 - 2 * t);
+    this.height += mix * Math.min(0, (fl + fr + rl + rr) / 4 - this.height);
+    const slope = (1 - mix) * this.sin / this.cos;
+    const dx = this.dx * slope + mix * (c * along + s * across);
+    const dz = this.dz * slope + mix * (c * across - s * along);
+    const grade = Math.hypot(dx, dz);
+    this.profile = undefined;
+    this.dx = grade ? dx / grade : 1;
+    this.dz = grade ? dz / grade : 0;
+    this.align(Math.atan(grade));
+  }
+
   private setup(park: Park, b: Contact, heading: number, line?: GrindLine) {
     this.height = line ? b.y : b.ground;
     const part = line ? line.kind === "edge" ? line.ramp : undefined : approach(park, b);
@@ -154,6 +175,7 @@ class SupportFrame {
       const span = halfBase * along + tread * Math.sqrt(Math.max(0, 1 - along * along));
       const delta = this.section(span) - this.section(-span);
       this.align(angle + Math.atan2(delta, 2 * span));
+      if (part.wheelPatch && !line && contains(part.wheelPatch, b.x, b.z)) this.seatAcross(park, b, heading, part.wheelPatch);
       return part;
     }
     this.dx = 1;

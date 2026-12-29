@@ -29,6 +29,7 @@ export type Ramp = ParkBox & {
   base: readonly number[];
   drop: number;
   halfpipe?: boolean;
+  wheelPatch?: ParkBox & { seam: number };
   mega?: boolean;
   target?: "sill" | "vinyl";
   bend?: Bend;

@@ -4,7 +4,7 @@ import "./check-skate-halfpipe";
 import "./check-park-builder";
 import "./check-skate-nitro";
 import assert from "node:assert/strict";
-import { Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3 } from "three";
+import { Euler, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Quaternion, Raycaster, Vector3 } from "three";
 import { klodzkoGeometry } from "@/components/Skate/KlodzkoGeometry";
 import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
@@ -155,6 +155,19 @@ for (const edge of park.edges!.filter(e => ["Bank Lip", "Plaza Coping", "Extensi
 }
 const plazaMesh = new Mesh(stages[3], material);
 const wingX = quarter.right + quarter.corner;
+const quarterX = X((quarter.left + quarter.right) / 2);
+const crestY = park.groundHeight(quarterX, Z(plaza.crest));
+const exitY = H(plaza.height * (plaza.right - quarter.right) / (plaza.right - plaza.end));
+for (const z of [plaza.crest, 9.4, 9.5, 9.62, 9.685, quarter.lip]) {
+  const y = park.groundHeight(quarterX, Z(z));
+  const arc = (y - crestY) / (H(quarter.top) - crestY);
+  const edgeY = exitY + (H(quarter.top) - exitY) * arc;
+  near(park.groundHeight(X(quarter.right), Z(z)), edgeY);
+  near(park.groundHeight(X(quarter.right - quarter.joinWidth / 2), Z(z)), (y + edgeY) / 2);
+  for (const x of [wingX, (wingX + plaza.right) / 2]) {
+    near(park.groundHeight(X(x), Z(z)), H(plaza.height * (plaza.right - x) / (plaza.right - plaza.end)));
+  }
+}
 for (const z of [plaza.crest + .02, 9.48, 9.63, quarter.lip, quarter.lip + .12]) {
   const ground = (x: number) => park.groundHeight(X(x), Z(z));
   near(ground(quarter.right - .00001), ground(quarter.right + .00001));
@@ -386,13 +399,18 @@ for (const { axis, seams, stations } of crossings) for (const seam of seams) {
   }
 }
 
+function boardRotation() {
+  const { roll, yaw, pitch } = board.support;
+  return new Quaternion().setFromEuler(new Euler(roll, yaw, pitch, "YZX"));
+}
 for (const z of [9.1, 9.25, 9.33, 9.44, 9.55, 9.65, 9.81]) for (const sign of [-1, 1]) {
   const seam = X(quarter.right);
   start(seam - sign * H(.5), Z(z), sign === 1 ? 0 : Math.PI, .56);
   for (let tick = 0; tick < 24 && sign * (board.x - seam) < H(.38); tick++) {
-    const prev = board.x;
+    const prev = board.x, rotation = boardRotation();
     assert.equal(advance(1), "ride", `Plaza corner at ${z} in direction ${sign}`);
     assert(sign * (board.x - prev) > 0);
+    if (z <= plaza.crest) assert(rotation.angleTo(boardRotation()) < Math.PI / 24);
     near(board.y, park.groundHeight(board.x, board.z));
   }
   assert(sign * (board.x - seam) >= H(.38));

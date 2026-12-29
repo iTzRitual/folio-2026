@@ -99,11 +99,17 @@ export function resolveTerrain(surfaces: Surface[], b: SkateBoard, hull: BoardHu
     const seated = b.mode !== "air" && contains(ramp, b.x, b.z) && Math.abs(rampHeight(ramp, b.x, b.z) - b.y) < 1e-6;
     if (!seated && b.mode !== "grind" && faces.length && !contains(ramp, previous.x, previous.z) &&
       deflect(b, hull, previous, faces)) moved = true;
-    const edge = contains(ramp, p.x, p.z) ? undefined : nearestBoundary(ring, p.x, p.z, hull);
+    const crossing = ramp.wheelPatch && b.mode === "ride" && contains(ramp.wheelPatch, b.x, b.z);
+    const edge = crossing || contains(ramp, p.x, p.z) ? undefined : nearestBoundary(ring, p.x, p.z, hull);
     let lift = 0, nx = 0, nz = 0, ny = 0, side = 0;
     for (let i = 0; i < hull.points.length; i += 3) {
       const x = p.x + hull.points[i], z = p.z + hull.points[i + 2], y = p.y + hull.points[i + 1];
       if (y >= height || !contains(ramp, x, z)) continue;
+      if (crossing) {
+        lift = Math.max(lift, rampHeight(ramp, x, z) - y);
+        ny = 1;
+        continue;
+      }
       const { dx, dz, height: surface, slope } = rampSample(ramp, x, z);
       const rise = surface - y;
       if (rise <= 1e-7) continue;

@@ -122,6 +122,7 @@ export function createKlodzko(): Course {
         return 6 * t * (1 - t) / span;
       },
     };
+    return ramp;
   }
 
   const [mouth, exit] = hip.pocket;
@@ -281,25 +282,20 @@ export function createKlodzko(): Course {
     const t = (z - foot) / (crest - foot);
     return [z, height * t * t * (2 - t)];
   });
-  const cap = upperArc.map(([z, y]): Point => [z, height + (quarter.top - height) * (y - mid) / (quarter.top - mid)]);
+  const cap = (base: number) => upperArc.map(([z, y]): Point => [z, base + (quarter.top - base) * (y - mid) / (quarter.top - mid)]);
   const exitHeight = height * (right - quarter.right) / (right - stop);
   const exitSlope = lower.map(([z]): Point => [z, exitHeight * (z - foot) / (crest - foot)]);
   const center = [...lower, ...upperArc];
   const cornerHeight = quarter.top - exitHeight;
-  const cornerRun = quarter.lip - crest;
-  const exitGrade = exitHeight / (crest - foot) * cornerRun / cornerHeight;
-  const turn = upperArc.map(([z]): Point => {
-    const t = (z - crest) / cornerRun;
-    return [z, exitHeight + cornerHeight * t * (exitGrade + t * (1 - exitGrade))];
-  });
+  const turn = cap(exitHeight);
   const innerLeft = quarter.left + quarter.joinWidth, innerRight = quarter.right - quarter.joinWidth;
   plazaJoint(shoulderX, quarter.left, straight, curved, false);
-  plazaJoint(quarter.left, innerLeft, [...curved, ...cap], center, true);
+  plazaJoint(quarter.left, innerLeft, [...curved, ...cap(height)], center, true);
   const quarterFace = add(3, "bank", "z", face, innerLeft, innerRight, { quarter: true });
-  plazaJoint(innerRight, quarter.right, center, [...exitSlope, ...turn], true);
+  const exitFace = plazaJoint(innerRight, quarter.right, center, [...exitSlope, ...turn], true);
   coping("Plaza Coping", { ...quarterFace, left: X(quarter.left), right: X(quarter.right) });
-  add(3, "deck", "x", flat(quarter.left, quarter.right, quarter.top), quarter.lip, quarter.lip + quarter.width);
-  add(3, "bank", "z", [[foot, 0], [crest, exitHeight]],
+  const top = add(3, "deck", "x", flat(quarter.left, quarter.right, quarter.top), quarter.lip, quarter.lip + quarter.width);
+  const exitWing = add(3, "bank", "z", [[foot, 0], [crest, exitHeight]],
     quarter.right, right, { bend: clip(() => X(quarter.right), v => X(right) - H(right - quarter.right) *
       ((v - Z(foot)) / H(crest - foot)), "z") });
   const wingEnd = quarter.lip + quarter.width;
@@ -313,10 +309,13 @@ export function createKlodzko(): Course {
   const bend = clip(diagonal, () => Z(wingEnd), "x");
   bend.rows = x => [[x, diagonal(x)], ...along.map(([z]): Point => [x, z])];
   const cornerRamp = add(3, "deck", "x", [...fillet, [right, 0]], foot, wingEnd, { bend });
+  const wheelPatch = { left: exitFace.left, right: X(right), back: Z(foot), front: top.front, seam: exitFace.right };
+  for (const ramp of [exitFace, exitWing, top, cornerRamp]) ramp.wheelPatch = wheelPatch;
   cornerRamp.transition = {
     heights: [...fillet.map(([x, y]) => {
       const t = (x - quarter.right) / quarter.corner;
-      return H(y + (1 - t) ** 3 * (cornerHeight * (1 + 3 * t) + drop * t));
+      const falloff = (1 - t) ** 3 * (1 + 3 * t + 6 * t * t);
+      return H(y + falloff * (cornerHeight + drop * t));
     }), 0],
     blend: (_, z) => z <= Z(crest) ? 0 : (profileHeight(along, z) - H(exitHeight)) / H(cornerHeight),
     crossSlope(_, z) {
