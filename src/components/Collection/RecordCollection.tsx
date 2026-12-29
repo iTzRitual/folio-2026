@@ -227,7 +227,7 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
       : cabinet?.wanted ? "cabinet" : "desk";
     if (place !== view) {
       setPlace(view);
-      if (album !== undefined && (view !== "desk" || portrait || size.width < 1024)) setCompact(true);
+      if (album !== undefined) setCompact(true);
     }
     if (session?.changing) cabinet?.approach(true);
     if (album !== undefined && ((!inStudio && !gaming.session && !skate) || session?.changing)) closePlayer();
