@@ -3,18 +3,19 @@
 import { lazy, useEffect, useMemo, type ComponentProps } from "react";
 import Scene from "@/components/Scene";
 import { FolioStudyContext, useFolioStudy, type FolioStudy } from "@/context/FolioStudyContext";
-import { corners } from "../Composition";
 import { createPassage } from "../Passage/passage";
 import { studioEntrance } from "../Passage/Pieces";
+import { bylineLayout } from "../Quote/Byline";
 
 const Backdrop = lazy(() => import("../Passage"));
+const composition = bylineLayout("even");
 
 export default function StudioScene(props: ComponentProps<typeof Scene>) {
   const opening = useFolioStudy();
   const passage = useMemo(() => createPassage("studio", false, studioEntrance), []);
   const studio = useMemo<FolioStudy>(() => ({
     ...opening,
-    composition: corners,
+    composition,
     caption: [],
     Backdrop,
     passage,

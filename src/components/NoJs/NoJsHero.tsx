@@ -10,6 +10,9 @@ export function NoJsHero({ rendererFailed = false }: { rendererFailed?: boolean 
                 <p className="flex flex-wrap justify-between gap-2 text-(--text-secondary) font-karla text-[clamp(0.875rem,1.5vw,2rem)]">
                     {heroContent.professions.map(role => <span key={role}>{role}</span>)}
                 </p>
+                <p className="mt-4 max-w-[36ch] text-balance font-karla text-[clamp(1rem,1.5vw,2rem)] leading-tight font-light">
+                    {heroContent.subtitle}
+                </p>
             </div>
             <div className="flex border border-(--text-secondary) rounded-lg p-4 gap-4 w-fit self-center mx-[8.5%]">
                 <div className="bg-(--text-secondary) rounded-full self-center inline-flex h-8 w-8 shrink-0 items-center justify-center text-(--bg) font-black">
