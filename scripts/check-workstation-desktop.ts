@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { CONFIG } from "@/config/constants";
-import { BoxGeometry, Group, Mesh, PerspectiveCamera, Vector3 } from "three";
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3 } from "three";
 import { actionProjection } from "@/components/Workstation/actionProjection";
 import { workstationReveal } from "@/lib/phoneReveal";
 import { createHintHistory, createScanClock } from "@/lib/sceneHints";
@@ -9,9 +9,10 @@ import { WorkstationDesktop, type DesktopPresentation, type WindowAppId } from "
 
 {
   const room = new Group();
-  const surface = new Mesh(new BoxGeometry(2.4, .04, 1));
+  const material = new MeshBasicMaterial();
+  const surface = new Mesh(new BoxGeometry(2.4, .04, 1), material);
   surface.name = "Desk_Tabletop";
-  const crt = new Mesh(new BoxGeometry(.46, .43, .49));
+  const crt = new Mesh(new BoxGeometry(.46, .43, .49), material);
   crt.name = "CRT_Housing";
   crt.position.set(.03, .235, -.16);
   room.add(surface, crt);
@@ -32,8 +33,7 @@ import { WorkstationDesktop, type DesktopPresentation, type WindowAppId } from "
   assert.equal(hit(0, -.5, .52), false);
   surface.geometry.dispose();
   crt.geometry.dispose();
-  surface.material.dispose();
-  crt.material.dispose();
+  material.dispose();
 }
 
 function fixture() {
