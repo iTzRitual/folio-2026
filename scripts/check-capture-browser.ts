@@ -1,6 +1,7 @@
 import { Color, Group, PerspectiveCamera, Scene, Texture, Vector2, Vector4, WebGLRenderTarget, type WebGLRenderer } from "three";
 import { PortfolioCapture } from "@/components/Workstation/PortfolioCapture";
 import { DEBUG_DEFAULTS } from "@/config/debugSettings";
+import { getDockItemBounds, updateDockRenderer } from "@/lib/virtualDesktop";
 import { captureVSCodeSession } from "@/lib/vscodeRenderer";
 
 export function checkPortfolioCapture(renderer: WebGLRenderer) {
@@ -56,6 +57,18 @@ export function checkPortfolioCapture(renderer: WebGLRenderer) {
       const textures = capture.createDesktop(DEBUG_DEFAULTS.desktop, { width: 16, height: 9 }, manifest);
       assert(textures !== null, "Desktop textures must be available");
       if (!textures) throw new Error("Missing desktop textures");
+      const { dock } = textures;
+      assert(dock.canvas.width === dock.screen.width && dock.heightRatio < .25, "The dock must only upload its bottom strip");
+      const item = getDockItemBounds(dock.layout, dock.scales, dock.x, 1);
+      const x = item.x + item.width / 2;
+      const y = item.y + item.height / 2;
+      assert(y > dock.screen.height - dock.canvas.height && y < dock.screen.height, "Dock hit areas must stay in desktop coordinates");
+      updateDockRenderer(dock, DEBUG_DEFAULTS.desktop.dockMagnification, x, true, 1);
+      assert(dock.hoveredIndex === 1 && dock.scales[1] > 1, "The second icon must magnify under the pointer");
+      updateDockRenderer(dock, DEBUG_DEFAULTS.desktop.dockMagnification, null, false, 1);
+      const settled = dock.texture.version;
+      updateDockRenderer(dock, DEBUG_DEFAULTS.desktop.dockMagnification, null, false, 1 / 60);
+      assert(dock.texture.version === settled && dock.hoveredIndex === null, "The resting dock must not upload another frame");
       const owned = [textures.chrome, textures.dock.texture, textures.toolbar.texture, textures.vscode.texture, textures.mask];
       let disposals = 0;
       for (const texture of owned) {

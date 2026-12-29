@@ -230,7 +230,7 @@ export function configureGenieGeometry(
   planeHeight: number,
   dockIndex: number,
 ) {
-  const { canvas } = dockRenderer;
+  const { screen } = dockRenderer;
   const windowCenterX = browserLayout.x + browserLayout.width / 2;
   const windowCenterY = browserLayout.y + browserLayout.height / 2;
   const safari = getDockItemBounds(
@@ -241,14 +241,14 @@ export function configureGenieGeometry(
   );
   const targetCenterX = safari.x + safari.width / 2;
   const targetCenterY = safari.y + safari.height / 2;
-  const toLocalX = (value: number) => (value / canvas.width - 0.5) * planeWidth;
-  const toLocalY = (value: number) => (0.5 - value / canvas.height) * planeHeight;
+  const toLocalX = (value: number) => (value / screen.width - 0.5) * planeWidth;
+  const toLocalY = (value: number) => (0.5 - value / screen.height) * planeHeight;
 
   genie.window.value.set(
     toLocalX(windowCenterX),
     toLocalY(windowCenterY),
-    (browserLayout.width / canvas.width) * planeWidth,
-    (browserLayout.height / canvas.height) * planeHeight,
+    (browserLayout.width / screen.width) * planeWidth,
+    (browserLayout.height / screen.height) * planeHeight,
   );
   genie.target.value.set(
     toLocalX(targetCenterX),
@@ -274,12 +274,9 @@ export function getDockItemBounds(
   index: number,
 ) {
   const itemSize = layout.itemSize * scales[index];
-  const itemX =
-    x +
-    layout.height * 0.16 +
-    scales
-      .slice(0, index)
-      .reduce((offset, scale) => offset + layout.itemSize * scale + layout.itemGap, 0);
+  let offset = 0;
+  for (let i = 0; i < index; i++) offset = offset + layout.itemSize * scales[i] + layout.itemGap;
+  const itemX = x + layout.height * 0.16 + offset;
 
   return {
     x: itemX,
@@ -311,6 +308,21 @@ export function getDockHoveredIndex(
   return hoveredIndex;
 }
 
+function dockTooltipMetrics(layout: ReturnType<typeof getDockLayout>, activeScale: number) {
+  const fontSize = Math.max(12, layout.itemSize * 0.45);
+  const height = fontSize + 2 * (fontSize * 0.32);
+  const arrowHeight = fontSize * 0.35;
+  const tooltipY =
+    layout.y +
+    layout.height -
+    layout.height * 0.16 -
+    layout.itemSize * activeScale -
+    layout.itemSize * 0.24 -
+    arrowHeight -
+    height;
+  return { fontSize, height, arrowHeight, tooltipY, stroke: Math.max(1, height * 0.045) };
+}
+
 function drawDockTooltip(
   context: CanvasRenderingContext2D,
   layout: ReturnType<typeof getDockLayout>,
@@ -321,35 +333,24 @@ function drawDockTooltip(
 ) {
   const item = getDockItemBounds(layout, scales, x, index);
   const label = layout.apps[index].label;
-  const fontSize = Math.max(12, layout.itemSize * 0.45);
+  const { fontSize, height, arrowHeight, tooltipY, stroke } = dockTooltipMetrics(layout, activeScale);
   const paddingX = fontSize * 0.55;
-  const paddingY = fontSize * 0.32;
   const arrowWidth = fontSize * 0.58;
-  const arrowHeight = fontSize * 0.35;
 
   context.save();
   context.font = `400 ${fontSize}px Arial`;
   const width = context.measureText(label).width + paddingX * 2;
-  const height = fontSize + paddingY * 2;
   const centerX = item.x + item.width / 2;
   const tooltipX = THREE.MathUtils.clamp(
     centerX - width / 2,
     2,
     context.canvas.width - width - 2,
   );
-  const tooltipY =
-    layout.y +
-    layout.height -
-    layout.height * 0.16 -
-    layout.itemSize * activeScale -
-    layout.itemSize * 0.24 -
-    arrowHeight -
-    height;
   const radius = height * 0.2;
 
   context.fillStyle = "#2d2d2f";
   context.strokeStyle = "#080808";
-  context.lineWidth = Math.max(1, height * 0.045);
+  context.lineWidth = stroke;
   context.beginPath();
   context.moveTo(centerX - arrowWidth / 2, tooltipY + height - radius / 3);
   context.lineTo(centerX, tooltipY + height + arrowHeight);
@@ -638,11 +639,14 @@ function drawDock(
 }
 
 export type DockRenderer = {
+  screen: ReturnType<typeof getTextureDimensions>;
+  heightRatio: number;
   canvas: HTMLCanvasElement;
   context: CanvasRenderingContext2D;
   texture: THREE.CanvasTexture;
   layout: ReturnType<typeof getDockLayout>;
   scales: number[];
+  targetScales: number[];
   x: number;
   width: number;
   anchor: "left" | "right" | null;
@@ -656,7 +660,7 @@ export type DockRenderer = {
 
 function redrawDockRenderer(renderer: DockRenderer, activeScale: number) {
   const { canvas, context, layout } = renderer;
-  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.clearRect(0, renderer.screen.height - canvas.height, canvas.width, canvas.height);
   drawDock(
     context,
     layout,
@@ -681,23 +685,18 @@ export function setDockAppRunning(
 }
 
 function getDockTarget(
-  layout: ReturnType<typeof getDockLayout>,
+  renderer: DockRenderer,
   magnification: number,
   pointerX: number | null,
-  anchor: DockRenderer["anchor"],
-  leftAnchor: number,
-  rightAnchor: number,
 ) {
+  const { layout, anchor, leftAnchor, rightAnchor, targetScales: scales } = renderer;
   const { itemGap, itemSize } = layout;
   const count = layout.apps.length;
   const radius = itemSize * CONFIG.workstation.DOCK_MAGNIFICATION_RADIUS_MULT;
 
   if (pointerX === null || magnification === 0) {
-    return {
-      scales: Array.from({ length: count }, () => 1),
-      x: layout.x,
-      width: layout.width,
-    };
+    scales.fill(1);
+    return layout;
   }
 
   const influence = (index: number) => {
@@ -723,17 +722,14 @@ function getDockTarget(
     (magnification * CONFIG.workstation.DOCK_MAGNIFICATION_TOTAL_MULT -
       activeExtraScale) /
     Math.max(neighborInfluence, 0.0001);
-  const scales = Array.from(
-    { length: count },
-    (_, index) =>
-      index === activeIndex
-        ? 1 + activeExtraScale
-        : 1 + influence(index) * neighborExtraScale,
-  );
-  const width =
-    scales.reduce((total, scale) => total + itemSize * scale, 0) +
-    itemGap * (count - 1) +
-    layout.height * 0.32;
+  let itemsWidth = 0;
+  for (let index = 0; index < count; index++) {
+    scales[index] = index === activeIndex
+      ? 1 + activeExtraScale
+      : 1 + influence(index) * neighborExtraScale;
+    itemsWidth += itemSize * scales[index];
+  }
+  const width = itemsWidth + itemGap * (count - 1) + layout.height * 0.32;
   const x =
     anchor === "right"
       ? rightAnchor - width
@@ -741,7 +737,7 @@ function getDockTarget(
         ? leftAnchor
         : layout.centerX - width / 2;
 
-  return { scales, x, width };
+  return { x, width };
 }
 
 export function updateDockRenderer(
@@ -796,21 +792,13 @@ export function updateDockRenderer(
       : renderer.entrySettled
         ? renderer.smoothedPointerX
         : pointerX;
-  const pointerTarget = getDockTarget(
-    renderer.layout,
-    magnification,
-    scalePointerX,
-    renderer.anchor,
-    renderer.leftAnchor,
-    renderer.rightAnchor,
-  );
-  const target = pointerTarget;
+  const target = getDockTarget(renderer, magnification, scalePointerX);
   const amount = 1 - Math.exp(-CONFIG.workstation.DOCK_MAGNIFICATION_RESPONSE * delta);
 
   for (let index = 0; index < renderer.scales.length; index += 1) {
     const next = THREE.MathUtils.lerp(
       renderer.scales[index],
-      target.scales[index],
+      renderer.targetScales[index],
       amount,
     );
     changed ||= Math.abs(next - renderer.scales[index]) > 0.0001;
@@ -981,15 +969,20 @@ export function createDockRenderer({
   sourceHeight: number;
   tuning: DesktopTuning;
 }) {
-  const { width, height } = getTextureDimensions(sourceWidth, sourceHeight);
+  const screen = getTextureDimensions(sourceWidth, sourceHeight);
+  const { width, height } = screen;
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
 
   if (!context) return null;
 
-  canvas.width = width;
-  canvas.height = height;
   const layout = getDockLayout(width, height, tuning);
+  const maxScale = tuning.compact ? 1 : 1 + CONFIG.workstation.DOCK_MAGNIFICATION_MAX;
+  const { tooltipY, stroke } = dockTooltipMetrics(layout, maxScale);
+  const top = THREE.MathUtils.clamp(Math.floor(tooltipY - stroke - 1), 0, height - 1);
+  canvas.width = width;
+  canvas.height = height - top;
+  context.translate(0, -top);
   if (tuning.compact) layout.apps = layout.apps.map(app => ({ ...app, isRunning: false }));
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -998,11 +991,14 @@ export function createDockRenderer({
   texture.generateMipmaps = false;
   texture.needsUpdate = true;
   const renderer: DockRenderer = {
+    screen,
+    heightRatio: canvas.height / height,
     canvas,
     context,
     texture,
     layout,
     scales: Array.from({ length: layout.apps.length }, () => 1),
+    targetScales: Array(layout.apps.length).fill(1),
     x: layout.x,
     width: layout.width,
     anchor: null,

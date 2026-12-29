@@ -897,7 +897,6 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     const unlocked = portrait ? THREE.MathUtils.smoothstep(lens.zoom, .58, 1) : 1;
     if (dockMaterialRef.current) dockMaterialRef.current.opacity = unlocked;
     if (toolbarMaterialRef.current) toolbarMaterialRef.current.opacity = unlocked;
-    if (dockMesh.current) dockMesh.current.position.y = -(1 - unlocked) * planeHeight * .245;
     if (!gaming.session && portrait && !lens.focused && lens.zoom < .58) {
       if (desktopController.activeApp === "vscode") closeWindow("vscode");
       if (monitorState.lineInput === "B") playClips(false);
@@ -1025,11 +1024,11 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     const dockRenderer = capture.desktop?.dock;
     const pointerX =
       pageUv && dockRenderer
-        ? pageUv.x * dockRenderer.canvas.width
+        ? pageUv.x * dockRenderer.screen.width
         : null;
     const pointerY =
       pageUv && dockRenderer
-        ? (1 - pageUv.y) * dockRenderer.canvas.height
+        ? (1 - pageUv.y) * dockRenderer.screen.height
         : null;
     const toolbarRenderer = capture.desktop?.toolbar;
     if (toolbarRenderer) {
@@ -1236,6 +1235,12 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     const surface = surfaceGroupRef.current;
     const contact = journey?.contact;
     const textures = capture.desktop;
+    if (dockMesh.current && dockMaterialRef.current && textures) {
+      const ratio = textures.dock.heightRatio;
+      const unlocked = dockMaterialRef.current.opacity;
+      dockMesh.current.scale.y = ratio;
+      dockMesh.current.position.y = planeHeight * ((ratio - 1) * .5 - (1 - unlocked) * .245);
+    }
     if (!redraw || monitorCovered() || inputMode !== "fine" || phoneReveal || prefersReducedMotion || !readyRef.current ||
         !surface?.visible || !textures || !contact || contact.progress !== 0 || contact.arrival < 1 ||
         revealProgressRef.current < CONFIG.workstation.GENIE_MINIMIZE_AT || loopProgressRef.current ||
@@ -1277,9 +1282,9 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     const toolbarRenderer = capture.desktop?.toolbar;
     const dockRenderer = capture.desktop?.dock;
     const textureWidth =
-      dockRenderer?.canvas.width ?? toolbarRenderer?.canvas.width;
+      dockRenderer?.screen.width ?? toolbarRenderer?.canvas.width;
     const textureHeight =
-      dockRenderer?.canvas.height ?? toolbarRenderer?.canvas.height;
+      dockRenderer?.screen.height ?? toolbarRenderer?.canvas.height;
 
     if (!textureWidth || !textureHeight) return;
 

@@ -102,10 +102,12 @@ function observeDock() {
   }
   hook(gl, "deleteTexture", texture => uploaded.delete(texture));
   hook(pen, "roundRect", function (x, y, w, h, radius) {
-    if (w !== h || radius !== w * .24 || y < this.canvas.height * .6) return;
+    if (w !== h || radius !== w * .24) return;
+    const height = this.canvas.height - this.getTransform().f;
+    if (y < height * .6) return;
     if (dock !== this.canvas) icons.clear();
     dock = this.canvas;
-    icons.set(x, raster(this.canvas, x + w / 2, y + h / 2));
+    icons.set(x, raster({ width: this.canvas.width, height }, x + w / 2, y + h / 2));
   });
   hook(pen, "fillText", function (text, x, y) {
     if ((text === "NM  /  LINE 01" || text.startsWith?.(">_ TERMINAL")) && this.canvas.hasAttribute("data-boot")) {
