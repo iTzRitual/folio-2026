@@ -93,7 +93,7 @@ export function SceneTooltip() {
       observer.observe(target, { attributeFilter });
       update();
     }
-    const action = (event: Event) => event.target instanceof Element ? event.target.closest<HTMLElement>("[data-scene-action]") : null;
+    const action = (event: Event) => event.target instanceof Element ? event.target.closest<HTMLElement>("[data-scene-action]:not([data-attached-caption])") : null;
     const point = (event: PointerEvent) => {
       if (!hover.matches || event.pointerType === "touch") return clear();
       const target = action(event);

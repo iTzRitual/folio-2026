@@ -46,8 +46,8 @@ export function cabinetAnchor() {
     fixed = false;
     previous = signature;
     const gap = W.TOUCH_RADIUS + W.GAP;
-    const blocks = obstacles.filter(item => !item.hidden).map(item => item.getBoundingClientRect())
-      .filter(rect => rect.left < center + radius && rect.right > center - radius)
+    const bounds = obstacles.filter(item => !item.hidden).map(item => item.getBoundingClientRect());
+    const blocks = bounds.filter(rect => rect.left < center + radius && rect.right > center - radius)
       .sort((a, b) => a.top - b.top);
     let start = gap, best = Infinity;
     const consider = (end: number) => {
@@ -61,12 +61,16 @@ export function cabinetAnchor() {
     }
     consider(height - gap);
     const mid = Number.isFinite(best) ? Math.round(best) : top;
-    let above = 0, below = 0;
-    for (const rect of blocks) {
-      if (rect.bottom <= mid) above = Math.max(above, radius + rect.bottom - mid);
-      if (rect.top >= mid) below = Math.max(below, radius + mid - rect.top);
+    const limit: number = W.RELEASE_RADIUS;
+    const reach = { above: limit, below: limit, left: limit, right: limit };
+    for (const rect of bounds) {
+      if (rect.top >= mid + limit || rect.bottom <= mid - limit) continue;
+      if (rect.left >= center + radius) reach.right = Math.min(reach.right, rect.left - center);
+      else if (rect.right <= center - radius) reach.left = Math.min(reach.left, center - rect.right);
+      else if (rect.bottom <= mid) reach.above = Math.min(reach.above, mid - rect.bottom);
+      else if (rect.top >= mid) reach.below = Math.min(reach.below, rect.top - mid);
     }
-    element.style.setProperty("--guard", `inset(${Math.ceil(above)}px 0 ${Math.ceil(below)}px)`);
+    for (const [side, length] of Object.entries(reach)) element.style.setProperty("--" + side, Math.floor(length) + "px");
     element.style.left = Math.round(center) + "px";
     element.style.top = mid + "px";
   };

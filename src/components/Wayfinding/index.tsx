@@ -12,7 +12,7 @@ import { portraitDesk } from "@/lib/mobileComposition";
 import { rootScrollLock, subscribeRootScrollLock } from "@/lib/rootScrollLock";
 import { SceneAction } from "../Workstation/SceneAction";
 import { cabinetAnchor } from "./cabinet";
-import { attract, Direction, release } from "./Direction";
+import { attract, Direction, focusCue, release } from "./Direction";
 import styles from "./wayfinding.module.css";
 
 type Props = {
@@ -22,7 +22,9 @@ type Props = {
 
 const origin = (): [number, number] => [0, 0];
 const W = CONFIG.workstation.WAYFINDING;
-const hitArea = { "--range": W.RADIUS + "px", "--touch": W.TOUCH_RADIUS + "px" } as CSSProperties;
+const enterLabel = "View my CV";
+const exitLabel = "Back to desk";
+const hitArea = { "--range": W.RADIUS + "px", "--release": W.RELEASE_RADIUS + "px", "--touch": W.TOUCH_RADIUS + "px" } as CSSProperties;
 
 export function Wayfinding({ room, framing }: Props) {
   const journey = useContext(SceneJourneyContext);
@@ -102,15 +104,15 @@ export function Wayfinding({ room, framing }: Props) {
   }, .7);
 
   return <Html calculatePosition={origin}>{createPortal(<>
-    <SceneAction ref={cue} label="View my CV" className={styles.cue} data-cv-cue="c" style={hitArea}
-      onPointerMove={attract} onPointerLeave={release} onPointerCancel={release}
+    <SceneAction ref={cue} label={enterLabel} data-attached-caption="" className={styles.cue} data-cv-cue="c" style={hitArea}
+      onFocus={focusCue} onPointerEnter={attract} onPointerMove={attract} onPointerLeave={release} onPointerCancel={release}
       hidden onClick={event => go("cv", !event.detail)}>
-      <Direction label="CV" />
+      <Direction label="CV" caption={enterLabel} />
     </SceneAction>
-    <SceneAction ref={back} label="Back to desk" className={styles.cue} data-desk-cue="" style={hitArea}
-      onPointerMove={attract} onPointerLeave={release} onPointerCancel={release} aria-keyshortcuts="Escape"
+    <SceneAction ref={back} label={exitLabel} data-attached-caption="" className={styles.cue} data-desk-cue="" style={hitArea}
+      onFocus={focusCue} onPointerEnter={attract} onPointerMove={attract} onPointerLeave={release} onPointerCancel={release} aria-keyshortcuts="Escape"
       hidden onClick={event => go("desk", !event.detail)}>
-      <Direction label="Desk" right />
+      <Direction label="Desk" caption={exitLabel} right />
     </SceneAction>
   </>, document.body)}</Html>;
 }

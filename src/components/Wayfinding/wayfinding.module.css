@@ -46,6 +46,7 @@
   height: 48px;
 }
 .sign {
+  position: relative;
   display: flex;
   align-items: center;
   width: max-content;
@@ -54,6 +55,17 @@
   background: rgb(5 6 9 / 86%);
   box-shadow: 0 1px 5px #0003;
   pointer-events: none;
+}
+.caption {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 6px);
+  transform: translateX(-50%);
+  width: max-content;
+  padding: 2px 4px;
+  background: rgb(5 6 9 / 88%);
+  color: #fff;
 }
 .sign::before, .sign::after {
   content: "";
@@ -76,11 +88,21 @@
   .cue::before {
     content: "";
     position: absolute;
-    inset: calc(var(--touch) - var(--range));
-    clip-path: var(--guard, none);
+    --reach: var(--range);
+    inset: calc(var(--touch) - var(--reach));
+    clip-path: inset(
+      max(0px, var(--reach) - var(--above, var(--reach)))
+      max(0px, var(--reach) - var(--right, var(--reach)))
+      max(0px, var(--reach) - var(--below, var(--reach)))
+      max(0px, var(--reach) - var(--left, var(--reach)))
+    );
     border-radius: 50%;
   }
-  .cue .sign > span { display: none }
+  .cue:hover::before { --reach: var(--release) }
+  .cue .sign > span:not(.caption) { display: none }
+  .cue .caption { display: block; visibility: hidden }
+  .cue:is(:hover, :focus-visible) .caption { visibility: visible }
+  .cue:focus-visible:not(:hover) .sign { translate: var(--focus-x, 0px) 0 }
   :is(.cue, .sleeve):hover .sign, :global(body:has([data-scene-item="back"]:hover)) .cue[data-desk-cue] .sign {
     background: #f2f7ff;
     color: #080b10;
@@ -97,9 +119,10 @@
   .sign { transition: color 120ms, background-color 120ms, transform 260ms cubic-bezier(.23, 1, .32, 1) }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .cue:hover { cursor: none }
   .cue:hover .sign {
     transform: translate3d(var(--pull-x, 0px), var(--pull-y, 0px), 0);
-    transition-duration: 120ms, 120ms, 115ms;
+    transition-duration: 120ms, 120ms, 0ms;
   }
 }
 @keyframes appear {
