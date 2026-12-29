@@ -27,9 +27,12 @@ type DetailsSectionContent = {
   wideLines: readonly string[];
 };
 
-const experienceLines = experienceData.map(
-  (item) => `${item.duration} / ${item.position} @ ${item.company}`,
-);
+const experienceLines = experienceData.flatMap(item => [
+  `${item.company} ${item.duration}`,
+  "story" in item
+    ? item.story.map(part => `${part.lead} ${part.focus} (${part.year})`).join(" ")
+    : "note" in item ? `${item.position} ${item.note}` : item.position,
+]);
 const educationLines = educationData.map(
   (item) => `${item.field} (${item.degree}) @ ${item.institution}`,
 );

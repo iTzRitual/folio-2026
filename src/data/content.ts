@@ -59,34 +59,28 @@ export const contactMessages = {
 
 export const experienceData = [
     {
+        company: "Nowa Łukasz Walter",
+        logo: "/media/experience/walter.png",
+        duration: "2018 – Present",
+        story: [
+            { lead: "I joined at 17 to work in", focus: "e-commerce,", year: "2018" },
+            { lead: "moved from", focus: "custom storefronts", year: "2020" },
+            { lead: "to", focus: "frontend engineering", year: "2024" },
+            { lead: "and now build", focus: "full-stack apps.", year: "2026" },
+        ],
+    },
+    {
         company: "micro1",
-        position: "Senior AI Trainer (Contractor)",
-        duration: "2026 - Present",
-    },
-    {
-        company: "Nowa Łukasz Walter",
-        position: "Fullstack Engineer",
-        duration: "2026 - Present",
-    },
-    {
-        company: "Nowa Łukasz Walter",
-        position: "Frontend Engineer",
-        duration: "2024 - 2026",
+        logo: "/media/experience/micro1.png",
+        duration: "2026 – Present",
+        position: "Senior AI Trainer",
+        note: "(contract)",
     },
     {
         company: "Galactic Reborn",
-        position: "Co-Founder",
-        duration: "2023 - 2024",
-    },
-    {
-        company: "Nowa Łukasz Walter",
-        position: "Frontend Developer",
-        duration: "2020 - 2024",
-    },
-    {
-        company: "Nowa Łukasz Walter",
-        position: "Ecommerce Specialist",
-        duration: "2018 - 2020",
+        logo: "/media/experience/galactic-reborn.png",
+        duration: "2023 – 2024",
+        position: "Co-founder",
     },
 ] as const;
 

@@ -1,6 +1,6 @@
 import { projectScroll } from "../src/lib/projectScroll";
 import { CONFIG } from "../src/config/constants";
-import { achievementsData, bioVariants, projectsData, type BioVariant } from "../src/data/content";
+import { achievementsData, bioVariants, experienceData, projectsData, type BioVariant } from "../src/data/content";
 import {
   DETAILS_SECTION_CONTENT,
   DETAILS_SECTION_HEADINGS,
@@ -8,7 +8,8 @@ import {
   WIDE_STACKED_SECTION_KEYS,
   type DetailsListSectionKey,
 } from "../src/data/detailsContent";
-import { calculateDetailsLayout } from "../src/lib/detailsLayout";
+import { calculateDetailsLayout, type DetailsLayout } from "../src/lib/detailsLayout";
+import { measureTextWidth } from "../src/lib/textMetrics";
 
 export const detailsLayoutViewports = [
   [320, 568], [390, 844], [430, 932], [600, 900], [768, 1024],
@@ -16,6 +17,35 @@ export const detailsLayoutViewports = [
   [901, 780], [932, 430], [960, 720], [1024, 420], [1024, 768], [1440, 480],
   [1440, 900], [1920, 1080],
 ] as const;
+
+function checkExperience(layout: DetailsLayout, ready: boolean, assert: (condition: boolean, message: string) => void) {
+  const { experience: { marks, runs, height }, sections: { experience }, bodyMaxWidth } = layout;
+  assert(Math.abs(experience.bottomY - experience.bodyY - height) < .001, "Experience reserves its entire height");
+  assert(marks.length === experienceData.length, "Each employer has one mark");
+  const boxes = marks.map(mark => ({ left: mark.x, right: mark.x + mark.size, top: mark.y, bottom: mark.y + mark.size }));
+  for (const [i, run] of runs.entries()) {
+    const width = measureTextWidth(run.text, run.size, run.tracking, ready);
+    const left = run.right ? run.x - width : run.x;
+    const right = left + width;
+    const top = run.y;
+    const bottom = top + run.size;
+    assert(width > 0 && left >= -.01 && right <= bodyMaxWidth + .01, `${run.text} fits the column`);
+    assert(top >= 0 && bottom <= height + .01, `${run.text} fits the section`);
+    assert(boxes.every(b => b.right <= left + .01 || b.left >= right - .01 || b.bottom <= top || b.top >= bottom),
+      `${run.text} clears the marks and adjacent words`);
+    if (run.year === run.text) {
+      const phrase = runs[i - 1];
+      assert(phrase.year === run.year && phrase.order === run.order && phrase.y > top, "Years stay raised on their phrase's line");
+    }
+    boxes.push({ left, right, top, bottom });
+  }
+  for (const item of experienceData) {
+    assert(runs.filter(run => run.text === item.company).length === 1, `${item.company} is listed once`);
+    if ("story" in item) for (const part of item.story) {
+      assert(runs.filter(run => run.text === part.year).length === 1, `${part.year} stays in the work history`);
+    }
+  }
+}
 
 export function checkDetailsLayout(fontsReady = false) {
   let scenarios = 0;
@@ -26,6 +56,11 @@ export function checkDetailsLayout(fontsReady = false) {
         if (!condition) throw new Error(`${label}: ${message}`);
       };
       const layout = calculateDetailsLayout({ viewportWidth, viewportHeight, bioVariant, fontsReady });
+      checkExperience(layout, fontsReady, assert);
+      checkExperience(calculateDetailsLayout({
+        viewportWidth, viewportHeight, bioVariant, fontsReady,
+        device: { variant: "pick", safe: { top: 0, bottom: 0, side: 0 }, touch: true },
+      }), fontsReady, assert);
       for (const key of DETAILS_SECTION_KEYS) {
         const section = layout.sections[key];
         assert(Object.values(section).every(Number.isFinite), `${key} has finite geometry`);

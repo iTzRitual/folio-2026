@@ -17,9 +17,9 @@ export async function checkLayoutBrowser(devtools, sessionId, base) {
     throw new Error(`Layout check timed out: ${label}`);
   };
   const contract = () => evaluate("JSON.parse(document.querySelector('[data-layout-contract]').dataset.layoutContract)");
-  const findLine = line => `(() => {
+  const findLine = (line, section) => `(() => {
     const line = ${JSON.stringify(line)};
-    const element = [...document.querySelectorAll('[data-portfolio-fixture] p, [data-featured-project]')].find(p => !p.closest('.no-js-fallback') && p.textContent.replaceAll('\\u200b','').trim() === line.trim());
+    const element = [...document.querySelectorAll('[data-portfolio-fixture] ${section === "projects" ? "[data-featured-project]" : "p"}')].find(p => !p.closest('.no-js-fallback') && p.textContent.replaceAll('\\u200b','').trim() === line.trim());
     if (!element) return null;
     const r = element.getBoundingClientRect();
     return {x:r.x,y:r.y + (element.hasAttribute("data-featured-project") ? r.height / 2 : 0),width:r.width,height:r.height,visibility:getComputedStyle(element).visibility};
@@ -50,16 +50,29 @@ export async function checkLayoutBrowser(devtools, sessionId, base) {
             assert.equal(await evaluate(findLine("Skills")), null, `${label}: no Skills heading`);
             continue;
           }
-          const first = lines[0];
+          const parts = section === "experience" ? layout.experience.runs : null;
+          const first = parts ? parts[0].text : lines[0];
           const target = Math.max(transitionDistance, Math.min(transitionDistance + layout.overflow, transitionDistance + layout.sections[section].bodyY + (restY - height * 0.45) / depthScale));
           await scroll(target);
-          await wait(`${findLine(first)} !== null`, `${label}/${section} line mount`);
+          await wait(`${findLine(first, section)} !== null`, `${label}/${section} line mount`);
+          if (parts) {
+            const rows = await evaluate(`[${parts.map(part => findLine(part.text)).join(",")}]`);
+            const distance = await evaluate("scrollY") - transitionDistance;
+            for (const [i, part] of parts.entries()) {
+              const row = rows[i];
+              const expected = restY + (layout.sections.experience.bodyY + part.y - distance) * depthScale;
+              assert.ok(row, `${label}/experience: missing ${part.text}`);
+              assert.ok(Math.abs(row.y - expected) < 3, `${label}/experience: ${part.text} at ${row.y}, expected ${expected}`);
+              assert.ok(row.x >= -2 && row.x + row.width <= width + 2, `${label}/experience: clipped ${part.text}`);
+            }
+            continue;
+          }
           for (const line of lines) {
-            const row = await evaluate(findLine(line));
+            const row = await evaluate(findLine(line, section));
             assert.ok(row, `${label}/${section}: every measured line is rendered (${line})`);
             assert.ok(row.x >= -2 && row.x + row.width <= width + 2, `${label}/${section}: row leaves the viewport (${row.x}, ${row.width})`);
           }
-          const rect = await evaluate(findLine(first));
+          const rect = await evaluate(findLine(first, section));
           assert.ok(Object.values(rect).slice(0, 4).every(Number.isFinite), `${label}/${section}: finite DOM geometry`);
           const actualScroll = await evaluate("scrollY");
           const distance = actualScroll - transitionDistance;
@@ -69,7 +82,7 @@ export async function checkLayoutBrowser(devtools, sessionId, base) {
           assert.ok(Math.abs(rect.y - expectedY) < 3, `${label}/${section}: body projection ${rect.y} differs from ${expectedY}`);
           assert.ok(rect.x >= -2 && rect.x + rect.width <= width + 2, `${label}/${section}: text leaves the viewport (${rect.x}, ${rect.width})`);
           if (lines.length > 1) {
-            const next = await evaluate(findLine(lines[1]));
+            const next = await evaluate(findLine(lines[1], section));
             assert.ok(next, `${label}/${section}: second line exists`);
             const pitch = section === "projects" ? layout.projectLineHeight : layout.bodyLineHeight;
             assert.ok(Math.abs(next.y - rect.y - pitch * depthScale) < 2, `${label}/${section}: DOM row pitch differs from layout`);

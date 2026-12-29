@@ -17,14 +17,32 @@ export function NoJsDetails() {
                 <h3 className="w-full border-b border-(--border) pb-2 text-left text-3xl font-black text-(--text-primary)">
                     {DETAILS_SECTION_HEADINGS.experience}
                 </h3>
-                <ul className="mt-4 space-y-3">
+                <ul className="mt-6 grid gap-x-12 gap-y-8 font-karla font-light sm:grid-cols-2">
                     {experienceData.map((item) => (
                         <li
-                            key={`${item.company}-${item.duration}`}
-                            className="text-left text-lg leading-relaxed font-karla text-(--text-body)"
+                            key={item.company}
+                            className="text-left text-(--text-body) first:col-span-full"
                         >
-                            - {item.position} at {item.company} ({item.duration}
-                            )
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <Image src={item.logo} width={40} height={40} className="size-8 sm:size-10" unoptimized alt="" />
+                                <h4 className="text-lg tracking-tight text-(--text-primary)">{item.company}</h4>
+                                <span className="ml-auto whitespace-nowrap text-sm">{item.duration}</span>
+                            </div>
+                            {"story" in item ? (
+                                <p className="mt-4 max-w-[32em] text-xl leading-snug tracking-tight sm:text-2xl">
+                                    {item.story.map(({ lead, focus, year }) => (
+                                        <span key={year}>
+                                            {lead} <span className="whitespace-nowrap text-(--text-primary)">{focus}
+                                                <sup className="ml-1 text-sm text-(--text-hint)"><span className="sr-only"> in </span>{year}</sup>
+                                            </span>{" "}
+                                        </span>
+                                    ))}
+                                </p>
+                            ) : (
+                                <p className="mt-1 pl-10 sm:pl-12">
+                                    {item.position}{"note" in item && ` ${item.note}`}
+                                </p>
+                            )}
                         </li>
                     ))}
                 </ul>

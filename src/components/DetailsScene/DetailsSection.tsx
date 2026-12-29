@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, type RefObject } from "react";
+import { memo, type ReactNode, type RefObject } from "react";
 import type { Group } from "three";
 import { RevealSection } from "./CurlRevealBlock";
 import { DetailsText } from "./DetailsText";
@@ -17,7 +17,8 @@ export interface DetailsSectionItem {
 
 interface DetailsSectionProps {
     heading: string;
-    items: readonly DetailsSectionItem[];
+    items?: readonly DetailsSectionItem[];
+    children?: ReactNode;
     headingX: number;
     headingY: number;
     bodyX: number;
@@ -38,6 +39,7 @@ interface DetailsSectionProps {
 export const DetailsSection = memo(function DetailsSection({
     heading,
     items,
+    children,
     headingX,
     headingY,
     bodyX,
@@ -87,7 +89,8 @@ export const DetailsSection = memo(function DetailsSection({
                 ))}
             </group>
 
-            {items.map((item, index) => {
+            {children && <group position={[bodyX, bodyY, 0]}>{children}</group>}
+            {items?.map((item, index) => {
                 if (!item.text) return null;
                 const position: [number, number, number] = [
                     bodyX + (columnWidth && index % 2 ? columnWidth : 0),

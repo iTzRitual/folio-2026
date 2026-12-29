@@ -6,21 +6,17 @@ import { projectsData } from "@/data/content";
 import type { DetailsLayout } from "@/lib/detailsLayout";
 import { fitCvFilm } from "@/lib/cvPreview";
 import { projectProjection } from "@/lib/projectGallery";
-import { measureTextWidth } from "@/lib/textMetrics";
 
 const { lerp, smoothstep } = MathUtils;
 const S = RELAY.strip;
 const C = CONFIG.cvProjects;
 
 function clearance(layout: DetailsLayout, ready: boolean) {
-  const { bodyFontSize, bodyColumnOffset, bodyMaxWidth, skillsInset, sectionLines } = layout;
-  const longest = Math.max(...sectionLines.experience.map(text =>
-    measureTextWidth(text, bodyFontSize, CONFIG.detailsLayout.LETTER_SPACING, ready)));
+  const { bodyFontSize, bodyColumnOffset, bodyMaxWidth, skillsInset } = layout;
   const right = bodyColumnOffset + bodyMaxWidth - skillsInset;
-  const room = right - bodyColumnOffset - longest;
-  const padding = bodyFontSize * S.clearance;
-  const inset = Math.max(0, bodyFontSize * S.minimum + padding * 2 - room);
-  return { inset, center: right - (room + inset) / 2, available: room + inset - padding * 2 };
+  const available = ready ? bodyFontSize * S.minimum : 0;
+  const space = available + bodyFontSize * S.clearance * 2;
+  return { inset: space + skillsInset, center: right - space / 2, available };
 }
 
 export function experienceInset(layout: DetailsLayout, ready: boolean) {

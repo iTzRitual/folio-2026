@@ -19,6 +19,7 @@ import {
     type DetailsSectionKey,
 } from "@/data/detailsContent";
 import { calculateHeroSafeZone } from "./heroSafeZone";
+import { measureExperience } from "./experienceLayout";
 import { measureTextWidth, wrapParagraphs, wrapText } from "./textMetrics";
 export type DetailsColumn = "left" | "right";
 
@@ -68,6 +69,7 @@ export interface DetailsLayout {
     bioTextOffset: number;
     bioTextMaxWidth: number;
     modelAnchorY: number;
+    experience: ReturnType<typeof measureExperience>;
     sectionLines: Record<DetailsListSectionKey, string[]>;
     achievementRows: { text: string; href: string }[];
     sections: Record<DetailsSectionKey, DetailsSectionOffsets>;
@@ -195,7 +197,8 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
         : reel.rowWidth;
     const pitch = body * 1.4;
     const spacing = CONFIG.detailsLayout.LETTER_SPACING;
-    const linesFor = (key: "experience" | "courses" | "education") => {
+    const experience = measureExperience(measure, body, true, ready);
+    const linesFor = (key: "courses" | "education") => {
         const source = DETAILS_SECTION_CONTENT[key].wideLines;
         const max = measure * .98;
         if (!studio) return wrapParagraphs(source, max, body, spacing, ready);
@@ -221,7 +224,7 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
     const achievementRows = achievementsData.flatMap(item =>
         (studio ? balancedLines : wrapText)(item.name, measure - body * 3.3, body, spacing, ready).map(text => ({ text, href: item.link })));
     const sectionLines = {
-        experience: linesFor("experience"),
+        experience: [...DETAILS_SECTION_CONTENT.experience.wideLines],
         skills: [...DETAILS_SECTION_CONTENT.skills.wideLines],
         projects: projectsData.map(item => item.title),
         achievements: achievementRows.map(row => row.text),
@@ -238,7 +241,10 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
         sections[key] = { headingY: y, bodyY, bottomY };
         y = bottomY + gap;
     };
-    place("experience");
+    const { HEADING_LINE, HEADING_GAP } = CONFIG.experience.COMPACT;
+    const experienceTop = columns ? lead : heading * HEADING_LINE + body * HEADING_GAP;
+    sections.experience = { headingY: 0, bodyY: experienceTop, bottomY: experienceTop + experience.height };
+    y = sections.experience.bottomY + gap;
     const modelAnchorY = y + Math.min(content, height * .6) * .22;
     if (!studio) y += Math.min(content, height * .6) * .44 + gap * .5;
     if (SHOW_SKILLS) place("skills", Math.ceil(sectionLines.skills.length / 2));
@@ -295,7 +301,7 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
             fontSize: projectFont,
             type: rowWidth === reel.rowWidth ? type : projectTypography(rowWidth, reel.pitch, projectFont, ready),
         },
-        modelAnchorY, sectionLines, achievementRows, sections,
+        modelAnchorY, experience, sectionLines, achievementRows, sections,
         contentHeight, usableHeight: bioRoom, overflow: Math.max(bioY, contentHeight - bioRoom),
     };
 }
@@ -373,6 +379,7 @@ export function calculateDetailsLayout({
 
     const bodyColumnOffset = widestHeading + columnSpan * L.GAP_MULT;
     const bodyMaxWidth = contentWidth - bodyColumnOffset;
+    const experience = measureExperience(bodyMaxWidth, bodyFontSize, false, fontsReady);
 
     const bioImageWidth = contentWidth * L.BIO_IMAGE_WIDTH_MULT;
     const bioImageHeight = bioImageWidth * L.BIO_IMAGE_ASPECT;
@@ -440,8 +447,7 @@ export function calculateDetailsLayout({
     };
     const achievementRows = achievementsData.map(({ name, link }) => ({ text: name, href: link }));
 
-    const lineHeights: Record<DetailsListSectionKey, number> = {
-        experience: bodyLineHeight,
+    const lineHeights: Record<Exclude<DetailsListSectionKey, "experience">, number> = {
         projects: projectLineHeight,
         achievements: bodyLineHeight,
         education: bodyLineHeight,
@@ -461,6 +467,12 @@ export function calculateDetailsLayout({
 
     const place = (key: DetailsListSectionKey, column: DetailsColumn) => {
         const top = cursors[column];
+        if (key === "experience") {
+            const bottomY = top + experience.height;
+            offsets.experience = { headingY: top, bodyY: top, bottomY };
+            cursors[column] = bottomY + sectionGap;
+            return;
+        }
         const headingHeight = headingBlockHeight(
             DETAILS_SECTION_HEADINGS[key],
             headingFontSize,
@@ -501,8 +513,13 @@ export function calculateDetailsLayout({
         }, 0);
         const first = bodyTopOffset + bodyFontSize / 2;
         const block = offsets.projects.bottomY - offsets.projects.headingY;
+        const { RADIUS_MULT, MAX_ANGLE } = CONFIG.detailsCurl;
+        const floor = viewportHeight * (1 - RADIUS_MULT * Math.sin(MAX_ANGLE)) - topInset;
+        const clearance = bodyFontSize * (CONFIG.cvProjects.FOLD_GAP_EM + CONFIG.cvProjects.REENTRY_GAP_EM);
+        const room = Math.floor(floor - start - clearance);
+        const height = room > bodyLineHeight ? Math.min(block - bodyLineHeight, room) : block - bodyLineHeight;
         const width = Math.max(0, Math.min((viewportWidth - 2 * extraMarginX) * WIDTH, (right - left) / (1 + SIDE_GAP * 2),
-            (block - bodyLineHeight) * CONFIG.projectPreview.ASPECT));
+            height * CONFIG.projectPreview.ASPECT));
         const space = width * (.5 + SIDE_GAP);
         projectStage.previewX = Math.min(right - space, Math.max(left + space, contentWidth / 2 + viewportWidth * CENTER));
         projectStage.previewTop = first + projectLineHeight * (projectsData.length - 1) / 2;
@@ -598,6 +615,7 @@ export function calculateDetailsLayout({
         bioTextMaxWidth,
         projectStage,
         modelAnchorY: offsets.projects.headingY + projectHeight / 2,
+        experience,
         sectionLines,
         achievementRows,
         sections: offsets,

@@ -58,6 +58,13 @@ export function readingPosition(from: ReadingPage, to: ReadingPage, y: number, a
       return interpolate(travel, end, target, limit);
     }
     if (at <= section.bodyY) return interpolate(section.headingY, section.bodyY, dest.headingY, dest.bodyY);
+    if (key === "experience" && at < section.bottomY) {
+      const lower = section.bodyY + old.experience.lower;
+      const target = dest.bodyY + next.experience.lower;
+      return at <= lower
+        ? interpolate(section.bodyY, lower, dest.bodyY, target)
+        : interpolate(lower, section.bottomY, target, dest.bottomY);
+    }
     if (at < section.bottomY) {
       const lines = key === "bio" ? old.bioLines : old.sectionLines[key];
       const text = key === "bio" ? next.bioLines : next.sectionLines[key];

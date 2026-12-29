@@ -19,6 +19,7 @@ import {
   type DetailsSectionItem,
 } from "./DetailsScene/DetailsSection";
 import { BioSection } from "./DetailsScene/BioSection";
+import { Experience } from "./DetailsScene/Experience";
 import {
   achievementsData,
   DEFAULT_BIO_VARIANT,
@@ -277,10 +278,7 @@ export function Details({
     if (changed) setRevealed({ ...revealedRef.current });
   });
 
-  const experienceItems: DetailsSectionItem[] = useMemo(
-    () => layout.sectionLines.experience.map((text) => ({ text })),
-    [layout.sectionLines.experience],
-  );
+  const experienceReady = startTrigger && !!revealed.experience;
 
   const awardItems = useMemo(() => mobile.compact
     ? achievementsData.map(item => ({
@@ -323,18 +321,19 @@ export function Details({
       )}
       <DetailsSection
         heading={DETAILS_SECTION_HEADINGS.experience}
-        items={experienceItems}
         headingX={leftX}
         headingY={sectionY("experience").headingY}
         bodyX={bodyColumnX - experienceInset * pxTo3DWidth}
         bodyY={sectionY("experience").bodyY}
         bodyAnchorX="left"
         direction="leftToRight"
-        startTrigger={startTrigger && !!revealed.experience}
+        startTrigger={experienceReady}
         headingGroupRef={experienceHeadingRef}
         staggerStep={CONFIG.detailsTimings.BODY_STAGGER_STEP}
         {...shared}
-      />
+      >
+        <Experience layout={layout.experience} ready={experienceReady} />
+      </DetailsSection>
 
       {skillItems.length > 0 && (
         <DetailsSection
