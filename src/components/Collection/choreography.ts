@@ -162,13 +162,14 @@ export class Cut {
     const v = lerp(restY,lerp(top ? .462 : .477,top ? .659 : .345,stack),tension) + sleeve.DROP * space * vertical;
     const framed = lerp(size,lerp(tucked,size*sleeve.PORTRAIT_SCALE,vertical),space);
     const selected = i === state.selected;
-    const unfolding = selected ? ease(state.openAmount,.16,.89) : 0;
+    const unfolding = selected ? ease(state.openAmount,.16,.89) * ease(state.sheetAmount,0,1) : 0;
     const page = unfolding ? leaves(catalogue[i],state.volume)[state.page] : undefined;
     const book = page?.right;
-    const pageSize = min(collection.FOLD_HEIGHT,aspect*collection.BOOK_WIDTH/(book ? 2 : 1));
+    const pageWidth = book ? 2 : page?.poster === "landscape" ? 1.5 : page?.poster === "portrait" ? 2/3 : 1;
+    const pageSize = min(collection.FOLD_HEIGHT,aspect*collection.BOOK_WIDTH/pageWidth);
     const pageX = book ? .5 + .5 * pageSize / aspect : .5;
-    const leafArc = page ? sin(PI * ease(state.openAmount,.26,1)) : 0;
-    const reach = turnArc * .5 + leafArc * (page?.hinged ? 1 : .45);
+    const leafArc = page ? sin(PI * ease(state.openAmount,.26,1) * ease(state.sheetAmount,0,1)) : 0;
+    const reach = turnArc * .5 + leafArc * (page?.hinged ? 1 : page?.poster ? .84 : .45);
     const projected = lerp(framed * (1-tiltCard*.056*narrow),pageSize,unfolding);
     const distance = 1/projected + 2 * reach * Math.tan(MathUtils.degToRad(camera.fov)*.5);
     atFrame(focus, camera, lerp(u,pageX,unfolding),lerp(v,collection.BASELINE,unfolding),1/distance);

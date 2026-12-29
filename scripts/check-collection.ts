@@ -39,6 +39,7 @@ for (const [i,record] of catalogue.entries()) {
     for (const spread of leaves(record,n)) {
       assert.ok(printFile(i,spread.left));
       if (spread.right) assert.ok(printFile(i,spread.right));
+      if (spread.reverse) assert.ok(printFile(i,spread.reverse));
     }
   }
 }

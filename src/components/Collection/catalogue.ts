@@ -12,8 +12,17 @@ export const catalogue = sleeves.map(album => ({
 
 export const featuredRecord = catalogue.findIndex(album => album.file === CONFIG.workstation.RECORD_COVER_URL);
 
+type Print = {
+  name: string;
+  left: string;
+  right?: string;
+  hinged?: boolean;
+  poster?: "portrait" | "landscape";
+  reverse?: string;
+};
+
 function printSequence(album: Album, record: number) {
-  const sheets: { name: string; left: string; right?: string; hinged?: boolean }[] = [];
+  const sheets: Print[] = [];
   if (album.prints.includes("insideL") && album.prints.includes("insideR")) {
     sheets.push({ name: "Gatefold", left: "insideL", right: "insideR", hinged: true });
   }
@@ -30,6 +39,11 @@ function printSequence(album: Album, record: number) {
     if (album.prints.includes(key)) {
       sheets.push({ name, left: key, right: key === "insert1" ? "insert2" : key === "insert3" ? "insert4" : undefined });
     }
+  }
+  if (album.prints.includes("poster")) sheets.push({ name: "Poster", left: "poster", poster: "portrait" });
+  if (album.prints.includes("posterA") && album.prints.includes("posterB")) {
+    sheets.push({ name: "Poster A", poster: "landscape", left: "posterA", reverse: "posterB" });
+    sheets.push({ name: "Poster B", poster: "landscape", left: "posterB", reverse: "posterA" });
   }
   return sheets.map(page => ({
     ...page,

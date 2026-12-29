@@ -199,7 +199,7 @@ export function Lightbox({ state, view, dialog }: Player) {
           aria-pressed={state.wanted === n} onClick={() => state.choose(n)}>
           LP {n+1}
         </button>)}
-        <span className={styles.side} aria-live="polite">Side {String.fromCharCode(65+state.wanted*2+Number(state.reversed))}</span>
+        <span className={styles.side} aria-live="polite">Side {String.fromCharCode(65+state.wanted*2+Number(choice.format === "window" ? !state.reversed : state.reversed))}</span>
         {pages.length > 0 && <button type="button" aria-keyshortcuts="G" data-detail-control=""
           onClick={() => state.contents(0)}>[ Inside ]</button>}
       </>}

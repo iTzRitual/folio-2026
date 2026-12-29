@@ -222,9 +222,13 @@
       "insideL",
       "insideR",
       "label1a",
+      "inner1a",
       "label1b",
+      "inner1b",
       "label2a",
-      "label2b"
+      "inner2a",
+      "label2b",
+      "inner2b"
     ],
     "apple": [
       "pl/album/come-over-when-youre-sober-pt-1/1709756917",
@@ -291,7 +295,9 @@
       "black"
     ],
     "prints": [
-      "back"
+      "back",
+      "label1a",
+      "label2a"
     ],
     "apple": [
       "pl/album/new-technique-ep/1684594544"
@@ -322,7 +328,8 @@
       "label2a",
       "inner2a",
       "label2b",
-      "inner2b"
+      "inner2b",
+      "poster"
     ],
     "apple": [
       "pl/album/pink-floyd-at-pompeii-mcmlxxii-2025-mix/1797084920"
@@ -366,6 +373,7 @@
     "prints": [
       "back",
       "label1a",
+      "inner1a",
       "label1b"
     ],
     "apple": [
@@ -429,7 +437,9 @@
       "inner3a",
       "label3b",
       "credits",
-      "lenticular"
+      "lenticular",
+      "posterA",
+      "posterB"
     ],
     "apple": [
       "pl/album/the-day-is-my-enemy/1895921683"
@@ -454,6 +464,8 @@
       "insideL",
       "insideR",
       "label1a",
+      "label1b",
+      "label2a",
       "label2b"
     ],
     "apple": [
@@ -515,7 +527,7 @@
     "year": 2026,
     "edition": "Original Score",
     "catalog": "BEC5618641",
-    "mm": 10.4,
+    "mm": 8,
     "color": "#c279d4",
     "format": "gatefold",
     "media": [
@@ -553,6 +565,7 @@
       "label1a",
       "inner1a",
       "disc1a",
+      "label1b",
       "inner1b"
     ],
     "apple": [

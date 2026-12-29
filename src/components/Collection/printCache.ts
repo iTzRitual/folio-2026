@@ -60,6 +60,7 @@ export function printCache() {
         if (page) {
           load(page.left);
           load(page.right);
+          load(page.reverse);
         }
       }
     }

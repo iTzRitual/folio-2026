@@ -9,6 +9,7 @@ import { catalogue, geometry, leaves, printFile } from "./catalogue";
 import type { CabinetShot } from "./CabinetShot";
 import type { Cut } from "./choreography";
 import type { Journey } from "./journey";
+import { poster } from "./poster";
 import { jacket, wax } from "./pressing";
 import type { PrintCache } from "./printCache";
 import type { SetDown } from "./SetDown";
@@ -50,7 +51,8 @@ export function recordKit(index: number, paper: BoxGeometry, platter: CircleGeom
     disc.material.forceSinglePass = true;
     return disc;
   });
-  const targets = [card,wing,...discs];
+  const foldout = album.prints.some(key => key.startsWith("poster")) ? poster(proof) : null;
+  const targets = [card,wing,...discs,...(foldout ? [foldout] : [])];
   for (const mesh of targets) mesh.userData.album = index;
   group.add(...targets);
   const face = (key: string) => cache.get(index,key)?.texture;
@@ -85,7 +87,7 @@ export function recordKit(index: number, paper: BoxGeometry, platter: CircleGeom
     const selected = index === state.selected;
     const progress = selected ? state.openAmount : 0;
     const page = progress ? leaves(album,state.volume)[state.page] : undefined;
-    const opening = page ? smootherstep(progress,.26,1) : 0;
+    const opening = page ? smootherstep(progress,.26,1) * smootherstep(state.sheetAmount,0,1) : 0;
     const sheet = opening * (1-smootherstep(state.sheetAmount,0,1));
     const front = face("front") ?? proof;
     const back = face("back");
@@ -101,7 +103,9 @@ export function recordKit(index: number, paper: BoxGeometry, platter: CircleGeom
     const aperture = selected && !state.changing && cut.slide > .7 && state.zoom > .004 && progress < .24 ? windowSize : 0;
     full.aperture.value[0] = aperture;
     full.aperture.value[1] = twin ? aperture : 0;
-    card.scale.z = depth;
+    if (foldout) foldout.visible = false;
+    card.visible = true;
+    card.scale.set(1,1,depth);
     card.position.z = 0;
     wing.visible = !!page && opening > 0;
     if (!page || !wing.visible) {
@@ -110,6 +114,27 @@ export function recordKit(index: number, paper: BoxGeometry, platter: CircleGeom
     }
     const spread = !!page.right;
     const left = face(page.left);
+    if (foldout && page.poster) {
+      wing.visible = false;
+      mount(card.material,front,back,proof);
+      if (!left) return;
+      const isPortrait = page.poster === "portrait";
+      const withdraw = smootherstep(opening,.02,.72);
+      const size = isPortrait ? 2/3 : 1;
+      const ink = foldout.material.uniforms;
+      ink.face.value = left;
+      ink.reverseFace.value = page.reverse ? face(page.reverse) ?? left : left;
+      ink.portrait.value = Number(isPortrait);
+      ink.amount.value = smoothstep(opening,.12,1);
+      foldout.visible = true;
+      foldout.rotation.z = isPortrait ? Math.PI/2 : 0;
+      foldout.scale.setScalar(size * smootherstep(opening,0,.38));
+      foldout.position.set(0,0,.04*(1-withdraw) + .13*Math.sin(opening*Math.PI));
+      card.scale.set(1-.7*withdraw,1-.7*withdraw,depth);
+      card.position.z = -.59*withdraw;
+      card.visible = withdraw < 1;
+      return;
+    }
     const right = page.right ? face(page.right) : left;
     lap.focus.value = full.focus.value;
     lap.light.value = full.light.value;
@@ -194,6 +219,7 @@ export function recordKit(index: number, paper: BoxGeometry, platter: CircleGeom
   }
 
   function dispose() {
+    foldout?.geometry.dispose();
     for (const mesh of targets) mesh.material.dispose();
   }
 
