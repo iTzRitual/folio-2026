@@ -108,6 +108,10 @@ export class WorkstationRedraw {
     this.track(target.height);
     this.track(target.samples);
     this.track(camera.layers.mask);
+    if (this.changed) {
+      this.invalidate();
+      return composer.render(delta);
+    }
     surface.updateWorldMatrix(true, true);
     surface.traverseVisible(this.inspect);
     if (this.changed || this.previous.length !== this.index) {

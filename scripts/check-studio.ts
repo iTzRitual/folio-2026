@@ -413,6 +413,12 @@ function checkDeskRedraw() {
       assert.ok(outside.visible && !buffer.scissorTest && before.equals(buffer.scissor));
     }
   };
+  let inspections = 0;
+  const traverse = root.traverseVisible.bind(root);
+  root.traverseVisible = visit => {
+    inspections++;
+    traverse(visit);
+  };
   const settle = () => {
     for (let i = 0; i < 60; i++) frame();
     assert.ok(partial && reuse, "Vinyl playback keeps the stationary desk and CRT light");
@@ -427,9 +433,14 @@ function checkDeskRedraw() {
   ]) {
     settle();
     move();
+    const before = inspections;
     frame();
     assert.ok(!partial && !reuse, "Camera and desktop changes refresh the CRT, its light and the room together");
+    assert.equal(inspections, before, "A known full frame skips the redundant inspection of the room");
   }
+  const previous = inspections;
+  frame();
+  assert.ok(inspections > previous, "The first stationary frame checks the room again");
   for (const move of [
     () => { buffer.setSize(1440, 810); },
     () => { outside.position.y += .1; },
