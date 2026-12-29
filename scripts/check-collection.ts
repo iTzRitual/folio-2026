@@ -57,6 +57,7 @@ for (const album of catalogue) {
   const uv = shape.getAttribute("uv");
   const normal = shape.getAttribute("normal");
   const spine = new Set<number>();
+  let lining = 0;
   const slots = new Set<number>();
   const stock = jacketStock[album.id];
   const paperSize = stock.size;
@@ -70,6 +71,11 @@ for (const album of catalogue) {
     const y = position.getY(i);
     const z = position.getZ(i);
     assert.ok(Math.abs(x)<.51 && Math.abs(y)<.51 && Math.abs(z)<.79);
+    if (panel === 0) {
+      assert.ok(z < 0 && normal.getZ(i) > .99);
+      assert.ok(Math.abs(uv.getX(i)-x-.5)<1e-6 && Math.abs(uv.getY(i)-y-.5)<1e-6);
+      lining++;
+    }
     if (Math.abs(panel) === 1) {
       assert.ok(panel*normal.getZ(i)>0);
       assert.ok(Math.abs((uv.getX(i)-.5)*panel-x)<.014);
@@ -90,6 +96,7 @@ for (const album of catalogue) {
     }
     if (panel === 4 && fold.getZ(i)>2) slots.add(uv.getX(i));
   }
+  assert.equal(lining,album.format === "window" ? 4 : 0);
   assert.ok(spine.size>3);
   assert.ok(thinnest*album.mm > .51,album.id);
   if (album.id === "fire-jericho") assert.ok(thinnest < .5);

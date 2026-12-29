@@ -124,6 +124,14 @@ export function jacketGeometry(album: Album, mode: Form = "cover") {
       uv.push(sign > 0 ? x : 1-x,y);
     });
   }
+  if (mode === "cover" && album.prints.includes("frontEmpty")) {
+    const edge = [seam,1-seam];
+    grid(edge,edge,false,(x,y) => {
+      nodes.push(x-.5,y-.5,thickness-.5);
+      detail.push(0,0,0,.5);
+      uv.push(x,y);
+    });
+  }
   grid(compact ? [0,.5,1] : [0,.09,.26,.5,.74,.91,1],ys,false,(t,y) => {
     sheet(0,y,t,2);
     uv.push(t,y);

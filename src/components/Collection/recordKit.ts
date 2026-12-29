@@ -42,6 +42,7 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
   const card = new Mesh(cover, jacket(index,proof,pointer).card);
   const wing = new Mesh(cover, jacket(index,proof,pointer).card);
   const { media, depth } = album;
+  const empty = album.prints.includes("frontEmpty");
   const twin = album.format === "twin";
   const windowSize = twin ? settings.TWIN_WINDOW : album.format === "window" ? settings.WINDOW : 0;
   const discs = media.map((stock,number) => {
@@ -76,7 +77,7 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
     const { volume, reversed } = state;
     const stock = media[volume];
     const side = "label" + (volume+1) + (reversed ? "b" : "a");
-    const art = cache.get(index,"front");
+    const art = cache.get(index,empty ? "frontEmpty" : "front");
     const print = cache.get(index,side);
     const marble = stock === "marble";
     const surface = marble ? cache.get(index,"disc" + (volume+1) + "a") : stock === "picture" ? print : undefined;
@@ -107,7 +108,9 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
     const page = progress ? leaves(album,state.volume)[state.page] : undefined;
     const opening = page ? smootherstep(progress,.26,1) * smootherstep(state.sheetAmount,0,1) : 0;
     const sheet = opening * (1-smootherstep(state.sheetAmount,0,1));
-    const front = face("front") ?? proof;
+    const filed = state.opened < 1 && state.inRoom === index && state.deck?.current()?.index === index;
+    const lining = empty && selected && (state.zoom > .004 || state.changing || filed) ? face("frontEmpty") : undefined;
+    const front = lining ?? face("front") ?? proof;
     const back = face("back");
     const full = card.material.uniforms;
     const lap = wing.material.uniforms;
@@ -118,7 +121,7 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
     full.hasSpines.value = Number(cache.spines.ready());
     full.spines.value = full.hasSpines.value ? cache.spines.texture : proof;
     full.lap.value = 0;
-    const aperture = selected && !state.changing && cut.slide > .7 && (twin || state.zoom > .004) && progress < .24 ? windowSize : 0;
+    const aperture = selected && !state.changing && cut.slide > .7 && (twin || lining) && progress < .24 ? windowSize : 0;
     full.aperture.value[0] = aperture;
     full.aperture.value[1] = twin ? aperture : 0;
     if (foldout) foldout.visible = false;
@@ -154,6 +157,7 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
       card.visible = withdraw < 1;
       return;
     }
+    if (empty && page.left === "credits" && left?.image) card.scale.y = left.image.height / left.image.width;
     const right = page.right ? face(page.right) : left;
     wing.geometry = card.geometry = forms.get(album,page.hinged ? "leaf" : "insert");
     lap.focus.value = full.focus.value;

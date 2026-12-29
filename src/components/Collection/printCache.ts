@@ -46,6 +46,7 @@ export function printCache() {
     const close = index === state.selected && (state.inspecting || state.zoom > 0 || state.changing);
     if (!close && format !== "window" && format !== "twin") return;
     if (close) load("back");
+    if (format === "window") load("frontEmpty");
     const prime = index === state.selected ? state.wanted : 0;
     for (let offset=0; offset<media.length; offset++) {
       const i = (prime + offset) % media.length;

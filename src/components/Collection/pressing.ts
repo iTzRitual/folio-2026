@@ -136,6 +136,10 @@ const sleeve = stock + `
     vec3 illumination = exposure(level);
     illumination *= .85 + .15 * smoothstep(-.4, .9, dot(n, normalize(vec3(-.5, .61, .8))));
 
+    if (panel.x == 0.) {
+      gl_FragColor = jacketColor(coverInk(texture2D(artwork,st))*illumination);
+      return;
+    }
     if (abs(panel.x) > 1.5) {
       gl_FragColor = jacketColor(foldedEdge(n,r,illumination));
       return;
