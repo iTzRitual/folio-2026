@@ -217,14 +217,14 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
     const inStudio = revealProgressRef.current >= CONFIG.workstation.BROWSER_REVEAL_START &&
       !loopProgressRef.current && !isCaseStudyActive();
     const skate = album !== undefined && host?.current?.matches(":modal");
+    if (session?.changing) cabinet?.approach(true);
     const view = skate ? "skate" : lens.focused || gaming.session ? "crt" : frame?.contact?.progress ? "cv"
       : cabinet?.wanted ? "cabinet" : "desk";
     if (place !== view) {
       setPlace(view);
-      if (album !== undefined) setCompact(true);
+      if (album !== undefined && !session?.changing) setCompact(true);
     }
     if (session?.changing) {
-      cabinet?.approach(true);
       if (album !== session.selected && appleAlbum(session.selected)) setAlbum(session.selected);
     } else if (album !== undefined && !inStudio && !gaming.session && !skate) closePlayer();
     const desk = !!scene?.visible && atRest() && !lens.focused && !lens.zoom && !rootScrollLock.active &&
