@@ -34,6 +34,9 @@ for (const payload of Object.values(sleevePreviews)) {
 assert.equal(new Set(catalogue.map(a => a.id)).size,catalogue.length);
 for (const [i,record] of catalogue.entries()) {
   assert.ok(record.depth > 0 && record.depth < .1);
+  assert.equal(record.sides.length,2*record.media.length);
+  assert.ok(record.sides.every(Boolean));
+  assert.ok(record.rpm === CONFIG.workstation.VINYL.RPM || record.rpm === 45);
   assert.ok(existsSync("public" + record.file));
   assert.ok(printFile(i,"back"));
   for (const print of record.prints) assert.ok(existsSync("public" + printFile(i,print)),record.id + " " + print);
@@ -673,6 +676,27 @@ for (const [number, stock] of catalogue[psycho].media.entries()) {
   vertical(.5);
   assert.ok(fluid.texture.version > stopped);
   fluid.texture.dispose();
+}
+
+for (const [id, sides] of [
+  ["appetite","G/R"],["fire-jericho","A/AA"],["firestarter","A/AA"],["autobahn","B/A"],
+  ["china","1/2/1/2"],["sober","A/B/A/B"],["milosc","A/B/A/B"],["enemy","A/B/C/D/E/F"],
+] as const) {
+  assert.equal(catalogue.find(album => album.id === id)?.sides.join("/"),sides,id);
+}
+
+const motor = new RecordPlayer(true);
+for (const id of ["technique","enemy","firestarter"]) {
+  const index = catalogue.findIndex(album => album.id === id);
+  const album = catalogue[index];
+  const rpm = id === "firestarter" ? 100 / 3 : 45;
+  motor.replace({ index, art: paper, label: paper, print: { stock: album.media[0], number: 0, reverse: false, rpm: album.rpm } });
+  motor.setPlaying(true);
+  motor.advance(CONFIG.workstation.VINYL.CUE_SECONDS,false);
+  assert.ok(Math.abs(motor.angularVelocity*60/(2*Math.PI)+rpm)<1e-8);
+  const angle = motor.rotation;
+  for (let frame=0; frame<120; frame++) motor.advance(1/rpm/2,false);
+  assert.ok(Math.abs(motor.rotation-angle)<1e-7,id);
 }
 
 deck.replace({ index: 4, art: paper, label: paper });

@@ -4,7 +4,6 @@ import type { VinylFluid } from "./vinylFluid";
 
 const vinyl = CONFIG.workstation.VINYL;
 const turn = 2 * Math.PI;
-const radiansPerSecond = turn * vinyl.RPM / 60;
 
 const { CENTER: center, PIVOT: pivot, TIP_OFFSET: tip } = vinyl;
 const dx = center.x - pivot.x;
@@ -24,6 +23,7 @@ export type RecordPrint = {
   stock: string;
   number: number;
   reverse: boolean;
+  rpm?: number;
   surface?: HTMLCanvasElement | HTMLImageElement;
   fluid?: VinylFluid;
 };
@@ -99,7 +99,8 @@ export class RecordPlayer {
 
   hasAlbum = false;
   get spinning() { return this.playing; }
-  get angularVelocity() { return -radiansPerSecond * this.speed; }
+  private get rate() { return turn * (this.record?.print?.rpm ?? vinyl.RPM) / 60; }
+  get angularVelocity() { return -this.rate * this.speed; }
 
   private syncButton() {
     for (const button of [this.button, this.deskButton]) {
@@ -168,7 +169,7 @@ export class RecordPlayer {
       this.speed = next;
       this.tilt = MathUtils.lerp(raised, down, MathUtils.smootherstep(next, 0, 1));
     }
-    if (seconds) this.rotation = (this.rotation - radiansPerSecond * seconds) % turn;
+    if (seconds) this.rotation = (this.rotation - this.rate * seconds) % turn;
     const print = this.record?.print;
     if (print?.fluid && !print.fluid.carried && !reduced) {
       print.fluid.advance(delta, 0, 0, print.reverse ? -this.angularVelocity : this.angularVelocity);

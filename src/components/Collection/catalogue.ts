@@ -7,6 +7,8 @@ const root = "/textures/pressings/";
 
 export const catalogue = sleeves.map(album => ({
   ...album,
+  sides: album.sides ?? Array.from({ length: album.media.length*2 }, (_,i) => String.fromCharCode(65+i)),
+  rpm: album.rpm ?? CONFIG.workstation.VINYL.RPM,
   file: root + album.id + "/front.webp",
   side: jacketStock[album.id].size / 1000,
   depth: album.mm / jacketStock[album.id].size,

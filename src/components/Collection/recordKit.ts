@@ -98,7 +98,7 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
     }
     return {
       index, art: art.image(), label,
-      print: { stock, number: volume, reverse: reversed, surface: surface?.image(), fluid: outgoing },
+      print: { stock, number: volume, reverse: reversed, rpm: album.rpm, surface: surface?.image(), fluid: outgoing },
     };
   }
 
