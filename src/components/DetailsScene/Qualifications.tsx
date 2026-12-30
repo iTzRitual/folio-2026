@@ -11,11 +11,12 @@ import { applyCurlShader } from "@/lib/detailsCurl";
 import type { DetailsLayout } from "@/lib/detailsLayout";
 import type { Publication } from "@/lib/qualificationsLayout";
 import { PortfolioHtml } from "../PortfolioHtml";
+import { CourseSculpture } from "./CourseSculpture";
 import { CompanyMark } from "./Experience";
 import { DetailsText } from "./DetailsText";
 import { useCurlFade } from "./useCurlFade";
 
-type Layout = DetailsLayout["qualifications"]["education"];
+type Layout = DetailsLayout["qualifications"]["education" | "courses"];
 const Q = CONFIG.qualifications;
 const timing = CONFIG.detailsTimings;
 const delay = (order: number) => timing.BODY_DELAY + order * timing.BODY_STAGGER_STEP;
@@ -168,6 +169,9 @@ export function Qualifications({ layout, ready }: { layout: Layout; ready: boole
     const { pxTo3DWidth: unit, pxTo3DHeight: vertical } = useHeroLayout();
     return (
         <>
+            {"sculptures" in layout && layout.sculptures.map(item => (
+                <CourseSculpture key={item.image} item={item} ready={ready} />
+            ))}
             {layout.marks.map(mark => <CompanyMark key={mark.logo} mark={mark} ready={ready} />)}
             {layout.runs.map((run, i) => (
                 <DetailsText

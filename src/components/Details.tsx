@@ -280,11 +280,6 @@ export function Details({
 
   const experienceReady = startTrigger && !!revealed.experience;
 
-  const coursesItems: DetailsSectionItem[] = useMemo(
-    () => layout.sectionLines.courses.map((text) => ({ text })),
-    [layout.sectionLines.courses],
-  );
-
   const skillItems: DetailsSectionItem[] = useMemo(
     () => layout.sectionLines.skills.map((text) => ({ text })),
     [layout.sectionLines.skills],
@@ -380,7 +375,6 @@ export function Details({
       <DetailsSection
         heading={DETAILS_SECTION_HEADINGS.courses}
         quietCopy={quietCopy}
-        items={coursesItems}
         headingX={leftX}
         headingY={sectionY("courses").headingY}
         bodyX={bodyColumnX}
@@ -391,7 +385,9 @@ export function Details({
         headingGroupRef={coursesHeadingRef}
         staggerStep={CONFIG.detailsTimings.BODY_STAGGER_STEP}
         {...shared}
-      />
+      >
+        <Qualifications layout={layout.qualifications.courses} ready={startTrigger && !!revealed.courses} />
+      </DetailsSection>
 
       <BioSection
         groupRef={bioRef}

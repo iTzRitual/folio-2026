@@ -269,40 +269,60 @@ export const achievementsData = [
 export const coursesData = [
     {
         title: "aiforui.dev - AI for Designers and Engineers",
+        short: "AI for UI",
+        href: "https://aiforui.dev/",
         issuer: "Emil Kowalski",
         date: "In progress",
     },
     {
         title: "WebGPU & TSL",
         description: "Real-time shader workflows",
+        href: "https://threejs-journey.com/webgpu-tsl",
         issuer: "Bruno Simon",
         date: "In progress",
     },
     {
         title: "Three.js Journey – Creative 3D Web Development",
+        short: "Three.js Journey",
+        href: "https://threejs-journey.com/",
         issuer: "Bruno Simon",
         date: "In progress",
     },
     {
         title: "Animations on the Web - Advanced Interactions",
+        short: "Animations on the Web",
+        href: "https://animations.dev/",
         issuer: "Emil Kowalski",
         date: "2026",
     },
     {
         title: "Enterprise React & Architecture",
+        href: "https://zrozumiecreact.pl/",
         issuer: "zrozumiecreact.pl",
         date: "2026",
     },
     {
         title: "Front-End & Business – Corporate Workflows",
+        short: "Front-End & Business",
+        href: null,
         issuer: "Accenture",
         date: "2024",
     },
     {
         title: "Web Penetration Testing – Security Audit & Pentesting",
+        short: "Web Penetration Testing",
+        href: null,
         issuer: "EY",
         date: "2023",
     },
+] as const;
+
+const [ai, shaders, journey, animations, react, business, security] = coursesData;
+
+export const courseTopics = [
+    { name: "Creative coding", image: "/courses/knot.webp", teacher: shaders.issuer, courses: [shaders, journey] },
+    { name: "Interfaces & motion", image: "/courses/layers.webp", teacher: ai.issuer, courses: [ai, animations] },
+    { name: "Engineering & security", image: "/courses/cube.webp", teacher: null, courses: [react, business, security] },
 ] as const;
 
 export const bioVariants = {

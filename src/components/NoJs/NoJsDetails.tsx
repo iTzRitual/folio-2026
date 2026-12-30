@@ -4,7 +4,7 @@ import {
     bioImage,
     achievementsData,
     educationData,
-    coursesData,
+    courseTopics,
     experienceData,
     projectsData,
 } from "@/data/content";
@@ -136,17 +136,22 @@ export function NoJsDetails() {
                 <h3 className="w-full border-b border-(--border) pb-2 text-left text-3xl font-black text-(--text-primary)">
                     {DETAILS_SECTION_HEADINGS.courses.replace("\n", " ")}
                 </h3>
-                <ul className="mt-4 space-y-3">
-                    {coursesData.map((item) => (
-                        <li
-                            key={`${item.title}-${item.issuer}`}
-                            className="text-left text-lg leading-relaxed font-karla text-(--text-body)"
-                        >
-                            - {item.date} / {item.title}
-                            {"description" in item && ` – ${item.description}`} @ {item.issuer}
-                        </li>
-                    ))}
-                </ul>
+                {courseTopics.map(topic => (
+                    <div className="mt-6" key={topic.name}>
+                        <h4 className="text-xl">{topic.name} {topic.teacher && <small>with {topic.teacher}</small>}</h4>
+                        <ul className="mt-2 space-y-2">
+                            {topic.courses.map(item => (
+                                <li key={item.title} className="flex items-baseline justify-between gap-4">
+                                    <span>
+                                        {item.href ? <a href={item.href} className="underline">{item.title}</a> : item.title}
+                                        {!topic.teacher && <small className="block">{item.issuer}</small>}
+                                    </span>
+                                    <span className="shrink-0">{item.date}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                ))}
             </div>
 
             {SHOW_SKILLS && (

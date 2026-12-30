@@ -1,6 +1,6 @@
 import {
   achievementsData,
-  coursesData,
+  courseTopics,
   educationData,
   experienceData,
   projectsData,
@@ -36,10 +36,10 @@ const experienceLines = experienceData.flatMap(item => [
 const educationLines = educationData.map(
   (item) => `${item.field} (${item.degree}) @ ${item.institution}`,
 );
-const courseLines = coursesData.map(
-  (item) =>
-    `${item.date} / ${item.title}${"description" in item ? ` – ${item.description}` : ""} @ ${item.issuer}`,
-);
+const courseLines = courseTopics.flatMap(topic => [
+  topic.name,
+  ...topic.courses.map(course => course.title),
+]);
 
 export const DETAILS_SECTION_CONTENT = {
   experience: {
@@ -63,7 +63,7 @@ export const DETAILS_SECTION_CONTENT = {
     wideLines: educationLines,
   },
   courses: {
-    heading: "Courses\n& Certifications",
+    heading: "Courses",
     wideLines: courseLines,
   },
 } satisfies Record<DetailsListSectionKey, DetailsSectionContent>;

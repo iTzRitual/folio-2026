@@ -20,7 +20,7 @@ export function useDesktopRevealStudy() {
 }
 
 export function useCurlFade<T extends HTMLElement = HTMLDivElement>(
-    applyOpacity: (visibility: number, delta: number) => void,
+    applyOpacity: (visibility: number, delta: number, position: Readonly<Vector3>) => void,
 ) {
     const groupRef = useRef<Group>(null);
     const twinRef = useRef<T>(null);
@@ -37,7 +37,7 @@ export function useCurlFade<T extends HTMLElement = HTMLDivElement>(
             curlRiseOpacity(worldPosition.current.y),
             curlDropOpacity(worldPosition.current.y),
         );
-        applyOpacity(fade, delta);
+        applyOpacity(fade, delta, worldPosition.current);
 
         // A case study flies the camera off the sheet, which lands these twins
         // over copy they have nothing to do with — still selectable, and in a

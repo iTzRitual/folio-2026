@@ -126,7 +126,7 @@ export function checkDetailsLayout(fontsReady = false) {
           assert(projectScroll(stage.travel * 4, stage, pitch, last, 0).index === last, "A jump reaches the last preview");
         }
       }
-      for (const key of ["achievements", "education"] as const) {
+      for (const key of ["achievements", "education", "courses"] as const) {
         const block = layout.qualifications[key];
         const section = layout.sections[key];
         assert(Math.abs(section.bottomY - section.bodyY - block.height) < .001, key + " reserves its measured height");
@@ -135,7 +135,15 @@ export function checkDetailsLayout(fontsReady = false) {
           assert(run.y >= 0 && run.y + run.size <= block.height + .01, key + " contains " + run.text);
         }
       }
-      const { education, achievements } = layout.qualifications;
+      const { education, achievements, courses } = layout.qualifications;
+      assert(courses.sculptures.length === 3 && courses.links.length === 5, "Course topics and official sites are present");
+      const pending = courses.runs.filter(run => run.text === "In progress");
+      assert(pending.length === 3, "Each active course has its own status");
+      for (const name of ["WebGPU & TSL", "Three.js Journey", "AI for UI"]) {
+        const label = courses.runs.find(run => run.text === name);
+        assert(!!label && pending.some(run => Math.abs(run.y - label.y) < label.size / 2 && run.x > label.x + label.width),
+          name + " has an aligned status");
+      }
       assert(achievements.links[0].href === achievementsData[0].link, "Blackhole links to the challenge submission");
       assert(education.links.length === educationData.length, "Each degree has a reader");
       for (const [i, thesis] of educationData.entries()) {

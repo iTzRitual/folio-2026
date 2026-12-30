@@ -1,5 +1,5 @@
 import { CONFIG } from "@/config/constants";
-import { achievementsData, educationData, experienceData, type Thesis } from "@/data/content";
+import { achievementsData, courseTopics, educationData, experienceData, type Thesis } from "@/data/content";
 import type { ExperienceRun } from "./experienceLayout";
 import { measureTextWidth, wrapText } from "./textMetrics";
 
@@ -129,6 +129,66 @@ function education(width: number, em: number, ready: boolean) {
     return finish(y);
 }
 
+function courses(available: number, em: number, ready: boolean) {
+    const { measure, line, links, finish, date } = block(em, ready);
+    const C = CONFIG.courses;
+    const width = Math.min(available, em * C.MAX_WIDTH);
+    const stacked = width < em * C.STACK_AT;
+    const flush = width < em * C.FLUSH_AT;
+    const style = stacked ? C.COMPACT : C;
+    const size = style.SIZE * em;
+    const inset = style.INDENT * em;
+    const x = flush ? 0 : inset;
+    const sculptures = [];
+    let y = 0;
+    for (const [i, topic] of courseTopics.entries()) {
+        if (i) y += C.GAP * em;
+        const top = y;
+        const order = i * 2;
+        const title = Math.min(style.TITLE * em, em * (width - inset) / measure(topic.name, em));
+        const byline = topic.teacher && "with " + topic.teacher;
+        const byX = inset + measure(topic.name, title) + .66 * em;
+        const below = byline && (stacked || byX + measure(byline, date) > width);
+        const heading = title + (below ? date + .22 * em : 0);
+        const ty = y + (flush ? Math.max(0, size - heading) / 2 : 0);
+        line(topic.name, inset, ty, title, order);
+        if (byline) line(byline, below ? inset : byX, below ? ty + title + .22 * em : ty + (title - date) * .8,
+            date, order, "textSecondary");
+        y += (flush ? Math.max(size, heading) : heading) + .72 * em;
+        const rows = topic.courses.map(item => ({
+            ...item,
+            name: "short" in item ? item.short : item.title,
+            right: width - measure(item.date, date),
+        }));
+        const issuerX = x + Math.max((width - x) * .51, ...rows.map(row => measure(row.name, em) + 1.65 * em));
+        const wrapIssuer = stacked || rows.some(row => issuerX + measure(row.issuer, date) > row.right - em * .5);
+        for (const item of rows) {
+            const { name, right } = item;
+            const room = right - x - .65 * em;
+            const labelSize = Math.min(em, em * room / (measure(name, em) + (item.href ? em : 0)));
+            const label = line(name, x, y, labelSize, order + 1, "textBody");
+            line(item.date, right, y + Math.max(0, labelSize - date) * .8, date, order + 1, "textSecondary");
+            const pitch = style.LINE * em;
+            if (item.href) {
+                const action = { x, y: y - (pitch - em) / 2, width: label.width + labelSize, height: pitch };
+                links.push({ action, heading: action, label, href: item.href });
+            }
+            if (!topic.teacher) {
+                if (wrapIssuer) {
+                    y += em * 1.18;
+                    line(item.issuer, x, y, date, order + 1, "textSecondary");
+                } else {
+                    line(item.issuer, issuerX, y + (em - date) * .8, date, order + 1, "textSecondary");
+                }
+            }
+            y += pitch;
+        }
+        y -= (style.LINE - 1) * em;
+        sculptures.push({ image: topic.image, top, size, width, height: y - top, order });
+    }
+    return { ...finish(y), sculptures };
+}
+
 export function measureQualifications(width: number, em: number, ready: boolean) {
-    return { achievements: recognition(width, em, ready), education: education(width, em, ready) };
+    return { achievements: recognition(width, em, ready), education: education(width, em, ready), courses: courses(width, em, ready) };
 }
