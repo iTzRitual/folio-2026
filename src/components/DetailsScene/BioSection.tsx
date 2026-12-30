@@ -6,78 +6,61 @@ import { RevealSection } from "./CurlRevealBlock";
 import { DetailsText } from "./DetailsText";
 import { AnimatedRevealImage } from "./AnimatedRevealImage";
 import { CONFIG, FONTS } from "@/config/constants";
+import type { DetailsLayout } from "@/lib/detailsLayout";
 import { bioImage } from "@/data/content";
 
 interface BioSectionProps {
     groupRef: RefObject<Group | null>;
     heading: string;
-    lines: readonly string[];
-    showImage: boolean;
-    imageX: number;
-    imageY: number;
-    headingX: number;
-    headingY: number;
-    textY: number;
-    imageWidth: number;
-    imageHeight: number;
-    textX: number;
-    headingFontSize: number;
-    bodyFontSize: number;
-    bodyLineHeight: number;
+    layout: DetailsLayout;
+    left: number;
+    top: number;
+    pxTo3DHeight: number;
     pxTo3DWidth: number;
     startTrigger: boolean;
-    quietCopy?: boolean;
 }
 
 export const BioSection = memo(function BioSection({
     groupRef,
     heading,
-    lines,
-    showImage,
-    imageX,
-    imageY,
-    headingX,
-    headingY,
-    textY,
-    imageWidth,
-    imageHeight,
-    textX,
-    headingFontSize,
-    bodyFontSize,
-    bodyLineHeight,
-    pxTo3DWidth,
+    layout,
+    left,
+    top,
+    pxTo3DHeight: dy,
+    pxTo3DWidth: dx,
     startTrigger,
-    quietCopy,
 }: BioSectionProps) {
+    const { lines, headingX, headingSize, headingInset, font } = layout.bio;
+    const headingY = top - headingInset * dy;
+    const imageY = top - (layout.bioImageY - layout.sections.bio.headingY) * dy;
     return (
         <RevealSection active={startTrigger}><group ref={groupRef}>
             <DetailsText
                 text={heading}
-                position={[headingX, headingY, 0]}
+                position={[left + headingX * dx, headingY, 0]}
                 anchorX="left"
                 anchorY="top"
-                calculatedFontSize={headingFontSize}
-                pixelFontSize={headingFontSize / pxTo3DWidth}
+                calculatedFontSize={headingSize * dx}
+                pixelFontSize={headingSize}
                 font={FONTS.karlaLight}
                 fontWeightClass="font-light"
                 role="textPrimary"
                 startTrigger={startTrigger}
-                duration={quietCopy ? CONFIG.projectGallery.HEADING_WIPE : undefined}
                 delay={CONFIG.detailsTimings.HEADING_DELAY}
                 direction="leftToRight"
                 lineHeight={1}
                 letterSpacing={CONFIG.detailsLayout.LETTER_SPACING}
             />
 
-            {showImage && <Suspense fallback={null}>
+            {!layout.portrait && <Suspense fallback={null}>
                 <AnimatedRevealImage
                     src={bioImage.src}
-                    width={imageWidth}
-                    height={imageHeight}
-                    position={[imageX, imageY, 0]}
+                    width={layout.bioImageWidth * dx}
+                    height={layout.bioImageHeight * dx}
+                    position={[left, imageY, 0]}
                     cornerRadius={
                         CONFIG.detailsLayout.BIO_REVEAL_BLOCK_RADIUS_PX *
-                        pxTo3DWidth
+                        dx
                     }
                     delay={CONFIG.detailsTimings.BODY_DELAY}
                     stagger={CONFIG.detailsTimings.BODY_STAGGER_STEP}
@@ -85,31 +68,25 @@ export const BioSection = memo(function BioSection({
                 />
             </Suspense>}
 
-            {lines.map((line, index) =>
-                line === "" ? null : (
-                    <DetailsText
-                        key={index}
-                        quiet={quietCopy}
-                        text={line}
-                        position={[textX, textY - index * bodyLineHeight, 0]}
-                        anchorX="left"
-                        anchorY="top"
-                        calculatedFontSize={bodyFontSize}
-                        pixelFontSize={bodyFontSize / pxTo3DWidth}
-                        font={FONTS.karlaLight}
-                        fontWeightClass="font-light"
-                        role="textBody"
-                        startTrigger={startTrigger}
-                        delay={
-                            CONFIG.detailsTimings.BODY_DELAY +
-                            index * CONFIG.detailsTimings.BODY_STAGGER_STEP
-                        }
-                        direction="leftToRight"
-                        lineHeight={1}
-                        letterSpacing={CONFIG.detailsLayout.LETTER_SPACING}
-                    />
-                ),
-            )}
+            {lines.map((line, index) => (
+                <DetailsText
+                    key={index}
+                    text={line.text}
+                    position={[left + line.x * dx, headingY - line.y * dy, 0]}
+                    anchorX="left"
+                    anchorY="top"
+                    calculatedFontSize={font * dx}
+                    pixelFontSize={font}
+                    font={FONTS.karlaLight}
+                    fontWeightClass="font-light"
+                    role="textBody"
+                    startTrigger={startTrigger}
+                    delay={CONFIG.detailsTimings.BODY_DELAY + index * CONFIG.detailsTimings.BODY_STAGGER_STEP}
+                    direction="leftToRight"
+                    lineHeight={1}
+                    letterSpacing={CONFIG.detailsLayout.LETTER_SPACING}
+                />
+            ))}
         </group></RevealSection>
     );
 });

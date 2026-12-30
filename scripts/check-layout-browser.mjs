@@ -92,7 +92,7 @@ export async function checkLayoutBrowser(devtools, sessionId, base) {
           }
         }
         await scroll(transitionDistance + layout.overflow);
-        const lastBio = layout.bioLines.filter(Boolean).at(-1);
+        const lastBio = layout.bio.lines.at(-1).text;
         await wait(`${findLine(lastBio)} !== null`, `${label} Bio mount`);
         const lastRect = await evaluate(findLine(lastBio));
         assert.ok(lastRect.y >= 0 && lastRect.y + lastRect.height <= height + 2, `${label}: final Bio line must be reachable before workstation reveal`);

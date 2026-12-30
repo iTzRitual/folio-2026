@@ -2,6 +2,7 @@ import Image from "next/image";
 import {
     bioData,
     bioImage,
+    bioOpening,
     achievementsData,
     educationData,
     courseTopics,
@@ -172,25 +173,29 @@ export function NoJsDetails() {
                 </div>
             )}
 
-            <div className="mb-36">
-                <h3 className="w-full border-b border-(--border) pb-2 text-left text-3xl font-black text-(--text-primary)">
-                    {DETAILS_SECTION_HEADINGS.bio}
-                </h3>
-                {bioData.map((paragraph, index) => (
-                    <p
-                        key={index}
-                        className="mt-4 max-w-176 text-left text-lg leading-relaxed font-karla text-(--text-body)"
-                    >
-                        {paragraph}
-                    </p>
-                ))}
+            <div className="mb-36 grid grid-cols-[29%_1fr] items-start gap-x-[6%] gap-y-5 text-left font-karla font-light text-(--text-body) md:grid-cols-[minmax(0,18rem)_1fr] md:gap-y-7 md:text-lg">
                 <Image
                     src={bioImage.src}
                     alt={bioImage.alt}
                     width={960}
                     height={1280}
-                    className="mt-6 h-auto w-full max-w-64"
+                    className="row-span-2 h-auto w-full self-center md:row-span-4 md:self-start"
                 />
+                <h3 className="text-3xl tracking-tight text-(--text-primary) md:text-4xl">
+                    {DETAILS_SECTION_HEADINGS.bio}
+                </h3>
+                <p className="contents max-w-[28.5em] leading-snug md:block">
+                    <span>{bioOpening[0]}</span>{" "}
+                    <span className="col-span-full">{bioOpening[1]}</span>
+                </p>
+                {bioData.slice(1).map(paragraph => (
+                    <p
+                        key={paragraph}
+                        className="col-span-full max-w-[28.5em] leading-snug whitespace-pre-line md:col-start-2"
+                    >
+                        {paragraph}
+                    </p>
+                ))}
             </div>
         </section>
     );

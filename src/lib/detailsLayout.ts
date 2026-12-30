@@ -5,7 +5,6 @@ import {
     projectsData,
     projectCaptions,
     cvProjectNames,
-    bioVariants,
     DEFAULT_BIO_VARIANT,
     type BioVariant,
 } from "@/data/content";
@@ -20,7 +19,8 @@ import {
 import { calculateHeroSafeZone } from "./heroSafeZone";
 import { measureQualifications } from "./qualificationsLayout";
 import { measureExperience } from "./experienceLayout";
-import { measureTextWidth, wrapParagraphs } from "./textMetrics";
+import { measureBio } from "./bioLayout";
+import { measureTextWidth } from "./textMetrics";
 export type DetailsColumn = "left" | "right";
 
 export interface DetailsSectionOffsets {
@@ -58,16 +58,12 @@ export interface DetailsLayout {
     bodyMaxWidth: number;
     sideOutset: number;
     skillsInset: number;
-    bioLines: string[];
-    bioLineHeight?: number;
+    bio: ReturnType<typeof measureBio>["bio"];
     portrait?: { sheetWidth: number; copyRight: number };
     preface?: PrefaceLayout;
     bioImageWidth: number;
     bioImageHeight: number;
-    bioImageXOffset: number;
     bioImageY: number;
-    bioTextOffset: number;
-    bioTextMaxWidth: number;
     modelAnchorY: number;
     experience: ReturnType<typeof measureExperience>;
     sectionLines: Record<DetailsListSectionKey, string[]>;
@@ -182,7 +178,6 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
         ? Math.max(reel.rowWidth, reel.previewX - reel.previewWidth / 2 - projectFont)
         : reel.rowWidth;
     const pitch = body * 1.4;
-    const spacing = CONFIG.detailsLayout.LETTER_SPACING;
     const experience = measureExperience(measure, body, true, ready);
     const qualifications = measureQualifications(measure, body, ready);
     const sectionLines = {
@@ -235,29 +230,15 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
         sections[key] = { headingY: y, bodyY, bottomY };
         y = bottomY + gap;
     }
-    const bioImageWidth = columns ? offset * .85 : Math.min(content * (axis ? .7 : .75), height * .46);
-    const bioImageHeight = bioImageWidth * CONFIG.detailsLayout.BIO_IMAGE_ASPECT;
-    const fitBio = studio && !columns && width < height;
-    const available = fitBio ? height - sheetTop - Math.max(reel.bottom, height * CONFIG.detailsCurl.RADIUS_MULT) : usableHeight;
-    const minPitch = fitBio ? body * S.BIO_MIN_LEADING : pitch;
-    const wrapBio = (span: number) => wrapParagraphs(bioVariants[bio], span * .975, body, spacing, ready);
-    const indented = wrapBio(measure);
-    const expand = fitBio && offset > 0 && indented.length * minPitch > available;
-    const bioLines = expand ? wrapBio(content) : indented;
-    const bioLineHeight = Math.max(minPitch, Math.min(pitch, available / bioLines.length));
-    const bioImageY = y + height * (studio ? .045 : .18);
-    const bioY = columns ? bioImageY : bioImageY + bioImageHeight + Math.max(heading, height * (studio ? .14 : .128));
-    const textY = bioY + heading * 1.6;
-    const bioHeight = bioLines.length * bioLineHeight;
-    const bioRoom = Math.max(usableHeight, Math.min(bioHeight, available));
-    const contentHeight = textY + bioHeight;
-    sections.bio = { headingY: bioY, bodyY: textY, bottomY: contentHeight };
+    const { bounds, ...biography } = measureBio({
+        width: content, height, top: sheetTop, start: y + height * (studio ? .045 : .18),
+        usableHeight, title: heading, body, column: offset, ready, variant: bio,
+    });
+    sections.bio = bounds;
     return {
         headingFontSize: heading, bodyFontSize: body, bodyLineHeight: pitch,
         projectLineHeight: reel.pitch, bodyTopOffset: lead, bodyColumnOffset: offset,
-        bodyMaxWidth: measure, sideOutset: 0, skillsInset: 0, bioLines, bioLineHeight, bioImageWidth, bioImageHeight,
-        bioImageXOffset: columns ? 0 : (content - bioImageWidth) * (axis ? .5 : 1), bioImageY,
-        bioTextOffset: expand ? 0 : offset, bioTextMaxWidth: expand ? content : measure,
+        bodyMaxWidth: measure, sideOutset: 0, skillsInset: 0, ...biography,
         projectStage: {
             compact: true, rows: flow?.rows ?? reel.rows, first, block, panelHeight: block,
             rail: flow?.rail ?? (studio ? { inset, height: film } : undefined),
@@ -267,7 +248,7 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
             type: rowWidth === reel.rowWidth ? type : projectTypography(rowWidth, reel.pitch, projectFont, ready),
         },
         modelAnchorY, experience, sectionLines, qualifications, sections,
-        contentHeight, usableHeight: bioRoom, overflow: Math.max(bioY, contentHeight - bioRoom),
+        usableHeight,
     };
 }
 
@@ -345,19 +326,6 @@ export function calculateDetailsLayout({
     const bodyColumnOffset = widestHeading + columnSpan * L.GAP_MULT;
     const bodyMaxWidth = contentWidth - bodyColumnOffset;
     const experience = measureExperience(bodyMaxWidth, bodyFontSize, false, fontsReady);
-
-    const bioImageWidth = contentWidth * L.BIO_IMAGE_WIDTH_MULT;
-    const bioImageHeight = bioImageWidth * L.BIO_IMAGE_ASPECT;
-    const bioTextOffset = bioImageWidth + columnSpan * L.BIO_COLUMN_GAP_MULT;
-    const bioTextMaxWidth = contentWidth - bioTextOffset;
-
-    const bioLines = wrapParagraphs(
-        bioVariants[bioVariant],
-        bioTextMaxWidth,
-        bodyFontSize,
-        L.LETTER_SPACING,
-        fontsReady,
-    );
 
     const topInset = viewportHeight * (.5 - L.TARGET_BASE_Y_MULT) - desktopSheetTop(viewportHeight, marginY, tablet);
     const bottomInset = marginY * L.SECTION_TOP_OFF_MULT;
@@ -540,21 +508,11 @@ export function calculateDetailsLayout({
         ? Math.min(viewportHeight, usableHeight + Math.max(sectionGap, viewportHeight * CONFIG.projectGallery.BIO_GAP))
         : viewportHeight;
     const bioTopY = detailsOverflow + bioStep + (portrait && portraitOptions ? viewportHeight * portraitOptions.gap : 0);
-    const bioTextY = bioTopY + headingFontSize * L.BIO_CONTENT_TOP_MULT;
-
-    const bioHeight = Math.max(
-        bioImageHeight,
-        bioTextY - bioTopY + bioLines.length * bodyLineHeight,
-    );
-    offsets.bio = {
-        headingY: bioTopY,
-        bodyY: bioTextY,
-        bottomY: bioTopY + bioHeight,
-    };
-    const bioOverflow = Math.max(0, bioHeight - usableHeight);
-
-    const contentHeight = bioTopY + bioHeight;
-    const overflow = bioTopY + bioOverflow;
+    const { bounds, ...biography } = measureBio({
+        width: contentWidth, height: viewportHeight, top: topInset, start: bioTopY,
+        usableHeight, title: headingFontSize, body: bodyFontSize, column: bodyColumnOffset, ready: fontsReady, variant: bioVariant,
+    });
+    offsets.bio = bounds;
 
     return {
         preface,
@@ -567,23 +525,15 @@ export function calculateDetailsLayout({
         bodyMaxWidth,
         sideOutset,
         skillsInset,
-        bioLines,
+        ...biography,
         portrait,
-        bioImageWidth,
-        bioImageHeight,
-        bioImageXOffset: 0,
-        bioImageY: bioTopY,
-        bioTextOffset,
-        bioTextMaxWidth,
         projectStage,
         modelAnchorY: offsets.projects.headingY + projectHeight / 2,
         experience,
         sectionLines,
         qualifications,
         sections: offsets,
-        contentHeight,
         usableHeight,
-        overflow,
     };
 }
 

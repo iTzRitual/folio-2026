@@ -325,10 +325,16 @@ export const courseTopics = [
     { name: "Engineering & security", image: "/courses/cube.webp", teacher: null, courses: [react, business, security] },
 ] as const;
 
+export const bioOpening = [
+    "At 17, I joined a company that didn’t have a web team. A month later, I was the web team.",
+    "I’d sit down with shop owners, design their stores in Figma and build them myself.",
+] as const;
+
 export const bioVariants = {
     narrative: [
-        "My tech journey started early—entering the e-commerce space at 17, which quickly evolved into a passion for frontend engineering, UI design in Figma, and fullstack architecture. Driven by a long-standing fascination with Awwwards-level interactive design, I shifted my focus toward creative technology, blending performance with rich visual aesthetics.",
-        "My creative eye was originally shaped outside of web dev through video editing—specifically crafting gameplay montages (huge Gears of War fan). When I'm not pushing pixels or shaders, you'll find me skateboarding, hitting the slopes on a snowboard, or gaming.",
+        bioOpening.join(" "),
+        "Awwwards was where I first saw people treat a website like a work of art. Then I found Bruno Simon’s portfolio and got to play inside one.",
+        "One day I’d love to have a portfolio full of sites like that.\nI figured I’d start with the portfolio.",
     ],
     manifesto: [
         "I build interfaces that behave like objects, not documents.",
@@ -349,6 +355,29 @@ export const bioImage = {
     src: "/images/natan_bio.JPG",
     alt: "Natan Mokrzycki standing on a beach at night, city lights behind him",
 } as const;
+
+export const bioLineBreaks: ReadonlyMap<string, readonly string[][]> = new Map([
+    [bioOpening[0], [
+        ["A month"],
+        ["that didn’t", "A month"],
+        ["that didn’t", "A month", "was the web"],
+        ["a company", "have a web team.", "A month", "was the web"],
+        ["a company", "a web team.", "A month", "was the web"],
+    ]],
+    [bioOpening[1], [["design their stores"], ["their stores"]]],
+    [bioVariants.narrative[0], [
+        ["A month", "design their stores"],
+        ["A month", "I’d sit", "design their stores"],
+        ["that didn’t", "A month", "I’d sit", "their stores"],
+        ["that didn’t", "I was the web", "with shop owners", "in Figma"],
+    ]],
+    [bioVariants.narrative[1], [
+        ["Then I found"],
+        ["like a work", "and got"],
+        ["treat a website", "Bruno Simon’s"],
+        ["people treat", "Then I found", "and got"],
+    ]],
+]);
 
 export type BioVariant = keyof typeof bioVariants;
 

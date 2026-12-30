@@ -81,7 +81,16 @@ export function checkDetailsLayout(fontsReady = false) {
       }
       const detailsBottom = Math.max(...WIDE_STACKED_SECTION_KEYS.map(key => layout.sections[key].bottomY), layout.sections.skills.bottomY);
       assert(layout.sections.bio.headingY > detailsBottom, "Bio reads as a separate screen");
-      assert(layout.bioImageWidth > 0 && layout.bioImageHeight > 0 && layout.bioLines.length > 0, "Bio retains its image and copy");
+      assert(layout.bioImageWidth > 0 && layout.bioImageHeight > 0 && layout.bio.lines.length > 0, "Bio retains its image and copy");
+      assert(layout.bio.lines.map(line => line.text).join(" ") === bioVariants[bioVariant].join(" ").replaceAll("\n", " "), "All biography words survive wrapping");
+      const bioTop = layout.sections.bio.headingY + layout.bio.headingInset;
+      assert(layout.sections.bio.headingY <= layout.overflow, "Bio can be reached without moving the workstation camera");
+      for (const [i, line] of layout.bio.lines.entries()) {
+        const baseline = bioTop + line.y;
+        assert(baseline + layout.bio.font <= layout.contentHeight + .01, "Each bio row fits the scroll extent");
+        assert(!i || line.y >= layout.bio.lines[i - 1].y + layout.bio.font, "Bio rows never overlap");
+        assert(baseline >= layout.bioImageY + layout.bioImageHeight - .01 || line.x >= layout.bioImageWidth, "Bio copy clears the portrait");
+      }
       assert(layout.bioImageY + layout.bioImageHeight <= layout.contentHeight, "Bio image stays within the scroll extent");
       assert(layout.contentHeight <= layout.overflow + layout.usableHeight + 1e-6, "The scroll extent includes all content");
       assert(layout.overflow >= 0 && Number.isFinite(layout.overflow), "Overflow is finite and nonnegative");

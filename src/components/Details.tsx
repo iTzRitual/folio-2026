@@ -194,7 +194,7 @@ export function Details({
     const bioLift = layout.portrait && portrait ? portrait.copyLead(
       layout,
       size.height,
-      (viewport.height / 2 - groupY - sectionTop) / pxTo3DHeight + layout.sections.bio.headingY,
+      (viewport.height / 2 - groupY - sectionTop) / pxTo3DHeight + layout.sections.bio.headingY + layout.bio.headingInset,
       (viewport.height / 2 - foldY) / pxTo3DHeight,
     ) * pxTo3DHeight : 0;
     if (bioRef.current) bioRef.current.position.y = bioLift;
@@ -267,7 +267,7 @@ export function Details({
 
       const worldY =
         groupY + sectionTop + (key === "bio" ? bioLift : 0)
-        - (key === "bio" && mobile.compact ? layout.bioImageY : layout.sections[key].headingY) * pxTo3DHeight;
+        - (layout.sections[key].headingY + (key === "bio" ? layout.bio.headingInset : 0)) * pxTo3DHeight;
 
       if (worldY > revealEdge) {
         revealedRef.current[key] = true;
@@ -392,21 +392,11 @@ export function Details({
       <BioSection
         groupRef={bioRef}
         heading={DETAILS_SECTION_HEADINGS.bio}
-        quietCopy={quietCopy}
-        lines={layout.bioLines}
-        showImage={!layout.portrait}
-        imageX={leftX + layout.bioImageXOffset * pxTo3DWidth}
-        imageY={sectionTop - layout.bioImageY * pxTo3DHeight}
-        headingX={leftX + layout.bioTextOffset * pxTo3DWidth}
-        headingY={sectionY("bio").headingY}
-        textY={sectionY("bio").bodyY}
-        imageWidth={layout.bioImageWidth * pxTo3DWidth}
-        imageHeight={layout.bioImageHeight * pxTo3DHeight}
-        textX={leftX + layout.bioTextOffset * pxTo3DWidth}
-        headingFontSize={headingSize}
-        bodyFontSize={bodySize}
-        bodyLineHeight={(layout.bioLineHeight ?? layout.bodyLineHeight) * pxTo3DHeight}
+        layout={layout}
+        left={leftX}
+        top={sectionY("bio").headingY}
         pxTo3DWidth={pxTo3DWidth}
+        pxTo3DHeight={pxTo3DHeight}
         startTrigger={startTrigger && !!revealed.bio}
       />
     </group>

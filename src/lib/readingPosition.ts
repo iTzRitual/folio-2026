@@ -30,6 +30,7 @@ export function readingPosition(from: ReadingPage, to: ReadingPage, y: number, a
   if (y >= a.desk - 1) return;
   if (y > a.revealStart + 1) return b.revealStart + (y - a.revealStart) * b.reveal / a.reveal;
   if (Math.abs(y - a.transition - old.sections.bio.headingY) < 1) return b.transition + next.sections.bio.headingY;
+  if (Math.abs(y - a.revealStart) <= 3) return Math.floor(b.revealStart) - 1;
   const at = y - a.transition;
   if (active >= 0 && from.width !== to.width) {
     const stage = next.projectStage;
@@ -57,7 +58,7 @@ export function readingPosition(from: ReadingPage, to: ReadingPage, y: number, a
       }
       return interpolate(travel, end, target, limit);
     }
-    if (at <= section.bodyY) return interpolate(section.headingY, section.bodyY, dest.headingY, dest.bodyY);
+    if (at <= section.bodyY) return interpolate(section.headingY, section.bodyY, dest.headingY, Math.min(dest.bodyY, next.overflow));
     if (key === "experience" && at < section.bottomY) {
       const lower = section.bodyY + old.experience.lower;
       const target = dest.bodyY + next.experience.lower;
@@ -75,17 +76,14 @@ export function readingPosition(from: ReadingPage, to: ReadingPage, y: number, a
     if (key === "achievements" && at < section.bottomY) {
       return interpolate(section.bodyY, section.bottomY, dest.bodyY, dest.bottomY);
     }
-    if (at < section.bottomY) {
-      const lines = key === "bio" ? old.bioLines : old.sectionLines[key];
-      const text = key === "bio" ? next.bioLines : next.sectionLines[key];
-      const before = key === "bio" ? old.bioLineHeight ?? old.bodyLineHeight : old.bodyLineHeight;
-      const after = key === "bio" ? next.bioLineHeight ?? next.bodyLineHeight : next.bodyLineHeight;
-      const line = (at - section.bodyY) / before;
-      const offset = from.width === to.width ? line : lineOffset(lines, text, line);
-      return b.transition + Math.min(next.overflow, dest.bodyY + offset * after);
+    if (key === "bio") {
+      return interpolate(section.bodyY, old.overflow, Math.min(dest.bodyY, next.overflow), next.overflow);
     }
-    if (key === "courses" && at >= old.bioImageY) return interpolate(old.bioImageY, end, next.bioImageY, limit);
-    if (key === "courses") return interpolate(section.bottomY, old.bioImageY, dest.bottomY, next.bioImageY);
+    if (at < section.bottomY) {
+      const line = (at - section.bodyY) / old.bodyLineHeight;
+      const offset = from.width === to.width ? line : lineOffset(old.sectionLines[key], next.sectionLines[key], line);
+      return b.transition + Math.min(next.overflow, dest.bodyY + offset * next.bodyLineHeight);
+    }
     return interpolate(section.bottomY, end, dest.bottomY, limit);
   }
   return b.revealStart;
