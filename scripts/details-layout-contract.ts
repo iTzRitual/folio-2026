@@ -1,6 +1,6 @@
 import { projectScroll } from "../src/lib/projectScroll";
 import { CONFIG } from "../src/config/constants";
-import { achievementsData, bioVariants, experienceData, projectsData, type BioVariant } from "../src/data/content";
+import { achievementsData, educationData, bioVariants, experienceData, projectsData, type BioVariant } from "../src/data/content";
 import {
   DETAILS_SECTION_CONTENT,
   DETAILS_SECTION_HEADINGS,
@@ -126,11 +126,25 @@ export function checkDetailsLayout(fontsReady = false) {
           assert(projectScroll(stage.travel * 4, stage, pitch, last, 0).index === last, "A jump reaches the last preview");
         }
       }
-      for (const achievement of achievementsData) {
-        const rows = layout.achievementRows.filter(row => row.href === achievement.link);
-        assert(rows.map(row => row.text).join(" ") === achievement.name, "Wrapped achievement links retain the complete copy");
+      for (const key of ["achievements", "education"] as const) {
+        const block = layout.qualifications[key];
+        const section = layout.sections[key];
+        assert(Math.abs(section.bottomY - section.bodyY - block.height) < .001, key + " reserves its measured height");
+        for (const run of block.runs) {
+          assert(run.x >= 0 && run.x + run.width <= layout.bodyMaxWidth + .01, key + " fits " + run.text);
+          assert(run.y >= 0 && run.y + run.size <= block.height + .01, key + " contains " + run.text);
+        }
       }
-      assert(layout.achievementRows.map(row => row.text).join("\n") === layout.sectionLines.achievements.join("\n"), "Achievement presentation covers every measured line");
+      const { education, achievements } = layout.qualifications;
+      assert(achievements.links[0].href === achievementsData[0].link, "Blackhole links to the challenge submission");
+      assert(education.links.length === educationData.length, "Each degree has a reader");
+      for (const [i, thesis] of educationData.entries()) {
+        const { heading, action, cover, href } = education.links[i];
+        assert(!!cover && href.endsWith(thesis.file + ".pdf"), "Every cover opens its thesis");
+        assert(action.y >= heading.y + heading.height, "The reader link clears the degree");
+        assert(thesis.chapters.some(([page]) => page === thesis.entry), "The entry is a chapter");
+        assert(education.runs.map(run => run.text).join(" ").includes(thesis.title), "Full thesis title remains visible");
+      }
       scenarios++;
     }
   }

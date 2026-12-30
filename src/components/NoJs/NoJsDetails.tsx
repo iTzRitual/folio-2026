@@ -92,15 +92,20 @@ export function NoJsDetails() {
                             key={achievement.name}
                             className="text-left text-lg leading-relaxed font-karla text-(--text-body)"
                         >
-                            -{" "}
+                            <div className="flex items-center gap-3">
+                                <Image src={experienceData[1].logo} alt="" width={38} height={38} unoptimized />
+                                {achievement.name} · {achievement.year}
+                            </div>
+                            <strong>{achievement.rank}</strong> · {achievement.recognition} ·{" "}
                             <a
                                 href={achievement.link}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="underline decoration-(--text-hint) underline-offset-4 transition-colors hover:text-(--text-primary)"
                             >
-                                {achievement.name}
+                                {achievement.project} ↗
                             </a>
+                            <p>{achievement.description}</p>
                         </li>
                     ))}
                 </ul>
@@ -116,8 +121,12 @@ export function NoJsDetails() {
                             key={`${item.institution}-${item.degree}`}
                             className="text-left text-lg leading-relaxed font-karla text-(--text-body)"
                         >
-                            - {item.degree} in {item.field} from{" "}
-                            {item.institution}
+                            <h4>{item.field} · {item.degree} · {item.year}</h4>
+                            <p>Specialization in {item.specialization}</p>
+                            <p>{item.institution} · {item.grade} / 5.00{item.honors && " · With honors"}</p>
+                            <a href={"/theses/" + item.file + ".pdf#page=" + item.entry} className="underline underline-offset-4">
+                                {item.title} (PDF · PL)
+                            </a>
                         </li>
                     ))}
                 </ul>

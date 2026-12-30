@@ -15,7 +15,7 @@ type Layout = DetailsLayout["experience"];
 const timing = CONFIG.detailsTimings;
 const delay = (order: number) => timing.BODY_DELAY + order * timing.BODY_STAGGER_STEP;
 
-function CompanyMark({ mark, ready }: { mark: Layout["marks"][number]; ready: boolean }) {
+export function CompanyMark({ mark, ready }: { mark: Layout["marks"][number]; ready: boolean }) {
     const { pxTo3DWidth: unit, pxTo3DHeight: vertical } = useHeroLayout();
     const map = useColorTexture(mark.logo);
     const material = useRef<MeshBasicMaterial>(null);

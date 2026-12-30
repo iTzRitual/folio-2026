@@ -217,20 +217,51 @@ export const PROJECT_LOOP_SOURCES = projectsData.reduce<
 }, {});
 export const educationData = [
     {
+        id: "master",
         institution: "DSW University of Lower Silesia",
-        degree: "Master's degree",
-        field: "Creative Media: 3D Animation",
+        degree: "Master’s degree",
+        field: "Creative Media",
+        specialization: "3D Animation",
+        year: "2025",
+        grade: "4.93",
+        honors: true,
+        title: "The use of 3D technology in the design and creation of websites.",
+        file: "Creative-Media",
+        entry: 107,
+        pages: 113,
+        chapters: [[1, "Title page"], [2, "Contents"], [4, "Introduction"], [6, "3D on the web"],
+            [16, "Design process"], [29, "Challenges"], [51, "Case studies"], [99, "Conclusions"],
+            [102, "Appendix A"], [107, "Configurator"], [109, "References"]],
     },
     {
-        institution: "WSB Merito University Wroclaw",
+        id: "bachelor",
+        institution: "WSB Merito University Wrocław",
         degree: "Bachelor of Engineering",
         field: "Computer Science",
+        specialization: "Mobile Application Engineering",
+        year: "2024",
+        grade: "4.86",
+        honors: false,
+        title: "Design and implementation of a mobile personal finance management application with an integrated receipt collection system.",
+        file: "Computer-Science",
+        entry: 31,
+        pages: 46,
+        chapters: [[1, "Title page"], [2, "Contents"], [3, "Introduction"], [6, "Market research"],
+            [16, "Technology"], [23, "Implementation"], [31, "Receipt scanning"],
+            [43, "Conclusions"], [44, "References"]],
     },
 ] as const;
 
+export type Thesis = typeof educationData[number];
+
 export const achievementsData = [
     {
-        name: "micro1 Frontier Engineering Challenge 2026 / Recognized Submission — Top 50",
+        name: "micro1 Frontier Engineering Challenge",
+        year: "2026",
+        rank: "Top 50",
+        recognition: "Recognized submission",
+        project: "Blackhole",
+        description: "A personal inbox that saves things locally, without asking you to sort them first.",
         link: "https://github.com/iTzRitual/blackhole-micro1-hackereath",
     },
 ] as const;

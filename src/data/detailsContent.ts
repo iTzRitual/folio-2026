@@ -55,7 +55,7 @@ export const DETAILS_SECTION_CONTENT = {
     wideLines: projectsData.map((item) => item.name),
   },
   achievements: {
-    heading: "Achievements",
+    heading: "Recognition",
     wideLines: achievementsData.map((item) => item.name),
   },
   education: {

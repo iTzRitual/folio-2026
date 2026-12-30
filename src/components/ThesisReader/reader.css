@@ -1,0 +1,483 @@
+html:has(#thesis[open]) {
+  overflow: hidden;
+}
+#thesis {
+  --ink: var(--text-primary);
+  --paper: var(--bg);
+  --panel: var(--bg);
+  --hint: var(--text-hint);
+  --sub: var(--text-secondary);
+  --line: var(--border);
+  pointer-events: auto;
+  --edge: clamp(18px, 3.8vw, 88px);
+  --tool: clamp(15px, 1.05vw, 19px);
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--ink);
+  background: transparent;
+  overscroll-behavior: contain;
+  font-size: var(--tool);
+  line-height: 1.28;
+  letter-spacing: -0.025em;
+  animation: none;
+  isolation: isolate;
+}
+#thesis[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+#thesis::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+.reader-ground {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--paper);
+  pointer-events: none;
+}
+#thesis :is(header, footer, #chapters) {
+  opacity: 0;
+  transition: opacity 0.22s;
+}
+#thesis[data-in] :is(header, footer, #chapters) {
+  opacity: 1;
+  transition: opacity 0.35s 0.2s;
+}
+#thesis header,
+#thesis footer,
+#thesis .page-turn,
+#thesis .page-zoom,
+#thesis form,
+#thesis a,
+#thesis button {
+  display: flex;
+  align-items: center;
+}
+#thesis header {
+  padding: max(9px, env(safe-area-inset-top)) var(--edge) 10px;
+  gap: 1.7em;
+  min-height: clamp(69px, 9vh, 108px);
+}
+#thesis h2 {
+  font-size: 1.38em;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+#thesis-meta {
+  color: var(--sub);
+  font-size: 0.96em;
+  margin-top: 0.18em;
+}
+#thesis a,
+#thesis button {
+  justify-content: center;
+  min-height: 44px;
+  min-width: 42px;
+}
+#thesis a {
+  margin-left: auto;
+  gap: 0.54em;
+  white-space: nowrap;
+}
+#thesis svg {
+  width: 1.3em;
+  height: 1.3em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+#thesis a svg {
+  width: 1.1em;
+}
+#thesis a:hover span {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+#thesis button {
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    transform 0.28s;
+}
+#thesis button:disabled {
+  opacity: 0.27;
+  cursor: default;
+}
+#thesis button:active:not(:disabled) {
+  transform: scale(0.94);
+}
+#thesis #leave-page {
+  margin-right: -10px;
+}
+#leave-page svg {
+  width: 1.6em;
+  height: 1.6em;
+}
+.page-view {
+  grid-row: 2;
+  grid-column: 1;
+  min-width: 0;
+  display: grid;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y pinch-zoom;
+  outline: none;
+}
+.page-view::-webkit-scrollbar {
+  display: none;
+}
+#thesis[data-lift] .page-view {
+  overflow: visible;
+}
+#print {
+  position: relative;
+  align-self: center;
+  justify-self: center;
+  justify-self: safe center;
+  align-self: safe center;
+  background: white;
+  box-shadow:
+    0 10px 52px #0003,
+    0 1px 5px #0002;
+  transform-origin: center;
+  border-radius: 2px;
+  perspective: 1600px;
+  user-select: text;
+  letter-spacing: normal;
+  color-scheme: light;
+}
+#print .sheet-face,
+#print canvas,
+#print img,
+#print .live-type {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#print .sheet-face {
+  background: white;
+  overflow: hidden;
+  transform-origin: 12% center;
+  box-shadow: 0 2px 6px #0001;
+}
+#print .live-type {
+  overflow: clip;
+  line-height: 1;
+  text-align: left;
+  text-size-adjust: none;
+  -webkit-text-size-adjust: none;
+  transform-origin: 0 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.live-type span,
+.live-type br {
+  position: absolute;
+  white-space: pre;
+  transform-origin: 0 0;
+  cursor: text;
+  color: transparent;
+  font-size: calc(var(--total-scale-factor) * var(--font-height) * var(--min-font-size, 1));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(calc(1 / var(--min-font-size, 1)));
+}
+#print .live-type ::selection {
+  background: #75a7e35e;
+  color: transparent;
+}
+#chapters {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  left: var(--edge);
+  max-height: calc(100% - 190px);
+  overflow: auto;
+  scrollbar-width: none;
+}
+#thesis #chapters > button {
+  display: none;
+}
+#thesis #leave-page:focus:not(:focus-visible) {
+  outline: none;
+}
+#sections {
+  display: grid;
+  gap: 0.28em;
+}
+#thesis #sections button {
+  min-height: 2em;
+  justify-content: start;
+  gap: 1em;
+  color: var(--hint);
+  line-height: 1.15;
+  text-align: left;
+}
+#sections span {
+  min-width: 2em;
+  font-size: 0.81em;
+  font-variant-numeric: tabular-nums;
+}
+#thesis #sections button:is([aria-current], :hover, :focus-visible) {
+  color: var(--ink);
+}
+#thesis #sections button[aria-current] span {
+  font-weight: 800;
+}
+#thesis footer {
+  position: relative;
+  padding: 11px var(--edge) max(13px, env(safe-area-inset-bottom));
+  justify-content: center;
+  min-height: clamp(71px, 9vh, 110px);
+}
+#pagination {
+  gap: 0.44em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  margin-right: 0.65em;
+}
+#pagination input {
+  width: 3.26em;
+  height: 2.4em;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: max(16px, 1em);
+  font-variant-numeric: tabular-nums;
+  border: 0;
+  padding: 0;
+  text-align: right;
+}
+#pagination input:focus {
+  outline: none;
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+}
+#total {
+  color: var(--sub);
+  min-width: 3em;
+}
+#total:before {
+  content: "/";
+  margin-right: 0.48em;
+}
+#thesis .page-zoom {
+  position: absolute;
+  right: var(--edge);
+  margin-right: -0.6em;
+}
+#fit {
+  font-variant-numeric: tabular-nums;
+}
+#seek-page {
+  position: absolute;
+  margin: 0;
+  bottom: 0;
+  left: var(--edge);
+  width: calc(100% - 2 * var(--edge));
+  height: 19px;
+  border: none;
+  appearance: none;
+  background: linear-gradient(to right, var(--ink) var(--progress), var(--line) var(--progress)) center / 100%
+    2px no-repeat;
+  cursor: pointer;
+  touch-action: none;
+}
+#seek-page::-webkit-slider-thumb {
+  appearance: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+#seek-page::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--ink);
+}
+#reading-status {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 8px 13px;
+  background: var(--paper);
+  box-shadow: 0 2px 16px #0001;
+  pointer-events: none;
+}
+#reading-status:empty {
+  display: none;
+}
+#thesis[data-fold] #chapters {
+  left: var(--edge);
+  top: auto;
+  bottom: max(15px, env(safe-area-inset-bottom));
+  transform: none;
+  z-index: 2;
+  max-height: calc(100% - 100px);
+  overflow: visible;
+}
+#thesis[data-fold] #chapters > button {
+  display: flex;
+  gap: 0.38em;
+}
+#thesis[data-fold] #chapters svg {
+  width: 1em;
+  transform: rotate(180deg);
+}
+#thesis[data-fold] #sections {
+  display: none;
+}
+#thesis[data-fold] [aria-expanded="true"] + #sections {
+  display: block;
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  padding: 1em 1.4em;
+  max-height: calc(100dvh - 138px);
+  overflow: auto;
+  background: var(--panel);
+  border-radius: 14px;
+  box-shadow: 0 10px 40px #0003;
+}
+#thesis[data-fold] #sections button {
+  white-space: nowrap;
+  min-height: 42px;
+}
+@media (max-width: 630px) {
+  #thesis header {
+    gap: 0.5em;
+  }
+  #pdf-link span {
+    display: none;
+  }
+  #thesis a svg {
+    width: 1.34em;
+    height: 1.34em;
+  }
+  #thesis footer {
+    justify-content: space-between;
+    padding-top: 5px;
+    padding-bottom: max(17px, env(safe-area-inset-bottom));
+  }
+  #thesis .page-zoom {
+    position: static;
+  }
+  #thesis #fit {
+    font-size: 0.93em;
+    min-width: 34px;
+  }
+  #thesis .page-turn {
+    margin-left: -12px;
+  }
+  #thesis #chapters > button {
+    font-size: 0.94em;
+  }
+  #thesis[data-fold] #chapters {
+    top: calc(max(9px, env(safe-area-inset-top)) + 42px);
+    bottom: auto;
+    left: var(--edge);
+  }
+  #thesis[data-fold] [aria-expanded="true"] + #sections {
+    bottom: auto;
+    top: 100%;
+  }
+  #thesis[data-fold] header {
+    padding-bottom: 40px;
+  }
+  #thesis[data-fold] #chapters svg {
+    transform: none;
+  }
+  #thesis[data-fold] #sections {
+    max-height: calc(100dvh - 168px);
+  }
+  #thesis h2 {
+    font-size: 1.24em;
+  }
+  #thesis-meta {
+    font-size: 0.88em;
+  }
+  #thesis button {
+    min-width: 38px;
+  }
+  #pagination {
+    margin-right: 0;
+  }
+  #pagination input {
+    width: 2em;
+  }
+}
+@media (max-height: 500px) {
+  #thesis header,
+  #thesis footer {
+    min-height: 0;
+    padding-block: 0;
+  }
+  #thesis header p {
+    display: none;
+  }
+  #thesis footer {
+    padding-bottom: 10px;
+  }
+  #thesis #chapters {
+    bottom: 10px;
+  }
+  #thesis[data-fold] #chapters {
+    bottom: 10px;
+    top: auto;
+  }
+  #thesis[data-fold] [aria-expanded="true"] + #sections {
+    bottom: 100%;
+    top: auto;
+    max-height: calc(100dvh - 99px);
+  }
+  #thesis[data-fold] header {
+    padding-bottom: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #thesis *,
+  #thesis:before {
+    transition: none !important;
+  }
+}
+
+@media (max-height: 500px) and (max-width: 630px) {
+  #thesis[data-fold] #chapters {
+    top: 0;
+    bottom: auto;
+    left: auto;
+    right: calc(var(--edge) + 99px);
+  }
+  #thesis[data-fold] [aria-expanded="true"] + #sections {
+    top: 100%;
+    bottom: auto;
+    right: 0;
+    left: auto;
+    max-height: calc(100dvh - 60px);
+  }
+  #thesis h2 {
+    font-size: clamp(13px, 3vw, 18px);
+  }
+}
+#thesis .page-view:focus {
+  outline: none;
+}

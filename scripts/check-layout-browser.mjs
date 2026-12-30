@@ -50,20 +50,23 @@ export async function checkLayoutBrowser(devtools, sessionId, base) {
             assert.equal(await evaluate(findLine("Skills")), null, `${label}: no Skills heading`);
             continue;
           }
-          const parts = section === "experience" ? layout.experience.runs : null;
+          const parts = section === "experience" ? layout.experience.runs : layout.qualifications[section]?.runs;
           const first = parts ? parts[0].text : lines[0];
           const target = Math.max(transitionDistance, Math.min(transitionDistance + layout.overflow, transitionDistance + layout.sections[section].bodyY + (restY - height * 0.45) / depthScale));
           await scroll(target);
           await wait(`${findLine(first, section)} !== null`, `${label}/${section} line mount`);
           if (parts) {
-            const rows = await evaluate(`[${parts.map(part => findLine(part.text)).join(",")}]`);
+            const rows = await evaluate(`[...document.querySelectorAll('[data-portfolio-fixture] p')].filter(p => !p.closest('.no-js-fallback')).map(p => {
+              const {x,y,width} = p.getBoundingClientRect();
+              return {x,y,width,text:p.textContent.trim()};
+            })`);
             const distance = await evaluate("scrollY") - transitionDistance;
-            for (const [i, part] of parts.entries()) {
-              const row = rows[i];
-              const expected = restY + (layout.sections.experience.bodyY + part.y - distance) * depthScale;
-              assert.ok(row, `${label}/experience: missing ${part.text}`);
-              assert.ok(Math.abs(row.y - expected) < 3, `${label}/experience: ${part.text} at ${row.y}, expected ${expected}`);
-              assert.ok(row.x >= -2 && row.x + row.width <= width + 2, `${label}/experience: clipped ${part.text}`);
+            for (const part of parts) {
+              const expected = restY + (layout.sections[section].bodyY + part.y - distance) * depthScale;
+              const row = rows.find(r => r.text === part.text && Math.abs(r.y - expected) < 3);
+              assert.ok(row, `${label}/${section}: missing ${part.text}`);
+              assert.ok(Math.abs(row.y - expected) < 3, `${label}/${section}: ${part.text} at ${row.y}, expected ${expected}`);
+              assert.ok(row.x >= -2 && row.x + row.width <= width + 2, `${label}/${section}: clipped ${part.text}`);
             }
             continue;
           }

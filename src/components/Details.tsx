@@ -19,9 +19,9 @@ import {
   type DetailsSectionItem,
 } from "./DetailsScene/DetailsSection";
 import { BioSection } from "./DetailsScene/BioSection";
+import { Qualifications } from "./DetailsScene/Qualifications";
 import { Experience } from "./DetailsScene/Experience";
 import {
-  achievementsData,
   DEFAULT_BIO_VARIANT,
   type BioVariant,
 } from "@/data/content";
@@ -280,18 +280,6 @@ export function Details({
 
   const experienceReady = startTrigger && !!revealed.experience;
 
-  const awardItems = useMemo(() => mobile.compact
-    ? achievementsData.map(item => ({
-      text: layout.achievementRows.filter(line => line.href === item.link).map(line => line.text).join("\n"),
-      href: item.link,
-    }))
-    : layout.achievementRows, [layout.achievementRows, mobile.compact]);
-
-  const educationItems: DetailsSectionItem[] = useMemo(
-    () => layout.sectionLines.education.map((text) => ({ text })),
-    [layout.sectionLines.education],
-  );
-
   const coursesItems: DetailsSectionItem[] = useMemo(
     () => layout.sectionLines.courses.map((text) => ({ text })),
     [layout.sectionLines.courses],
@@ -358,24 +346,23 @@ export function Details({
       <DetailsSection
         heading={DETAILS_SECTION_HEADINGS.achievements}
         quietCopy={quietCopy}
-        items={awardItems}
         headingX={leftX}
         headingY={sectionY("achievements").headingY}
-        bodyX={bodyColumnX + (mobile.compact ? bodySize * .8 : 0)}
-        bodyY={sectionY("achievements").bodyY - (mobile.compact ? bodySize * .6 : 0)}
+        bodyX={bodyColumnX}
+        bodyY={sectionY("achievements").bodyY}
         bodyAnchorX="left"
         direction="leftToRight"
         startTrigger={startTrigger && !!revealed.achievements}
         headingGroupRef={achievementsHeadingRef}
         staggerStep={CONFIG.detailsTimings.BODY_STAGGER_STEP}
         {...shared}
-        bodyLineHeight={mobile.compact ? bodySize * 3.2 : bodyLineHeight}
-      />
+      >
+        <Qualifications layout={layout.qualifications.achievements} ready={startTrigger && !!revealed.achievements} />
+      </DetailsSection>
 
       <DetailsSection
         heading={DETAILS_SECTION_HEADINGS.education}
         quietCopy={quietCopy}
-        items={educationItems}
         headingX={leftX}
         headingY={sectionY("education").headingY}
         bodyX={bodyColumnX}
@@ -386,7 +373,9 @@ export function Details({
         headingGroupRef={educationHeadingRef}
         staggerStep={CONFIG.detailsTimings.BODY_STAGGER_STEP}
         {...shared}
-      />
+      >
+        <Qualifications layout={layout.qualifications.education} ready={startTrigger && !!revealed.education} />
+      </DetailsSection>
 
       <DetailsSection
         heading={DETAILS_SECTION_HEADINGS.courses}

@@ -65,6 +65,16 @@ export function readingPosition(from: ReadingPage, to: ReadingPage, y: number, a
         ? interpolate(section.bodyY, lower, dest.bodyY, target)
         : interpolate(lower, section.bottomY, target, dest.bottomY);
     }
+    if (key === "education" && at < section.bottomY) {
+      const lower = section.bodyY + old.qualifications.education.links[1].heading.y;
+      const target = dest.bodyY + next.qualifications.education.links[1].heading.y;
+      return at <= lower
+        ? interpolate(section.bodyY, lower, dest.bodyY, target)
+        : interpolate(lower, section.bottomY, target, dest.bottomY);
+    }
+    if (key === "achievements" && at < section.bottomY) {
+      return interpolate(section.bodyY, section.bottomY, dest.bodyY, dest.bottomY);
+    }
     if (at < section.bottomY) {
       const lines = key === "bio" ? old.bioLines : old.sectionLines[key];
       const text = key === "bio" ? next.bioLines : next.sectionLines[key];
