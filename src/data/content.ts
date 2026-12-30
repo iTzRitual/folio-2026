@@ -327,7 +327,7 @@ export const courseTopics = [
 
 export const bioOpening = [
     "At 17, I joined a company that didn’t have a web team. A month later, I was the web team.",
-    "I’d sit down with shop owners, design their stores in Figma and build them myself.",
+    "I’d sit down with shop owners, then design, build and look after their online stores.",
 ] as const;
 
 export const bioVariants = {
@@ -364,12 +364,12 @@ export const bioLineBreaks: ReadonlyMap<string, readonly string[][]> = new Map([
         ["a company", "have a web team.", "A month", "was the web"],
         ["a company", "a web team.", "A month", "was the web"],
     ]],
-    [bioOpening[1], [["design their stores"], ["their stores"]]],
+    [bioOpening[1], [["then design"], ["build and"], ["then design", "look after"]]],
     [bioVariants.narrative[0], [
-        ["A month", "design their stores"],
-        ["A month", "I’d sit", "design their stores"],
-        ["that didn’t", "A month", "I’d sit", "their stores"],
-        ["that didn’t", "I was the web", "with shop owners", "in Figma"],
+        ["A month", "then design"],
+        ["A month", "I’d sit", "build and"],
+        ["that didn’t", "A month", "I’d sit", "build and"],
+        ["that didn’t", "I was the web", "with shop owners", "look after"],
     ]],
     [bioVariants.narrative[1], [
         ["Then I found"],
