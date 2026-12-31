@@ -102,7 +102,7 @@
 .list [data-active] strong {
   color: #080b10;
   background: #f2f7ff;
-  box-shadow: 0 0 0 .28em #f2f7ff;
+  box-shadow: 0 0 0 .28em #f2f7ff, 0 0 0 calc(.28em + 1px) transparent;
   text-shadow: none;
   box-decoration-break: clone;
 }
