@@ -46,7 +46,7 @@ export function CvPreview({ children }: { children: ReactNode }) {
   }
 
   return <div className={styles.preview} data-keycaps={keycaps.includes(choice) || undefined}
-    data-option={visible ? choice : undefined}>
+    data-plain-controls={visible && !keycaps.includes(choice) || undefined} data-option={visible ? choice : undefined}>
     {children}
     {visible && <nav aria-label="CV control variants" className={styles.choices}>
       {choices.map(option =>

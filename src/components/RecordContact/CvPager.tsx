@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import action from "@/components/Workstation/action.module.css";
 import styles from "./pager.module.css";
 
@@ -21,6 +22,13 @@ export function CvPager({ index, requested, count, onChange }: {
     if (next >= 0 && next < count && next !== requested) onChange(next);
   }
 
+  function step(event: MouseEvent<HTMLButtonElement>, next: number) {
+    if (next === 0 || next === count - 1) {
+      event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-page="${next}"]`)?.focus({ preventScroll: true });
+    }
+    select(next);
+  }
+
   return <nav className={styles.pager} data-cv-pages="" aria-label="CV pages" onKeyDown={event => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const target = event.target;
@@ -36,10 +44,10 @@ export function CvPager({ index, requested, count, onChange }: {
     }
     event.preventDefault();
     select(next);
-    if (page !== undefined) event.currentTarget.querySelector<HTMLButtonElement>(`[data-page="${next}"]`)?.focus({ preventScroll: true });
+    if (page !== undefined || next === 0 || next === count - 1) event.currentTarget.querySelector<HTMLButtonElement>(`[data-page="${next}"]`)?.focus({ preventScroll: true });
   }}>
     <button className={action.action} type="button" aria-label="Previous CV page" aria-keyshortcuts="ArrowLeft"
-      aria-disabled={first} tabIndex={first ? -1 : 0} onClick={() => select(requested - 1)}>
+      disabled={first} onClick={event => step(event, requested - 1)}>
       <span className={action.bracket}>{chevron}</span>
     </button>
     {Array.from({ length: count }, (_, i) =>
@@ -49,7 +57,7 @@ export function CvPager({ index, requested, count, onChange }: {
       </button>
     )}
     <button className={action.action} type="button" aria-label="Next CV page" aria-keyshortcuts="ArrowRight"
-      aria-disabled={last} tabIndex={last ? -1 : 0} onClick={() => select(requested + 1)}>
+      disabled={last} onClick={event => step(event, requested + 1)}>
       <span className={action.bracket}>{chevron}</span>
     </button>
     <span className="sr-only" role="status" aria-atomic="true">Page {index + 1} of {count}</span>

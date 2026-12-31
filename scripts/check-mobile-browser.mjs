@@ -184,6 +184,8 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
     assert.equal(await evaluate(`${pageLink}.hash`), number > 1 ? `#page=${number}` : "");
     assert.equal(await evaluate(`${paper}.querySelector('[data-cv-pages] [aria-current=page]').textContent`), String(number));
     assert.equal(await evaluate(`!!${paper}.querySelector('[aria-label="Copy printed email"]')`), number === 1);
+    assert.deepEqual(await evaluate(`Array.from(${paper}.querySelectorAll('[data-cv-pages] [aria-keyshortcuts]'),
+      el => !el.disabled && getComputedStyle(el).visibility === 'visible')`), [number > 1, number < 3]);
   }
   const bubble = `${paper}.querySelector('button[aria-controls="contact-messages"]')`;
   const phone = "document.getElementById('contact-messages')";

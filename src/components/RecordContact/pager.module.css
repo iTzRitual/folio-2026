@@ -26,12 +26,7 @@
   background: #f2f7ff;
   color: #080b10;
 }
-.pager button[aria-disabled=true] { cursor: default }
-.pager button[aria-disabled=true] > span {
-  color: #ffffff6b;
-  background: rgb(5 6 9 / 79%);
-  transform: none;
-}
+.pager button:disabled { visibility: hidden }
 
 @media (hover: hover) and (pointer: fine) {
   .pager button[data-page]:not([aria-current]):not(:active):not(:focus-visible):hover > span {

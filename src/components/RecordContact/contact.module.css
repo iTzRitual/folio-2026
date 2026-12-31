@@ -158,6 +158,99 @@
   .copy[data-copied=true] .label span:first-child { transform: translateY(-5px) }
   .copy[data-copied=true] :is([role=status], path:last-child) { transform: none }
 }
+
+.controls:where(:not([data-plain-controls] *)):has(> [aria-controls="contact-messages"]) {
+  --pitch: 44px;
+  --legend: var(--command-font);
+  --basalt: url("/toolkit/lsa-basalt-1.webp");
+  --ash: url("/toolkit/lsa-ash-1.webp");
+  --oyster: url("/toolkit/lsa-oyster-1.webp");
+  --cap: var(--basalt);
+  --shine: var(--ash);
+  --color: #f6f7fa;
+  --hover: #fff;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(24em, 96vw);
+  gap: 2px;
+  padding: 4px;
+  pointer-events: none;
+
+  @media (width >= 990px) and (height >= 570px) and (aspect-ratio >= 6/5) {
+    --offset-x: clamp(14px, 1.65vw, 36px);
+    --offset-y: -1.6dvh;
+    --pitch: clamp(48px, 3.78vw, 64px);
+    --legend: clamp(13px, 1.02vw, 17px);
+    width: clamp(290px, 22.35vw, 388px);
+    @media (width <= 1160px) {
+      --offset-x: 12px;
+      --legend: 12.5px;
+      width: min(27vw, 290px);
+    }
+  }
+
+  & > * { pointer-events: auto }
+  & > a {
+    --cap: url("/toolkit/lsa-tangerine-0.webp");
+    --shine: url("/toolkit/lsa-tangerine-1.webp");
+  }
+  & > .copy {
+    --color: #202127;
+    --cap: var(--oyster);
+    --shine: url("/toolkit/lsa-salt-1.webp");
+    --hover: #08090c;
+  }
+  & > .copy > span { text-shadow: none }
+  & .label span {
+    letter-spacing: -.005em;
+    text-align: var(--align, center);
+  }
+  & > :is(button, a) {
+    position: relative;
+    height: var(--pitch);
+    border-radius: calc(var(--pitch) * .13);
+    filter: drop-shadow(0 2px 2px #0008);
+  }
+  & > :is(button, a) > span {
+    position: relative;
+    isolation: isolate;
+    justify-content: var(--align, center);
+    gap: .57em;
+    height: 100%;
+    background: none;
+    color: var(--color);
+    text-shadow: 0 1px 1px #0005;
+    font: 500 var(--legend)/1.1 "Helvetica Neue", Arial, sans-serif;
+    letter-spacing: -.012em;
+    text-transform: none;
+    border-radius: inherit;
+    padding: 0 var(--indent, 0px) calc(var(--pitch) * .059);
+  }
+  & > :is(button, a) > span::before, & > :is(button, a) > span::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-image: var(--cap) 96 fill / calc(var(--pitch) * .3) stretch;
+  }
+  & > :is(button, a) > span::after {
+    opacity: 0;
+    border-image-source: var(--shine);
+    @media (prefers-reduced-motion: no-preference) { transition: opacity .13s ease-out }
+  }
+  & > :is(button, a):is(:focus-visible, [aria-expanded=true], [data-copied=true], :active) > span {
+    color: var(--hover);
+    transform: translateY(1px);
+    &::after { opacity: 1 }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    & > :is(button, a):hover > span {
+      color: var(--hover);
+      transform: translateY(1px);
+      &::after { opacity: 1 }
+    }
+  }
+  & > :is(button, a):active > span { transform: translateY(2px) scale(.99,.96) }
+}
 .record {
   position:fixed;
   inset:0 auto auto 0;
