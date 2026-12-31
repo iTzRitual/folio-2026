@@ -13,7 +13,7 @@ import { verifyProjection } from "./projection-contract";
 import { createLetterPose, paperLift, paperEdgeX, paperWidth } from "@/components/RecordContact/letterPose";
 import { DEFAULT_RECORD_FRAME } from "@/config/recordFrame";
 import { focusDesktopMonitor, frameMobileMonitor, workstationToScreen } from "@/lib/workstationFrame";
-import { actionProjection } from "@/components/Workstation/actionProjection";
+import { actionProjection, projectParts } from "@/components/Workstation/actionProjection";
 import { createPaperFlex } from "@/components/RecordContact/paper";
 import { createActionMotion } from "@/components/RecordContact/actions";
 
@@ -94,6 +94,35 @@ const close = (x: number, y: number) => assert.ok(Math.abs(x - y) < 1e-8, `${x} 
   }
   base.geometry.dispose();
   keycaps.geometry.dispose();
+}
+
+{
+  const shelf = new Group();
+  const sleeve = new BoxGeometry(1, 1, .05);
+  for (const x of [-.25, .25]) {
+    const record = new Mesh(sleeve);
+    record.name = String(x);
+    record.rotation.y = Math.PI / 2;
+    record.position.x = x;
+    shelf.add(record);
+  }
+  const camera = new PerspectiveCamera(65, 1, .01, 100);
+  camera.position.set(1.7, .8, 2);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  const titles = shelf.children.map(record => record.name);
+  const spines = projectParts(titles, "minX");
+  const volume = actionProjection(titles[0], titles[1]);
+  const sideCover = new Vector3(.25, 0, -.3).project(camera);
+  const x = (1 + sideCover.x) * 400, y = (1 - sideCover.y) * 400;
+  for (const target of [spines, volume]) {
+    assert.ok(target.project(shelf, camera, 800, 800));
+    const middle = new Vector3(0, 0, .5).project(camera);
+    assert.ok(target.contains((1 + middle.x) * 400, (1 - middle.y) * 400));
+  }
+  assert.ok(volume.contains(x, y));
+  assert.ok(!spines.contains(x, y), "The records' hidden depth must not intercept the side cover");
+  sleeve.dispose();
 }
 
 const peaks = [30, 60, 120].map(fps => {

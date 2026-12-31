@@ -39,6 +39,7 @@ export function SceneTooltip() {
     const options = { capture: true, passive: true, signal: signal.signal };
     let active: HTMLElement | null = null;
     let keyboard = false;
+    let pinned = false;
     let width = 0, height = 0, x = 0, y = 0;
 
     function clear() {
@@ -50,7 +51,8 @@ export function SceneTooltip() {
     function position() {
       const left = Math.max(8, Math.min(innerWidth - width - 8, x - width / 2));
       const above = y + height + 32 > innerHeight;
-      const top = above ? y - height - 12 : y + 20;
+      const top = pinned ? Math.max(8, Math.min(innerHeight - height - 8, y - height / 2)) : above ? y - height - 12 : y + 20;
+      node.toggleAttribute("data-pinned", pinned);
       node.toggleAttribute("data-above", above);
       node.style.transform = "translate3d(" + Math.round(left) + "px," + Math.round(top) + "px,0)";
     }
@@ -88,6 +90,7 @@ export function SceneTooltip() {
       observer.disconnect();
       active = target;
       keyboard = fromKeyboard;
+      if (!keyboard) pinned = false;
       const attributeFilter = ["hidden", "inert", "aria-pressed", "data-scene-action"];
       if (target.dataset.sceneHold) attributeFilter.push("data-state", "data-charge");
       observer.observe(target, { attributeFilter });
@@ -111,11 +114,14 @@ export function SceneTooltip() {
       }
       observer.disconnect();
       active = event.target;
+      keyboard = pinned = false;
       x = hint.x;
       y = hint.y;
       render(hint.action);
     }, options);
-    document.addEventListener("pointerover", point, options);
+    document.addEventListener("pointerover", event => {
+      if (!keyboard || !active) point(event);
+    }, options);
     document.addEventListener("pointerdown", event => {
       if (action(event)?.dataset.sceneHold) point(event);
     }, options);
@@ -123,14 +129,17 @@ export function SceneTooltip() {
       if (event.target instanceof HTMLButtonElement || (active && !(active instanceof HTMLCanvasElement))) point(event);
     }, options);
     document.addEventListener("pointerout", event => {
+      if (keyboard && active === document.activeElement) return;
       if (active && !(event.relatedTarget instanceof Node && active.contains(event.relatedTarget))) clear();
     }, options);
     document.addEventListener("focusin", event => {
       const target = action(event);
       if (!target?.matches(":focus-visible")) return;
-      const rect = target.getBoundingClientRect();
+      const anchor = target.querySelector("[data-focus-anchor]");
+      const rect = (anchor ?? target).getBoundingClientRect();
+      pinned = Boolean(anchor);
       x = rect.left + rect.width / 2;
-      y = Math.min(innerHeight - 60, rect.top + rect.height);
+      y = pinned ? rect.top + rect.height / 2 : Math.min(innerHeight - 60, rect.bottom);
       show(target, true);
     }, options);
     document.addEventListener("focusout", event => {

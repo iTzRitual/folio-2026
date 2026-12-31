@@ -223,9 +223,11 @@ export function Wayfinding({ room, framing }: Props) {
 
   return <Html calculatePosition={origin}>{createPortal(<>
     <SceneAction ref={paper} data-cabinet-paper="" label="View my CV" className={styles.object} hidden
-      onClick={event => go("cv", !event.detail)}><span aria-hidden="true">[ CV ]</span></SceneAction>
+      onClick={event => go("cv", !event.detail)}><span data-focus-anchor="" aria-hidden="true">[ CV ]</span></SceneAction>
     <SceneAction ref={player} data-cabinet-platter="" label="View my vinyl collection" aria-haspopup="dialog"
-      className={styles.object} hidden onClick={event => contact?.player.activate(event.currentTarget, !event.detail)}><span aria-hidden="true" /></SceneAction>
+      className={styles.object} hidden onClick={event => contact?.player.activate(event.currentTarget, !event.detail)}>
+      <span data-focus-anchor="" aria-hidden="true" />
+    </SceneAction>
     <SceneAction ref={cue} label={enterLabel} data-attached-caption="" className={styles.cue} data-cv-cue="c" style={hitArea}
       onFocus={focusCue} onPointerEnter={attract} onPointerMove={attract} onPointerLeave={release} onPointerCancel={release}
       hidden onClick={event => go("cabinet", !event.detail)}>

@@ -164,20 +164,18 @@
   pointer-events: none;
 }
 .object[data-cabinet-rack] { z-index: 7 }
-.object[data-cabinet-rack] > span { top: 62% }
 @media (orientation: portrait) and (max-width: 730px) {
   .cue[data-desk-cue] { --player-height: min(496px, 36dvh) }
 }
 @media (orientation: portrait), (max-width: 730px) {
-  .object[data-cabinet-rack] > span { left: 39% }
   .object[data-cabinet-rack] > span > span { display: none }
 }
 .object[data-cabinet-paper] > span { top: 76% }
 .object[data-cabinet-platter] > span { left: 69% }
 .object[data-cabinet-platter] > span::before { content: "[+]" }
 .object[data-cabinet-platter][data-album] > span::before { content: "[ ♫ ]" }
-.object:is(:focus-visible,:hover) > span { background: white; color: #101113 }
-.object:focus-visible { background: #b2d8ff3b; outline: 1px solid #fff9 }
+.object:focus-visible > span { opacity: 0 }
+.object:focus-visible { background: #e4f6ff21; box-shadow: inset 0 0 0 1px #fffb }
 @media (hover: hover) and (pointer: fine) {
   .object:hover > span { opacity: 0 }
 }

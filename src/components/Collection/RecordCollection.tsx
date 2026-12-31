@@ -11,7 +11,7 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { discovered } from "@/lib/sceneHints";
 import { acquireRootScrollLock, rootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
-import { actionProjection } from "../Workstation/actionProjection";
+import { actionProjection, projectParts } from "../Workstation/actionProjection";
 import { SceneAction } from "../Workstation/SceneAction";
 import { sceneStops } from "../RecordContact/settleScroll";
 import { Direction } from "../Wayfinding/Direction";
@@ -64,7 +64,7 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
   const host = frame?.contact?.musicHost;
   const { revealProgressRef, loopProgressRef } = useHeroTransition();
   const front = useRef<HTMLButtonElement>(null);
-  const [rack] = useState(() => actionProjection(catalogue[0].title, ...catalogue.slice(1).map(album => album.title)));
+  const [rack] = useState(() => projectParts(catalogue.map(album => album.title), "minX"));
   const atRest = () => framing.current.active || cabinet?.ready;
   const reduced = usePrefersReducedMotion();
   const [sleeve] = useState(() => actionProjection("RecordSleeve"));
@@ -401,7 +401,7 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
       {createPortal(<SceneAction ref={front} hidden label="Browse records" data-cabinet-rack=""
         className={styles.object} aria-haspopup="dialog" onFocus={prefetch}
         onClick={event => show(event.currentTarget, !event.detail)}>
-        <span aria-hidden="true">[ VINYL<span> COLLECTION</span> ]</span>
+        <span data-focus-anchor="" aria-hidden="true">[ VINYL<span> COLLECTION</span> ]</span>
       </SceneAction>, document.body)}
       {session && createPortal(<Lightbox state={session} view={current} dialog={dialog} />, document.body)}
       {album !== undefined && player && host?.current && createPortal(

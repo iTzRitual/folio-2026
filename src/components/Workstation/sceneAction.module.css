@@ -38,6 +38,11 @@
   transition: opacity 70ms linear, transform 85ms cubic-bezier(.22, 1, .36, 1);
 }
 .tip[data-above] span { transform-origin: 50% 100% }
+.tip[data-pinned] span {
+  color: #080b10;
+  background: #f2f7ff;
+  outline: 2px solid #101113;
+}
 .tip[data-open] span {
   opacity: 1;
   transition-duration: 100ms, 145ms;

@@ -4,6 +4,11 @@ const byX = (a: Vector3, b: Vector3) => a.x - b.x || a.y - b.y;
 const cross = (a: Vector3, b: Vector3, p: Vector3) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
 
 export function actionProjection(name: string, ...parts: string[]) {
+  return projectParts([name, ...parts]);
+}
+
+export function projectParts(parts: readonly string[], surface: "volume" | "minX" = "volume") {
+  const name = parts[0];
   const sources: Vector3[] = [];
   const projection = new Matrix4();
   const previous = new Matrix4();
@@ -22,7 +27,7 @@ export function actionProjection(name: string, ...parts: string[]) {
       mesh = object;
       sources.length = corners.length = 0;
       mesh.updateWorldMatrix(true, false);
-      for (const part of [name, ...parts]) {
+      for (const part of parts) {
         const other = part === name ? mesh : room.getObjectByName(part)?.getObjectByProperty("isMesh", true);
         if (!(other instanceof Mesh)) continue;
         if (!other.geometry.boundingBox) other.geometry.computeBoundingBox();
@@ -30,7 +35,7 @@ export function actionProjection(name: string, ...parts: string[]) {
         if (!bounds) continue;
         other.updateWorldMatrix(true, false);
         projection.copy(mesh.matrixWorld).invert().multiply(other.matrixWorld);
-        for (let i = 0; i < 8; i++) {
+        for (let i = 0; i < 8; i += surface === "minX" ? 2 : 1) {
           sources.push(new Vector3(
             i & 1 ? bounds.max.x : bounds.min.x,
             i & 2 ? bounds.max.y : bounds.min.y,
