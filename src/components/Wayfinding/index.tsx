@@ -156,14 +156,6 @@ export function Wayfinding({ room, framing }: Props) {
     if (resting && room.current) {
       surfaces.paper.project(room.current, camera, size.width, size.height);
       surfaces.player.project(room.current, camera, size.width, size.height);
-      if (player.current) {
-        const action = contact.player.action;
-        if (player.current.dataset.sceneAction !== action) {
-          player.current.toggleAttribute("data-album", contact.player.hasAlbum);
-          player.current.dataset.sceneAction = action;
-          player.current.setAttribute("aria-label", action);
-        }
-      }
       for (const [box, anchor] of [[paper.current, surfaces.paper.anchor], [player.current, surfaces.player.anchor]] as const) {
         if (!box || !anchor.width || !anchor.height) continue;
         const counter = 100 / (anchor.width * size.width) + " " + 100 / (anchor.height * size.height);
@@ -225,7 +217,10 @@ export function Wayfinding({ room, framing }: Props) {
   return <Html calculatePosition={origin}>{createPortal(<>
     <SceneAction ref={paper} data-cabinet-paper="" label="View my CV" className={styles.object} hidden
       onClick={event => go("cv", !event.detail)}><span data-focus-anchor="" aria-hidden="true">[ CV ]</span></SceneAction>
-    <SceneAction ref={player} data-cabinet-platter="" label="View my vinyl collection" aria-haspopup="dialog"
+    <SceneAction ref={node => {
+      player.current = node;
+      contact?.player.attachCabinet(node);
+    }} data-cabinet-platter="" label={contact?.player.action ?? "Select vinyl to play"} aria-haspopup="dialog"
       className={styles.object} hidden onClick={event => contact?.player.activate(event.currentTarget, !event.detail)}>
       <span data-focus-anchor="" aria-hidden="true" />
     </SceneAction>

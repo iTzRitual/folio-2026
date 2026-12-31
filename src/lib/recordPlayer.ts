@@ -86,6 +86,7 @@ export class RecordPlayer {
   get yaw() { return this.loaded ? MathUtils.lerp(grooveYaw,this.firstDrop ? 0 : .113,this.swing) : 0; }
   button: HTMLButtonElement | null = null;
   private deskButton: HTMLButtonElement | null = null;
+  private cabinetButton: HTMLButtonElement | null = null;
   rotation = 0;
   private tilt = down;
   private playing = true;
@@ -94,7 +95,8 @@ export class RecordPlayer {
 
   get action() {
     if (!this.library) return "Spin record";
-    return this.hasAlbum ? "View album" : "View my vinyl collection";
+    if (this.audio) return this.audio.paused ? "Play" : "Pause";
+    return this.hasAlbum ? "Show Apple Music controls" : "Select vinyl to play";
   }
 
   hasAlbum = false;
@@ -103,11 +105,12 @@ export class RecordPlayer {
   get angularVelocity() { return -this.rate * this.speed; }
 
   private syncButton() {
-    for (const button of [this.button, this.deskButton]) {
+    for (const button of [this.button, this.deskButton, this.cabinetButton]) {
       if (!button) continue;
       if (this.library) {
         button.removeAttribute("aria-pressed");
-        button.setAttribute("aria-haspopup", "dialog");
+        if (this.audio) button.removeAttribute("aria-haspopup");
+        else button.setAttribute("aria-haspopup", "dialog");
       } else button.setAttribute("aria-pressed", String(this.playing));
       button.setAttribute("aria-label", this.action);
       button.setAttribute("data-scene-action", this.action);
@@ -125,12 +128,24 @@ export class RecordPlayer {
   }
 
   activate(source: HTMLButtonElement, keyboard: boolean) {
-    if (this.library) this.open?.(source, keyboard);
+    if (this.audio) this.audio.toggle();
+    else if (this.library) this.open?.(source, keyboard);
     else this.toggle();
   }
 
   toggle() {
     this.setPlaying(!this.playing);
+  }
+
+  setTransport(audio: LocalTransport | null) {
+    this.audio = audio;
+    this.setPlaying(false);
+    this.syncButton();
+  }
+
+  attachCabinet(node: HTMLButtonElement | null) {
+    this.cabinetButton = node;
+    this.syncButton();
   }
 
   attachDesk(node: HTMLButtonElement | null) {

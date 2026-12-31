@@ -25,7 +25,7 @@ export function attachLocalPlayback(deck: RecordPlayer, audio: HTMLAudioElement,
   const playing = () => { started = true; deck.setPlaying(true); };
   const paused = () => deck.setPlaying(false);
   const inactive = () => { started = false; paused(); };
-  deck.audio = transport;
+  deck.setTransport(transport);
   audio.volume = CONFIG.workstation.VINYL.INITIAL_VOLUME;
   audio.addEventListener("playing", playing);
   audio.addEventListener("pause", paused);
@@ -39,8 +39,7 @@ export function attachLocalPlayback(deck: RecordPlayer, audio: HTMLAudioElement,
     audio.removeEventListener("error", inactive);
     audio.removeEventListener("emptied", inactive);
     if (deck.audio === transport) {
-      deck.audio = null;
-      deck.setPlaying(false);
+      deck.setTransport(null);
     }
     audio.pause();
     audio.removeAttribute("src");

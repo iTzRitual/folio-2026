@@ -5,6 +5,7 @@ import { appleAlbum, catalogue } from "../src/components/Collection/catalogue";
 
 const deck = new RecordPlayer(true);
 assert.equal(deck.spinning, false);
+assert.equal(deck.action, "Select vinyl to play");
 assert.equal(deck.loaded, false);
 assert.equal(deck.pitch, 0);
 assert.equal(deck.yaw, 0);
@@ -44,7 +45,7 @@ assert.equal(deck.yaw, 0);
 deck.cue(1);
 assert.notEqual(deck.yaw, 0);
 deck.setAlbum(true);
-assert.equal(deck.action, "View album");
+assert.equal(deck.action, "Show Apple Music controls");
 assert.equal(deck.audio, null);
 
 class TestAudio extends EventTarget {
@@ -66,13 +67,36 @@ class TestAudio extends EventTarget {
   load() {}
 }
 
+const buttons = Array.from({length: 3}, () => {
+  const values = new Map<string,string>();
+  return {
+    setAttribute: (name: string, value: string) => values.set(name, value),
+    removeAttribute: (name: string) => values.delete(name),
+    getAttribute: (name: string) => values.get(name) ?? null,
+  } as unknown as HTMLButtonElement;
+});
+deck.attach(buttons[0]);
+deck.attachDesk(buttons[1]);
+deck.attachCabinet(buttons[2]);
+const verifyActions = (label: string, dialog = false) => {
+  for (const button of buttons) {
+    assert.equal(button.getAttribute("aria-label"),label);
+    assert.equal(button.getAttribute("data-scene-action"),label);
+    assert.equal(button.getAttribute("aria-haspopup"),dialog ? "dialog" : null);
+  }
+};
+verifyActions("Show Apple Music controls",true);
+deck.setPlaying(true);
 const test = new TestAudio();
 const detach = attachLocalPlayback(deck, test as unknown as HTMLAudioElement, () => assert.fail());
 const readAudio = (player: RecordPlayer) => player.audio;
 const control = readAudio(deck);
 assert.ok(control);
 assert.equal(control.started, false);
-control.toggle();
+assert.equal(deck.spinning,false);
+verifyActions("Play");
+deck.activate(buttons[0],true);
+verifyActions("Pause");
 assert.equal(control.started, true);
 assert.equal(control.paused, false);
 assert.equal(deck.spinning, true);
@@ -85,16 +109,21 @@ assert.equal(test.volume, 1);
 control.volume = .35;
 control.volume = NaN;
 assert.equal(control.volume, .35);
-control.toggle();
+deck.activate(buttons[1],false);
+verifyActions("Play");
 assert.equal(test.paused, true);
 assert.equal(control.started, true);
 assert.equal(deck.spinning, false);
-control.toggle();
+deck.activate(buttons[2],true);
+verifyActions("Pause");
 assert.equal(test.paused, false);
+test.paused = true;
 test.dispatchEvent(new Event("ended"));
+verifyActions("Play");
 assert.equal(control.started, false);
 assert.equal(deck.spinning, false);
 detach();
+verifyActions("Show Apple Music controls",true);
 assert.equal(test.paused, true);
 assert.equal(test.src, "");
 assert.equal(readAudio(deck), null);

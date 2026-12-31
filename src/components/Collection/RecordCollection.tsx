@@ -339,7 +339,7 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
         const linked = Boolean(appleAlbum(session.selected));
         if (linked && session.keyboard) restore.current = "player";
         session.deck?.setAlbum(linked);
-        session.deck?.setPlaying(!session.reduced);
+        if (!session.deck?.audio) session.deck?.setPlaying(!session.reduced);
         setAlbum(linked ? session.selected : undefined);
         setCompact(false);
       }

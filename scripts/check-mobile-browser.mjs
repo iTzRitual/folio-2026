@@ -161,7 +161,7 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
           && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
       });
   })()`), "The full page, profile links, record and floating actions are reachable on mobile");
-  assert.equal(await evaluate(`${record}.getAttribute('aria-label')`), "View my vinyl collection");
+  assert.equal(await evaluate(`${record}.getAttribute('aria-label')`), "Select vinyl to play");
   await tap(record);
   await wait(`!!document.querySelector('dialog[data-collection][data-phase="open"]')`);
   await press("Escape");
