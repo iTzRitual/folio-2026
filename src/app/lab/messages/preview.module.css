@@ -212,12 +212,12 @@
     --indent: calc(var(--pitch) * .51);
   }
   .preview[data-option="F"] [data-cv-actions] [data-copied] svg { order: -1 }
-  .preview:is([data-option="G"], [data-option="H"]) [data-cv-actions] {
+  .preview:is([data-option="G"], [data-option="H"], [data-option="I"]) [data-cv-actions] {
     --tracks: repeat(2, minmax(0, 1fr));
     --length: clamp(290px, 22.35vw, 388px);
   }
   @media (width <= 1160px) {
-    .preview:is([data-option="G"], [data-option="H"]) [data-cv-actions] {
+    .preview:is([data-option="G"], [data-option="H"], [data-option="I"]) [data-cv-actions] {
       --length: min(27vw, 290px);
       --legend: 12.5px;
       --offset-x: 12px;
@@ -228,12 +228,22 @@
     --shine: url("/toolkit/lsa-oyster-1.webp");
     --hover: #101015;
   }
-  .preview[data-option="H"] [data-cv-actions] > a {
+  .preview[data-option="I"] [data-cv-actions] {
+    background: transparent;
+    box-shadow: none;
+    pointer-events: none;
+  }
+  .preview[data-option="I"] [data-cv-actions] > :is(button, a) {
+    pointer-events: auto;
+    box-shadow: none;
+    filter: drop-shadow(0 2px 2px #0008);
+  }
+  .preview:is([data-option="H"], [data-option="I"]) [data-cv-actions] > a {
     --cap: url("/toolkit/lsa-tangerine-0.webp");
     --shine: url("/toolkit/lsa-tangerine-1.webp");
   }
-  .preview[data-option="H"] [data-cv-actions] [data-copied] svg { display: none }
-  .preview[data-option="H"] [data-cv-actions] [data-copied] > span {
+  .preview:is([data-option="H"], [data-option="I"]) [data-cv-actions] [data-copied] svg { display: none }
+  .preview:is([data-option="H"], [data-option="I"]) [data-cv-actions] [data-copied] > span {
     --color: #202127;
     --cap: url("/toolkit/lsa-oyster-1.webp");
     --shine: url("/toolkit/lsa-salt-1.webp");

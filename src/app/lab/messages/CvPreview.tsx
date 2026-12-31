@@ -5,7 +5,7 @@ import { useEffect, type ReactNode } from "react";
 import action from "@/components/Workstation/action.module.css";
 import styles from "./preview.module.css";
 
-const keycaps = ["E", "F", "G", "H"];
+const keycaps = ["E", "F", "G", "H", "I"];
 const choices = ["0", "A", "B", "C", "D", ...keycaps];
 
 const shortcutActions: Record<string, string> = {
