@@ -88,6 +88,21 @@ for (const [x, z, yaw] of [[10.017, 3.734, 1.596], [10.406, 3.711, 1.645]]) {
   }
 }
 
+for (const u of [-6.5, 6.8]) for (const sign of [-1, 1]) {
+  const exit = start(u, 0, sign * Math.PI / 2, cruise);
+  exit.input.set("up", true);
+  const b = exit.board;
+  let lifted = false, landed = false;
+  for (let i = 0; i < 200; i++) {
+    const { x, z } = b;
+    exit.update(tick);
+    assert(Math.hypot(b.x - x, b.z - z) < 2 * cruise * tick, `Discontinuous bowl exit at ${u}, direction ${sign}`);
+    if (b.mode === "air") lifted = true;
+    if (lifted && b.mode === "ride") landed = true;
+  }
+  assert(lifted && landed);
+}
+
 for (const sign of [-1, 1]) {
   const transfer = start(7, sign * pipe.radius, 0, cruise);
   transfer.input.set("grind", true);

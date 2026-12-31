@@ -240,7 +240,7 @@ export class Trucks {
     let z = b.z + b.vz * dt + dz * correction;
     const vert = pipe && ramp.kind === "quarter" && path?.release !== undefined;
     if (vert) x = path.position;
-    if (ramp?.bend && path && slope > 0 && velocity > 0) {
+    if (ramp?.bend && !ramp.field && path && slope > 0 && velocity > 0) {
       const end = ramp.profile.at(-1)![0];
       const frame = ramp.bend.frame(x, z);
       if (frame.u > end || path.release !== undefined) {
