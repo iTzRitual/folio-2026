@@ -10,7 +10,7 @@ import type { Publication } from "@/lib/qualificationsLayout";
 import { Appendix } from "./Appendix";
 import { OptionA } from "./OptionA";
 import { OptionB } from "./OptionB";
-import { OptionC } from "./OptionC";
+import { OptionC, OptionE } from "./OptionC";
 import { educationMetrics, type Metrics } from "./layoutMetrics";
 import styles from "./education.module.css";
 
@@ -117,17 +117,17 @@ function Degree({ publication, metrics, end }: { publication: Publication; metri
   );
 }
 
-const options = { a: OptionA, b: OptionB, c: OptionC };
-const layouts = { before: "Before", after: "After", a: "A", b: "B", c: "C" };
+const options = { a: OptionA, b: OptionB, c: OptionC, e: OptionE };
+const layouts = { before: "Before", after: "After", a: "A", b: "B", c: "C", d: "D", e: "E" };
 type Layout = keyof typeof layouts;
 
 function selectedLayout(): Layout {
   const name = new URLSearchParams(location.search).get("v")?.toLowerCase();
-  return name && Object.hasOwn(layouts, name) ? name as Layout : "a";
+  return name && Object.hasOwn(layouts, name) ? name as Layout : "e";
 }
 
 function Education({ metrics, layout }: { metrics: Metrics; layout: Layout }) {
-  const Variant = layout === "before" || layout === "after" ? null : options[layout];
+  const Variant = layout === "before" || layout === "after" || layout === "d" ? null : options[layout];
   const { em, width, heading, column, inset, start, education, rowGap } = metrics;
   return (
     <main className={styles.sheet} style={{
@@ -143,8 +143,9 @@ function Education({ metrics, layout }: { metrics: Metrics; layout: Layout }) {
           const thesis = publication.thesis?.id === "master";
           return (
             <article key={publication.href} aria-label={publication.thesis?.degree}>
-              {thesis && Variant ? <Variant metrics={metrics}>{degree}</Variant> : degree}
-              {thesis && !Variant && <Appendix metrics={metrics} visible={layout === "after"} />}
+              {layout === "e" ? <OptionE metrics={metrics} publication={publication}>{degree}</OptionE>
+                : thesis && Variant ? <Variant metrics={metrics}>{degree}</Variant> : degree}
+              {thesis && !Variant && <Appendix metrics={metrics} visible={layout !== "before"} film={layout === "d"} />}
             </article>
           );
         })}
@@ -157,7 +158,7 @@ export function EducationPreview() {
   const surface = useRef<HTMLDivElement>(null);
   const ready = useFontsReady();
   const [metrics, setMetrics] = useState<Metrics | null>(null);
-  const [layout, setLayout] = useState<Layout>("a");
+  const [layout, setLayout] = useState<Layout>("e");
 
   useEffect(() => {
     const read = () => setLayout(selectedLayout());
@@ -191,7 +192,7 @@ export function EducationPreview() {
         <>
           <Masthead metrics={metrics} />
           <Education metrics={metrics} layout={layout} />
-          <aside className={styles.compare} aria-label="Compare Education layouts" style={{ marginLeft: metrics.edge }}>
+          <aside className={styles.compare} aria-label="Compare Education layouts" style={{ insetInline: metrics.edge }}>
             {(Object.keys(layouts) as Layout[]).map(id => (
               <button type="button" key={id} aria-pressed={layout === id} onClick={() => select(id)}>
                 {layouts[id]}

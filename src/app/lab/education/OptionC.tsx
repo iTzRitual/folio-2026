@@ -7,7 +7,9 @@ import { live, project } from "./controller";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { Metrics } from "./layoutMetrics";
 import shared from "./education.module.css";
-import styles from "./optionC.module.css";
+import { ControllerFilm } from "./Appendix";
+import optionC from "./optionC.module.css";
+import optionE from "./optionE.module.css";
 
 const paper = CONFIG.qualifications;
 const leaves = [
@@ -84,7 +86,9 @@ type Pull = {
   speed: number;
 };
 
-function Insert({ start, left }: { start: number; left: boolean }) {
+function Insert({ start, left, page, travel }: { start: number; left: boolean; page?: number; travel: number }) {
+  const film = page !== undefined;
+  const styles = film ? optionE : optionC;
   const reduced = usePrefersReducedMotion();
   const [open, setOpen] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -94,6 +98,8 @@ function Insert({ start, left }: { start: number; left: boolean }) {
   const frame = useRef(0);
   const progress = useRef(0);
   const render = useRef<((value: number) => void) | undefined>(undefined);
+
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   useEffect(() => {
     const target = canvas.current;
@@ -111,7 +117,6 @@ function Insert({ start, left }: { start: number; left: boolean }) {
       target.setAttribute("data-ready", "");
     }).catch(fallback);
     return () => {
-      cancelAnimationFrame(frame.current);
       target.removeEventListener("webglcontextlost", fallback);
       controller.abort();
       fallback();
@@ -149,7 +154,7 @@ function Insert({ start, left }: { start: number; left: boolean }) {
     event.currentTarget.setPointerCapture(event.pointerId);
     pull.current = {
       id: event.pointerId, start: event.clientX, from: progress.current,
-      travel: insert.current.offsetWidth * (left ? -.32 : .32), x: event.clientX, time: event.timeStamp, speed: 0,
+      travel: insert.current.offsetWidth * travel, x: event.clientX, time: event.timeStamp, speed: 0,
     };
   }
 
@@ -179,7 +184,7 @@ function Insert({ start, left }: { start: number; left: boolean }) {
 
   return (
     <div className={styles.insert} ref={insert}>
-      <div className={styles.pleat} aria-hidden="true"><span>Fig. 27</span></div>
+      <div className={styles.pleat} aria-hidden="true"><span>{film ? `p. ${page}` : "Fig. 27"}</span></div>
       <div className={styles.leaf}>
         <button type="button" className={styles.pull} aria-pressed={open}
           aria-label="Pull out the Controller Configurator insert"
@@ -194,31 +199,50 @@ function Insert({ start, left }: { start: number; left: boolean }) {
               settle(event.key === (left ? "ArrowLeft" : "ArrowRight"));
             }
           }}>
-          <span className={styles.model} aria-hidden="true">
-            <canvas width="480" height="360" ref={canvas} />
-            <span className={styles.poster} style={{ backgroundImage: `url(${project.preview})` }} />
-          </span>
+          {film ? (
+            <span className={shared.film}><ControllerFilm /></span>
+          ) : (
+            <span className={styles.model} aria-hidden="true">
+              <canvas width="480" height="360" ref={canvas} />
+              <span className={styles.poster} style={{ backgroundImage: `url(${project.preview})` }} />
+            </span>
+          )}
           <svg className={styles.arrow} aria-hidden="true" viewBox="0 0 20 12" fill="none" stroke="currentColor">
             <path d="M1 6h17m-5-5 5 5-5 5" />
           </svg>
         </button>
         <a className={styles.live} href={live} style={{ scrollMarginTop: start }} rel="noopener noreferrer" target="_blank"
           aria-label="Try it live · Controller Configurator, opens in a new tab">
-          <span className={shared.action}>Try it live</span>
+          {film && <span className={styles.reference}>Appendix A</span>}
+          <span className={shared.action}>{film ? project.title : "Try it live"}</span>
         </a>
       </div>
     </div>
   );
 }
 
-export function OptionC({ metrics, children }: { metrics: Metrics; children: React.ReactNode }) {
+type PaperProps = { metrics: Metrics; children: React.ReactNode; publication?: Metrics["education"]["links"][number] };
+
+export function OptionC(props: PaperProps) {
+  return <Paper {...props} film={false} />;
+}
+
+export function OptionE(props: PaperProps) {
+  return <Paper {...props} film />;
+}
+
+function Paper({ metrics, children, film, publication }: PaperProps & { film: boolean }) {
   const { education, em, width, inline, start } = metrics;
-  const left = inline && metrics.column > 8 * em;
-  const { thesis, label, href } = education.links[0];
+  const styles = film ? optionE : optionC;
+  const left = !film && inline && metrics.column > 8 * em;
+  const wide = film ? width >= 35 * em : inline;
+  const travel = film ? (wide ? .18 : .15) : (left ? -.32 : .32);
+  const { thesis, label, href, cover } = publication ?? education.links[0];
   const source = useRef<HTMLSpanElement>(null);
   const dismiss = useRef<(() => void) | undefined>(undefined);
   useEffect(() => () => dismiss.current?.(), []);
-  if (thesis?.id !== "master") return children;
+  if (!thesis || !cover) return children;
+  const appendix = thesis.id === "master";
 
   const pdf = href + "#page=" + thesis.entry;
   const read = async (event: MouseEvent<HTMLAnchorElement>) => {
@@ -234,9 +258,12 @@ export function OptionC({ metrics, children }: { metrics: Metrics; children: Rea
   };
 
   return (
-    <div className={styles.master} data-left={left || undefined} data-inline={inline || undefined} data-narrow={width < paper.PROGRAM_WIDTH * em || undefined}
+    <div className={styles.master} data-plain={!appendix || undefined} data-left={left || undefined} data-inline={wide || undefined} data-narrow={width < paper.PROGRAM_WIDTH * em || undefined}
       style={{
         "--meta": label.size + "px",
+        "--indent": film ? education.runs[0].x + "px" : undefined,
+        "--cover": cover.width + "px",
+        "--travel": film ? travel : undefined,
         "--unit": Math.min(em, width / 24) + "px",
         "--field": education.runs[0].size + "px",
         "--year": education.runs[1].size + "px",
@@ -255,7 +282,9 @@ export function OptionC({ metrics, children }: { metrics: Metrics; children: Rea
       </div>
       <div className={styles.caption}>
         <p>{thesis.title}</p>
-        <p>For Appendix A, I modeled the gamepad in Blender and built the {project.title} with Three.js.</p>
+        {appendix && (film
+          ? wide && <p>I modeled the controller in Blender and built the configurator in Three.js.</p>
+          : <p>For Appendix A, I modeled the gamepad in Blender and built the {project.title} with Three.js.</p>)}
       </div>
       <a className={styles.read} href={pdf} onClick={read} target="_blank" rel="noopener noreferrer"
         style={{ scrollMarginTop: start }} aria-haspopup="dialog" aria-label={`View thesis · ${thesis.field}, PDF in Polish`}>
@@ -272,7 +301,7 @@ export function OptionC({ metrics, children }: { metrics: Metrics; children: Rea
         <span className={shared.action}>{label.text}</span>
         <span className={styles.language}>PDF · PL</span>
       </a>
-      <Insert start={start} left={left} />
+      {appendix && <Insert start={start} left={left} page={film ? thesis.entry : undefined} travel={travel} />}
     </div>
   );
 }
