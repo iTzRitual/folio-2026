@@ -173,7 +173,8 @@ function TimingInput({ move, device, compact }: { move: TimingMove; device: Devi
 
 function Timing({ run, pins, device }: Page) {
   return <>
-    <p>Land on a rail to grind or slide automatically. In the air, {device === "pad"
+    <p>Rails and ledges catch automatically. Above a ramp, hold {device === "pad" ? "RT" : device === "touch" ? "Lip" : "the right mouse button or G"} to grind the lip.
+      To pick a truck, {device === "pad"
       ? "hold the right stick up to aim the nose or down to aim the tail."
       : device === "touch" ? "swipe up for the nose or down for the tail and hold."
       : "hold I to aim the nose or K to aim the tail. With the left mouse button held, drag up for the nose or down for the tail."}</p>
@@ -225,7 +226,9 @@ function Controls({ device }: { device: Device }) {
         <Control action="Kick / heel">{key("J")} {key("L")}</Control>
         <Control action="Shove / frontside">{key("U")} {key("O")}</Control>
       </>}
-      <Control action="Grind / slide">Land on a rail</Control>
+      <Control action="Grind / slide">Land on a rail or ledge</Control>
+      <Control action="Exit ramp">Hold {touch ? "Crouch" : key(pad ? "RB" : "Space")} over lip</Control>
+      <Control action="Grind lip">Hold {pad || touch ? <Lip device={device} /> : <><MouseButton right /> or {key("G")}</>} in air</Control>
       <Control action="Stall / wallride">Hold <Lip device={device} /></Control>
       <Control action="Drop in">Release <Lip device={device} /> at lip</Control>
       <Control action="Manual"><ManualBinding device={device} nose={false} /></Control>
@@ -239,7 +242,7 @@ function Controls({ device }: { device: Device }) {
       <Control action="Trick list">{touch ? "Tap Tricks" : key(pad ? "Menu" : "P")}</Control>
       <Control action="Exit">{pad ? <>{key("Menu")} then {key("B / ○")}</> : touch ? "Tap ×" : key("Esc")}</Control>
     </dl>
-    <p>Ride up a quarter or bowl at speed to air and return. Hold crouch over the lip to transfer onto the deck.
+    <p>Ride up a ramp or bowl at speed. Without a grind or exit input, you’ll land back on the ramp.
       Release crouch in the bottom curve for a speed boost.
       Retry takes you to the last safe spot or the red X if you set a marker.</p>
   </>;

@@ -2,6 +2,8 @@ import "./check-skate-gallery";
 import "./check-skate-rooftop";
 import "./check-skate-halfpipe";
 import "./check-skate-vert";
+import "./check-skate-transfer-out";
+import "./check-skate-lip-pose";
 import "./check-skate-alamosa";
 import "./check-skate-alamosa-entry";
 import "./check-skate-alamosa-loop";

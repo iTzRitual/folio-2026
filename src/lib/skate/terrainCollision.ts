@@ -155,7 +155,7 @@ export function resolveTerrain(surfaces: Surface[], b: SkateBoard, hull: BoardHu
       const cos = 1 / Math.hypot(1, gx, gz);
       const depth = rise * cos;
       if (depth <= lift) continue;
-      if (ramp.field && (depth > step || !slope) && y > ramp.field.height(p.x, p.z)) {
+      if (ramp.field && b.mode !== "grind" && (depth > step || !slope) && y > ramp.field.height(p.x, p.z)) {
         const wall = fieldWall(ramp.field, p, x, y, z);
         if (wall.distance > 0 && (depth > step || wall.distance < depth) &&
           (surface > p.y || wall.slope > SKATE.ride.transition.wallGrade)) {

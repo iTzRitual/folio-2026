@@ -21,7 +21,7 @@ export function takeoffPose(b: SkateBoard, heading: number) {
 }
 
 export function flightPose(park: Park, b: SkateBoard, start: Quaternion, rise: number, time: number,
-  spin: number, pitch: number, roll: number) {
+  spin: number, pitch: number, roll: number, rimWeight = 0) {
   const { gravity } = ride;
   const { smoothstep } = MathUtils;
   const { support, yaw } = b;
@@ -36,6 +36,7 @@ export function flightPose(park: Park, b: SkateBoard, start: Quaternion, rise: n
     approach = smoothstep(fall / (fall + remaining), 0, 1);
     const ground = surfacePose(park, b, yaw, support);
     tilt.slerp(frame(ground, yaw, target), approach);
+    if (rimWeight > 0) tilt.slerp(level, rimWeight);
   }
   normal.copy(up).applyQuaternion(tilt).multiplyScalar(BOARD_SHAPE.clearance);
   support.x = b.x + normal.x;

@@ -12,6 +12,7 @@ import { DeckContacts } from "./collision";
 import { canStall, DropIn } from "./dropIn";
 import { BoardFlip } from "./flip";
 import { flightPose, takeoffPose } from "./flightPose";
+import { approachCoping, catchCoping } from "./copingCatch";
 import { SkateInput, type SkateFlick } from "./input";
 import { BOARD_LENGTH, contains, createPark, insideSolid, type Park, type Ramp } from "./park";
 import { angleTo, axle, ride, spawnBoard, Trucks, underMonitor, type SkateBoard } from "./ride";
@@ -55,6 +56,9 @@ type Flight = {
   styled: boolean;
   nose: boolean;
   quarterAir: boolean;
+  transfer: boolean;
+  rimWeight: number;
+  assistUntil?: number;
   tapped?: boolean;
 };
 
@@ -106,6 +110,17 @@ export class SkateGame {
   }
 
   get balancing() { return this.board.mode === "manual" || this.board.mode === "grind"; }
+
+  get rampMove() {
+    const { board, flight, park } = this;
+    if (flight) {
+      if (flight.quarterAir && !flight.transfer && !flight.carryManual && !this.jump) return "air";
+      return;
+    }
+    if (board.mode !== "ride" || board.vy <= board.speed * SKATE_GRIND.lipAim.minClimb || board.wallRide || board.sliding) return;
+    const face = contact(park, board);
+    if (face && !face.halfpipe && transitionFrame(park, face, board, slopeAt(face, board))) return "climb";
+  }
 
   get grindPoint() {
     if (!this.rail) return;
@@ -342,7 +357,8 @@ export class SkateGame {
       }
     }
     const { dx, dz } = transition ?? slopeFrame(face, b);
-    if (transition) rise = launchTransition(b, transition, slope, rise, kind === "coast" && this.input.held("crouch"));
+    const transfer = !!transition && kind === "coast" && this.input.held("crouch");
+    if (transition) rise = launchTransition(b, transition, slope, rise, transfer);
     const along = this.rail ? this.rail.line.axis === "z" ? -Math.sin(b.heading) : Math.cos(b.heading)
       : Math.cos(b.heading) * dx - Math.sin(b.heading) * dz;
     const pitch = Math.atan(slope * along);
@@ -350,7 +366,7 @@ export class SkateGame {
       ? takeoffPose(b, b.heading + this.stance + this.slideAngle) : undefined;
     b.rim = undefined;
     this.flight = {
-      kind, face, slope, pitch, rise, nose, transition, departure,
+      kind, face, slope, pitch, rise, nose, transition, departure, transfer, rimWeight: 0,
       carryManual: b.mode === "manual" && kind !== "pop" && !this.manualLock,
       quarterAir: (face?.kind === "quarter" || !!transition) && Math.abs(pitch) > .65 && b.vy > 0,
       x: b.x, z: b.z, heading: b.heading, speed: b.speed, time: 0, styled: false,
@@ -472,6 +488,17 @@ export class SkateGame {
     this.touchDown(b.mode === "slide" ? this.slideImpact : 0);
   }
 
+  private aimCoping(flight: Flight) {
+    const { board, input } = this;
+    if (this.rampMove !== "air") return;
+    if (input.held("manual") || input.held("lip")) {
+      if (input.held("manual")) this.manualLock = true;
+      flight.assistUntil = flight.time + SKATE_GRIND.lipAim.commit;
+    }
+    if (board.vy >= 0 || !flight.assistUntil || flight.time > flight.assistUntil || input.brake) return;
+    return approachCoping(this.lines, board, flight.rimWeight > 0);
+  }
+
   private fly(flight: Flight) {
     const { board: b, park } = this;
     flight.time += dt;
@@ -482,6 +509,9 @@ export class SkateGame {
     b.y += b.vy * dt - .5 * ride.gravity * dt * dt;
     b.vy -= ride.gravity * dt;
     b.speed = Math.hypot(b.vx, b.vy, b.vz);
+    const aim = this.aimCoping(flight);
+    const step = dt / SKATE_GRIND.lipAim.alignTime;
+    flight.rimWeight = clamp(flight.rimWeight + (aim ? step : -step), 0, 1);
     const west = flight.face;
     if (west?.kind === "quarter" && west.left === park.bounds.left && b.x < west.left
       && b.x > west.left - axle && b.z >= west.back && b.z <= west.front && b.vy < 0 && b.y <= west.profile[0][1])
@@ -498,12 +528,14 @@ export class SkateGame {
         && Math.abs(b.z - r.z1) < .012 && b.y > (r.profile ? profileHeight(r.profile, b.x) : r.y) + .004);
     }
 
+    const coping = aim && !this.lockout && supported && !underMonitor(park, b)
+      ? catchCoping(aim.line, b, this.input, flight.heading) : undefined;
     if (this.flip) {
       this.flip.time += dt;
-      if (this.flip.complete || (touching && this.flip.catchable)) this.catchFlip(flight, this.flip);
+      if (this.flip.complete || ((touching || coping) && this.flip.catchable)) this.catchFlip(flight, this.flip);
       else if (touching) return this.bail();
     }
-    const rail = !this.jump && !this.flip && this.targetRail();
+    const rail = !this.jump && !this.flip && (coping ?? this.targetRail());
     if (!touching && !rail) return;
     const stationary = this.stationary(flight);
     if (flight.kind === "pop" && !flight.styled) this.scorePop(flight, stationary);
@@ -638,7 +670,7 @@ export class SkateGame {
     const sameHold = input.held("manual") && !input.pressed("manual");
     const balancing = board.mode === "manual" || flight?.carryManual;
     if (!sameHold) this.manualLock = false;
-    if (input.brake || (balancing && this.latched && input.pressed("manual"))) this.manualLock = true;
+    if (input.brake || (input.pressed("manual") && ((balancing && this.latched) || this.rampMove === "climb"))) this.manualLock = true;
     if (flight?.carryManual && (this.manualLock || (!this.latched && !sameHold))) flight.carryManual = false;
   }
 
@@ -668,7 +700,9 @@ export class SkateGame {
   private targetRail() {
     const b = this.board;
     if (this.lockout || !this.park.supported(b.x, b.z, b.y) || underMonitor(this.park, b)) return;
-    return catchGrind(this.lines, b, this.input, this.transfer === "wall", this.crosswise, this.stance);
+    const rail = catchGrind(this.lines, b, this.input, this.transfer === "wall", this.crosswise, this.stance);
+    if (this.flight?.quarterAir && rail?.line.kind === "coping") return;
+    return rail;
   }
 
   private lockRail(rail: Grind) {
@@ -759,7 +793,7 @@ export class SkateGame {
       const tuck = (nose ? -1 : 1) * (this.flip?.tuck ?? 0);
       if (departure) {
         flightPose(park, b, departure, rise, time, this.flip?.yaw ?? 0,
-          (pop * Math.cos(angle) + tuck) * forward, (this.flip?.roll ?? 0) * forward);
+          (pop * Math.cos(angle) + tuck) * forward, (this.flip?.roll ?? 0) * forward, this.flight.rimWeight);
         this.bank = b.roll;
         return;
       }

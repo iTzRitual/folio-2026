@@ -9,7 +9,6 @@ import { PadSampler } from "./padSampler";
 import { PARK_LANDINGS } from "./park";
 import { readRecord, SkateScore } from "./score";
 import { SkateSignal } from "./signal";
-import { contact } from "./surface";
 
 const { dropDuration, exitDuration, markerDuration } = SKATE.presentation;
 
@@ -89,7 +88,8 @@ export class SkateSession {
 
   get rideState() {
     const b = this.game.board;
-    const lip = this.usingPad ? "RT" : this.touch && !this.usingKeyboard ? "Lip" : "E";
+    const touch = this.touch && !this.usingKeyboard;
+    const lip = this.usingPad ? "RT" : touch ? "Lip" : "E";
     if (b.mode === "stall") return this.game.input.held("lip") ? `Release ${lip} to drop in` : `Tap ${lip} to drop in`;
     if (b.mode === "dropIn") return "Drop In";
     if (b.mode === "loop") return "Skylight";
@@ -98,8 +98,10 @@ export class SkateSession {
     if (b.braking) return "Brake";
     if (b.nitro) return "Nitro";
     if (b.pumpTime > 0) return "Pump";
-    if (b.mode === "ride" && b.vy > 0 && !this.game.input.charging && !this.game.input.held("lip") &&
-      contact(this.game.park, b)?.kind === "quarter") return `Hold ${lip} for drop in`;
+    const ramp = this.game.rampMove;
+    if (ramp === "air") return `Hold ${this.usingPad || touch ? lip : "RMB or G"} to grind`;
+    if (ramp === "climb" && !this.game.input.charging && !this.game.input.held("lip"))
+      return `Hold ${this.usingPad ? "RB" : touch ? "Crouch" : "Space"} to exit`;
     return b.boost > .25 ? "Boost" : "";
   }
 
