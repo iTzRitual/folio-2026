@@ -12,7 +12,7 @@ import { bowlStart } from "@/lib/skate/bowl";
 import { lineFrame, makeGrindLines } from "@/lib/skate/edges";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import { BoardHull } from "@/lib/skate/hull";
-import { atDepth, bowlBase, bowlEdge, bowlOuter, bowlSeam, deckFront, H, outline, X, Z } from "@/lib/skate/klodzkoPlan";
+import { apronEnd, atDepth, bowlBase, bowlEdge, bowlOuter, bowlSeam, deckFront, H, outline, X, Z } from "@/lib/skate/klodzkoPlan";
 import { bowlLanterns } from "@/lib/skate/bowlLanterns";
 import { createPark } from "@/lib/skate/park";
 import { bowlPoint, parkFrame, pipeFrame, ribs, skylight } from "@/lib/skate/pipePlan";
@@ -107,12 +107,17 @@ for (const path of outlines) for (const [u, w] of path) {
 
 for (const { ramp, faces } of park.terrain!.surfaces) {
   if (!ramp.bowl) continue;
-  for (const { x, z, dx, dz, length } of faces) {
+  for (const { x, y, z, dx, dz, length } of faces) {
     const midX = x + dx * length / 2, midZ = z + dz * length / 2;
     const edge = deckFront(midX);
     const rear = midZ < Z(0) ? Math.min(Math.abs(midX - atDepth(bowlSeam, midZ)), Math.abs(midZ - Z(bowl.back))) : Infinity;
-    const side = FRONT_BOWL && midZ >= Z(KLODZKO.depth) && midZ <= Z(bowl.forecourt.shoulder)
-      ? Math.abs(midX - X(bowl.apron.side)) : Infinity;
+    const side = FRONT_BOWL && midZ >= Z(KLODZKO.depth) && midZ <= Z(bowl.forecourt.turn)
+      ? Math.abs(midX - apronEnd) : Infinity;
+    if (FRONT_BOWL && Math.abs(midZ - Z(KLODZKO.depth)) < 1e-6) {
+      assert(midX >= X(KLODZKO.plaza.end) && midX <= X(KLODZKO.end.toe + KLODZKO.end.bank.run));
+      near(y, H(KLODZKO.plaza.height));
+      continue;
+    }
     assert(Math.min(Math.abs(midX - bowlEdge(midZ)), Math.abs(midZ - Z(0)), Math.abs(edge - midZ), rear, side) < 1e-6,
       `Hidden wall at ${(midX - X(0)) / unit}, ${(midZ - Z(0)) / unit}`);
   }
@@ -131,7 +136,7 @@ for (const [i, rib] of ribs.entries()) {
     near(pane.distance, skylight.radius, H(.001));
   }
 }
-for (let u = bowl.left + .33; u < bowl.apron.side; u += 1.143) for (let w = bowl.back + .347; w < bowl.front; w += 1.149) {
+for (let u = bowl.left + .33; X(u) < apronEnd; u += 1.143) for (let w = bowl.back + .347; w < bowl.front; w += 1.149) {
   const x = X(u), z = Z(w);
   if (x < bowlEdge(z) || x > atDepth(bowlSeam, z)) continue;
   assert(park.supported(x, z));
@@ -141,6 +146,16 @@ for (let u = bowl.left + .33; u < bowl.apron.side; u += 1.143) for (let w = bowl
     axial < skylight.left || axial > skylight.right || point.y < skylight.centerY);
   assert(hit);
   near(hit.point.y, park.groundHeight(x, z), H(.002));
+}
+if (FRONT_BOWL) {
+  for (const x of [1.71, 2.4, 3.61, 4.3, 6.85, 9.72, 10.74, 16, 28, 33.25, 34.01, 37]) {
+    for (const z of [14.03, 14.48, 15.18, 15.93, 16.72]) {
+      ray.set(new Vector3(X(x), 1, Z(z)), new Vector3(0, -1, 0));
+      const [hit] = ray.intersectObject(concrete);
+      assert(hit);
+      near(hit.point.y, park.groundHeight(X(x), Z(z)), H(.002));
+    }
+  }
 }
 for (let i = 0; i < 96; i++) {
   const angle = i * Math.PI / 48;

@@ -8,7 +8,7 @@ export type Tube = {
 export function railSections(rail: Rail, ground: (x: number, z: number) => number) {
   const { profile, width, bars, posts, z1: z } = rail;
   const tubes: Tube[] = [];
-  if (!profile || !bars || !posts || !width) return tubes;
+  if (!profile || !bars || posts === undefined || !width) return tubes;
   for (let k = 1; k < profile.length; k++) {
     const [x1, y1] = profile[k - 1], [x2, y2] = profile[k];
     for (let i = 0; i < bars; i++) {

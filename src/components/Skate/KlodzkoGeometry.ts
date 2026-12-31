@@ -231,6 +231,10 @@ function surface(model: Model, ramp: Ramp, floor = 0, joins: Ramp[] = []) {
       model.triangle(a[i - 1], b[i], a[i], true);
     }
   }
+  if (FRONT_BOWL && ramp.bowl && ramp.transition) {
+    return model.walls(ring, ring.map(v => v.clone().setY(floor)), paint.wall,
+      (a, b) => !(a.z === site.bounds.front && b.z === site.bounds.front || a.x === site.bounds.right && b.x === site.bounds.right));
+  }
   if (!floor || ring.some(v => v.y > floor))
     model.walls(ring, ring.map(v => v.clone().setY(floor)), ramp.rim === "step" ? paint.steel : paint.wall,
       (a, b) => joins.some(part => part !== ramp && joinedSide(part, a, b)));

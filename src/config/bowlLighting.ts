@@ -20,7 +20,7 @@ export const BOWL_LIGHTING = {
       target: [3.4, -bowl.north, 26.7], power: 74, range: 24, spread: 1.85,
     },
     {
-      x: bowl.apron.side + offset, z: 21.3, mount: Math.PI,
+      x: bowl.apron.side + offset, z: bowl.forecourt.shoulder, mount: Math.PI,
       target: [21.4, -bowl.west, 23.2], power: 76, range: 23, spread: 1.36,
     },
   ] : [

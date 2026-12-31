@@ -4,9 +4,10 @@ import "./check-skate-alamosa-loop";
 import "./check-skate-alamosa-camera";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
+import { SKATE_BOWL } from "@/config/skateBowl";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { ALAMOSA_DECK, FRONT_BOWL, SKATE_PIPE } from "@/config/skatePipe";
-import { apronHeight, bedHeight, outlines } from "@/lib/skate/alamosa";
+import { apronHeight, bedHeight, outlines, shoulderCrest } from "@/lib/skate/alamosa";
 import { bowlStart } from "@/lib/skate/bowl";
 import { SkateGame } from "@/lib/skate/game";
 import { BoardHull } from "@/lib/skate/hull";
@@ -44,7 +45,7 @@ for (const path of outlines) for (const [i, section] of path.entries()) {
   assert(Math.abs(rise) < .26 * Math.hypot(u - prevU, w - prevW), `Coping step at ${u}, ${w}`);
 }
 
-for (let i = 0; i <= 620; i++) {
+for (let i = 0; i <= (KLODZKO.alcove.deckEnd - .5) / .05; i++) {
   const x = .5 + i * .05;
   const join = apronFront(X(x));
   const below = park.groundHeight(X(x), join - H(.0001));
@@ -53,10 +54,26 @@ for (let i = 0; i <= 620; i++) {
   if (x >= plaza.block.left && x <= plaza.block.right) continue;
   const before = park.groundHeight(X(x), Z(depth - .0001));
   const after = park.groundHeight(X(x), Z(depth + .0001));
-  assert(Math.abs(before - after) < H(.001), `Street seam at ${x}`);
+  const expected = x > plaza.end ? Math.max(before, H(plaza.height)) : before;
+  assert(Math.abs(expected - after) < H(.001), `Street seam at ${x}`);
 }
 
-const lines = [1, 2.4, 4.55, 5.9, 7.5, 9.94, 12.5, 16, 19, 24.5, 26.8, 29.4, 30.9];
+const [, stop] = SKATE_BOWL.apron.knee;
+const height = (x: number, z: number) => park.groundHeight(X(x), Z(z));
+const runUp = (t: number) => depth + (stop - depth) * t;
+for (const t of [.1, .25, .5, .75, .9]) {
+  for (const x of [hip.toe, SKATE_BOWL.shoulder.low, plaza.left]) {
+    assert(Math.abs(height(x, runUp(t)) - t * height(x, stop)) < H(.001));
+  }
+  const corner = hip.toe + (shoulderCrest - hip.toe) * t;
+  const stair = plaza.left + (plaza.start - plaza.left) * t;
+  for (const x of [corner, stair]) {
+    assert(Math.abs(height(x, runUp(t) - .0001) - height(x, runUp(t) + .0001)) < H(.001));
+  }
+  assert(Math.abs(height(stair, runUp(t)) - H(plaza.height * t)) < H(.001));
+}
+
+const lines = [1, 2.4, 4.55, 5.9, 7.5, 9.94, 12.5, 16, 19, 33.4, 34.45, 35.25, 37.4];
 for (const x of lines) for (const sign of [-1, 1]) {
   const underArch: boolean = Math.abs(x - SKATE_PIPE.x) < SKATE_PIPE.length / 2;
   const stop = underArch ? 15.78 : 17.05;
@@ -83,6 +100,53 @@ for (const x of lines) for (const sign of [-1, 1]) {
   assert(sign * (b.z - target) >= 0, label);
 }
 
+const rail = park.rails.find(r => r.name === "Plaza Rail");
+assert(rail && rail.x1 > X(plaza.block.right) && rail.x2 - rail.x1 > H(9));
+assert.equal(rail.z1, Z(depth));
+assert.equal(rail.z2, rail.z1);
+assert(rail.y > H(plaza.height) && rail.y < H(plaza.height + .025));
+
+for (const x of [26.5, 28, 30.5]) {
+  for (const crossing of ["roll", "ollie", "drop"]) {
+    const sign = crossing === "drop" ? -1 : 1;
+    const spawn = { x: X(x), z: Z(depth - sign * 1.3), yaw: -sign * Math.PI / 2 };
+    const game = new SkateGame({ ...park, spawn }, () => {});
+    const b = game.board;
+    Object.assign(b, { speed: cruise, vz: sign * cruise });
+    game.input.set("up", true);
+    if (crossing === "ollie") game.input.flick("ollie");
+    let airborne = false;
+    for (let i = 0; i < 55; i++) {
+      game.update(tick);
+      airborne ||= b.mode === "air";
+      assert(b.mode === "ride" || b.mode === "air");
+    }
+    assert.equal(b.mode, "ride");
+    assert.equal(airborne, crossing !== "roll");
+    assert.equal(b.z > Z(depth), crossing === "ollie");
+    assert(Math.abs(b.y - (crossing === "ollie" ? H(plaza.height) : 0)) < H(.001));
+  }
+}
+
+for (const reverse of [false, true]) {
+  const start = bowlStart("rail")!;
+  const spawn = reverse ? { ...start, x: rail.x2 - (start.x - rail.x1), yaw: Math.PI } : start;
+  const game = new SkateGame({ ...park, spawn }, () => {});
+  game.input.set("up", true);
+  let length = 0;
+  for (let i = 0; i < 150; i++) {
+    if (i === 30) game.input.set("jump", true);
+    if (i === 50) game.input.flick("ollie");
+    const { x } = game.board;
+    game.update(tick);
+    if (game.board.mode !== "grind") continue;
+    const point = game.grindPoint;
+    assert(point && point.z === rail.z1 && point.y === rail.y);
+    length += (game.board.x - x) * (reverse ? -1 : 1);
+  }
+  assert(length > H(1.5));
+}
+
 const spawn = bowlStart("plaza")!;
 const run = new SkateGame({ ...park, spawn }, () => {});
 run.input.set("up", true);
@@ -98,4 +162,4 @@ for (let i = 0; i < 360; i++) {
 }
 assert(entered);
 
-console.log("PASS: Front plaza, shoulder, unchanged basin, 26 two-way runs and diagonal drop-in.");
+console.log("PASS: Front plaza, mitred banks, roll-ins, ollies, drops, two-way grinds and unchanged basin.");

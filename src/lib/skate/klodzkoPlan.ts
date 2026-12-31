@@ -195,11 +195,11 @@ export const returnWall: Profile = Array.from({ length: 41 }, (_, i) => {
 });
 
 const landing = X(bowl.join), lip = X(bowl.join + bowl.apron.straight), endX = X(site.plaza.left);
-const side = X(bowl.apron.side);
+export const apronEnd = X(FRONT_BOWL ? alcove.deckEnd : bowl.apron.side);
 const { rear: recess, apron, forecourt } = bowl;
 const apronCut: PlanPoint[] = [
-  [Z(depth), landing + H(apron.inset)], [Z(apron.knee[1]), X(apron.knee[0])],
-  [Z(FRONT_BOWL ? forecourt.crest : bowl.front), side],
+  [Z(depth), landing + H(apron.inset)], [Z(apron.knee[1]), X(FRONT_BOWL ? west.at(hip.run, depth) : apron.knee[0])],
+  [Z(FRONT_BOWL ? forecourt.crest : bowl.front), apronEnd],
 ];
 const bowlRear: PlanPoint[] = Array.from({ length: apron.steps + 1 }, (_, i) => {
   const t = i / apron.steps;
@@ -218,8 +218,13 @@ export const bowlOuter: PlanPoint[] = [
   }),
 ];
 export const bowlEdge = (z: number) => atDepth(bowlOuter, z);
-const frontArc: PlanPoint[] = FRONT_BOWL ? Array.from({ length: apron.steps + 1 }, (_, i) => {
-  const t = i / apron.steps;
+const frontArc: PlanPoint[] = FRONT_BOWL ? Array.from({ length: apron.steps * 2 + 1 }, (_, i) => {
+  if (i < apron.steps) {
+    const t = i / apron.steps;
+    return point(alcove.deckEnd + (apron.side - alcove.deckEnd) * t * t * (3 - 2 * t),
+      forecourt.turn + (forecourt.shoulder - forecourt.turn) * t);
+  }
+  const t = (i - apron.steps) / apron.steps;
   return point(apron.side + (forecourt.tip - apron.side) * t * t, forecourt.shoulder + (bowl.front - forecourt.shoulder) * t);
 }) : [];
 const shoulder: PlanPoint[] = FRONT_BOWL ? frontArc.map(([x, z]): PlanPoint => [z, x]).reverse()
@@ -236,25 +241,19 @@ export function deckFront(x: number) {
 
 const turn: PlanPoint[] = returnWall.map(([u, h]): PlanPoint => [H(h), X(west.at(u, depth))]).reverse();
 export function apronFront(x: number) {
-  return FRONT_BOWL || x < side ? atDepth(apronCut, x) : deckFront(x);
+  return FRONT_BOWL || x < apronEnd ? atDepth(apronCut, x) : deckFront(x);
 }
 
 const stations = Array.from(new Set([...apronCut, ...turn, ...shoulder].map(([, x]) => x))).sort((a, b) => a - b);
-const cornerProfile: Profile = stations.filter(x => x <= turn.at(-1)![1])
+export const cornerProfile: Profile = stations.filter(x => x <= turn.at(-1)![1])
   .map(x => [x, x <= turn[0][1] ? H(hip.height) : atDepth(turn, x)]);
 const { plaza } = site;
-function plazaSlope(start: number, end: number, up: boolean): Profile {
-  return Array.from({ length: site.blendSegments + 1 }, (_, i) => {
-    const t = i / site.blendSegments;
-    return [X(start + (end - start) * t), H(plaza.height * (up ? t : 1 - t))];
-  });
-}
 export const apronProfile: Profile = FRONT_BOWL ? [
   ...cornerProfile,
   ...Array.from({ length: forecourt.divisions - 1 }, (_, i): PlanPoint => [
-    X(hip.toe + (plaza.left - hip.toe) * (i + 1) / forecourt.divisions), 0,
+    X(hip.toe + (bowl.shoulder.low - hip.toe) * (i + 1) / forecourt.divisions), 0,
   ]),
-  ...plazaSlope(plaza.left, plaza.start, true), ...plazaSlope(plaza.end, plaza.right, false), [side, 0],
+  [X(bowl.shoulder.low), 0], [X(plaza.left), 0], [X(plaza.start), H(plaza.height)], [apronEnd, H(plaza.height)],
 ] : cornerProfile;
 
 const joinLine: PlanPoint[] = FRONT_BOWL
@@ -321,16 +320,16 @@ export function stripBox(profile: Profile, bend: Bend) {
 }
 
 export const frontPerimeter: PlanPoint[] = [
-  ...bowlOuter, ...frontArc.slice().reverse(), [side, Z(forecourt.crest)],
+  ...bowlOuter, ...frontArc.slice().reverse(), [apronEnd, Z(forecourt.crest)],
 ];
 export const bowlBase: PlanPoint[] = FRONT_BOWL ? [
-  ...frontPerimeter, [side, Z(depth)], ...westRim.slice().reverse(),
+  ...frontPerimeter, [apronEnd, Z(depth)], ...westRim.slice().reverse(),
 ] : [
-  ...bowlOuter, [side, Z(bowl.front)], [side, origin.z], [landing, origin.z], ...bowlRear.slice().reverse(),
+  ...bowlOuter, [apronEnd, Z(bowl.front)], [apronEnd, origin.z], [landing, origin.z], ...bowlRear.slice().reverse(),
 ];
 
-const streetEdge: PlanPoint[] = FRONT_BOWL ? [...westRim, [side, Z(depth)]] : [
-  [side, origin.z], ...stations.filter(x => x >= side).map((x): PlanPoint => [x, deckFront(x)]),
+const streetEdge: PlanPoint[] = FRONT_BOWL ? westRim : [
+  [apronEnd, origin.z], ...stations.filter(x => x >= apronEnd).map((x): PlanPoint => [x, deckFront(x)]),
 ];
 export const boundary: PlanPoint[] = [
   ...streetEdge,

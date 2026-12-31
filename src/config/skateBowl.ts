@@ -16,8 +16,13 @@ export const SKATE_BOWL = {
     inset: layout.inset, sweepStart: layout.sweepStart, sweepEnd: layout.sweepEnd,
   },
   forecourt: {
-    backLeft: -5.75, flank: 17, crest: 16.85, shoulder: 25, tip: 6, divisions: 32,
-    start: { x: 14, z: 11.5, yaw: -141 * Math.PI / 180 },
+    backLeft: -5.75, flank: 17, crest: 16.85, turn: 17.85, shoulder: 25, tip: 6, divisions: 32,
+    rail: { width: .075, rise: .012, clearance: .12 },
+    starts: {
+      plaza: { x: 14, z: 11.5, yaw: -141 * Math.PI / 180 },
+      rail: { x: 24.4, z: 14.16, yaw: 0 },
+      hip: { x: 7.56, z: 11.3, yaw: -Math.PI / 2 },
+    },
   },
   shoulder: { from: -10.6, high: -7.3, low: 6.85, back: 18.1, front: 22.4 },
   deck: ALAMOSA_DECK,

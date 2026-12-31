@@ -1,6 +1,8 @@
 import { CanvasTexture } from "three";
 import { BOWL_LIGHTING } from "@/config/bowlLighting";
 import { SKATE_BOWL } from "@/config/skateBowl";
+import { FRONT_BOWL } from "@/config/skatePipe";
+import { shoulderCrest } from "@/lib/skate/alamosa";
 import { bowlFinish } from "./BowlFinish";
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import type { Course, PlanPoint } from "@/lib/skate/course";
@@ -35,6 +37,17 @@ export function concreteMap(park: Course) {
     pen.stroke();
   }
   bowlFinish(pen);
+  if (FRONT_BOWL) {
+    const crest = SKATE_BOWL.apron.knee[1];
+    pen.save();
+    pen.globalAlpha = .68;
+    seam(west.at(site.hip.run, site.hip.pad[1]), site.hip.pad[1], shoulderCrest, crest);
+    seam(shoulderCrest, crest, site.hip.toe, depth);
+    seam(shoulderCrest, crest, plaza.start, crest);
+    seam(plaza.start, crest, plaza.left, depth);
+    seam(plaza.start, crest, plaza.start, plaza.stairs.front + plaza.hubba.width);
+    pen.restore();
+  }
   for (const x of [roller.left, roller.right, pyramid.left, pyramid.right]) seam(x, 0, x, plaza.foot);
   for (const x of [6.54, plaza.left, plaza.right]) seam(x, x === 6.54 ? 0 : plaza.foot, x, depth);
   for (const x of [14.2, 18.8]) seam(x, plaza.crest, x, depth);

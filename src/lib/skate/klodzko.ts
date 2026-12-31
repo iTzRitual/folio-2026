@@ -1,5 +1,6 @@
 import { addBowl } from "./bowl";
 import { SKATE_BOWL } from "@/config/skateBowl";
+import { FRONT_BOWL } from "@/config/skatePipe";
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import { atDepth, clip, east, gallery, galleryStrips, H, join, megaLip, mini, nitroStrip, onBowlReturn, outline, pipe, radialBump, returnWall, streetlights, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
 import { profileHeight, profileSegment } from "./course";
@@ -257,7 +258,7 @@ export function createKlodzko(): Course {
   const split = Math.round((tallCurve.length - 1) * end.split);
   const common = tallCurve.slice(0, split + 1);
   add(1, "bank", "x", rollIn(common, end.channel), end.width, vertStart);
-  add(1, "bank", "x", rollIn(common, end.bank), vertEnd, depth);
+  const eastBank = add(1, "bank", "x", rollIn(common, end.bank), vertEnd, depth);
   const extensionCurve = arc(end.toe, end.vertRun, end.vertHeight).map(([x, y], i, curve): Point => {
     if (i <= split) return tallCurve[i];
     const t = (i - split) / (curve.length - 1 - split);
@@ -345,13 +346,17 @@ export function createKlodzko(): Course {
   edge("High Ledge", rear, 1);
   edge("High Ledge", rear, -1);
 
-  addBowl(ramps, edges);
+  const farLip = addBowl(ramps, edges, eastBank);
   const rails = [
     fence("Flat Rail", 5.29, flat(9.36, 13.52, .38), 5, 0),
     fence("Pad Rail", pyramid.z + .06, flat(pyramid.left, pyramid.right, .83), 6, pyramid.height, 1, .085),
     fence("A-Frame Rail", 1.61, [[middle, .82], [pyramid.right - pyramid.shoulder, .4], [23.07, .4]], 4, 0),
     fence("Down Rail", 11.39, [[21.16, .95], [stop, .95], [right, .41]], 6, 0),
   ];
+  if (FRONT_BOWL && farLip !== undefined) {
+    const { width, rise, clearance } = SKATE_BOWL.forecourt.rail;
+    rails.push(fence("Plaza Rail", depth, flat(block.right + clearance, (farLip - X(0)) / unit - clearance, height + rise), 0, height, 1, width));
+  }
   return {
     ramps, rails, edges, boosts: [nitroStrip, ...galleryStrips], supported: outline, wallRide: () => false,
     bounds: { ...site.bounds, front: Z(SKATE_BOWL.front) },
