@@ -84,5 +84,9 @@ export function bowlMesh() {
   fill(corner.map(([u, w]) => vertex(u, apronHeight(u, w), w, true)), hole, true);
 
   const positions = local.map(v => v.set(X(x + v.x), H(v.y), Z(z + v.z)));
-  return { positions, triangles };
+  const pipeEdges = {
+    near: [mouths[0][0].at(-1)!, mouths[1][1].at(-1)!],
+    far: [mouths[0][1].at(-1)!, mouths[1][0].at(-1)!],
+  } as const;
+  return { positions, triangles, pipeEdges };
 }

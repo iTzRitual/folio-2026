@@ -18,12 +18,15 @@ class Model {
   private positions: number[] = [];
   private colors: number[] = [];
   private indices: number[] = [];
+  private projection = new Map<number, number>();
   private tint = new Color();
 
-  add(v: Vector3, color: string, light = 1) {
+  add(v: Vector3, color: string, light = 1, projectZ?: number) {
     this.tint.set(color).multiplyScalar(light);
     this.colors.push(this.tint.r, this.tint.g, this.tint.b);
-    return this.positions.push(v.x, v.y, v.z) / 3 - 1;
+    const index = this.positions.push(v.x, v.y, v.z) / 3 - 1;
+    if (projectZ !== undefined) this.projection.set(index, projectZ);
+    return index;
   }
 
   triangle(a: number, b: number, c: number, top = false) {
@@ -96,9 +99,10 @@ class Model {
     const bounds = area ?? { ...site.bounds, front: Z(SKATE_BOWL.front) };
     const back = area?.back ?? site.alcove.back;
     for (let i = 0; i < normals.count; i++) {
-      if (normals.getY(i) > 0) {
+      const z = this.projection.get(i);
+      if (z !== undefined || normals.getY(i) > 0) {
         uv[2 * i] = (this.positions[3 * i] - bounds.left) / (bounds.right - bounds.left);
-        uv[2 * i + 1] = (bounds.front - this.positions[3 * i + 2]) / (bounds.front - back);
+        uv[2 * i + 1] = (bounds.front - (z ?? this.positions[3 * i + 2])) / (bounds.front - back);
       }
       const light = 1.06 + normals.getX(i) * -.4 - normals.getZ(i) * .28;
       colors.setXYZ(i, colors.getX(i) * light, colors.getY(i) * light, colors.getZ(i) * light);
@@ -186,16 +190,19 @@ function surface(model: Model, ramp: Ramp, floor = 0, joins: Ramp[] = []) {
   const color = paint[ramp.finish!];
   const { shade, falloff } = SKATE_BOWL.finish;
   if (ramp.field) {
-    const { positions, triangles } = ramp.field;
+    const { positions, triangles, pipeEdges } = ramp.field;
+    const spring = new Set([...pipeEdges.near, ...pipeEdges.far]);
     const deck = H(SKATE_BOWL.deck);
-    const ids = positions.map(({ x, y, z }) => {
-      const top = y >= deck;
+    const ids = positions.map(({ x, y, z }, i) => {
+      const joint = spring.has(i);
+      const top = y >= deck && !joint;
       const ao = MathUtils.lerp(shade, 1, MathUtils.smoothstep(y, deck - H(SKATE_BOWL.east), deck));
-      return model.add(new Vector3(x, y, z), top ? paint.deck : paint.bank, ao);
+      return model.add(new Vector3(x, y, z), top ? paint.deck : paint.bank, ao, joint ? z : undefined);
     });
     for (let i = 0; i < triangles.length; i += 3) {
       model.triangle(ids[triangles[i]], ids[triangles[i + 1]], ids[triangles[i + 2]]);
     }
+    buildSkylight(model, ids, pipeEdges);
     return model.walls(ring, ring.map(v => v.clone().setY(floor)), paint.wall,
       (a, b) => a.x !== ramp.left && b.x !== ramp.left);
   }
@@ -266,7 +273,6 @@ export function klodzkoGeometry(course: Course) {
     else if (ramp.base[0] && course.gallery) surface(gallery, ramp, course.gallery.top);
     else surface(stages[ramp.drop], ramp, 0, joins);
   }
-  buildSkylight(stages[4]);
   hardware(stages.at(-1)!, gallery, course);
   return {
     base: base.geometry(), stages: stages.map(stage => stage.geometry()),

@@ -1,18 +1,19 @@
 import { BufferGeometry, Float32BufferAttribute, MathUtils, Vector3 } from "three";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { ALAMOSA_DECK, SKATE_PIPE } from "@/config/skatePipe";
+import type { TerrainField } from "@/lib/skate/course";
 import { H } from "@/lib/skate/klodzkoPlan";
 import { ribs, shellThickness, skylight } from "@/lib/skate/pipePlan";
 
 type Model = {
-  add(point: Vector3, color: string, light?: number): number;
+  add(point: Vector3, color: string, light?: number, projectZ?: number): number;
   triangle(a: number, b: number, c: number): void;
   quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: string, shade?: number): void;
 };
 
 const { concrete: paint, shadow } = KLODZKO;
 const { z: axis, radius, centerY, left: startX, right: endX } = skylight;
-const { opening, segments, thickness, bevel, joint, shade } = SKATE_PIPE.shell;
+const { opening, segments, thickness, bevel, shade } = SKATE_PIPE.shell;
 const side = Math.acos((H(ALAMOSA_DECK) - centerY) / radius);
 
 function point(angle: number, axial: number, depth = 0) {
@@ -21,17 +22,20 @@ function point(angle: number, axial: number, depth = 0) {
   return new Vector3(axial, y, axis - r * Math.sin(angle));
 }
 
-export function buildSkylight(model: Model) {
+export function buildSkylight(model: Model, ids: number[], edges: TerrainField["pipeEdges"]) {
   function face(a: number, b: number, axial: number, end: number, inner: boolean) {
     const count = Math.round(segments * (b - a) / side);
     const depth = inner ? 0 : 1;
     const color = inner ? paint.bank : paint.deck;
+    const near = inner && a === -side;
+    const far = inner && b === side;
+    const projectZ = near || far ? point(near ? a : b, axial).z : undefined;
     let left = 0, right = 0;
     for (let i = 0; i <= count; i++) {
       const angle = MathUtils.lerp(a, b, i / count);
-      const light = inner ? 1 - shade * Math.cos(angle) : 1;
-      const u = model.add(point(angle, inner ? axial : end, depth), color, light);
-      const v = model.add(point(angle, inner ? end : axial, depth), color, light);
+      const joint = near && !i ? edges.near : far && i === count ? edges.far : null;
+      const u = joint ? ids[joint[0]] : model.add(point(angle, inner ? axial : end, depth), color, 1, projectZ);
+      const v = joint ? ids[joint[1]] : model.add(point(angle, inner ? end : axial, depth), color, 1, projectZ);
       if (i) {
         model.triangle(left, u, v);
         model.triangle(left, v, right);
@@ -43,7 +47,7 @@ export function buildSkylight(model: Model) {
 
   function edge(a: number, b: number, axial: number, near: boolean) {
     const count = Math.round(segments * (b - a) / side);
-    const lip = bevel / thickness, seam = joint / thickness;
+    const lip = bevel / thickness;
     const trim = axial === startX || axial === endX;
     for (let i = 0; i < count; i++) {
       const u = MathUtils.lerp(a, b, (near ? i : i + 1) / count);
@@ -53,8 +57,7 @@ export function buildSkylight(model: Model) {
       }
       if (trim) {
         strip(0, lip, paint.lip);
-        strip(lip, 1 - lip - seam, paint.tread);
-        strip(1 - lip - seam, 1 - lip, paint.edge);
+        strip(lip, 1 - lip, paint.tread);
         strip(1 - lip, 1, paint.lip);
       } else strip(0, 1, paint.wall);
     }
@@ -120,7 +123,13 @@ export function paintSkylight(pen: CanvasRenderingContext2D) {
     return { dx: shadow.x * h, solid: Math.abs(z - h * reach) >= (radius + casts) * Math.sin(opening) };
   };
   pen.save();
-  pen.fillStyle = `rgba(15,20,39,${shade * 1.28})`;
+  const falloff = pen.createLinearGradient(0, axis - radius, 0, axis + radius);
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const strength = MathUtils.smoothstep(1 - Math.abs(2 * t - 1), .04, .54);
+    falloff.addColorStop(t, `rgba(15,20,39,${shade * strength})`);
+  }
+  pen.fillStyle = falloff;
   pen.beginPath();
   const steps = segments * 4;
   for (let i = 0; i < steps; i++) {
@@ -139,11 +148,11 @@ export function paintSkylight(pen: CanvasRenderingContext2D) {
   pen.fill();
   const step = H(SKATE_PIPE.shell.flare);
   for (const sign of [-1, 1]) {
-    const w = axis + sign * radius;
-    const to = w + sign * step * 1.85;
+    const w = axis + sign * (radius + step);
+    const to = w + sign * step;
     const grad = pen.createLinearGradient(0, w, 0, to);
-    grad.addColorStop(0, "rgba(10,18,36,.48)");
-    grad.addColorStop(.65, "rgba(10,18,36,.27)");
+    grad.addColorStop(0, "rgba(10,18,36,.21)");
+    grad.addColorStop(.65, "rgba(10,18,36,.05)");
     grad.addColorStop(1, "transparent");
     pen.fillStyle = grad;
     pen.fillRect(startX, w, endX - startX, to - w);

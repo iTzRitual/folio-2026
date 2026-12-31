@@ -7,7 +7,7 @@ export const SKATE_PIPE = {
   shell: {
     thickness: .19, flare: .79, flareAngle: .74, opening: Math.PI / 4,
     windows: 8, rim: .23, rib: .226,
-    segments: 48, bevel: .018, joint: .01, shade: .29, contact: .2,
+    segments: 48, bevel: .018, shade: .29, contact: .2,
   },
   ride: {
     approach: 5, entry: .065, cone: .54, align: 6, steer: .54, exit: 7.45,

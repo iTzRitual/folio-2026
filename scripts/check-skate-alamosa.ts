@@ -18,7 +18,7 @@ import { supportPose } from "@/lib/skate/support";
 const park = createPark(false);
 const { base, gallery, stages, rooftop } = klodzkoGeometry(park);
 const material = new MeshBasicMaterial({ side: DoubleSide });
-const concrete = new Mesh(stages[0], material), roof = new Mesh(stages[4], material);
+const concrete = new Mesh(stages[0], material);
 const slab = new Mesh(base, material);
 const glass = createSkylightGlass();
 const ray = new Raycaster();
@@ -88,11 +88,11 @@ for (const { ramp, faces } of park.terrain!.surfaces) {
 }
 for (const [i, rib] of ribs.entries()) {
   ray.set(new Vector3(rib.center, skylight.centerY, skylight.z), new Vector3(0, 1, 0));
-  const [hit] = ray.intersectObject(roof);
+  const [hit] = ray.intersectObject(concrete);
   near(hit.distance, skylight.radius, H(.003));
   if (i === 0) continue;
   ray.ray.origin.x = (ribs[i - 1].end + rib.start) / 2;
-  assert.equal(ray.intersectObject(roof).length, 0);
+  assert.equal(ray.intersectObject(concrete).length, 0);
   for (let j = -11; j <= 11; j++) {
     const angle = pipe.shell.opening * j / 12;
     ray.ray.direction.set(0, Math.cos(angle), -Math.sin(angle));
@@ -103,16 +103,31 @@ for (const [i, rib] of ribs.entries()) {
 for (let u = -17.51; u < bowl.join - pipe.x; u += 1.143) for (let w = -15.377; w < 11.5; w += 1.149) {
   const x = east(u), z = south(w);
   ray.set(new Vector3(x, 1, z), new Vector3(0, -1, 0));
-  const [hit] = ray.intersectObjects([slab, concrete]);
+  const hit = ray.intersectObjects([slab, concrete]).find(({ point }) =>
+    x < skylight.left || x > skylight.right || point.y < skylight.centerY);
   assert(hit);
   near(hit.point.y, park.groundHeight(x, z), H(.002));
 }
 for (let i = 0; i < 96; i++) {
   const angle = i * Math.PI / 48;
   ray.set(new Vector3(skylight.x, skylight.centerY, skylight.z), new Vector3(0, Math.cos(angle), -Math.sin(angle)));
-  const [hit] = ray.intersectObjects([concrete, roof]);
+  const [hit] = ray.intersectObject(concrete);
   assert(hit);
   near(hit.distance, skylight.radius, H(.001));
+}
+for (const sign of [-1, 1]) {
+  const side = Math.acos((H(bowl.deck) - skylight.centerY) / skylight.radius);
+  const [above, below] = [-.0005, .0005].map(offset => {
+    const angle = sign * (side + offset);
+    ray.set(new Vector3(skylight.x, skylight.centerY, skylight.z), new Vector3(0, Math.cos(angle), -Math.sin(angle)));
+    const [hit] = ray.intersectObject(concrete);
+    near(hit.distance, skylight.radius, H(.001));
+    return hit;
+  });
+  const sides = [above, below].map(({ face }) => [face!.a, face!.b, face!.c]);
+  assert.equal(sides[0].filter(id => sides[1].includes(id)).length, 2);
+  assert(above.normal!.angleTo(below.normal!) < .003);
+  assert(above.uv!.distanceTo(below.uv!) < 1e-5);
 }
 for (const u of [-4.875, -2, 0, 4.875]) for (let i = -46; i <= 46; i++) {
   const angle = i * Math.PI / 96;

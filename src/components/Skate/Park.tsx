@@ -79,7 +79,7 @@ function Drop({ time, index, geometry, map, rider, rooftop, paint }: {
   return <mesh ref={body} geometry={geometry} raycast={noRaycast}>
     <meshStandardMaterial defines={playfieldDefines} transparent={!!rider} vertexColors map={index < 4 ? map ?? null : null} metalness={metal ? .3 : 0} roughness={metal ? .34 : 1} />
     {index === 1 && <NitroStrip paint={paint} />}
-    {index === 4 && <SkylightGlass />}
+    {index === 0 && <SkylightGlass />}
     {rooftop && <mesh ref={secrets} geometry={rooftop} raycast={noRaycast} renderOrder={1}>
       <meshStandardMaterial transparent vertexColors roughness={.95} map={map} />
       <NitroStrip paint={paint} upper />

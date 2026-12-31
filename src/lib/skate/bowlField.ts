@@ -7,7 +7,7 @@ let cached: TerrainField | undefined;
 
 export function bowlField(): TerrainField {
   if (cached) return cached;
-  const { positions, triangles } = bowlMesh();
+  const { positions, triangles, pipeEdges } = bowlMesh();
   const pitch = H(bowl.cell), left = X(bowl.left), back = Z(0), rim = H(bowl.deck);
   const width = Math.ceil((X(bowl.join) - left) / pitch) + 1;
   const height = Math.ceil(H(bowl.front) / pitch) + 1;
@@ -94,5 +94,5 @@ export function bowlField(): TerrainField {
     }
     return path;
   }
-  return cached = { positions, triangles, sample, profile, height: value };
+  return cached = { positions, triangles, pipeEdges, sample, profile, height: value };
 }

@@ -6,6 +6,7 @@ export type Frame = { u: number; dx: number; dz: number };
 export type TerrainField = {
   positions: readonly { x: number; y: number; z: number }[];
   triangles: readonly number[];
+  pipeEdges: Record<"near" | "far", readonly [number, number]>;
   height(x: number, z: number): number;
   sample(x: number, z: number): Frame & { height: number; slope: number };
   profile(x: number, z: number): Profile;
