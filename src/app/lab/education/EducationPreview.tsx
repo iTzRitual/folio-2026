@@ -10,7 +10,7 @@ import type { Publication } from "@/lib/qualificationsLayout";
 import { Appendix } from "./Appendix";
 import { OptionA } from "./OptionA";
 import { OptionB } from "./OptionB";
-import { OptionC, OptionE } from "./OptionC";
+import { OptionC, OptionE, OptionF } from "./OptionC";
 import { educationMetrics, type Metrics } from "./layoutMetrics";
 import styles from "./education.module.css";
 
@@ -117,13 +117,13 @@ function Degree({ publication, metrics, end }: { publication: Publication; metri
   );
 }
 
-const options = { a: OptionA, b: OptionB, c: OptionC, e: OptionE };
-const layouts = { before: "Before", after: "After", a: "A", b: "B", c: "C", d: "D", e: "E" };
+const options = { a: OptionA, b: OptionB, c: OptionC, e: OptionE, f: OptionF };
+const layouts = { before: "Before", after: "After", a: "A", b: "B", c: "C", d: "D", e: "E", f: "F" };
 type Layout = keyof typeof layouts;
 
 function selectedLayout(): Layout {
   const name = new URLSearchParams(location.search).get("v")?.toLowerCase();
-  return name && Object.hasOwn(layouts, name) ? name as Layout : "e";
+  return name && Object.hasOwn(layouts, name) ? name as Layout : "f";
 }
 
 function Education({ metrics, layout }: { metrics: Metrics; layout: Layout }) {
@@ -143,8 +143,8 @@ function Education({ metrics, layout }: { metrics: Metrics; layout: Layout }) {
           const thesis = publication.thesis?.id === "master";
           return (
             <article key={publication.href} aria-label={publication.thesis?.degree}>
-              {layout === "e" ? <OptionE metrics={metrics} publication={publication}>{degree}</OptionE>
-                : thesis && Variant ? <Variant metrics={metrics}>{degree}</Variant> : degree}
+              {Variant && (thesis || layout === "e" || layout === "f")
+                ? <Variant metrics={metrics} publication={publication}>{degree}</Variant> : degree}
               {thesis && !Variant && <Appendix metrics={metrics} visible={layout !== "before"} film={layout === "d"} />}
             </article>
           );
@@ -158,7 +158,7 @@ export function EducationPreview() {
   const surface = useRef<HTMLDivElement>(null);
   const ready = useFontsReady();
   const [metrics, setMetrics] = useState<Metrics | null>(null);
-  const [layout, setLayout] = useState<Layout>("e");
+  const [layout, setLayout] = useState<Layout>("f");
 
   useEffect(() => {
     const read = () => setLayout(selectedLayout());

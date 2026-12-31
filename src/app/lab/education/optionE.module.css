@@ -278,3 +278,49 @@
   outline: 2px solid #1263bb;
   outline-offset: -3px;
 }
+
+.master[data-rail] {
+  --slot: var(--actions, min(34%, 8em));
+  grid-template-areas: "record insert" "caption read";
+  grid-template-columns: minmax(0, 1fr) var(--slot);
+  grid-template-rows: auto auto;
+  align-items: start;
+  row-gap: 1.25em;
+}
+.heading .program {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .75em;
+  flex-wrap: wrap;
+  row-gap: .3em;
+}
+.heading .program time { font-size: 1em; white-space: nowrap }
+.master[data-rail][data-plain] { grid-template-areas: "record ." "caption read" }
+.master[data-rail] .caption { max-width: none; margin-top: 0; text-wrap: pretty; padding-right: 1em }
+.master[data-rail] .caption p + p { text-wrap: pretty; max-width: 33em }
+.master[data-rail] .read {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  margin-top: .13em;
+  gap: .84em;
+}
+.preview {
+  grid-area: insert;
+  display: grid;
+  gap: .62em;
+  justify-items: start;
+  font-size: var(--meta);
+  line-height: 1.06;
+}
+.preview > span:first-child { overflow: hidden; border-radius: .16em }
+.preview:focus-visible { outline: 2px solid currentColor; outline-offset: .35em }
+.master[data-rail]:not([data-inline]) .record { padding-right: 1em }
+.master[data-rail][data-narrow] {
+  grid-template-areas: "record record" "caption insert" "caption read";
+  grid-template-rows: auto auto 1fr;
+  row-gap: 1em;
+}
+.master[data-rail][data-narrow][data-plain] { grid-template-areas: "record record" "caption read"; grid-template-rows: auto auto }
+.master[data-rail][data-narrow] .record { padding-right: 0 }
+.master[data-rail][data-narrow] .preview { font-size: min(var(--meta), 3.55vw) }

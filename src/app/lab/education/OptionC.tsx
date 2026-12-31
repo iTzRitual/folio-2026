@@ -231,7 +231,11 @@ export function OptionE(props: PaperProps) {
   return <Paper {...props} film />;
 }
 
-function Paper({ metrics, children, film, publication }: PaperProps & { film: boolean }) {
+export function OptionF(props: PaperProps) {
+  return <Paper {...props} film rail />;
+}
+
+function Paper({ metrics, children, film, rail, publication }: PaperProps & { film: boolean; rail?: boolean }) {
   const { education, em, width, inline, start } = metrics;
   const styles = film ? optionE : optionC;
   const left = !film && inline && metrics.column > 8 * em;
@@ -258,9 +262,10 @@ function Paper({ metrics, children, film, publication }: PaperProps & { film: bo
   };
 
   return (
-    <div className={styles.master} data-plain={!appendix || undefined} data-left={left || undefined} data-inline={wide || undefined} data-narrow={width < paper.PROGRAM_WIDTH * em || undefined}
+    <div className={styles.master} data-rail={rail || undefined} data-plain={!appendix || undefined} data-left={left || undefined} data-inline={wide || undefined} data-narrow={width < paper.PROGRAM_WIDTH * em || undefined}
       style={{
         "--meta": label.size + "px",
+        "--actions": rail && inline ? width - label.x + "px" : undefined,
         "--indent": film ? education.runs[0].x + "px" : undefined,
         "--cover": cover.width + "px",
         "--travel": film ? travel : undefined,
@@ -271,8 +276,10 @@ function Paper({ metrics, children, film, publication }: PaperProps & { film: bo
       <div className={styles.record}>
         <div className={styles.heading}>
           <h3>{thesis.field}</h3>
-          <span>{thesis.degree}</span>
-          <time>{thesis.year}</time>
+          {rail ? <span className={styles.program}>{thesis.degree} <time>{thesis.year}</time></span> : <>
+            <span>{thesis.degree}</span>
+            <time>{thesis.year}</time>
+          </>}
         </div>
         <p>Specialization in {thesis.specialization}</p>
         <div className={styles.school}>
@@ -301,7 +308,13 @@ function Paper({ metrics, children, film, publication }: PaperProps & { film: bo
         <span className={shared.action}>{label.text}</span>
         <span className={styles.language}>PDF · PL</span>
       </a>
-      {appendix && <Insert start={start} left={left} page={film ? thesis.entry : undefined} travel={travel} />}
+      {appendix && (rail ? (
+        <a className={styles.preview} href={live} target="_blank" rel="noopener noreferrer"
+          style={{ scrollMarginTop: start }} aria-label="Appendix A · Controller Configurator, opens in a new tab">
+          <span className={shared.film}><ControllerFilm /></span>
+          <span className={shared.action}>Appendix A</span>
+        </a>
+      ) : <Insert start={start} left={left} page={film ? thesis.entry : undefined} travel={travel} />)}
     </div>
   );
 }
