@@ -5,7 +5,8 @@ import { useEffect, type ReactNode } from "react";
 import action from "@/components/Workstation/action.module.css";
 import styles from "./preview.module.css";
 
-const choices = ["0", "A", "B", "C", "D"];
+const keycaps = ["E", "F", "G", "H"];
+const choices = ["0", "A", "B", "C", "D", ...keycaps];
 
 const shortcutActions: Record<string, string> = {
   d: "a[download]",
@@ -44,7 +45,8 @@ export function CvPreview({ children }: { children: ReactNode }) {
     window.history.replaceState(null, "", url);
   }
 
-  return <div className={styles.preview} data-option={visible ? choice : undefined}>
+  return <div className={styles.preview} data-keycaps={keycaps.includes(choice) || undefined}
+    data-option={visible ? choice : undefined}>
     {children}
     {visible && <nav aria-label="CV control variants" className={styles.choices}>
       {choices.map(option =>

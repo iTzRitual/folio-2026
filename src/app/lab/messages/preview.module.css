@@ -18,7 +18,7 @@
 }
 
 @media (width >= 990px) and (height >= 570px) and (aspect-ratio >= 6/5) and (pointer: fine) {
-  .preview[data-option]:where(:not([data-option="0"])) [data-cv-actions] {
+  .preview[data-option]:where(:not([data-option="0"], [data-keycaps])) [data-cv-actions] {
     --command-font: clamp(13px, .99vw, 16px);
     --offset-x: clamp(16px, 1.65vw, 34px);
     --offset-y: -1.6dvh;
@@ -26,18 +26,18 @@
     flex-direction: column;
     align-items: flex-start;
   }
-  .preview[data-option]:where(:not([data-option="0"])) [data-cv-actions] > :is(button, a) {
+  .preview[data-option]:where(:not([data-option="0"], [data-keycaps])) [data-cv-actions] > :is(button, a) {
     justify-content: flex-start;
     width: auto;
   }
-  .preview[data-option]:where(:not([data-option="0"])) [data-cv-actions] > :is(button, a) > span {
+  .preview[data-option]:where(:not([data-option="0"], [data-keycaps])) [data-cv-actions] > :is(button, a) > span {
     height: 2.24em;
     width: auto;
     gap: .48em;
     padding-inline: .55em;
   }
-  .preview[data-option]:where(:not([data-option="0"])) [data-cv-actions] [data-copied] > span > span { letter-spacing: 0 }
-  .preview[data-option]:where(:not([data-option="0"])) [data-cv-actions] svg { display: none }
+  .preview[data-option]:where(:not([data-option="0"], [data-keycaps])) [data-cv-actions] [data-copied] > span > span { letter-spacing: 0 }
+  .preview[data-option]:where(:not([data-option="0"], [data-keycaps])) [data-cv-actions] svg { display: none }
 
   .preview[data-option="B"] [data-cv-actions] > a { --letter-key: "D" }
   .preview[data-option="B"] [data-cv-actions] > [aria-controls] { --letter-key: "M" }
@@ -129,6 +129,121 @@
   @media (prefers-reduced-motion: no-preference) {
     .preview[data-option="C"] [data-cv-actions] > :is(button, a) > span { transition: padding-left .18s ease-out }
     .preview[data-option="B"] [data-cv-actions] > :is(button, a)::before { transition: transform 110ms ease-out }
+  }
+}
+
+@media (width >= 990px) and (height >= 570px) and (aspect-ratio >= 6/5) and (pointer: fine) {
+  .preview[data-keycaps] [data-cv-actions] {
+    --offset-x: clamp(14px, 1.65vw, 36px);
+    --offset-y: -1.6dvh;
+    --pitch: clamp(48px, 3.78vw, 64px);
+    --legend: clamp(13px, 1.02vw, 17px);
+    --cap: url("/toolkit/lsa-basalt-1.webp");
+    --shine: url("/toolkit/lsa-ash-1.webp");
+    --color: #f6f7fa;
+    --hover: #fff;
+    --tracks: 1fr;
+    --gap: 2px;
+    --length: clamp(224px, 17.45vw, 300px);
+    display: grid;
+    grid-template-columns: var(--tracks);
+    width: var(--length);
+    gap: var(--gap);
+    padding: 4px;
+    background: linear-gradient(160deg, #29292b, #101012 64%);
+    box-shadow: inset 0 1px 0 #ffffff35, inset 0 -2px 0 #040406, 0 2px 1px #0009, 0 4px 11px #0006;
+    border-radius: calc(var(--pitch) * .17);
+  }
+  .preview[data-keycaps] [data-cv-actions] > :is(button, a) {
+    position: relative;
+    height: var(--pitch);
+    width: 100%;
+    border-radius: calc(var(--pitch) * .13);
+    box-shadow: 0 1px 2px #000;
+  }
+  .preview[data-keycaps] [data-cv-actions] > :is(button, a) > span {
+    display: flex;
+    position: relative;
+    isolation: isolate;
+    align-items: center;
+    justify-content: var(--align, center);
+    gap: .57em;
+    width: 100%;
+    height: 100%;
+    background: none;
+    color: var(--color);
+    text-shadow: 0 1px 1px #0005;
+    font: 500 var(--legend)/1.1 "Helvetica Neue", Arial, sans-serif;
+    letter-spacing: -.012em;
+    text-transform: none;
+    border-radius: inherit;
+    padding: 0 var(--indent, 0px) calc(var(--pitch) * .059);
+  }
+  .preview[data-keycaps] [data-cv-actions] > :is(button, a) > span::before,
+  .preview[data-keycaps] [data-cv-actions] > :is(button, a) > span::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-image: var(--cap) 96 fill / calc(var(--pitch) * .3) stretch;
+  }
+  .preview[data-keycaps] [data-cv-actions] > :is(button, a) > span::after {
+    opacity: 0;
+    border-image-source: var(--shine);
+  }
+  .preview[data-keycaps] [data-cv-actions] > :is(button, a):is(:hover, :focus-visible, [aria-expanded=true], [data-copied=true]) > span {
+    color: var(--hover);
+    transform: translateY(1px);
+  }
+  .preview[data-keycaps] [data-cv-actions] > :is(button, a):is(:hover, :focus-visible, [aria-expanded=true], [data-copied=true]) > span::after {
+    opacity: 1;
+  }
+  .preview[data-keycaps] [data-cv-actions] > :is(button, a):active > span {
+    transform: translateY(2px) scale(.99,.96);
+  }
+  .preview[data-keycaps] [data-cv-actions] [data-copied] > span > span > span {
+    letter-spacing: -.005em;
+    text-align: var(--align, center);
+  }
+  .preview[data-option="E"] [data-cv-actions] svg { display: none }
+  .preview[data-option="F"] [data-cv-actions] {
+    --align: start;
+    --length: clamp(236px, 18.5vw, 310px);
+    --indent: calc(var(--pitch) * .51);
+  }
+  .preview[data-option="F"] [data-cv-actions] [data-copied] svg { order: -1 }
+  .preview:is([data-option="G"], [data-option="H"]) [data-cv-actions] {
+    --tracks: repeat(2, minmax(0, 1fr));
+    --length: clamp(290px, 22.35vw, 388px);
+  }
+  @media (width <= 1160px) {
+    .preview:is([data-option="G"], [data-option="H"]) [data-cv-actions] {
+      --length: min(27vw, 290px);
+      --legend: 12.5px;
+      --offset-x: 12px;
+    }
+  }
+  .preview[data-option="G"] [data-cv-actions] [data-copied] {
+    --cap: url("/toolkit/lsa-ash-1.webp");
+    --shine: url("/toolkit/lsa-oyster-1.webp");
+    --hover: #101015;
+  }
+  .preview[data-option="H"] [data-cv-actions] > a {
+    --cap: url("/toolkit/lsa-tangerine-0.webp");
+    --shine: url("/toolkit/lsa-tangerine-1.webp");
+  }
+  .preview[data-option="H"] [data-cv-actions] [data-copied] svg { display: none }
+  .preview[data-option="H"] [data-cv-actions] [data-copied] > span {
+    --color: #202127;
+    --cap: url("/toolkit/lsa-oyster-1.webp");
+    --shine: url("/toolkit/lsa-salt-1.webp");
+    --hover: #08090c;
+    text-shadow: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .preview[data-keycaps] [data-cv-actions] > :is(button, a) > span::after {
+      transition: opacity .13s ease-out;
+    }
   }
 }
 
