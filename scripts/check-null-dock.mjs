@@ -653,8 +653,9 @@ export async function checkNullDock(devtools, sessionId, base, out) {
     await wheel({ x: 80, y: 450 }, -170);
     await wait("scrollY < dockQA.desk - 40", "native wheel after exit");
     await key("End");
-    const paper = `document.querySelector('[aria-label="Contact"][role=group]:not([hidden]):not([inert])')`;
-    await wait(`!!${paper}?.querySelector("a[download]")`, "contact on End", 20_000);
+    const paper = `document.querySelector('main[aria-label="CV and contact"]')`;
+    await wait(`document.activeElement?.matches("[data-cv-document]") &&
+      ${paper}?.querySelector("a[download]")?.checkVisibility() && !${paper}.closest("[hidden],[inert]")`, "contact on End", 20_000);
     const preview = `${paper}.querySelector('a[aria-label^="Open full CV"]')`;
     report.contact = await evaluate(`({ before: ${preview}.href, download: ${paper}.querySelector("a[download]").href, y: scrollY })`);
     assert.equal(report.contact.before, report.contact.download);
