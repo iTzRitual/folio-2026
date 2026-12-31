@@ -294,7 +294,7 @@ export function klodzkoGeometry(course: Course, separateBowl = false) {
     }
     if (course.gallery && ramp.base[0] === course.gallery.top) surface(rooftop, ramp, course.gallery.top);
     else if (ramp.base[0] && course.gallery) surface(gallery, ramp, course.gallery.top);
-    else surface(stages[ramp.drop], ramp, 0, joins);
+    else surface(stages[ramp.drop], ramp.approach ?? ramp, 0, joins);
   }
   hardware(stages.at(-1)!, gallery, course, alamosa ?? stages.at(-1)!);
   return {

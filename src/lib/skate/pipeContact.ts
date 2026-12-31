@@ -42,14 +42,16 @@ export function resolveShell(b: SkateBoard, hull: BoardHull, previous: Previous)
     radial = (outside ? across : -across) / r;
   }
   if (!push) return;
+  if (FRONT_BOWL && outside && !end && (b.mode === "ride" || b.mode === "manual") && b.ground > centerY && ny > 0) {
+    p.x += parkFrame.dx(0, radial) * push;
+    p.y += ny * push;
+    p.z += parkFrame.dz(0, radial) * push;
+    return;
+  }
   if (end && overlap < push) {
     push = overlap;
     axial = end;
     ny = radial = 0;
-  } else if (FRONT_BOWL && outside && radial > 0 && b.mode === "ride" && b.ground > centerY) {
-    push /= radial;
-    radial = 1;
-    ny = 0;
   }
   const nx = parkFrame.dx(axial, radial), nz = parkFrame.dz(axial, radial);
   push += skin;

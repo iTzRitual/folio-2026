@@ -1,6 +1,7 @@
+import { SKATE_COLLISION } from "@/config/skateCollision";
 import { CONFIG } from "@/config/constants";
 import { groundAt, terrainContacts } from "./terrain";
-import { contains, type Course, type ParkBox, type Ramp, type Solid } from "./course";
+import { contains, rampHeight, type Course, type ParkBox, type Ramp, type Solid } from "./course";
 import { createKlodzko } from "./klodzko";
 import { createSolids } from "./solids";
 import { SKATE_PARK } from "@/config/skatePark";
@@ -139,10 +140,16 @@ export function createPark(portrait: boolean, tablet = 0, build: (context: Cours
   const desk = createDesk(portrait, tablet, build === createKlodzko);
   const { onTerrain, ...course } = build(desk);
   const { ramps, gallery } = course;
-  const lower = gallery ? ramps.filter(ramp => !ramp.base[0]) : ramps;
+  const roofs = ramps.filter(ramp => ramp.approach);
+  const lower = gallery ? ramps.filter(ramp => !ramp.base[0]).map(ramp => ramp.approach ?? ramp) : ramps;
   const upper = gallery ? ramps.filter(ramp => ramp.base[0]) : [];
   function layer(x: number, z: number, ceiling: number) {
     if (gallery && ceiling >= gallery.top && contains(gallery, x, z)) return upper;
+    if (roofs.length && Number.isFinite(ceiling)) {
+      for (const roof of roofs) {
+        if (contains(roof, x, z) && ceiling + SKATE_COLLISION.step >= rampHeight(roof, x, z)) return roofs;
+      }
+    }
     if (onTerrain?.(x, z)) return lower;
   }
   const terrain = onTerrain ? { layer, surfaces: [...terrainContacts(lower), ...terrainContacts(upper)] } : undefined;
@@ -153,6 +160,7 @@ export function createPark(portrait: boolean, tablet = 0, build: (context: Cours
     else Object.assign(park, createDesk(vertical, factor, !!gallery));
   }
   function groundHeight(x: number, z: number, ceiling = Infinity, riding?: Ramp) {
+    if (riding?.approach && contains(riding, x, z)) return rampHeight(riding, x, z);
     const level = terrain?.layer(x, z, ceiling);
     if (level) return groundAt(level, x, z, ceiling, riding);
     const y = park.deskHeight(x, z, ceiling);

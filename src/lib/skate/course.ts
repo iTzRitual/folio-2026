@@ -37,6 +37,7 @@ export type Ramp = ParkBox & {
   profile: Profile;
   base: readonly number[];
   drop: number;
+  approach?: Ramp;
   halfpipe?: boolean;
   bowl?: boolean;
   field?: TerrainField;

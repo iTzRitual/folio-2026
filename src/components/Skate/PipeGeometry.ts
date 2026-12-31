@@ -1,6 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, MathUtils, Vector3 } from "three";
 import { KLODZKO } from "@/config/skateKlodzko";
-import { SKATE_PIPE } from "@/config/skatePipe";
+import { FRONT_BOWL, SKATE_PIPE } from "@/config/skatePipe";
 import type { TerrainField } from "@/lib/skate/course";
 import { H } from "@/lib/skate/klodzkoPlan";
 import { orientBowl, parkFrame, pipeFrame, ribs, shellSection, shellSegments, shellSide as side, skylight } from "@/lib/skate/pipePlan";
@@ -158,7 +158,8 @@ export function paintSkylight(pen: CanvasRenderingContext2D) {
     grad.addColorStop(.65, "rgba(10,18,36,.05)");
     grad.addColorStop(1, "transparent");
     pen.fillStyle = grad;
-    pen.fillRect(startX, w, endX - startX, to - w);
+    const start = FRONT_BOWL && sign > 0 ? startX + H(SKATE_PIPE.shell.rim + SKATE_PIPE.bank.width) : startX;
+    pen.fillRect(start, w, endX - start, to - w);
   }
   pen.restore();
 }
