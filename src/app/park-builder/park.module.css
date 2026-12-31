@@ -74,6 +74,13 @@
 .tabs [aria-pressed=true]::after { content: ""; height: 2px; background: var(--lime); position: absolute; bottom: -1px; left: 12%; right: 12%; }
 .scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #494e53 transparent; overscroll-behavior: contain; flex: 1; padding: 15px; }
 .palette { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.alamosa {
+  display: flex; align-items: center; gap: 9px; padding: 12px; margin-bottom: 10px;
+  border: 1px solid var(--stroke); border-radius: 9px; font-size: 13px; background: var(--field);
+}
+.alamosa svg:first-child { color: var(--lime); }
+.alamosa svg:last-child { margin-left: auto; }
+.alamosa:is(:hover, :focus-visible) { border-color: var(--lime); }
 .palette button {
   border-radius: 9px;
   border: 1px solid #35393c;

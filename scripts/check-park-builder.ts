@@ -1,11 +1,18 @@
 import assert from "node:assert/strict";
 import { Box3, Mesh, Texture, Vector3 } from "three";
+import { limit, original, positionHash, readPosition } from "@/app/park-builder/alamosa/pose";
 import { editorState, initialState } from "@/app/park-builder/editorState";
 import { disposeModel, pieceShape } from "@/app/park-builder/pieces";
 import { PARK_BUILDER } from "@/config/parkBuilder";
 import { decode, emptyPlan, encode, isDeck, makeItem, measure, palette } from "@/lib/skate/blueprint";
 
 const paint = new Texture();
+assert.deepEqual(readPosition(""), original);
+assert.deepEqual(readPosition("#x=NaN&z=&r=Infinity"), original);
+for (const pose of [original, { x: -18.35, z: 12.02, r: 12.4 }, { x: 0, z: -13.1, r: -179 }]) {
+  assert.deepEqual(readPosition(positionHash(pose)), pose);
+}
+assert.deepEqual(limit({ x: -19.678, z: 12.333, r: 185 }), { x: -19.68, z: 12.33, r: -175 });
 const items = palette.map((type, i) => makeItem(type, i + 1, 10.77 - i, -3.48 + i));
 for (const item of items) {
   const shape = pieceShape(item, paint);

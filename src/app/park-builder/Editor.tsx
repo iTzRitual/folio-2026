@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type PointerEvent } from "react";
 import { PARK_BUILDER as config } from "@/config/parkBuilder";
 import { emptyPlan, encode, measure, palette, type Piece } from "@/lib/skate/blueprint";
@@ -162,6 +163,7 @@ export default function Editor() {
       </div>
       <div className={styles.scroll} key={list ? selected ?? "list" : "palette"}>
         {!list ? <>
+          <Link className={styles.alamosa} href="/park-builder/alamosa"><Icon name="move" />Ustaw Alamosę<Icon name="arrow" /></Link>
           <div className={styles.palette}>
             {palette.map(type => <button key={type} disabled={full || failure} aria-pressed={tool === type}
               onPointerDown={e => {

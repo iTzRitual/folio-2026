@@ -4,7 +4,7 @@ import { KLODZKO as site } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
 import { apronHeight, outlines } from "@/lib/skate/alamosa";
 import { rampHeight, type Course, type ParkBox, type PlanPoint, type Ramp } from "@/lib/skate/course";
-import { boundary, bowlBase, H, perimeter, Z } from "@/lib/skate/klodzkoPlan";
+import { boundary, bowlBase, H, perimeter, westRim, Z } from "@/lib/skate/klodzkoPlan";
 import { bowlPoint } from "@/lib/skate/pipePlan";
 import { groundAt, surfaceRows } from "@/lib/skate/terrain";
 import { railSections } from "@/lib/skate/railSections";
@@ -115,15 +115,16 @@ class Model {
   }
 }
 
-function slab(model: Model) {
+function slab(model: Model, separated: boolean) {
   const { origin } = site;
   const left = desk.left + desk.sideBevel;
   model.box([
     new Vector3(left, 0, site.seam), new Vector3(left, 0, origin.z),
     new Vector3(desk.right, 0, origin.z), new Vector3(desk.right, 0, site.seam),
   ], desk.thickness, paint.base, paint.base);
-  const polygon = boundary.map(([x, z]) => new Vector2(x, z));
-  const top = boundary.map(p => vertex(p, 0));
+  const outline = separated ? [...westRim, ...boundary.slice(-2)] : boundary;
+  const polygon = outline.map(([x, z]) => new Vector2(x, z));
+  const top = outline.map(p => vertex(p, 0));
   const bottom = top.map(p => p.clone().setY(-desk.thickness));
   const indices = top.map(v => model.add(v, paint.flat));
   const under = bottom.map(v => model.add(v, paint.base));
@@ -133,9 +134,10 @@ function slab(model: Model) {
   }
   const seam = top.map(p => p.clone().setY(-H(.093)));
   const join = top[0].x;
-  const internal = (a: Vector3, b: Vector3) => a.x === join && b.x === join;
+  const internal = (a: Vector3, b: Vector3) => !separated && a.x === join && b.x === join;
   model.walls(top, seam, paint.wall, internal);
   model.walls(seam, bottom, paint.base, internal);
+  if (separated) return;
   const height = H(SKATE_BOWL.deck - SKATE_BOWL.east - SKATE_BOWL.apron.footing);
   const skirt = bowlBase.map(p => vertex(p, 0));
   const base = bowlBase.map(p => vertex(p, height));
@@ -234,12 +236,12 @@ function gallerySlab(model: Model, { left, right, back, front, top, bottom }: No
   model.quad(base[0], base[3], base[2], base[1], paint.base);
 }
 
-function hardware(model: Model, gallery: Model, course: Course) {
+function hardware(model: Model, gallery: Model, course: Course, coping: Model) {
   const radius = H(site.coping);
   const offset = radius * .4;
   for (const path of outlines) {
     const rim = path.map(([u, w]) => vertex(bowlPoint(u, w), H(apronHeight(u, w)) - offset));
-    model.pipe(rim, radius, paint.pipe);
+    coping.pipe(rim, radius, paint.pipe);
   }
   for (const edge of course.edges!) {
     if (edge.kind !== "coping" || edge.ramp.field) continue;
@@ -260,21 +262,27 @@ function hardware(model: Model, gallery: Model, course: Course) {
   }
 }
 
-export function klodzkoGeometry(course: Course) {
+export function klodzkoGeometry(course: Course, separateBowl = false) {
   const base = new Model();
   const gallery = new Model();
   const rooftop = new Model();
-  slab(base);
+  const alamosa = separateBowl ? new Model() : null;
+  slab(base, separateBowl);
   if (course.gallery) gallerySlab(gallery, course.gallery);
   const stages = SKATE_PARK.landings.map(() => new Model());
   const joins = course.ramps.filter(ramp => ramp.transition?.crossSlope);
   for (const ramp of course.ramps) {
+    if (alamosa && ramp.bowl) {
+      if (ramp.field) surface(alamosa, ramp);
+      continue;
+    }
     if (course.gallery && ramp.base[0] === course.gallery.top) surface(rooftop, ramp, course.gallery.top);
     else if (ramp.base[0] && course.gallery) surface(gallery, ramp, course.gallery.top);
     else surface(stages[ramp.drop], ramp, 0, joins);
   }
-  hardware(stages.at(-1)!, gallery, course);
+  hardware(stages.at(-1)!, gallery, course, alamosa ?? stages.at(-1)!);
   return {
+    alamosa: alamosa?.geometry(),
     base: base.geometry(), stages: stages.map(stage => stage.geometry()),
     gallery: gallery.geometry(course.gallery), rooftop: rooftop.geometry(course.gallery),
   };

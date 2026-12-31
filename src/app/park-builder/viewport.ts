@@ -4,6 +4,7 @@ import {
 import { PARK_BUILDER as config } from "@/config/parkBuilder";
 import { CONFIG } from "@/config/constants";
 import { KLODZKO } from "@/config/skateKlodzko";
+import { SKATE_PIPE } from "@/config/skatePipe";
 import { emptyPlan, isDeck, makeItem, measure, nextId, type Piece, type Item, type Plan } from "@/lib/skate/blueprint";
 import { deckFront } from "@/lib/skate/klodzkoPlan";
 import { marker, sheet } from "./export";
@@ -48,14 +49,16 @@ export class Viewport {
   private pending = 0;
   private closed = false;
 
-  constructor(readonly canvas: HTMLCanvasElement, marks: HTMLCanvasElement, private onFrame: (frame: Frame) => void) {
+  constructor(readonly canvas: HTMLCanvasElement, marks: HTMLCanvasElement, private onFrame: (frame: Frame) => void,
+    separateBowl = false) {
     this.ctx = marks.getContext("2d")!;
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
-    this.site = buildSite(() => this.redraw());
+    this.site = buildSite(() => this.redraw(), separateBowl);
+    this.site.setBase(true);
     this.site.alignGrid(false);
     this.resize();
     this.observer = new ResizeObserver(() => this.resize());
@@ -150,6 +153,24 @@ export class Viewport {
   private cast(x: number, y: number) {
     const p = this.point(x, y);
     this.ray.setFromCamera(p.set(p.x / this.width * 2 - 1, 1 - p.y / this.height * 2), this.lens);
+  }
+
+  placeBowl(x: number, z: number, degrees: number) {
+    const { pivot } = this.site;
+    pivot.position.set(origin.x + x * unit, 0, origin.z + z * unit);
+    pivot.rotation.y = SKATE_PIPE.clockwise - MathUtils.degToRad(degrees);
+    pivot.updateWorldMatrix(true, true);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.redraw();
+  }
+
+  onBowl(x: number, y: number) {
+    this.cast(x, y);
+    return this.ray.intersectObject(this.site.pivot).length > 0;
+  }
+
+  atDeck(x: number, y: number) {
+    return this.position(x, y, 0);
   }
 
   elevation(item: Item) {

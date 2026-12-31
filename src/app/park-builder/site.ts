@@ -13,6 +13,7 @@ import { streetlightModel } from "@/components/Skate/StreetlightModel";
 import { PARK_BUILDER } from "@/config/parkBuilder";
 import { CONFIG } from "@/config/constants";
 import { KLODZKO } from "@/config/skateKlodzko";
+import { SKATE_PIPE } from "@/config/skatePipe";
 import { SKATE_PARK } from "@/config/skatePark";
 import { bowlOrigin } from "@/lib/skate/bowlLanterns";
 import { bowlBase, gallery, streetlights, X, Z } from "@/lib/skate/klodzkoPlan";
@@ -133,7 +134,7 @@ function workstation(park: Park) {
   return group;
 }
 
-export function buildSite(refresh: () => void) {
+export function buildSite(refresh: () => void, separateBowl = false) {
   const scene = new Scene();
   const park = createPark(false);
   const model = new Group(), obstacles = new Group(), flat = new Group();
@@ -142,8 +143,8 @@ export function buildSite(refresh: () => void) {
   const grid = groundGrid();
   scene.add(grid, model);
   scene.background = new Color(colors.ground);
-  const { base, stages, gallery: galleryModel, rooftop } = klodzkoGeometry(park);
-  const gridLevel = (base.boundingBox?.min.y ?? -desk.thickness) / unit - .08;
+  const { base, stages, gallery: galleryModel, rooftop, alamosa } = klodzkoGeometry(park, separateBowl);
+  const gridLevel = Math.min(base.boundingBox?.min.y ?? -desk.thickness, alamosa?.boundingBox?.min.y ?? 0) / unit - .08;
   const map = concreteMap(park);
   const pavement = new MeshStandardMaterial({ vertexColors: true, roughness: .95 });
   const concrete = new MeshStandardMaterial({ vertexColors: true, map, roughness: .95 });
@@ -174,7 +175,16 @@ export function buildSite(refresh: () => void) {
   bowlLights.position.copy(bowlOrigin);
   bowlLights.scale.setScalar(unit);
   bowlLights.add(new Mesh(lamps.body, stem), new Mesh(lamps.lens, bulb));
-  obstacles.add(bowlLights);
+  const pivot = new Group();
+  const basin = alamosa ? new Group() : obstacles;
+  if (alamosa) {
+    basin.add(new Mesh(alamosa, concrete));
+    pivot.position.set(X(SKATE_PIPE.x), 0, Z(SKATE_PIPE.z));
+    basin.position.copy(pivot.position).negate();
+    pivot.add(basin);
+    obstacles.add(pivot);
+  }
+  basin.add(bowlLights);
   for (const { x, z, bottom } of streetlights) {
     const pole = new Group();
     pole.position.set(x, bottom, z);
@@ -185,7 +195,7 @@ export function buildSite(refresh: () => void) {
   model.traverse(node => {
     if (node instanceof Mesh && node !== strip) node.castShadow = node.receiveShadow = true;
   });
-  obstacles.add(createSkylightGlass());
+  basin.add(createSkylightGlass());
   const sunlight = new DirectionalLight("#fff5e3", 2.12);
   sunlight.position.set(-12, 42, -13);
   sunlight.target.position.set(17, 0, 0);
@@ -197,7 +207,7 @@ export function buildSite(refresh: () => void) {
   sunlight.shadow.bias = -.00012;
   scene.add(sunlight, sunlight.target, new HemisphereLight("#f4f6ff", "#999da9", 1.89));
   return {
-    scene, grid, model, sunlight, paint, upper,
+    scene, grid, model, sunlight, paint, upper, pivot,
     alignGrid(side: boolean) {
       grid.rotation.x = side ? 0 : -Math.PI / 2;
       grid.position.set(0, side ? 0 : gridLevel, side ? -75 : 0);
