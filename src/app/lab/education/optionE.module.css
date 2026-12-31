@@ -447,12 +447,7 @@
   z-index: 1;
 }
 .master:has(.feature[data-grow][data-mode]) { z-index: 1 }
-.master:has(.feature[data-grow][data-mode]) :is(.caption, .read > span:not(:first-child)),
-.master:not([data-inline],[data-narrow]):has(.feature[data-grow][data-mode]) .record,
-.master[data-inline]:has(.feature[data-grow][data-mode]) :is(.record p, .school, .program) {
-  opacity: 0;
-  pointer-events: none;
-}
+.master:has(.feature[data-grow][data-mode]) .read > span:not(:first-child) { opacity: 0 }
 .feature[data-grow] .origin > span { transform-origin: 100% 0 }
 .feature[data-grow][data-mode] .origin > span {
   transform: scale(var(--enlarge, 1));
@@ -479,7 +474,7 @@
   gap: .75em;
   justify-items: start;
   padding: 1em 1.2em;
-  color: var(--text-secondary);
+  color: var(--text-primary);
   font-size: max(15px, .92em);
   text-wrap: pretty;
 }
@@ -492,13 +487,19 @@
 .feature[data-grow][data-mode] .project {
   visibility: visible;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--bg) 95%, transparent);
-  box-shadow: 0 12px 40px rgb(0 0 0 / .17), 0 2px 6px rgb(0 0 0 / .12);
-  backdrop-filter: blur(15px);
+  background: color-mix(in srgb, var(--bg) 89%, var(--text-primary));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 12%, transparent),
+    0 10px 24px rgb(0 0 0 / .2), 0 2px 6px rgb(0 0 0 / .09);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .feature[data-grow][data-mode] .project {
+    background:
+      linear-gradient(125deg, rgb(217 227 253 / .16), rgb(176 190 224 / .07) 50%, transparent),
+      color-mix(in srgb, var(--bg) 40%, transparent);
+    backdrop-filter: blur(10px) saturate(1.2);
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .master[data-inline]:has(.feature[data-grow]) :is(.record p, .school, .program) { transition: opacity .2s .115s }
-  .master:has(.feature[data-grow][data-mode]) :is(.caption, .read > span:not(:first-child), .record, .record p, .school, .program) { transition: opacity .125s }
   .feature[data-grow] .origin > span { transition: transform 245ms cubic-bezier(.27,.75,.33,1), border-radius 220ms }
   .feature[data-grow][data-mode] .origin > span { transition-duration: 390ms }
   .feature[data-grow] .project {
