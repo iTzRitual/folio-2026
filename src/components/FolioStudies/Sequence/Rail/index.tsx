@@ -22,7 +22,7 @@ import { arcFragment, arcVertex } from "./arc";
 import { railFragment, railVertex } from "./glass";
 import { reel } from "./materials";
 import { railDefines, railFilm } from "./railFilm";
-import { createTransport, railExposure, railLayout } from "./transport";
+import { createTransport, railExposure, railLayout, railUnfold } from "./transport";
 
 export default function FeaturedRail(props: FeaturedProjectsProps) {
   if (props.layout.projectStage.rail?.flow) return <VerticalRail {...props} />;
@@ -69,7 +69,7 @@ export function Rail(props: FeaturedProjectsProps & {
     if (projectIndex && size.width === innerWidth && size.height === innerHeight) {
       projectIndex.publish(distance >= -1 && distance <= travel + 1 ? active : -1);
     }
-    const unfold = reduced ? 1 : MathUtils.clamp(1 + distance / (grid.height * RAIL.coast.unfold), 0, 1);
+    const unfold = reduced ? 1 : railUnfold(distance, grid, layout.usableHeight);
     const folded = (origin - curlUniforms.uCurlFoldY.value) / unit - grid.top;
     const level = mode === "finite" && straighten && !reduced ?
       MathUtils.smoothstep(folded / grid.height, 0, RAIL.coast.levelEnd) : 0;

@@ -42,11 +42,15 @@ function balancedLines(text: string, width: number, size: number, ready: boolean
   return lines;
 }
 
-export function measureTools(width: number, em: number, ready: boolean, availableHeight = Infinity) {
-  const side = width > em * S.SPLIT;
+export function measureTools(
+  width: number, em: number, ready: boolean,
+  { availableHeight = Infinity, allowLowRow = false } = {},
+) {
+  const lowRow = allowLowRow && availableHeight < S.LOW_ROW.HEIGHT && width >= em * S.LOW_ROW.MIN_WIDTH_EM;
+  const side = lowRow || width > em * S.SPLIT;
   const normal = Math.min(S.MAX_WIDTH, Math.max(S.MIN_WIDTH, em * S.WIDTH));
   const grid = !side && availableHeight < S.SHORT_VIEW ? S.SHORT_WIDTH : normal;
-  const padWidth = Math.min(width, (grid * keyboard.width) / GRID_WIDTH);
+  const padWidth = Math.min(lowRow ? width * S.LOW_ROW.PAD_SHARE : width, (grid * keyboard.width) / GRID_WIDTH);
   const pad = { width: padWidth, height: (padWidth * keyboard.height) / keyboard.width };
   const x = side ? Math.max(pad.width + em * S.GAP, width * CONFIG.qualifications.COLUMN) : 0;
   const top = side ? 0 : pad.height + em * S.MOBILE_GAP;

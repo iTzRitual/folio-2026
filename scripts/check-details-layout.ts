@@ -26,7 +26,7 @@ import { sequenceLayout } from "@/components/FolioStudies/Sequence/layout";
 import { createTravel, travel } from "@/components/FolioStudies/Sequence/travel";
 import { sequenceIndex, sequenceStudies } from "@/config/studySequence";
 import { featuredRail, finishes, RAIL, railMode, railModes } from "@/config/studyRail";
-import { createTransport, railExposure, railLayout, railOffset } from "@/components/FolioStudies/Sequence/Rail/transport";
+import { createTransport, railExposure, railLayout, railOffset, railUnfold } from "@/components/FolioStudies/Sequence/Rail/transport";
 import { joinPlate, reel } from "@/components/FolioStudies/Sequence/Rail/materials";
 import { foldEdge, foldStep } from "@/components/FolioStudies/Sequence/Rail/fold";
 import { arcPoint, arcStep } from "@/components/FolioStudies/Sequence/Rail/arcStep";
@@ -127,6 +127,27 @@ for (const [width, height] of [[1024, 768], [1180, 820], [1280, 720], [1366, 102
 }
 assert.equal(touchScreen(844, 390).layout.projectStage.rail?.flow, undefined);
 assert.equal(touchScreen(1600, 900).layout.projectStage.rail, undefined);
+
+for (const [width, height, expectedGap] of [[320, 568, 71], [390, 844, 84], [820, 1180, 106]]) {
+    const { sections } = touchScreen(width, height).layout;
+    assert.equal(Math.round(sections.skills.headingY - sections.achievements.bottomY), expectedGap);
+    assert.equal(Math.round(sections.education.headingY - sections.skills.bottomY), expectedGap);
+    assert.equal(Math.round(sections.courses.headingY - sections.education.bottomY), expectedGap);
+}
+
+{
+    const { tools } = touchScreen(568, 320).layout;
+    assert.ok(tools.content.every(lines => lines.every(run => run.x >= tools.pad.width)));
+    assert.ok(touchScreen(320, 568).layout.tools.content.every(lines => lines[0].x === 0));
+}
+
+for (const [viewportWidth, viewportHeight] of [[1440, 900], [1920, 1080]]) {
+    const { sections, usableHeight, overflow } = calculateDetailsLayout({ viewportWidth, viewportHeight, projectStops: "all" });
+    const pause = sections.bio.headingY - sections.courses.bottomY;
+    const gap = sections.courses.headingY - sections.education.bottomY;
+    assert.ok(pause > gap && pause < usableHeight * .4);
+    assert.ok(sections.courses.bottomY < overflow);
+}
 
 for (const [width, height] of detailsLayoutViewports) {
     const view = { viewportWidth: width, viewportHeight: height, projectStops: railModes[featuredRail.mode].stops };
@@ -385,6 +406,10 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
                 const projected = rail.height * projectProjection / viewportWidth;
                 const margin = (1 - width * projectProjection / viewportWidth) / 2;
                 assert.ok(rail.bottom <= study.usableHeight + 1e-4);
+                assert.equal(railUnfold(-study.usableHeight, rail, study.usableHeight), 0);
+                assert.ok(railUnfold(-study.usableHeight * .5, rail, study.usableHeight) > .75);
+                assert.equal(railUnfold(0, rail, study.usableHeight), 1);
+                assert.equal(railUnfold(travel, rail, study.usableHeight), 1);
                 assert.equal(travel, step * (stops - 1));
                 for (let i = 0; i < stops; i++) {
                     motion.align(i, i);

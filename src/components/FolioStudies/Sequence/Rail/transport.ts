@@ -27,6 +27,14 @@ export function railLayout(layout: DetailsLayout, width: number, mode: RailMode)
 
 export type RailLayout = ReturnType<typeof railLayout>;
 
+export function railUnfold(distance: number, grid: RailLayout, usableHeight: number) {
+  if (grid.compact || grid.mode !== "finite") {
+    return MathUtils.clamp(1 + distance / (grid.height * RAIL.coast.unfold), 0, 1);
+  }
+  const remaining = MathUtils.clamp(-distance / Math.max(1, usableHeight), 0, 1);
+  return 1 - Math.pow(remaining, CONFIG.detailsLayout.PROJECT_UNFOLD_POWER);
+}
+
 export function railExposure(distance: number, step: number, travel: number, mode: RailMode) {
   if (!travel) return railModes[mode].glide * (MathUtils.smoothstep(distance / step, -1.6, .16) - 1);
   const phase = MathUtils.clamp(distance, 0, travel) / step;

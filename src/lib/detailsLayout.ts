@@ -179,7 +179,7 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
     const pitch = body * 1.4;
     const experience = measureExperience(measure, body, true, ready);
     const qualifications = measureQualifications(measure, body, ready);
-    const tools = measureTools(measure, body, ready, usableHeight);
+    const tools = measureTools(measure, body, ready, { availableHeight: usableHeight, allowLowRow: !!studio });
     const sectionLines = {
         experience: [...DETAILS_SECTION_CONTENT.experience.wideLines],
         skills: [...DETAILS_SECTION_CONTENT.skills.wideLines],
@@ -189,7 +189,7 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
         courses: qualifications.courses.runs.map(run => run.text),
     };
     const sections = {} as Record<DetailsSectionKey, DetailsSectionOffsets>;
-    const gap = Math.min(height * .125, 125);
+    const gap = Math.min(height * .125, 125, studio ? body * S.SECTION_GAP_MAX_EM : Infinity);
     const lead = columns ? heading * .3 : heading * 1.65;
     let y = 0;
     const { HEADING_LINE, HEADING_GAP } = CONFIG.experience.COMPACT;
@@ -471,9 +471,14 @@ export function calculateDetailsLayout({
     const detailsHeight = Math.max(0, cursor - sectionGap);
     const detailsOverflow = Math.max(0, detailsHeight - usableHeight);
 
-    const bioStep = editedPacing
-        ? Math.min(viewportHeight, usableHeight + Math.max(sectionGap, viewportHeight * CONFIG.projectGallery.BIO_GAP))
-        : viewportHeight;
+    let bioStep = viewportHeight;
+    if (projectStops === "all") {
+        const { SECTIONS, MIN_VIEWPORT, MAX_VIEWPORT } = L.BIO_GAP;
+        const gap = Math.min(viewportHeight * MAX_VIEWPORT, Math.max(sectionGap * SECTIONS, viewportHeight * MIN_VIEWPORT));
+        bioStep = Math.min(viewportHeight, usableHeight + gap);
+    } else if (editedPacing) {
+        bioStep = Math.min(viewportHeight, usableHeight + Math.max(sectionGap, viewportHeight * CONFIG.projectGallery.BIO_GAP));
+    }
     const bioTopY = detailsOverflow + bioStep + (portrait && portraitOptions ? viewportHeight * portraitOptions.gap : 0);
     const { bounds, ...biography } = measureBio({
         width: contentWidth, height: viewportHeight, top: topInset, start: bioTopY,
