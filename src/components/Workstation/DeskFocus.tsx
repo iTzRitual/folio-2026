@@ -139,8 +139,8 @@ export function DeskFocus({ room, framing, contact, visit, onFocus, desktopHost,
     targets.turntable.place(turntable.current, desk);
     const hideDock = !focused || lens.controls;
     const hidePanel = !focused || !lens.controls;
-    if (desktopHost.current && desktopHost.current.hidden !== hideDock) desktopHost.current.hidden = hideDock;
-    if (panelHost.current && panelHost.current.hidden !== hidePanel) panelHost.current.hidden = hidePanel;
+    if (desktopHost.current?.hidden !== hideDock) desktopHost.current?.toggleAttribute("hidden", hideDock);
+    if (panelHost.current?.hidden !== hidePanel) panelHost.current?.toggleAttribute("hidden", hidePanel);
     if (leave.current && leave.current.hidden === focused) {
       leave.current.hidden = !focused;
       if (focused && focusReturn.current) leave.current.focus({ preventScroll: true });
