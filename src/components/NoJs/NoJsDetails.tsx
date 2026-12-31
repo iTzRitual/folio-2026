@@ -11,6 +11,7 @@ import {
     skillsData,
 } from "@/data/content";
 import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
+import { EmployerName } from "../EmployerName";
 
 export function NoJsDetails() {
     return (
@@ -27,7 +28,7 @@ export function NoJsDetails() {
                         >
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                                 <Image src={item.logo} width={40} height={40} className="size-8 sm:size-10" unoptimized alt="" />
-                                <h4 className="text-lg tracking-tight text-(--text-primary)">{item.company}</h4>
+                                <h4 className="text-lg tracking-tight text-(--text-primary)"><EmployerName item={item} /></h4>
                                 <span className="ml-auto whitespace-nowrap text-sm">{item.duration}</span>
                             </div>
                             {"story" in item ? (

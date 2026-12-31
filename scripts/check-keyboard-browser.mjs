@@ -71,8 +71,18 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     await press("Tab", "details[open] button");
     await press("Escape", summary);
 
+    const employers = [
+      ["Nowa Łukasz Walter", "https://walter.pl/"],
+      ["micro1", "https://www.micro1.ai/"],
+      ["Medical", "https://liceum.klodzko.pl/"],
+    ];
+    for (const selector of [`.js-only-app h3 > a${section("experience")}`, ".no-js-fallback h4 a"]) {
+      const links = await evaluate(`[...document.querySelectorAll('${selector}')].map(a => [a.textContent, a.href, a.target])`);
+      assert.deepEqual(links, employers.map(([name, href]) => [name, href, "_blank"]));
+    }
     const order = [
       summary, '[aria-label="Light"]', '[aria-label="Dark"]', '[aria-label="Contact"]', passage,
+      ...employers.map(([, href]) => `a${section("experience")}[href="${href}"]`),
       ...Array.from({ length: 5 }, (_, i) => project(i)), section("achievements"),
       ...Array.from({ length: 7 }, (_, i) => skill(i + 1)),
       ...Array(2).fill(section("education")), ...Array(5).fill(section("courses")), "[data-enter-desk]",

@@ -64,6 +64,7 @@ const teachingRole = ["High School", "Computer Science Teacher"] as const;
 export const experienceData = [
     {
         company: "Nowa Łukasz Walter",
+        href: "https://walter.pl/",
         logo: "/media/experience/walter.png",
         duration: "2018 – Present",
         story: [
@@ -75,6 +76,7 @@ export const experienceData = [
     },
     {
         company: "micro1",
+        href: "https://www.micro1.ai/",
         logo: "/media/experience/micro1.png",
         duration: "2026 – Present",
         position: "Senior AI Trainer",
@@ -82,6 +84,7 @@ export const experienceData = [
     },
     {
         company: "Medical",
+        href: "https://liceum.klodzko.pl/",
         logo: "/media/experience/medical.svg",
         duration: "2023 – 2025",
         position: teachingRole.join(" "),

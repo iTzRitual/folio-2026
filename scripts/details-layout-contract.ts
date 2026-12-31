@@ -47,7 +47,7 @@ function checkExperience(layout: DetailsLayout, ready: boolean, assert: (conditi
   assert(description === experienceData[3].story.map(part => `${part.lead} ${part.focus}`).join(" "), "Galactic Reborn preserves the full sentence");
   for (const item of experienceData) {
     const mark = marks.find(mark => mark.logo === item.logo);
-    assert(runs.filter(run => run.order === mark?.order && run.text === item.company).length === 1, `${item.company} has one heading`);
+    assert(runs.filter(run => run.order === mark?.order && run.text === item.company && run.employer === item).length === 1, `${item.company} has one heading`);
     if ("story" in item) for (const part of item.story) {
       if (!("year" in part)) {
         assert(runs.some(run => run.text === part.focus && !run.year), "Galactic Reborn keeps its highlighted work");

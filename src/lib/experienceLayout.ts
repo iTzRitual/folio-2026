@@ -8,6 +8,7 @@ const [walter, micro1, medical, galactic] = experienceData;
 
 export type ExperienceRun = {
     text: string;
+    employer?: typeof experienceData[number];
     x: number;
     y: number;
     size: number;
@@ -107,7 +108,7 @@ export function measureExperience(width: number, em: number, compact: boolean, r
         const font = name * Math.min(1, (span - required + nameWidth) / nameWidth);
         marks.push({ x, y, size, logo: item.logo, order });
         runs.push(
-            { text: item.company, x: x + start, y: y + (size - font) / 2, size: font, tracking: E.NAME_TRACKING, role: "textPrimary", order },
+            { text: item.company, employer: item, x: x + start, y: y + (size - font) / 2, size: font, tracking: E.NAME_TRACKING, role: "textPrimary", order },
             { text: item.duration, x: x + span, y: y + (size - date) / 2, size: date, tracking: E.DATE_TRACKING, role: "textSecondary", right: true, order },
         );
         if ("story" in item) return y + size;

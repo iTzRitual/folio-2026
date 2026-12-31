@@ -1,0 +1,41 @@
+.link {
+    display: inline-block;
+    position: relative;
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.link::before,
+.link::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+}
+
+.link::before {
+    top: 50%;
+    height: max(100%, 24px);
+    transform: translateY(-50%);
+}
+
+.link::after {
+    bottom: -.08em;
+    height: 1px;
+    background: var(--text-primary);
+    transform: scaleX(0);
+    transform-origin: left;
+}
+
+.link:is(:hover, :focus-visible)::after,
+.link:not([data-reading-section])::after {
+    transform: scaleX(1);
+}
+
+@media (pointer: coarse) {
+    .link::before { height: max(100%, 44px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .link::after { transition: transform 160ms ease-out; }
+}

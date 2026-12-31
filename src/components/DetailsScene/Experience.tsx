@@ -8,6 +8,7 @@ import { useColorTexture } from "@/hooks/useColorTexture";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { applyCurlShader } from "@/lib/detailsCurl";
 import type { DetailsLayout } from "@/lib/detailsLayout";
+import { EmployerName } from "../EmployerName";
 import { DetailsText } from "./DetailsText";
 import { useCurlFade } from "./useCurlFade";
 
@@ -69,7 +70,13 @@ export function Experience({ layout, ready }: { layout: Layout; ready: boolean }
                     delay={delay(run.order)}
                     letterSpacing={run.tracking}
                     htmlLetterSpacingOffset={0}
-                />
+                >
+                    {run.employer && (
+                        <h3 className="m-0 p-0">
+                            <EmployerName item={run.employer} readingOffset={run.y + run.size} />
+                        </h3>
+                    )}
+                </DetailsText>
             ))}
         </>
     );

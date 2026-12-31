@@ -2,7 +2,7 @@
 
 import { PortfolioHtml } from "../PortfolioHtml";
 import { Text } from "@react-three/drei";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Mesh } from "three";
 import * as THREE from "three";
 import { DETAILS_SECTION_HEADINGS, type DetailsSectionKey } from "@/data/detailsContent";
@@ -15,6 +15,7 @@ import { useCurlFade, useDesktopRevealStudy } from "./useCurlFade";
 
 interface DetailsTextProps {
   text: string;
+  children?: ReactNode;
   section?: DetailsSectionKey;
   continuation?: boolean;
   position: [number, number, number];
@@ -40,6 +41,7 @@ interface DetailsTextProps {
 
 export function DetailsText({
   text,
+  children,
   section,
   continuation,
   position,
@@ -67,6 +69,7 @@ export function DetailsText({
   const blockMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
   const shownRef = useRef(false);
   const [bounds, setBounds] = useState<TextBounds | null>(null);
+  const [skipWipe, setSkipWipe] = useState(false);
 
   const study = useDesktopRevealStudy();
   const reading = study?.reading;
@@ -104,12 +107,12 @@ export function DetailsText({
       ink.opacity = 1;
       shownRef.current = reveal.expose(
         bounds, calculatedFontSize / pixelFontSize, direction === "rightToLeft",
-        role === "textPrimary", delay, elapsed.current,
+        role === "textPrimary", delay, skipWipe ? Infinity : elapsed.current,
       );
       return;
     }
     if (!quiet || shownRef.current) {
-      ink.opacity = shownRef.current ? 1 : 0;
+      ink.opacity = shownRef.current || skipWipe ? 1 : 0;
       return;
     }
     if (!startTrigger || visible < CONFIG.detailsReveal.MIN_VISIBLE_OPACITY) return;
@@ -189,7 +192,7 @@ export function DetailsText({
         />
       </Text>
 
-      {bounds && !quiet && !reveal && (
+      {bounds && !quiet && !reveal && !skipWipe && (
         <CurlRevealBlock
           bounds={bounds}
           color={revealColor}
@@ -210,6 +213,9 @@ export function DetailsText({
         <div
           ref={twinRef}
           hidden={caption?.pending}
+          onFocusCapture={section || children ? event => {
+            if (section || event.target.matches(":focus-visible")) setSkipWipe(true);
+          } : undefined}
           className={`whitespace-nowrap m-0 p-0 text-transparent pointer-events-auto font-karla ${fontWeightClass} leading-none`}
           style={{
             fontSize: `${pixelFontSize}px`,
@@ -221,7 +227,7 @@ export function DetailsText({
               aria-label={DETAILS_SECTION_HEADINGS[section]} style={{ color: "transparent" }}>
               {text}
             </h2>
-          ) : (
+          ) : children ?? (
             <p className="m-0 p-0" aria-hidden={continuation} style={{ color: "transparent" }}>{text}</p>
           )}
         </div>
