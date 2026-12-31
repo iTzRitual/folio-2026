@@ -112,7 +112,7 @@ export function Wayfinding({ room, framing }: Props) {
       if ((event.key === "Home" || event.key === "End") && !event.altKey && !event.ctrlKey && !event.metaKey &&
         !event.shiftKey && !event.defaultPrevented && !event.isComposing && !rootScrollLock.active &&
         contact && journey?.visit && !isCaseStudyActive() && !document.querySelector("[data-loader-count]") &&
-        !(event.target instanceof Element && event.target.closest("dialog, textarea, input, select, [contenteditable], [data-lenis-prevent]:not(.section-navigation)"))) {
+        !(event.target instanceof Element && event.target.closest("dialog, textarea, input, select, [contenteditable], [data-cv-pages], [data-lenis-prevent]:not(.section-navigation)"))) {
         event.preventDefault();
         pending.current = event.key === "Home" ? "home" : "cv";
         journey.visit(pending.current, true);

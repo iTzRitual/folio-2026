@@ -113,6 +113,12 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     await press(mobile ? "ArrowDown" : "ArrowRight", project(1));
     await press(mobile ? "ArrowUp" : "ArrowLeft", project(0));
     await press("End", reader);
+    await evaluate("document.querySelector('[data-cv-pages] [data-page]').focus({ preventScroll: true })");
+    for (const [key, index] of [["End", 2], ["ArrowLeft", 1], ["Home", 0]]) {
+      await press(key, `[data-cv-pages] [data-page="${index}"][aria-current="page"]`);
+      assert.equal(await evaluate("document.querySelector('[data-cv-document]').hash"), index ? "#page=" + (index + 1) : "");
+    }
+    await evaluate("document.querySelector('[data-cv-document]').focus({ preventScroll: true })");
     await press("Tab", "[data-cabinet-rack]", true);
     await press("Enter", 'dialog[data-collection][data-phase="open"]');
     await press("Enter", "dialog[data-collection][data-zoom]");

@@ -90,7 +90,7 @@ export function Letter({ renderControls, alternatePrint }: {
           className={styles.profile} style={{ left, width }} />
       )}
       {index === 0 && <button className={styles.printedEmail} type="button" onClick={copyEmail} tabIndex={-1} aria-label="Copy printed email" />}
-      <CvPager index={index} count={pages.length} onChange={requestPage} />
+      <CvPager index={index} requested={requested} count={pages.length} onChange={requestPage} />
     </div>
     {renderControls ? renderControls(controls) : controls()}
   </>;

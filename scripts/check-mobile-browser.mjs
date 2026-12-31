@@ -177,10 +177,12 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await evaluate("delete window.copiedEmail");
   await wait(`${copy}.dataset.copied === 'false'`);
   const pageLink = `${paper}.querySelector('a[aria-label^="Open full CV"]')`;
-  for (const [direction, number] of [["Next", 2], ["Next", 3], ["Previous", 2], ["Previous", 1], ["Next", 2]]) {
-    await tap(`${paper}.querySelector('[aria-label="${direction} CV page"]')`);
+  for (const [action, number] of [["CV page 3", 3], ["CV page 1", 1], ["Next CV page", 2],
+    ["Next CV page", 3], ["Previous CV page", 2], ["Previous CV page", 1], ["CV page 2", 2]]) {
+    await tap(`${paper}.querySelector('[aria-label="${action}"]')`);
     await wait(`${pageLink}.querySelector('img:not([hidden])')?.alt.endsWith("page ${number}")`);
     assert.equal(await evaluate(`${pageLink}.hash`), number > 1 ? `#page=${number}` : "");
+    assert.equal(await evaluate(`${paper}.querySelector('[data-cv-pages] [aria-current=page]').textContent`), String(number));
     assert.equal(await evaluate(`!!${paper}.querySelector('[aria-label="Copy printed email"]')`), number === 1);
   }
   const bubble = `${paper}.querySelector('button[aria-controls="contact-messages"]')`;
