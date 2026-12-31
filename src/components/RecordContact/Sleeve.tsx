@@ -2,7 +2,7 @@
 
 import { useFrame, useLoader } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { MathUtils, Matrix4, TextureLoader, Mesh, type Group, type Object3D } from "three";
 import type { Journey } from "@/context/SceneJourneyContext";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
@@ -16,6 +16,7 @@ import { driftInkMask, driftPhase, setDriftFront } from "./drift";
 import { LetterHand } from "./LetterHand";
 import { createLetterPose, createReadingGrip, paperLift, paperProgress, sheetWidth, sheetHeight, paperWidth as width, paperHeight as height } from "./letterPose";
 import { createPaperSurface } from "./paper";
+import { PageMotionContext } from "./pageMotion";
 import { createActionMotion } from "./actions";
 import { paperTexture } from "./print";
 import { useSelection, useSleeveTexture } from "./useSelection";
@@ -56,7 +57,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const hand = useRef<Group>(null);
   const handProgress = useRef(0);
   const putDown = useRef(0);
-  const page = useRef<Mesh>(null);
+  const book = useRef<Group>(null);
   const shadow = useRef<Mesh>(null);
   const disc = useRef<Group>(null);
   const platter = useRef<Mesh>(null);
@@ -74,6 +75,9 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const vinyl = useMemo(() => createVinyl(label, grooves, print), [label, grooves, print]);
   const stock = useMemo(() => paperTexture(), []);
   const surface = useMemo(() => createPaperSurface(stock, ink), [stock, ink]);
+  const makeMotion = useContext(PageMotionContext);
+  const motion = useMemo(() => makeMotion?.(stock, ink), [makeMotion, stock, ink]);
+  useEffect(() => () => motion?.dispose(), [motion]);
   const lastFlat = useRef(-1);
   const actions = useMemo(() => createActionMotion(), []);
   const lastPresence = useRef(0);
@@ -110,7 +114,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     const lower = contact.reduced || drift ? 0 : MathUtils.smootherstep(exit, 0, CONFIG.scrollLoop.LETTER_EXIT);
     const links = contact.links.current;
     const button = player.button;
-    if (!links || !button || !page.current || !letter.current || !hand.current || !shadow.current || !disc.current || !platter.current) return;
+    if (!links || !button || !book.current || !letter.current || !hand.current || !shadow.current || !disc.current || !platter.current) return;
     const t = paperProgress(contact.progress, putDown.current);
     letter.current.visible = lower < 1;
     const hidden = lower >= 1 || t < .17 || isCaseStudyActive();
@@ -137,8 +141,10 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     handProgress.current = t;
     const index = Number(contact.alternatePrint.current?.dataset.cvPage ?? 0);
     grip(hand.current.position, size.width / size.height, lift, index, dt, contact.reduced);
-    surface.setPrint(contact.alternatePrint.current);
     const flat = surface.update(lift, dt, contact.reduced || exit > 0, size.width / size.height, t);
+    const active = motion?.advance(book.current, surface, contact.alternatePrint.current, dt, !disabled && !contact.reduced && flat === 1) ?? false;
+    if (!active) surface.setPrint(contact.alternatePrint.current);
+    if (motion && links.hasAttribute("data-turning") !== active) links.toggleAttribute("data-turning", active);
     if (lastFlat.current !== flat) {
       links.style.setProperty("--flat", String(flat));
       lastFlat.current = flat;
@@ -162,8 +168,8 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
       mesh.updateWorldMatrix(true,false);
       screen.multiplyMatrices(projection,mesh.matrixWorld).multiply(plane);
       const e = screen.elements;
-      const property = mesh === page.current ? "--projection" : "transform";
-      if (mesh === page.current && t >= .99 && lower === 0) {
+      const property = mesh === letter.current ? "--projection" : "transform";
+      if (mesh === letter.current && t >= .99 && lower === 0) {
         const d = e[15];
         node.style.setProperty(property, "matrix(" + [e[0]/d, e[1]/d, e[4]/d, e[5]/d, e[12]/d, e[13]/d].join(",") + ")");
       } else {
@@ -185,7 +191,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     } else {
       align(button,disc.current,vinylPlane);
     }
-    align(links,page.current,paperPlane);
+    align(links,letter.current,paperPlane);
     if (t >= CONFIG.workstation.CONTACT_ACTIONS_ENTER && exit < CONFIG.workstation.CONTACT_ACTIONS_EXIT) {
       const e = screen.elements;
       links.style.setProperty("--inverse-scale", String(e[15] / Math.hypot(e[0], e[1])));
@@ -200,9 +206,12 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     {contact.messages && <Suspense fallback={null}><ContactPhone contact={contact} putDown={putDown} /></Suspense>}
     <mesh ref={shadow} {...surface.shadow} raycast={() => null} />
     <group ref={letter}>
-      <mesh ref={page} name="ContactSheet" {...surface.mesh} />
-      <group ref={hand} visible={false}>
-        <Suspense fallback={null}><LetterHand progress={handProgress} projectHand={surface.projectHand} /></Suspense>
+      <group ref={book}>
+        <mesh name="ContactSheet" {...surface.mesh} />
+        {motion?.leaf && <primitive object={motion.leaf} />}
+        <group ref={hand} visible={false}>
+          <Suspense fallback={null}><LetterHand progress={handProgress} projectHand={surface.projectHand} /></Suspense>
+        </group>
       </group>
     </group>
     <group position={[x, y, z]} scale={w.turntableScale} rotation-y={MathUtils.degToRad(w.turntableRotation.y)}>

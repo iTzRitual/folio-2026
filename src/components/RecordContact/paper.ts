@@ -168,6 +168,11 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
     mesh: { geometry, material },
     projectHand: fingers.project,
     shadow: { geometry, material: shadow },
+    flex(bend: number, curl: number) {
+      uniforms.bend.value = bend;
+      uniforms.curl.value = curl;
+      uniforms.printAmount.value = 1;
+    },
     setPrint(image: HTMLImageElement | null) {
       if (image && image !== alternate.image) {
         alternate.image = image;

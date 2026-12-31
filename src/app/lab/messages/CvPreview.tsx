@@ -3,6 +3,8 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import action from "@/components/Workstation/action.module.css";
+import { PageMotionContext } from "@/components/RecordContact/pageMotion";
+import { turnPreviews } from "./paperTurn";
 import styles from "./preview.module.css";
 
 const keycaps = ["E", "F", "G", "H", "I"];
@@ -18,6 +20,8 @@ export function CvPreview({ children }: { children: ReactNode }) {
   const params = useSearchParams();
   const choice = params.get("v")?.toUpperCase() ?? "";
   const visible = choices.includes(choice);
+  const turn = params.get("turn");
+  const motion = turn === "leaf" || turn === "wrist" ? turnPreviews[turn] : null;
 
   useEffect(() => {
     if (choice !== "B") return;
@@ -47,7 +51,7 @@ export function CvPreview({ children }: { children: ReactNode }) {
 
   return <div className={styles.preview} data-keycaps={keycaps.includes(choice) || undefined}
     data-plain-controls={visible && !keycaps.includes(choice) || undefined} data-option={visible ? choice : undefined}>
-    {children}
+    <PageMotionContext.Provider value={motion}>{children}</PageMotionContext.Provider>
     {visible && <nav aria-label="CV control variants" className={styles.choices}>
       {choices.map(option =>
         <button key={option} type="button" className={action.action} aria-pressed={option === choice}
