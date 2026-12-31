@@ -312,7 +312,10 @@ function Paper({ metrics, children, film, rail, publication }: PaperProps & { fi
         <a className={styles.preview} href={live} target="_blank" rel="noopener noreferrer"
           style={{ scrollMarginTop: start }} aria-label="Appendix A · Controller Configurator, opens in a new tab">
           <span className={shared.film}><ControllerFilm /></span>
-          <span className={shared.action}>Appendix A</span>
+          <span className={styles.prompt} aria-hidden="true">
+            <span className={shared.action}>Appendix A</span>
+            <span className={shared.action}>Try it live</span>
+          </span>
         </a>
       ) : <Insert start={start} left={left} page={film ? thesis.entry : undefined} travel={travel} />)}
     </div>
