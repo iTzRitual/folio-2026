@@ -40,6 +40,10 @@ function checkExperience(layout: DetailsLayout, ready: boolean, assert: (conditi
     }
     boxes.push({ left, right, top, bottom });
   }
+  const galactic = experienceData[2];
+  const title = runs.find(run => run.text === galactic.company)!;
+  const roles = runs.filter(run => run.order === title.order && run.role === "textBody");
+  assert(roles.map(run => run.text).join(" ") === galactic.position, "Galactic Reborn keeps all roles in reading order");
   for (const item of experienceData) {
     assert(runs.filter(run => run.text === item.company).length === 1, `${item.company} is listed once`);
     if ("story" in item) for (const part of item.story) {

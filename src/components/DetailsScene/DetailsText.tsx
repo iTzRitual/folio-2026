@@ -33,7 +33,6 @@ interface DetailsTextProps {
   htmlLetterSpacingOffset?: number;
   blockRole?: ThemeRole;
   onSync?: (mesh: Mesh) => void;
-  onHover?: (hovered: boolean) => void;
 }
 
 export function DetailsText({
@@ -57,7 +56,6 @@ export function DetailsText({
   htmlLetterSpacingOffset = CONFIG.detailsLayout.HTML_LETTER_SPACING_OFFSET,
   blockRole,
   onSync,
-  onHover,
 }: DetailsTextProps) {
   const materialRef = useRef<THREE.MeshBasicMaterial>(null);
   const blockMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
@@ -188,8 +186,6 @@ export function DetailsText({
         <div
           ref={twinRef}
           hidden={caption?.pending}
-          onPointerEnter={onHover && (event => { if (event.pointerType === "mouse") onHover(true); })}
-          onPointerLeave={onHover && (() => onHover(false))}
           className={`whitespace-nowrap m-0 p-0 text-transparent pointer-events-auto font-karla ${fontWeightClass} leading-none`}
           style={{
             fontSize: `${pixelFontSize}px`,

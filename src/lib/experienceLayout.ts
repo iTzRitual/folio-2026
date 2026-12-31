@@ -101,15 +101,21 @@ export function measureExperience(width: number, em: number, compact: boolean, r
         if ("story" in item) return y + size;
         const note = "note" in item ? item.note : "";
         const text = note ? item.position + " " + note : item.position;
-        const fontSize = em * Math.min(1, (span - start) / measureTextWidth(text, em, E.TRACKING, ready));
+        const available = span - start;
+        const measure = (line: string) => measureTextWidth(line, em, E.TRACKING, ready);
+        const lines = !note && measure(text) > available ? item.position.split(/ (?=& )/) : [item.position];
+        const widest = note ? measure(text) : Math.max(...lines.map(measure));
+        const fontSize = em * Math.min(1, available / widest);
         const top = y + size + em * E.ROLE_GAP;
         const role = { y: top + fontSize * (E.LINE - 1) / 2, size: fontSize, tracking: E.TRACKING, order };
-        runs.push({ ...role, text: item.position, x: x + start, role: "textBody" });
+        lines.forEach((text, index) => {
+            runs.push({ ...role, text, x: x + start, y: role.y + index * fontSize * E.LINE, role: "textBody" });
+        });
         if (note) {
             const offset = measureTextWidth(item.position + " ", fontSize, E.TRACKING, ready);
             runs.push({ ...role, text: note, x: x + start + offset, role: "textSecondary" });
         }
-        return top + fontSize * E.LINE;
+        return top + lines.length * fontSize * E.LINE;
     };
 
     const top = label(walter, 0, 0, width, 0);

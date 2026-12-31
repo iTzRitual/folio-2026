@@ -57,6 +57,8 @@ export const contactMessages = {
     subject: "Hello from your portfolio",
 } as const;
 
+const galacticRole = "Co-founder, UI/UX Designer & Frontend Developer";
+
 export const experienceData = [
     {
         company: "Nowa Łukasz Walter",
@@ -80,7 +82,7 @@ export const experienceData = [
         company: "Galactic Reborn",
         logo: "/media/experience/galactic-reborn.png",
         duration: "2023 – 2024",
-        position: "Co-founder",
+        position: galacticRole,
     },
 ] as const;
 
@@ -117,7 +119,7 @@ export const projectsData = [
         loop: "/media/projects/galactic-reborn/showcase.mp4",
         slug: "galactic-reborn",
         title: "Galactic Reborn",
-        role: "Co-founder · UX & Frontend",
+        role: galacticRole,
         year: "2023 — 2024",
         stack: "React · TypeScript · Material UI · Figma",
         lede: "A landing page for a strategy game that starts with one planet and grows into a race across the galaxy.",

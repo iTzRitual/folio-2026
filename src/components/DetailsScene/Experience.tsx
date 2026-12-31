@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import type { MeshBasicMaterial } from "three";
 import { CONFIG, FONTS } from "@/config/constants";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
@@ -49,36 +49,28 @@ export function CompanyMark({ mark, ready }: { mark: Layout["marks"][number]; re
 
 export function Experience({ layout, ready }: { layout: Layout; ready: boolean }) {
     const { pxTo3DWidth: unit, pxTo3DHeight: vertical } = useHeroLayout();
-    const [active, setActive] = useState<string>();
 
     return (
         <>
             {layout.marks.map(mark => <CompanyMark key={mark.logo} mark={mark} ready={ready} />)}
-            {layout.runs.map((run, index) => {
-                const year = run.year;
-                const role = active && year
-                    ? active === year ? "textPrimary" : "textHint"
-                    : run.role;
-                return (
-                    <DetailsText
-                        key={index}
-                        text={run.text}
-                        position={[run.x * unit, -run.y * vertical, 0]}
-                        anchorX={run.right ? "right" : "left"}
-                        anchorY="top"
-                        calculatedFontSize={run.size * unit}
-                        pixelFontSize={run.size}
-                        font={FONTS.karlaLight}
-                        fontWeightClass="font-light"
-                        role={role}
-                        startTrigger={ready}
-                        delay={delay(run.order)}
-                        letterSpacing={run.tracking}
-                        htmlLetterSpacingOffset={0}
-                        onHover={year ? over => setActive(over ? year : undefined) : undefined}
-                    />
-                );
-            })}
+            {layout.runs.map((run, index) => (
+                <DetailsText
+                    key={index}
+                    text={run.text}
+                    position={[run.x * unit, -run.y * vertical, 0]}
+                    anchorX={run.right ? "right" : "left"}
+                    anchorY="top"
+                    calculatedFontSize={run.size * unit}
+                    pixelFontSize={run.size}
+                    font={FONTS.karlaLight}
+                    fontWeightClass="font-light"
+                    role={run.role}
+                    startTrigger={ready}
+                    delay={delay(run.order)}
+                    letterSpacing={run.tracking}
+                    htmlLetterSpacingOffset={0}
+                />
+            ))}
         </>
     );
 }
