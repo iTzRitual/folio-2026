@@ -94,6 +94,7 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
     printAmount: { value: 1 },
     peel: { value: 0 },
     pressure: { value: 0 },
+    shutter: { value: 0 },
   };
   const material = new MeshStandardMaterial({ side: DoubleSide, roughness: paper.ROUGHNESS });
   material.customProgramCacheKey = () => "contact-sheet";
@@ -141,7 +142,7 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
     shader.fragmentShader = `
       ${contactShader}
       uniform sampler2D stock, ink;
-      uniform float printAmount, pressure, reading;
+      uniform float printAmount, pressure, reading, shutter;
       varying vec2 vSheet;
     ` + shader.fragmentShader
       .replace("#include <color_fragment>", `
@@ -149,6 +150,17 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
         vec3 base = texture2D(stock, pageUv).rgb;
         vec4 print = texture2D(ink, pageUv);
         vec2 gripDelta = vSheet - vec2(${paper.GRIP_INSET - paperWidth / 2}, ${paper.GRIP_Y});
+        if (shutter > 0.) {
+          vec2 offset = shutter * vec2(-gripDelta.y, gripDelta.x) / vec2(${paperWidth}, ${paperHeight});
+          vec4 smear = vec4(print.rgb * print.a, print.a);
+          for (int i = 1; i <= 3; i++) {
+            vec2 tap = offset * (float(i) / 3.);
+            vec4 a = texture2D(ink, pageUv - tap);
+            vec4 b = texture2D(ink, pageUv + tap);
+            smear += vec4(a.rgb * a.a + b.rgb * b.a, a.a + b.a);
+          }
+          print = vec4(smear.rgb / max(.0001, smear.a), smear.a / 7.);
+        }
         float mask = clamp((length(gripDelta) - ${paper.GRIP_PRINT_RADIUS}) / ${paper.GRIP_PRINT_FEATHER}, 0., 1.);
         float overlay = (1. - printAmount) * mask;
         float coverage = print.a * (1. - overlay) / max(.001, 1. - print.a * overlay);
@@ -168,7 +180,8 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
     mesh: { geometry, material },
     projectHand: fingers.project,
     shadow: { geometry, material: shadow },
-    flex(bend: number, curl: number) {
+    flex(bend: number, curl: number, shutter = 0) {
+      uniforms.shutter.value = shutter;
       uniforms.bend.value = bend;
       uniforms.curl.value = curl;
       uniforms.printAmount.value = 1;
@@ -181,6 +194,7 @@ export function createPaperSurface(stock: Texture, ink: Texture) {
       uniforms.ink.value = image ? alternate : ink;
     },
     update(lift: number, dt: number, still: boolean, aspect: number, progress: number) {
+      uniforms.shutter.value = 0;
       const drag = paperDrag(progress);
       uniforms.peel.value = edgeTilt(progress, lift);
       uniforms.reading.value = MathUtils.smootherstep(lift, paper.READ_LIGHT, 1);

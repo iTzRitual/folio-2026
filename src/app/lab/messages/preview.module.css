@@ -1,5 +1,4 @@
 .preview { display: contents }
-.preview [data-turning] [data-cv-document] img { opacity: 0 }
 .choices {
   position: fixed;
   top: max(14px, env(safe-area-inset-top));

@@ -21,7 +21,7 @@ export function CvPreview({ children }: { children: ReactNode }) {
   const choice = params.get("v")?.toUpperCase() ?? "";
   const visible = choices.includes(choice);
   const turn = params.get("turn");
-  const motion = turn === "leaf" || turn === "wrist" ? turnPreviews[turn] : null;
+  const motion = turn === "leaf" || turn === "wrist" || turn === "flick" ? turnPreviews[turn] : null;
 
   useEffect(() => {
     if (choice !== "B") return;

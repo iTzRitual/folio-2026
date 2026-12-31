@@ -17,6 +17,7 @@ import { LetterHand } from "./LetterHand";
 import { createLetterPose, createReadingGrip, paperLift, paperProgress, sheetWidth, sheetHeight, paperWidth as width, paperHeight as height } from "./letterPose";
 import { createPaperSurface } from "./paper";
 import { PageMotionContext } from "./pageMotion";
+import { createWristFlick } from "./wristFlick";
 import { createActionMotion } from "./actions";
 import { paperTexture } from "./print";
 import { useSelection, useSleeveTexture } from "./useSelection";
@@ -74,10 +75,10 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const print = useSelection()?.print;
   const vinyl = useMemo(() => createVinyl(label, grooves, print), [label, grooves, print]);
   const stock = useMemo(() => paperTexture(), []);
+  const makeMotion = useContext(PageMotionContext) ?? createWristFlick;
   const surface = useMemo(() => createPaperSurface(stock, ink), [stock, ink]);
-  const makeMotion = useContext(PageMotionContext);
-  const motion = useMemo(() => makeMotion?.(stock, ink), [makeMotion, stock, ink]);
-  useEffect(() => () => motion?.dispose(), [motion]);
+  const motion = useMemo(() => makeMotion(stock, ink), [makeMotion, stock, ink]);
+  useEffect(() => () => motion.dispose(), [motion]);
   const lastFlat = useRef(-1);
   const actions = useMemo(() => createActionMotion(), []);
   const lastPresence = useRef(0);
@@ -142,9 +143,11 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     const index = Number(contact.alternatePrint.current?.dataset.cvPage ?? 0);
     grip(hand.current.position, size.width / size.height, lift, index, dt, contact.reduced);
     const flat = surface.update(lift, dt, contact.reduced || exit > 0, size.width / size.height, t);
-    const active = motion?.advance(book.current, surface, contact.alternatePrint.current, dt, !disabled && !contact.reduced && flat === 1) ?? false;
-    if (!active) surface.setPrint(contact.alternatePrint.current);
-    if (motion && links.hasAttribute("data-turning") !== active) links.toggleAttribute("data-turning", active);
+    const ready = !disabled && !contact.reduced && flat === 1;
+    const active = motion.advance(book.current, surface, contact.alternatePrint.current, dt, ready, size.height);
+    if (active) handProgress.current = Math.min(t, motion.grip);
+    else surface.setPrint(contact.alternatePrint.current);
+    if (links.hasAttribute("data-turning") !== active) links.toggleAttribute("data-turning", active);
     if (lastFlat.current !== flat) {
       links.style.setProperty("--flat", String(flat));
       lastFlat.current = flat;
@@ -208,7 +211,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     <group ref={letter}>
       <group ref={book}>
         <mesh name="ContactSheet" {...surface.mesh} />
-        {motion?.leaf && <primitive object={motion.leaf} />}
+        {motion.leaf && <primitive object={motion.leaf} />}
         <group ref={hand} visible={false}>
           <Suspense fallback={null}><LetterHand progress={handProgress} projectHand={surface.projectHand} /></Suspense>
         </group>

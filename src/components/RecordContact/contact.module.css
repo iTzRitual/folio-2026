@@ -28,6 +28,7 @@
   mask-image: var(--ink-mask, none);
 }
 .actions[inert] { pointer-events: none }
+.actions[data-turning] .page img { opacity: 0 }
 .sheet > :is(button, a):focus-visible {
   outline: 3px solid #ff502c;
   outline-offset: 3px;

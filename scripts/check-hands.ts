@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Group, MathUtils, Matrix4, Mesh, PerspectiveCamera, Vector3, type Object3D } from "three";
+import { Group, MathUtils, Matrix4, Mesh, PerspectiveCamera, Texture, Vector3, type Object3D } from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { createPaper, createPhone } from "@/components/Hands/grip";
 import { createRecordJourney } from "@/components/RecordContact/camera";
 import { createFingerContact } from "@/components/RecordContact/fingerContact";
+import { createPaperSurface } from "@/components/RecordContact/paper";
+import { turnPreviews } from "@/app/lab/messages/paperTurn";
 import { createLetterPose, createReadingGrip, paperHeight, paperLift, paperProgress, paperWidth } from "@/components/RecordContact/letterPose";
 import { CONFIG } from "@/config/constants";
 import { DEBUG_DEFAULTS } from "@/config/debugSettings";
@@ -79,6 +81,53 @@ function cabinetPose(aspect: number, height = 900) {
     clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(page.matrixWorld);
     return { matrix: page.matrix, clip, offset: hand.position };
   };
+}
+
+function testPageTurns() {
+  const stock = new Texture(), ink = new Texture();
+  const surface = createPaperSurface(stock, ink);
+  const stack = new Group();
+  const page = (index: number) => ({ dataset: { cvPage: String(index) } as DOMStringMap }) as HTMLImageElement;
+  const second = page(1), third = page(2);
+  for (const create of Object.values(turnPreviews)) {
+    const turn = create(stock, ink);
+    const advance = (target: HTMLImageElement | null, ready = true, height = 900) =>
+      turn.advance(stack, surface, target, 1 / 60, ready, height);
+    const atRest = () => {
+      assert.equal(stack.position.lengthSq(), 0);
+      assert.equal(stack.quaternion.w, 1);
+      assert.ok(!turn.leaf?.visible);
+    };
+    assert.equal(advance(null), false);
+    for (const height of [360, 900]) {
+      for (const target of [second, third, null]) {
+        assert.ok(advance(target, true, height));
+        let travel = 0, frames = 1;
+        while (advance(target, true, height)) {
+          travel = Math.max(travel, Math.abs(stack.rotation.z));
+          assert.ok(turn.grip >= paper.HAND.SUPPORT && turn.grip <= 1);
+          assert.ok(++frames <= 36);
+        }
+        assert.ok(travel > .03 && frames >= 20);
+        atRest();
+      }
+    }
+    for (let i = 0; i < 8; i++) advance(second);
+    for (let i = 0; i < 12; i++) advance(null);
+    atRest();
+    for (const target of [second, third, null, third, second]) advance(target);
+    for (let i = 0; i < 60; i++) advance(second);
+    atRest();
+    assert.equal(advance(page(1)), false);
+    assert.ok(advance(third));
+    assert.equal(advance(third, false), false);
+    assert.equal(advance(third), false);
+    atRest();
+    turn.dispose();
+  }
+  surface.dispose();
+  stock.dispose();
+  ink.dispose();
 }
 
 function testReadingGrip() {
@@ -437,6 +486,7 @@ function testPhone(rig: ReturnType<typeof createPhone>) {
 
 async function check() {
   testReadingGrip();
+  testPageTurns();
   const left = createPaper(await asset(paper.HAND_URL));
   const right = createPhone(await asset(CONFIG.mobile.PHONE.MODEL_URL));
   try {

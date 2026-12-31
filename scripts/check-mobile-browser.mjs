@@ -147,7 +147,8 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
     const actions = [download, ${copy}];
     const record = ${record};
     const profiles = [...${toolbar}.querySelectorAll('a[target="_blank"]')];
-    const controls = [...paper.querySelectorAll('a, button'), record].filter(el => el.getClientRects().length);
+    const controls = [...paper.querySelectorAll('a, button'), record]
+      .filter(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
     return !paper.querySelector('form') && page.naturalWidth / page.naturalHeight === 595 / 842
       && profiles.length === 3 && profiles.every(el => el.getBoundingClientRect().height >= 44)
       && page.closest('a').href === download.href && download.pathname === '/cv/natan-mokrzycki.pdf'
