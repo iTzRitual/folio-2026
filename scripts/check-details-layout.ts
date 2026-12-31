@@ -49,7 +49,7 @@ import { frameSample } from "@/app/lab/after/measure";
 import { SAMPLE_SECONDS } from "@/config/studyMeter";
 import { portraitCopyLead, portraitFrame } from "@/components/FolioStudies/Portrait/motion";
 import { heroContent, projectsData } from "@/data/content";
-import { calculateDetailsLayout, calculateDetailsOverflowViewports, detailsEntryOffset } from "@/lib/detailsLayout";
+import { calculateDetailsLayout, calculateDetailsOverflowViewports, detailsEntryOffset, measureProjectCaptions } from "@/lib/detailsLayout";
 import { advanceCvSelection, advanceCvSignal, createCvSelection, cvLead, cvSignal, fitCvFilm, pointAtProject, releaseProjectFocus } from "@/lib/cvPreview";
 import { calculateHeroSafeZone } from "@/lib/heroSafeZone";
 import { advanceEntrance, cvFilmStyle, galleryExposure, hasCyberFrame, previewPacing, projectDirection } from "@/lib/projectGallery";
@@ -485,6 +485,14 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
                 assert.ok(captions && captions.size < rail.em);
                 assert.deepEqual(captions.rows.map(row => row.lines.join(" ")), projectsData.map(item => item.caption));
                 assert.ok(captions.rows.every(row => row.lines.length === 2));
+                for (const field of ["contribution", "credit"] as const) {
+                    const variant = measureProjectCaptions(rail.em, false, captions.measure, field);
+                    assert.deepEqual(variant.rows.map(row => row.lines.join(" ")), projectsData.map(item => item[field]));
+                    assert.ok(variant.height <= captions.height);
+                    assert.ok(variant.rows.every(row => row.inset + row.width <= captions.measure));
+                    assert.ok(variant.rows.every(row => (row.inset > 0) === (variant.offset < 0)));
+                    if (field === "contribution") assert.ok(variant.rows.every(row => row.inset === 0 && row.lines.length === 1));
+                }
                 assert.ok(rail.y + captions.height <= rail.bottom);
                 assert.ok(rail.bottom <= study.usableHeight + 1e-4);
                 assert.equal(railUnfold(-study.usableHeight, rail, study.usableHeight), 0);

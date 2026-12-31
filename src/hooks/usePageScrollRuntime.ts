@@ -11,7 +11,6 @@ import { focusEasing, focusTravel } from "@/lib/pageScrollMotion";
 import { DETAILS_SECTION_KEYS } from "@/data/detailsContent";
 import { calculateDetailsLayout, calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
 import { scrollTimeline } from "@/lib/scrollLoop";
-import { useWorkPreview } from "@/context/WorkPreviewContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import {
   acquireRootScrollLock,
@@ -46,7 +45,7 @@ export function usePageScrollRuntime({
 }: PageScrollRuntimeOptions) {
   const study = useFolioStudy();
   const projectStops = study?.projectStops;
-  const projectCaptions = !!useWorkPreview();
+  const projectCaptions = projectStops === "all";
   const device = study?.device;
   const projectIndex = study?.projectIndex;
   const page = useRef<ReadingPage | null>(null);

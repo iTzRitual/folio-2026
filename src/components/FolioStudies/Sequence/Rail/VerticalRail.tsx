@@ -10,6 +10,7 @@ import { featuredRail, railModes } from "@/config/studyRail";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useSweptColor } from "@/context/ThemeContext";
+import { useWorkVariant } from "@/context/WorkPreviewContext";
 import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
 import { useFontsReady } from "@/hooks/useFontsReady";
 import { caseStudyStage } from "@/lib/caseStudyStage";
@@ -20,7 +21,7 @@ import { useProjectScroll } from "../../Projection/useProjectScroll";
 import { coastFragment } from "./coastGlass";
 import { linkArrow, stepProject } from "./CoastTitles";
 import { reel } from "./materials";
-import { CaptionMirrors, ProjectCaption } from "./ProjectCaption";
+import { CaptionMirrors, ProjectCaption, useProjectCaptions } from "./ProjectCaption";
 import { railFilm } from "./railFilm";
 import { positionLink } from "./verticalControls";
 import { verticalInk, verticalPath, verticalVertex } from "./verticalPath";
@@ -50,7 +51,8 @@ function createStack() {
 function Caption({ text, em, ink }: { text: string; em: number; ink: ReturnType<typeof verticalInk> }) {
   const group = useRef<Group>(null);
   const ready = useFontsReady();
-  const color = useSweptColor("textPrimary", group, useCallback((hex: string) => {
+  const preview = useWorkVariant();
+  const color = useSweptColor(preview === "D" ? "hover" : "textPrimary", group, useCallback((hex: string) => {
     group.current?.traverse(child => {
       if ("material" in child) (child.material as MeshBasicMaterial).color?.set(hex);
     });
@@ -77,9 +79,9 @@ export function VerticalRail(props: FeaturedProjectsProps) {
   const { layout, startTrigger, leftX, top } = props;
   const { projectStage: stage, headingFontSize: heading } = layout;
   const { first, step, block, travel } = stage;
-  const captions = stage.captions;
   const height = stage.rail!.height;
   const { label: em, span } = stage.rail!.flow!;
+  const captions = useProjectCaptions(stage.captions, em, true);
   const width = height * aspect;
   const { pxTo3DWidth: unit, size } = useHeroLayout();
   const { projectIndex, device } = useFolioStudy() ?? {};
@@ -93,6 +95,7 @@ export function VerticalRail(props: FeaturedProjectsProps) {
   const lastFold = useRef<number | null>(null);
   const { group, gate, reduced } = useProjectScroll(props, block + travel, undefined, curlScrimCoverY);
 
+  useLayoutEffect(() => { lastFold.current = null; }, [captions]);
   useEffect(() => film.load(), [film]);
   useLayoutEffect(() => {
     const lab = process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_FOLIO_STUDIES === "1";
@@ -143,10 +146,10 @@ export function VerticalRail(props: FeaturedProjectsProps) {
       const link = bar?.children[i] as HTMLAnchorElement | undefined;
       if (link && enabled && moved) {
         const mirror = mirrors.current?.children[i] as HTMLElement | undefined;
-        positionLink(link, stack.path, width, start, end, title, topEdge, floor, motion.active === i, mirror, captions);
+        positionLink(link, stack.path, width, start, end, title, topEdge, floor, motion.active === i, mirror, captions, captions?.rows[i].inset);
       }
     }
-    if (enabled && bar) lastFold.current = topEdge;
+    if (enabled && bar && (!captions || mirrors.current)) lastFold.current = topEdge;
     film.render(featuredRail.mode, motion, dt, reduced, featuredRail.treatment);
     for (let i = 0; i < stack.items.length; i++) {
       if (!node.children[i].visible) continue;
@@ -174,7 +177,7 @@ export function VerticalRail(props: FeaturedProjectsProps) {
               ))}
               <group position={[-aspect / 2, -.5 - em / height * V.TITLE, 0]}>
                 <Caption text={project.title} em={em / height} ink={ink} />
-                {captions && <ProjectCaption captions={captions} index={i} height={height} ink={ink} />}
+                {captions && <ProjectCaption captions={captions} index={i} height={height} ink={ink} motion={motion} />}
               </group>
             </group>
           ))}

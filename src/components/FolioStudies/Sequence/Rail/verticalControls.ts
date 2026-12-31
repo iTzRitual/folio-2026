@@ -21,14 +21,14 @@ function outline(path: Float32Array, top: number, bottom: number, width: number,
 }
 
 export function positionLink(link: HTMLAnchorElement, path: Float32Array, width: number, start: number, end: number,
-  title: number, fold: number, floor: number, active: boolean, mirror?: HTMLElement, caption?: { offset: number; height: number }) {
+  title: number, fold: number, floor: number, active: boolean, mirror?: HTMLElement, caption?: { offset: number; height: number }, inset = 0) {
   const span = floor - fold;
   const label = sampleVertical(path, (end - fold) / span, -.5);
   const x = width * label.x;
   const y = title - width * label.baseline;
   if (mirror && caption) {
     mirror.hidden = y + caption.height < fold || y + caption.offset > floor;
-    if (!mirror.hidden) mirror.style.transform = "translate3d(" + px(x) + "," + px(y + caption.offset) + ",0)";
+    if (!mirror.hidden) mirror.style.transform = "translate3d(" + px(x + inset) + "," + px(y + caption.offset) + ",0)";
   }
   const inView = y >= fold && y <= floor;
   const image = end > fold && start < floor;

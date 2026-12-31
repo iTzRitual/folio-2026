@@ -8,6 +8,7 @@ import { RAIL } from "@/config/studyRail";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useSweptColor } from "@/context/ThemeContext";
+import { useWorkVariant } from "@/context/WorkPreviewContext";
 import { useFontsReady } from "@/hooks/useFontsReady";
 import { caseStudyStage } from "@/lib/caseStudyStage";
 import { curlAngle, curlDropOpacity } from "@/lib/detailsCurl";
@@ -18,7 +19,7 @@ import type { Coast } from "./coast";
 import { coastInk } from "./coastGlass";
 import { reel } from "./materials";
 import { typeRange } from "./spine";
-import { CaptionMirrors, ProjectCaption } from "./ProjectCaption";
+import { CaptionMirrors, ProjectCaption, useProjectCaptions } from "./ProjectCaption";
 import type { RailFilm } from "./railFilm";
 import type { RailLayout } from "./transport";
 
@@ -61,12 +62,14 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
   const mirrors = useRef<HTMLDivElement>(null);
   const arrows = useRef<Array<Mesh | null>>([]);
   const point = useRef(new Vector3());
-  const color = useSweptColor("textPrimary", group, useCallback((hex: string) => {
+  const preview = useWorkVariant();
+  const color = useSweptColor(preview === "D" ? "hover" : "textPrimary", group, useCallback((hex: string) => {
     group.current?.traverse(child => {
       if ("material" in child) (child.material as MeshBasicMaterial).color?.set(hex);
     });
   }, []));
-  const { em, height, top, captions } = grid;
+  const { em, height, top } = grid;
+  const captions = useProjectCaptions(grid.captions, em);
   const { inputMode } = useSceneCapabilities();
   const touch = grid.compact || inputMode === "coarse";
   const { spine, offsets } = film;
@@ -93,7 +96,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
     if (bar.dataset.position !== String(active + 1)) bar.dataset.position = String(active + 1);
     for (let i = 0; i < offsets.length; i++) {
       const item = bar.children[i] as HTMLAnchorElement;
-      const width = captions ? Math.max(captions.rows[i].width / height, widths[i] + emSize) : widths[i];
+      const width = captions ? Math.max((captions.rows[i].inset + captions.rows[i].width) / height, widths[i] + emSize) : widths[i];
       spine.caption(ranges[i], offsets[i].value, width, emSize, size.width * .5 / pixels, touch, i === active);
       const [at, , scale, alpha] = ranges[i].box;
       if (captions && copy.current && mirrors.current) {
@@ -103,13 +106,15 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
         if (mirror.hidden === show) mirror.hidden = !show;
         if (show) {
           const span = captions.rows[i].width / height;
-          const end = ranges[i].at(span);
+          const inset = captions.rows[i].inset / height;
+          const start = ranges[i].at(inset);
+          const end = ranges[i].at(inset + span);
           const drop = captions.offset / height;
-          const x = spine.x(at, 0) * pixels + size.width * .5;
-          const lift = spine.label(at, emSize, scale, drop);
-          const dx = (spine.x(end, 0) - spine.x(at, 0)) / span;
+          const x = spine.x(start, 0) * pixels + size.width * .5;
+          const lift = spine.label(start, emSize, scale, drop);
+          const dx = (spine.x(end, 0) - spine.x(start, 0)) / span;
           const dy = (lift - spine.label(end, emSize, scale, drop)) / span;
-          mirror.style.transform = "matrix(" + [dx, dy, 0, spine.inkScale(at, scale), x, -lift * pixels].join(",") + ")";
+          mirror.style.transform = "matrix(" + [dx, dy, 0, spine.inkScale(start, scale), x, -lift * pixels].join(",") + ")";
         }
       }
       const arrow = arrows.current[i];
@@ -162,7 +167,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
       {captions && (
         <group ref={copy} scale={height * unit}>
           {reel.map(({ project }, i) => (
-            <ProjectCaption key={project.slug} captions={captions} index={i} height={height}
+            <ProjectCaption key={project.slug} captions={captions} index={i} height={height} motion={coast.transport}
               ink={coastInk(spine, ranges[i], emSize)} />
           ))}
         </group>

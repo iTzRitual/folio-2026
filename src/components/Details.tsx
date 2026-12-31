@@ -6,7 +6,6 @@ import { FeaturedProjects } from "./DetailsScene/FeaturedProjects";
 import { ProjectPreviewOverlay } from "./DetailsScene/ProjectPreviewOverlay";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useWorkPreview } from "@/context/WorkPreviewContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
@@ -94,7 +93,7 @@ export function Details({
   const direction = mobile.compact ? null : projectDirection(search);
   const editedPacing = previewPacing(search);
   const projectStops = study?.projectStops;
-  const projectCaptions = !!useWorkPreview();
+  const projectCaptions = projectStops === "all";
   const portrait = prefersReducedMotion ? undefined : study?.portrait;
   const preface = study?.composition?.preface;
   const Lead = preface?.View;

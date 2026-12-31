@@ -1,4 +1,4 @@
-import { useWorkPreview } from "@/context/WorkPreviewContext";
+import { useWorkVariant } from "@/context/WorkPreviewContext";
 import Image from "next/image";
 import {
     bioData,
@@ -16,7 +16,7 @@ import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
 import { EmployerName } from "../EmployerName";
 
 export function NoJsDetails() {
-    const openWork = useWorkPreview();
+    const openWork = useWorkVariant();
     return (
         <section className="w-full max-w-275 px-4 pb-16 sm:px-8 sm:pb-24">
             <div className="mb-12">
@@ -83,7 +83,12 @@ export function NoJsDetails() {
                                     Litepaper
                                 </a>
                             )}
-                            {openWork && <p className="mt-1 max-w-[32em] text-base font-light leading-snug">{item.caption}</p>}
+                            {openWork !== "B" && (
+                                <p className="mt-1 max-w-[32em] text-base font-light leading-snug">
+                                    {openWork === "D" && item.slug !== "folio-2026" ? item.contribution
+                                        : openWork === "E" || item.slug === "folio-2026" ? item.credit : item.caption}
+                                </p>
+                            )}
                         </li>
                     ))}
                 </ul>

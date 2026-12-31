@@ -40,6 +40,9 @@ export function finishIndex(value: string | null) {
 export const featuredRail = { mode: "finite", treatment: finishIndex("rush"), stopped: false } as const;
 
 export const RAIL = {
+  captions: {
+    inlineGap: 1.65, verticalBoost: 1, focusDelay: .135, focusIn: 18, focusOut: 15,
+  },
   layout: {
     head: 1.55, foot: 1.56, clearance: .95, arrows: 2.45,
     bottom: .82, maxScale: 1.06,

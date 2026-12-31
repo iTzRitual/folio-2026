@@ -113,7 +113,7 @@ export async function checkLayoutBrowser(devtools, sessionId, base) {
 
 async function checkProjectCaptions({ send, evaluate, wait }, base) {
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-  await send("Page.navigate", { url: new URL("/lab/work", base).href });
+  await send("Page.navigate", { url: new URL("/#projects", base).href });
   const rail = "[data-project-controls]:not([data-folded])";
   const link = rail + " a[data-featured-project]:not([data-folded])";
   await wait(`document.fonts.status === "loaded" && document.querySelectorAll('${link}').length >= 3 && scrollY > 0`, "project preview");
@@ -126,7 +126,7 @@ async function checkProjectCaptions({ send, evaluate, wait }, base) {
       };
       return {
         slug: title.dataset.featuredProject, active: title.ariaCurrent === "true", title: measure(title),
-        caption: caption?.dataset.projectCaption === title.dataset.featuredProject && caption.textContent.trim() && measure(caption),
+        caption: caption?.dataset.projectCaption === title.dataset.featuredProject && caption.children.length === 1 && caption.textContent.trim() && measure(caption),
       };
     })`);
     assert.equal(rows.filter(row => row.active).length, 1);
@@ -143,6 +143,7 @@ async function checkProjectCaptions({ send, evaluate, wait }, base) {
     }
     return rows;
   };
+  assert.equal(await evaluate("document.querySelector('[data-work-variants]') === null"), true);
   const [first, second] = await check();
   await evaluate(`document.querySelector('${link}').focus({ preventScroll: true })`);
   for (const type of ["keyDown", "keyUp"]) {

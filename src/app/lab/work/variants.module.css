@@ -1,0 +1,41 @@
+.switcher {
+  width: max-content;
+  max-width: calc(100vw - 12px);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+:global(body:not(:has([data-project-controls]:not([data-folded]):not([hidden])))) .switcher,
+.switcher[data-mini="true"] button:not(.toggle) {
+  display: none;
+}
+
+.switcher button:is(:first-child, :last-child) {
+  font-size: 23px;
+}
+
+.switcher button[aria-pressed="true"] {
+  background: #f4f4f5;
+  color: #141416;
+  font-weight: 700;
+}
+
+.switcher[data-mini="false"] .toggle {
+  min-width: 138px;
+}
+
+@media (max-width: 480px) {
+  .switcher[data-mini="false"] .toggle {
+    min-width: 36px;
+  }
+  .switcher[data-mini="false"] .toggle::before {
+    content: "−";
+  }
+  .switcher[data-mini="false"] .toggle span {
+    display: none;
+  }
+  .switcher button {
+    min-width: min(11.6vw, 42px);
+    height: 42px;
+  }
+}

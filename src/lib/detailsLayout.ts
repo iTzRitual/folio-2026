@@ -145,14 +145,21 @@ function projectTypography(width: number, pitch: number, fontSize: number, ready
     });
 }
 
-function measureProjectCaptions(title: number, ready: boolean, width?: number) {
+export function measureProjectCaptions(
+    title: number, ready: boolean, width?: number,
+    field: "caption" | "contribution" | "credit" = "caption", vertical = false,
+) {
     const { LETTER_SPACING, PROJECT_CAPTION: C } = CONFIG.detailsLayout;
-    const size = Math.max(C.MIN, title * C.SCALE);
-    const offset = title * C.OFFSET;
+    const boost = field === "contribution" && vertical ? RAIL.captions.verticalBoost : 0;
+    const size = Math.max(C.MIN, title * C.SCALE) + boost;
     const lineHeight = size * C.LEADING;
     const measure = width ?? size * C.MEASURE;
     const advance = (text: string) => measureTextWidth(text, size, LETTER_SPACING, ready);
-    const rows = projectsData.map(({ caption }) => {
+    const inset = (text: string) => measureTextWidth(text, title, LETTER_SPACING, ready) + title * RAIL.captions.inlineGap;
+    const inline = field === "credit" && projectsData.every(item => inset(item.title) + advance(item.credit) <= measure);
+    const offset = inline ? -lineHeight / 2 : title * C.OFFSET;
+    const rows = projectsData.map(item => {
+        const caption = item[field];
         let lines = wrapText(caption, measure, size, LETTER_SPACING, ready);
         const target = advance(caption) / lines.length;
         for (let limit = target; lines.length > 1 && limit < measure; limit += size * C.BALANCE_STEP) {
@@ -161,10 +168,10 @@ function measureProjectCaptions(title: number, ready: boolean, width?: number) {
             lines = fit;
             break;
         }
-        return { lines, width: Math.max(...lines.map(advance)) };
+        return { lines, width: Math.max(...lines.map(advance)), inset: inline ? inset(item.title) : 0 };
     });
     const height = offset + lineHeight * Math.max(...rows.map(row => row.lines.length));
-    return { size, lineHeight, offset, height, rows };
+    return { size, lineHeight, offset, height, rows, measure };
 }
 
 function verticalRail(viewWidth: number, content: number, height: number, sheetTop: number, heading: number, body: number, ready: boolean, credits: boolean) {
