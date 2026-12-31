@@ -13,6 +13,7 @@ import { rootScrollLock, subscribeRootScrollLock } from "@/lib/rootScrollLock";
 import { actionProjection } from "../Workstation/actionProjection";
 import { SceneAction } from "../Workstation/SceneAction";
 import { cabinetAnchor } from "./cabinet";
+import { crossingFocus, tabCrossing, type Crossing } from "./keyboard";
 import { attract, Direction, focusCue, release } from "./Direction";
 import styles from "./wayfinding.module.css";
 
@@ -31,7 +32,7 @@ export function Wayfinding({ room, framing }: Props) {
   const journey = useContext(SceneJourneyContext);
   const contact = journey?.contact;
   const motion = useFolioStudy()?.passage?.motion;
-  const { loopProgressRef } = useHeroTransition();
+  const { loopProgressRef, revealProgressRef } = useHeroTransition();
   const cue = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const [place] = useState(cabinetAnchor);
@@ -42,7 +43,7 @@ export function Wayfinding({ room, framing }: Props) {
     paper: actionProjection("ContactSheet"),
     player: actionProjection("Chassis_UpperShell"),
   }));
-  const pending = useRef<"enter" | "desk" | "cv" | "cabinet" | "home" | null>(null);
+  const pending = useRef<"enter" | "desk" | "cv" | "cabinet" | "home" | Crossing | null>(null);
 
   function go(stage: "desk" | "cv" | "cabinet" | "home", keyboard: boolean) {
     if (!contact || rootScrollLock.active || isCaseStudyActive()) return;
@@ -56,6 +57,16 @@ export function Wayfinding({ room, framing }: Props) {
 
   useEffect(() => {
     const cancel = () => { pending.current = null; };
+    const cross = (route: Crossing) => {
+      if (!contact || !journey?.visit) return;
+      pending.current = route;
+      const { from, to } = route;
+      if (to === "cabinet") {
+        contact.cabinet.approach(true);
+        if (from === "cv") journey.visit("desk");
+      } else if (from === "cabinet" && to === "desk") contact.cabinet.approach(false);
+      else journey.visit(to);
+    };
     const controller = new AbortController();
     const options = { signal: controller.signal, capture: true };
     const unsubscribe = subscribeRootScrollLock(() => {
@@ -69,6 +80,34 @@ export function Wayfinding({ room, framing }: Props) {
     window.addEventListener("blur", cancel, { signal: controller.signal });
     window.addEventListener("wheel", cancel, { ...options, passive: true });
     window.addEventListener("keydown", event => {
+      if (["Shift", "Control", "Meta", "Alt"].includes(event.key)) return;
+      if (!event.defaultPrevented && !event.isComposing && !event.metaKey && !event.ctrlKey &&
+        contact && journey?.visit && !isCaseStudyActive() && !rootScrollLock.active && !contact.exitView &&
+        contact.messages?.current?.dataset.open !== "true" && event.target instanceof HTMLElement &&
+        !event.target.closest("dialog, [data-deck-player]")) {
+        const flight = pending.current;
+        if (flight && typeof flight === "object" && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          return;
+        }
+        if (flight && typeof flight === "object" && (event.key === "Tab" || event.key === "Escape")) {
+          event.preventDefault();
+          if (event.repeat) return;
+          if (event.key === "Tab" && event.shiftKey === flight.reverse) flight.offset++;
+          else if (event.key === "Tab" && flight.offset) flight.offset--;
+          else cross({ from: flight.to, to: flight.from, reverse: !flight.reverse, offset: 0 });
+          return;
+        }
+        if (event.key === "Tab" && (event.target.hasAttribute("data-enter-desk") ||
+          event.target.hasAttribute("data-cv-document") || contact.cabinet.ready || cue.current?.hidden === false)) {
+          const route = tabCrossing(event.target, event.shiftKey, contact.cabinet.ready);
+          if (route) {
+            event.preventDefault();
+            cross(route);
+            return;
+          }
+        }
+      }
       cancel();
       if ((event.key === "Home" || event.key === "End") && !event.altKey && !event.ctrlKey && !event.metaKey &&
         !event.shiftKey && !event.defaultPrevented && !event.isComposing && !rootScrollLock.active &&
@@ -157,8 +196,21 @@ export function Wayfinding({ room, framing }: Props) {
       }
       return;
     }
-    if (!pending.current || !visible) return;
+    if (!pending.current) return;
     const links = contact.links.current;
+    if (typeof pending.current === "object") {
+      const flight = pending.current;
+      const ready = flight.to === "bio" ? revealProgressRef.current < CONFIG.workstation.BROWSER_REVEAL_START
+        : flight.to === "desk" ? desk : flight.to === "cabinet" ? resting
+        : reading && links && !links.hidden && !links.inert;
+      if (ready) {
+        const target = crossingFocus(flight, links);
+        target?.focus({ preventScroll: true });
+        if (target && document.activeElement === target) pending.current = null;
+      }
+      return;
+    }
+    if (!visible) return;
     const target = pending.current === "enter" ? desk && document.querySelector<HTMLButtonElement>('[data-scene-item="screen"]:not([hidden])')
       : pending.current === "desk" ? desk && button
       : pending.current === "cabinet" ? resting && paper.current
@@ -184,7 +236,7 @@ export function Wayfinding({ room, framing }: Props) {
       hidden onClick={event => go("desk", !event.detail)}>
       <Direction label="Desk" caption={exitLabel} right />
     </SceneAction>
-    <button ref={home} type="button" className="keyboard-passage font-karla" hidden
+    <button ref={home} type="button" className="keyboard-passage font-karla" data-studio-return="" hidden
       aria-keyshortcuts="Escape" onClick={() => go("home", true)}>Back to portfolio</button>
   </>, document.body)}</Html>;
 }

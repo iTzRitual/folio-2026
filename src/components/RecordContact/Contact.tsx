@@ -66,7 +66,7 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
   const study = useFolioStudy();
   const messages = !!study || previewMessages || pathname === "/" || pathname === "/debug";
   const journey = useMemo(() => createRecordJourney(reduced, messages), [reduced, messages]);
-  const visit = useCallback((stage: "desk" | "cv" | "home", immediate = false) => {
+  const visit = useCallback<NonNullable<Journey["visit"]>>((stage, immediate = false) => {
     const spacer = travel.current;
     if (!spacer || rootScrollLock.active) return;
     const lenis = lenisRef.current?.lenis;
@@ -75,6 +75,9 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
       const top = stage === "home" ? 0 : stops[stage];
       if (lenis) lenis.scrollTo(top, { immediate: true, programmatic: false });
       else window.scrollTo({ top, behavior: "instant" });
+    } else if (stage === "bio") {
+      const { MIN_SECONDS, TRAVEL_SECONDS } = CONFIG.workstation.REST;
+      moveScene(lenis, stops, stage, MIN_SECONDS + TRAVEL_SECONDS);
     } else moveScene(lenis, stops, stage);
   }, [reduced, lenisRef]);
   const value = useMemo(() => ({ ...journey, visit, deskLock }), [journey, visit]);

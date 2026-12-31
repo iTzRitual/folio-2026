@@ -78,6 +78,16 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
       await press("Tab", selector);
       if (selector === order[1] && !mobile) await press("Enter", selector + '[aria-pressed="true"]');
     }
+    const studio = [
+      "[data-enter-desk]", screen,
+      ...(mobile ? [] : ['[data-scene-item="panel"]', '[data-scene-item="keyboard"]', '[data-scene-item="player"]']),
+      '[data-scene-item="deck"]', "[data-cv-cue]", "[data-studio-return]",
+      mobile ? "[data-shelf-link]" : '[data-scene-item="sleeve"]',
+      "[data-cabinet-paper]", "[data-cabinet-platter]", "[data-desk-cue]", "[data-side-cover]", "[data-cabinet-rack]",
+      reader,
+    ];
+    for (const selector of studio.slice(1)) await press("Tab", selector);
+    for (const selector of studio.slice(0, -1).reverse()) await press("Tab", selector, true);
     for (const selector of order.slice(0, -1).reverse()) await press("Tab", selector, true);
     await press("Enter", "details[open] summary");
     await press("Tab", "details[open] button");

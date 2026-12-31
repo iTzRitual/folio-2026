@@ -17,7 +17,10 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
   const player = new RecordPlayer(true);
   const cabinet = {
     wanted: false, amount: 0, ready: false,
-    approach(value: boolean) { this.wanted = value; },
+    approach(value: boolean) {
+      this.wanted = value;
+      if (value && contact.progress === 1) this.amount = 1;
+    },
   };
   const end = new Vector3();
   const aim = new Vector3();
@@ -60,8 +63,9 @@ export function createRecordJourney(reduced: boolean, messages = false): Journey
       const u = contact.exitView || reduced ? requested :
         MathUtils.clamp(MathUtils.damp(contact.progress, requested, 12, dt),
           contact.progress - step, contact.progress + step);
+      const wasReading = contact.progress === 1;
       contact.progress = Math.abs(u - requested) < .0001 ? requested : u;
-      if (contact.progress === 1 || contact.exitView) {
+      if ((!wasReading && contact.progress === 1) || contact.exitView) {
         cabinet.wanted = false;
         cabinet.amount = 0;
       }
