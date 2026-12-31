@@ -28,13 +28,12 @@ export function positionLink(link: HTMLAnchorElement, path: Float32Array, width:
   const y = title - width * label.baseline;
   const inView = y >= fold && y <= floor;
   const image = end > fold && start < floor;
-  link.hidden = !inView && !image;
+  link.toggleAttribute("data-folded", !inView && !image);
   if (link.dataset.active !== String(active)) {
     link.dataset.active = String(active);
     link.setAttribute("aria-current", String(active));
   }
-  if (link.hidden) return;
-  link.tabIndex = inView ? 0 : -1;
+  if (!inView && !image) return;
   link.style.pointerEvents = inView ? "auto" : "none";
   link.style.transform = "translate3d(" + px(x) + "," + px(y) + ",0) translateY(-50%)";
   const strip = link.firstElementChild as HTMLSpanElement;

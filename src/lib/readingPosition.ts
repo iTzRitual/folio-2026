@@ -1,4 +1,4 @@
-import { DETAILS_SECTION_KEYS } from "@/data/detailsContent";
+import { DETAILS_SECTION_KEYS, type DetailsSectionKey } from "@/data/detailsContent";
 import type { DetailsLayout } from "./detailsLayout";
 import { scrollTimeline } from "./scrollLoop";
 
@@ -6,6 +6,16 @@ export interface ReadingPage {
   width: number;
   height: number;
   layout: DetailsLayout;
+}
+
+export function readingTarget({ height, layout }: ReadingPage, section: DetailsSectionKey, offset = 0, project?: number) {
+  const { transition, revealStart } = scrollTimeline(height, layout.overflow / height, false);
+  const { headingY, bodyY } = layout.sections[section];
+  const stage = layout.projectStage;
+  const y = project === undefined
+    ? Math.max(headingY, bodyY + offset - layout.usableHeight)
+    : headingY + project * stage.step - (stage.rail?.flow?.focus ?? 0);
+  return Math.round(Math.min(revealStart, transition + y));
 }
 
 function lineOffset(lines: string[], next: string[], line: number) {

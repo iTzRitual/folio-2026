@@ -145,7 +145,7 @@ export function HeaderItem({
   };
 
   const label = (
-    <p className="m-0 p-0">{text}</p>
+    <p className="m-0 p-0" aria-hidden={!!href || !!onActivate || text === "/"}>{text}</p>
   );
   const target = CONFIG.mobile.STUDIO.HEADER_TARGET;
   const hitStyle: React.CSSProperties = {
@@ -204,6 +204,7 @@ export function HeaderItem({
         {href ? (
           <a
             href={href}
+            aria-label={text}
             className={`${twinClass} relative`}
             style={hitStyle}
             onMouseEnter={handleEnter}
@@ -216,6 +217,7 @@ export function HeaderItem({
         ) : onActivate ? (
           <button
             type="button"
+            aria-label={text}
             className={`${twinClass} relative bg-transparent border-0 cursor-pointer`}
             style={hitStyle}
             aria-pressed={pressed}

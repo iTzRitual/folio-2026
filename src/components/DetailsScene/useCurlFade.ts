@@ -48,8 +48,7 @@ export function useCurlFade<T extends HTMLElement = HTMLDivElement>(
             twinHiddenRef.current = hidden;
             const twin = twinRef.current;
             if (twin) {
-                twin.style.visibility = hidden ? "hidden" : "";
-                twin.style.pointerEvents = hidden ? "none" : "";
+                twin.toggleAttribute("data-folded", hidden);
             }
         }
     });

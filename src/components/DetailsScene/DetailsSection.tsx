@@ -7,6 +7,7 @@ import { DetailsText } from "./DetailsText";
 import { DetailsLink, type ProjectLinkPreview } from "./DetailsLink";
 import { CONFIG, FONTS } from "@/config/constants";
 import type { ThemeRole } from "@/context/ThemeContext";
+import type { DetailsSectionKey } from "@/data/detailsContent";
 import { headingLines } from "@/lib/detailsLayout";
 
 export interface DetailsSectionItem {
@@ -17,6 +18,7 @@ export interface DetailsSectionItem {
 
 interface DetailsSectionProps {
     heading: string;
+    section?: DetailsSectionKey;
     items?: readonly DetailsSectionItem[];
     children?: ReactNode;
     headingX: number;
@@ -38,6 +40,7 @@ interface DetailsSectionProps {
 
 export const DetailsSection = memo(function DetailsSection({
     heading,
+    section,
     items,
     children,
     headingX,
@@ -64,6 +67,8 @@ export const DetailsSection = memo(function DetailsSection({
                     <DetailsText
                         key={`${heading}-${index}`}
                         text={line}
+                        section={index === 0 ? section : undefined}
+                        continuation={section && index > 0 ? true : undefined}
                         position={[
                             headingX,
                             headingY -

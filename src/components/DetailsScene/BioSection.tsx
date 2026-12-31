@@ -36,6 +36,7 @@ export const BioSection = memo(function BioSection({
     return (
         <RevealSection active={startTrigger}><group ref={groupRef}>
             <DetailsText
+                section="bio"
                 text={heading}
                 position={[left + headingX * dx, headingY, 0]}
                 anchorX="left"

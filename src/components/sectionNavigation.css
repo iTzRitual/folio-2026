@@ -1,0 +1,64 @@
+[data-folded] {
+    clip-path: inset(50%);
+    pointer-events: none;
+}
+
+.section-navigation {
+    position: absolute;
+    top: max(12px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    z-index: 2147483646;
+    padding: 8px;
+    max-height: calc(100dvh - 32px);
+    overflow: auto;
+    background: var(--bg);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.workstation-html-overlay-hidden + [data-enter-desk] {
+    display: none;
+}
+
+.keyboard-passage {
+    position: fixed;
+    bottom: max(24px, env(safe-area-inset-bottom));
+    left: 50%;
+    translate: -50% 0;
+    z-index: 2147483645;
+    white-space: nowrap;
+    line-height: 1;
+    font-size: 15px;
+    text-transform: uppercase;
+    font-weight: 700;
+    padding: 14px;
+    background: #101013;
+    color: white;
+    outline: 2px solid white;
+    outline-offset: 3px;
+}
+
+.keyboard-passage::before { content: "[ "; }
+.keyboard-passage::after { content: " ]"; }
+
+.section-navigation:not(:focus-within),
+.keyboard-passage:not(:focus) {
+    clip-path: inset(50%);
+    pointer-events: none;
+}
+
+.section-navigation :is(summary, button) {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 10px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.section-navigation :is(summary, button):is(:focus-visible, :hover) {
+    background: var(--text-primary);
+    color: var(--bg);
+    outline-offset: 2px;
+}

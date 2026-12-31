@@ -5,6 +5,7 @@ import { Text } from "@react-three/drei";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { Mesh } from "three";
 import * as THREE from "three";
+import { DETAILS_SECTION_HEADINGS, type DetailsSectionKey } from "@/data/detailsContent";
 import { CONFIG } from "@/config/constants";
 import { useSweptColor, type ThemeRole } from "@/context/ThemeContext";
 import { applyCurlShader } from "@/lib/detailsCurl";
@@ -14,6 +15,8 @@ import { useCurlFade, useDesktopRevealStudy } from "./useCurlFade";
 
 interface DetailsTextProps {
   text: string;
+  section?: DetailsSectionKey;
+  continuation?: boolean;
   position: [number, number, number];
   anchorX: "left" | "center" | "right";
   anchorY: "top" | "middle" | "bottom";
@@ -37,6 +40,8 @@ interface DetailsTextProps {
 
 export function DetailsText({
   text,
+  section,
+  continuation,
   position,
   anchorX,
   anchorY,
@@ -211,12 +216,14 @@ export function DetailsText({
             letterSpacing: `${letterSpacing + htmlLetterSpacingOffset}em`,
           }}
         >
-          <p
-            className="m-0 p-0"
-            style={{ color: "transparent" }}
-          >
-            {text}
-          </p>
+          {section ? (
+            <h2 className="scene-focus m-0 p-0" tabIndex={-1} data-reading-section={section}
+              aria-label={DETAILS_SECTION_HEADINGS[section]} style={{ color: "transparent" }}>
+              {text}
+            </h2>
+          ) : (
+            <p className="m-0 p-0" aria-hidden={continuation} style={{ color: "transparent" }}>{text}</p>
+          )}
         </div>
       </PortfolioHtml>
     </group>

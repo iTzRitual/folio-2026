@@ -78,7 +78,9 @@ function Leaf({ src, tilt, rect, tint, ready, order, active }: {
     );
 }
 
-function PublicationLink({ link, ready }: { link: Publication; ready: boolean }) {
+type Section = "achievements" | "education" | "courses";
+
+function PublicationLink({ link, ready, section }: { link: Publication; ready: boolean; section: Section }) {
     const { pxTo3DWidth: unit, pxTo3DHeight: vertical } = useHeroLayout();
     const { label, thesis, cover, href } = link;
     const arrow = useColorTexture(LINK_ARROW_URL);
@@ -122,6 +124,8 @@ function PublicationLink({ link, ready }: { link: Publication; ready: boolean })
             className="scene-focus absolute block pointer-events-auto cursor-pointer"
             aria-label={thesis ? "View thesis · " + thesis.field + ", PDF in Polish" : label.text}
             aria-haspopup={thesis ? "dialog" : undefined}
+            data-reading-section={header ? undefined : section}
+            data-reading-offset={area.y + area.height}
             tabIndex={header ? -1 : 0}
             aria-hidden={header || undefined}
             onClick={open}
@@ -165,7 +169,7 @@ function PublicationLink({ link, ready }: { link: Publication; ready: boolean })
     );
 }
 
-export function Qualifications({ layout, ready }: { layout: Layout; ready: boolean }) {
+export function Qualifications({ layout, ready, section }: { layout: Layout; ready: boolean; section: Section }) {
     const { pxTo3DWidth: unit, pxTo3DHeight: vertical } = useHeroLayout();
     return (
         <>
@@ -185,7 +189,7 @@ export function Qualifications({ layout, ready }: { layout: Layout; ready: boole
                     letterSpacing={run.tracking} htmlLetterSpacingOffset={0}
                 />
             ))}
-            {layout.links.map(link => <PublicationLink key={link.href} link={link} ready={ready} />)}
+            {layout.links.map(link => <PublicationLink key={link.href} link={link} ready={ready} section={section} />)}
         </>
     );
 }

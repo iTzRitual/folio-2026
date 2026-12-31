@@ -11,6 +11,7 @@ import { HeroLayoutProvider } from "../context/HeroLayoutProvider";
 import { PortfolioEffects } from "./Effects/PortfolioEffects";
 import { Stats, PerformanceMonitor, useEnvironment, useGLTF, useProgress, useTexture } from "@react-three/drei";
 import { Details } from "./Details";
+import { PortfolioEnd, SectionNavigation } from "./SectionNavigation";
 import { CurlEdgeFade } from "./DetailsScene/CurlEdgeFade";
 import { CaseStudyScene } from "./DetailsScene/CaseStudyScene";
 import { HeroTransitionProvider } from "../context/HeroTransitionProvider";
@@ -300,9 +301,10 @@ export default function Scene({
       ref={eventWrapperRef}
       inert={active}
       data-gaming={active || undefined}
-      className="absolute inset-0 w-full h-full overflow-hidden"
+      className="absolute inset-0 w-full h-full overflow-clip"
       style={{ touchAction: inputMode === "coarse" ? "pan-y pinch-zoom" : "auto" }}
     >
+      <SectionNavigation />
       <Canvas
         className="bg-transparent workstation-canvas"
         key="main-canvas"
@@ -364,6 +366,7 @@ export default function Scene({
         {isDebug && <Stats />}
       </Canvas>
     </div>
+    {!active && <PortfolioEnd />}
     <GamingLayer phase={phase} overflow={detailsOverflowViewports} />
   </GamingContext>;
 }

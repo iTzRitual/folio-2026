@@ -126,7 +126,7 @@ function Portfolio({ Scene = DynamicScene }: { Scene?: typeof DynamicScene }) {
                         {removeLoader && !prefersReducedMotion && (loopEnabled || inputMode === "fine") && (
                             <ReactLenis root ref={lenisRef} options={options} />
                         )}
-                        <div className="relative w-full min-h-screen overflow-x-hidden bg-(--bg)">
+                        <main className="relative w-full min-h-screen overflow-x-clip bg-(--bg)">
                             <div className="fixed inset-0 z-0 pointer-events-none">
                                 {!removeLoader && (
                                     <Opening
@@ -136,7 +136,7 @@ function Portfolio({ Scene = DynamicScene }: { Scene?: typeof DynamicScene }) {
                                         onComplete={() => setRemoveLoader(true)}
                                     />
                                 )}
-                                <div className="w-full h-full pointer-events-auto">
+                                <div className="w-full h-full pointer-events-auto" inert={!removeLoader}>
                                     <SceneBoundary onFailure={fail}>
                                         <Scene
                                             startAnimation={presenting || removeLoader}
@@ -156,7 +156,8 @@ function Portfolio({ Scene = DynamicScene }: { Scene?: typeof DynamicScene }) {
                                 </div>
                             </div>
 
-                            <main
+                            <div
+                                aria-hidden="true"
                                 className="relative z-10 w-full pointer-events-none"
                                 style={{
                                     height: `${(
@@ -166,7 +167,7 @@ function Portfolio({ Scene = DynamicScene }: { Scene?: typeof DynamicScene }) {
                                     ) * 100}dvh`,
                                 }}
                             />
-                        </div>
+                        </main>
                     </>
                 )}
             </div>

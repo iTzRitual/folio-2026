@@ -92,7 +92,9 @@ export function Threshold({ frame, passage, compact, stacked }: Props) {
     const instant = compact || reduced || info.direct;
     motion.step(delta, instant, enabled, arrived, jump);
     const visible = enabled && !motion.covered;
-    if (hit.hidden === visible) hit.hidden = !visible;
+    const away = f.progress >= threshold && !rootScrollLock.active && loopProgressRef.current === 0;
+    if (hit.hidden === (visible || away)) hit.hidden = !(visible || away);
+    if (away !== hit.hasAttribute("data-folded")) hit.toggleAttribute("data-folded", away);
     if (!visible) info.over = info.key = false;
     if (info.phase !== motion.phase) {
       hit.dataset.state = info.phase = motion.phase;
@@ -125,7 +127,7 @@ export function Threshold({ frame, passage, compact, stacked }: Props) {
     <group ref={anchor}>
       <PortfolioHtml center className="pointer-events-none" zIndexRange={[layer, layer]}>
         <button ref={target} hidden type="button" className={styles.target}
-          aria-label={action} data-stacked={stacked || undefined} data-passage={destination} data-transition={style}
+          aria-label={action} data-reading-section="hero" data-stacked={stacked || undefined} data-passage={destination} data-transition={style}
           data-scene-action={style && !touchCue ? action : undefined} data-scene-hold={style ? cue : undefined}
           onPointerEnter={event => { last.current.over = event.pointerType !== "touch"; preload(); }}
           onPointerLeave={() => { last.current.over = false; }}

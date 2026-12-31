@@ -18,7 +18,7 @@ import { projectProjection } from "@/lib/projectGallery";
 import { measureTextWidth } from "@/lib/textMetrics";
 import { useProjectScroll } from "../../Projection/useProjectScroll";
 import { coastFragment } from "./coastGlass";
-import { linkArrow } from "./CoastTitles";
+import { linkArrow, stepProject } from "./CoastTitles";
 import { reel } from "./materials";
 import { railFilm } from "./railFilm";
 import { positionLink } from "./verticalControls";
@@ -112,8 +112,8 @@ export function VerticalRail(props: FeaturedProjectsProps) {
     if (!node) return;
     stack.select(gate.current.position);
     const enabled = gate.current.visible && caseStudyStage.progress < .001;
-    if (bar && bar.hidden === enabled) {
-      bar.hidden = !enabled;
+    if (bar && bar.hasAttribute("data-folded") === enabled) {
+      bar.toggleAttribute("data-folded", !enabled);
       lastFold.current = null;
     }
     if (projectIndex && size.width === innerWidth && size.height === innerHeight) {
@@ -154,7 +154,7 @@ export function VerticalRail(props: FeaturedProjectsProps) {
 
   return (
     <group ref={group} position={[leftX, top, 0]}>
-      <DetailsText text={DETAILS_SECTION_HEADINGS.projects} position={[-leftX - width * unit / 2, 0, 0]}
+      <DetailsText section="projects" text={DETAILS_SECTION_HEADINGS.projects} position={[-leftX - width * unit / 2, 0, 0]}
         anchorX="left" anchorY="top" calculatedFontSize={heading * unit} pixelFontSize={heading}
         font={FONTS.karlaLight} fontWeightClass="font-light" role="textPrimary" startTrigger={startTrigger}
         delay={CONFIG.detailsTimings.HEADING_DELAY} letterSpacing={tracking} />
@@ -174,10 +174,12 @@ export function VerticalRail(props: FeaturedProjectsProps) {
         </group>
         <PortfolioHtml center>
           <div ref={links} data-project-controls="" data-vertical-rail="" role="group" aria-label={DETAILS_SECTION_HEADINGS.projects}
-            hidden className="relative pointer-events-none font-karla font-light text-transparent"
+            data-folded="" className="relative pointer-events-none font-karla font-light text-transparent"
             style={{ width: 0, height: 0, fontSize: em * projectProjection, letterSpacing: tracking + "em" }}>
-            {reel.map(({ project }) => (
+            {reel.map(({ project }, index) => (
               <a key={project.slug} data-featured-project={project.slug} href={project.link} target="_blank" rel="noopener noreferrer"
+                data-reading-section="projects" data-project-index={index}
+                aria-keyshortcuts="ArrowUp ArrowDown" onKeyDown={stepProject}
                 className="scene-focus absolute left-0 top-0 pointer-events-auto cursor-pointer whitespace-nowrap"
                 style={{ minHeight: V.TOUCH, alignContent: "center", paddingRight: "1.5em", touchAction: "manipulation", color: "transparent" }}>
                 <span data-project-strip="" aria-hidden="true" className="absolute left-0 top-1/2 pointer-events-auto"

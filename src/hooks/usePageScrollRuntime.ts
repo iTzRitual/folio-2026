@@ -6,7 +6,8 @@ import type { LenisRef } from "lenis/react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { previewPacing, projectDirection } from "@/lib/projectGallery";
-import { readingPosition, type ReadingPage } from "@/lib/readingPosition";
+import { readingPosition, readingTarget, type ReadingPage } from "@/lib/readingPosition";
+import { DETAILS_SECTION_KEYS } from "@/data/detailsContent";
 import { calculateDetailsLayout, calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
 import { scrollTimeline } from "@/lib/scrollLoop";
 import { useFolioStudy } from "@/context/FolioStudyContext";
@@ -74,11 +75,11 @@ export function usePageScrollRuntime({
       };
       const layout = calculateDetailsLayout(input);
       const next = layout.overflow / input.viewportHeight;
-      if (device && fontsReady) {
+      if (fontsReady) {
         const previous = page.current;
         const current = { width: input.viewportWidth, height: input.viewportHeight, layout };
         const resized = previous && (previous.width !== current.width || previous.height !== current.height || previous.layout.overflow !== layout.overflow);
-        if (resized && (previous.layout.projectStage.compact || layout.projectStage.compact ||
+        if (device && resized && (previous.layout.projectStage.compact || layout.projectStage.compact ||
           previous.layout.projectStage.rail?.flow || layout.projectStage.rail?.flow) && !rootScrollLock.active) {
           const active = projectIndex?.read();
           const source = reading.current ?? { page: previous, y: position.current };
@@ -154,6 +155,28 @@ export function usePageScrollRuntime({
     lenisRef.current?.lenis?.resize();
     ScrollTrigger.refresh();
   }, [overflowViewports]);
+
+  useEffect(() => {
+    if (!enabled || !removeLoader) return;
+    const reveal = (event: FocusEvent) => {
+      const target = event.target;
+      const current = page.current;
+      if (!(target instanceof HTMLElement) || !current || rootScrollLock.active ||
+        (!target.matches(":focus-visible") && !target.matches("h2"))) return;
+      const anchor = target.closest<HTMLElement>("[data-reading-section]");
+      if (!anchor) return;
+      const { readingSection, readingOffset, projectIndex } = anchor.dataset;
+      const section = DETAILS_SECTION_KEYS.find(key => key === readingSection);
+      if (!section && readingSection !== "hero") return;
+      const y = section ? readingTarget(current, section, Number(readingOffset ?? 0),
+        projectIndex === undefined ? undefined : Number(projectIndex)) : 0;
+      const lenis = lenisRef.current?.lenis;
+      if (lenis?.limit) lenis.scrollTo(y, { immediate: true });
+      else window.scrollTo({ top: y, behavior: "instant" });
+    };
+    document.addEventListener("focusin", reveal);
+    return () => document.removeEventListener("focusin", reveal);
+  }, [enabled, removeLoader]);
 
   useEffect(() => {
     if (!enabled || !loopEnabled || !removeLoader || prefersReducedMotion) return;

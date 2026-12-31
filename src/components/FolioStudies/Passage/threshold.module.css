@@ -110,7 +110,25 @@
 }
 
 .target[data-transition]:focus-visible {
-  outline: none;
+  outline: 2px solid currentColor;
+}
+
+.target[data-transition]:focus-visible::after {
+  content: "[ " attr(aria-label) " ]";
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: bold 13px/1.5 Arial, sans-serif;
+  text-transform: uppercase;
+  color: #fff;
+  background: #101113;
+  padding: 2px 6px;
+}
+
+.target[data-transition]:focus-visible .cue {
+  visibility: hidden;
 }
 
 .target:focus-visible .key {

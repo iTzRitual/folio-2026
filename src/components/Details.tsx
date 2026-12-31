@@ -295,6 +295,7 @@ export function Details({
           top={sectionTop} ready={startTrigger && fontsReady} />
       )}
       <DetailsSection
+        section="experience"
         heading={DETAILS_SECTION_HEADINGS.experience}
         headingX={leftX}
         headingY={sectionY("experience").headingY}
@@ -314,6 +315,7 @@ export function Details({
         startTrigger={startTrigger && !!revealed.projects} />
 
       <DetailsSection
+        section="achievements"
         heading={DETAILS_SECTION_HEADINGS.achievements}
         quietCopy={quietCopy}
         headingX={leftX}
@@ -327,10 +329,11 @@ export function Details({
         staggerStep={CONFIG.detailsTimings.BODY_STAGGER_STEP}
         {...shared}
       >
-        <Qualifications layout={layout.qualifications.achievements} ready={startTrigger && !!revealed.achievements} />
+        <Qualifications section="achievements" layout={layout.qualifications.achievements} ready={startTrigger && !!revealed.achievements} />
       </DetailsSection>
 
       <DetailsSection
+        section="skills"
         heading={DETAILS_SECTION_HEADINGS.skills}
         quietCopy={quietCopy}
         headingX={leftX}
@@ -348,6 +351,7 @@ export function Details({
       </DetailsSection>
 
       <DetailsSection
+        section="education"
         heading={DETAILS_SECTION_HEADINGS.education}
         quietCopy={quietCopy}
         headingX={leftX}
@@ -361,10 +365,11 @@ export function Details({
         staggerStep={CONFIG.detailsTimings.BODY_STAGGER_STEP}
         {...shared}
       >
-        <Qualifications layout={layout.qualifications.education} ready={startTrigger && !!revealed.education} />
+        <Qualifications section="education" layout={layout.qualifications.education} ready={startTrigger && !!revealed.education} />
       </DetailsSection>
 
       <DetailsSection
+        section="courses"
         heading={DETAILS_SECTION_HEADINGS.courses}
         quietCopy={quietCopy}
         headingX={leftX}
@@ -378,7 +383,7 @@ export function Details({
         staggerStep={CONFIG.detailsTimings.BODY_STAGGER_STEP}
         {...shared}
       >
-        <Qualifications layout={layout.qualifications.courses} ready={startTrigger && !!revealed.courses} />
+        <Qualifications section="courses" layout={layout.qualifications.courses} ready={startTrigger && !!revealed.courses} />
       </DetailsSection>
 
       <BioSection

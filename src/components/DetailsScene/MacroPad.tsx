@@ -138,37 +138,6 @@ export function MacroPad({ pad, active, activate, ready }: PadProps) {
     tap.current = { key: index, until: performance.now() + S.TAP_MS };
     activate(index, instant);
   }, [activate, cancelHover]);
-  useEffect(() => {
-    const onDigit = (e: KeyboardEvent) => {
-      if (
-        e.altKey ||
-        e.ctrlKey ||
-        e.metaKey ||
-        e.repeat ||
-        !/^[1-9]$/.test(e.key) ||
-        Number(e.key) > entries.length ||
-        (e.target instanceof HTMLElement &&
-          (e.target.isContentEditable || e.target.matches("input, textarea, select"))) ||
-        !ready ||
-        !twinRef.current
-      )
-        return;
-      const rect = twinRef.current.getBoundingClientRect();
-      if (
-        rect.y < 0 ||
-        rect.bottom > innerHeight ||
-        getComputedStyle(twinRef.current).visibility !== "visible"
-      )
-        return;
-      const next = Number(e.key) - 1;
-      if (twinRef.current.contains(document.activeElement))
-        twinRef.current.querySelectorAll("button")[next]?.focus({ preventScroll: true });
-      select(next, true);
-    };
-    window.addEventListener("keydown", onDigit);
-    return () => window.removeEventListener("keydown", onDigit);
-  }, [ready, twinRef, select]);
-
   const hover = (index: number) => {
     if (!ready || hot.current === index) return;
     cancelHover();
@@ -200,6 +169,7 @@ export function MacroPad({ pad, active, activate, ready }: PadProps) {
         <div
           ref={twinRef}
           data-pad=""
+          data-reading-section="skills"
           onPointerEnter={(e) => {
             if (e.pointerType === "mouse") pointerGainRef.current = S.POINTER_GAIN;
           }}
@@ -239,13 +209,14 @@ export function MacroPad({ pad, active, activate, ready }: PadProps) {
                 }}
                 onPointerLeave={cancelHover}
                 onKeyDown={(event) => {
-                  if (event.altKey || event.metaKey || event.ctrlKey) return;
+                  if (!ready || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey) return;
                   const buttons = twinRef.current?.querySelectorAll("button");
-                  if (
-                    !buttons ||
-                    !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
-                  )
+                  if (!buttons) return;
+                  if (/^[1-9]$/.test(event.key)) {
+                    buttons[Number(event.key) - 1]?.focus({ preventScroll: true });
                     return;
+                  }
+                  if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
                   event.preventDefault();
                   const enter = buttons.length - 1;
                   let next = i;

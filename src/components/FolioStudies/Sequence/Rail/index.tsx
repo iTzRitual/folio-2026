@@ -104,7 +104,7 @@ export function Rail(props: FeaturedProjectsProps & {
 
   return (
     <group ref={group} position={[leftX, top, 0]}>
-      <DetailsText text={DETAILS_SECTION_HEADINGS.projects} position={[0, -grid.inset * unit, 0]}
+      <DetailsText section="projects" text={DETAILS_SECTION_HEADINGS.projects} position={[0, -grid.inset * unit, 0]}
         anchorX="left" anchorY="top" calculatedFontSize={grid.heading * unit} pixelFontSize={grid.heading}
         font={FONTS.karlaLight} fontWeightClass="font-light" role="textPrimary" startTrigger={startTrigger}
         delay={CONFIG.detailsTimings.HEADING_DELAY} letterSpacing={CONFIG.detailsLayout.LETTER_SPACING} />
