@@ -1,8 +1,19 @@
+.loading {
+  position: absolute;
+  left: max(1.8vw, 12px, env(safe-area-inset-left));
+  top: max(1.7dvh, 12px, env(safe-area-inset-top));
+  width: max-content;
+  pointer-events: auto;
+}
+
 .hud {
   --acid: #dcff4b;
-  --ink: #0c0e12;
-  --panel: rgb(9 11 15 / 90%);
-  --gutter: clamp(14px, 2.2vw, 36px);
+  --gutter: clamp(12px, 1.8vw, 36px);
+  --top: max(1.7dvh, 12px, env(safe-area-inset-top));
+  --left: max(var(--gutter), env(safe-area-inset-left));
+  --right: max(var(--gutter), env(safe-area-inset-right));
+  --bottom: max(2.6dvh, 12px, env(safe-area-inset-bottom));
+  --guide-top: max(1.7dvh, 12px, env(safe-area-inset-top));
   position: fixed;
   inset: 0;
   width: 100%;
@@ -28,21 +39,6 @@
 
 .hud::backdrop { background: transparent }
 .hud[data-leaving] { opacity: 0; transition: opacity .16s linear }
-.controls, .touch {
-  position: absolute;
-  left: max(var(--gutter), env(safe-area-inset-left));
-  right: max(var(--gutter), env(safe-area-inset-right));
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  pointer-events: none;
-}
-.controls {
-  bottom: max(clamp(8px, 1.75vh, 20px), env(safe-area-inset-bottom));
-  justify-content: center;
-  align-items: center;
-  gap: 12px;
-}
 .announcer {
   position: absolute;
   width: 1px;
@@ -51,32 +47,6 @@
   overflow: hidden;
   white-space: nowrap;
   pointer-events: none;
-}
-.hud button {
-  display: inline-flex;
-  gap: 9px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 12px;
-  min-height: 36px;
-  background: var(--panel);
-  border: 1px solid #ffffff25;
-  border-radius: 3px;
-  color: #fff;
-  text-transform: uppercase;
-  font: inherit;
-  font-size: 11px;
-  pointer-events: auto;
-  cursor: pointer;
-  transition: background-color .12s, transform .12s;
-}
-.hud button:focus-visible { outline: 2px solid var(--acid); outline-offset: 3px }
-.hud button:active { transform: scale(.95) }
-.hud kbd { font: inherit; color: var(--acid); text-transform: uppercase }
-.hud nav, .guide footer { display: flex; gap: 4px; white-space: nowrap }
-.controls button { min-height: 32px }
-@media (hover: hover) {
-  .hud button:hover { background: #343839 }
 }
 .draw {
   position: absolute;
@@ -92,11 +62,11 @@
   color: #e9fcff;
   background: #070d19e8;
   padding: 5px 8px;
-  border-radius: 2px;
   white-space: nowrap;
   transform: translate(11px, calc(-100% - 10px));
-  box-shadow: -2px 0 #53f5ff, 2px 0 #ff4288;
 }
+.draw div::before { content: "[ " }
+.draw div::after { content: " ]" }
 .draw:not([data-drawing]) > * { opacity: 0; transition: opacity .2s ease-out }
 .gauge {
   position: absolute;
@@ -122,270 +92,138 @@
   pointer-events: none;
   filter: drop-shadow(0 1px 1px #000b);
 }
-.guide h2 {
-  font: 1000 37px/.93 var(--font-karla, "Arial Black"), sans-serif;
-  letter-spacing: -.055em;
-  transform: skewX(-9deg);
+
+.controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
-.keys {
+.controls button, .touch button { pointer-events: auto }
+.session, .run, .steering {
+  position: absolute;
+  display: flex;
+  gap: 5px;
+}
+.session {
+  top: var(--top);
+  left: var(--left);
+}
+.run {
+  bottom: var(--bottom);
+  right: var(--right);
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+}
+.run [aria-pressed=true] > span {
+  color: #080b10;
+  background: #f2f7ff;
+}
+.steering {
+  bottom: var(--bottom);
+  left: var(--left);
+  padding-block: 8px;
+}
+.camera {
+  position: absolute;
+  left: 50%;
+  bottom: max(6.7dvh, var(--bottom));
+  transform: translateX(-50%);
+  --command-font: clamp(13px, 1vw, 17px);
+  --ride-size: clamp(30px, 2.35vw, 42px);
+}
+.camera > span { gap: .6em; padding: 5px .6em }
+.camera .padKey {
+  display: grid;
+  place-items: center;
+  width: var(--ride-size);
+  height: var(--ride-size);
+  border-radius: 50%;
+  color: white;
+  text-shadow: 0 1px 2px #000b;
+  opacity: 1;
+  background: radial-gradient(circle, #28292e 44%, #505156 51%, #1a1b20 67%, #3b3d41 70%);
+}
+.controls[data-zoomed] .camera { bottom: max(3.2dvh, var(--bottom)) }
+.touch {
+  position: absolute;
+  left: var(--left);
+  right: var(--right);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  bottom: calc(var(--bottom) + 52px);
+  pointer-events: none;
+}
+.touch button {
+  touch-action: none;
+  padding: 0;
+  min-height: 48px;
+  font: inherit;
+  text-transform: uppercase;
+  color: white;
+  background: rgb(5 6 9 / 83%);
+}
+.touch button:active { color: #080b10; background: #f2f7ff }
+.touchLabel::before { content: "[ " / "" }
+.touchLabel::after { content: " ]" / "" }
+.touch .stick {
+  width: clamp(84px, 29vw, 124px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(5 6 9 / 56%);
+  border: 1px solid #fff6;
+  position: relative;
+}
+.touch .stick::after {
+  content: "";
+  position: absolute;
+  top: calc(50% + var(--z, 0%));
+  left: calc(50% + var(--x, 0%));
+  transform: translate(-50%, -50%);
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #f2f7ff;
+  box-shadow: 0 1px 5px #0005;
+}
+.touch div { display: grid; grid-template-columns: repeat(2, min(25vw, 98px)); gap: 4px }
+.swipe {
   display: flex;
   justify-content: center;
   gap: 4px;
-  font-size: clamp(10px, .87vw, 13px);
-}
-.keys span { color: #ddd; background: var(--panel); padding: 0 10px; height: 32px; display: inline-flex; align-items: center; white-space: nowrap; border-radius: 2px }
-.keys kbd { margin-right: 4px; color: white; font-weight: 900 }
-.keys .drawHint { background: var(--acid); color: var(--ink) }
-.drawHint, .swipe { gap: 5px }
-.guide {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  background: #010308a8;
-  touch-action: pan-y;
-  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
-    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  -webkit-font-smoothing: antialiased;
-}
-.guide > div {
-  display: flex;
-  flex-direction: column;
-  width: min(100%, 660px);
-  max-height: 100%;
-  background: #111317;
-  border-top: 4px solid var(--acid);
-  padding: clamp(12px, 2.2vw, 24px);
-}
-.guide header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px }
-.guide header span { font-size: 11px; color: var(--acid); white-space: nowrap }
-.guide small { display: block; color: #a7adbc; text-align: center; margin-top: 12px }
-.guide button { min-height: 40px }
-.guide button:focus-visible { outline-color: white }
-.tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin-top: 17px }
-.tabs button { padding: 0 }
-.tabs button[aria-pressed=true] { border-color: var(--acid); color: var(--acid); background: #292e1b }
-.devices { display: flex; gap: 18px; border-bottom: 1px solid #ffffff24; margin-top: 4px }
-.devices button {
-  padding: 0 2px;
-  min-height: 38px;
-  border: 0;
-  border-radius: 0;
-  gap: 6px;
-  color: #b6bdc9;
-  background: transparent;
-}
-.devices button[aria-pressed=true] { color: white; box-shadow: inset 0 -2px var(--acid) }
-.devices button[aria-pressed=true] svg { color: var(--acid) }
-.guide p { margin: 12px 0; text-transform: none; line-height: 1.4; font-size: 14px; color: #c4c9d4; font-weight: 500; text-wrap: pretty }
-.guide p:last-child { margin-bottom: 0 }
-.preview {
-  --dial: 108px;
-  position: relative;
-  display: grid;
-  grid-template-columns: var(--dial) minmax(0, 1fr) auto;
-  gap: 14px;
   align-items: center;
-  flex: none;
-  padding: 6px 0;
-  border-bottom: 1px solid #ffffff24;
+  font-size: 11px;
+  text-shadow: 0 1px 3px #000;
+  background: #090a0d8c;
 }
-.preview > div { min-width: 0 }
-.preview span { color: #ffda50; font-size: 10px; letter-spacing: .06em }
-.preview h3 { font: 900 20px/1.1 var(--font-karla, "Arial Black"), sans-serif; letter-spacing: -.025em; margin-top: 4px }
-.preview p { font-size: 13px; margin: 4px 0 0; min-height: 2.8em }
-.replay { display: block; width: 100%; height: auto; pointer-events: none }
-.preview .repeat { padding: 0; width: 44px; height: 44px; color: #ffda50; border-radius: 50% }
-.playhead { stroke-dasharray: .0001 3; stroke-dashoffset: 1; --initial: 0 }
-@keyframes replayStroke {
-  from { stroke-dashoffset: var(--initial, 1) }
-  to { stroke-dashoffset: calc(var(--initial, 1) - 1) }
+.controls[data-touch] .run {
+  left: var(--left);
+  flex-direction: row;
+  justify-content: center;
+  gap: 6px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .trail, .playhead { animation: replayStroke var(--duration) linear .15s backwards }
+@media (max-width: 860px), (max-height: 540px) {
+  .hud { --bottom: max(6px, env(safe-area-inset-bottom)); --top: max(5px, env(safe-area-inset-top)) }
+  .controls { --command-font: 11px }
+  .camera { --command-font: 12px; bottom: max(5.5dvh, var(--bottom)) }
+  .controls[data-touch] .run { justify-content: space-evenly; gap: 0 }
+  .touch { font-size: 11px }
+  .touch .stick { max-width: 26dvh }
 }
-.guideBody {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-  min-height: 0;
-  scrollbar-color: #68707d #111317;
-  scrollbar-width: thin;
+@media (max-width: 680px) {
+  .controls[data-touch] .camera { bottom: calc(var(--bottom) + 186px) }
+  .touch div { grid-template-columns: repeat(2, min(26vw, 92px)) }
+  .gauge { top: 50%; left: 78% }
 }
-.guideBody:focus-visible { outline: 1px solid #fff9; outline-offset: -1px }
-.guide table { border-collapse: collapse; table-layout: fixed; width: 100%; text-align: left; font-size: clamp(11px, 1vw, 13px) }
-.guide th, .guide td { border-bottom: 1px solid #ffffff20; padding: 4px 2px; line-height: 1.24 }
-.guide thead { color: #acb3c0; font-size: 10px; letter-spacing: .05em }
-.guide thead th { position: sticky; top: 0; padding-block: 7px; background: #111317 }
-.guide th:not(:first-child) { text-align: center }
-.flickList th:first-child { width: 42% }
-.comboList th:first-child { width: 31% }
-.guide td svg { display: block; pointer-events: none; flex: none }
-.diagram, .timing td div { display: flex; align-items: center; gap: 9px }
-.diagram { justify-content: center; color: var(--acid) }
-.diagram span { display: none }
-.rim { fill: #20232a; stroke: #505663; stroke-width: 1.5 }
-.mark { color: #606776 }
-.mark[data-landed] { color: var(--acid) }
-.flick { color: var(--acid) }
-.sequence { max-width: calc(100% - 23px); height: auto }
-.comboList .diagram {
-  width: 100%;
-  min-height: 36px;
-  justify-content: space-between;
-  padding: 3px 5px;
-  background: transparent;
-  color: var(--acid);
-  border-color: transparent;
-  touch-action: pan-y;
-  scroll-margin-top: 30px;
-}
-.comboList .diagram[aria-pressed=true] { border-color: #ffda5099; background: #ffda5010; color: #ffda50 }
-.comboList .diagram:focus-visible { outline-offset: -2px }
-.comboList td { padding-block: 1px }
-.timing th:first-child { width: 38% }
-.timing th:last-child { width: 24px }
-.timing th:nth-child(2) { text-align: left }
-.timing td div { color: #d3d8e2; font-weight: 500; text-transform: none; font-size: 13px; min-height: 25px }
-.points { display: block; color: var(--acid); font-size: 10px; margin-top: 3px }
-.timing .flick { width: 29px; height: 29px }
-.wait { color: #b3bac8 }
-.guide dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; font-size: 11px }
-.guide dl div { display: flex; justify-content: space-between; gap: 5px; border-bottom: 1px solid #ffffff20; padding: 10px 0 }
-.guide dt { color: #c4c9d4 }
-.guide dd { margin: 0; white-space: nowrap; color: var(--acid) }
-.guide footer { margin-top: 17px }
-.guide footer button { flex: 1; padding-inline: 4px }
-.guide footer button:first-child { color: var(--ink); background: var(--acid) }
-.guide footer button:first-child kbd { color: inherit }
-.touch { display: none }
-@media (max-width: 1500px) {
-  .keys[data-keyboard] span:nth-last-child(2), .keys[data-keyboard] span:nth-last-child(3) { display: none }
-}
-@media (max-width: 1200px) {
-  .keys[data-keyboard] span:nth-child(n+2):not(.drawHint) { display: none }
-}
-@media (max-width: 1150px) {
-  .keys span { padding-inline: 7px }
-  .keys span:nth-last-child(2), .keys span:nth-last-child(3), .keys[data-pad] span:last-child { display: none }
-}
-@media (max-width: 940px) {
-  .hud nav { gap: 2px }
-  .hud nav button { padding: 0 8px; font-size: 10px }
-  .keys span:nth-child(n+3):not(.drawHint) { display: none }
-}
-@media (max-width: 780px) {
-  .keys { display: none }
-}
-@media (pointer: coarse) {
-  .keys, .hud nav kbd { display: none }
-  .hud button { min-height: 44px }
-  .touch { display: flex; align-items: end; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 54px) }
-  .touch button { touch-action: none; padding: 0; min-height: 47px; font-size: 11px }
-  .touch .stick { width: 116px; height: 116px; border-radius: 50%; background: #13192188; position: relative }
-  .touch .stick::after {
-    content: "";
-    position: absolute;
-    top: calc(50% + var(--z, 0%));
-    left: calc(50% + var(--x, 0%));
-    transform: translate(-50%,-50%);
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    background: var(--acid);
-  }
-  .touch div { display: grid; grid-template-columns: repeat(2, min(22vw, 95px)); gap: 4px }
-  .swipe { color: var(--acid); display: flex; justify-content: center; align-items: center; font-size: 10px; text-shadow: 0 1px 3px #000 }
-  .guide small, .guide footer kbd { display: none }
-}
-@media (max-width: 860px), (pointer: coarse) {
-  .controls:has([data-keyboard]) ~ .touch { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 91px) }
-  .controls:has([data-keyboard]) { flex-direction: column; gap: 5px }
-  .keys[data-keyboard] { display: flex; font-size: 10px }
-  .keys[data-keyboard] span:not(.drawHint) { display: none }
-}
-@media (max-width: 610px) {
-  .guide dl { grid-template-columns: 1fr }
-  .comboList thead { display: none }
-  .comboList tbody, .comboList { display: block }
-  .comboList tr { display: grid; grid-template-columns: minmax(0, 1fr) min(63%, 244px); align-items: center; border-bottom: 1px solid #ffffff24; padding-block: 3px }
-  .comboList tr th, .comboList tr td { border: 0; padding: 0 }
-  .comboList tr th:first-child { width: auto; grid-row: span 2; padding-right: 10px; text-align: left }
-  .comboList .diagram { padding-inline: 3px; gap: 5px; scroll-margin-top: 2px }
-  .comboList .diagram span { display: block; color: #acb3c0; font-size: 9px; width: 26px; flex: none }
-  .comboList .sequence { max-width: calc(100% - 50px) }
-  .preview { --dial: 94px; gap: 9px }
-  .preview h3 { font-size: 17px }
-  .preview p { font-size: 12px }
-}
-@media (max-width: 540px) {
-  .guide h2 { font-size: 28px }
-  .guide header span, .tabs button { font-size: 10px }
-  .guideBody p { font-size: 13px }
-  .guide th { overflow-wrap: anywhere }
-  .guide footer button { font-size: 10px; gap: 5px }
-  .timing td div { font-size: 12px; gap: 4px }
-  .diagram { gap: 5px }
-  .hud nav kbd { display: none }
-}
-@media (max-width: 430px) {
-  .preview { --dial: 84px; grid-template-columns: var(--dial) minmax(0, 1fr); min-height: 110px; gap: 10px }
-  .preview span { font-size: 9px }
-  .preview h3 { font-size: 15px }
-  .preview p { line-height: 1.3; min-height: 3.9em }
-  .preview .repeat {
-    position: absolute;
-    top: calc(50% - var(--dial) / 2);
-    left: 0;
-    width: var(--dial);
-    height: var(--dial);
-    align-items: flex-end;
-    justify-content: flex-end;
-    background: transparent;
-    border: 0;
-  }
-  .repeat svg { background: #111317; border-radius: 50%; padding: 2px; outline: 1px solid #ffda5080 }
+@media (max-height: 530px) and (orientation: landscape) {
+  .controls[data-touch] .camera { bottom: calc(var(--bottom) + 54px); left: 45% }
+  .touch div { grid-template-columns: repeat(2, 82px) }
+  .touch .stick { max-width: 26dvh }
 }
 @media (max-width: 390px) {
-  .devices { gap: 9px }
-  .devices button { gap: 3px; font-size: 10px }
-}
-@media (max-width: 360px) {
-  .hud nav button { padding: 0 5px }
-}
-@media (max-height: 820px) {
-  .guide > div { padding-block: 15px }
-  .guide h2 { font-size: 29px }
-  .tabs, .guide footer { margin-top: 10px }
-  .guide small { margin-top: 8px }
-  .guideBody p { margin-block: 8px }
-}
-@media (max-height: 575px) {
-  .guide { padding-block: 4px }
-  .guide > div { padding-block: 9px }
-  .guide h2 { font-size: 23px }
-  .tabs, .guide footer { margin-top: 6px }
-  .devices { margin: 0 }
-  .guide small { display: none }
-  .preview { --dial: 66px; min-height: 0; padding-block: 3px }
-  .preview h3 { font-size: 15px; margin: 0; display: inline }
-  .preview p { min-height: 0; font-size: 12px; margin: 2px 0 0; line-height: 1.25 }
-  .preview span { margin-right: 8px }
-}
-@media (max-height: 400px) and (min-width: 500px) {
-  .guide > div { position: relative; padding-block: 4px }
-  .guide header { min-height: 44px; align-items: center; justify-content: flex-start; gap: 16px }
-  .devices { position: absolute; top: 4px; right: clamp(12px, 2.2vw, 24px); border-bottom: 0 }
-  .tabs { margin-top: 0 }
-  .guide thead th { padding-block: 3px }
-}
-@media (max-height: 500px) {
-  .touch div { grid-template-columns: repeat(2, 70px) }
+  .controls[data-touch] .run { --command-font: 10px }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hud button, .draw:not([data-drawing]) > * { transition: none }
-  .preview { grid-template-columns: var(--dial) minmax(0, 1fr) }
-  .preview .repeat { display: none }
-  .comboList .diagram:active { transform: none }
+  .hud[data-leaving], .draw:not([data-drawing]) > * { transition: none }
 }

@@ -7,7 +7,7 @@ import { SKATE } from "@/config/skate";
 type PadState = Pick<Gamepad, "connected" | "mapping" | "axes" | "buttons"> & Partial<Pick<Gamepad, "vibrationActuator">>;
 
 const keys = {
-  resume: 1 << 0, leave: 1 << 1, swap: 1 << 3, grind: 1 << 7,
+  resume: 1 << 0, leave: 1 << 1, pin: 1 << 2, swap: 1 << 3, grind: 1 << 7,
   brake: 1 << 4, crouch: 1 << 5, manual: 1 << 6, marker: 1 << 10, camera: 1 << 11, reset: 1 << 8, menu: 1 << 9,
   up: 1 << 12, down: 1 << 13, left: 1 << 14, right: 1 << 15,
 };
@@ -37,6 +37,7 @@ export class PadSample {
 export class SkatePad {
   scroll?: (direction: number, now: number) => void;
   choose?: (x: number, y: number) => void;
+  pin?: () => void;
   private buttons = 0;
   private motor?: GamepadHapticActuator;
   private analog = false;
@@ -56,7 +57,7 @@ export class SkatePad {
 
   constructor(private input: SkateInput, private change: (connected: boolean) => void,
     private pause: () => void, private leave: () => void, private active?: () => void, private camera?: () => void,
-    private marker?: () => void, private page?: (delta: number) => void) {}
+    private marker?: () => void, private page?: (delta: number) => void, private ownsInput = () => true) {}
 
   pulse(duration: number, strength: number) {
     if (!this.motor?.playEffect) return;
@@ -86,11 +87,12 @@ export class SkatePad {
     let pad = pads[this.index];
     if (!pad?.connected) {
       if (this.index !== -1) {
-        this.reset();
+        const active = this.ownsInput();
+        if (active) this.reset();
         this.motor = undefined;
-        this.change(false);
         this.index = -1;
-        if (!paused) this.pause();
+        this.change(false);
+        if (active && !paused) this.pause();
         return;
       }
       for (let i = 0; i < pads.length; i++) {
@@ -140,6 +142,7 @@ export class SkatePad {
       else if (pressed & keys.crouch) this.page?.(1);
       else if (this.choose && (x || y)) this.choose(x, y);
       else if (x) this.page?.(x);
+      else if (pressed & keys.pin) this.pin?.();
       this.buttons = mask;
       return;
     }

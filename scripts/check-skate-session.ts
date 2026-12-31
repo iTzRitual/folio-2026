@@ -292,8 +292,14 @@ for (const [name, path] of [
   session.pad.poll([device], 20, false);
   session.pad.poll([device], 40, false);
   assert(!session.focused && session.usingPad);
+  keyboard.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyH" }));
+  assert(session.usingPad);
   zoom();
-  assert(session.focused && !session.usingPad);
+  assert(session.focused && session.usingKeyboard);
+  session.game.input.set("crouch", true);
+  session.pad.poll([], 45, false);
+  assert(!session.paused && session.usingKeyboard && session.game.input.held("crouch"));
+  session.game.input.set("crouch", false);
   session.togglePause();
   zoom();
   assert(session.focused);

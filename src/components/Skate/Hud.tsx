@@ -1,7 +1,10 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import type { SkateSession } from "@/lib/skate/session";
-import { Guide } from "./Guide";
+import { useInputMode } from "@/hooks/useInputMode";
+import action from "@/components/Workstation/action.module.css";
+import { Guide, QuickTricks } from "./Guide";
+import { RideKey, RideKeys } from "./RideKeys";
 import { FlickPad } from "./FlickPad";
 import type { PointerTrail } from "./PointerTrail";
 import styles from "./skate.module.css";
@@ -40,7 +43,9 @@ function Touch({ run }: { run: SkateSession }) {
       <button tabIndex={-1} key={action} onPointerDown={e => {
         e.currentTarget.setPointerCapture(e.pointerId);
         input.set(action, true);
-      }} onLostPointerCapture={() => input.set(action, false)}>{name}</button>)}
+      }} onLostPointerCapture={() => input.set(action, false)}>
+        <span className={styles.touchLabel}>{name}</span>
+      </button>)}
       <span className={styles.swipe}>Swipe <FlickIcon /></span>
     </div>
   </div>;
@@ -74,28 +79,66 @@ function BalanceGauge({ run }: { run: SkateSession }) {
   </svg>;
 }
 
-function Hints({ run }: { run: SkateSession }) {
-  const { usingPad: pad, usingKeyboard: keyboard, game } = run;
+function Camera({ run, touch }: { run: SkateSession; touch: boolean }) {
+  const title = run.focused ? "Desk view" : "Zoom CRT";
+  return <button type="button" className={`${action.action} ${styles.camera}`}
+    aria-label={title} aria-keyshortcuts="C" onClick={run.toggleFocus} aria-pressed={run.focused}>
+    <span className={action.bracket}>
+      {touch ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path d="M2 7h5l2-3h6l2 3h5v13H2z" /><circle cx="12" cy="13" r="4" />
+      </svg> : run.usingPad ? <kbd className={styles.padKey}>R3</kbd> : <RideKey active={run.focused}>C</RideKey>}
+      {title}
+    </span>
+  </button>;
+}
+
+function RunActions({ run, touch }: { run: SkateSession; touch: boolean }) {
+  const { usingPad: pad, game } = run;
   const marked = !!game.checkpoint;
-  if (game.balancing) return <div className={styles.keys} data-keyboard={keyboard || undefined}>
-    <span><kbd>{pad ? "LS ↑ ↓" : "W S"}</kbd> Balance</span>
-    {game.board.mode === "grind"
-      ? <span><kbd>{pad ? "Tap LS ← →" : "Tap A / D"}</kbd> Exit rail</span>
-      : <span><kbd>{pad ? "LB" : "W + S"}</kbd> Set down</span>}
-    <span className={styles.drawHint}>{keyboard ? "K / I" : <>{pad ? "RS" : "LMB"} <FlickIcon /></>} Pop out</span>
+  function press(key: "reset" | "swap") {
+    game.input.set(key, true);
+    game.input.set(key, false);
+  }
+  return <div className={styles.run}>
+    <button type="button" className={action.action} aria-pressed={marked} aria-keyshortcuts="F" onClick={run.toggleMarker}>
+      <span className={action.bracket}>
+        {!touch && <kbd>{pad ? "L3" : "F"}</kbd>}
+        {marked ? "Clear marker" : "Set marker"}
+      </span>
+    </button>
+    <button type="button" className={action.action} aria-keyshortcuts="R" onClick={() => press("reset")}>
+      <span className={action.bracket}>
+        {!touch && <kbd>{pad ? "View" : "R"}</kbd>}
+        Retry
+      </span>
+    </button>
+    <button type="button" className={action.action} aria-keyshortcuts="Shift" onClick={() => press("swap")}>
+      <span className={action.bracket}>
+        {!touch && <kbd>{pad ? "Y / △" : "Shift"}</kbd>}
+        Swap ends
+      </span>
+    </button>
   </div>;
-  return <div className={styles.keys} data-pad={pad || undefined} data-keyboard={keyboard || undefined}>
-    {pad ? <>
-      <span><kbd>LS</kbd> Ride / push</span><span className={styles.drawHint}>RS <FlickIcon /> Flick</span>
-      <span><kbd>RT</kbd> Grind</span><span><kbd>LT</kbd> Manual</span>
-      <span><kbd>RB</kbd> Crouch / pump</span><span><kbd>LB</kbd> Brake</span>
-      <span><kbd>L3</kbd> {marked ? "Clear" : "Marker"}</span><span><kbd>View</kbd> Retry</span>
-    </> : <>
-      <span><kbd>W S</kbd> Ride</span><span><kbd>Tap W</kbd> Push</span><span><kbd>A D</kbd> Turn / spin</span>
-      <span><kbd>Space</kbd> Crouch / pump</span><span><kbd>F</kbd> {marked ? "Clear" : "Marker"}</span>
-      <span><kbd>R</kbd> Retry</span>
-      <span className={styles.drawHint}>{keyboard ? "K / I Pop · J / L Flip · U / O Shove · G Grind" : <>LMB <FlickIcon /> Flick</>}</span>
-    </>}
+}
+
+function ExitActions({ run, touch }: { run: SkateSession; touch: boolean }) {
+  return <div className={styles.session}>
+    <button type="button" className={action.action} aria-label="Exit fingerboard" aria-keyshortcuts="Escape" onClick={run.leave}>
+      <span className={action.bracket}>
+        <svg viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.8" fill="none" aria-hidden="true">
+          <path d="M3 3l10 10M13 3 3 13" />
+        </svg>
+        {!touch && !run.usingPad && <kbd>Esc</kbd>}
+      </span>
+    </button>
+    {run.audio && <button type="button" className={action.action} aria-label={run.muted ? "Enable sound" : "Mute sound"} onClick={run.toggleMute}>
+      <span className={action.bracket}>
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+          <path d="M2 7h3l5-4v14l-5-4H2Z" />
+          <path d={run.muted ? "m13 8 5 5m0-5-5 5" : "M13 7q3 3 0 6M16 4q6 6 0 12"} />
+        </svg>
+      </span>
+    </button>}
   </div>;
 }
 
@@ -123,7 +166,8 @@ export function SkateHud({ run, trail }: { run: SkateSession; trail: PointerTrai
       }
     };
   }, [host, run]);
-  const { score, usingPad: pad, paused, leaving, started, focused } = run;
+  const { score, paused, leaving, started, focused } = run;
+  const touch = useInputMode() === "coarse" && !run.usingKeyboard && !run.usingPad;
   const riding = started && !paused && !leaving;
   useLayoutEffect(() => {
     if (!riding) return;
@@ -140,34 +184,25 @@ export function SkateHud({ run, trail }: { run: SkateSession; trail: PointerTrai
       {!paused && score.status === "record" && " · New best"}
       {run.message && " · " + run.message}
     </div>
-    {!paused && <div className={styles.controls}>
-      {riding && <Hints run={run} />}
-      <nav aria-label="Fingerboard controls" onClick={event => {
-        if (!event.detail) return;
-        run.selectDevice("pointer");
+    {!paused && !leaving && <nav className={styles.controls} aria-label="Fingerboard controls"
+      data-touch={touch || undefined} data-zoomed={focused || undefined} onClick={event => {
+        if (event.detail) run.selectDevice("pointer");
         if (!run.paused && !run.leaving) play.current?.focus({ preventScroll: true });
       }}>
-        <button disabled={!started} onClick={() => {
-          run.game.input.set("swap", true);
-          run.game.input.set("swap", false);
-        }}>Swap ends <kbd>{pad ? "Y / △" : "Shift"}</kbd></button>
-        <button onClick={run.toggleFocus} disabled={!started} aria-pressed={focused}>{focused ? "Desk view" : "Zoom CRT"} <kbd>{pad ? "R3" : "C"}</kbd></button>
-        <button onClick={run.togglePause}>Tricks <kbd>{pad ? "Menu" : "P"}</kbd></button>
-        {run.audio && <button aria-label={run.muted ? "Enable sound" : "Mute sound"} onClick={run.toggleMute}>
-          <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-            <path d="M2 7h3l5-4v14l-5-4H2Z" />
-            <path d={run.muted ? "m13 8 5 5m0-5-5 5" : "M13 7q3 3 0 6M16 4q5 6 0 12"} />
-          </svg>
-        </button>}
-        <button onClick={run.leave}>Exit {!pad && <kbd>Esc</kbd>}</button>
-      </nav>
-    </div>}
+      <ExitActions run={run} touch={touch} />
+      {riding && <>
+        <Camera run={run} touch={touch} />
+        <RunActions run={run} touch={touch} />
+        {!touch && <div className={styles.steering}><RideKeys run={run} /></div>}
+        <QuickTricks run={run} />
+      </>}
+    </nav>}
     {riding && <>
       {run.game.balancing && <BalanceGauge run={run} />}
       {!focused && <svg ref={node => run.attachPointer(node)} className={styles.pointer} viewBox="0 0 20 20" aria-hidden="true">
         <path d="M5 2 17 10 5 18l3-8Z" />
       </svg>}
-      {!pad && <Touch run={run} />}
+      {touch && <Touch run={run} />}
     </>}
     {paused && <Guide run={run} />}
   </>;

@@ -189,7 +189,7 @@
 @media (max-width: 645px), (max-height: 530px), (aspect-ratio < 26/25) {
   .player[data-compact]:is([data-place=skate], [data-place=crt], [data-place=cv]) header > :not(.title),
   .player[data-compact]:is([data-place=skate], [data-place=crt], [data-place=cv]) .title > :not(.record) { display: none; }
-  .player[data-compact][data-place=skate] { left: auto; right: var(--r); translate: none; }
+  .player[data-compact][data-place=skate] { left: min(45%, 148px) }
 }
 @media (height < 530px) {
   .player { --y: 4px; }

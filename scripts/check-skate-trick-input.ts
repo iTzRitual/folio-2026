@@ -178,6 +178,33 @@ const timeout = SKATE.pad.windowMs + 1;
 const A = 0, B = 1, X = 2;
 
 {
+  const { pad, frame, events, calls } = controller();
+  const pick: number[][] = [];
+  pad.choose = (x, y) => pick.push([x, y]);
+  pad.pin = () => calls.push("pin");
+  frame(0, 0, [X]);
+  frame();
+  const paused = (...buttons: number[]) => frame(0, 0, buttons, 16, true);
+  paused(13);
+  paused(13);
+  paused(15);
+  paused(X);
+  paused(X);
+  paused();
+  paused(X);
+  paused();
+  paused(A, X);
+  paused(X);
+  paused();
+  paused(B, X);
+  paused();
+  paused(9, X);
+  assert.deepEqual(pick, [[0, 1], [1, 0]]);
+  assert.deepEqual(calls, ["on", "pin", "pin", "pause", "leave", "pause"]);
+  assert.deepEqual(events, []);
+}
+
+{
   const { frame, input, events, pad, calls } = controller();
   const { trace } = input;
   frame(0, 1);

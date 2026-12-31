@@ -1,21 +1,56 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MANUAL_TRICKS, RAIL_TRICKS } from "@/config/skateGrind";
 import { FLIPS } from "@/config/skateTricks";
 import { useInputMode } from "@/hooks/useInputMode";
 import { lines, noseName } from "@/lib/skate/book";
+import { moveLabel } from "@/lib/skate/gesture";
 import { combos, describeSteps, type GuideStep, type Combo } from "@/lib/skate/guide";
 import { flickKeys } from "@/lib/skate/keyboard";
 import type { SkateSession } from "@/lib/skate/session";
 import { ComboPreview, type Selection } from "./ComboPreview";
-import styles from "./skate.module.css";
+import { ends, flicks, pinLimit, ridingHints, usePins, type Hint } from "./guidePins";
+import styles from "./guide.module.css";
 
-const flicks = ["ollie", "kickflip", "heelflip", "shove", "frontShove", "360", "front360"] as const;
 type Flick = typeof flicks[number];
 const pages = ["Flips", "Combos", "Timing", "Controls"];
+const devices = { mouse: "Mouse", keyboard: "Keyboard", pad: "Right stick", touch: "Touch" };
+type Device = keyof typeof devices;
+type Pins = ReturnType<typeof usePins> & { current?: string };
 
 type DeviceMode = { pad: boolean; touch: boolean; keyboard: boolean };
-type Page = { run: SkateSession } & DeviceMode;
+type Page = { run: SkateSession; pins: Pins } & DeviceMode;
 type Diagram = { move: Flick; pad: boolean; nose?: boolean };
+
+function useDevice(run: SkateSession): Device {
+  const coarse = useInputMode() === "coarse";
+  return run.usingPad ? "pad" : run.usingKeyboard ? "keyboard" : coarse ? "touch" : "mouse";
+}
+
+function deviceMode(device: Device): DeviceMode {
+  return { pad: device === "pad", touch: device === "touch", keyboard: device === "keyboard" };
+}
+
+function Pin({ active }: { active: boolean }) {
+  return <svg viewBox="0 0 20 20" width="17" height="17" stroke="currentColor" strokeWidth="1.45"
+    strokeLinecap="round" strokeLinejoin="round" fill="none" aria-hidden="true">
+    <g transform={active ? undefined : "rotate(36 10 10)"}>
+      <path d="M5.5 2h9v2L13 5v4l2.5 3h-11L7 9V5L5.5 4Z" fill={active ? "currentColor" : "none"} />
+      <path d="M10 12v6" />
+    </g>
+  </svg>;
+}
+
+function PinButton({ name, pins }: { name: string; pins: Pins }) {
+  const active = pins.pinned.some(hint => hint.name === name);
+  const label = (active ? "Unpin " : "Pin ") + name;
+  const full = !active && pins.pinned.length === pinLimit;
+  return <button type="button" className={styles.pin} aria-label={label} aria-pressed={active} disabled={full}
+    aria-current={pins.current === name || undefined}
+    title={full ? "Unpin a trick to make room" : label} onClick={() => pins.toggle(name)}>
+    <Pin active={active} />
+  </button>;
+}
+
 const shapes = {
   pop: [20, 33, "M20 33V6", 20, 6, -90],
   diagonal: [31, 31, "M31 31 8 8", 8, 8, -135],
@@ -42,32 +77,26 @@ function Flick({ move, pad, nose = false }: Diagram) {
   return <svg className={styles.flick} viewBox="0 0 40 40" width="36" height="36" role="img" aria-label={start + direction}>
     {pad && <circle cx="20" cy="20" r="14" className={styles.rim} />}
     <g transform={`translate(${right ? 40 : 0} ${nose ? 40 : 0}) scale(${right ? -1 : 1} ${nose ? -1 : 1})`}>
-      <path d={d} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M-8 -5 1 0-8 5-6 0Z" fill="currentColor" stroke="currentColor" strokeLinejoin="round"
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" />
+      <path d="M-7 -6 0 0-7 6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
         transform={`translate(${endX} ${endY}) rotate(${angle})`} />
-      <circle cx={x} cy={y} r="3.8" fill="white" stroke="#111317" strokeWidth="1.5" />
+      <circle cx={x} cy={y} r="4.7" fill="currentColor" stroke="#090a0d" strokeWidth="2.3" />
     </g>
   </svg>;
 }
 
 const angles = { load: 90, left: 180, right: 0, kick: -135, heel: -45 };
 function Sequence({ steps, nose }: { steps: readonly GuideStep[]; nose: boolean }) {
-  const width = 30 * steps.length - 4;
-  return <svg className={styles.sequence} viewBox={`0 0 ${width} 26`} width={width} height="26" aria-hidden="true">
-    <path d={`M13 13H${width - 13}`} stroke="#777e86" strokeWidth="1.5" />
+  const width = 19 * steps.length;
+  return <svg className={styles.sequence} viewBox={`0 0 ${width} 22`} width={width} height="22" aria-hidden="true"
+    fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     {steps.map((step, i) => {
-      const last = i === steps.length - 1;
       const transform = step === "return" ? `scale(${steps[i - 1] === "left" ? 1 : -1} ${nose ? -1 : 1})`
         : `rotate(${angles[step] * (nose ? -1 : 1)})`;
-      return <g key={i} transform={`translate(${13 + i * 30} 13) ${transform}`}>
-        <circle r="12" fill={last ? "currentColor" : "#1f2329"} stroke={last ? "currentColor" : "#515661"} />
-        {step === "return" ? <>
-          <path d="M-7 -3Q-7 5 0 5H6M3 2 6 5 3 8" fill="none" stroke="white" strokeWidth="2.1"
-            strokeLinecap="round" strokeLinejoin="round" />
-          <circle cy="-3" r="2.5" fill="#fffdf1" />
-        </> : <path d="M-6 0H6M1 -5 6 0 1 5" fill="none" stroke={last ? "#111317" : "white"} strokeWidth="2.4"
-          strokeLinecap="round" strokeLinejoin="round" />}
-        {!i && <circle cx="-6" r="2.3" fill="white" />}
+      return <g key={i} transform={`translate(${9.5 + i * 19} 11) ${transform}`}>
+        <path d={step === "return" ? "M-6 -5V-2Q-6 4 0 4H6M2 0 6 4 2 8"
+          : i ? "M-6 0H6M1 -5 6 0 1 5" : "M-3 0H6M1 -5 6 0 1 5"} />
+        {!i && <circle cx="-6.5" r="1.9" fill="currentColor" stroke="none" />}
       </g>;
     })}
   </svg>;
@@ -77,8 +106,8 @@ function Mark({ run, name }: { run: SkateSession; name: string }) {
   const done = run.book.landed.has(name);
   return <svg className={styles.mark} data-landed={done || undefined} width="14" height="14" viewBox="0 0 16 16"
     role="img" aria-label={name + (done ? " landed" : " to learn")}>
-    <rect x="1.5" y="1.5" width="13" height="13" rx="3" stroke="currentColor" fill={done ? "currentColor" : "none"} />
-    {done && <path d="m4.5 8 2.4 2.5 4.8-5" fill="none" stroke="#111317" strokeWidth="2" strokeLinejoin="round" />}
+    {done ? <path d="m2.5 8 3.5 3.5 7.5-8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+      : <circle cx="8" cy="8" r="3.75" stroke="currentColor" strokeWidth="1.4" fill="none" />}
   </svg>;
 }
 
@@ -86,9 +115,18 @@ function keys(move: Flick | Combo[0], nose: boolean) {
   return [nose ? "I" : "K", ...flickKeys(move)].join(" ");
 }
 
-function Combinations({ run, selection, select, keyboard }: {
+function Keys({ move, nose }: { move: Flick | Combo[0]; nose: boolean }) {
+  const [hold, ...taps] = keys(move, nose).split(" ");
+  const label = taps.length ? `Hold ${hold}, tap ${taps.join(" then ")}, then release ${hold}.` : "Tap " + hold;
+  return <kbd className={styles.keySequence} role="img" aria-label={label}>
+    <span>{hold}</span>{taps.map((key, index) => <span key={index}>{key}</span>)}
+  </kbd>;
+}
+
+function Combinations({ run, pins, selection, select, keyboard }: {
   keyboard: boolean;
   run: SkateSession;
+  pins: Pins;
   selection: Selection;
   select: (combo: Combo, nose: boolean) => void;
 }) {
@@ -100,19 +138,22 @@ function Combinations({ run, selection, select, keyboard }: {
         const route = ["load", ...steps] as const;
         return <tr key={move}>
           <th scope="row">{name}</th>
-          {[false, true].map(nose => {
+          {ends.map(nose => {
             const label = nose ? noseName(name) : name;
             const progress = run.book.landed.has(label) ? "Landed" : "To learn";
             return <td key={String(nose)}>
-              <button className={styles.diagram} aria-controls="skate-combo-preview"
-                aria-pressed={selection.combo === combo && selection.nose === nose}
-                aria-label={label + ". " + (keyboard ? keys(move, nose) : describeSteps(route, nose)) + " " + progress}
-                onFocus={e => { if (e.currentTarget.matches(":focus-visible")) select(combo, nose); }}
-                onClick={() => select(combo, nose)}>
-                <span>{nose ? "Nose" : "Tail"}</span>
-                {keyboard ? <kbd>{keys(move, nose)}</kbd> : <Sequence steps={route} nose={nose} />}
-                <Mark run={run} name={label} />
-              </button>
+              <div className={styles.cell}>
+                <button type="button" className={styles.diagram} aria-controls="skate-combo-preview"
+                  aria-pressed={selection.combo === combo && selection.nose === nose}
+                  aria-label={label + ". " + (keyboard ? keys(move, nose) : describeSteps(route, nose)) + " " + progress}
+                  onFocus={e => { if (e.currentTarget.matches(":focus-visible")) select(combo, nose); }}
+                  onClick={() => select(combo, nose)}>
+                  <span className={styles.end}>{nose ? "Nose" : "Tail"}</span>
+                  {keyboard ? <Keys move={move} nose={nose} /> : <Sequence steps={route} nose={nose} />}
+                  <Mark run={run} name={label} />
+                </button>
+                <PinButton pins={pins} name={label} />
+              </div>
             </td>;
           })}
         </tr>;
@@ -122,7 +163,7 @@ function Combinations({ run, selection, select, keyboard }: {
   </>;
 }
 
-function Flips({ run, pad, touch, keyboard }: Page) {
+function Flips({ run, pins, pad, touch, keyboard }: Page) {
   const basics = keyboard ? "Hold K for the tail or I for the nose. Tap the other keys in order, then release the first key to pop. Hold longer to jump higher."
     : pad ? "Start the right stick at the white dot. Hold to charge, then sweep to the arrow and release."
     : touch ? "Touch an open spot and swipe from the white dot to the arrow. Hold before the swipe to jump higher."
@@ -135,16 +176,19 @@ function Flips({ run, pad, touch, keyboard }: Page) {
         const name = move === "ollie" ? "Ollie" : FLIPS[move].name;
         return <tr key={move}>
           <th scope="row">{name}</th>
-          {[false, true].map(nose => <td key={String(nose)}>
-            <div className={styles.diagram}>
-              {keyboard ? <kbd>{keys(move, nose)}</kbd> : <Flick move={move} nose={nose} pad={pad} />}
-              <Mark run={run} name={nose ? noseName(name) : name} />
+          {ends.map(nose => <td key={String(nose)}>
+            <div className={styles.cell}>
+              <div className={styles.diagram}>
+                {keyboard ? <Keys move={move} nose={nose} /> : <Flick move={move} nose={nose} pad={pad} />}
+                <Mark run={run} name={nose ? noseName(name) : name} />
+              </div>
+              <PinButton pins={pins} name={nose ? noseName(name) : name} />
             </div>
           </td>)}
         </tr>;
       })}</tbody>
     </table>
-    <p>Popping off the nose gives you a nollie. Both versions count separately when you land the combo.</p>
+    <p>Pop off the nose for a nollie. Tail and nose landings count separately.</p>
   </>;
 }
 
@@ -163,23 +207,41 @@ function ContactIcon({ move }: { move: keyof typeof contacts }) {
   const angle = centered ? 0 : nose ? 16 : -16;
   const x = centered ? 22 : nose ? 39 : 5;
   const y = centered ? 13 : manual ? 11 : 10;
-  return <svg width="42" height="28" viewBox="0 0 44 28" aria-hidden="true" fill="none"
+  return <svg className={styles.contact} width="42" height="28" viewBox="0 0 44 28" aria-hidden="true" fill="none"
     strokeLinecap="round" strokeLinejoin="round" strokeWidth="2">
-    {slide ? <path transform={`translate(${x} 15)`} d="M-3 0H3V4H-3ZM0 4V9" stroke="#929da9" />
-      : <path d="M3 22H41" stroke={manual ? "#606776" : "#929da9"} strokeWidth={manual ? 1 : 3} />}
+    {slide ? <path transform={`translate(${x} 15)`} d="M-3 0H3V4H-3ZM0 4V9" stroke="currentColor" opacity=".58" />
+      : <path d="M3 22H41" stroke="currentColor" opacity=".58" strokeWidth={manual ? 1 : 2} />}
     <g transform={`translate(22 ${y}) rotate(${angle})`}>
-      <path d="M-19 -3Q-16 0 -12 0H12Q16 0 19 -3" stroke="#fffdf1" />
+      <path d="M-19 -3Q-16 0 -12 0H12Q16 0 19 -3" stroke="currentColor" />
       {[-1, 1].map(side => <circle key={side} cx={side * 12} cy="4" r="2.5"
-        stroke={!slide && (centered || nose === (side > 0)) ? "var(--acid)" : "#929da9"} />)}
+        stroke="currentColor" opacity={!slide && (centered || nose === (side > 0)) ? 1 : .45} />)}
       {slide && <path d={centered ? "M-4 0H4" : nose ? "M12 0Q16 0 19 -3" : "M-19 -3Q-16 0 -12 0"}
-        stroke="var(--acid)" strokeWidth="3" />}
+        stroke="currentColor" strokeWidth="3.5" />}
     </g>
   </svg>;
 }
 
-function TimingInput({ move, pad, touch, keyboard }: { move: TimingMove } & DeviceMode) {
+function TimingInput({ move, pad, touch, keyboard, compact }: { move: TimingMove; compact?: boolean } & DeviceMode) {
   const turn = pad ? "LS left or right" : touch ? "the stick sideways" : "A or D";
   const pop = keyboard ? <kbd>K</kbd> : <Flick move="ollie" pad={pad} />;
+  const grip = keyboard ? "G" : pad ? "RT" : touch ? "Grind" : "RMB";
+  if (compact) {
+    const steer = pad ? "LS ↔" : touch ? "Stick ↔" : "A / D";
+    switch (move) {
+      case "spin": return <>{pop}Hold {steer}</>;
+      case "fullSpin": return <>Ramp · hold {steer}</>;
+      case "slide": return <>Tap {steer} in air</>;
+      case "manual": return keyboard ? "W → S" : pad ? "Hold LT" : touch ? "Stick ↑ ↓" : "Hold RMB ↓";
+      case "noseManual": return keyboard ? "S → W" : pad ? "LS ↓ ↑" : touch ? "Stick ↓ ↑" : "Hold RMB ↑";
+      case "dropIn": return <>Lip · release {grip}</>;
+      case "quarter": return <>{pop}At lip</>;
+      case "stairs": return <>{pop}Clear 3 steps</>;
+    }
+    if (isContact(move)) return <>
+      <ContactIcon move={move} />
+      {move.endsWith("slide") ? "Across" : "Parallel"} · {grip}
+    </>;
+  }
   switch (move) {
     case "spin": return <>{pop}Hold {turn} in air</>;
     case "fullSpin": return <>Hold {turn} off a quarter</>;
@@ -193,7 +255,7 @@ function TimingInput({ move, pad, touch, keyboard }: { move: TimingMove } & Devi
     case "noseslide": return "Turn across and catch the rail under the nose";
     case "tailslide": return "Turn across and catch the rail under the tail";
     case "stairs": return "Clear the three steps beside the hubba";
-    case "dropIn": return <>Ride straight up a quarter. Hold {keyboard ? "G" : pad ? "RT" : touch ? "Grind" : "RMB"} at the lip, then release.</>;
+    case "dropIn": return <>Ride straight up a quarter. Hold {grip} at the lip, then release.</>;
     case "quarter": return <>{pop}Pop at the lip</>;
     default: return <>
       {pop}
@@ -206,13 +268,13 @@ function TimingInput({ move, pad, touch, keyboard }: { move: TimingMove } & Devi
   }
 }
 
-function Timing({ run, pad, touch, keyboard }: Page) {
+function Timing({ run, pins, pad, touch, keyboard }: Page) {
   return <>
     <p>While rolling or just before landing, tap ↑ then ↓ for a manual. Reverse the order for a nose manual. Release both directions.
       On rails, the contact point picks the trick. To aim in the air, {keyboard ? "hold I for nose or K for tail" :
         <>{pad ? "hold RS" : touch ? "swipe and hold" : "drag and hold LMB"} up for nose or down for tail</>}.</p>
     <table className={styles.timing}>
-      <thead><tr><th>Move</th><th>How to land it</th><th aria-label="Landed" /></tr></thead>
+      <thead><tr><th>Move</th><th>How to land it</th><th aria-label="Landed" /><th aria-label="Pin" /></tr></thead>
       <tbody>{lines.map(([name, move]) =>
         <tr key={name}>
           <th scope="row">{name}{isContact(move) && <span className={styles.points}>
@@ -223,6 +285,7 @@ function Timing({ run, pad, touch, keyboard }: Page) {
             <TimingInput move={move} pad={pad} touch={touch} keyboard={keyboard} />
           </div></td>
           <td><Mark run={run} name={name} /></td>
+          <td><PinButton pins={pins} name={name} /></td>
         </tr>)}</tbody>
     </table>
     <p>Keep the deck between the red ends with {keyboard ? "W / S" : pad ? "LS up and down" : touch ? "the stick" : "W / S or a vertical RMB drag"}.
@@ -276,13 +339,16 @@ function Controls({ pad, touch, keyboard }: DeviceMode) {
   </>;
 }
 
-function Device({ pad, touch = false }: { pad: boolean; touch?: boolean }) {
+function Device({ device }: { device: Device }) {
   return <svg viewBox="0 0 22 22" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-    {pad ? <>
+    {device === "keyboard" ? <>
+      <rect x="1" y="4" width="20" height="14" rx="2" />
+      <path d="M4 8h2m2 0h2m2 0h2m2 0h2M4 11h2m2 0h2m2 0h2m2 0h2M7 14h8" />
+    </> : device === "pad" ? <>
       <circle cx="11" cy="11" r="9" />
       <circle cx="11" cy="11" r="5.3" />
       <path d="M9 10V8h2.5a1.8 1.8 0 0 1 0 3.6H9v2.5m2-2.5 2 2.5" />
-    </> : touch ? <path d="M7 12V5a1.8 1.8 0 0 1 3.6 0v5l5 1a4 4 0 0 1 3 4v1a4 4 0 0 1-4 4h-4a6 6 0 0 1-4-2l-4-5a1.7 1.7 0 0 1 2.4-2.4L7 12Z" /> : <>
+    </> : device === "touch" ? <path d="M7 12V5a1.8 1.8 0 0 1 3.6 0v5l5 1a4 4 0 0 1 3 4v1a4 4 0 0 1-4 4h-4a6 6 0 0 1-4-2l-4-5a1.7 1.7 0 0 1 2.4-2.4L7 12Z" /> : <>
       <rect x="4" y="1.5" width="14" height="19" rx="6.5" />
       <path d="M11 1.5V10H4m7 0h7" />
       <path d="M10 3V9H5Q5 3 10 3" fill="currentColor" stroke="none" />
@@ -290,9 +356,59 @@ function Device({ pad, touch = false }: { pad: boolean; touch?: boolean }) {
   </svg>;
 }
 
-function bindGuide(pad: SkateSession["pad"], body: HTMLDivElement, choose?: SkateSession["pad"]["choose"]) {
+function QuickInput({ hint, mode }: { hint: Hint; mode: DeviceMode }) {
+  if ("timing" in hint) return <TimingInput move={hint.timing} {...mode} compact />;
+  if ("combo" in hint) {
+    const [move, ...steps] = hint.combo;
+    const route = ["load", ...steps] as const;
+    return mode.keyboard ? <Keys move={move} nose={hint.nose} />
+      : <span role="img" aria-label={describeSteps(route, hint.nose)}><Sequence steps={route} nose={hint.nose} /></span>;
+  }
+  return mode.keyboard ? <Keys move={hint.move} nose={hint.nose} />
+    : <Flick move={hint.move} nose={hint.nose} pad={mode.pad} />;
+}
+
+const gestures = { mouse: "LMB", touch: "Swipe", pad: "RS", keyboard: "Keys" };
+
+export function QuickTricks({ run }: { run: SkateSession }) {
+  const device = useDevice(run);
+  const mode = deviceMode(device);
+  const rows = useMemo(() => ridingHints(run), [run]);
+  const shortcut = mode.pad ? "Menu" : "P";
+  return <aside className={styles.quick} aria-label="Quick tricks" data-device={device}>
+    <div className={styles.action}>
+      <span className={styles.source} role="img" aria-label={devices[device]}>
+        <Device device={device} /><span>{gestures[device]}</span>
+      </span>
+      <button type="button" className={styles.open} aria-label={mode.touch ? "Tricks" : "Tricks " + shortcut}
+        aria-expanded={false} aria-keyshortcuts="P" onClick={event => {
+          if (event.detail) run.selectDevice("pointer");
+          run.togglePause();
+        }}>
+        <span>Tricks</span>{!mode.touch && <> <kbd>{shortcut}</kbd></>}
+      </button>
+    </div>
+    <ul>{rows.map(({ hint, pinned }) =>
+      <li key={hint.name} data-pinned={pinned || undefined} data-detailed={!("move" in hint) || undefined}>
+        <span className={styles.name}>
+          {pinned && <Pin active />}
+          {"combo" in hint && hint.nose
+            ? <span className={styles.nollie}>Nollie <span>{FLIPS[hint.combo[0]].name}</span></span>
+            : hint.name}
+        </span>
+        <span className={styles.input}><QuickInput hint={hint} mode={mode} /></span>
+      </li>)}</ul>
+  </aside>;
+}
+
+function step(row: number, direction: number, count: number) {
+  return (row + direction + count) % count;
+}
+
+function bindGuide(pad: SkateSession["pad"], body: HTMLDivElement, actions?: Pick<SkateSession["pad"], "choose" | "pin">) {
   let last = 0;
-  pad.choose = choose;
+  pad.choose = actions?.choose;
+  pad.pin = actions?.pin;
   pad.scroll = (direction, now) => {
     body.scrollBy(0, direction * Math.min(40, now - last) * .46);
     last = now;
@@ -300,12 +416,20 @@ function bindGuide(pad: SkateSession["pad"], body: HTMLDivElement, choose?: Skat
   return () => {
     pad.scroll = undefined;
     pad.choose = undefined;
+    pad.pin = undefined;
   };
 }
 
 export function Guide({ run }: { run: SkateSession }) {
   const page = run.guide;
-  const [choice, setChoice] = useState<"pad" | "pointer" | "keyboard">();
+  const detected = useDevice(run);
+  const controller = detected === "pad";
+  const [choice, setChoice] = useState<{ source: Device; view: Device }>();
+  if (choice && choice.source !== detected) setChoice(undefined);
+  const device = choice?.view ?? detected;
+  const mode = deviceMode(device);
+  const [flip, setFlip] = useState({ row: 0, nose: false });
+  const [timing, setTiming] = useState(0);
   const [selection, setSelection] = useState<Selection>(() => ({
     combo: combos.find(([move]) => move === "tre") ?? combos[0], nose: false, take: 0,
   }));
@@ -313,56 +437,122 @@ export function Guide({ run }: { run: SkateSession }) {
     setSelection(previous => ({ combo, nose, take: previous.take + 1 }));
   }
   const body = useRef<HTMLDivElement>(null);
-  const device = choice ?? (run.usingPad ? "pad" : run.usingKeyboard ? "keyboard" : "pointer");
-  const pad = device === "pad";
-  const keyboard = device === "keyboard";
-  const coarse = useInputMode() === "coarse";
-  const mode = { pad, keyboard, touch: coarse && device === "pointer" };
   const activeTab = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    activeTab.current?.focus({ preventScroll: true });
-  }, [page]);
-  useEffect(() => bindGuide(run.pad, body.current!, page !== 1 ? undefined : (x, y) => {
-    setChoice("pad");
-    setSelection(previous => ({
-      combo: combos[(combos.indexOf(previous.combo) + y + combos.length) % combos.length],
+  const { pinned, toggle } = usePins(run);
+  const [manager, setManager] = useState<{ page: number; index: number }>();
+  if (manager && manager.page !== page) setManager(undefined);
+  const managing = !!manager;
+  const target = page === 0 ? moveLabel(flicks[flip.row], flip.nose)
+    : page === 1 ? moveLabel(selection.combo[0], selection.nose)
+    : page === 2 ? lines[timing][0] : undefined;
+  const slot = manager && (pinned[manager.index] ?? pinned[0]);
+  const current = controller && target ? slot?.name ?? target : undefined;
+  const pins = { pinned, toggle, current: slot ? undefined : current };
+  const unpin = !!slot || pinned.some(hint => hint.name === target);
+  const full = !unpin && pinned.length === pinLimit;
+
+  const choose = useEffectEvent((x: number, y: number) => {
+    if (slot) {
+      setManager(x ? undefined : { page, index: step(pinned.indexOf(slot), y, pinned.length) });
+      return;
+    }
+    if (page === 0) setFlip(previous => ({
+      row: step(previous.row, y, flicks.length),
+      nose: x ? x > 0 : previous.nose,
+    }));
+    if (page === 1) setSelection(previous => ({
+      combo: combos[step(combos.indexOf(previous.combo), y, combos.length)],
       nose: x ? x > 0 : previous.nose,
       take: previous.take + 1,
     }));
+    if (page === 2) setTiming(previous => step(previous, y, lines.length));
+  });
+  const pin = useEffectEvent(() => {
+    if (!target) return;
+    if (full) {
+      setManager({ page, index: 0 });
+      return;
+    }
+    toggle(slot?.name ?? target);
+    setManager(undefined);
+  });
+
+  useLayoutEffect(() => {
+    activeTab.current?.focus({ preventScroll: true });
+  }, [page]);
+  useLayoutEffect(() => {
+    if (!managing || controller) return;
+    body.current?.scrollTo(0, 0);
+    body.current?.querySelector<HTMLButtonElement>("#skate-pinned-tricks button")?.focus({ preventScroll: true });
+  }, [managing, controller]);
+  useLayoutEffect(() => bindGuide(run.pad, body.current!, page === 3 ? undefined : {
+    choose: (x, y) => choose(x, y),
+    pin: () => pin(),
   }), [run, page]);
   useLayoutEffect(() => {
-    if (page === 1 && run.usingPad)
-      body.current?.querySelector("button[aria-pressed=true]")?.scrollIntoView({ block: "nearest" });
-  }, [run, page, selection]);
-  return <section className={styles.guide} aria-label="Trick list">
-    <div>
-      <header>
-        <h2>Trick list</h2>
-        <span>{run.book.landed.size} / {run.book.size} landed</span>
-      </header>
+    if (!current) return;
+    const button = body.current?.querySelector('[aria-current=true]');
+    (button?.closest(page === 2 ? "tr" : "td") ?? button)?.scrollIntoView({ block: "nearest" });
+  }, [current, page, managing, pinned]);
+  return <section className={styles.guide} aria-label="Trick list" data-device={detected}
+    onPointerDownCapture={() => { if (run.usingPad) run.selectDevice("pointer"); }}>
+    <header>
+      <h2>Trick list</h2>
+      <span>{run.book.landed.size} / {run.book.size} landed</span>
+      <button type="button" className={styles.count} aria-live="polite" aria-atomic="true" aria-expanded={managing}
+        aria-controls={managing ? "skate-pinned-tricks" : undefined} title="Manage pinned tricks"
+        onClick={() => setManager(managing ? undefined : { page, index: 0 })}>
+        <Pin active={!!pins.pinned.length} />
+        {pins.pinned.length} / {pinLimit} <span>pinned</span>
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+          <path d="m1 3 4 4 4-4" stroke="currentColor" strokeWidth="1.5" fill="none" />
+        </svg>
+      </button>
+      <button type="button" className={styles.close} aria-label="Close trick list" title="Resume" onClick={run.togglePause}>×</button>
+    </header>
+    <div className={styles.navigation}>
       <div className={styles.tabs} role="group" aria-label="Trick list pages">
-        {pages.map((title, index) => <button key={title} ref={page === index ? activeTab : null} aria-pressed={page === index}
-          onClick={() => run.showGuide(index)}>{title}</button>)}
+        {pages.map((title, index) => <button type="button" key={title} ref={page === index ? activeTab : null}
+          aria-pressed={page === index} aria-label={title} onClick={() => run.showGuide(index)}>{title}</button>)}
       </div>
       <div className={styles.devices} role="group" aria-label="Show controls for">
-        <button aria-pressed={device === "pointer"} onClick={() => setChoice("pointer")}><Device pad={false} touch={coarse} />{coarse ? "Touch" : "Mouse"}</button>
-        <button aria-pressed={keyboard} onClick={() => setChoice("keyboard")}>Keyboard</button>
-        <button aria-pressed={pad} onClick={() => setChoice("pad")}><Device pad />Right stick</button>
+        {(Object.keys(devices) as Device[]).map(id => <button type="button" key={id} aria-label={devices[id]}
+          aria-pressed={device === id} onClick={() => setChoice({ source: detected, view: id })}>
+          <Device device={id} /><span>{devices[id]}</span>
+        </button>)}
       </div>
-      {page === 1 && <ComboPreview selection={selection} pad={pad} keyboard={keyboard} replay={() => select(selection.combo, selection.nose)} />}
-      <div key={page} ref={body} className={styles.guideBody} role="region" aria-label={pages[page]} tabIndex={0}>
-        {page === 0 ? <Flips run={run} {...mode} />
-          : page === 1 ? <Combinations keyboard={keyboard} run={run} selection={selection} select={select} />
-          : page === 2 ? <Timing run={run} {...mode} /> : <Controls {...mode} />}
-      </div>
-      <footer>
-        <button onClick={run.togglePause}>Resume <kbd>{run.usingPad ? "A / ×" : "P"}</kbd></button>
-        <button onClick={() => { run.game.clearCheckpoint(); run.game.reset(); run.togglePause(); }}>Start over</button>
-        <button onClick={run.leave}>Exit <kbd>{run.usingPad ? "B / ○" : "Esc"}</kbd></button>
-      </footer>
-      <small>{run.usingPad
-        ? (page === 1 ? "D-pad to pick · " : "") + "LB / RB to change page · LS to scroll"
-        : "← / → to change page"}</small>
     </div>
+    {page === 1 && <ComboPreview selection={selection} pad={mode.pad} keyboard={mode.keyboard}
+      replay={() => select(selection.combo, selection.nose)} />}
+    <div key={page} ref={body} className={styles.guideBody} role="region" aria-label={pages[page]} tabIndex={0}>
+      {managing && <div className={styles.pinned} id="skate-pinned-tricks" role="group" aria-label="Pinned tricks">
+        <p>{pins.pinned.length ? "Choose a trick to unpin it." : "Pin up to four tricks to see their inputs while riding."}</p>
+        {pins.pinned.map(({ name }) => <button type="button" key={name} aria-current={current === name || undefined} onClick={() => {
+          pins.toggle(name);
+          body.current?.focus({ preventScroll: true });
+        }} aria-label={"Remove " + name + " from quick tricks"}>{name} ×</button>)}
+      </div>}
+      {page === 0 ? <Flips run={run} pins={pins} {...mode} />
+        : page === 1 ? <Combinations keyboard={mode.keyboard} run={run} pins={pins} selection={selection} select={select} />
+        : page === 2 ? <Timing run={run} pins={pins} {...mode} /> : <Controls {...mode} />}
+    </div>
+    <footer>
+      <button type="button" onClick={run.togglePause} aria-label={controller ? "Resume A / ×" : detected === "touch" ? "Resume" : "Resume P"}
+        aria-keyshortcuts="P">Resume <kbd>{controller ? "A / ×" : "P"}</kbd></button>
+      <button type="button" aria-label="Start over" onClick={() => {
+        run.game.clearCheckpoint();
+        run.game.reset();
+        run.togglePause();
+      }}>Start over</button>
+      <button type="button" onClick={run.leave} aria-label={controller ? "Exit B / ○" : detected === "touch" ? "Exit" : "Exit Esc"}
+        aria-keyshortcuts="Escape">Exit <kbd>{controller ? "B / ○" : "Esc"}</kbd></button>
+    </footer>
+    <small>{controller ? <>
+      {current && <span aria-live="polite" aria-atomic="true">
+        <span className={styles.spoken}>{current}. </span>
+        {slot ? "↑ ↓ Pick · ← Back" : page === 2 ? "D-pad ↕ Trick" : "D-pad ↕ Trick · ↔ Tail / nose"}
+        {" · "}{full ? "Full · X / □ Manage pins" : unpin ? "X / □ Unpin" : "X / □ Pin"} · </span>}
+      <span>LB / RB Page · LS Scroll</span>
+    </> : detected === "touch" ? "Pin tricks to see them while riding" : "← / → to change page · Pin tricks to see them while riding"}</small>
   </section>;
 }

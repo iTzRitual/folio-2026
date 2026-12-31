@@ -1,0 +1,173 @@
+:where(.key) {
+  width: var(--ride-size, 40px);
+  height: var(--ride-size, 40px);
+}
+
+.key {
+  --base: url("/toolkit/lsa-basalt-1.webp");
+  --lit: url("/toolkit/lsa-ash-1.webp");
+  display: inline-block;
+  vertical-align: middle;
+  container-type: inline-size;
+  pointer-events: none;
+  user-select: none;
+}
+
+.key[data-row="0"] {
+  --base: url("/toolkit/lsa-basalt-0.webp");
+  --lit: url("/toolkit/lsa-ash-0.webp");
+}
+
+.face {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding-bottom: 10%;
+  border-radius: 17%;
+  color: #f5f5f6;
+  font: 600 clamp(12px, 43cqi, 21px)/1 "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: .01em;
+  text-shadow: 0 1px 1px #0008;
+  background: linear-gradient(#535458, #353639 36%, #404145 79%, #262629 87%, #161619);
+  box-shadow: 0 1px 0 #090a0d, 0 2px 4px #0009, inset 0 1px 1px #ffffff42;
+}
+
+.face::before, .face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--base) center / 100% 100% no-repeat;
+}
+
+.face::after { background-image: var(--lit); opacity: 0 }
+.key[data-active] .face::after { opacity: 1 }
+.key[data-active] .face {
+  color: #fff;
+  background: linear-gradient(#898a90, #5c5d64 40%, #62636a 83%, #323238 94%);
+  box-shadow: 0 1px 1px #000b, 0 0 0 1px #fffa;
+  text-shadow: 0 0 5px #fff8, 0 1px 1px #0009;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .face { transition: transform 110ms cubic-bezier(.22, 1, .36, 1) }
+  .face::after { transition: opacity 115ms ease-out }
+  .key[data-active] .face { transform: translateY(4%) scaleY(.975); transition-duration: 45ms }
+  .key[data-active] .face::after { transition-duration: 45ms }
+}
+
+.controls {
+  --ride-size: clamp(24px, min(19px + 1.46vw, 3.6vw, 7dvh), 40px);
+  --paper: rgb(5 6 9 / 88%);
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, .8vw, 11px);
+  width: fit-content;
+  max-width: min(30vw, 340px);
+  color: #fff;
+  font: 600 clamp(12px, .87vw, 14px)/1.15 "Helvetica Neue", Arial, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  pointer-events: none;
+}
+
+.cluster, .legend {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+}
+
+.cluster { justify-items: center; gap: 7px }
+.wasd {
+  display: grid;
+  grid-template-columns: repeat(3, var(--ride-size));
+  gap: 3px;
+}
+.wasd .key:first-child { grid-column: 2 }
+.wasd .key:nth-child(2) { grid-column: 1 }
+
+.actions { display: flex; gap: 4px }
+.hint, .sticks span {
+  background: var(--paper);
+  padding: 2px 4px;
+}
+
+.controls .hint kbd, .controls .sticks kbd {
+  color: inherit;
+  font: inherit;
+}
+.controls .hint kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: .26em;
+  margin-right: .18em;
+}
+.hint kbd::before { content: "[" }
+.hint kbd::after { content: "]" }
+.hint svg { height: 1.15em; width: .9em }
+
+.sticks {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  min-width: calc(3 * var(--ride-size) + 6px);
+  gap: 3px;
+}
+.sticks > div {
+  display: grid;
+  justify-items: center;
+  row-gap: 5px;
+}
+.controls .sticks kbd {
+  display: grid;
+  place-items: center;
+  width: calc(1.3 * var(--ride-size));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #28292e 24%, #37383e 45%, transparent 48%),
+    radial-gradient(circle, transparent 56%, #18191c 60%, #090a0d 64%, #27282c 68%),
+    repeating-conic-gradient(#4c4d51 0 3deg, #343539 3deg 6deg);
+  box-shadow: 0 2px 4px #0009, inset 0 1px 1px #ffffff6b, inset 0 -2px 3px #000a;
+  text-shadow: 0 1px 1px #000a;
+}
+
+@media (max-width: 979px), (max-height: 530px) {
+  .cluster, .legend { gap: 3px }
+  .controls { font-size: 11px }
+}
+
+@media (max-width: 889px) {
+  .extra { display: none }
+  .controls .hint kbd { gap: .12em; margin-right: 0 }
+  .hint, .sticks span { padding-inline: 2px }
+}
+
+@media (max-width: 760px) {
+  .actions { display: grid; justify-items: start; gap: 3px }
+  .controls { font-size: 10px }
+  .tap { display: none }
+}
+
+@media (max-width: 630px) {
+  .controls {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .cluster { gap: 2px }
+  .hint { padding: 1px 2px; line-height: 1.1 }
+  .legend, .actions { display: flex; flex-wrap: wrap; gap: 2px }
+  .legend { max-width: 30vw }
+}
+
+@media (forced-colors: active) {
+  .face, .controls .sticks kbd { outline: 1px solid CanvasText }
+  .key[data-active] .face { outline: 2px solid Highlight; color: Highlight }
+  .face::before, .face::after { display: none }
+}

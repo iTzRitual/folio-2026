@@ -8,7 +8,8 @@ import { useFolioStudy } from "@/context/FolioStudyContext";
 import { acquireRootScrollLock, rootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
 import { skateShortcut } from "@/lib/skate/keyboard";
 import { skateAudio, type SkateAudio } from "@/lib/skate/audio";
-import styles from "../Workstation/sceneAction.module.css";
+import action from "../Workstation/action.module.css";
+import styles from "./skate.module.css";
 import { SceneAction } from "../Workstation/SceneAction";
 import { actionProjection } from "../Workstation/actionProjection";
 import { loadSession } from "./loadSession";
@@ -101,7 +102,9 @@ export function Fingerboard({ framing, portrait, supportY, lockRef }: {
     <Html calculatePosition={origin} onOcclude={() => {}} wrapperClass="workstation-control-overlay" zIndexRange={[4, 4]}>
       <SceneAction ref={button} item="deck" aria-haspopup="dialog" label={failed ? "Retry fingerboard" : "Ride fingerboard"} hidden
         onPointerEnter={() => void loadSession().catch(() => {})} onClick={event => void launch(!event.detail)} />
-      {loading && <button className={styles.back} type="button" autoFocus={loading === "keyboard"} onClick={close}>Loading park · Cancel</button>}
+      {loading && <button className={`${styles.loading} ${action.action}`} type="button" autoFocus={loading === "keyboard"} onClick={close}>
+        <span className={action.bracket}>Loading park · Cancel</span>
+      </button>}
     </Html>
     {session && <session.View ready={session.ready} keyboard={session.keyboard} audio={session.audio} portrait={portrait} close={close} />}
   </group>;

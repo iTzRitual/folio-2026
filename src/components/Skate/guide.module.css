@@ -1,0 +1,431 @@
+.quick, .guide {
+  --edge: var(--gutter, clamp(14px, 2.2vw, 36px));
+  --top: max(var(--guide-top, var(--edge)), env(safe-area-inset-top));
+  --right: max(var(--guide-right, var(--edge)), env(safe-area-inset-right));
+  --rule: rgb(255 255 255 / 15%);
+  --dim: rgb(255 255 255 / 72%);
+  --paper: rgb(5 6 9 / 88%);
+  position: absolute;
+  top: var(--top);
+  right: var(--right);
+  box-sizing: border-box;
+  background: var(--paper);
+  color: white;
+  font: 600 clamp(12px, .87vw, 15px)/1.15 "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: .01em;
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  -webkit-font-smoothing: antialiased;
+}
+
+:is(.quick, .guide) button[type=button] {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  white-space: nowrap;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  transition: none;
+  transform: none;
+}
+:is(.quick, .guide) button[type=button]:focus-visible, .guideBody:focus-visible {
+  outline: 1.5px solid white;
+  outline-offset: -2px;
+}
+:is(.quick, .guide) button[type=button]:enabled:active { background: #ffffff24 }
+:is(.quick, .guide) kbd {
+  color: inherit;
+  font: inherit;
+  letter-spacing: .01em;
+}
+:is(.quick, .guide) svg { display: block; flex-shrink: 0; pointer-events: none }
+.open span::before, .close::before, .guide footer button::before, .tabs button[aria-pressed=true]::before { content: "[" }
+.open span::after { content: " + ]" }
+.open span::before { margin-right: .34em }
+.close::after, .guide footer button::after, .tabs button[aria-pressed=true]::after { content: "]" }
+
+.quick {
+  --inset: 12px;
+  width: clamp(180px, 14vw, 220px);
+  padding: 0 var(--inset) 4px;
+  pointer-events: none;
+}
+.action, .source, .quick li, .name, .input {
+  display: flex;
+  align-items: center;
+}
+.action, .quick li { justify-content: space-between }
+.source { gap: 4px; color: var(--dim); font-size: .88em }
+.source svg { width: 18px; height: 18px; color: white }
+.quick button.open {
+  margin-right: calc(-1 * var(--inset));
+  padding: 0 var(--inset) 0 6px;
+  gap: 7px;
+}
+.open kbd, .guide footer kbd { color: var(--dim); font-size: .9em }
+.quick ul { margin: 0; padding: 0; list-style: none }
+.quick li {
+  border-top: 1px solid var(--rule);
+  min-height: clamp(34px, 4.65dvh, 46px);
+  column-gap: 5px;
+}
+.name { gap: 4px; min-width: 0; text-wrap: balance }
+.name svg { width: 13px; height: 13px }
+.input {
+  max-width: 100%;
+  text-align: right;
+  justify-content: flex-end;
+  gap: 5px;
+}
+.quick li[data-detailed] {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  padding-block: 4px;
+}
+.quick [data-detailed] .input {
+  margin-left: auto;
+  font-size: .88em;
+  color: #ffffffe0;
+}
+.quick li:has(.nollie) {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  row-gap: 1px;
+}
+.quick li:has(.nollie) .name, .nollie { display: contents }
+.nollie span { grid-row: 2; grid-column: 1 / -1 }
+.quick li:has(.nollie) .input { grid-column: 3; grid-row: 1 }
+.quick .flick { width: clamp(27px, 3.5dvh, 34px); height: auto }
+.quick [data-detailed] .flick { width: 23px }
+.quick .contact { width: 32px; height: auto }
+.quick .sequence { height: 18px; width: auto }
+.rim { fill: none; stroke: currentColor; stroke-width: 1.4; opacity: .38 }
+.keySequence, .demo div { display: inline-flex; gap: 2px }
+.keySequence span, .demo kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.38em;
+  height: 1.52em;
+  background: #ffffff12;
+  box-shadow: inset 0 -1px #ffffff61;
+}
+.keySequence span:first-child { background: #ffffff2e; box-shadow: inset 0 -1.5px white }
+
+.guide {
+  --space: clamp(12px, 1.35vw, 22px);
+  --left: max(var(--edge), env(safe-area-inset-left));
+  --bottom: max(var(--edge), env(safe-area-inset-bottom));
+  width: min(clamp(528px, 38vw, 614px), 100% - var(--left) - var(--right));
+  max-height: min(810px, 100% - var(--top) - var(--bottom));
+  display: flex;
+  flex-direction: column;
+  padding: 5px var(--space) 12px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  pointer-events: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.guide > :not(.guideBody) { flex-shrink: 0 }
+.guide header, .count, .guide footer { display: flex; align-items: center }
+.guide header, .guide footer { justify-content: space-between }
+.guide header { gap: clamp(9px, 1.2vw, 18px); white-space: nowrap }
+.guide h2 { font: inherit; margin: 0; font-size: 1.33em }
+.guide header > span, .guide small, .preview span, .points, .guide thead, .end {
+  color: var(--dim);
+  font-size: clamp(10px, .76vw, 12px);
+  letter-spacing: .04em;
+}
+.guide button.count {
+  margin-left: auto;
+  gap: 4px;
+  font-size: clamp(10px, .76vw, 12px);
+  color: var(--dim);
+}
+.guide .count[aria-expanded=true] svg:last-child { transform: rotate(180deg) }
+.guide button.close { gap: 4px; margin-right: -6px; font-size: 1.24em }
+.close::before, .close::after { font-size: .86em }
+
+.tabs, .devices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--rule);
+}
+.navigation { border-bottom: 1px solid var(--rule) }
+.navigation button[aria-pressed=false], .guide .pin[aria-pressed=false] { color: var(--dim) }
+.navigation button[aria-pressed=true] { color: white }
+.devices button[aria-pressed] { font-size: .93em; gap: 6px }
+.devices [aria-pressed=true] span { text-decoration: underline; text-underline-offset: .4em }
+.devices svg { width: 17px; height: 17px }
+
+.guideBody {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  min-height: 0;
+  scrollbar-color: #ffffff52 transparent;
+  scrollbar-width: thin;
+  scroll-padding-top: 30px;
+}
+.guide p {
+  margin: 12px 0;
+  color: #ffffffd6;
+  text-transform: none;
+  font-size: clamp(13px, .97vw, 15px);
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-wrap: pretty;
+}
+.pinned { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--rule) }
+.pinned p { width: 100% }
+.pinned p:not(:last-child) { margin-bottom: 0 }
+.guide .pinned button { padding: 0 5px; font-size: .9em }
+.guide table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  text-align: left;
+}
+.guide th, .guide td {
+  border-bottom: 1px solid var(--rule);
+  line-height: 1.24;
+  padding: 0;
+}
+.guide th { font-weight: inherit; overflow-wrap: anywhere }
+.guide thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #0c0d10;
+  padding-block: 8px;
+}
+.guide thead th:not(:first-child) { text-align: center }
+.guide tbody th { padding: 6px 6px 6px 0; text-wrap: balance }
+.flickList th:first-child { width: 36% }
+.comboList th:first-child { width: 29% }
+.cell, .diagram, .timing td div { display: flex; align-items: center }
+.guide .cell .diagram {
+  justify-content: space-evenly;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.diagram .flick { width: 33px; height: auto }
+.diagram .keySequence { font-size: 12px }
+.diagram .sequence { min-width: 0; flex-shrink: 1; height: auto }
+.mark { color: #fff8 }
+.mark[data-landed] { color: white }
+.end { display: none }
+.guide .pin[aria-pressed] { flex: 0 0 44px }
+.guide .pin[aria-pressed=false] svg { opacity: .8 }
+.guide button.pin:disabled { opacity: .36; cursor: default }
+.guide .cell:has(.pin[aria-current=true]),
+.timing tr:has(.pin[aria-current=true]) > *,
+.guide .pinned button[aria-current=true] {
+  background: #ffffff17;
+  box-shadow: inset 0 -1px #fffd;
+}
+.guide[data-device=pad] .pinned button { width: 100%; justify-content: flex-start }
+.timing th:first-child { width: 29% }
+.timing th:last-child { width: 44px }
+.timing th:nth-last-child(2) { width: 18px }
+.guide .timing th:nth-child(2) { text-align: left }
+.timing td div {
+  padding: 6px 8px 6px 0;
+  gap: 8px;
+  color: #ffffffdb;
+  font: 400 clamp(13px, .96vw, 15px)/1.35 "Helvetica Neue", Arial, sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.points { display: block; margin-top: 3px }
+.timing .flick { width: 28px; height: 28px }
+.wait { color: var(--dim) }
+.guide dl { margin: 0 }
+.guide dl div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-block: 10px;
+  gap: 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.guide dd { margin: 0; text-align: right; font-weight: 500; color: #ffffffca }
+.guide footer { border-top: 1px solid var(--rule); padding-top: 4px }
+.guide footer button { padding-inline: 5px }
+.guide small { display: block; text-align: center; margin: 3px 0 0 }
+.guide[data-device=pad] small { line-height: 1.4; text-wrap: balance }
+.guide small > span:last-child { white-space: nowrap }
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+
+.preview {
+  --dial: 104px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--dial) minmax(0, 1fr) 44px;
+  gap: 12px;
+  align-items: center;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--rule);
+}
+.preview h3 { margin: 4px 0; font: inherit; font-size: 1.33em }
+.preview p { margin: 0; min-height: 2.8em }
+.replay { width: 100%; height: auto }
+.playhead { stroke-dasharray: .0001 3; stroke-dashoffset: 1; --initial: 0 }
+.demo {
+  display: flex;
+  min-height: var(--dial);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: clamp(11px, .87vw, 14px);
+}
+.demo > kbd { width: 2.5em }
+
+@keyframes replayStroke {
+  from { stroke-dashoffset: var(--initial, 1) }
+  to { stroke-dashoffset: calc(var(--initial, 1) - 1) }
+}
+@keyframes pressKey {
+  0%, 88% { background-color: white; color: #08090d }
+}
+@keyframes openGuide {
+  from { clip-path: inset(0 0 calc(100% - 150px) calc(100% - 160px)) }
+  to { clip-path: inset(0) }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(.quick, .guide) button[type=button]:enabled:hover { background-color: #ffffff10; color: white }
+  .guide button.diagram[aria-pressed=true]:hover { background-color: #ffffff21 }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .guide { animation: openGuide .19s cubic-bezier(.22, 1, .36, 1) }
+  .trail, .playhead { animation: replayStroke var(--duration) linear .15s backwards }
+  .demo kbd { animation: pressKey calc(var(--beats, 1) * .36s) linear calc(.15s + var(--beat, 0) * .36s) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .preview { grid-template-columns: var(--dial) minmax(0, 1fr) }
+  .guide .preview .repeat { display: none }
+}
+@media (max-width: 600px), (pointer: coarse) and (orientation: portrait), (max-height: 520px) {
+  .quick { --inset: 9px; width: 160px; font-size: 12px }
+  .quick li { min-height: 34px }
+  .quick li:nth-child(4):not([data-pinned]) { display: none }
+  .quick .flick { width: 27px }
+  .quick [data-detailed] .input { font-size: 11px }
+  .quick[data-device=pad] .source span { display: none }
+  .quick button.open { gap: 4px; padding-left: 3px }
+  .quick .source { font-size: 10px; gap: 3px }
+  .quick .name svg { width: 11px; height: 11px }
+  .quick li:has(.nollie) { column-gap: 3px }
+  .quick .sequence { height: 16px }
+  .quick .keySequence { font-size: 11px }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .quick, .guide { --edge: 8px }
+  .quick { width: clamp(148px, 20vw, 170px); --inset: 7px }
+  .quick:has([data-detailed], li:nth-child(4)[data-pinned]) { width: 170px }
+  .quick[data-device=keyboard] .source span { display: none }
+  .quick li { min-height: clamp(27px, 8dvh, 32px) }
+  .quick .flick { width: 24px }
+  .quick [data-detailed] .flick { width: 18px }
+  .quick li[data-detailed] { padding-block: 1px; row-gap: 0 }
+}
+@media (max-width: 560px) {
+  .guide { --edge: 8px; --space: 10px; padding-block: 2px 6px }
+  .guide header { gap: 8px }
+  .guide thead th { padding-block: 6px }
+  .guideBody { scroll-padding-top: 26px }
+  .guide .comboList, .comboList tbody { display: block }
+  .comboList thead { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden }
+  .comboList tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(66%, 258px);
+    border-bottom: 1px solid var(--rule);
+    align-items: center;
+  }
+  .comboList tr th:first-child { width: auto; grid-row: span 2 }
+  .comboList tbody th, .comboList tbody td { border: 0 }
+  .comboList .end { display: block; font-size: 9px; width: 27px; flex: none }
+  .guide .comboList .diagram { justify-content: space-between; padding-inline: 3px }
+  .guide .cell .diagram { gap: 2px }
+  .diagram .flick { width: 28px }
+  .timing .contact { width: 32px }
+  .timing td div { gap: 5px }
+  .preview { --dial: 85px; gap: 8px }
+  .preview p { font-size: 12px; min-height: 3.9em; line-height: 1.3 }
+  .preview h3 { font-size: 15px }
+  .guide .count span { position: absolute; clip-path: inset(50%) }
+}
+@media (max-width: 445px) {
+  .guide h2 { font-size: 14px }
+  .guide button.close { margin-right: -5px; gap: 3px }
+  .guide .tabs button, .guide footer button { font-size: 11px; gap: 3px; padding: 0 }
+  .devices { grid-template-columns: repeat(4, auto) }
+  .devices button[aria-pressed] { flex-direction: column; font-size: 10px; gap: 3px }
+  .devices [aria-pressed=true] span { text-underline-offset: .2em }
+  .flickList th:first-child { width: 30% }
+  .flickList .diagram { flex-wrap: wrap }
+  .diagram .keySequence { font-size: 11px }
+  .diagram .mark { width: 12px }
+  .preview { --dial: 80px; grid-template-columns: var(--dial) minmax(0, 1fr); gap: 10px }
+  .guide .preview .repeat {
+    position: absolute;
+    top: calc(50% - var(--dial) / 2);
+    left: 0;
+    width: var(--dial);
+    height: var(--dial);
+    align-items: flex-end;
+    justify-content: flex-end;
+  }
+  .repeat svg { background: #090a0d; padding: 2px }
+  .timing .flick { width: 25px; height: auto }
+  .timing td div { font-size: 12px; flex-wrap: wrap }
+  .guide dl div { font-size: 11px }
+  .guide small { font-size: 9px }
+}
+@media (max-width: 360px) {
+  .flickList .keySequence span { min-width: 12px }
+  .guide header { gap: 5px }
+  .guide .tabs button { font-size: 10px }
+}
+@media (max-height: 655px) {
+  .guide { padding-block: 0 2px }
+  .guide:not([data-device=pad]) small { display: none }
+  .guide footer { padding-top: 0 }
+  .guide p { margin-block: 8px }
+  .guide .preview { --dial: 76px; padding-block: 4px }
+  .guide .preview p { margin: 2px 0 0; font-size: 12px; min-height: 0; line-height: 1.3 }
+  .preview h3 { margin: 1px 0 }
+}
+@media (max-height: 500px) and (min-width: 490px) {
+  .navigation { display: flex; gap: 8px; border-top: 1px solid var(--rule) }
+  .tabs, .devices { border-top: 0 }
+  .tabs { flex: 1; font-size: 11px }
+  .devices span { display: none }
+  .devices button[aria-pressed=true] { box-shadow: inset 0 -1px white }
+  .devices button[aria-pressed=false] { color: #ffffff91 }
+  .guide .preview { --dial: 68px }
+  .guide .preview span { display: inline-block; margin-right: 6px }
+  .guide .preview h3 { display: inline; font-size: 14px }
+}
+@media (max-height: 325px) and (max-width: 489px), (max-height: 285px) {
+  .guide { overflow-y: auto }
+  .guide .guideBody { min-height: 96px }
+}
+.guide[data-device=touch] footer kbd { display: none }

@@ -65,10 +65,10 @@ export class SkateSession {
       if (event.type === "bail") this.pad.pulse(125, .48);
     });
     this.pad = new SkatePad(this.game.input, connected => {
-      if (!connected) this.selectDevice("pointer");
+      if (!connected && this.usingPad) this.selectDevice("pointer");
     }, this.togglePause, this.leave, () => {
       this.selectDevice("pad");
-    }, this.toggleFocus, this.toggleMarker, delta => this.showGuide(this.guide + delta));
+    }, this.toggleFocus, this.toggleMarker, delta => this.showGuide(this.guide + delta), () => this.usingPad);
     this.sampler = new PadSampler(this.pad);
   }
 
@@ -110,6 +110,7 @@ export class SkateSession {
 
   selectDevice(device: SkateSession["device"]) {
     if (device === this.device) return;
+    if (this.usingPad) this.pad.reset();
     this.device = device;
     this.notify();
   }
@@ -171,9 +172,11 @@ export class SkateSession {
   bind() {
     this.gripButton = window.matchMedia?.("(pointer: coarse)").matches ? "Grind" : "RMB";
     const key = (event: KeyboardEvent) => {
-      if (!skateShortcut(event) || event.repeat || this.leaving) return;
-      if (this.usingPad || (!this.paused && (event.code === "Tab" || /^Key[GIJKLOPU]$/.test(event.code))))
-        this.selectDevice("keyboard");
+      const shift = event.code === "ShiftLeft" || event.code === "ShiftRight";
+      if (!skateShortcut(event, shift) || event.repeat || this.leaving) return;
+      const direct = event.code === "Tab" || /^Key[GIJKLOPU]$/.test(event.code);
+      const shared = shift || event.code === "Space" || event.code.startsWith("Arrow") || /^Key[ACDFRSW]$/.test(event.code);
+      if ((direct && (!this.paused || this.usingPad)) || (this.usingPad && shared)) this.selectDevice("keyboard");
       if (event.code === "Escape") this.leave();
       else if (event.code === "KeyP") this.togglePause();
       else if (this.paused && (event.code === "ArrowRight" || event.code === "ArrowLeft"))
