@@ -571,10 +571,16 @@ for (const reduced of [true,false]) {
   collection.flip();
   progress(collection);
   assert.equal(collection.turn,1);
+  assert.equal(collection.sleeveTurn, 0);
+  collection.flipSleeve();
+  progress(collection);
+  assert.equal(collection.turn, 1);
+  assert.equal(collection.sleeveTurn, 1);
   collection.contents(0);
   progress(collection);
   assert.equal(collection.openAmount,1);
-  assert.equal(collection.turn,0);
+  assert.equal(collection.sleeveTurn,0);
+  assert.equal(collection.turn,1);
   collection.contents(1);
   progress(collection);
   assert.equal(collection.page,1);
@@ -629,6 +635,18 @@ touch.cancel();
 assert.equal(transfers,0);
 touch.put();
 assert.equal(transfers,1);
+
+for (const distance of [0, 8, 24]) {
+  const tap = openPrint();
+  let puts = 0;
+  tap.assign(() => { puts++; });
+  tap.press(2, 670, 300, 10, tap.selected);
+  tap.disc = tap.selected;
+  tap.spindle(2, 670, 300, 960, 600, 10);
+  tap.move(2, 670 + distance, 300, 45, 960, 600);
+  tap.release(2, 85, tap.selected);
+  assert.equal(puts, Number(distance === 0));
+}
 
 const deck = new RecordPlayer();
 const paper = {} as HTMLCanvasElement;

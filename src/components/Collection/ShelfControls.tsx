@@ -87,9 +87,9 @@ function AlbumList({ state, selected }: { state: Journey; selected: number }) {
     onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) close(false);
     }}>
-    <Command ref={trigger} aria-haspopup="listbox" aria-controls={open ? id : undefined} aria-expanded={open}
+    <Command ref={trigger} aria-label="Vinyl collection" aria-haspopup="listbox" aria-controls={open ? id : undefined} aria-expanded={open}
       onClick={() => open ? close() : setActive(selected)}>
-      Vinyl collection
+      <span>Vinyl<span className={styles.fullLabel}> collection</span></span>
       <svg className={styles.down} aria-hidden="true" viewBox="0 0 18 18" width="18" height="18">
         <path d="m3.5 6.5 5.5 5.3 5.5-5.3" stroke="currentColor" strokeWidth="1.9" fill="none" />
       </svg>
@@ -129,8 +129,10 @@ export function ShelfControls({ state, destination, comparing }: {
 
   return <div className={styles.controls} data-comparing={comparing || undefined} data-printing={!!sheet || undefined}>
     <header className={styles.header}>
-      <Command aria-keyshortcuts="Escape" onClick={() => state.leave()}>
-        <Arrow back />{state.source.cabinet ? "Back to cabinet" : "Back to desk"}
+      <Command aria-label={state.source.cabinet ? "Back to cabinet" : "Back to desk"} aria-keyshortcuts="Escape" onClick={() => state.leave()}>
+        <svg aria-hidden="true" width="12" height="14" viewBox="0 0 12 14" stroke="currentColor" strokeWidth="2" fill="none">
+          <path d="M8.5 2 3.5 7l5 5" />
+        </svg><span className={styles.fullLabel}>{state.source.cabinet ? "Back to cabinet" : "Back to desk"}</span>
       </Command>
       <AlbumList state={state} selected={destination} />
     </header>
@@ -151,6 +153,8 @@ export function ShelfControls({ state, destination, comparing }: {
         {pages.length > 1 && <Command aria-label="Next print" data-detail-control=""
           onClick={() => state.contents((state.sleevePage+1)%pages.length)}><Arrow /></Command>}
       </nav> : <>
+        {state.kinetic && <Command className={action.action + " " + styles.detail} data-detail-control=""
+          aria-keyshortcuts="S" onClick={() => state.flipSleeve()}>Flip sleeve</Command>}
         <Command onClick={() => state.inspect()} aria-keyshortcuts="Enter">
           <span className={styles.draw}>{state.kinetic ? "Take out vinyl" : "View sleeve"}</span>
           <span className={styles.store}>Put back</span>
@@ -171,7 +175,7 @@ export function ShelfControls({ state, destination, comparing }: {
       <Command data-detail-control="" aria-keyshortcuts="P" onClick={() => state.put()}
         aria-label={appleAlbum(destination) ? "Put on deck and open album in Apple Music" : undefined}>Put on deck</Command>
       <Command data-detail-control="" aria-keyshortcuts="F" onClick={() => state.flip()}>
-        {state.kinetic ? "Flip" : state.reversed ? "Flip back" : "Flip sleeve"}
+        {state.kinetic ? "Flip vinyl" : state.reversed ? "Flip back" : "Flip sleeve"}
       </Command>
     </nav>}
   </div>;

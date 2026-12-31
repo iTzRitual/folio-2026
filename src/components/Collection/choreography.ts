@@ -89,7 +89,7 @@ export class Cut {
     } else this.fan(state, shot);
     const portrait = state.kinetic ? Number(shot.camera.aspect <= 1) : 1 - s(shot.camera.aspect,.48,.86);
     const raised = s(state.zoom,0,1) * portrait;
-    if (show && state.turn) {
+    if (show && !state.kinetic && state.turn) {
       const t = ease(state.turn,0,1);
       const touch = sin(PI*t);
       this.rotation.multiply(turnTo(.043*touch, t * PI, .095*touch));
@@ -134,7 +134,7 @@ export class Cut {
     const width = min(.603, aspect * (.443 - trim));
     const tall = min(sleeve.PORTRAIT_HEIGHT, aspect * .811);
     const portrait = state.kinetic ? Number(aspect <= 1) : 1 - s(aspect,.48,.86);
-    const flip = ease(state.turn,0,1) * Number(i === state.selected);
+    const flip = state.kinetic ? 0 : ease(state.turn,0,1) * Number(i === state.selected);
     const extension = state.kinetic ? print.offset + collection.STAGGER * portrait : .563-.06*portrait;
     const spread = state.kinetic ? collection.STAGGER * (catalogue[i].media.length - 1) : 0;
     const gap = extension + spread;
@@ -268,7 +268,7 @@ export class Cut {
     const breathe = (1-zoom) * (1-state.intent*.035);
     const width = min(.63, aspect * lerp(.43,.825,portrait));
     const tall = 1 - s(aspect,.48,.86);
-    const flip = ease(state.turn,0,1) * Number(i === state.selected);
+    const flip = state.kinetic ? 0 : ease(state.turn,0,1) * Number(i === state.selected);
     const height = lerp(width * (1 - wing * .40 + .05 * leaf), min(.685,aspect*(.59+.255*tall)) * (1 - .31*wing),zoom);
     const hub = lerp(.33, .661, advance) * (1-portrait) + (.458 + advance*.054) * portrait;
     const hand = (pointer.x*.014 - velocity*.007) * breathe * (1 - wing);

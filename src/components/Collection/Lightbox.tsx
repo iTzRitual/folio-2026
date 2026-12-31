@@ -25,16 +25,22 @@ export function Lightbox({ state, view, dialog }: Player) {
     const node = tip.current;
     if (!node) return;
     if (e.pointerType === "touch" || hit < 0 || state.dragging || state.returning || state.opened < 1 ||
-        (state.turn > 0 && state.turn < 1) || (state.zoom > .025 && state.zoom < .94)) {
+        state.flipping || (state.zoom > .025 && state.zoom < .94)) {
       node.removeAttribute("data-open");
       return;
     }
     const card = catalogue[hit];
     const picking = hit !== state.selected;
     const disc = state.hitVolume >= 0 && state.hitVolume !== state.volume ? "Take LP " + (state.hitVolume+1)
-      : state.kinetic ? "Drag to spin" : "Put on deck";
+      : "Put on deck";
+    const inside = leaves(card, state.wanted).length ? "Inside" : "";
     const label = picking ? "Pull " + card.title : !state.inspecting
-      ? state.kinetic ? "Take out vinyl" : "View sleeve" : state.spreading ? "Close sleeve" : state.disc === hit ? disc : state.reversed ? "Flip back" : "Flip sleeve";
+      ? state.kinetic ? "Take out vinyl" : "View sleeve" : state.spreading ? "Close sleeve" : state.disc === hit ? disc
+        : state.kinetic ? inside : state.reversed ? "Flip back" : "Flip sleeve";
+    if (!label) {
+      node.removeAttribute("data-open");
+      return;
+    }
     const text = "[ " + label + " ]";
     if (node.firstChild!.textContent !== text) node.firstChild!.textContent = text;
     const gutter = Math.min(innerWidth*.5, node.offsetWidth*.5+14);
@@ -106,6 +112,11 @@ export function Lightbox({ state, view, dialog }: Player) {
         case "P":
           if (!event.repeat) state.put();
           break;
+        case "s":
+        case "S":
+          if (!state.kinetic || !state.inspecting) return;
+          if (!event.repeat) state.flipSleeve();
+          break;
         case "f":
         case "F":
           if (!event.repeat) state.flip();
@@ -176,6 +187,6 @@ export function Lightbox({ state, view, dialog }: Player) {
         </div>
       </section>}
     </div>
-    <span className={styles.sr} id="pressing-help">Use arrow keys, drag, or use your wheel to move between records. Enter takes out the record. {state.room && "F flips it over. P sets it on the turntable. "}{state.kinetic && "1, 2 and 3 select an LP. G opens or turns the printed pages. R spins the record. "}Escape goes back.</span>
+    <span className={styles.sr} id="pressing-help">Use arrow keys, drag, or use your wheel to move between records. Enter takes out the record. {state.room && (state.kinetic ? "S flips the sleeve. F flips the vinyl. P sets it on the turntable. " : "F flips it over. P sets it on the turntable. ")}{state.kinetic && "1, 2 and 3 select an LP. G opens or turns the printed pages. R spins the record. "}Escape goes back.</span>
   </dialog>;
 }

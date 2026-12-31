@@ -26,7 +26,7 @@ export class Journey {
   sheetAmount = 1;
   hitVolume = -1;
   private pressedVolume = -1;
-  readonly detail = () => (this.wanted * 100 + this.sleevePage + 1) * 2 + Number(this.reversed);
+  readonly detail = () => (this.wanted * 100 + this.sleevePage + 1) * 4 + 2 * Number(this.sleeveReversed) + Number(this.reversed);
   private changed() {
     for (const listener of this.listeners) listener();
   }
@@ -56,8 +56,8 @@ export class Journey {
       this.exchange = this.sheetAmount = 1;
       this.hitVolume = -1;
       if (this.kinetic) this.manual = this.twirl = 0;
-      this.reversed = false;
-      this.turn = 0;
+      this.reversed = this.sleeveReversed = false;
+      this.turn = this.sleeveTurn = 0;
       for (const listener of this.listeners) listener();
     }
   }
@@ -99,6 +99,8 @@ export class Journey {
   zoom = 0;
   reversed = false;
   turn = 0;
+  sleeveReversed = false;
+  sleeveTurn = 0;
   reach = 0;
   sourceSlot = -1;
   browse?: { left: number; right: number; travel: number };
@@ -161,8 +163,11 @@ export class Journey {
 
   get inRoom() { return this.changing ? this.selected : this.original; }
   get spreading() { return this.sleevePage >= 0; }
+  get flipping() {
+    return this.turn !== +this.reversed || this.sleeveTurn !== +this.sleeveReversed;
+  }
   get movingPrint() {
-    return this.openAmount !== +this.spreading || this.exchange < 1 || this.volume !== this.wanted ||
+    return this.sleeveTurn !== +this.sleeveReversed || this.openAmount !== +this.spreading || this.exchange < 1 || this.volume !== this.wanted ||
       this.sheetAmount < 1 || (this.spreading && this.page !== this.sleevePage);
   }
   get touching() { return this.needle !== -1; }
@@ -189,7 +194,7 @@ export class Journey {
     this.pendingPut = false;
     this.sleevePage = page;
     if (page >= 0) {
-      this.reversed = false;
+      this.sleeveReversed = false;
       this.manual = 0;
       if (!this.openAmount) this.page = page;
     }
@@ -270,6 +275,13 @@ export class Journey {
     return this.edition === "d" && !this.inspecting && !this.returning && !this.reduced && this.opened === 1;
   }
 
+  flipSleeve() {
+    if (!this.kinetic || this.returning || !this.inspecting || this.spreading || this.dragging) return;
+    this.pendingPut = false;
+    this.sleeveReversed = !this.sleeveReversed;
+    this.changed();
+  }
+
   flip() {
     if (!this.room || this.returning || !this.inspecting) return;
     this.pendingPut = false;
@@ -284,7 +296,7 @@ export class Journey {
     this.go(at);
     if (this.edition === "c" && !this.inspecting) this.position = this.target;
     this.inspecting = different || !this.inspecting;
-    this.reversed = false;
+    this.reversed = this.sleeveReversed = false;
     this.sleevePage = -1;
     this.changed();
   }
@@ -295,7 +307,7 @@ export class Journey {
       return;
     }
     if (this.inspecting) {
-      this.reversed = false;
+      this.reversed = this.sleeveReversed = false;
       this.inspecting = false;
       this.go(this.selected);
       this.changed();
@@ -309,7 +321,7 @@ export class Journey {
     this.pendingPut = false;
     this.returning = true;
     this.sleevePage = -1;
-    this.reversed = false;
+    this.reversed = this.sleeveReversed = false;
     this.inspecting = false;
     this.showPair(-1);
     this.zoom = this.reduced ? 0 : this.zoom;
@@ -457,8 +469,7 @@ export class Journey {
       this.manual = this.reduced || time-this.lastTouch > 92 ? 0 : this.velocityAtTip;
       if (this.kinetic) this.manual = clamp(this.manual, -geometry.print.maxRelease, geometry.print.maxRelease);
       if (!this.dragged && hit === this.selected && this.disc === hit) {
-        if (this.kinetic) this.spin();
-        else this.put();
+        this.put();
       }
     } else if (this.dragged && this.sourceSlot !== -1) {
       if (this.browse) {
@@ -475,6 +486,7 @@ export class Journey {
     } else if (hit >= 0 && hit === this.queued) {
       if (this.kinetic && this.inspecting && this.pressedVolume >= 0 && this.pressedVolume === this.hitVolume) this.choose(this.hitVolume);
       else if (this.spreading) this.contents(-1);
+      else if (this.kinetic && this.inspecting && hit === this.selected) this.contents(0);
       else if (this.room && this.inspecting && hit === this.selected) this.flip();
       else if (this.edition === "c" || hit === this.selected) this.inspect(hit);
       else this.go(hit);
@@ -578,9 +590,11 @@ export class Journey {
       this.manual = after;
       if (Math.abs(this.manual) < .02) this.manual = 0;
     }
-    const rest = Number(this.reversed && !this.openAmount);
+    const rest = +this.reversed;
     const turnStep = dt / print.TURN_SECONDS;
-    this.turn = fast ? +this.reversed : this.turn + clamp(rest - this.turn, -turnStep, turnStep);
+    this.turn = fast ? rest : this.turn + clamp(rest - this.turn, -turnStep, turnStep);
+    const jacket = +this.sleeveReversed;
+    this.sleeveTurn = fast ? jacket : this.sleeveTurn + clamp(jacket - this.sleeveTurn, -turnStep, turnStep);
     const exchange = Number(this.wanted === this.volume);
     const swap = dt / print.DISC_TRAVEL_SECONDS;
     this.exchange = fast ? 1 : this.exchange + clamp(exchange - this.exchange,-swap,swap);
@@ -588,7 +602,7 @@ export class Journey {
       if (this.volume !== this.wanted && this.kinetic) this.twirl = this.manual = 0;
       this.volume = this.wanted;
     }
-    const leaf = Number(this.spreading && this.turn === 0);
+    const leaf = Number(this.spreading && this.sleeveTurn === 0);
     const unfolding = dt / print.BOOK_SECONDS;
     this.openAmount = fast ? leaf : this.openAmount + clamp(leaf-this.openAmount,-unfolding,unfolding);
     const visible = Number(!this.spreading || this.page === this.sleevePage);

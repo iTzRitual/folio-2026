@@ -92,7 +92,7 @@ export function stage(gl: WebGLRenderer, state: Journey) {
     state.disc = state.hitVolume = -1;
     if (!captured || state.returning) return -2;
     const inspecting = state.kinetic && state.inspecting;
-    if (inspecting && (state.movingPrint || state.turn !== +state.reversed)) return -2;
+    if (inspecting && (state.movingPrint || state.flipping)) return -2;
     if (state.browse && state.dragged && state.reach >= .08) return state.sourceSlot;
     ray.setFromCamera(state.cursor,camera);
     const fixedSlots = shelf && !state.inspecting && state.opened === 1;

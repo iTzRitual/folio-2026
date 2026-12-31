@@ -132,6 +132,7 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
     card.visible = true;
     card.scale.set(1,1,depth);
     card.position.z = 0;
+    card.rotation.y = selected && state.kinetic ? smootherstep(state.sleeveTurn,0,1) * Math.PI : 0;
     wing.visible = !!page && opening > 0;
     if (!page || !wing.visible) {
       mount(card.material,front,back,proof);
@@ -227,11 +228,12 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
       } else {
         const extent = 1 + rank * settings.STAGGER * exposure / Math.max(amount,.001);
         const z = (count-1)*.5-rank;
-        const layer = twin && !exposure ? .5-n : (rear ? -z : z);
+        const layer = twin && !exposure ? .5-n : (rear && !state.kinetic ? -z : z);
         disc.position.set(cut.vinyl*extent,cut.raised*extent,settings.LEAF_DEPTH*layer);
         const angle = state.kinetic
           ? state.reduced ? 0 : settings.REVEAL_ANGLE * (1 - state.zoom**2 * smoothstep(state.exchange,0,1))
           : cut.spin - amount * .85;
+        disc.rotation.y = selected && active && state.kinetic ? smootherstep(state.turn,0,1) * Math.PI : 0;
         disc.rotation.z = active && selected ? (twin ? angle * exposure : angle) + state.twirl : 0;
         disc.renderOrder = count-rank;
         if (selected && active) spindle(disc,state,shot.camera);

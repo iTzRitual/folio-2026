@@ -163,9 +163,16 @@ dialog:not([data-zoom]) .controls :is(.record,.pressings,.store,.detail) { displ
   .header { --command-font: 9px }
   .header button > span { gap: .29em }
 }
+@media (max-width: 349px) {
+  .record button > span { padding-inline: .25em; gap: .28em; font-size: 9px }
+}
 @media (max-height: 530px) and (orientation: landscape) {
   .controls { --command-font: 10px; --space: 0px }
   .header { top: var(--inset); left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)) }
+}
+@media (orientation: landscape) and (max-width: 720px) and (max-height: 530px) {
+  .fullLabel { display: none }
+  .header button > span { min-width: 44px }
 }
 @media (prefers-reduced-motion: reduce) {
   .controls, .controls * { animation: none; transition: none }
