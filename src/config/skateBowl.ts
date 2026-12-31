@@ -2,7 +2,7 @@ import { ALAMOSA_DECK, ALAMOSA_JOIN, FOOT, FRONT_BOWL, SKATE_PIPE } from "./skat
 
 const layout = FRONT_BOWL ? {
   left: -13.6, back: 0, front: 36.8, side: 31.6, inset: 1.86,
-  knee: [1.32, 16.5], sweepStart: 22, sweepEnd: -4,
+  knee: [1.32, 16.76], sweepStart: 22, sweepEnd: -4,
 } as const : {
   left: -39.6, back: -10.2, front: 25.5, side: 1.18, inset: 1.32,
   knee: [.95, 16.5], sweepStart: 1, sweepEnd: -12,
@@ -15,7 +15,11 @@ export const SKATE_BOWL = {
     steps: 64, straight: 3.25, footing: .32, knee: layout.knee, side: layout.side,
     inset: layout.inset, sweepStart: layout.sweepStart, sweepEnd: layout.sweepEnd,
   },
-  forecourt: { backLeft: -5.75, flank: 17, crest: 16.85, shoulder: 25, tip: 6, divisions: 32 },
+  forecourt: {
+    backLeft: -5.75, flank: 17, crest: 16.85, shoulder: 25, tip: 6, divisions: 32,
+    start: { x: 14, z: 11.5, yaw: -141 * Math.PI / 180 },
+  },
+  shoulder: { from: -10.6, high: -7.3, low: 6.85, back: 18.1, front: 22.4 },
   deck: ALAMOSA_DECK,
   west: 9 * FOOT, east: 11 * FOOT, north: 8 * FOOT,
   pipe: SKATE_PIPE,

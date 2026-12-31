@@ -2,6 +2,7 @@ import { MathUtils, Spherical, Vector3 } from "three";
 import { SKATE_BOWL as bowl } from "@/config/skateBowl";
 import { FRONT_BOWL, SKATE_PIPE } from "@/config/skatePipe";
 import { BOARD_SHAPE } from "@/config/skateSupport";
+import { deckHeight } from "./alamosa";
 import { bowlField } from "./bowlField";
 import { apronFront, H, X, Z } from "./klodzkoPlan";
 import { parkFrame, pipeFrame, shellThickness, skylight } from "./pipePlan";
@@ -13,7 +14,6 @@ const { clamp, lerp, smootherstep } = MathUtils;
 const outer = radius + shellThickness(Math.PI / 2);
 const margin = H(camera.clearance);
 const lead = H(camera.lead);
-const deck = H(bowl.deck);
 const westRun = H(-bowl.trough.west - SKATE_PIPE.length / 2);
 const crest = centerY + radius + shellThickness(0);
 const join = X(bowl.join), west = X(bowl.left);
@@ -85,6 +85,7 @@ export class BowlCamera {
     const gap = Math.max(left - b.x, b.x - right);
     const side = Math.sign(b.x - x);
     const edge = Math.abs(b.z - z) - outer;
+    const deck = H(deckHeight(this.origin.x, this.origin.z));
     const head = Math.max(deck + H(camera.headroom), b.y + H(camera.bowlRise) * scale);
     eye.set(b.x - dx * lerp(arm, distance, lane), head, b.z - dz * arm);
     const rim = smootherstep(this.radial, radius * camera.align, radius) *

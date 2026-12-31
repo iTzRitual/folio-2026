@@ -1,11 +1,24 @@
 import { ShapeUtils, Vector2, Vector3 } from "three";
 import { SKATE_BOWL as bowl } from "@/config/skateBowl";
-import { apronHeight, bedHeight, outlines, sweep } from "./alamosa";
+import { FRONT_BOWL } from "@/config/skatePipe";
+import { apronHeight, bedHeight, outlines, shoulderCrest, sweep } from "./alamosa";
 import { bowlOuter, bowlSeam, H } from "./klodzkoPlan";
-import { bowlPoint, pipeFrame, skylight } from "./pipePlan";
+import { bowlPoint, parkFrame, pipeFrame, skylight } from "./pipePlan";
 import type { PlanPoint } from "./course";
 
-const { sections, extension, grid } = bowl;
+const { sections, extension, grid, shoulder, pipe } = bowl;
+function needsDetail(p: Vector3, q: Vector3) {
+  if (!FRONT_BOWL) {
+    return Math.min(p.x, q.x) <= extension.x + extension.width && Math.max(p.x, q.x) >= extension.x - extension.width &&
+      Math.min(p.z, q.z) <= extension.w + extension.run && Math.max(p.z, q.z) >= extension.w - extension.run;
+  }
+  const a = pipe.x + parkFrame.dx(p.x, p.z), b = pipe.x + parkFrame.dx(q.x, q.z);
+  const c = pipe.z + parkFrame.dz(p.x, p.z), d = pipe.z + parkFrame.dz(q.x, q.z);
+  const left = Math.min(a, b), right = Math.max(a, b);
+  if (left > shoulder.low || right < shoulder.from || Math.min(c, d) > shoulder.front) return false;
+  return left < shoulder.high || right > shoulderCrest || Math.max(c, d) > shoulder.back;
+}
+
 const corner: PlanPoint[] = [
   ...bowlOuter, ...bowlSeam.slice().reverse(),
 ].map(([x, z]) => [(pipeFrame.x(x, z) - skylight.x) / H(1), (pipeFrame.z(x, z) - skylight.z) / H(1)]);
@@ -43,8 +56,7 @@ export function bowlMesh() {
     const height = top ? apronHeight : bedHeight;
     function length(a: number, b: number) {
       const p = local[a], q = local[b];
-      if (top && (Math.min(p.x, q.x) > extension.x + extension.width || Math.max(p.x, q.x) < extension.x - extension.width ||
-        Math.min(p.z, q.z) > extension.w + extension.run || Math.max(p.z, q.z) < extension.w - extension.run)) return 0;
+      if (top && !needsDetail(p, q)) return 0;
       return (p.x - q.x) ** 2 + (p.z - q.z) ** 2;
     }
     function split(a: number, b: number, c: number) {

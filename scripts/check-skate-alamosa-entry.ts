@@ -57,7 +57,7 @@ function enter(u: number, w: number, speed: number, action: "push" | "coast" | "
       continue;
     }
     assert.equal(b.mode, "ride");
-    if (b.y < H(-1)) {
+    if (b.y < H(ALAMOSA_DECK - 2.1)) {
       grounded(b);
       rolling++;
     }
@@ -80,7 +80,7 @@ for (const [x, z, yaw] of [[10.017, 3.734, 1.596], [10.406, 3.711, 1.645]]) {
     let contacts = 0;
     for (let i = 0; i < 240; i++) {
       game.update(tick);
-      if (game.board.mode !== "ride" || game.board.y >= H(-.25)) continue;
+      if (game.board.mode !== "ride" || game.board.y >= H(ALAMOSA_DECK - 1.35)) continue;
       grounded(game.board);
       contacts++;
     }
@@ -118,9 +118,9 @@ for (const sign of [-1, 1]) {
   assert.equal(transfer.board.mode, "air");
   for (let i = 0; i < 110; i++) {
     transfer.update(tick);
-    if (transfer.board.y < H(-1.3)) grounded(transfer.board);
+    if (transfer.board.y < H(ALAMOSA_DECK - 2.4)) grounded(transfer.board);
   }
-  assert(transfer.board.y < H(-2));
+  assert(transfer.board.y < H(ALAMOSA_DECK - 3.1));
 
   const game = start(0, 0, sign * Math.PI / 2, .3);
   const b = game.board;

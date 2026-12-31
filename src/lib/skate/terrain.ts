@@ -26,7 +26,7 @@ export function surfaceRows(ramp: Ramp, outline = false) {
   return ramp.profile.map(([u, height], i) => {
     const row = rampRows(ramp, u);
     const points = outline && i > 0 && i < ramp.profile.length - 1 ? [row[0], row.at(-1)!] : row;
-    return points.map(([x, z]) => ({ x, y: ramp.transition ? rampHeight(ramp, x, z) : height, z }));
+    return points.map(([x, z]) => ({ x, y: ramp.transition || ramp.field ? rampHeight(ramp, x, z) : height, z }));
   });
 }
 

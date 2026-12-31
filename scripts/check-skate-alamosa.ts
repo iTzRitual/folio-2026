@@ -66,7 +66,7 @@ for (let i = 1; i < 160; i++) {
 }
 assert(!park.supported(X(bowl.left + .02), Z(bowl.front + .02)));
 for (const [u, w, depth] of [[-11.23, -4.2, 2.75], [11.97, -9.85, 2.54], [16.91, -.55, 3.42],
-  [18.18, 8.44, -.305], [0, 0, 2.65], [9, 0, 2.74], [12, 0, 2.97], [14, 0, 3.36]]) {
+  [18.18, 8.44, FRONT_BOWL ? -.56 : -.305], [0, 0, 2.65], [9, 0, 2.74], [12, 0, 2.97], [14, 0, 3.36]]) {
   near(bowl.deck - park.groundHeight(...bowlPoint(u, w)) / unit, depth, .046);
 }
 const { triangles: indices, positions: vertices } = field;
@@ -246,7 +246,7 @@ for (const lane of lanes) for (const sign of [-1, 1]) {
     const { x, y, z } = b.support;
     game.update(SKATE.ride.tick);
     assert.equal(b.mode, "ride", `Connector z=${lane}, direction ${sign}, tick ${i}`);
-    near(b.y, H(bowl.deck));
+    near(b.y, H(KLODZKO.hip.height));
     near(b.y, game.park.groundHeight(b.x, b.z));
     const p = b.support;
     assert(Math.hypot(p.x - x, p.y - y, p.z - z) < .01);

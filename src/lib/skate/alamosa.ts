@@ -1,6 +1,10 @@
 import { MathUtils } from "three";
 import { eastSections, westSections, type Section } from "@/config/alamosaSurvey";
 import { SKATE_BOWL as bowl } from "@/config/skateBowl";
+import { KLODZKO as site } from "@/config/skateKlodzko";
+import { FRONT_BOWL } from "@/config/skatePipe";
+import { west, X, Z } from "./klodzkoPlan";
+import { bowlPoint } from "./pipePlan";
 
 const { pipe, wall, side, drainage, trough, deck, extension } = bowl;
 const { lerp, smoothstep, clamp } = MathUtils;
@@ -37,9 +41,21 @@ function stations(points: readonly Section[]) {
 
 export const outlines = [stations(westSections), stations(eastSections)];
 
+const { shoulder } = bowl;
+export const shoulderCrest = west.at(site.hip.run, site.depth);
+
+export function deckHeight(x: number, z: number, base: number = deck) {
+  if (!FRONT_BOWL) return base;
+  const rise = smoothstep(x, X(shoulder.from), X(shoulder.high));
+  const across = 1 - smoothstep(x, X(shoulderCrest), X(shoulder.low));
+  const along = 1 - smoothstep(z, Z(shoulder.back), Z(shoulder.front));
+  return lerp(base, site.hip.height, rise * across * along);
+}
+
 export function apronHeight(u: number, w: number) {
   const r = Math.hypot((u - extension.x) / extension.width, (w - extension.w) / extension.run);
-  return deck + extension.rise * (1 - smoothstep(r, .12, 1));
+  const base = deck + extension.rise * (1 - smoothstep(r, .12, 1));
+  return FRONT_BOWL ? deckHeight(...bowlPoint(u, w), base) : base;
 }
 
 function fall(u: number, w: number, [x, z, depth]: readonly number[]) {

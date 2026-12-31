@@ -1,4 +1,5 @@
 import { SKATE_BOWL } from "./skateBowl";
+import { STREET_LEVELS } from "./skatePipe";
 import { CONFIG } from "./constants";
 import { SKATE_PARK } from "./skatePark";
 
@@ -78,7 +79,7 @@ export const KLODZKO = {
   spawn: { x: 6.7, z: 6.65 },
   hip: {
     apron: westApron / unit,
-    toe: 3.95, entry: .66, exit: .315, radius: 1.65, run: 2.36, height: SKATE_BOWL.deck, arc: 1.48,
+    toe: 3.95, entry: .66, exit: .315, radius: 1.65, run: 2.36, height: STREET_LEVELS.hip, arc: 1.48,
     copingEnd: 5.95, mellowAt: 7.4,
     pocket: [8.25, 10.25], inset: .82, pad: [7.28, 11.28], padDepth: .9, padRise: .17,
   },
@@ -87,7 +88,7 @@ export const KLODZKO = {
   roller: { left: 9.25, right: 12.65, z: 2.62, width: .82, height: .34 },
   pyramid: { left: 17.85, right: 22.9, z: 3.14, width: .82, height: .42, shoulder: .48 },
   plaza: {
-    left: 9.15, start: 11.1, end: 23.3, right: 25.5, foot: 8.3, crest: 9.32, height: .54,
+    left: 9.15, start: 11.1, end: 23.3, right: 25.5, foot: 8.3, crest: 9.32, height: STREET_LEVELS.plaza,
     stairs: { back: 9.94, front: 11.78, tread: .53, count: 3 },
     hubba: { left: 8.8, right: 11.54, width: .25, height: .48 },
     quarter: { left: 19.2, right: 24.05, lip: 9.71, top: .94, width: .2, joinWidth: .8, rollIn: .18 },

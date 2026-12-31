@@ -1,6 +1,7 @@
 import { SKATE_BOWL as bowl } from "@/config/skateBowl";
 import type { Point, Profile, TerrainField } from "./course";
 import { H, X, Z } from "./klodzkoPlan";
+import { deckHeight } from "./alamosa";
 import { bowlMesh } from "./bowlMesh";
 
 let cached: TerrainField | undefined;
@@ -12,8 +13,8 @@ export function bowlField(): TerrainField {
   const width = Math.ceil((X(bowl.apron.side) - left) / pitch) + 1;
   const height = Math.ceil(H(bowl.front - bowl.back) / pitch) + 1;
   const cells = Array.from({ length: width * height }, (): number[] => []);
-  const column = (x: number) => Math.floor((x - left) / pitch);
-  const row = (z: number) => Math.floor((z - back) / pitch);
+  const column = (x: number) => Math.max(0, Math.floor((x - left) / pitch));
+  const row = (z: number) => Math.max(0, Math.floor((z - back) / pitch));
   const data = new Float64Array(triangles.length * 2);
   const normals = new Float64Array(positions.length * 3);
   for (let i = 0; i < triangles.length; i += 3) {
@@ -57,14 +58,14 @@ export function bowlField(): TerrainField {
   }
 
   function value(x: number, z: number, i = find(x, z)) {
-    if (i < 0) return rim;
+    if (i < 0) return H(deckHeight(x, z));
     const a = positions[triangles[i]];
     return a.y + (x - a.x) * data[2 * i + 4] + (z - a.z) * data[2 * i + 5];
   }
 
   function sample(x: number, z: number) {
     const i = find(x, z);
-    if (i < 0) return { u: 0, dx: 1, dz: 0, slope: 0, height: rim };
+    if (i < 0) return { u: 0, dx: 1, dz: 0, slope: 0, height: value(x, z, i) };
     const a = positions[triangles[i]], j = 2 * i;
     const u = data[j] * (x - a.x) + data[j + 1] * (z - a.z);
     const v = data[j + 2] * (x - a.x) + data[j + 3] * (z - a.z);

@@ -8,9 +8,11 @@ import { apronFront, apronProfile, atDepth, bowlEdge, bowlOuter, bowlSeam, clip,
 import { bowlPoint, parkFrame } from "./pipePlan";
 import type { Bend, Edge, Point, Profile, Ramp } from "./course";
 
-const { deck } = bowl;
-
 export function bowlStart(line: string | null) {
+  if (FRONT_BOWL && line === "plaza") {
+    const { x, z, yaw } = bowl.forecourt.start;
+    return { x: X(x), z: Z(z), yaw };
+  }
   const start = line === "entry" || line === "loop" || line === "flow" || line === "west" ? bowl.starts[line] : null;
   if (!start) return null;
   const [x, z] = bowlPoint(start.u, 0);
@@ -53,6 +55,7 @@ function coping(ramp: Ramp, edges: Edge[]) {
 }
 
 function frontBank(bend: Bend): Ramp["transition"] {
+  const field = bowlField();
   const start = Z(site.depth), run = Z(bowl.apron.knee[1]) - start;
   const t = (z: number) => Math.min(1, Math.max(0, (z - start) / run));
   const count = bowl.forecourt.divisions;
@@ -61,14 +64,14 @@ function frontBank(bend: Bend): Ramp["transition"] {
     return Array.from({ length: count + 1 }, (_, i) => [x, start + span * i / count]);
   };
   return {
-    heights: apronProfile.map(() => H(deck)),
+    heights: apronProfile.map(([x]) => field.height(x, apronFront(x))),
     blend: (_, z) => t(z) ** 2 * (3 - 2 * t(z)),
     crossSlope: (_, z) => -6 * t(z) * (1 - t(z)) / run,
   };
 }
 
 export function addBowl(ramps: Ramp[], edges: Edge[]) {
-  const lip = H(deck), left = X(bowl.left), right = X(bowl.apron.side);
+  const lip = H(site.hip.height), left = X(bowl.left), right = X(bowl.apron.side);
   const depths = new Set([...bowlSeam, ...bowlOuter].map(([, z]) => z));
   const profile: Profile = Array.from(depths).sort((a, b) => a - b).map(z => [z, lip]);
   const seam = (z: number) => atDepth(bowlSeam, z);

@@ -1,5 +1,5 @@
 export const FOOT = .3048;
-export const ALAMOSA_DECK = 1.1;
+export const STREET_LEVELS = { hip: 1.1, plaza: .54 } as const;
 export const ALAMOSA_JOIN = -1.8;
 
 export const ALAMOSA_LAYOUTS = {
@@ -7,6 +7,7 @@ export const ALAMOSA_LAYOUTS = {
   front: { x: 13.29, z: 20.49, r: 178.87 },
 } as const;
 export const FRONT_BOWL = new URLSearchParams(globalThis.location?.search).get("alamosa") === "front";
+export const ALAMOSA_DECK = FRONT_BOWL ? STREET_LEVELS.plaza : STREET_LEVELS.hip;
 const pose = FRONT_BOWL ? ALAMOSA_LAYOUTS.front : ALAMOSA_LAYOUTS.side;
 
 export const SKATE_PIPE = {

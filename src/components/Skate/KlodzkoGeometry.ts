@@ -3,7 +3,7 @@ import { SKATE_BOWL } from "@/config/skateBowl";
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
 import { FRONT_BOWL } from "@/config/skatePipe";
-import { apronHeight, outlines } from "@/lib/skate/alamosa";
+import { apronHeight, deckHeight, outlines } from "@/lib/skate/alamosa";
 import { rampHeight, type Course, type ParkBox, type PlanPoint, type Ramp } from "@/lib/skate/course";
 import { boundary, bowlBase, frontPerimeter, H, perimeter, westRim, Z } from "@/lib/skate/klodzkoPlan";
 import { bowlPoint } from "@/lib/skate/pipePlan";
@@ -217,7 +217,7 @@ function surface(model: Model, ramp: Ramp, floor = 0, joins: Ramp[] = []) {
       model.triangle(ids[triangles[i]], ids[triangles[i + 1]], ids[triangles[i + 2]]);
     }
     buildSkylight(model, ids, pipeEdges);
-    const edge = (FRONT_BOWL ? [westRim[0], ...frontPerimeter] : bowlBase).map(p => vertex(p, deck));
+    const edge = (FRONT_BOWL ? [westRim[0], ...frontPerimeter] : bowlBase).map(p => vertex(p, H(deckHeight(...p))));
     return model.walls(edge, edge.map(v => v.clone().setY(floor)), paint.wall,
       (a, b) => FRONT_BOWL ? b === edge[0]
         : (a.x === ramp.right && b.x === ramp.right) || (a.z === site.origin.z && b.z === site.origin.z));

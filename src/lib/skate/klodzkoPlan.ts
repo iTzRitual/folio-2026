@@ -222,12 +222,6 @@ const frontArc: PlanPoint[] = FRONT_BOWL ? Array.from({ length: apron.steps + 1 
   const t = i / apron.steps;
   return point(apron.side + (forecourt.tip - apron.side) * t * t, forecourt.shoulder + (bowl.front - forecourt.shoulder) * t);
 }) : [];
-export const bowlSeam: PlanPoint[] = [
-  ...(FRONT_BOWL ? [] : bowlRear),
-  ...westRim.map(([x, z]): PlanPoint => [landing + (x - westRim[0][0]), z]),
-  ...apronCut.slice(1).map(([z, x]): PlanPoint => [x, z]),
-  ...frontArc,
-];
 const shoulder: PlanPoint[] = FRONT_BOWL ? frontArc.map(([x, z]): PlanPoint => [z, x]).reverse()
   : Array.from({ length: apron.steps + 1 }, (_, i) => {
     const t = i / apron.steps;
@@ -256,8 +250,21 @@ function plazaSlope(start: number, end: number, up: boolean): Profile {
   });
 }
 export const apronProfile: Profile = FRONT_BOWL ? [
-  ...cornerProfile, ...plazaSlope(plaza.left, plaza.start, true), ...plazaSlope(plaza.end, plaza.right, false), [side, 0],
+  ...cornerProfile,
+  ...Array.from({ length: forecourt.divisions - 1 }, (_, i): PlanPoint => [
+    X(hip.toe + (plaza.left - hip.toe) * (i + 1) / forecourt.divisions), 0,
+  ]),
+  ...plazaSlope(plaza.left, plaza.start, true), ...plazaSlope(plaza.end, plaza.right, false), [side, 0],
 ] : cornerProfile;
+
+const joinLine: PlanPoint[] = FRONT_BOWL
+  ? apronProfile.slice(1).map(([x]) => [x, apronFront(x)])
+  : apronCut.slice(1).map(([z, x]) => [x, z]);
+export const bowlSeam: PlanPoint[] = [
+  ...(FRONT_BOWL ? [] : bowlRear),
+  ...westRim.map(([x, z]): PlanPoint => [landing + (x - westRim[0][0]), z]),
+  ...joinLine, ...frontArc,
+];
 
 export function outline(x: number, z: number) {
   const { desk } = SKATE_PARK;
