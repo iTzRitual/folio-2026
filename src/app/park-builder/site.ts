@@ -3,16 +3,19 @@ import {
   MeshStandardMaterial, PlaneGeometry, Scene, ShaderMaterial,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { bowlLanternModel } from "@/components/Skate/BowlLanternModel";
 import { concreteMap } from "@/components/Skate/Concrete";
 import { galleryMap } from "@/components/Skate/GalleryPark";
 import { klodzkoGeometry } from "@/components/Skate/KlodzkoGeometry";
 import { createGalleryArrows, createNitroSurface, loadNitroMap } from "@/components/Skate/NitroStrip";
+import { createSkylightGlass } from "@/components/Skate/SkylightGlass";
 import { streetlightModel } from "@/components/Skate/StreetlightModel";
 import { PARK_BUILDER } from "@/config/parkBuilder";
 import { CONFIG } from "@/config/constants";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
-import { gallery, streetlights, X, Z } from "@/lib/skate/klodzkoPlan";
+import { bowlOrigin } from "@/lib/skate/bowlLanterns";
+import { bowlBase, gallery, streetlights, X, Z } from "@/lib/skate/klodzkoPlan";
 import { contains } from "@/lib/skate/course";
 import { createPark, type Park } from "@/lib/skate/park";
 import { box } from "./pieces";
@@ -140,6 +143,7 @@ export function buildSite(refresh: () => void) {
   scene.add(grid, model);
   scene.background = new Color(colors.ground);
   const { base, stages, gallery: galleryModel, rooftop } = klodzkoGeometry(park);
+  const gridLevel = (base.boundingBox?.min.y ?? -desk.thickness) / unit - .08;
   const map = concreteMap(park);
   const pavement = new MeshStandardMaterial({ vertexColors: true, roughness: .95 });
   const concrete = new MeshStandardMaterial({ vertexColors: true, map, roughness: .95 });
@@ -148,8 +152,14 @@ export function buildSite(refresh: () => void) {
   upper.add(new Mesh(rooftop, upper.material));
   obstacles.add(upper);
   const edge = (bounds.right - desk.right) / 2;
-  box(flat, new MeshStandardMaterial({ color: KLODZKO.concrete.flat }), 2 * edge, desk.thickness, origin.z - alcove.back,
+  const surface = new MeshStandardMaterial({ color: KLODZKO.concrete.flat });
+  box(flat, surface, 2 * edge, desk.thickness, origin.z - alcove.back,
     desk.right + edge, -desk.thickness / 2, (origin.z + alcove.back) / 2);
+  const [[west, back], , [east, front]] = bowlBase;
+  const fill = new Mesh(new PlaneGeometry(east - west, front - back), surface);
+  fill.rotation.x = -Math.PI / 2;
+  fill.position.set((west + east) / 2, 0, (back + front) / 2);
+  flat.add(fill);
   model.add(slab, flat, obstacles, workstation(park));
   for (const [i, geometry] of stages.entries()) obstacles.add(new Mesh(geometry, i < 4 ? concrete : pavement));
   const paint = loadNitroMap(refresh);
@@ -159,6 +169,12 @@ export function buildSite(refresh: () => void) {
   const { body, lens } = streetlightModel();
   const stem = new MeshStandardMaterial({ color: KLODZKO.lighting.housing });
   const bulb = new MeshBasicMaterial({ color: KLODZKO.lighting.color });
+  const lamps = bowlLanternModel();
+  const bowlLights = new Group();
+  bowlLights.position.copy(bowlOrigin);
+  bowlLights.scale.setScalar(unit);
+  bowlLights.add(new Mesh(lamps.body, stem), new Mesh(lamps.lens, bulb));
+  obstacles.add(bowlLights);
   for (const { x, z, bottom } of streetlights) {
     const pole = new Group();
     pole.position.set(x, bottom, z);
@@ -169,6 +185,7 @@ export function buildSite(refresh: () => void) {
   model.traverse(node => {
     if (node instanceof Mesh && node !== strip) node.castShadow = node.receiveShadow = true;
   });
+  obstacles.add(createSkylightGlass());
   const sunlight = new DirectionalLight("#fff5e3", 2.12);
   sunlight.position.set(-12, 42, -13);
   sunlight.target.position.set(17, 0, 0);
@@ -183,7 +200,7 @@ export function buildSite(refresh: () => void) {
     scene, grid, model, sunlight, paint, upper,
     alignGrid(side: boolean) {
       grid.rotation.x = side ? 0 : -Math.PI / 2;
-      grid.position.set(0, side ? 0 : -desk.thickness / unit - .08, side ? -75 : 0);
+      grid.position.set(0, side ? 0 : gridLevel, side ? -75 : 0);
     },
     setBase(full: boolean) {
       flat.visible = !full;
