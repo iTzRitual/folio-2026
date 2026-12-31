@@ -135,10 +135,12 @@ const mist = `
   float eyeDistance = length(beamPoint - viewer);
   float haze = dust(beamSpace(viewer), beam, eyeDistance) * ${sun.density};
   outgoingLight += duskRadiance * haze;
-  float above = smoothstep(${falloff.end}, ${falloff.start}, beamPoint.y - desktopY);
-  float lateral = max(-beamPoint.x, beamPoint.x - wallExtension);
-  float nearWall = 1. - smoothstep(${falloff.sideStart}, ${falloff.sideEnd}, lateral);
-  outgoingLight = mix(outgoingLight, studioVoid, night * (1. - mistFrame.z) * (1. - above * nearWall));
+  #ifndef STUDIO_PLAYFIELD
+    float above = smoothstep(${falloff.end}, ${falloff.start}, beamPoint.y - desktopY);
+    float lateral = max(-beamPoint.x, beamPoint.x - wallExtension);
+    float nearWall = 1. - smoothstep(${falloff.sideStart}, ${falloff.sideEnd}, lateral);
+    outgoingLight = mix(outgoingLight, studioVoid, night * (1. - mistFrame.z) * (1. - above * nearWall));
+  #endif
 `;
 
 export function sunshaftUniforms() {

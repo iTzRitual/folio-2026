@@ -117,8 +117,8 @@ function place(b: SkateBoard, grind: Grind, park: Park) {
   const capture = grind.offset ? tuning.slideCapture : tuning.capture;
   if (line.trace) {
     const previous = lineFrame(line, b[axis]);
-    const perpendicular = (b[cross] - previous.cross) * previous.dz;
-    b[cross] = frame.cross + damp(perpendicular, grind.offset, capture, dt) / frame.dz;
+    const perpendicular = (b[cross] - previous.cross) * (axis === "x" ? previous.dx : previous.dz);
+    b[cross] = frame.cross + damp(perpendicular, grind.offset, capture, dt) / (axis === "x" ? frame.dx : frame.dz);
     const yaw = Math.atan2(-frame.dz, frame.dx);
     b.heading += angleTo(b.heading, yaw + (Math.cos(b.heading - yaw) < 0 ? Math.PI : 0));
   } else b[cross] = damp(b[cross], frame.cross + grind.offset, capture, dt);

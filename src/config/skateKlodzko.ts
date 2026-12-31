@@ -1,3 +1,4 @@
+import { SKATE_BOWL } from "./skateBowl";
 import { CONFIG } from "./constants";
 import { SKATE_PARK } from "./skatePark";
 
@@ -18,7 +19,7 @@ const deckEnd = wall + (length - wall) * 1.5;
 const recess = (deckEnd - wall) * unit;
 const parkEnd = desk.right + (length - wall) * unit;
 const westApron = SKATE_PARK.boardLength * 1.65;
-const left = parkEnd - span - westApron;
+const left = parkEnd + (SKATE_BOWL.left - length) * unit;
 const seam = desk.front - desk.endBevel;
 const back = seam + SKATE_PARK.boardLength * .62;
 const megaFoot = -6.62;
@@ -64,7 +65,7 @@ export const KLODZKO = {
   },
   origin: { x: parkEnd - length * unit, z: back },
   bounds: { left, right: desk.right + recess, back: desk.back + desk.endBevel, front: back + depth * unit },
-  overview: { angle: .81, yaw: .28, center: .27, width: .92, height: .78, wallTop: 2.44, tiltLead: 2.4, end: .69 },
+  overview: { angle: .81, yaw: .28, center: .27, width: .92, height: .82, wallTop: 2.44, tiltLead: 2.4, end: .69 },
   follow: {
     height: .79, width: .68, widen: .16, angle: .66, yaw: .135, reveal: .93, intro: .28,
     lead: .27, reach: .15, tracking: 11, anticipation: 6, lift: 6.5, framing: 3.8,
@@ -77,7 +78,7 @@ export const KLODZKO = {
   spawn: { x: 6.7, z: 6.65 },
   hip: {
     apron: westApron / unit,
-    toe: 3.95, entry: .66, exit: .315, radius: 1.65, run: 2.36, height: 1.1, arc: 1.48,
+    toe: 3.95, entry: .66, exit: .315, radius: 1.65, run: 2.36, height: SKATE_BOWL.deck, arc: 1.48,
     copingEnd: 5.95, mellowAt: 7.4,
     pocket: [8.25, 10.25], inset: .82, pad: [7.28, 11.28], padDepth: .9, padRise: .17,
   },

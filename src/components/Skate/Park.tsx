@@ -8,6 +8,7 @@ import { SKATE_PARK } from "@/config/skatePark";
 import { PARK_LANDINGS, type Park } from "@/lib/skate/park";
 import type { SkateBoard } from "@/lib/skate/ride";
 import { gallery } from "@/lib/skate/klodzkoPlan";
+import { playfieldDefines } from "@/lib/studioMist";
 import { useStudioSubject } from "../Workstation/StudioRoom";
 import { Alcove } from "./Alcove";
 import { concreteMap } from "./Concrete";
@@ -15,6 +16,7 @@ import { galleryMap, galleryReveal } from "./GalleryPark";
 import { klodzkoGeometry } from "./KlodzkoGeometry";
 import { createGalleryArrows, createNitroSurface, loadNitroMap } from "./NitroStrip";
 import { Streetlights } from "./Streetlights";
+import { createSkylightGlass } from "./SkylightGlass";
 
 const noRaycast = () => null;
 const { drop } = SKATE_PARK;
@@ -27,6 +29,15 @@ function NitroStrip({ paint, upper }: { paint: Texture; upper?: boolean }) {
     strip.material.dispose();
   }, [strip]);
   return <primitive object={strip} raycast={noRaycast} />;
+}
+
+function SkylightGlass() {
+  const panes = useMemo(() => createSkylightGlass(), []);
+  useEffect(() => () => {
+    panes.geometry.dispose();
+    panes.material.dispose();
+  }, [panes]);
+  return <primitive object={panes} raycast={noRaycast} />;
 }
 
 function Drop({ time, index, geometry, map, rider, rooftop, paint }: {
@@ -66,8 +77,9 @@ function Drop({ time, index, geometry, map, rider, rooftop, paint }: {
     }
   }, .62);
   return <mesh ref={body} geometry={geometry} raycast={noRaycast}>
-    <meshStandardMaterial transparent={!!rider} vertexColors map={index < 4 ? map ?? null : null} metalness={metal ? .3 : 0} roughness={metal ? .34 : 1} />
+    <meshStandardMaterial defines={playfieldDefines} transparent={!!rider} vertexColors map={index < 4 ? map ?? null : null} metalness={metal ? .3 : 0} roughness={metal ? .34 : 1} />
     {index === 1 && <NitroStrip paint={paint} />}
+    {index === 4 && <SkylightGlass />}
     {rooftop && <mesh ref={secrets} geometry={rooftop} raycast={noRaycast} renderOrder={1}>
       <meshStandardMaterial transparent vertexColors roughness={.95} map={map} />
       <NitroStrip paint={paint} upper />
@@ -103,7 +115,7 @@ export function SkatePark({ park, time, board, portrait }: { park: Park; time: C
     <Streetlights time={time} />
     <group ref={panel} position-z={KLODZKO.seam}>
       <mesh geometry={base} position-z={-KLODZKO.seam} raycast={noRaycast}>
-        <meshStandardMaterial vertexColors map={map} roughness={1} />
+        <meshStandardMaterial defines={playfieldDefines} vertexColors map={map} roughness={1} />
       </mesh>
     </group>
     {stages.map((geometry, index) => <Drop key={index} index={index} geometry={geometry} time={time} map={map} paint={paint} />)}

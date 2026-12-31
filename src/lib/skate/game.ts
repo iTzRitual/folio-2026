@@ -6,6 +6,8 @@ import { MANUAL_TRICKS } from "@/config/skateGrind";
 import { SkateBalance } from "./balance";
 import { FLIPS, SKATE_TRICKS as tricks } from "@/config/skateTricks";
 import { GalleryJump } from "./transfer";
+import { SKATE_PIPE } from "@/config/skatePipe";
+import { PipeRide } from "./pipeRide";
 import { DeckContacts } from "./collision";
 import { canStall, DropIn } from "./dropIn";
 import { BoardFlip } from "./flip";
@@ -34,6 +36,7 @@ type Attempt = { flick: SkateFlick; nose: boolean };
 type Takeoff = "pop" | "coast" | "drop";
 type Flight = {
   kind: Takeoff;
+  pipe?: PipeRide;
   face?: Ramp;
   pitch: number;
   slope: number;
@@ -69,6 +72,7 @@ export class SkateGame {
   private buffer = 0;
   private flight: Flight | null = null;
   private jump: GalleryJump | null = null;
+  private loop: PipeRide | null = null;
   private stall: DropIn | null = null;
   private flip: BoardFlip | null = null;
   private stance = 0;
@@ -140,6 +144,7 @@ export class SkateGame {
     this.contacts.reset();
     Object.assign(this.board, spawnBoard(this.park));
     this.landing = null;
+    this.loop = null;
     this.stall = null;
     this.pending = this.flip = this.rail = this.flight = this.transfer = this.jump = null;
     this.switchRequest = null;
@@ -174,6 +179,7 @@ export class SkateGame {
     if (input.pressed("reset")) return this.retry();
     if (b.mode === "fall") return this.fall();
     if (b.mode === "bail") return this.recover();
+    if (this.loop) return this.rideLoop(this.loop);
     const compressed = b.crouch;
     const crouching = input.held("crouch") && !b.wallRide && !b.sliding && this.canPop();
     b.crouch = crouching ? Math.min(1, b.crouch + dt / ride.crouch.compress)
@@ -228,7 +234,7 @@ export class SkateGame {
     } else if (this.rail) this.grind(this.rail);
     else if (b.wallRide) this.wall();
     else this.roll(input.held("crouch") ? 0 : compressed ** 2 - b.crouch ** 2);
-    if (this.stall) return;
+    if (this.stall || this.loop) return;
     if (!this.park.supported(b.x, b.z) && b.y <= 0) return this.leaveDesk();
     if (this.balancing && this.holdTicks && this.balance.advance(input.correction)) return this.bail();
     this.pose();
@@ -350,10 +356,38 @@ export class SkateGame {
     }
   }
 
+  private rideLoop(loop: PipeRide) {
+    const { board: b, input } = this;
+    if (input.charging || input.trick) input.cancelJump();
+    const result = loop.advance(b, input, this.stance);
+    if (!result) return;
+    this.loop = null;
+    if (result === "complete") {
+      this.emit({ type: "trick", name: "Skylight Loop", points: SKATE_PIPE.ride.points });
+      this.emit({ type: "land", speed: b.speed, impact: 0 });
+      return;
+    }
+    if (result === "release") {
+      b.ground = this.park.groundHeight(b.x, b.z, b.y);
+      this.launch("drop", b.vy);
+      this.flight!.pipe = loop;
+    } else {
+      this.swapEnds();
+      this.pose();
+    }
+  }
+
   private roll(extension: number) {
     const { board: b, park, input } = this;
     const { ground, vy: rise, vx: dx, vz: dz, x, z } = b;
     const release = this.trucks.roll(b, input, park, extension);
+    this.loop = PipeRide.enter(b, park, this.stance);
+    if (this.loop) {
+      this.trucks.reset();
+      this.pending = this.transfer = this.switchRequest = null;
+      this.slideAngle = this.bank = 0;
+      return;
+    }
     const curb = b.ground ? Math.max(ride.curb, 1.4 * dt * b.speed) : SKATE_COLLISION.step;
     if (!park.supported(b.x, b.z, b.y) || ground - b.ground > curb) {
       if (park.terrain && ground > 0 && rise) {
@@ -670,7 +704,8 @@ export class SkateGame {
       pitch = Math.atan2(b.vy, Math.abs(b.vx));
       roll = Math.sign(b.vx) * Math.PI / 2;
     } else if (this.flight) {
-      const { pitch: angle, heading, kind, rise, time, nose } = this.flight;
+      const { pitch: angle, heading, kind, rise, time, nose, pipe } = this.flight;
+      if (!this.flip && pipe) return PipeRide.recover(b, this.stance, time, pipe);
       const pop = kind === "pop" ? (nose ? -1 : 1) * tricks.tilt * Math.sin(Math.min(1, time * ride.gravity / rise) * Math.PI) : 0;
       const orientation = Math.cos(b.heading - heading);
       const descent = b.vy < 0 ? 1 - smootherstep(b.y - b.ground, 0, axle * 2) : 0;

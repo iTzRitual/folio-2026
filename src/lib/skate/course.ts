@@ -3,9 +3,17 @@ export type Profile = readonly Point[];
 export type PlanPoint = readonly [x: number, z: number];
 export type ParkBox = { left: number; right: number; back: number; front: number };
 export type Frame = { u: number; dx: number; dz: number };
+export type TerrainField = {
+  positions: readonly { x: number; y: number; z: number }[];
+  triangles: readonly number[];
+  height(x: number, z: number): number;
+  sample(x: number, z: number): Frame & { height: number; slope: number };
+  profile(x: number, z: number): Profile;
+};
 export type Bend = {
   frame(x: number, z: number): Frame;
   includes(x: number, z: number): boolean;
+  edgeDepth?(x: number, z: number, nx: number, nz: number): number | undefined;
   rows(u: number): readonly PlanPoint[];
 };
 
@@ -29,6 +37,9 @@ export type Ramp = ParkBox & {
   base: readonly number[];
   drop: number;
   halfpipe?: boolean;
+  bowl?: boolean;
+  field?: TerrainField;
+  blendFloor?: boolean;
   wheelPatch?: ParkBox & { seam: number; crest: number };
   mega?: boolean;
   target?: "sill" | "vinyl";
@@ -86,6 +97,7 @@ export function contains(box: ParkBox & { bend?: Bend }, x: number, z: number) {
 }
 
 export function rampFrame(ramp: Ramp, x: number, z: number): Frame {
+  if (ramp.field) return ramp.field.sample(x, z);
   if (ramp.bend) return ramp.bend.frame(x, z);
   return ramp.axis === "x" ? { u: x, dx: 1, dz: 0 } : { u: z, dx: 0, dz: 1 };
 }
@@ -107,6 +119,7 @@ export function profileHeight(profile: Profile, distance: number) {
 }
 
 export function rampProfile(ramp: Ramp, x: number, z: number) {
+  if (ramp.field) return ramp.field.profile(x, z);
   const { transition, profile } = ramp;
   if (!transition) return profile;
   const frame = rampFrame(ramp, x, z);
@@ -131,6 +144,7 @@ export function rampProfile(ramp: Ramp, x: number, z: number) {
 }
 
 export function rampSample(ramp: Ramp, x: number, z: number) {
+  if (ramp.field) return ramp.field.sample(x, z);
   const { profile, transition } = ramp;
   const frame = rampFrame(ramp, x, z);
   const { u, dx, dz } = frame;
@@ -161,6 +175,7 @@ export function rampSlope(ramp: Ramp, x: number, z: number) {
 }
 
 export function rampHeight(ramp: Ramp, x: number, z: number) {
+  if (ramp.field) return ramp.field.height(x, z);
   if (ramp.transition) return rampSample(ramp, x, z).height;
   return profileHeight(ramp.profile, rampFrame(ramp, x, z).u);
 }

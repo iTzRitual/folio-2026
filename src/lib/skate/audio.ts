@@ -118,7 +118,7 @@ function createMixer(ctx: AudioContext) {
     const pressure = moving ** .68;
     const grinding = mode === "grind";
     const skid = board.sliding;
-    const onGround = mode === "ride" || mode === "manual";
+    const onGround = mode === "ride" || mode === "manual" || mode === "loop";
     const weight = mode === "manual" ? .68 : onGround ? 1 : 0;
     const floor = surface(board, park);
     const [pitch, rumble, grit] = floor;

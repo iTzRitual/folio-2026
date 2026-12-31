@@ -2,6 +2,7 @@ import { resolveTerrain } from "./terrainCollision";
 import { SKATE } from "@/config/skate";
 import { SKATE_COLLISION as tuning } from "@/config/skateCollision";
 import { BoardHull } from "./hull";
+import { resolveShell } from "./pipeContact";
 import { Obstacles } from "./obstacles";
 import { contains, profileSegment, rampHeight, type Park, type Ramp } from "./park";
 import type { SkateBoard } from "./ride";
@@ -76,6 +77,7 @@ export class DeckContacts {
       const { x: px, y: py, z: pz } = b.support;
       if (this.obstacles.resolve(park, b, hull, this.previous)) return true;
       if (park.terrain) {
+        resolveShell(b, hull, this.previous);
         const blocked = b.x !== x || b.z !== z;
         if (resolveTerrain(park.terrain.surfaces, b, hull, this.previous)) {
           const prev = this.previous;

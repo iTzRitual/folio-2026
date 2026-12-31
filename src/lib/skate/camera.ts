@@ -1,5 +1,10 @@
 import { MathUtils, Vector3 } from "three";
 import { SKATE } from "@/config/skate";
+import { KLODZKO } from "@/config/skateKlodzko";
+import { SKATE_BOWL } from "@/config/skateBowl";
+import { X } from "./klodzkoPlan";
+import { SKATE_PIPE } from "@/config/skatePipe";
+import { BowlCamera } from "./pipeCamera";
 import type { SkateBoard } from "./game";
 import { contains, insideSolid, rampHeight, type Park } from "./park";
 import { angleTo } from "./ride";
@@ -27,6 +32,7 @@ function blocked(park: Park, x: number, y: number, z: number) {
 
 export class SkateCamera {
   readonly chase: SkateShot = { position: new Vector3(), target: new Vector3(), fov: follow.fov };
+  private readonly bowl = new BowlCamera();
   private heading = 0;
   private line = 0;
   private vert = 0;
@@ -35,6 +41,7 @@ export class SkateCamera {
   private arm = 1;
   private sway = 0;
   private initialized = false;
+  private local = false;
   private readonly last = new Vector3();
 
   constructor(private readonly park: Park) {}
@@ -45,10 +52,21 @@ export class SkateCamera {
 
   update(b: SkateBoard, dt: number) {
     const snap = !this.initialized || this.last.distanceToSquared(b) > .25 ** 2;
-    this.track(b, dt, snap);
+    const focus = this.park.terrain && b.mode !== "fall" ? this.bowl.update(b, dt, snap) : 0;
+    if (focus < 1) this.track(b, dt, snap || this.local);
+    this.local = focus === 1;
+    if (focus) {
+      const { chase } = this;
+      this.bowl.frame(chase.position, chase.target);
+      chase.fov = lerp(chase.fov, SKATE_PIPE.camera.fov, focus);
+    }
     this.last.copy(b);
     this.initialized = true;
     return this;
+  }
+
+  private front(x: number) {
+    return this.park.terrain && x > X(SKATE_BOWL.join) ? KLODZKO.bounds.front : this.park.bounds.front;
   }
 
   private approach(b: SkateBoard, dt: number, snap: boolean) {
@@ -94,7 +112,7 @@ export class SkateCamera {
       const time = (speed + b.vy) / SKATE.ride.gravity;
       const x = b.x + b.vx * time, z = b.z + b.vz * time;
       if (time < Math.min(fall.anticipation, speed * fall.panTime) &&
-        (z > park.bounds.front || x < park.bounds.left - SKATE.ride.curb) && !park.supported(x, z, b.y))
+        (z > this.front(x) || x < park.bounds.left - SKATE.ride.curb) && !park.supported(x, z, b.y))
         return this.drop(b, -time);
     }
     const { transition } = follow;
@@ -174,7 +192,8 @@ export class SkateCamera {
   private drop(b: SkateBoard, t: number) {
     const { chase, park: { bounds, cabinet } } = this;
     const crossingX = b.x - t * b.vx, crossingZ = b.z - t * b.vz;
-    const front = crossingZ > bounds.front;
+    const edge = this.front(crossingX);
+    const front = crossingZ > edge;
     const rear = crossingZ < cabinet.back;
     const left = crossingX < cabinet.left ? cabinet.left : bounds.left;
     const past = Math.max(0, t - b.fallEnd * .84);
@@ -186,7 +205,7 @@ export class SkateCamera {
     const dx = Math.cos(this.heading), dz = -Math.sin(this.heading);
     const sideX = dx > .15 || crossingX > bounds.right - fall.reach ? -fall.reach : fall.reach;
     const eyeX = front ? x + sideX : rear ? x - fall.reach : Math.min(x + fall.gap, left - fall.gap);
-    const eyeZ = front ? Math.max(z - fall.gap, bounds.front + fall.gap)
+    const eyeZ = front ? Math.max(z - fall.gap, edge + fall.gap)
       : rear ? (bounds.back + cabinet.back) / 2 : z + fall.reach;
     chase.position.set(
       lerp(x - dx * follow.distance, eyeX, pan),
@@ -196,7 +215,7 @@ export class SkateCamera {
     if (y < 0) {
       const clearance = Math.max(0, chase.position.y) / -y;
       const clip = SKATE.camera.clip;
-      if (front) chase.position.z = Math.max(chase.position.z, bounds.front + clip - (z - bounds.front) * clearance);
+      if (front) chase.position.z = Math.max(chase.position.z, edge + clip - (z - edge) * clearance);
       else chase.position.x = Math.min(chase.position.x, left - clip + (left - x) * clearance);
     }
     chase.target.set(x + (1 - pan) * dx * follow.lead, y + follow.focus + pan * fall.focus, z + (1 - pan) * dz * follow.lead);

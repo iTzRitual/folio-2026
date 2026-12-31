@@ -1,5 +1,7 @@
+import { addBowl } from "./bowl";
+import { SKATE_BOWL } from "@/config/skateBowl";
 import { KLODZKO as site } from "@/config/skateKlodzko";
-import { atDepth, clip, east, gallery, galleryStrips, H, join, megaLip, mini, nitroStrip, outline, pipe, radialBump, streetlights, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
+import { atDepth, clip, east, gallery, galleryStrips, H, join, megaLip, mini, nitroStrip, outline, pipe, radialBump, returnWall, streetlights, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
 import { profileHeight, profileSegment } from "./course";
 import type { Bend, Course, Edge, PlanPoint, Point, Profile, Rail, Ramp } from "./course";
 
@@ -153,7 +155,6 @@ export function createKlodzko(): Course {
   }
 
   const [mouth, exit] = hip.pocket;
-  const returnWall = samples(40, t => [hip.run * t, hip.height * t * t * (2 - t)]);
   const westSweep = (from: number | null, to: number | null, start = 0, stop: number = hip.run) =>
     ({ bend: west.sweep(start, stop, from, to, depth), local: true });
   const pocket = add(0, "bank", "x", arc(0, hip.run, hip.height, hip.arc), 0, depth,
@@ -344,6 +345,7 @@ export function createKlodzko(): Course {
   edge("High Ledge", rear, 1);
   edge("High Ledge", rear, -1);
 
+  addBowl(ramps, edges);
   const rails = [
     fence("Flat Rail", 5.29, flat(9.36, 13.52, .38), 5, 0),
     fence("Pad Rail", pyramid.z + .06, flat(pyramid.left, pyramid.right, .83), 6, pyramid.height, 1, .085),
@@ -351,7 +353,8 @@ export function createKlodzko(): Course {
     fence("Down Rail", 11.39, [[21.16, .95], [stop, .95], [right, .41]], 6, 0),
   ];
   return {
-    ramps, rails, edges, boosts: [nitroStrip, ...galleryStrips], supported: outline, wallRide: () => false, bounds: site.bounds,
+    ramps, rails, edges, boosts: [nitroStrip, ...galleryStrips], supported: outline, wallRide: () => false,
+    bounds: { ...site.bounds, front: Z(SKATE_BOWL.front) },
     ceiling: { ...site.bounds, left: X(site.alcove.wall), back: site.alcove.back,
       front: site.bounds.front + site.alcove.overrun, height: site.alcove.ceiling },
     fixtures: streetlights, gallery,

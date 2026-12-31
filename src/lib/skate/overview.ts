@@ -1,12 +1,15 @@
 import { MathUtils, Matrix4, Quaternion, Vector3, type PerspectiveCamera } from "three";
 import { CONFIG } from "@/config/constants";
+import { SKATE_BOWL } from "@/config/skateBowl";
 import { SKATE } from "@/config/skate";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
-import { H, westRim, X, Z } from "./klodzkoPlan";
+import { H, X, Z } from "./klodzkoPlan";
 import type { SkateBoard } from "./ride";
+import { BowlCamera } from "./pipeCamera";
+import { shellThickness, skylight } from "./pipePlan";
 
-const { bounds, overview, end, depth, hip } = KLODZKO;
+const { bounds, overview, end, depth } = KLODZKO;
 const up = new Vector3(0, 1, 0);
 const centerX = (bounds.left + bounds.right) / 2;
 const sin = Math.sin(overview.angle), cos = Math.cos(overview.angle);
@@ -18,8 +21,13 @@ const center = new Vector3(centerX, 0, overview.center);
 const wall = new Vector3(bounds.left, overview.wallTop, bounds.back).sub(center);
 
 const limits = [
-  ...westRim.map(([x, z]) => new Vector3(x, H(hip.height), z)),
-  new Vector3(X(-hip.apron), -SKATE_PARK.desk.thickness, Z(depth)),
+  ...[X(SKATE_BOWL.left), X(SKATE_BOWL.join)].flatMap(x =>
+    [0, SKATE_BOWL.front].flatMap(z => [
+      new Vector3(x, H(SKATE_BOWL.deck), Z(z)),
+      new Vector3(x, -SKATE_PARK.desk.thickness, Z(z)),
+    ])),
+  ...[skylight.left, skylight.right].map(x =>
+    new Vector3(x, skylight.centerY + skylight.radius + shellThickness(0), skylight.z)),
   new Vector3(bounds.right, -SKATE_PARK.desk.thickness, Z(depth)),
   new Vector3(bounds.right, H(end.bank.height), Z(depth)),
   new Vector3(bounds.right, H(end.height), Z(end.width)),
@@ -52,14 +60,15 @@ export function createOverview() {
     }
     const distance = Math.max((left + rightmost) / (2 * horizontal), (top + bottom) / (2 * vertical));
     const ceiling = above.dot(wall) - lens * (distance - back.dot(wall));
-    const dy = MathUtils.clamp(Math.min(0, ceiling), top - distance * vertical, distance * vertical - bottom);
+    const upperMargin = distance * lens * overview.width;
+    const dy = MathUtils.clamp(Math.min(0, ceiling), top - upperMargin, distance * vertical - bottom);
     target.copy(center).addScaledVector(right, (rightmost - left) / 2).addScaledVector(above, dy);
     eye.copy(target).addScaledVector(back, distance).applyMatrix4(world);
     target.applyMatrix4(world);
     rotation.setFromRotationMatrix(axes.lookAt(eye, target, up));
     const lead = MathUtils.clamp(-dy * overview.tiltLead / distance, 0, 1);
     view.position.lerp(eye, t);
-    view.quaternion.slerp(rotation, t + lead * t * (1 - t));
+    view.quaternion.slerp(rotation, t + lead * t * (1 - t) * (2 - t));
   };
 }
 
@@ -68,6 +77,7 @@ const { damp, lerp, clamp, smootherstep, smoothstep } = MathUtils;
 
 export function createDeskCamera() {
   const wide = createOverview();
+  const bowl = new BowlCamera(true);
   const eye = new Vector3(), target = new Vector3(), rider = new Vector3();
   const axes = new Matrix4(), rotation = new Quaternion();
   const lead = new Vector3(), board = new Vector3(), offset = new Vector3();
@@ -80,6 +90,7 @@ export function createDeskCamera() {
 
   function update(b: SkateBoard, dt: number, reset = false) {
     if (b.mode === "fall") return;
+    bowl.update(b, dt, !ready || reset);
     board.set(b.x, b.y, b.z);
     const height = Math.min(follow.rise, follow.ground * b.ground + follow.air * Math.max(0, b.y - b.ground));
     const pace = Math.hypot(b.vx, b.vz);
@@ -139,7 +150,9 @@ export function createDeskCamera() {
     target.copy(rider)
       .addScaledVector(across, clamp(pan, Math.max(right - distance * hx, x - dx), Math.min(distance * hx - left, x + dx)))
       .addScaledVector(rise, clamp(tilt, Math.max(top - distance * hy, y - dy), Math.min(distance * hy - bottom, y + dy)));
-    eye.multiplyScalar(distance).add(target).applyMatrix4(world);
+    eye.multiplyScalar(distance).add(target);
+    bowl.frame(eye, target, view.aspect);
+    eye.applyMatrix4(world);
     target.applyMatrix4(world);
     rotation.setFromRotationMatrix(axes.lookAt(eye, target, up));
     view.position.lerp(eye, t);

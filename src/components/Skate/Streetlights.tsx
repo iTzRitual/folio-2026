@@ -9,6 +9,7 @@ import { KLODZKO } from "@/config/skateKlodzko";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { streetlights } from "@/lib/skate/klodzkoPlan";
 import { PARK_LANDINGS } from "@/lib/skate/park";
+import { BowlLanterns } from "./BowlLanterns";
 import { streetlightModel } from "./StreetlightModel";
 
 const { unit, lighting: lamp } = KLODZKO;
@@ -84,5 +85,8 @@ export function Streetlights({ time }: { time: RefObject<number> }) {
     model.lens.dispose();
     model.halo.dispose();
   }, [model]);
-  return streetlights.map(({ z }, i) => <Lantern key={z} index={i} time={time} model={model} />);
+  return <>
+    {streetlights.map(({ z }, i) => <Lantern key={z} index={i} time={time} model={model} />)}
+    <BowlLanterns time={time} halo={model.halo} />
+  </>;
 }

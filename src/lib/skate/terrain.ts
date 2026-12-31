@@ -14,8 +14,10 @@ export function groundAt(ramps: Ramp[], x: number, z: number, ceiling = Infinity
   for (const part of ramps) {
     if (!contains(part, x, z)) continue;
     const h = rampHeight(part, x, z);
+    if (part.bowl && h < 0) return h;
     if (h <= y) continue;
-    if (h <= ceiling || part === riding || (riding && Math.abs(h - rampHeight(riding, x, z)) <= seam)) y = h;
+    if (h <= ceiling || part === riding || (riding?.bowl && part.bowl) ||
+      (riding && Math.abs(h - rampHeight(riding, x, z)) <= seam)) y = h;
   }
   return y;
 }

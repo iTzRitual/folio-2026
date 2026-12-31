@@ -42,7 +42,8 @@ export function lineFrame(line: GrindLine, s: number) {
   const [a, u] = trace[i], [b, v] = trace[i + 1];
   const length = Math.hypot(v - u, b - a);
   const cross = u + (v - u) * (s - a) / (b - a);
-  return { dx: (v - u) / length, dz: (b - a) / length, cross };
+  const along = (b - a) / length, side = (v - u) / length;
+  return line.axis === "x" ? { dx: along, dz: side, cross } : { dx: side, dz: along, cross };
 }
 
 function path(line: Line, points: Ramp["profile"]): GrindLine {

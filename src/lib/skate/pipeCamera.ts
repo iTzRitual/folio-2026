@@ -1,0 +1,149 @@
+import { MathUtils, Spherical, Vector3 } from "three";
+import { SKATE_BOWL as bowl } from "@/config/skateBowl";
+import { SKATE_PIPE } from "@/config/skatePipe";
+import { BOARD_SHAPE } from "@/config/skateSupport";
+import { bowlField } from "./bowlField";
+import { H, X } from "./klodzkoPlan";
+import { shellThickness, skylight } from "./pipePlan";
+import { angleTo, type SkateBoard } from "./ride";
+
+const { camera } = SKATE_PIPE;
+const { x, z, centerY, left, right, radius } = skylight;
+const { clamp, lerp, smootherstep } = MathUtils;
+const outer = radius + shellThickness(Math.PI / 2);
+const margin = H(camera.clearance);
+const lead = H(camera.lead);
+const deck = H(bowl.deck);
+const westRun = H(-bowl.trough.west - SKATE_PIPE.length / 2);
+const crest = centerY + radius + shellThickness(0);
+const join = X(bowl.join), west = X(bowl.left);
+
+export class BowlCamera {
+  private readonly start = new Spherical();
+  private readonly end = new Spherical();
+  private readonly board = new Vector3();
+  private readonly eye = new Vector3();
+  private readonly aim = new Vector3();
+  private yaw = 0;
+  private side = 1;
+  private lane = 0;
+  private weight = 0;
+  private radial = 0;
+  private release = 1;
+  private reach = 1;
+
+  constructor(private readonly desk = false) {}
+
+  update(b: SkateBoard, dt: number, reset: boolean) {
+    reset ||= !this.weight;
+    this.weight = this.desk ? smootherstep(b.x - west, 0, H(camera.approach)) * smootherstep(join - b.x, 0, lead)
+      : smootherstep(join - b.x, 0, H(camera.approach));
+    if (!this.weight) return 0;
+    this.release = reset ? 1 : MathUtils.damp(this.reach, 1, camera.returnRate, dt);
+    this.reach = 1;
+    this.board.copy(b);
+    const gap = Math.max(left - b.x, b.x - right);
+    this.radial = Math.hypot(b.z - z, Math.max(0, b.y - centerY));
+    this.lane = (1 - smootherstep(gap, 0, lead)) * (1 - smootherstep(this.radial, radius, outer));
+    const forward = Math.cos(b.heading);
+    if (reset || (b.mode !== "loop" && Math.abs(forward) > camera.align))
+      this.side = forward < -camera.align ? -1 : 1;
+    const axis = this.side < 0 ? Math.PI : 0;
+    const heading = b.mode === "air" && !reset ? this.yaw : b.heading;
+    const direction = heading + angleTo(heading, axis) * this.lane;
+    const step = angleTo(this.yaw, direction) * (1 - Math.exp(-dt * camera.turn));
+    this.yaw = reset ? direction : this.yaw + clamp(step, -dt * camera.maxTurn, dt * camera.maxTurn);
+    return this.weight;
+  }
+
+  frame(position: Vector3, target: Vector3, aspect = 1) {
+    const { board: b, eye, aim, lane, weight, yaw } = this;
+    if (!weight) return;
+    const narrow = 1 - smootherstep(aspect, camera.narrow, 1);
+    const distance = H(this.desk ? lerp(camera.desk, camera.portrait, narrow) : camera.chase);
+    const scale = this.desk ? camera.bowlDesk : 1;
+    const dx = Math.cos(yaw), dz = -Math.sin(yaw);
+    const arm = H(camera.bowlArm) * scale;
+    const gap = Math.max(left - b.x, b.x - right);
+    const side = Math.sign(b.x - x);
+    const edge = Math.abs(b.z - z) - outer;
+    const head = Math.max(deck + H(camera.headroom), b.y + H(camera.bowlRise) * scale);
+    eye.set(b.x - dx * lerp(arm, distance, lane), head, b.z - dz * arm);
+    const rim = smootherstep(this.radial, radius * camera.align, radius) *
+      (1 - smootherstep(edge, 0, margin));
+    if (gap > 0) {
+      const limit = (side > 0 ? right : left) + side * margin;
+      eye.x += side * Math.max(0, side * (limit - eye.x)) * rim;
+    }
+    const mouth = Math.max(left - eye.x, eye.x - right);
+    const inside = lane + (1 - lane) * (1 - smootherstep(mouth, 0, H(camera.approach))) *
+      (1 - smootherstep(this.radial, radius, outer));
+    eye.y = lerp(eye.y, centerY + radius * camera.lift + (b.y - centerY) * camera.follow, inside);
+    eye.z = lerp(eye.z, z + radius * (camera.shoulder * dx - dz * camera.align) + (b.z - z) * camera.follow, inside);
+
+    if (edge >= 0 && gap < H(camera.approach)) {
+      const away = Math.sign(b.z - z);
+      const cover = 1 - smootherstep(gap, 0, H(camera.approach));
+      eye.z += away * Math.max(0, outer + margin - (eye.z - z) * away) * cover;
+    }
+
+    const runway = side > 0 ? 1 - smootherstep(gap, H(camera.runway), H(camera.runway) + lead)
+      : 1 - smootherstep(gap, 0, westRun + radius);
+    const approach = runway * smootherstep(gap, 0, H(camera.tiltSpan)) *
+      (1 - smootherstep(Math.abs(b.z - z), radius * camera.shoulder, radius)) *
+      smootherstep(-side * dx, camera.align, 1);
+    if (approach) {
+      eye.x = lerp(eye.x, b.x - dx * distance, approach);
+      eye.y = lerp(eye.y, b.y + H(camera.rise), approach);
+      eye.z = lerp(eye.z, b.z + radius * camera.shoulder * dx * (1 - narrow) - dz * distance, approach);
+    }
+    if (b.y < deck && gap > 0 && b.x < join) this.clearBank();
+    const focus = lerp(camera.focus, camera.narrowFocus, narrow);
+    const ahead = H(lerp(camera.bowlLead, camera.look, lane));
+    aim.set(b.x + dx * ahead, lerp(b.y, centerY, lane * (1 - focus)),
+      lerp(b.z + dz * ahead, z, lane * (1 - focus)));
+    const leadLimit = eye.distanceTo(b) * lerp(camera.safeLead, camera.portraitLead, narrow);
+    const offset = aim.distanceTo(b);
+    if (offset > leadLimit) aim.lerp(b, 1 - leadLimit / offset);
+    if (approach) {
+      const down = Math.atan2(eye.y - b.y, Math.hypot(eye.x - b.x, eye.z - b.z));
+      const up = Math.atan2(crest - eye.y, gap + Math.abs(eye.x - b.x));
+      const pitch = lerp(-up, down, camera.pitchBias);
+      const run = Math.hypot(aim.x - eye.x, aim.z - eye.z);
+      const room = smootherstep(Math.hypot(eye.x - b.x, eye.z - b.z) / distance, camera.align, 1);
+      aim.y = lerp(aim.y, eye.y - run * Math.tan(pitch), approach * room);
+    }
+    if (this.desk && weight < 1) {
+      const start = this.start.setFromVector3(position.sub(b));
+      const end = this.end.setFromVector3(eye.sub(b));
+      const distance = start.radius * (end.radius / start.radius) ** weight;
+      position.setFromSphericalCoords(distance, lerp(start.phi, end.phi, weight),
+        start.theta + angleTo(start.theta, end.theta) * weight).add(b);
+      target.sub(b).multiplyScalar((1 - weight) * distance / start.radius)
+        .addScaledVector(aim.sub(b), weight * distance / end.radius).add(b);
+    } else {
+      position.lerp(eye, weight);
+      target.lerp(aim, weight);
+    }
+  }
+
+  private clearBank() {
+    const { board, eye } = this;
+    const rise = eye.y - board.y;
+    if (rise <= 0) return;
+    const field = bowlField();
+    const dx = eye.x - board.x, dz = eye.z - board.z;
+    const origin = board.y + BOARD_SHAPE.clearance / 2;
+    let required = 0;
+    for (let i = 1; i <= camera.samples; i++) {
+      const t = (i / camera.samples) ** 2;
+      const { height } = field.sample(board.x + t * dx, board.z + t * dz);
+      const near = (Math.max(.5, i - 1) / camera.samples) ** 2;
+      required = Math.max(required, (height - origin) / near);
+    }
+    const ratio = Math.min(this.release, rise / (required + margin));
+    this.reach = Math.min(this.reach, ratio);
+    eye.x = board.x + dx * ratio;
+    eye.z = board.z + dz * ratio;
+  }
+}

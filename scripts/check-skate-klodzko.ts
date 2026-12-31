@@ -1,6 +1,9 @@
 import "./check-skate-gallery";
 import "./check-skate-rooftop";
 import "./check-skate-halfpipe";
+import "./check-skate-alamosa";
+import "./check-skate-alamosa-loop";
+import "./check-skate-alamosa-camera";
 import "./check-park-builder";
 import "./check-skate-nitro";
 import assert from "node:assert/strict";
@@ -8,6 +11,7 @@ import { Euler, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Quaternion,
 import { klodzkoGeometry } from "@/components/Skate/KlodzkoGeometry";
 import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
+import { SKATE_BOWL } from "@/config/skateBowl";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
 import { contains, profileHeight, rampFrame, rampHeight, rampProfile, rampSample, rampSlope } from "@/lib/skate/course";
@@ -32,7 +36,7 @@ const pavement = [base, ...stages.slice(0, -1)].map(geometry => new Mesh(geometr
 const ray = new Raycaster(new Vector3(0, 1, 0), new Vector3(0, -1, 0));
 const overview = createOverview();
 
-const { alcove, end, mega } = KLODZKO;
+const { alcove, end, hip, mega } = KLODZKO;
 near(X(alcove.wall), CONFIG.workstation.RIGHT_WALL_X);
 near(KLODZKO.recess, 1.5 * (X(35) - CONFIG.workstation.RIGHT_WALL_X));
 near(X(alcove.deckEnd), CONFIG.workstation.RIGHT_WALL_X + KLODZKO.recess);
@@ -48,7 +52,8 @@ for (const x of [-.61, -.2, .14, .5, 1]) {
 }
 near((X(35) - X(0)) / (Z(14) - Z(0)), 2.5);
 assert.equal(park.boosts.length, 3);
-assert(park.ramps.every(ramp => (ramp.back >= Z(0) - 1e-8 || ramp.left >= X(ramp.base[0] ? KLODZKO.gallery.left : pipe.west) - 1e-8) && ramp.front <= Z(14) + 1e-8));
+assert(park.ramps.every(ramp => (ramp.back >= Z(0) - 1e-8 || ramp.left >= X(ramp.base[0] ? KLODZKO.gallery.left : pipe.west) - 1e-8) &&
+  ramp.front <= Z(ramp.bowl ? SKATE_BOWL.front : KLODZKO.depth) + 1e-8));
 assert.deepEqual(park.rails.map(rail => rail.name), ["Flat Rail", "Pad Rail", "A-Frame Rail", "Down Rail"]);
 assert(park.supported(X(-1), Z(.2)));
 assert(park.supported(X(-2), Z(5)));
@@ -63,7 +68,6 @@ for (const [x, z, y] of [
   [22, 9.8, .94], [28.05, 6.5, .34], [33.8, 11.5, 1.88], [34.5, 5, 1.5], [-2, 5, 1.1],
 ]) near(park.groundHeight(X(x), Z(z)), H(y));
 
-const { hip } = KLODZKO;
 for (let i = 0; i <= 24; i++) {
   const [x, z] = west.last(hip.run + hip.padDepth, hip.pad[0] + (hip.pad[1] - hip.pad[0]) * i / 24);
   const outside = atDepth(westRim, z);
@@ -83,6 +87,13 @@ for (let x = -2.52 - hip.apron; x < alcove.deckEnd; x += .893) {
     assert.equal(!!hit, park.supported(X(x), Z(z)), `Outline at ${x}, ${z}`);
     if (hit) near(hit.point.y, park.groundHeight(X(x), Z(z)), H(.002));
   }
+}
+near(park.bounds.left, X(SKATE_BOWL.left));
+assert(!park.supported(X(SKATE_BOWL.left - .01), Z(7)));
+for (let i = 0; i < 140; i++) {
+  const z = Z((i + .5) / 10);
+  const x = atDepth(westRim, z);
+  for (const dx of [-.01, 0, .01]) near(park.groundHeight(x + H(dx), z), H(hip.height));
 }
 const metal = new Mesh(stages.at(-1), material);
 const pocket = park.edges!.find(edge => edge.name === "Pocket Coping")!;
@@ -320,7 +331,7 @@ for (const aspect of [320 / 940, 390 / 844, 3 / 4, 16 / 9, 21 / 9]) {
     render();
   }
   const x = park.bounds.right - half;
-  for (const z of [park.bounds.back + half, Z(0), Z(end.width), park.bounds.front - half]) {
+  for (const z of [park.bounds.back + half, Z(0), Z(end.width), Z(KLODZKO.depth) - half]) {
     const ground = park.groundHeight(x, z);
     Object.assign(rider, { x, z, y: ground + .24, ground, mode: "air" });
     rig.update(rider, 0, true);
@@ -328,7 +339,7 @@ for (const aspect of [320 / 940, 390 / 844, 3 / 4, 16 / 9, 21 / 9]) {
       rig.frame(view, world, 1, 0, reduced);
       const eye = view.position.clone().applyMatrix4(world.clone().invert());
       const crossing = new Vector3(x, rider.y, z).lerp(eye, (x - X(alcove.wall)) / (x - eye.x));
-      assert(crossing.z < park.bounds.front + alcove.overrun && crossing.z > alcove.back);
+      assert(crossing.z < Z(KLODZKO.depth) + alcove.overrun && crossing.z > alcove.back);
       if (rider.y < H(end.height) + .25) assert(crossing.y < alcove.ceiling);
       view.updateMatrixWorld();
       const visible = project(x);
@@ -343,6 +354,10 @@ for (const portrait of [true, false]) {
   const { ramps, rails, terrain } = park;
   park.setDesk(portrait, .4);
   const resized = createPark(portrait, .4);
+  for (const u of [-15, -10, 0, 6, 15, 16.5, 22.5, 27, 31, 32.7]) for (const z of [1.65, 3.8, 7.35, 10.1, 12.35]) {
+    const x = SKATE_BOWL.pipe.x + u;
+    near(park.groundHeight(X(x), Z(z)), resized.groundHeight(X(x), Z(z)));
+  }
   assert.equal(park.ramps, ramps);
   assert.equal(park.rails, rails);
   assert.equal(park.terrain, terrain);
@@ -420,7 +435,6 @@ for (const z of [9.1, 9.18, 9.25]) for (const sign of [-1, 1]) {
   }
   assert(sign * (board.x - seam) >= H(.38));
 }
-
 for (const x of [23.25, 23.45, 23.65, 23.85, 23.91, 23.99, 24.048]) for (const sign of [-1, 1]) {
   const target = Z(plaza.crest + sign * quarter.rollIn);
   start(X(x), Z(sign > 0 ? 8.85 : 9.51), -sign * Math.PI / 2, .43);
@@ -450,7 +464,8 @@ for (const [x, z] of rim) {
 }
 assert(lipSpeeds[0] > lipSpeeds.at(-1)! * 1.7);
 
-assert.equal(lines.length, 22);
+assert.equal(lines.filter(line => line.ramp?.bowl).length, park.edges!.filter(edge => edge.ramp.bowl).length);
+assert.equal(lines.filter(line => !line.ramp?.bowl).length, 22);
 for (const line of lines) for (const sign of [-1, 1]) {
   const at = sign < 0 ? line.end - .003 : line.start + .003;
   const { dx, dz, cross } = lineFrame(line, at);
@@ -617,6 +632,7 @@ for (const [x, z, heading, speed, pop] of [
 }
 
 for (const [x, z, heading, speed, pop, flick, turns] of [
+  [-20.1, 15, Math.PI / 2, .61, -1, "ollie", []],
   [23.208, 6.404, .254, .769, 40, "kickflip", []],
   [17.957, 7.281, -.997, .783, 8, "ollie", []],
   [29, 9.605, -.381, .772, -1, "ollie", []],

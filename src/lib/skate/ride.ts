@@ -11,13 +11,14 @@ export const ride = SKATE.ride;
 export const axle = BOARD_LENGTH * ride.axleOffset;
 const { clamp, damp, lerp } = MathUtils;
 const dt = ride.tick;
-type Mode = "ride" | "air" | "grind" | "manual" | "slide" | "bail" | "fall" | "stall" | "dropIn";
+type Mode = "ride" | "air" | "grind" | "manual" | "slide" | "bail" | "fall" | "stall" | "dropIn" | "loop";
 type AirTurn = { kind: "pop" | "coast" | "drop"; time: number; heading: number };
 
-export function spawnBoard({ spawn }: Park) {
+export function spawnBoard({ spawn, groundHeight }: Park) {
+  const ground = groundHeight(spawn.x, spawn.z);
   return {
-    support: { ...spawn, y: BOARD_SHAPE.clearance as number, pitch: 0, roll: 0 },
-    ...spawn, heading: spawn.yaw, pitch: 0, roll: 0, steer: 0, ground: 0, y: 0,
+    support: { ...spawn, y: ground + BOARD_SHAPE.clearance, pitch: 0, roll: 0 },
+    ...spawn, heading: spawn.yaw, pitch: 0, roll: 0, steer: 0, ground, y: ground,
     vx: 0, vy: 0, vz: 0, speed: 0, charge: 0, crouch: 0, boost: 0, pumpTime: 0, braking: false,
     mode: "ride" as Mode, wallRide: false, sliding: false, nitro: false, fallTime: 0, fallEnd: SKATE.fall.end as number,
   };

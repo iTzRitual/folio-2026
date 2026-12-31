@@ -113,7 +113,10 @@ export function resolveTerrain(surfaces: Surface[], b: SkateBoard, hull: BoardHu
       const { dx, dz, height: surface, slope } = rampSample(ramp, x, z);
       const rise = surface - y;
       if (rise <= 1e-7) continue;
-      if (edge) side = Math.max(side, edge.offset - x * edge.nx - z * edge.nz);
+      if (edge) {
+        const depth = ramp.bend?.edgeDepth?.(x, z, edge.nx, edge.nz) ?? edge.offset - x * edge.nx - z * edge.nz;
+        side = Math.max(side, depth);
+      }
       if (rise <= lift) continue;
       let gx = dx * slope, gz = dz * slope;
       if (edge) {

@@ -1,0 +1,25 @@
+export const FOOT = .3048;
+export const ALAMOSA_DECK = 1.1;
+export const ALAMOSA_JOIN = -4.25;
+
+export const SKATE_PIPE = {
+  x: ALAMOSA_JOIN - 26.4, z: 16, radius: 2.7, floor: ALAMOSA_DECK - 2.65, length: 9.75,
+  shell: {
+    thickness: .19, flare: .79, flareAngle: .74, opening: Math.PI / 4,
+    windows: 8, rim: .23, rib: .226,
+    segments: 48, bevel: .018, joint: .01, shade: .29, contact: .2,
+  },
+  ride: {
+    approach: 5, entry: .065, cone: .54, align: 6, steer: .54, exit: 7.45,
+    gravity: .76, drag: .055, push: 1.72, speed: .85, load: .21, full: .4, coast: .6,
+    brake: 1.15, steerRate: 2.6, points: 1200,
+  },
+  camera: {
+    lead: 7.8, approach: 3.2, clearance: .34, turn: 8, maxTurn: 3.6, align: .55,
+    chase: 3.45, desk: 4.65, portrait: 5.2, fov: 63,
+    runway: 13, rise: 1.54, pitchBias: .58, tiltSpan: 4.2,
+    shoulder: .21, lift: .19, follow: .13, look: 1.18, focus: .62, narrowFocus: .84,
+    narrow: .4, safeLead: .3, portraitLead: .14, samples: 18, returnRate: 7,
+    bowlArm: 3.35, bowlRise: 3.95, bowlDesk: 1.62, bowlLead: .88, headroom: 1.7,
+  },
+} as const;

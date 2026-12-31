@@ -18,16 +18,22 @@ export const mistRadiance = `
   }
 `;
 
+export const playfieldDefines = { STANDARD: "", STUDIO_PLAYFIELD: 1 };
+
 export const mistVisibility = `
   uniform mat4 viewToWindow;
   uniform float desktopY;
   uniform vec4 mistFrame;
   float studioVisibility(vec3 p, float eyeDistance) {
-    vec3 roomPoint = vec3(-p.x - mistFrame.x, p.y - desktopY, p.z + mistFrame.y);
-    vec3 edges = 1. - smoothstep(vec3(${plane(0)}), vec3(${plane(1)}), roomPoint);
     float distanceHaze = mistFrame.w * smoothstep(${mist.chase.join(", ")}, eyeDistance);
-    float visibility = smoothstep(${end}, ${start}, roomPoint.y) * edges.x * edges.y * edges.z;
-    return mix(1., visibility * (1. - distanceHaze), mistFrame.z);
+    #ifdef STUDIO_PLAYFIELD
+      return 1. - distanceHaze * mistFrame.z;
+    #else
+      vec3 roomPoint = vec3(-p.x - mistFrame.x, p.y - desktopY, p.z + mistFrame.y);
+      vec3 edges = 1. - smoothstep(vec3(${plane(0)}), vec3(${plane(1)}), roomPoint);
+      float visibility = smoothstep(${end}, ${start}, roomPoint.y) * edges.x * edges.y * edges.z;
+      return mix(1., visibility * (1. - distanceHaze), mistFrame.z);
+    #endif
   }
 `;
 

@@ -6,9 +6,10 @@ import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { SkateAudio } from "@/lib/skate/audio";
+import { bowlStart } from "@/lib/skate/bowl";
 import { SkateCamera, type SkateShot } from "@/lib/skate/camera";
 import { createDeskCamera } from "@/lib/skate/overview";
-import { BOARD_LENGTH } from "@/lib/skate/park";
+import { BOARD_LENGTH, createPark } from "@/lib/skate/park";
 import { tabletFactor } from "@/lib/workstationFrame";
 import { SkateSession } from "@/lib/skate/session";
 import { useStudioScreen } from "../Workstation/StudioRoom";
@@ -112,7 +113,7 @@ function cameraRig(run: SkateSession) {
       }
       if (!pointer || focused || !run.started) return;
       localEye.copy(camera.position).applyMatrix4(matrix.copy(world).invert());
-      const concealed = b.mode === "fall" || run.rebuild.remaining > SKATE.fall.rebuild / 2 ||
+      const concealed = b.mode === "fall" || b.mode === "loop" || run.rebuild.remaining > SKATE.fall.rebuild / 2 ||
         run.game.park.walls.some(p => occludes(p, b, localEye)) ||
         run.game.park.ramps.some(p => p.kind === "bridge" && occludes(p, b, localEye));
       pointer.style.visibility = concealed ? "hidden" : "visible";
@@ -137,7 +138,12 @@ export function Session({ portrait, audio, ready, close, keyboard }: {
   const [prepared, setPrepared] = useState(false);
   const screen = useStudioScreen();
   const reduced = usePrefersReducedMotion();
-  const [run] = useState(() => new SkateSession(portrait, audio, keyboard));
+  const [run] = useState(() => {
+    const park = createPark(portrait);
+    const start = bowlStart(new URLSearchParams(location.search).get("line"));
+    if (start) park.spawn = start;
+    return new SkateSession(park, audio, keyboard);
+  });
   const rig = useMemo(() => cameraRig(run), [run]);
   const trail = useMemo(() => createPointerTrail(), []);
   const tablet = useThree(state => portrait ? tabletFactor(state.size.width / state.size.height) : 0);

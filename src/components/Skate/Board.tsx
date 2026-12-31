@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { Group, MathUtils, Mesh, MeshStandardMaterial, type PlaneGeometry, type ShaderMaterial } from "three";
 import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
+import { SKATE_PIPE } from "@/config/skatePipe";
 import { BOARD_LENGTH } from "@/lib/skate/park";
 import { BOARD_SHAPE, surfacePose } from "@/lib/skate/support";
 import type { SkateSession } from "@/lib/skate/session";
@@ -114,9 +115,14 @@ export function Board({ run, reduced, feed }: { run: SkateSession; reduced: bool
     const shade = shadow.current;
     shade.visible = body.visible && !b.wallRide && park.supported(b.x, b.z, b.y);
     if (!shade.visible) return;
-    shade.position.set(b.x, b.ground + .0007, b.z);
-    surfacePose(park, b, b.heading, ground);
-    shade.rotation.set(ground.roll - Math.PI / 2, ground.yaw, ground.pitch, "YZX");
+    if (b.mode === "loop") {
+      shade.position.lerpVectors(b, b.support, SKATE_PIPE.shell.contact);
+      shade.rotation.set(b.roll - Math.PI / 2, b.yaw, b.pitch, "YZX");
+    } else {
+      shade.position.set(b.x, b.ground + .0007, b.z);
+      surfacePose(park, b, b.heading, ground);
+      shade.rotation.set(ground.roll - Math.PI / 2, ground.yaw, ground.pitch, "YZX");
+    }
     shade.scale.setScalar(1 + Math.min(.85, distance * 10));
     shade.material.uniforms.strength.value = .88 * coverage / (1 + distance * 34);
   }, .62);

@@ -1,10 +1,12 @@
-import { BufferGeometry, Color, Float32BufferAttribute, ShapeUtils, Vector2, Vector3 } from "three";
+import { BufferGeometry, Color, Float32BufferAttribute, MathUtils, ShapeUtils, Vector2, Vector3 } from "three";
+import { SKATE_BOWL } from "@/config/skateBowl";
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
 import { rampHeight, type Course, type ParkBox, type PlanPoint, type Ramp } from "@/lib/skate/course";
-import { boundary, H, perimeter } from "@/lib/skate/klodzkoPlan";
+import { boundary, bowlBase, H, perimeter, Z } from "@/lib/skate/klodzkoPlan";
 import { groundAt, surfaceRows } from "@/lib/skate/terrain";
 import { railSections } from "@/lib/skate/railSections";
+import { buildSkylight } from "./PipeGeometry";
 
 const { concrete: paint, cap } = site;
 const { desk } = SKATE_PARK;
@@ -90,7 +92,7 @@ class Model {
     geometry.computeVertexNormals();
     const normals = geometry.getAttribute("normal"), colors = geometry.getAttribute("color");
     const uv = new Float32Array(normals.count * 2);
-    const bounds = area ?? site.bounds;
+    const bounds = area ?? { ...site.bounds, front: Z(SKATE_BOWL.front) };
     const back = area?.back ?? site.alcove.back;
     for (let i = 0; i < normals.count; i++) {
       if (normals.getY(i) > 0) {
@@ -124,8 +126,16 @@ function slab(model: Model) {
     model.triangle(under[a], under[b], under[c]);
   }
   const seam = top.map(p => p.clone().setY(-H(.093)));
-  model.walls(top, seam, paint.wall);
-  model.walls(seam, bottom, paint.base);
+  const join = top[0].x;
+  const internal = (a: Vector3, b: Vector3) => a.x === join && b.x === join;
+  model.walls(top, seam, paint.wall, internal);
+  model.walls(seam, bottom, paint.base, internal);
+  const height = H(SKATE_BOWL.deck - SKATE_BOWL.east - SKATE_BOWL.apron.footing);
+  const skirt = bowlBase.map(p => vertex(p, 0));
+  const base = bowlBase.map(p => vertex(p, height));
+  model.walls(skirt, base, paint.base, internal);
+  model.quad(bottom[0], bottom[1], base[2], base[3], paint.base);
+  model.quad(base[0], base[3], base[2], base[1], paint.base);
 }
 
 function trimmed(model: Model, ramp: Ramp, ring: Vector3[]) {
@@ -173,7 +183,23 @@ function surface(model: Model, ramp: Ramp, floor = 0, joins: Ramp[] = []) {
   const ring = perimeter(rows);
   if (ramp.rim && ramp.rim !== "step") return trimmed(model, ramp, ring);
   const color = paint[ramp.finish!];
-  const ids = rows.map(row => row.map(v => model.add(v, color)));
+  const { shade, falloff } = SKATE_BOWL.finish;
+  if (ramp.field) {
+    const { positions, triangles } = ramp.field;
+    const deck = H(SKATE_BOWL.deck);
+    const ids = positions.map(({ x, y, z }) => {
+      const top = y >= deck;
+      const ao = MathUtils.lerp(shade, 1, MathUtils.smoothstep(y, deck - H(SKATE_BOWL.east), deck));
+      return model.add(new Vector3(x, y, z), top ? paint.deck : paint.bank, ao);
+    });
+    for (let i = 0; i < triangles.length; i += 3) {
+      model.triangle(ids[triangles[i]], ids[triangles[i + 1]], ids[triangles[i + 2]]);
+    }
+    return model.walls(ring, ring.map(v => v.clone().setY(floor)), paint.wall,
+      (a, b) => a.x === ramp.right && b.x === ramp.right);
+  }
+  const ids = rows.map(row => row.map(v => model.add(v, color,
+    ramp.blendFloor ? MathUtils.lerp(shade, 1, MathUtils.smoothstep(v.y, 0, H(falloff))) : 1)));
   for (let j = 1; j < ids.length; j++) {
     for (let i = 1; i < ids[j].length; i++) {
       const a = ids[j - 1], b = ids[j];
@@ -232,6 +258,7 @@ export function klodzkoGeometry(course: Course) {
     else if (ramp.base[0] && course.gallery) surface(gallery, ramp, course.gallery.top);
     else surface(stages[ramp.drop], ramp, 0, joins);
   }
+  buildSkylight(stages[4]);
   hardware(stages.at(-1)!, gallery, course);
   return {
     base: base.geometry(), stages: stages.map(stage => stage.geometry()),

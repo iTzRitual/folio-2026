@@ -91,6 +91,7 @@ export class SkateSession {
     const grip = this.usingPad ? "RT" : this.usingKeyboard ? "G" : this.gripButton;
     if (b.mode === "stall") return this.game.input.held("grind") ? `Release ${grip} to drop in` : `Tap ${grip} to drop in`;
     if (b.mode === "dropIn") return "Drop In";
+    if (b.mode === "loop") return "Skylight";
     if (b.wallRide) return "Wallride";
     if (b.sliding) return "Slide";
     if (b.braking) return "Brake";

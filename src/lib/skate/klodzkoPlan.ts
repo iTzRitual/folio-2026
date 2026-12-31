@@ -1,4 +1,5 @@
 import { KLODZKO as site } from "@/config/skateKlodzko";
+import { SKATE_BOWL as bowl } from "@/config/skateBowl";
 import { SKATE } from "@/config/skate";
 import { SKATE_PARK } from "@/config/skatePark";
 import type { Bend, Frame, PlanPoint, Profile, Ramp } from "./course";
@@ -186,11 +187,33 @@ export function atDepth(path: readonly PlanPoint[], z: number) {
   return left + (right - left) * ((z - start) / (end - start));
 }
 
+export const returnWall: Profile = Array.from({ length: 41 }, (_, i) => {
+  const t = i / 40;
+  return [hip.run * t, hip.height * t * t * (2 - t)];
+});
+
+const landing = X(bowl.join), lip = X(bowl.join + bowl.apron.straight), endX = X(site.plaza.left);
+const shoulder: PlanPoint[] = Array.from({ length: bowl.apron.steps + 1 }, (_, i) => {
+  const t = i / bowl.apron.steps;
+  return [Z(depth + (bowl.front - depth) * (1 - t) ** 2), lip + (endX - lip) * t * t];
+});
+
+export function deckFront(x: number) {
+  if (x <= lip) return Z(bowl.front);
+  if (x >= endX) return site.bounds.front;
+  return atDepth(shoulder, x);
+}
+
+const turn: PlanPoint[] = returnWall.map(([u, h]): PlanPoint => [H(h), X(west.at(u, depth))]).reverse();
+const stations = Array.from(new Set([landing, ...turn.map(([, x]) => x), ...shoulder.map(([, x]) => x)])).sort((a, b) => a - b);
+export const apronProfile: Profile = stations.filter(x => x <= turn.at(-1)![1])
+  .map(x => [x, x <= turn[0][1] ? H(hip.height) : atDepth(turn, x)]);
+
 export function outline(x: number, z: number) {
   const { desk } = SKATE_PARK;
   if (z < origin.z) return z >= site.bounds.back && x >= desk.left + desk.sideBevel && x <= site.bounds.right;
-  if (z > site.bounds.front || x > site.bounds.right) return false;
-  return x >= origin.x || x >= atDepth(westRim, z) - epsilon;
+  if (z > deckFront(x) || x > site.bounds.right) return false;
+  return x >= site.bounds.left - epsilon;
 }
 
 export function clip(start: (u: number) => number, stop: (u: number) => number, axis: Ramp["axis"]): Bend {
@@ -234,7 +257,14 @@ export function stripBox(profile: Profile, bend: Bend) {
     back: Math.min(...zs) - epsilon, front: Math.max(...zs) + epsilon };
 }
 
-export const boundary = [...westRim, point(alcove.deckEnd, depth), point(alcove.deckEnd, 0)];
+export const bowlBase: PlanPoint[] = [
+  [site.bounds.left, origin.z], [site.bounds.left, Z(bowl.front)], point(bowl.join, bowl.front), point(bowl.join, 0),
+];
+
+export const boundary: PlanPoint[] = [
+  point(bowl.join, 0), ...stations.map((x): PlanPoint => [x, deckFront(x)]),
+  point(alcove.deckEnd, depth), point(alcove.deckEnd, 0),
+];
 
 export function perimeter<T extends { x: number; z: number }>(rows: T[][]) {
   const first = rows[0], last = rows.at(-1)!;

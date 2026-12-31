@@ -1,16 +1,21 @@
 import { CanvasTexture } from "three";
+import { BOWL_LIGHTING } from "@/config/bowlLighting";
+import { SKATE_BOWL } from "@/config/skateBowl";
+import { bowlFinish } from "./BowlFinish";
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import type { Course, PlanPoint } from "@/lib/skate/course";
 import { east, H, join, mini, pipe, rampRows, streetlights, west, X, Z } from "@/lib/skate/klodzkoPlan";
 import { railSections } from "@/lib/skate/railSections";
 import { groundAt } from "@/lib/skate/terrain";
+import { paintSkylight } from "./PipeGeometry";
 
 const { alcove, concrete, bounds, plaza, roller, pyramid, dome, end, unit, depth, origin } = site;
-const { left, right, front } = bounds;
+const { left, right } = bounds;
+const front = Z(SKATE_BOWL.front);
 
 export function concreteMap(park: Course) {
   const panel = document.createElement("canvas");
-  panel.width = site.shadow.resolution;
+  panel.width = site.shadow.resolution * 2;
   panel.height = Math.round(panel.width * (front - alcove.back) / (right - left));
   const pen = panel.getContext("2d", { alpha: false })!;
   pen.fillStyle = "#fff";
@@ -29,6 +34,7 @@ export function concreteMap(park: Course) {
     trace([[X(a), Z(b)], [X(c), Z(d)]]);
     pen.stroke();
   }
+  bowlFinish(pen);
   for (const x of [roller.left, roller.right, pyramid.left, pyramid.right]) seam(x, 0, x, plaza.foot);
   for (const x of [6.54, plaza.left, plaza.right]) seam(x, x === 6.54 ? 0 : plaza.foot, x, depth);
   for (const x of [14.2, 18.8]) seam(x, plaza.crest, x, depth);
@@ -116,7 +122,7 @@ export function concreteMap(park: Course) {
     trace(post ? [[x, z], offset(x, y1 + height / 2)] : [offset(x1, y1), offset(x2, y2)]);
     pen.stroke();
   }
-  for (const { x, z, halfX } of streetlights) {
+  function lampContact(x: number, z: number, halfX: number) {
     const radius = halfX * 3;
     const shade = pen.createRadialGradient(x, z, halfX, x, z, radius);
     shade.addColorStop(0, "rgba(10,12,24,.75)");
@@ -125,6 +131,9 @@ export function concreteMap(park: Course) {
     pen.fillStyle = shade;
     pen.fillRect(x - radius, z - radius, radius * 2, radius * 2);
   }
+  for (const { x, z, halfX } of streetlights) lampContact(x, z, halfX);
+  for (const { x, z } of BOWL_LIGHTING.stations) lampContact(X(x), Z(z), H(BOWL_LIGHTING.offset * .72));
+  paintSkylight(pen);
   const texture = new CanvasTexture(panel);
   texture.anisotropy = 4;
   return texture;
