@@ -19,7 +19,7 @@ export async function checkLayoutBrowser(devtools, sessionId, base) {
   const contract = () => evaluate("JSON.parse(document.querySelector('[data-layout-contract]').dataset.layoutContract)");
   const findLine = (line, section) => `(() => {
     const line = ${JSON.stringify(line)};
-    const element = [...document.querySelectorAll('[data-portfolio-fixture] ${section === "projects" ? "[data-featured-project]" : "p"}')].find(p => !p.closest('.no-js-fallback') && p.textContent.replaceAll('\\u200b','').trim() === line.trim());
+    const element = [...document.querySelectorAll('[data-portfolio-fixture] ${section === "projects" ? "[data-featured-project]" : ":is(p, h3)"}')].find(p => !p.closest('.no-js-fallback') && p.textContent.replaceAll('\\u200b','').trim() === line.trim());
     if (!element) return null;
     const r = element.getBoundingClientRect();
     return {x:r.x,y:r.y + (element.hasAttribute("data-featured-project") ? r.height / 2 : 0),width:r.width,height:r.height,visibility:getComputedStyle(element).visibility};
@@ -61,7 +61,7 @@ export async function checkLayoutBrowser(devtools, sessionId, base) {
             continue;
           }
           if (parts) {
-            const rows = await evaluate(`[...document.querySelectorAll('[data-portfolio-fixture] p')].filter(p => !p.closest('.no-js-fallback')).map(p => {
+            const rows = await evaluate(`[...document.querySelectorAll('[data-portfolio-fixture] :is(p, h3)')].filter(p => !p.closest('.no-js-fallback')).map(p => {
               const {x,y,width} = p.getBoundingClientRect();
               return {x,y,width,text:p.textContent.trim()};
             })`);
@@ -106,6 +106,52 @@ export async function checkLayoutBrowser(devtools, sessionId, base) {
       }
     }
   }
+  await checkProjectCaptions({ send, evaluate, wait }, base);
   await send("Emulation.clearDeviceMetricsOverride");
   return `PASS: ${scenarios} mounted production-scene viewport/Bio/input scenarios retain font-ready DOM projections, row pitches, horizontal clearance, scroll extents and a reachable final Bio line.`;
+}
+
+async function checkProjectCaptions({ send, evaluate, wait }, base) {
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await send("Page.navigate", { url: new URL("/lab/work", base).href });
+  const rail = "[data-project-controls]:not([data-folded])";
+  const link = rail + " a[data-featured-project]:not([data-folded])";
+  await wait(`document.fonts.status === "loaded" && document.querySelectorAll('${link}').length >= 3 && scrollY > 0`, "project preview");
+  const check = async () => {
+    const rows = await evaluate(`[...document.querySelectorAll('${link}')].map(title => {
+      const caption = document.getElementById(title.getAttribute("aria-describedby"));
+      const measure = el => {
+        const { left, right, height } = el.getBoundingClientRect();
+        return { left, right, height, scale: new DOMMatrixReadOnly(getComputedStyle(el).transform).d };
+      };
+      return {
+        slug: title.dataset.featuredProject, active: title.ariaCurrent === "true", title: measure(title),
+        caption: caption?.dataset.projectCaption === title.dataset.featuredProject && caption.textContent.trim() && measure(caption),
+      };
+    })`);
+    assert.equal(rows.filter(row => row.active).length, 1);
+    assert.ok(rows.length >= 3, "visible neighboring slides");
+    for (const [i, { title, caption, slug }] of rows.entries()) {
+      assert.ok(caption?.height > 0, `${slug}: visible project description`);
+      assert.ok(Math.abs(title.left - caption.left) < 1, `${slug}: aligned title and description`);
+      assert.ok(Math.abs(title.scale - caption.scale) < .001, `${slug}: shared projection scale`);
+      const next = rows[i + 1]?.title;
+      if (next) {
+        const gap = next.left - Math.max(caption.right, title.right);
+        assert.ok(gap >= (next.left - title.left) * .15, `${slug}: text clears the next slide`);
+      }
+    }
+    return rows;
+  };
+  const [first, second] = await check();
+  await evaluate(`document.querySelector('${link}').focus({ preventScroll: true })`);
+  for (const type of ["keyDown", "keyUp"]) {
+    await send("Input.dispatchKeyEvent", { type, key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+  }
+  await wait(`document.activeElement?.matches('${link}[data-project-index="1"][aria-current="true"]')`, "second project focused");
+  const moved = (await check()).find(row => row.active);
+  assert.equal(first.active, true);
+  assert.equal(moved.slug, second.slug);
+  assert.ok(moved.title.left < second.title.left, "the second title moves with the slide");
+  console.log("PASS: Active and neighboring descriptions follow their titles with clear space between projects.");
 }
