@@ -108,7 +108,6 @@ export const projectCaptions = {
     "galactic-reborn": "Litepaper",
     "folio-2026": "You’re here",
     sparkball: "",
-    "controller-configurator": "",
     "gears-of-war-edits": "",
 } as const;
 
@@ -181,22 +180,6 @@ export const projectsData = [
         ],
     },
     {
-        name: "Controller Configurator",
-        link: "https://github.com/iTzRitual/r3f-controller-configurator-2025",
-        preview: "/media/projects/controller-configurator/teaser.webp",
-        loop: "/media/projects/controller-configurator/teaser.mp4",
-        slug: "controller-configurator",
-        title: "Controller Configurator",
-        role: "Solo build",
-        year: "2025",
-        stack: "React Three Fiber · Draco · Zustand",
-        lede: "A real-time controller configurator that renders like a product shot.",
-        body: [
-            "Twelve interchangeable parts, six finishes and a live price, all resolved against one Draco-compressed mesh. Material swaps happen on the GPU rather than by re-uploading geometry, which is what keeps the configurator responsive on a laptop.",
-            "The hard part was never the 3D. It was making a spec sheet feel like a spec sheet while the thing it describes is spinning next to it, and keeping the two in agreement at every step.",
-        ],
-    },
-    {
         name: "Gears of War Edits",
         link: "https://www.youtube.com/watch?v=kPjAm-clDG0&t=84s",
         preview: "/media/projects/gears-of-war-edits/teaser.webp",
@@ -214,6 +197,25 @@ export const projectsData = [
     },
 ] as const;
 
+export const controllerConfigurator = {
+    name: "Controller Configurator",
+    link: "https://github.com/iTzRitual/r3f-controller-configurator-2025",
+    preview: "/media/projects/controller-configurator/teaser.webp",
+    loop: "/media/projects/controller-configurator/teaser.mp4",
+    slug: "controller-configurator",
+    title: "Controller Configurator",
+    role: "Solo build",
+    year: "2025",
+    stack: "React Three Fiber · Draco · Zustand",
+    lede: "A real-time controller configurator that renders like a product shot.",
+    body: [
+        "Twelve interchangeable parts, six finishes and a live price, all resolved against one Draco-compressed mesh. Material swaps happen on the GPU rather than by re-uploading geometry, which is what keeps the configurator responsive on a laptop.",
+        "The hard part was never the 3D. It was making a spec sheet feel like a spec sheet while the thing it describes is spinning next to it, and keeping the two in agreement at every step.",
+    ],
+} as const;
+
+export const caseStudies = [...projectsData, controllerConfigurator] as const;
+
 export const cvPreviewActions = {
     video: "Play preview ↗",
     litepaper: "Open litepaper ↗",
@@ -226,13 +228,13 @@ export const cvProjectNames = projectsData.map((item) =>
 export const orbitProjects = projectsData;
 
 export const PROJECT_ORBIT_MEDIA = {
-    columns: 3,
-    rows: 2,
+    columns: 1,
+    rows: orbitProjects.length,
     preview: "/media/projects/orbit/teaser.webp",
     loop: "/media/projects/orbit/teaser.mp4",
 } as const;
 
-export type CaseStudy = (typeof projectsData)[number];
+export type CaseStudy = (typeof caseStudies)[number];
 
 export const PROJECT_PREVIEW_SOURCES = projectsData.map(
     (project) => project.preview,
@@ -244,6 +246,13 @@ export const PROJECT_LOOP_SOURCES = projectsData.reduce<
     sources[project.preview] = project.loop;
     return sources;
 }, {});
+export const thesisAppendix = {
+    project: controllerConfigurator,
+    href: "https://r3f-controller-configurator-2025.vercel.app/",
+    label: "Appendix A",
+    description: "I modeled the controller in Blender and built the configurator in Three.js.",
+} as const;
+
 export const educationData = [
     {
         id: "master",

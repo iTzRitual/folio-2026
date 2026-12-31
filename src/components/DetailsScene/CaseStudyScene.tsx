@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { projectReel } from "@/lib/mobileComposition";
 import { StudyControls } from "../Mobile/StudyControls";
 import { CONFIG } from "@/config/constants";
-import { projectsData } from "@/data/content";
+import { caseStudies } from "@/data/content";
 import {
     useCaseStudyActions,
     useOpenCaseStudy,
@@ -44,7 +44,7 @@ export function CaseStudyScene() {
     // opened and its measured height stops moving under the exit.
     const [shown, setShown] = useState<number | null>(null);
     if (openIndex !== null && openIndex !== shown) setShown(openIndex);
-    const study = shown !== null ? projectsData[shown] : null;
+    const study = shown !== null ? caseStudies[shown] : null;
 
     const anchor = useRef(new THREE.Vector3());
     const scroll = useRef(0);

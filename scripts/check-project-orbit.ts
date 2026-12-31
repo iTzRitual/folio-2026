@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { CONFIG } from "@/config/constants";
-import { orbitProjects, projectsData, PROJECT_LOOP_SOURCES, PROJECT_ORBIT_MEDIA } from "@/data/content";
+import { ORBIT_SIGNAL_DEFAULTS } from "@/config/orbitSignal";
+import { caseStudies, controllerConfigurator, orbitProjects, projectsData, PROJECT_LOOP_SOURCES, PROJECT_ORBIT_MEDIA, PROJECT_PREVIEW_SOURCES } from "@/data/content";
 import { createProjectOrbitGeometry, projectOrbitLayout, PROJECT_ORBIT_ASPECT } from "@/lib/projectOrbit";
 import { Group, Matrix4, Vector3 } from "three";
 import { orbitCollisionTransform, projectCardDistance, projectOrbitCollisionShape } from "@/lib/projectOrbitCollision";
@@ -12,13 +13,18 @@ import { heroAssemblyAt, orbitRibbonPoint, orbitRibbonCoordinates } from "@/lib/
 import { heroModelPlacement, fitHeroOrbitSlot, heroModelSlot, landscapeOrbitDrop } from "@/lib/heroModelPlacement";
 import { pageScrollEasing } from "@/lib/pageScrollMotion";
 
-const orbitSignal = JSON.parse(readFileSync("src/config/orbitSignal.json", "utf8"));
-assert.equal(orbitProjects.length, orbitSignal.count);
+assert.equal(orbitProjects.length, ORBIT_SIGNAL_DEFAULTS.count);
 assert.equal(PROJECT_ORBIT_MEDIA.columns * PROJECT_ORBIT_MEDIA.rows, orbitProjects.length);
 assert.deepEqual(projectsData.map(project => project.slug), [
-  "magscan", "galactic-reborn", "folio-2026", "sparkball", "controller-configurator", "gears-of-war-edits",
+  "magscan", "galactic-reborn", "folio-2026", "sparkball", "gears-of-war-edits",
 ]);
-assert.equal(CONFIG.projectFlight.TINTS.length, projectsData.length);
+assert.deepEqual(orbitProjects, projectsData);
+assert.deepEqual(PROJECT_PREVIEW_SOURCES, projectsData.map(project => project.preview));
+assert.deepEqual(Object.keys(PROJECT_LOOP_SOURCES), PROJECT_PREVIEW_SOURCES);
+assert.deepEqual(caseStudies, [...projectsData, controllerConfigurator]);
+assert.equal(controllerConfigurator.slug, "controller-configurator");
+assert.deepEqual(Object.keys(CONFIG.projectFlight.TINTS).sort(), caseStudies.map(project => project.slug).sort());
+assert.equal(CONFIG.projectFlight.TINTS["gears-of-war-edits"], "#73b5ad");
 assert.equal(projectsData[0].name, "MagScan - Warehouse Mobile App");
 assert.ok(projectsData[1].litepaper.startsWith("https://"));
 assert.equal(projectsData.filter(project => "litepaper" in project).length, 1);
@@ -30,11 +36,11 @@ for (const project of projectsData) {
   assert(orbitProjects.includes(project));
   assert.equal(PROJECT_LOOP_SOURCES[project.preview], project.loop);
 }
-for (const { preview, loop } of [...orbitProjects, PROJECT_ORBIT_MEDIA]) {
+for (const { preview, loop } of [...orbitProjects, controllerConfigurator, PROJECT_ORBIT_MEDIA]) {
   assert(statSync(`public${preview}`).size > 0);
   assert(statSync(`public${loop}`).size > 0);
 }
-console.log("PASS: all six featured projects appear once in the orbit, with the litepaper inside Galactic Reborn.");
+console.log("PASS: all five featured projects appear once in order, and the configurator remains a separate case study.");
 
 const intro = CONFIG.projectOrbit;
 const direction = Math.sign(intro.SPEED);
@@ -129,7 +135,7 @@ assert.equal(orbitCollisionTransform(simulation, { object: orbit, radius: 1, act
 
 console.log("PASS: orbit cards follow the circular surface, preserve preview proportions, face outwards, and retain gaps at every size.");
 
-for (const count of [6, 10, 24]) {
+for (const count of [5, 6, 10, 24]) {
   for (const gap of [0.08, 0.42, 0.65]) {
     for (const cardScale of [0.5, 1]) {
       const layout = projectOrbitLayout({ count, gap, cardScale });
@@ -157,7 +163,7 @@ for (const fps of [20, 30, 60, 120]) {
   assert(Math.abs(phase - intro.SPEED * 10) < 1e-10, "Idle covers the same angle at 20, 30, 60 and 120 FPS");
 }
 assert.equal(orbitMomentumStep(intro.SPEED, 2, intro.DRAG.FRICTION).angle, 0, "Resuming after a background pause does not jump around the ring");
-for (const cardCount of [6, 10, 24]) {
+for (const cardCount of [5, 6, 10, 24]) {
   const arc = projectOrbitLayout({ count: cardCount }).arc;
   const endpoint = projectOrbitEntranceAt(duration, arc).phase;
   const before = (endpoint - projectOrbitEntranceAt(duration - 0.0001, arc).phase) / 0.0001;
@@ -246,19 +252,20 @@ const orbitSlot = { top: 0.4, bottom: -0.3, padding: 0.02 };
 assert.equal(fitHeroOrbitSlot(orbitSlot, 0.15, 0), 1, "Hero and reduced motion preserve the original card size");
 assert(fitHeroOrbitSlot(orbitSlot, 0.15, 1) > 2, "The unfolded ribbon fills more of the available gap independently of skull scale");
 assert.equal(fitHeroOrbitSlot({ top: 0.1, bottom: 0.09, padding: 0.02 }, 0.15, 1), 1, "The ribbon retains its original size until it fades instead of collapsing");
-const ribbonLayout = projectOrbitLayout({ count: 6, gap: 0.42 });
-for (const curvature of [1, 0.75, 0.25, 0.001, 0]) {
-  for (const phase of [-9.2, -0.4, 0.6, 13.1]) {
-    for (let card = 0; card < ribbonLayout.count; card++) {
-      const theta = Math.atan2(Math.sin(card * ribbonLayout.pitch + phase), Math.cos(card * ribbonLayout.pitch + phase));
-      if (Math.abs(theta) > Math.PI * CONFIG.heroAssembly.EDGE_FADE_START) continue;
-      const point = orbitRibbonPoint(theta, curvature);
-      const inverse = orbitRibbonCoordinates(point.x, point.z, curvature);
-      assert(Math.abs(inverse.angle - theta) < 1e-8 && Math.abs(inverse.depth) < 1e-8, "Collision coordinates follow the rendered ribbon across its full morph");
-      const local = new Vector3(Math.cos(phase) * point.x - Math.sin(phase) * point.z, 0, Math.sin(phase) * point.x + Math.cos(phase) * point.z);
-      assert(projectCardDistance(local, 1, phase, ribbonLayout, curvature) < 0, "The distance field follows the visual card even while physical response is off");
-      local.y = ribbonLayout.height;
-      assert(projectCardDistance(local, 1, phase, ribbonLayout, curvature) > 0, "The ribbon does not create an invisible wall above the cards");
+for (const ribbonLayout of [projectOrbitLayout(ORBIT_SIGNAL_DEFAULTS), projectOrbitLayout({ count: 6, gap: 0.42 })]) {
+  for (const curvature of [1, 0.75, 0.25, 0.001, 0]) {
+    for (const phase of [-9.2, -0.4, 0.6, 13.1]) {
+      for (let card = 0; card < ribbonLayout.count; card++) {
+        const theta = Math.atan2(Math.sin(card * ribbonLayout.pitch + phase), Math.cos(card * ribbonLayout.pitch + phase));
+        if (Math.abs(theta) > Math.PI * CONFIG.heroAssembly.EDGE_FADE_START) continue;
+        const point = orbitRibbonPoint(theta, curvature);
+        const inverse = orbitRibbonCoordinates(point.x, point.z, curvature);
+        assert(Math.abs(inverse.angle - theta) < 1e-8 && Math.abs(inverse.depth) < 1e-8, "Collision coordinates follow the rendered ribbon across its full morph");
+        const local = new Vector3(Math.cos(phase) * point.x - Math.sin(phase) * point.z, 0, Math.sin(phase) * point.x + Math.cos(phase) * point.z);
+        assert(projectCardDistance(local, 1, phase, ribbonLayout, curvature) < 0, "The distance field follows the visual card even while physical response is off");
+        local.y = ribbonLayout.height;
+        assert(projectCardDistance(local, 1, phase, ribbonLayout, curvature) > 0, "The ribbon does not create an invisible wall above the cards");
+      }
     }
   }
 }

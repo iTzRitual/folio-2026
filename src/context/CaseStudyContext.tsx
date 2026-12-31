@@ -9,7 +9,7 @@ import {
     useState,
     type ReactNode,
 } from "react";
-import { projectsData } from "@/data/content";
+import { caseStudies as projectsData } from "@/data/content";
 import { caseStudyStage } from "@/lib/caseStudyStage";
 
 interface CaseStudyActions {
@@ -110,7 +110,8 @@ export function CaseStudyProvider({
                 const index = directEntryRef.current;
                 directEntryRef.current = null;
                 const target = returnFocusRef.current ?? (index === null ? null :
-                    document.querySelector<HTMLElement>(`[data-featured-project="${projectsData[index].slug}"]`));
+                    document.querySelector<HTMLElement>(`[data-featured-project="${projectsData[index].slug}"], [data-project-appendix="${projectsData[index].slug}"]`) ??
+                    document.querySelector<HTMLElement>('h2[data-reading-section="projects"]'));
                 returnFocusRef.current = null;
                 if (!target) return;
                 requestAnimationFrame(() => {

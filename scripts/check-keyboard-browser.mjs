@@ -7,7 +7,8 @@ const reader = "[data-cv-document]";
 const passage = '[data-passage="studio"]';
 const icon = id => `[data-dock-app="${id}"]`;
 const section = key => `[data-reading-section="${key}"]`;
-const project = i => `[data-project-index="${i}"]`;
+const projectSlugs = ["magscan", "galactic-reborn", "folio-2026", "sparkball", "gears-of-war-edits"];
+const project = i => `[data-project-index="${i}"][data-featured-project="${projectSlugs[i]}"]`;
 const skill = i => `${section("skills")} button[aria-keyshortcuts="${i}"]`;
 
 export async function checkKeyboardBrowser(devtools, sessionId, base) {
@@ -83,9 +84,10 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     const order = [
       summary, '[aria-label="Light"]', '[aria-label="Dark"]', '[aria-label="Contact"]', passage,
       ...employers.map(([, href]) => `a${section("experience")}[href="${href}"]`),
-      ...Array.from({ length: 6 }, (_, i) => project(i)), section("achievements"),
+      ...projectSlugs.map((_, i) => project(i)), section("achievements"),
       ...Array.from({ length: 7 }, (_, i) => skill(i + 1)),
-      ...Array(2).fill(section("education")), ...Array(5).fill(section("courses")), "[data-enter-desk]",
+      section("education") + '[href$="Creative-Media.pdf"]', section("education") + '[aria-label^="Appendix A"]',
+      section("education") + '[href$="Computer-Science.pdf"]', ...Array(5).fill(section("courses")), "[data-enter-desk]",
     ];
     for (const selector of order.slice(1)) {
       await press("Tab", selector);
@@ -158,14 +160,19 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
       await press("Escape", panel);
     }
     await press("Escape", summary);
-    await send("Page.navigate", { url: new URL("/projects/galactic-reborn", base).href });
-    await wait(`document.querySelector('.js-only-app[data-renderer-status="ready"]') &&
-      !document.querySelector('[data-loader-count]') &&
-      document.querySelector('.case-study-overlay button')?.checkVisibility({ visibilityProperty: true })`,
-      "the project return control", 90000);
-    await press("Tab", ".case-study-overlay button");
-    if (mobile) await press("Tab", ".case-study-overlay a");
-    await press("Escape", project(1));
+    for (const [slug, destination] of [
+      ["galactic-reborn", project(1)],
+      ["controller-configurator", '[data-project-appendix="controller-configurator"]'],
+    ]) {
+      await send("Page.navigate", { url: new URL("/projects/" + slug, base).href });
+      await wait(`document.querySelector('.js-only-app[data-renderer-status="ready"]') &&
+        !document.querySelector('[data-loader-count]') &&
+        document.querySelector('.case-study-overlay button')?.checkVisibility({ visibilityProperty: true })`,
+        "the project return control", 90000);
+      await press("Tab", ".case-study-overlay button");
+      if (mobile) await press("Tab", ".case-study-overlay a");
+      await press("Escape", destination);
+    }
     console.log(`PASS: ${size.width} × ${size.height}, sections, bidirectional Tab, gallery, CV, vinyl, studio, ${apps.length} Dock icons, CRT controls and direct project URL.`);
   }
   return "PASS: keyboard focus stays in the viewport without displacing WebGL.";

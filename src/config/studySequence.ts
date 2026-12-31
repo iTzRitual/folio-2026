@@ -43,7 +43,6 @@ const chart = { frame: 0, at: 7, focus: [.617, .565, .895, .895] };
 const record = { frame: 1, at: 10, focus: [.559, .411, .576, .365] };
 const ring = { frame: 2, at: 7, focus: [.313, .527, .571, .46] };
 const orbit = { frame: 3, at: 10, focus: [.18, .554, .578, .496] };
-const stick = { frame: -1, at: 0, focus: [.58, .486, .22, .22] };
 
 export const MATCH = {
   files: [
@@ -56,7 +55,7 @@ export const MATCH = {
     [{ ...first, focus: [.508, .33, .615, .61] }, { ...first, focus: [.356, .374, .68, .68] }],
     [chart, record],
     [record, ring],
-    [orbit, stick],
+    [orbit, first],
   ],
   first, duration: .93, impatient: .24, radius: .052, swing: .024, enter: .7,
 } as const;

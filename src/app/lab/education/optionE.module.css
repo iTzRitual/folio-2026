@@ -529,7 +529,7 @@
   grid-template-areas: "record . insert" "caption . read";
   grid-template-columns: minmax(0, 1fr) max(0px, var(--inset) - var(--slot)) var(--slot);
 }
-.master[data-annotated] .caption p { max-width: 24em; text-wrap: balance }
+.master[data-annotated] .caption p { text-wrap: pretty }
 .master[data-rail][data-annotated][data-narrow] {
   grid-template-areas: "record record record" "caption . insert" "caption . read";
 }

@@ -14,6 +14,7 @@ import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import * as THREE from "three";
 import {
+    caseStudies,
     PROJECT_LOOP_SOURCES,
     PROJECT_PREVIEW_SOURCES,
     projectsData,
@@ -306,7 +307,7 @@ export function previewShader(
  * Loads every project preview up front. Hovering a row must show the plate on
  * the same frame, and a texture fetch started then would arrive late.
  */
-export function useProjectPreviewTextures() {
+export function useProjectPreviewTextures(sources: readonly string[] = PROJECT_PREVIEW_SOURCES) {
     const [textures, setTextures] = useState<Record<string, THREE.Texture>>({});
 
     useEffect(() => {
@@ -314,7 +315,7 @@ export function useProjectPreviewTextures() {
         const loaded: Record<string, THREE.Texture> = {};
         let cancelled = false;
 
-        for (const src of PROJECT_PREVIEW_SOURCES) {
+        for (const src of sources) {
             loader.load(src, (texture) => {
                 if (cancelled) {
                     texture.dispose();
@@ -330,7 +331,7 @@ export function useProjectPreviewTextures() {
             cancelled = true;
             for (const texture of Object.values(loaded)) texture.dispose();
         };
-    }, []);
+    }, [sources]);
 
     return textures;
 }
@@ -412,6 +413,8 @@ export function useProjectLoopTexture(src: string | undefined) {
     return request && loaded === request ? loopVideoTexture : null;
 }
 
+const caseStudyPreviews = caseStudies.map(study => study.preview);
+
 type ProjectPanel = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
 type ProjectFrame = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
@@ -422,17 +425,16 @@ export function ProjectPreviewOverlay({ signal }: { signal: boolean }) {
     const prefersReducedMotion = usePrefersReducedMotion();
     const debug = useDebugSettings();
     const links = useRef<HTMLDivElement>(null);
-    const textures = useProjectPreviewTextures();
+    const textures = useProjectPreviewTextures(caseStudyPreviews);
     const hoveredPreview = useHoveredPreview();
     const openIndex = useOpenCaseStudy();
     const { reelRef } = useProjectHoverActions();
     const [playingIndex, setPlayingIndex] = useState(-1);
-    const wantedPreview = openIndex === null ? hoveredPreview : projectsData[openIndex].preview;
-    const project = projectsData.find(item => item.preview === wantedPreview);
-    const active = wantedPreview !== null;
+    const study = openIndex === null ? null : caseStudies[openIndex];
+    const project = study ?? projectsData.find(item => item.preview === hoveredPreview);
+    const active = !!project;
     const loopIndex = openIndex ?? playingIndex;
-    const loopPreview = projectsData[loopIndex]?.preview;
-    const loopSource = loopPreview ? PROJECT_LOOP_SOURCES[loopPreview] : undefined;
+    const loopSource = study?.loop ?? PROJECT_LOOP_SOURCES[projectsData[playingIndex]?.preview];
     const loopTexture = useProjectLoopTexture(active && !prefersReducedMotion ? loopSource : undefined);
     const groupRef = useRef<THREE.Group>(null);
     const rig = useRef<THREE.Group>(null);
@@ -456,7 +458,7 @@ export function ProjectPreviewOverlay({ signal }: { signal: boolean }) {
     const frameGeometry = useMemo(() => createProjectFrame(width), [width]);
     useEffect(() => () => frameGeometry.dispose(), [frameGeometry]);
     const frames = useRef<(ProjectFrame | null)[]>([]);
-    const frameUniforms = useMemo(() => projectsData.map(() => ({ ...previewUniforms, uOpacity: { value: 0 } })), []);
+    const frameUniforms = useMemo(() => caseStudies.map(() => ({ ...previewUniforms, uOpacity: { value: 0 } })), []);
     const bleedSpanX = 1 + 2 * cfg.GLITCH_BLEED[0];
     const bleedSpanY = 1 + 2 * cfg.GLITCH_BLEED[1];
     const plateWidth = width * bleedSpanX;
@@ -490,7 +492,7 @@ export function ProjectPreviewOverlay({ signal }: { signal: boolean }) {
         tuning.glitchHz,
     ]);
 
-    const tints = useMemo(() => CONFIG.projectFlight.TINTS.map(tint => new THREE.Color(tint)), []);
+    const tints = useMemo(() => caseStudies.map(item => new THREE.Color(CONFIG.projectFlight.TINTS[item.slug])), []);
     const glow = useRef<THREE.Mesh<THREE.CircleGeometry, THREE.ShaderMaterial>>(null);
 
     useSweptColor(
@@ -731,7 +733,8 @@ export function ProjectPreviewOverlay({ signal }: { signal: boolean }) {
                     transparent depthTest={false} depthWrite={false} toneMapped={false} />
             </mesh>
             <group ref={rig} matrixAutoUpdate={false}>
-                {projectsData.map((item, index) => {
+                {caseStudies.map((item, index) => {
+                    if (index >= projectsData.length && index !== openIndex) return null;
                     const texture = (index === loopIndex && loopTexture) || textures[item.preview];
                     return (
                         <mesh key={item.slug} ref={(panel: ProjectPanel | null) => { panels.current[index] = panel; }}

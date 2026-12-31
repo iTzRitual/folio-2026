@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { ControllerFilm } from "./Appendix";
+import { ControllerFilm } from "@/components/ControllerFilm";
+import { thesisAppendix } from "@/data/content";
 import { live, project } from "./controller";
 import shared from "./education.module.css";
 import styles from "./optionE.module.css";
@@ -80,7 +81,7 @@ export function FocusAppendix({ start, extent, variant, inset }: Props) {
         <span className={grow ? styles.blurb : styles.words}>
           {!grow && <span>{project.title}</span>}
           {variant === "cinema" && <span>Appendix A</span>}
-          <span id="appendix-description">I modeled the controller in Blender and built the configurator in Three.js.</span>
+          <span id="appendix-description">{thesisAppendix.description}</span>
           {grow && <span aria-hidden="true" className={shared.action}>{variant === "glass" || variant === "cinema" ? "Try it live" : ""}</span>}
         </span>
       </span>

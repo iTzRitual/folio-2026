@@ -78,8 +78,7 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
       title: link.textContent.trim(), href: link.getAttribute('href')
     }));
   })()`);
-  assert.equal(projects.length, 6);
-  assert.equal(projects.at(-1).slug, "gears-of-war-edits");
+  assert.deepEqual(projects.map(p => p.slug), ["magscan", "galactic-reborn", "folio-2026", "sparkball", "gears-of-war-edits"]);
   assert.deepEqual(projects.map(p => p.href), fallbackProjects.map(p => p.href));
   const checkLink = async (expression, point = expression) => {
     const href = await evaluate(`(${expression}).getAttribute("href")`);
@@ -108,14 +107,17 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
     await checkLink(link, `${link}.querySelector('[data-project-strip]:not([hidden])')`);
   }
   const path = "/projects/controller-configurator";
+  const controllerLink = "https://github.com/iTzRitual/r3f-controller-configurator-2025";
+  const studyLink = "document.querySelector('[data-study-scroll] a').getAttribute('href')";
   await evaluate(`history.pushState(null, "", "${path}");
     dispatchEvent(new PopStateEvent("popstate"))`);
   await wait("!!document.querySelector('[data-study-scroll]')");
-  assert.equal(await evaluate("document.querySelector('[data-study-scroll] a').getAttribute('href')"), projects[4].href);
+  assert.equal(await evaluate(studyLink), controllerLink);
   await evaluate("history.back()");
   await wait("!document.querySelector('[data-study-scroll]') && document.body.style.overflow !== 'hidden'");
   await evaluate("history.forward()");
   await wait("!!document.querySelector('[data-study-scroll]')");
+  assert.equal(await evaluate(studyLink), controllerLink);
   await tap("document.querySelector('[data-study-scroll] button')");
   await wait("!document.querySelector('[data-study-scroll]') && document.body.style.overflow !== 'hidden'");
   const paper = `document.querySelector('main[aria-label="CV and contact"]').parentElement`;
@@ -314,5 +316,6 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await send("Emulation.setEmulatedMedia", { features: [{name:"prefers-reduced-motion",value:"reduce"}] });
   await send("Page.navigate", { url: new URL(path, base).href });
   await wait(`${status} && !!document.querySelector('[data-study-scroll]')`);
+  assert.equal(await evaluate(studyLink), controllerLink);
   return `PASS: mobile WebGL, eight viewports, theme, vinyl collection, CV download, pagination, email copy, phone handoff, chat draft and mailto review, ${projects.length} vertical project previews, touch entry, history, CRT login, editor launch, touch scroll, logout, reverse scroll and reduced-motion direct entry.`;
 }

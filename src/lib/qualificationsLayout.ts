@@ -1,5 +1,5 @@
 import { CONFIG } from "@/config/constants";
-import { achievementsData, courseTopics, educationData, experienceData, type Thesis } from "@/data/content";
+import { achievementsData, courseTopics, educationData, experienceData, thesisAppendix, type Thesis } from "@/data/content";
 import type { ExperienceRun } from "./experienceLayout";
 import { measureTextWidth, wrapText } from "./textMetrics";
 
@@ -13,6 +13,7 @@ export type Publication = {
     action: Rect;
     cover?: Rect;
     thesis?: Thesis;
+    appendix?: Rect & { expanded: number; drop: number; size: number; labelWidth: number; noteSize: number; note: string[] };
     label: Run;
     href: string;
 };
@@ -71,37 +72,46 @@ function recognition(width: number, em: number, ready: boolean) {
 }
 
 function education(width: number, em: number, ready: boolean) {
-    const { measure, line, paragraph, links, finish, date } = block(em, ready);
+    const { measure, line, paragraph, links, finish } = block(em, ready);
     const inline = width >= Q.INLINE_WIDTH * em;
     const style = inline ? Q : Q.COMPACT;
     const thumb = style.THUMB * em;
     const x = thumb + style.THUMB_GAP * em;
-    const room = width - x;
-    const stack = room < Q.PROGRAM_WIDTH * em;
-    const meta = Math.max(Q.MIN_META, em * (stack ? Q.COMPACT.META : Q.META));
+    const narrow = width < Q.PROGRAM_WIDTH * em;
+    const meta = Math.max(Q.MIN_META, em * (inline ? Q.META : Q.COMPACT.META));
+    const film = Q.APPENDIX;
+    const slot = inline ? em * Q.ACTION_WIDTH : Math.min(width * film.SIDE_SHARE, em * film.SIDE_MAX);
+    const left = width - slot;
+    const captionX = inline ? x : 0;
+    const labelSize = Math.min(meta, meta * slot / (measure("View thesis", meta) + meta));
     let y = 0;
     for (const [i, thesis] of educationData.entries()) {
         if (i) y += style.ROW_GAP * em;
         const top = y;
         const order = i * 5;
-        const year = width - measure(thesis.year, date);
-        const titleWidth = year - x - .5 * em;
-        const size = Math.min(style.TITLE * em, em * titleWidth / measure(thesis.field, em, E.STORY.TRACKING));
+        const master = thesis.id === "master";
+        const expand = master && width >= film.PREVIEW_MIN;
+        const limit = Math.min(width * (narrow ? film.NARROW_SHARE : film.SHARE), slot * film.MAX_SCALE);
+        const beside = Math.floor(width - captionX - em - measure(thesis.title, em));
+        const inset = !expand ? slot : beside >= slot * film.MIN_SCALE ? Math.min(limit, beside) : limit;
+        const end = narrow ? width : width - (master ? inset : slot) - em;
+        const room = end - x;
+        const size = Math.min(style.TITLE * em, em * room / measure(thesis.field, em, E.STORY.TRACKING));
         const field = line(thesis.field, x, y, size, order, "textPrimary", E.STORY.TRACKING);
-        line(thesis.year, year, y + (size - date) * .8, date, order, "textSecondary");
+        const degree = thesis.degree + "  ·  " + thesis.year;
         const degreeX = x + field.width + .7 * em;
-        if (stack || degreeX + measure(thesis.degree, meta) > year - .5 * em) {
-            y = paragraph(thesis.degree, x, y + size * 1.26, room, meta, order, "textSecondary") + .3 * em;
+        if (narrow || degreeX + measure(degree, meta) > end) {
+            y = paragraph(degree, x, y + size * 1.26, room, meta, order, "textSecondary") + .3 * em;
         } else {
-            line(thesis.degree, degreeX, y + (size - meta) * .8, meta, order, "textSecondary");
+            line(degree, degreeX, y + (size - meta) * .8, meta, order, "textSecondary");
             y += size * 1.42;
         }
-        y = paragraph("Specialization in " + thesis.specialization, x, y, room, stack ? Math.max(15, .925 * em) : em, order + 1) + .12 * em;
+        y = paragraph("Specialization in " + thesis.specialization, x, y, room, narrow ? Math.max(15, .925 * em) : em, order + 1) + .12 * em;
         const school = thesis.institution;
         const score = thesis.grade + " / 5.00" + (thesis.honors ? " · With honors" : "");
         const schoolWithDot = school + "  ·";
         const scoreX = x + measure(schoolWithDot, meta) + .4 * em;
-        if (stack || scoreX + measure(score, meta) > width) {
+        if (scoreX + measure(score, meta) > end) {
             y = paragraph(school, x, y, room, meta, order + 2, "textSecondary");
             y = paragraph(score, x, y, room, meta, order + 2, "textPrimary");
         } else {
@@ -110,21 +120,46 @@ function education(width: number, em: number, ready: boolean) {
             y += meta * Q.LINE;
         }
         const cover = { x: 0, y: top, width: thumb, height: thumb / Q.PAGE_RATIO };
-        y = Math.max(y, top + cover.height);
-        const heading = { x: 0, y: top, width, height: y - top };
-        y += style.CAPTION_GAP * em;
-        const caption = y;
-        const left = inline ? width - Q.ACTION_WIDTH * em : 0;
-        y = paragraph(thesis.title, inline ? x : 0, y, inline ? left - x - em : width, em, order + 3);
-        const labelY = inline ? caption : y + .7 * em;
-        const label = line("View thesis", left, labelY, meta, order + 3);
-        const language = line("PDF · PL", inline ? left : left + label.width + meta * 1.9,
-            labelY + (inline ? meta * 1.74 : meta * .18), meta * .77, order + 4, "textSecondary", .02);
-        const action = { x: left, y: labelY - .45 * em,
-            width: inline ? width - left : language.x + language.width,
-            height: Math.max(Q.COMPACT.MIN_ACTION, (inline ? 3 : 2) * meta) };
-        links.push({ action, heading, cover, label, thesis, href: "/theses/" + thesis.file + ".pdf" });
-        y = Math.max(y, action.y + action.height);
+        const previewHeight = slot / film.ASPECT + (1 + film.LABEL_GAP) * labelSize;
+        y = Math.max(y, top + cover.height, master && !narrow ? top + previewHeight : 0);
+        const heading = { x: 0, y: top, width: end, height: y - top };
+        const caption = y + Q.CAPTION_GAP * em;
+        const titleWidth = width - inset - captionX - em;
+        const title = wrapText(thesis.title, titleWidth, em, E.NAME_TRACKING, ready);
+        if (title.length > 1 && !title.at(-1)!.includes(" ")) {
+            const previous = title[title.length - 2].split(" ");
+            const count = previous.at(-1)!.length < 4 ? 2 : 1;
+            const ending = [...previous.slice(-count), title.at(-1)!].join(" ");
+            if (previous.length > count && measure(ending, em) <= titleWidth) {
+                title.splice(-2, 2, previous.slice(0, -count).join(" "), ending);
+            }
+        }
+        y = caption;
+        for (const [j, part] of title.entries()) {
+            line(part, captionX, y, em, order + 3 + j, "textBody");
+            y += Q.LINE * em;
+        }
+        const labelY = caption + (master && narrow ? previewHeight + em : 0);
+        const label = line("View thesis", left, labelY, labelSize, order + 3);
+        const language = line("PDF · PL", left, labelY + labelSize * 1.74, labelSize * .77, order + 4, "textSecondary", .02);
+        const action = { x: left, y: labelY - .45 * em, width: slot,
+            height: Math.max(Q.COMPACT.MIN_ACTION, 3 * labelSize) };
+        y = Math.max(y, action.y + action.height, language.y + language.size);
+        const link: Publication = { action, heading, cover, label, thesis, href: "/theses/" + thesis.file + ".pdf" };
+        if (master) {
+            const start = narrow ? caption : top;
+            const noteSize = Math.max(Q.MIN_META, em * film.NOTE_SIZE);
+            const bottom = action.y + action.height - start;
+            const expanded = Math.min(inset, bottom * film.ASPECT);
+            const drop = expanded / film.ASPECT + em > action.y - start ? bottom - expanded / film.ASPECT : 0;
+            const note = wrapText(thesisAppendix.description, expanded - noteSize * 1.5, noteSize, E.NAME_TRACKING, ready);
+            const size = Math.min(labelSize, labelSize * slot / (measure(thesisAppendix.label, labelSize) + labelSize));
+            link.appendix = {
+                x: left, y: start, width: slot, height: previewHeight, expanded, drop, noteSize, note,
+                size, labelWidth: measure(thesisAppendix.label, size),
+            };
+        }
+        links.push(link);
     }
     return finish(y);
 }

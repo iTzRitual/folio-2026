@@ -1,4 +1,3 @@
-import { projectsData } from "@/data/content";
+import { thesisAppendix } from "@/data/content";
 
-export const project = projectsData.find(item => item.slug === "controller-configurator")!;
-export const live = "https://r3f-controller-configurator-2025.vercel.app/";
+export const { project, href: live } = thesisAppendix;

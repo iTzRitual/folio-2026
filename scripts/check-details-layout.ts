@@ -140,6 +140,30 @@ for (const [width, height] of [[1024, 768], [1180, 820], [1280, 720], [1366, 102
 assert.equal(touchScreen(844, 390).layout.projectStage.rail?.flow, undefined);
 assert.equal(touchScreen(1600, 900).layout.projectStage.rail, undefined);
 
+for (const [width, height] of [[320, 568], [390, 844], [430, 932], [568, 320], [768, 1024], [820, 1180], [1024, 420], [1024, 768], [1440, 900], [1920, 1080]]) {
+    for (const layout of [touchScreen(width, height).layout, calculateDetailsLayout({ viewportWidth: width, viewportHeight: height })]) {
+        const { links, runs } = layout.qualifications.education;
+        const [master, bachelor] = links;
+        const preview = master.appendix!;
+        assert.ok(preview && !bachelor.appendix);
+        assert.equal(master.label.x, bachelor.label.x);
+        assert.equal(preview.x, master.label.x);
+        assert.ok(preview.y + preview.height < master.action.y);
+        assert.ok(preview.x + preview.width <= layout.bodyMaxWidth + .01);
+        const right = preview.x + preview.width;
+        const bottom = preview.y + preview.drop + preview.expanded / CONFIG.qualifications.APPENDIX.ASPECT;
+        assert.ok(bottom < bachelor.heading.y);
+        assert.ok(bottom <= master.action.y || bottom >= master.action.y + master.action.height - .01);
+        assert.ok(preview.labelWidth + preview.size <= preview.width + .01);
+        const label = width + "×" + height;
+        for (const run of runs) {
+            assert.ok(run.x >= 0 && run.x + run.width <= layout.bodyMaxWidth + .1, label + " " + run.text);
+            if (run.y + run.size <= preview.y || run.y >= bottom || run.x >= master.label.x) continue;
+            assert.ok(run.x + run.width < right - preview.expanded, label + " overlap: " + run.text);
+        }
+    }
+}
+
 for (const [width, height, expectedGap] of [[320, 568, 71], [390, 844, 84], [820, 1180, 106]]) {
     const { sections } = touchScreen(width, height).layout;
     assert.equal(Math.round(sections.skills.headingY - sections.achievements.bottomY), expectedGap);

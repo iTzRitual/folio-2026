@@ -7,7 +7,7 @@ import { live, project } from "./controller";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { Metrics } from "./layoutMetrics";
 import shared from "./education.module.css";
-import { ControllerFilm } from "./Appendix";
+import { ControllerFilm } from "@/components/ControllerFilm";
 import { FocusAppendix, type AppendixStyle } from "./FocusAppendix";
 import optionC from "./optionC.module.css";
 import optionE from "./optionE.module.css";
@@ -270,7 +270,8 @@ function Paper({ metrics, children, film, rail, focus, publication }: PaperProps
   const appendix = thesis.id === "master";
   const narrow = width < paper.PROGRAM_WIDTH * em;
   const annotated = focus === "overlay" || focus === "note" || focus === "cinema";
-  const inset = appendix && annotated && width >= 390 ? width * (narrow ? .52 : .35) : undefined;
+  const preview = education.links[0].appendix;
+  const inset = appendix && annotated && preview && preview.expanded > preview.width ? preview.expanded : undefined;
 
   const pdf = href + "#page=" + thesis.entry;
   const read = async (event: MouseEvent<HTMLAnchorElement>) => {

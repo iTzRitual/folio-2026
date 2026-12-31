@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
-import { projectsData } from "@/data/content";
+import { caseStudies } from "@/data/content";
 import Home from "../../page";
 
 export function generateStaticParams() {
-    return projectsData.map(({ slug }) => ({ slug }));
+    return caseStudies.map(({ slug }) => ({ slug }));
 }
 
 export default async function ProjectPage({
@@ -13,6 +13,6 @@ export default async function ProjectPage({
 }) {
     const { slug } = await params;
     if (slug === "galactic-reborn-litepaper") redirect("/projects/galactic-reborn");
-    if (!projectsData.some((project) => project.slug === slug)) redirect("/");
+    if (!caseStudies.some((project) => project.slug === slug)) redirect("/");
     return <Home />;
 }

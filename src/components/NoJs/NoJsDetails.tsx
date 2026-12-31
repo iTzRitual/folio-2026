@@ -5,6 +5,7 @@ import {
     bioOpening,
     achievementsData,
     educationData,
+    thesisAppendix,
     courseTopics,
     experienceData,
     projectsData,
@@ -142,6 +143,14 @@ export function NoJsDetails() {
                             <a href={"/theses/" + item.file + ".pdf#page=" + item.entry} className="underline underline-offset-4">
                                 {item.title} (PDF · PL)
                             </a>
+                            {item.id === "master" && (
+                                <p className="mt-2">
+                                    <a className="underline underline-offset-4" href={thesisAppendix.href} target="_blank" rel="noopener noreferrer">
+                                        {thesisAppendix.label} · {thesisAppendix.project.title} ↗
+                                    </a>
+                                    {" "}{thesisAppendix.description}
+                                </p>
+                            )}
                         </li>
                     ))}
                 </ul>

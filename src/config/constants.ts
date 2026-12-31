@@ -1065,11 +1065,17 @@ export const CONFIG = {
     TITLE: 1.33, DATE: 0.865, META: 0.89, MIN_META: 14, LINE: 1.36,
     CONTEST_GAP: 1.42, RANK: 1.63, COLUMN: 0.34, PROJECT: 1.22, DESCRIPTION_WIDTH: 24,
     THUMB: 3.42, THUMB_GAP: 1.3, PAGE_RATIO: 595 / 842, ROW_GAP: 2.36,
-    CAPTION_GAP: 0.75, ACTION_WIDTH: 7, INLINE_WIDTH: 38, PROGRAM_WIDTH: 27,
+    CAPTION_GAP: 1.25, ACTION_WIDTH: 7, INLINE_WIDTH: 38, PROGRAM_WIDTH: 27,
+    APPENDIX: {
+      ASPECT: 1.6, MAX_SCALE: 2.55, MIN_SCALE: 1.82,
+      SHARE: .35, NARROW_SHARE: .52, PREVIEW_MIN: 390, SIDE_SHARE: .34, SIDE_MAX: 8,
+      INSET: .013, LABEL_GAP: .62, NOTE_GAP: .76, NOTE_LINE: 1.24, NOTE_SIZE: .78,
+      RADIUS: 6, OPEN_RADIUS: 10, ENTER: .39, EXIT: .255, DELAY: .14, REVEAL: .26, RISE: 9,
+    },
     COVER_TILT: 3, INNER_TILT: -5, BACK_TILT: -10, FAN: 6, FAN_SPEED: 12,
     COMPACT: {
       TITLE: 1.14, META: 0.84, RANK: 1.36, COLUMN: 0.366, THUMB: 3.04,
-      THUMB_GAP: 1.16, ROW_GAP: 1.82, CAPTION_GAP: 1, MIN_ACTION: 44,
+      THUMB_GAP: 1.16, ROW_GAP: 1.82, MIN_ACTION: 44,
     },
   },
   experience: {
@@ -1274,7 +1280,14 @@ export const CONFIG = {
     SETTLE_END: .25,
     HIDE_FROM: .565,
     HIDE_AT: .86,
-    TINTS: ["#467aff", "#967dff", "#ff4e62", "#ffa34c", "#e8493d", "#73b5ad"],
+    TINTS: {
+      magscan: "#467aff",
+      "galactic-reborn": "#967dff",
+      "folio-2026": "#ff4e62",
+      sparkball: "#ffa34c",
+      "gears-of-war-edits": "#73b5ad",
+      "controller-configurator": "#e8493d",
+    },
   },
   projectPreview: {
     // The screenshots are 1600x1000.

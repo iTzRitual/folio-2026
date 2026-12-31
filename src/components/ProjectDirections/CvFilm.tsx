@@ -49,7 +49,7 @@ function createFilmShader(frame: ReturnType<typeof createPreviewHud> | null) {
       u.uPreviewBg.value.set(hex);
     },
     tint(index: number) {
-      u.uFilmTint.value.set(CONFIG.projectFlight.TINTS[index]);
+      u.uFilmTint.value.set(CONFIG.projectFlight.TINTS[projectsData[index].slug]);
     },
     illuminate(pointer: Vector2, dt: number, reduced: boolean) {
       if (reduced) light.set(0, 0, 0);

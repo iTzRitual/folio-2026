@@ -7,7 +7,7 @@ export const GLITCH_SCOPES = { card: "Whole card", media: "Image / video only" }
 export const SIGNAL_CONTROLS = {
   glitch: { label: "Glitch intensity", min: 0, max: 1, step: 0.01 },
   hudDetail: { label: "HUD detail intensity", min: 0, max: 1, step: 0.01 },
-  count: { label: "Number of cards", min: 6, max: 24, step: 1 },
+  count: { label: "Number of cards", min: 5, max: 24, step: 1 },
   gap: { label: "Gap between cards", min: 0.08, max: 0.65, step: 0.01 },
   cardScale: { label: "Card size", min: 0.5, max: 1, step: 0.01 },
   radius: { label: "Orbit radius", min: 1.1, max: 2, step: 0.01 },

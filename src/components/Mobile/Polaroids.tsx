@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { CanvasTexture, MathUtils, SRGBColorSpace } from "three";
 import { CONFIG } from "@/config/constants";
-import { bioImage, projectsData } from "@/data/content";
+import { bioImage, controllerConfigurator } from "@/data/content";
 import { WORKSTATION_WALLPAPER_SRC } from "@/lib/virtualDesktop";
 
 const desk = CONFIG.mobile.DESK;
@@ -12,7 +12,7 @@ const photos = {
   skyline: { src: city, x: .32, y: .39, zoom: 1.35 },
   city: { src: city, x: .8, y: .69, zoom: 2 },
   record: { src: CONFIG.workstation.RECORD_COVER_URL, x: .5, y: .5, zoom: 1 },
-  controller: { src: projectsData.find(project => project.slug === "controller-configurator")?.preview ?? city, x: .65, y: .56, zoom: 1.43 },
+  controller: { src: controllerConfigurator.preview, x: .65, y: .56, zoom: 1.43 },
 };
 const ignore = () => null;
 

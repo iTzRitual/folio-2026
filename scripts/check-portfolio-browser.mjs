@@ -66,13 +66,13 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
     const route = new URL(`/lab/regression?fixture=portfolio&input=${scenario.input}`, base);
     const url = route.href;
     await send("Page.navigate", { url });
-    await waitFor("document.querySelector('[data-portfolio-fixture]')?.dataset.fontsReady === 'true' && document.querySelectorAll('[data-featured-project]').length === 6", "six featured projects");
+    await waitFor("document.querySelector('[data-portfolio-fixture]')?.dataset.fontsReady === 'true' && document.querySelectorAll('[data-featured-project]').length === 5", "five featured projects");
     const { layout, transitionDistance } = await evaluate("JSON.parse(document.querySelector('[data-layout-contract]').dataset.layoutContract)");
     const baseY = transitionDistance + layout.sections.projects.headingY;
     const slugs = await evaluate("[...document.querySelectorAll('[data-featured-project]')].map(link => link.dataset.featuredProject)");
-    assert.deepEqual(slugs, ["magscan", "galactic-reborn", "folio-2026", "sparkball", "controller-configurator", "gears-of-war-edits"]);
+    assert.deepEqual(slugs, ["magscan", "galactic-reborn", "folio-2026", "sparkball", "gears-of-war-edits"]);
     const preview = "document.querySelector('[data-project-preview]:not([hidden])')";
-    for (const index of [0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0]) {
+    for (const index of [0, 1, 2, 3, 4, 3, 2, 1, 0]) {
       await evaluate(`scrollTo(0, ${Math.round(baseY + layout.projectStage.step * index)})`);
       await waitFor(`${preview}?.dataset.projectPreview === ${JSON.stringify(slugs[index])} &&
         ${preview}.getBoundingClientRect().width > ${layout.projectStage.previewWidth * .8}`, "automatic preview " + index);
@@ -90,6 +90,8 @@ export async function checkPortfolioBrowser(devtools, sessionId, base, artifactR
       assert.ok(bounds[5], "The visible tilted film receives the pointer");
       assert.ok(bounds[1] < bounds[2] && bounds[3] >= 44 && bounds[4] > 300);
     }
+    const films = await evaluate("[...document.querySelectorAll('[data-project-film]')].map(link => link.dataset.projectFilm)");
+    assert.deepEqual(films, slugs);
     {
       const probe = `(() => {
         const link = document.querySelector('[data-featured-project="magscan"]');

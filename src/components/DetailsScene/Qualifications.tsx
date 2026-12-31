@@ -11,6 +11,7 @@ import { applyCurlShader } from "@/lib/detailsCurl";
 import type { DetailsLayout } from "@/lib/detailsLayout";
 import type { Publication } from "@/lib/qualificationsLayout";
 import { PortfolioHtml } from "../PortfolioHtml";
+import { ThesisAppendix } from "./ThesisAppendix";
 import { CourseSculpture } from "./CourseSculpture";
 import { CompanyMark } from "./Experience";
 import { DetailsText } from "./DetailsText";
@@ -165,6 +166,7 @@ function PublicationLink({ link, ready, section }: { link: Publication; ready: b
                     </div>
                 </PortfolioHtml>
             </group>
+            {link.appendix && <ThesisAppendix layout={link.appendix} ready={ready} delay={delay(label.order - 3)} />}
         </>
     );
 }
