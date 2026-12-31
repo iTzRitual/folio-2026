@@ -29,7 +29,7 @@ export function StudyControls({ project, height, scale, scrollTargetRef }: {
     }
   });
   return (
-    <Html calculatePosition={origin} zIndexRange={[16777300, 16777300]}>
+    <Html wrapperClass="case-study-overlay" calculatePosition={origin} zIndexRange={[16777300, 16777300]}>
       <div key={project.slug} ref={surface} data-study-scroll="" data-lenis-prevent-touch role="region" aria-label={project.title}
         className="mobile-study font-karla" onScroll={event => {
           scrollTargetRef.current = event.currentTarget.scrollTop / scale;

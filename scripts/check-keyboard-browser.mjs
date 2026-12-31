@@ -93,7 +93,15 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     await press("Enter", '[aria-label="Back to desk"]');
     await press("Escape", screen);
     await press("Escape", summary);
-    console.log(`PASS: ${size.width} × ${size.height}, sections, bidirectional Tab, gallery, CV and studio.`);
+    await send("Page.navigate", { url: new URL("/projects/galactic-reborn", base).href });
+    await wait(`document.querySelector('.js-only-app[data-renderer-status="ready"]') &&
+      !document.querySelector('[data-loader-count]') &&
+      document.querySelector('.case-study-overlay button')?.checkVisibility({ visibilityProperty: true })`,
+      "the project return control", 90000);
+    await press("Tab", ".case-study-overlay button");
+    if (mobile) await press("Tab", ".case-study-overlay a");
+    await press("Escape", project(1));
+    console.log(`PASS: ${size.width} × ${size.height}, sections, bidirectional Tab, gallery, CV, studio and direct project URL.`);
   }
   return "PASS: keyboard focus stays in the viewport without displacing WebGL.";
 }

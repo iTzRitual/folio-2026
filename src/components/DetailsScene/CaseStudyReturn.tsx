@@ -22,6 +22,7 @@ const LETTER_SPACING = CONFIG.detailsLayout.LETTER_SPACING;
  * the page the reader has left.
  */
 export function CaseStudyReturn({
+    onFocus,
     position,
     progressRef,
     blocks,
@@ -29,6 +30,7 @@ export function CaseStudyReturn({
     width,
     pxPerUnit,
 }: {
+    onFocus: () => void;
     position: [number, number, number];
     /** 0→1 reveal shared with the copy. */
     progressRef: RefObject<number>;
@@ -188,6 +190,7 @@ export function CaseStudyReturn({
                 </Text>
 
                 <PortfolioHtml
+                    wrapperClass="case-study-overlay"
                     as="div"
                     className="left-0 top-0"
                 >
@@ -202,7 +205,10 @@ export function CaseStudyReturn({
                             onClick={close}
                             onMouseEnter={engage}
                             onMouseLeave={disengage}
-                            onFocus={engage}
+                            onFocus={event => {
+                                if (event.currentTarget.matches(":focus-visible")) onFocus();
+                                engage();
+                            }}
                             onBlur={disengage}
                             className="scene-focus absolute left-0 top-0 m-0 flex min-h-11 min-w-11 cursor-pointer items-center whitespace-nowrap border-0 bg-transparent p-0 font-extrabold leading-none pointer-events-auto"
                             style={{

@@ -17,6 +17,11 @@
     border-radius: 12px;
 }
 
+.case-study-open > :not(.workstation-canvas):not(.case-study-overlay) {
+    display: none !important;
+}
+
+.case-study-open + [data-enter-desk],
 .workstation-html-overlay-hidden + [data-enter-desk] {
     display: none;
 }

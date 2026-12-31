@@ -149,10 +149,12 @@ export function useCaseStudyLayout(
  * selectable and readable by a screen reader like everything else on the site.
  */
 export function CaseStudyCopy({
+    title,
     layout,
     progressRef,
     pxPerUnit,
 }: {
+    title: string;
     layout: CaseStudyLayout;
     /** 0→1 reveal, driven by the flight. */
     progressRef: RefObject<number>;
@@ -277,16 +279,18 @@ export function CaseStudyCopy({
               fixed pixel offsets puts them all where their glyphs are, at a
               React root instead of thirty.
             */}
-            <PortfolioHtml as="div" className="left-0 top-0">
+            <PortfolioHtml wrapperClass="case-study-overlay" as="div" className="left-0 top-0">
                 <div
                     ref={twinRef}
                     data-case-study-copy
                     className="relative font-karla"
                     style={{ visibility: "hidden", pointerEvents: "none" }}
                 >
+                    <h1 className="sr-only">{title}</h1>
                     {layout.lines.map((line, index) => (
                         <p
                             key={`${line.block}-${index}`}
+                            aria-hidden={line.block === 0 || undefined}
                             className="absolute left-0 m-0 p-0 whitespace-nowrap leading-none"
                             style={{
                                 top: `${-line.y * pxPerUnit}px`,

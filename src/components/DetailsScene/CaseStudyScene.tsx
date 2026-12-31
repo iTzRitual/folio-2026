@@ -36,7 +36,7 @@ const cfg = CONFIG.caseStudy;
 export function CaseStudyScene() {
     const openIndex = useOpenCaseStudy();
     const { close, restoreFocus } = useCaseStudyActions();
-    const { camera, viewport, size } = useThree();
+    const { camera, viewport, size, events } = useThree();
     const prefersReducedMotion = usePrefersReducedMotion();
     const tuning = useDebugSettings().projectPreview;
 
@@ -177,8 +177,11 @@ export function CaseStudyScene() {
     // cleanup runs when the close *starts*, and the sheet has to hold still all
     // the way through the return flight.
     const scrollLock = useRef<RootScrollLockLease | null>(null);
+    const studyRoot = useRef<HTMLElement | null>(null);
 
     const releaseScroll = useCallback(() => {
+        studyRoot.current?.classList.remove("case-study-open");
+        studyRoot.current = null;
         if (!scrollLock.current) return;
         scrollLock.current.release();
         scrollLock.current = null;
@@ -186,10 +189,15 @@ export function CaseStudyScene() {
 
     useEffect(() => {
         if (openIndex === null) return;
+        if (events.connected instanceof HTMLElement && studyRoot.current !== events.connected) {
+            studyRoot.current?.classList.remove("case-study-open");
+            studyRoot.current = events.connected;
+            studyRoot.current.classList.add("case-study-open");
+        }
         scrollLock.current ??= acquireRootScrollLock(window.scrollY, {
             preventNativeScroll: true,
         });
-    }, [openIndex]);
+    }, [openIndex, events.connected]);
 
     // Nothing else owns the camera, the bend or the lock, so going away
     // mid-flight would leave the scene wherever the flight had got to.
@@ -323,6 +331,7 @@ export function CaseStudyScene() {
             {study && (
                 <>
                     <CaseStudyCopy
+                        title={study.title}
                         layout={layout}
                         progressRef={reveal}
                         pxPerUnit={pxPerUnit}
@@ -335,6 +344,7 @@ export function CaseStudyScene() {
                     {mobile ? (openIndex !== null && <StudyControls
                         project={study} height={(limit + frameHeight) * pxPerUnit}
                         scale={pxPerUnit} scrollTargetRef={scrollTarget} />) : <CaseStudyReturn
+                        onFocus={() => { scrollTarget.current = 0; }}
                         position={[
                             (textWidth - plateWidth) / 2,
                             plateHeight + frameHeight * (

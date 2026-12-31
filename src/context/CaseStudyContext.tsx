@@ -54,6 +54,7 @@ export function CaseStudyProvider({
     // linked here, and going back from it would leave the site.
     const ownsEntry = useRef(false);
     const returnFocusRef = useRef<HTMLElement | null>(null);
+    const directEntryRef = useRef(openIndex);
     const keyboardOpenRef = useRef(false);
 
     // Registered whether or not a study is open: the entry a study lives on is
@@ -62,6 +63,7 @@ export function CaseStudyProvider({
     useEffect(() => {
         const onPopState = () => {
             const index = indexFromPath(window.location.pathname);
+            if (index !== null) directEntryRef.current = null;
             ownsEntry.current = false;
             caseStudyStage.open = index !== null;
             caseStudyStage.instant = index !== null;
@@ -78,6 +80,7 @@ export function CaseStudyProvider({
     const actions = useMemo(
         () => ({
             open: (index: number) => {
+                directEntryRef.current = null;
                 const focused = document.activeElement;
                 returnFocusRef.current =
                     focused instanceof HTMLElement && focused.tabIndex >= 0
@@ -104,7 +107,10 @@ export function CaseStudyProvider({
                 window.history.pushState(null, "", "/");
             },
             restoreFocus: () => {
-                const target = returnFocusRef.current;
+                const index = directEntryRef.current;
+                directEntryRef.current = null;
+                const target = returnFocusRef.current ?? (index === null ? null :
+                    document.querySelector<HTMLElement>(`[data-featured-project="${projectsData[index].slug}"]`));
                 returnFocusRef.current = null;
                 if (!target) return;
                 requestAnimationFrame(() => {
