@@ -75,7 +75,10 @@ export function actionProjection(name: string, ...parts: string[]) {
       }
       hull.pop();
     }
-    const sx = (right - left) / 100, sy = (bottom - top) / 100;
+    left = Math.max(0, left);
+    top = Math.max(0, top);
+    const sx = (Math.min(width, right) - left) / 100;
+    const sy = (Math.min(height, bottom) - top) / 100;
     transform = "matrix(" + [sx, 0, 0, sy, left, top].join(",") + ")";
     clipPath = "polygon(" + hull.map(p =>
       ((p.x - left) / sx).toFixed(2) + "% " + ((p.y - top) / sy).toFixed(2) + "%"

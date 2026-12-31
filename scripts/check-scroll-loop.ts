@@ -81,6 +81,17 @@ const close = (x: number, y: number) => assert.ok(Math.abs(x - y) < 1e-8, `${x} 
   const top = keycaps.localToWorld(new Vector3(0, .04, 0)).project(camera);
   assert.ok(keys.contains((top.x + 1) * 400, (1 - top.y) * 400));
   close(base.geometry.boundingBox!.max.y, Math.fround(.05));
+  const button = { hidden: true, style: {} } as HTMLButtonElement;
+  for (const direction of [-1, 1]) {
+    keyboard.position.set(1.25 * direction, 0, 0);
+    assert.ok(keys.project(keyboard, camera, 800, 800));
+    keys.place(button, true);
+    const [sx, , , sy, x, y] = button.style.transform.slice(7, -1).split(",").map(Number);
+    assert.ok(!button.hidden && sx > 0 && sy > 0);
+    assert.ok(x >= 0 && y >= 0 && x + 100 * sx <= 800.001 && y + 100 * sy <= 800.001);
+    assert.ok(keys.contains(direction < 0 ? 1 : 799, 400));
+    assert.ok(!keys.contains(400, 400));
+  }
   base.geometry.dispose();
   keycaps.geometry.dispose();
 }
