@@ -3,7 +3,7 @@
 import { useLoader } from "@react-three/fiber";
 import { useTheme } from "@/context/ThemeContext";
 import { useSceneMotion } from "@/context/SceneMotionContext";
-import { useEffect, useId, useCallback, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { CanvasTexture, ImageLoader, MathUtils, SRGBColorSpace, type MeshBasicMaterial } from "three";
 import { CONFIG } from "@/config/constants";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
@@ -48,12 +48,21 @@ function drawing() {
   };
 }
 
+function KeyArtwork({ light, artwork }: { light: boolean; artwork: RefObject<HTMLImageElement[] | null> }) {
+  const maps = useLoader(ImageLoader, light ? profileMaps.light : profileMaps.dark);
+  useLayoutEffect(() => {
+    artwork.current = maps;
+    return () => { artwork.current = null; };
+  }, [artwork, maps]);
+  return null;
+}
+
 export function MacroPad({ pad, active, activate, ready }: PadProps) {
   const { pxTo3DWidth: unit, pxTo3DHeight: vertical } = useHeroLayout();
   const lastRow = useRef(0);
   const light = useTheme().theme === "Light";
   const tap = useRef({ key: -1, until: 0 });
-  const maps = useLoader(ImageLoader, light ? profileMaps.light : profileMaps.dark);
+  const artwork = useRef<HTMLImageElement[] | null>(null);
   const { pointerGainRef } = useSceneMotion();
   const statusId = useId();
   const intent = useRef<number | null>(null);
@@ -89,7 +98,8 @@ export function MacroPad({ pad, active, activate, ready }: PadProps) {
   const { groupRef, twinRef } = useCurlFade((visible, delta) => {
     const ink = material.current;
     if (!visible && hot.current !== -1) leave();
-    if (!ready || !ink || !visible) return;
+    const maps = artwork.current;
+    if (!ready || !ink || !visible || !maps) return;
     const current = state.current;
     const dt = Math.min(delta, CONFIG.detailsReveal.MAX_FRAME_DELTA);
     current.elapsed += dt;
@@ -153,6 +163,9 @@ export function MacroPad({ pad, active, activate, ready }: PadProps) {
   const scale = width / board.width;
   return (
     <group ref={groupRef} position={[(width / 2) * unit, (-height / 2) * vertical, 0]}>
+      <Suspense fallback={null}>
+        <KeyArtwork light={light} artwork={artwork} />
+      </Suspense>
       <mesh>
         <planeGeometry args={[width * unit, height * vertical, 1, 24]} />
         <meshBasicMaterial

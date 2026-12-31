@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import type { Mesh } from "three";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { CONFIG, FONTS } from "@/config/constants";
@@ -47,9 +47,7 @@ export function Toolkit({ layout, ready }: Props) {
   }, []);
   return (
     <>
-      <Suspense fallback={null}>
-        <MacroPad pad={layout.pad} active={pending ?? shown} activate={activate} ready={ready} />
-      </Suspense>
+      <MacroPad pad={layout.pad} active={pending ?? shown} activate={activate} ready={ready} />
       {[shown, pending].map((index) => {
         if (index === undefined) return null;
         const runs = layout.content[index];
