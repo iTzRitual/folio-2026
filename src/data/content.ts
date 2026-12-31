@@ -109,6 +109,7 @@ export const projectCaptions = {
     "folio-2026": "You’re here",
     sparkball: "",
     "controller-configurator": "",
+    "gears-of-war-edits": "",
 } as const;
 
 export const projectsData = [
@@ -195,6 +196,22 @@ export const projectsData = [
             "The hard part was never the 3D. It was making a spec sheet feel like a spec sheet while the thing it describes is spinning next to it, and keeping the two in agreement at every step.",
         ],
     },
+    {
+        name: "Gears of War Edits",
+        link: "https://www.youtube.com/watch?v=kPjAm-clDG0&t=84s",
+        preview: "/media/projects/gears-of-war-edits/teaser.webp",
+        loop: "/media/projects/gears-of-war-edits/teaser.mp4",
+        slug: "gears-of-war-edits",
+        title: "Gears of War Edits",
+        role: "Video editing",
+        year: "2018 & 2021",
+        stack: "Gears of War 4 · Gears 5",
+        lede: "I learned to edit by cutting together my Gears of War clips.",
+        body: [
+            "My favourite part was finding a way to carry a movement across a cut. Watch the scope halfway through the second sequence. By the time the camera pulls back, you’re on a different map.",
+            "This loop brings together two montages I posted as RitualHRS, three years apart.",
+        ],
+    },
 ] as const;
 
 export const cvPreviewActions = {
@@ -206,14 +223,7 @@ export const cvProjectNames = projectsData.map((item) =>
     [item.title, projectCaptions[item.slug]].filter(Boolean).join("litepaper" in item ? " + " : " – "),
 );
 
-export const orbitProjects = [
-    ...projectsData,
-    {
-        title: "Galactic Reborn / Litepaper",
-        preview: "/media/projects/galactic-reborn-litepaper/teaser.webp",
-        loop: "/media/projects/galactic-reborn-litepaper/teaser.mp4",
-    },
-] as const;
+export const orbitProjects = projectsData;
 
 export const PROJECT_ORBIT_MEDIA = {
     columns: 3,

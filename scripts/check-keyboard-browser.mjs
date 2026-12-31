@@ -83,7 +83,7 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     const order = [
       summary, '[aria-label="Light"]', '[aria-label="Dark"]', '[aria-label="Contact"]', passage,
       ...employers.map(([, href]) => `a${section("experience")}[href="${href}"]`),
-      ...Array.from({ length: 5 }, (_, i) => project(i)), section("achievements"),
+      ...Array.from({ length: 6 }, (_, i) => project(i)), section("achievements"),
       ...Array.from({ length: 7 }, (_, i) => skill(i + 1)),
       ...Array(2).fill(section("education")), ...Array(5).fill(section("courses")), "[data-enter-desk]",
     ];

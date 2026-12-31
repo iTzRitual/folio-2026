@@ -347,7 +347,7 @@ export function calculateDetailsLayout({
         block: projectHeight,
         panelHeight: projectHeight + (projectStops === undefined ? 0 : sectionGap),
         previewX: contentWidth - previewWidth / 2,
-        previewTop: (projectHeight + filmHeight * L.PROJECT_FILM_HEADROOM) / 2,
+        previewTop: (Math.min(projectHeight, usableHeight) + filmHeight * L.PROJECT_FILM_HEADROOM) / 2,
         topInset,
         step,
         travel: canPin ? step * (Math.max(1, Math.min(projectsData.length, stops)) - 1) : 0,

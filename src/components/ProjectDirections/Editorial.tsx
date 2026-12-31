@@ -13,6 +13,7 @@ const cuts = {
     "folio-2026": 5,
     sparkball: 5,
     "controller-configurator": 10,
+    "gears-of-war-edits": 12,
 };
 
 const number = (value: number) => String(value).padStart(2, "0");

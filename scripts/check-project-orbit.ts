@@ -16,8 +16,9 @@ const orbitSignal = JSON.parse(readFileSync("src/config/orbitSignal.json", "utf8
 assert.equal(orbitProjects.length, orbitSignal.count);
 assert.equal(PROJECT_ORBIT_MEDIA.columns * PROJECT_ORBIT_MEDIA.rows, orbitProjects.length);
 assert.deepEqual(projectsData.map(project => project.slug), [
-  "magscan", "galactic-reborn", "folio-2026", "sparkball", "controller-configurator",
+  "magscan", "galactic-reborn", "folio-2026", "sparkball", "controller-configurator", "gears-of-war-edits",
 ]);
+assert.equal(CONFIG.projectFlight.TINTS.length, projectsData.length);
 assert.equal(projectsData[0].name, "MagScan - Warehouse Mobile App");
 assert.ok(projectsData[1].litepaper.startsWith("https://"));
 assert.equal(projectsData.filter(project => "litepaper" in project).length, 1);
@@ -33,7 +34,7 @@ for (const { preview, loop } of [...orbitProjects, PROJECT_ORBIT_MEDIA]) {
   assert(statSync(`public${preview}`).size > 0);
   assert(statSync(`public${loop}`).size > 0);
 }
-console.log("PASS: five featured projects share the hero with the Galactic Reborn litepaper.");
+console.log("PASS: all six featured projects appear once in the orbit, with the litepaper inside Galactic Reborn.");
 
 const intro = CONFIG.projectOrbit;
 const direction = Math.sign(intro.SPEED);

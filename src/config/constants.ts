@@ -1274,7 +1274,7 @@ export const CONFIG = {
     SETTLE_END: .25,
     HIDE_FROM: .565,
     HIDE_AT: .86,
-    TINTS: ["#467aff", "#967dff", "#ff4e62", "#ffa34c", "#e8493d"],
+    TINTS: ["#467aff", "#967dff", "#ff4e62", "#ffa34c", "#e8493d", "#73b5ad"],
   },
   projectPreview: {
     // The screenshots are 1600x1000.

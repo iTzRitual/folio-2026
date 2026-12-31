@@ -78,7 +78,8 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
       title: link.textContent.trim(), href: link.getAttribute('href')
     }));
   })()`);
-  assert.equal(projects.length, 5);
+  assert.equal(projects.length, 6);
+  assert.equal(projects.at(-1).slug, "gears-of-war-edits");
   assert.deepEqual(projects.map(p => p.href), fallbackProjects.map(p => p.href));
   const checkLink = async (expression, point = expression) => {
     const href = await evaluate(`(${expression}).getAttribute("href")`);

@@ -305,9 +305,10 @@ for (const active of [0, 4, 2, 1, 3]) {
     assert.ok(follow.cursor >= 0 && follow.cursor <= projectsData.length - 1);
     assert.ok(follow.heights.every(weight => weight >= 0 && weight <= 1));
 }
-moveIndex(follow, 4, 0, true);
-assert.equal(follow.cursor, 4);
-assert.deepEqual(follow.heights, [0, 0, 0, 0, 1]);
+const finalProject = projectsData.length - 1;
+moveIndex(follow, finalProject, 0, true);
+assert.equal(follow.cursor, finalProject);
+assert.deepEqual(follow.heights, projectsData.map((_, index) => Number(index === finalProject)));
 for (const [i, { id }] of listStudies.entries()) {
     assert.equal(listIndex(id), i);
     if (id === "plain") continue;
@@ -321,7 +322,7 @@ for (const [i, { id }] of listStudies.entries()) {
             assert.ok(index.inset + full.width + row.extra <= index.lane + 1e-6);
         }
         const motion = createListMotion();
-        for (const active of [0, 4, 2, 0, 1, 3, 4]) {
+        for (const active of [0, finalProject, 2, 0, 1, 3, 4, finalProject]) {
             moveIndex(motion, active, 1 / 30, false);
             let edge = -pitch / 2;
             for (const row of index.data) {
@@ -601,7 +602,7 @@ for (const x of [-1, -.4, 0, .4, 1]) {
     }
 }
 assert.equal(reel.length, projectsData.length);
-assert.deepEqual(reel.map(shot => shot.plates.length), [1,3,1,1,1]);
+assert.deepEqual(reel.map(shot => shot.plates.length), projectsData.map(item => item.slug === "galactic-reborn" ? 3 : 1));
 assert.equal(railModes.tide.gap, 0);
 assert.ok(RAIL.tide.neck + railModes.tide.depth < 1);
 for (const shot of reel) {
@@ -1075,7 +1076,8 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
     }
     const { projectStage: stage, sections, projectLineHeight: pitch } = layout;
     const { projects } = layout.sectionLines;
-    assert.equal(projects.length, 5);
+    assert.equal(projects.length, projectsData.length);
+    assert.equal(projects.at(-1), "Gears of War Edits");
     assert.equal(projects[1], "Galactic Reborn + Litepaper");
     assert.equal(projects.filter(label => label.includes("Litepaper")).length, 1);
     assert.equal(stage.travel, 0);
