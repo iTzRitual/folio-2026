@@ -2,6 +2,7 @@ import { SKATE_BOWL as bowl } from "@/config/skateBowl";
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import { outlines } from "@/lib/skate/alamosa";
 import { H, X, Z } from "@/lib/skate/klodzkoPlan";
+import { orientBowl } from "@/lib/skate/pipePlan";
 
 const { finish, pipe, drainage } = bowl;
 const worldX = (u: number) => X(pipe.x + u);
@@ -9,6 +10,7 @@ const worldZ = (w: number) => Z(pipe.z + w);
 
 export function bowlFinish(pen: CanvasRenderingContext2D) {
   pen.save();
+  orientBowl(pen);
   for (const outline of outlines) {
     const band = outline.map(([u, w], i, path) => {
       const [a, b] = path[Math.max(0, i - 1)];

@@ -3,7 +3,8 @@ export const ALAMOSA_DECK = 1.1;
 export const ALAMOSA_JOIN = -1.8;
 
 export const SKATE_PIPE = {
-  x: ALAMOSA_JOIN - 24.5, z: 16, radius: 2.7, floor: ALAMOSA_DECK - 2.65, length: 9.75,
+  x: -24.55, z: 14.72, clockwise: 5 * Math.PI / 180,
+  radius: 2.7, floor: ALAMOSA_DECK - 2.65, length: 9.75,
   shell: {
     thickness: .19, flare: .79, flareAngle: .74, opening: Math.PI / 4,
     windows: 8, rim: .23, rib: .226,

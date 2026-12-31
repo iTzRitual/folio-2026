@@ -4,7 +4,8 @@ import { KLODZKO as site } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
 import { apronHeight, outlines } from "@/lib/skate/alamosa";
 import { rampHeight, type Course, type ParkBox, type PlanPoint, type Ramp } from "@/lib/skate/course";
-import { boundary, bowlBase, H, perimeter, X, Z } from "@/lib/skate/klodzkoPlan";
+import { boundary, bowlBase, H, perimeter, Z } from "@/lib/skate/klodzkoPlan";
+import { bowlPoint } from "@/lib/skate/pipePlan";
 import { groundAt, surfaceRows } from "@/lib/skate/terrain";
 import { railSections } from "@/lib/skate/railSections";
 import { buildSkylight } from "./PipeGeometry";
@@ -18,14 +19,14 @@ class Model {
   private positions: number[] = [];
   private colors: number[] = [];
   private indices: number[] = [];
-  private projection = new Map<number, number>();
+  private projection = new Map<number, Vector3>();
   private tint = new Color();
 
-  add(v: Vector3, color: string, light = 1, projectZ?: number) {
+  add(v: Vector3, color: string, light = 1, project?: Vector3) {
     this.tint.set(color).multiplyScalar(light);
     this.colors.push(this.tint.r, this.tint.g, this.tint.b);
     const index = this.positions.push(v.x, v.y, v.z) / 3 - 1;
-    if (projectZ !== undefined) this.projection.set(index, projectZ);
+    if (project) this.projection.set(index, project);
     return index;
   }
 
@@ -99,10 +100,10 @@ class Model {
     const bounds = area ?? { ...site.bounds, front: Z(SKATE_BOWL.front) };
     const back = area?.back ?? site.alcove.back;
     for (let i = 0; i < normals.count; i++) {
-      const z = this.projection.get(i);
-      if (z !== undefined || normals.getY(i) > 0) {
-        uv[2 * i] = (this.positions[3 * i] - bounds.left) / (bounds.right - bounds.left);
-        uv[2 * i + 1] = (bounds.front - (z ?? this.positions[3 * i + 2])) / (bounds.front - back);
+      const projection = this.projection.get(i);
+      if (projection || normals.getY(i) > 0) {
+        uv[2 * i] = ((projection?.x ?? this.positions[3 * i]) - bounds.left) / (bounds.right - bounds.left);
+        uv[2 * i + 1] = (bounds.front - (projection?.z ?? this.positions[3 * i + 2])) / (bounds.front - back);
       }
       const light = 1.06 + normals.getX(i) * -.4 - normals.getZ(i) * .28;
       colors.setXYZ(i, colors.getX(i) * light, colors.getY(i) * light, colors.getZ(i) * light);
@@ -197,7 +198,8 @@ function surface(model: Model, ramp: Ramp, floor = 0, joins: Ramp[] = []) {
       const joint = spring.has(i);
       const top = y >= deck && !joint;
       const ao = MathUtils.lerp(shade, 1, MathUtils.smoothstep(y, deck - H(SKATE_BOWL.east), deck));
-      return model.add(new Vector3(x, y, z), top ? paint.deck : paint.bank, ao, joint ? z : undefined);
+      const point = new Vector3(x, y, z);
+      return model.add(point, top ? paint.deck : paint.bank, ao, joint ? point : undefined);
     });
     for (let i = 0; i < triangles.length; i += 3) {
       model.triangle(ids[triangles[i]], ids[triangles[i + 1]], ids[triangles[i + 2]]);
@@ -235,10 +237,8 @@ function gallerySlab(model: Model, { left, right, back, front, top, bottom }: No
 function hardware(model: Model, gallery: Model, course: Course) {
   const radius = H(site.coping);
   const offset = radius * .4;
-  const { pipe } = SKATE_BOWL;
   for (const path of outlines) {
-    const rim = path.map(([u, w]) =>
-      new Vector3(X(pipe.x + u), H(apronHeight(u, w)) - offset, Z(pipe.z + w)));
+    const rim = path.map(([u, w]) => vertex(bowlPoint(u, w), H(apronHeight(u, w)) - offset));
     model.pipe(rim, radius, paint.pipe);
   }
   for (const edge of course.edges!) {

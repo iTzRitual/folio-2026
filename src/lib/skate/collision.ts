@@ -80,7 +80,7 @@ export class DeckContacts {
       if (park.terrain) {
         resolveShell(b, hull, this.previous);
         const blocked = b.x !== x || b.z !== z;
-        if (resolveTerrain(park.terrain.surfaces, b, hull, this.previous)) {
+        if (resolveTerrain(park.terrain.surfaces, b, hull, this.previous, pass === 0)) {
           const prev = this.previous;
           if (blocked && pass === tuning.passes - 1 && prev.mode === "ride" && b.mode === "ride" &&
             !prev.ground && !b.ground) {

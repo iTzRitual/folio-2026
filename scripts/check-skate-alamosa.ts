@@ -12,7 +12,7 @@ import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import { BoardHull } from "@/lib/skate/hull";
 import { atDepth, bowlSeam, deckFront, H, X, Z } from "@/lib/skate/klodzkoPlan";
 import { createPark } from "@/lib/skate/park";
-import { ribs, skylight } from "@/lib/skate/pipePlan";
+import { bowlPoint, parkFrame, pipeFrame, ribs, skylight } from "@/lib/skate/pipePlan";
 import { supportPose } from "@/lib/skate/support";
 
 const park = createPark(false);
@@ -24,7 +24,12 @@ const glass = createSkylightGlass();
 const ray = new Raycaster();
 const { unit } = KLODZKO;
 const { pipe } = bowl;
-const east = (u: number) => X(pipe.x + u), south = (w: number) => Z(pipe.z + w);
+const cross = (angle: number) => new Vector3(
+  parkFrame.dx(0, -Math.sin(angle)), Math.cos(angle), parkFrame.dz(0, -Math.sin(angle)),
+);
+function atAxis(x: number) {
+  return new Vector3(parkFrame.x(x, skylight.z), skylight.centerY, parkFrame.z(x, skylight.z));
+}
 const field = park.ramps.find(r => r.field)!.field!;
 function near(actual: number, expected: number, tolerance = 1e-6) {
   assert(Math.abs(actual - expected) < tolerance, `${actual} vs ${expected}`);
@@ -58,7 +63,7 @@ for (let i = 1; i < 160; i++) {
 assert(!park.supported(X(bowl.left + .02), Z(bowl.front + .02)));
 for (const [u, w, depth] of [[-11.23, -4.2, 2.75], [11.97, -9.85, 2.54], [16.91, -.55, 3.42],
   [18.18, 8.44, -.305], [0, 0, 2.65], [9, 0, 2.74], [12, 0, 2.97], [14, 0, 3.36]]) {
-  near(bowl.deck - park.groundHeight(east(u), south(w)) / unit, depth, .046);
+  near(bowl.deck - park.groundHeight(...bowlPoint(u, w)) / unit, depth, .046);
 }
 const { triangles: indices, positions: vertices } = field;
 let area = 0;
@@ -75,7 +80,13 @@ for (let i = 1; i < bowlSeam.length; i++) {
   footprint += ((a + b) / 2 - X(bowl.left)) * (v - u);
 }
 near(area / (unit * unit), footprint / (unit * unit), 1e-5);
-for (const [u, w] of outlines[1]) assert(east(u) < atDepth(bowlSeam, south(w)) - H(.15));
+for (const path of outlines) for (const [u, w] of path) {
+  const [x, z] = bowlPoint(u, w);
+  assert(x > X(bowl.left + bowl.finish.rim) && x < atDepth(bowlSeam, z) - H(bowl.finish.rim));
+  assert(z > Z(bowl.finish.rim) && z < Z(bowl.front - bowl.finish.rim));
+  near(pipeFrame.x(x, z), skylight.x + H(u));
+  near(pipeFrame.z(x, z), skylight.z + H(w));
+}
 
 for (const { ramp, faces } of park.terrain!.surfaces) {
   if (!ramp.bowl) continue;
@@ -87,30 +98,32 @@ for (const { ramp, faces } of park.terrain!.surfaces) {
   }
 }
 for (const [i, rib] of ribs.entries()) {
-  ray.set(new Vector3(rib.center, skylight.centerY, skylight.z), new Vector3(0, 1, 0));
+  ray.set(atAxis(rib.center), new Vector3(0, 1, 0));
   const [hit] = ray.intersectObject(concrete);
   near(hit.distance, skylight.radius, H(.003));
   if (i === 0) continue;
-  ray.ray.origin.x = (ribs[i - 1].end + rib.start) / 2;
+  ray.ray.origin.copy(atAxis((ribs[i - 1].end + rib.start) / 2));
   assert.equal(ray.intersectObject(concrete).length, 0);
   for (let j = -11; j <= 11; j++) {
     const angle = pipe.shell.opening * j / 12;
-    ray.ray.direction.set(0, Math.cos(angle), -Math.sin(angle));
+    ray.ray.direction.copy(cross(angle));
     const [pane] = ray.intersectObject(glass);
     near(pane.distance, skylight.radius, H(.001));
   }
 }
-for (let u = -17.51; u < bowl.join - pipe.x; u += 1.143) for (let w = -15.377; w < 11.5; w += 1.149) {
-  const x = east(u), z = south(w);
+for (let u = bowl.left + .33; u < bowl.apron.side; u += 1.143) for (let w = .347; w < bowl.front; w += 1.149) {
+  const x = X(u), z = Z(w);
+  if (x > atDepth(bowlSeam, z)) continue;
+  const axial = pipeFrame.x(x, z);
   ray.set(new Vector3(x, 1, z), new Vector3(0, -1, 0));
   const hit = ray.intersectObjects([slab, concrete]).find(({ point }) =>
-    x < skylight.left || x > skylight.right || point.y < skylight.centerY);
+    axial < skylight.left || axial > skylight.right || point.y < skylight.centerY);
   assert(hit);
   near(hit.point.y, park.groundHeight(x, z), H(.002));
 }
 for (let i = 0; i < 96; i++) {
   const angle = i * Math.PI / 48;
-  ray.set(new Vector3(skylight.x, skylight.centerY, skylight.z), new Vector3(0, Math.cos(angle), -Math.sin(angle)));
+  ray.set(new Vector3(skylight.x, skylight.centerY, skylight.z), cross(angle));
   const [hit] = ray.intersectObject(concrete);
   assert(hit);
   near(hit.distance, skylight.radius, H(.001));
@@ -119,7 +132,7 @@ for (const sign of [-1, 1]) {
   const side = Math.acos((H(bowl.deck) - skylight.centerY) / skylight.radius);
   const [above, below] = [-.0005, .0005].map(offset => {
     const angle = sign * (side + offset);
-    ray.set(new Vector3(skylight.x, skylight.centerY, skylight.z), new Vector3(0, Math.cos(angle), -Math.sin(angle)));
+    ray.set(new Vector3(skylight.x, skylight.centerY, skylight.z), cross(angle));
     const [hit] = ray.intersectObject(concrete);
     near(hit.distance, skylight.radius, H(.001));
     return hit;
@@ -131,7 +144,7 @@ for (const sign of [-1, 1]) {
 }
 for (const u of [-4.875, -2, 0, 4.875]) for (let i = -46; i <= 46; i++) {
   const angle = i * Math.PI / 96;
-  near(park.groundHeight(east(u), south(pipe.radius * Math.sin(angle))),
+  near(park.groundHeight(...bowlPoint(u, pipe.radius * Math.sin(angle))),
     skylight.centerY - skylight.radius * Math.cos(angle), H(.007));
 }
 let perimeter = 0;
@@ -147,7 +160,8 @@ for (let i = 0; i < positions.count; i++) {
 const steel = new Color(KLODZKO.concrete.pipe);
 for (const path of outlines) {
   for (const [u, w] of path) {
-    const id = key(east(u), H(apronHeight(u, w) + KLODZKO.coping * .6), south(w));
+    const [x, z] = bowlPoint(u, w);
+    const id = key(x, H(apronHeight(u, w) + KLODZKO.coping * .6), z);
     assert(crowns.get(id)! > steel.r * .5, `Missing, split or dark coping at ${u}, ${w}`);
   }
   for (let i = 1; i < path.length; i++) perimeter += H(Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
@@ -164,11 +178,11 @@ for (const line of makeGrindLines(park).filter(line => line.ramp?.field)) {
 }
 near(length, perimeter, H(.08));
 
-function run(u: number, w: number, heading: number, speed: number) {
+function run(x: number, z: number, heading: number, speed: number) {
   const events: SkateEvent[] = [];
   const game = new SkateGame(park, event => events.push(event));
   const b = game.board;
-  const x = east(u), z = south(w), y = park.groundHeight(x, z);
+  const y = park.groundHeight(x, z);
   Object.assign(b, { x, y, z, ground: y, heading, yaw: heading, speed,
     vx: Math.cos(heading) * speed, vz: -Math.sin(heading) * speed });
   supportPose(park, b, heading, 0, 0, undefined, b.support);
@@ -177,10 +191,10 @@ function run(u: number, w: number, heading: number, speed: number) {
 }
 
 for (const sign of [-1, 1]) {
-  const { game, b } = run(sign < 0 ? 17.09 : -10.34, 0, sign < 0 ? Math.PI : 0, 0);
-  const target = east(sign < 0 ? -10.88 : 17);
+  const { game, b } = run(...bowlPoint(sign < 0 ? 17.09 : -10.34, 0), parkFrame.yaw + (sign < 0 ? Math.PI : 0), 0);
+  const target = skylight.x + H(sign < 0 ? -10.88 : 17);
   let i = 0;
-  while (sign * (target - b.x) > 0 && i++ < 620) {
+  while (sign * (target - pipeFrame.x(b.x, b.z)) > 0 && i++ < 620) {
     const { x, y, z } = b.support;
     game.update(SKATE.ride.tick);
     assert.equal(b.mode, "ride", `Across ${sign}, tick ${i}`);
@@ -189,7 +203,7 @@ for (const sign of [-1, 1]) {
   }
   assert(i < 620);
   for (const rib of ribs.slice(1, -1)) {
-    const { game, b, events } = run((rib.center - skylight.x) / unit, 0, sign * Math.PI / 2, 0);
+    const { game, b, events } = run(...bowlPoint((rib.center - skylight.x) / unit, 0), parkFrame.yaw + sign * Math.PI / 2, 0);
     let peak = b.y;
     for (let i = 0; i < 300; i++) {
       game.update(SKATE.ride.tick);
@@ -202,8 +216,8 @@ for (const sign of [-1, 1]) {
 const hull = new BoardHull();
 for (const lane of [1.2, 6.6, 7.35, 8.2, 13.7, 14.3, 16, 20]) for (const sign of [-1, 1]) {
   const seam = (atDepth(bowlSeam, Z(lane)) - X(0)) / unit;
-  const west = seam - (lane >= 16 ? .18 : 1.2), east = seam + 1.8;
-  const { game, b } = run((sign < 0 ? east : west) - pipe.x, lane - pipe.z, sign < 0 ? Math.PI : 0, .38);
+  const west = seam - (lane >= 13 ? .24 : 1.2), east = Math.min(1.14, seam + 1.8);
+  const { game, b } = run(X(sign < 0 ? east : west), Z(lane), sign < 0 ? Math.PI : 0, .38);
   const end = X(sign < 0 ? west : east);
   for (let i = 0; sign * (b.x - end) < 0 && i < 270; i++) {
     const { x, y, z } = b.support;

@@ -2,14 +2,13 @@ import { ShapeUtils, Vector2, Vector3 } from "three";
 import { SKATE_BOWL as bowl } from "@/config/skateBowl";
 import { apronHeight, bedHeight, outlines, sweep } from "./alamosa";
 import { bowlSeam, H, X, Z } from "./klodzkoPlan";
+import { bowlPoint, pipeFrame, skylight } from "./pipePlan";
 import type { PlanPoint } from "./course";
 
-const { pipe, sections, extension, grid } = bowl;
-const { x, z } = pipe;
+const { sections, extension, grid } = bowl;
 const corner: PlanPoint[] = [
-  [bowl.left - x, -z], [bowl.left - x, bowl.front - z],
-  ...bowlSeam.map(([a, b]): PlanPoint => [(a - X(x)) / H(1), (b - Z(z)) / H(1)]).reverse(),
-];
+  [X(bowl.left), Z(0)], [X(bowl.left), Z(bowl.front)], ...bowlSeam.slice().reverse(),
+].map(([x, z]) => [(pipeFrame.x(x, z) - skylight.x) / H(1), (pipeFrame.z(x, z) - skylight.z) / H(1)]);
 
 export function bowlMesh() {
   const local: Vector3[] = [];
@@ -64,7 +63,10 @@ export function bowlMesh() {
   const mouths = outlines.map(path => {
     const runs = path.map(section => {
       const profile = sweep(section);
-      const row = Array.from({ length: sections + 2 }, (_, i) => vertex(...profile(i / sections)));
+      const row = Array.from({ length: sections + 2 }, (_, i) => {
+        const t = i / sections;
+        return vertex(...profile(t < 1 ? 1 - (1 - t) ** 1.25 : t));
+      });
       const [u, w] = section;
       hole.push(vertex(u, apronHeight(u, w), w, true));
       return row;
@@ -83,7 +85,10 @@ export function bowlMesh() {
   strip(mouths[1][1], mouths[0][0]);
   fill(corner.map(([u, w]) => vertex(u, apronHeight(u, w), w, true)), hole, true);
 
-  const positions = local.map(v => v.set(X(x + v.x), H(v.y), Z(z + v.z)));
+  const positions = local.map(v => {
+    const [x, z] = bowlPoint(v.x, v.z);
+    return v.set(x, H(v.y), z);
+  });
   const pipeEdges = {
     near: [mouths[0][0].at(-1)!, mouths[1][1].at(-1)!],
     far: [mouths[0][1].at(-1)!, mouths[1][0].at(-1)!],

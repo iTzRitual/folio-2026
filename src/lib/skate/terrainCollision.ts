@@ -102,7 +102,7 @@ function fieldWall(field: TerrainField, p: Position, x: number, y: number, z: nu
   return { dx, dz, distance: -high * (ux * dx + uz * dz) };
 }
 
-export function resolveTerrain(surfaces: Surface[], b: SkateBoard, hull: BoardHull, previous: Position) {
+export function resolveTerrain(surfaces: Surface[], b: SkateBoard, hull: BoardHull, previous: Position, first: boolean) {
   const { support: p } = b;
   let moved = false;
   for (const { ramp, height, faces, ring } of surfaces) {
@@ -115,6 +115,7 @@ export function resolveTerrain(surfaces: Surface[], b: SkateBoard, hull: BoardHu
     const crossing = ramp.wheelPatch && b.mode === "ride" && contains(ramp.wheelPatch, b.x, b.z);
     const edge = crossing || contains(ramp, p.x, p.z) ? undefined : nearestBoundary(ring, p.x, p.z, hull);
     let lift = 0, nx = 0, nz = 0, ny = 0, side = 0;
+    let gap = first && seated && ramp.field && b.mode === "ride" && !edge ? Infinity : 0;
     for (let i = 0; i < hull.points.length; i += 3) {
       const x = p.x + hull.points[i], z = p.z + hull.points[i + 2], y = p.y + hull.points[i + 1];
       if (y >= height || !contains(ramp, x, z)) continue;
@@ -125,6 +126,11 @@ export function resolveTerrain(surfaces: Surface[], b: SkateBoard, hull: BoardHu
       }
       const { dx, dz, height: surface, slope } = rampSample(ramp, x, z);
       const rise = surface - y;
+      if (!lift && gap && -rise < gap) {
+        gap = Math.max(0, -rise);
+        nx = dx * slope;
+        nz = dz * slope;
+      }
       if (rise <= 1e-7) continue;
       if (edge) {
         const depth = ramp.bend?.edgeDepth?.(x, z, edge.nx, edge.nz) ?? edge.offset - x * edge.nx - z * edge.nz;
@@ -156,7 +162,15 @@ export function resolveTerrain(surfaces: Surface[], b: SkateBoard, hull: BoardHu
       nz = -gz * cos;
       ny = cos;
     }
-    if (lift <= 0) continue;
+    if (lift <= 0) {
+      if (gap > clearance && gap < Infinity) {
+        const settle = (gap - clearance) / (1 + nx * nx + nz * nz);
+        p.x += settle * nx;
+        p.y -= settle;
+        p.z += settle * nz;
+      }
+      continue;
+    }
     if (edge && side < lift) {
       nx = edge.nx;
       nz = edge.nz;

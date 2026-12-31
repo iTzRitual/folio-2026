@@ -9,7 +9,7 @@ export function bowlField(): TerrainField {
   if (cached) return cached;
   const { positions, triangles, pipeEdges } = bowlMesh();
   const pitch = H(bowl.cell), left = X(bowl.left), back = Z(0), rim = H(bowl.deck);
-  const width = Math.ceil((X(bowl.join) - left) / pitch) + 1;
+  const width = Math.ceil((X(bowl.apron.side) - left) / pitch) + 1;
   const height = Math.ceil(H(bowl.front) / pitch) + 1;
   const cells = Array.from({ length: width * height }, (): number[] => []);
   const column = (x: number) => Math.floor((x - left) / pitch);

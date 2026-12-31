@@ -1,9 +1,7 @@
 import { MathUtils, Vector3 } from "three";
 import { SKATE } from "@/config/skate";
-import { KLODZKO } from "@/config/skateKlodzko";
-import { SKATE_BOWL } from "@/config/skateBowl";
-import { X } from "./klodzkoPlan";
 import { SKATE_PIPE } from "@/config/skatePipe";
+import { deckFront } from "./klodzkoPlan";
 import { BowlCamera } from "./pipeCamera";
 import type { SkateBoard } from "./game";
 import { contains, insideSolid, rampHeight, type Park } from "./park";
@@ -66,7 +64,7 @@ export class SkateCamera {
   }
 
   private front(x: number) {
-    return this.park.terrain && x > X(SKATE_BOWL.join) ? KLODZKO.bounds.front : this.park.bounds.front;
+    return this.park.terrain ? deckFront(x) : this.park.bounds.front;
   }
 
   private approach(b: SkateBoard, dt: number, snap: boolean) {

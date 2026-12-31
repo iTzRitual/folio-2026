@@ -11,6 +11,30 @@ export const skylight = {
   left: X(x - length / 2), right: X(x + length / 2),
 };
 
+function frame(yaw: number) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const dx = (u: number, w: number) => c * u + s * w;
+  const dz = (u: number, w: number) => c * w - s * u;
+  return {
+    yaw, dx, dz,
+    x: (u: number, w: number) => skylight.x + dx(u - skylight.x, w - skylight.z),
+    z: (u: number, w: number) => skylight.z + dz(u - skylight.x, w - skylight.z),
+  };
+}
+
+export const pipeFrame = frame(pipe.clockwise);
+export const parkFrame = frame(-pipe.clockwise);
+
+export function bowlPoint(u: number, w: number): [number, number] {
+  return [skylight.x + H(parkFrame.dx(u, w)), skylight.z + H(parkFrame.dz(u, w))];
+}
+
+export function orientBowl(pen: CanvasRenderingContext2D) {
+  pen.translate(skylight.x, skylight.z);
+  pen.rotate(pipe.clockwise);
+  pen.translate(-skylight.x, -skylight.z);
+}
+
 export function shellThickness(angle: number) {
   const foot = MathUtils.smoothstep(Math.abs(angle), Math.PI / 2 - shell.flareAngle, Math.PI / 2);
   return H(shell.thickness + foot * shell.flare);

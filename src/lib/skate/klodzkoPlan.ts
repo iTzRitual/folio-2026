@@ -193,9 +193,13 @@ export const returnWall: Profile = Array.from({ length: 41 }, (_, i) => {
 });
 
 const landing = X(bowl.join), lip = X(bowl.join + bowl.apron.straight), endX = X(site.plaza.left);
+const side = X(bowl.apron.side);
+const apronCut: PlanPoint[] = [
+  [Z(depth), landing], [Z(bowl.apron.knee[1]), X(bowl.apron.knee[0])], [Z(bowl.front), side],
+];
 export const bowlSeam: PlanPoint[] = [
   ...westRim.map(([x, z]): PlanPoint => [landing + (x - westRim[0][0]), z]),
-  [landing, Z(bowl.front)],
+  ...apronCut.slice(1).map(([z, x]): PlanPoint => [x, z]),
 ];
 const shoulder: PlanPoint[] = Array.from({ length: bowl.apron.steps + 1 }, (_, i) => {
   const t = i / bowl.apron.steps;
@@ -209,7 +213,11 @@ export function deckFront(x: number) {
 }
 
 const turn: PlanPoint[] = returnWall.map(([u, h]): PlanPoint => [H(h), X(west.at(u, depth))]).reverse();
-const stations = Array.from(new Set([landing, ...turn.map(([, x]) => x), ...shoulder.map(([, x]) => x)])).sort((a, b) => a - b);
+export function apronFront(x: number) {
+  return x < side ? atDepth(apronCut, x) : deckFront(x);
+}
+
+const stations = Array.from(new Set([...apronCut, ...turn, ...shoulder].map(([, x]) => x))).sort((a, b) => a - b);
 export const apronProfile: Profile = stations.filter(x => x <= turn.at(-1)![1])
   .map(x => [x, x <= turn[0][1] ? H(hip.height) : atDepth(turn, x)]);
 
@@ -262,11 +270,11 @@ export function stripBox(profile: Profile, bend: Bend) {
 }
 
 export const bowlBase: PlanPoint[] = [
-  [site.bounds.left, origin.z], [site.bounds.left, Z(bowl.front)], point(bowl.join, bowl.front), point(bowl.join, 0),
+  [site.bounds.left, origin.z], [site.bounds.left, Z(bowl.front)], [side, Z(bowl.front)], [side, origin.z],
 ];
 
 export const boundary: PlanPoint[] = [
-  point(bowl.join, 0), ...stations.map((x): PlanPoint => [x, deckFront(x)]),
+  [side, origin.z], ...stations.filter(x => x >= side).map((x): PlanPoint => [x, deckFront(x)]),
   point(alcove.deckEnd, depth), point(alcove.deckEnd, 0),
 ];
 

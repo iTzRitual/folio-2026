@@ -11,7 +11,7 @@ import { SkateGame } from "@/lib/skate/game";
 import { boundary, H, X, Z } from "@/lib/skate/klodzkoPlan";
 import { createDeskCamera, createOverview } from "@/lib/skate/overview";
 import { createPark } from "@/lib/skate/park";
-import { ribs, shellThickness, skylight } from "@/lib/skate/pipePlan";
+import { parkFrame, pipeFrame, ribs, shellThickness, skylight } from "@/lib/skate/pipePlan";
 import { spawnBoard } from "@/lib/skate/ride";
 
 const { x, z, centerY, left, right, radius } = skylight;
@@ -25,9 +25,14 @@ const b = spawnBoard(park);
 const anchor = new Vector3(), sample = new Vector3(), up = new Vector3();
 const extent = radius + shellThickness(Math.PI / 2);
 
+function worldPoint(u: number, height: number, w: number) {
+  return new Vector3(parkFrame.x(u, w), height, parkFrame.z(u, w));
+}
+
 function clear(point: Vector3) {
-  if (point.x < left || point.x > right) return true;
-  const dy = point.y - centerY, dz = point.z - z;
+  const x = pipeFrame.x(point.x, point.z);
+  if (x < left || x > right) return true;
+  const dy = point.y - centerY, dz = pipeFrame.z(point.x, point.z) - z;
   const r = Math.hypot(dy, dz);
   if (r < radius || r > extent) return true;
   return dy >= 0 && r > radius + shellThickness(Math.atan2(dz, dy));
@@ -41,12 +46,12 @@ function checkLens(view: PerspectiveCamera, approach: boolean) {
     const p = sample.copy(anchor).project(view);
     assert(Math.abs(p.x) < .8 && Math.abs(p.y) < .8 && Math.abs(p.z) < 1, label + " framing");
     assert(up.set(0, 1, 0).applyQuaternion(view.quaternion).y > 0, label + " horizon");
-    if (direction) assert((b.x - view.position.x) * direction > H(1), label + " leading camera");
-    if (direction < 0 && b.z === z && b.x >= x + H(12)) {
-      const rim = sample.set(right, centerY + radius + shellThickness(0), z).project(view);
+    if (direction) assert(pipeFrame.dx(b.x - view.position.x, b.z - view.position.z) * direction > H(1), label + " leading camera");
+    if (direction < 0 && Math.abs(pipeFrame.z(b.x, b.z) - z) < 1e-8 && pipeFrame.x(b.x, b.z) >= x + H(12)) {
+      const rim = worldPoint(right, centerY + radius + shellThickness(0), z).project(view);
       assert(rim.y > 0 && rim.y < .96, label + " arch");
       for (const edge of [-radius, radius])
-        assert(Math.abs(sample.set(right, centerY, z + edge).project(view).x) < .96, label + " mouth");
+        assert(Math.abs(worldPoint(right, centerY, z + edge).project(view).x) < .96, label + " mouth");
     }
     for (let i = 0; i <= 48; i++) {
       const t = i / 48;
@@ -97,9 +102,11 @@ for (const sign of [-1, 1]) {
     const count = Math.ceil(H(Math.abs(start) + distance) / (dt * cruise));
     for (let i = 0; i <= count; i++) {
       const u = start + (sign * distance - start) * i / count;
-      const y = field.sample(x + H(u), z + offset).height;
-      Object.assign(b, { mode: "ride", x: x + H(u), y, z: z + offset, ground: y,
-        speed: cruise, vx: sign * cruise, vy: 0, vz: 0, heading: sign > 0 ? 0 : Math.PI });
+      const pos = worldPoint(x + H(u), 0, z + offset);
+      const y = field.sample(pos.x, pos.z).height;
+      Object.assign(b, { mode: "ride", x: pos.x, y, z: pos.z, ground: y, speed: cruise,
+        vx: parkFrame.dx(sign * cruise, 0), vy: 0, vz: parkFrame.dz(sign * cruise, 0),
+        heading: parkFrame.yaw + (sign > 0 ? 0 : Math.PI) });
       anchor.set(b.x, y + BOARD_SHAPE.clearance, b.z);
       frame(`line ${sign} ${offset} ${i}`, sign);
     }
@@ -110,9 +117,11 @@ for (const sign of [-1, 1]) {
       const angle = sign * i * Math.PI / 60;
       const s = Math.sin(angle), c = Math.cos(angle);
       const y = centerY - radius * c;
-      Object.assign(b, { mode: "loop", x: rib.center, y, z: z + radius * s, ground: y, heading: -sign * Math.PI / 2,
-        vx: 0, vy: sign * s * cruise, vz: sign * c * cruise, speed: cruise });
-      anchor.set(b.x, y + c * BOARD_SHAPE.clearance, b.z - s * BOARD_SHAPE.clearance);
+      const pos = worldPoint(rib.center, y, z + radius * s);
+      const v = sign * c * cruise;
+      Object.assign(b, { mode: "loop", x: pos.x, y, z: pos.z, ground: y, heading: parkFrame.yaw - sign * Math.PI / 2,
+        vx: parkFrame.dx(0, v), vy: sign * s * cruise, vz: parkFrame.dz(0, v), speed: cruise });
+      anchor.copy(worldPoint(rib.center, y + c * BOARD_SHAPE.clearance, z + s * (radius - BOARD_SHAPE.clearance)));
       frame(`loop ${sign} ${rib.center} ${i}`);
     }
   }
@@ -120,23 +129,23 @@ for (const sign of [-1, 1]) {
 
 for (const speed of [0, cruise]) {
   const run = new SkateGame({ ...park, spawn: bowlStart("entry")! }, () => {});
-  Object.assign(run.board, { speed, vx: -speed });
+  Object.assign(run.board, { speed, vx: parkFrame.dx(-speed, 0), vz: parkFrame.dz(-speed, 0) });
   run.input.set("up", true);
   const frame = cameras(true);
-  for (let i = 0; i < 180 && run.board.x > x + H(14); i++) {
+  for (let i = 0; i < 180 && pipeFrame.x(run.board.x, run.board.z) > x + H(14); i++) {
     Object.assign(b, run.board);
     anchor.copy(b.support);
     frame(`Kłodzko drop ${speed} ${i}`);
     run.update(dt);
   }
-  assert(run.board.x <= x + H(14));
+  assert(pipeFrame.x(run.board.x, run.board.z) <= x + H(14));
 }
 
 for (const aspect of [320 / 940, 390 / 844, 16 / 9]) {
   const view = new PerspectiveCamera(aspect > 1 ? 50 : 75, aspect, .01, 100);
   createOverview()(view, world, 1);
   view.updateMatrixWorld();
-  for (const [px, pz] of [...boundary, [X(bowl.join), Z(bowl.front)], [X(bowl.left), Z(bowl.front)]]) {
+  for (const [px, pz] of [...boundary, [X(bowl.apron.side), Z(bowl.front)], [X(bowl.left), Z(bowl.front)]]) {
     const p = sample.set(px, H(bowl.deck), pz).project(view);
     assert(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) < 1);
   }

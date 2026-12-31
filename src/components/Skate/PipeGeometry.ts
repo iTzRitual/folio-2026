@@ -3,10 +3,10 @@ import { KLODZKO } from "@/config/skateKlodzko";
 import { ALAMOSA_DECK, SKATE_PIPE } from "@/config/skatePipe";
 import type { TerrainField } from "@/lib/skate/course";
 import { H } from "@/lib/skate/klodzkoPlan";
-import { ribs, shellThickness, skylight } from "@/lib/skate/pipePlan";
+import { orientBowl, parkFrame, pipeFrame, ribs, shellThickness, skylight } from "@/lib/skate/pipePlan";
 
 type Model = {
-  add(point: Vector3, color: string, light?: number, projectZ?: number): number;
+  add(point: Vector3, color: string, light?: number, project?: Vector3): number;
   triangle(a: number, b: number, c: number): void;
   quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: string, shade?: number): void;
 };
@@ -19,7 +19,8 @@ const side = Math.acos((H(ALAMOSA_DECK) - centerY) / radius);
 function point(angle: number, axial: number, depth = 0) {
   const r = radius + depth * shellThickness(angle);
   const y = Math.max(H(ALAMOSA_DECK), centerY + r * Math.cos(angle));
-  return new Vector3(axial, y, axis - r * Math.sin(angle));
+  const z = axis - r * Math.sin(angle);
+  return new Vector3(parkFrame.x(axial, z), y, parkFrame.z(axial, z));
 }
 
 export function buildSkylight(model: Model, ids: number[], edges: TerrainField["pipeEdges"]) {
@@ -29,13 +30,14 @@ export function buildSkylight(model: Model, ids: number[], edges: TerrainField["
     const color = inner ? paint.bank : paint.deck;
     const near = inner && a === -side;
     const far = inner && b === side;
-    const projectZ = near || far ? point(near ? a : b, axial).z : undefined;
+    const startProjection = near || far ? point(near ? a : b, axial) : undefined;
+    const endProjection = near || far ? point(near ? a : b, end) : undefined;
     let left = 0, right = 0;
     for (let i = 0; i <= count; i++) {
       const angle = MathUtils.lerp(a, b, i / count);
       const joint = near && !i ? edges.near : far && i === count ? edges.far : null;
-      const u = joint ? ids[joint[0]] : model.add(point(angle, inner ? axial : end, depth), color, 1, projectZ);
-      const v = joint ? ids[joint[1]] : model.add(point(angle, inner ? end : axial, depth), color, 1, projectZ);
+      const u = joint ? ids[joint[0]] : model.add(point(angle, inner ? axial : end, depth), color, 1, startProjection);
+      const v = joint ? ids[joint[1]] : model.add(point(angle, inner ? end : axial, depth), color, 1, endProjection);
       if (i) {
         model.triangle(left, u, v);
         model.triangle(left, v, right);
@@ -97,7 +99,8 @@ export function skylightPanes() {
         const k = vertices.length / 3;
         for (const x of outer ? [b, a] : [a, b]) {
           point(angle, x, outer).toArray(vertices, vertices.length);
-          normals.push(0, sign * Math.cos(angle), -sign * Math.sin(angle));
+          const across = -sign * Math.sin(angle);
+          normals.push(parkFrame.dx(0, across), sign * Math.cos(angle), parkFrame.dz(0, across));
           uv.push(x === a ? 0 : 1, j / count);
         }
         if (j) faces.push(k - 2, k, k + 1, k - 2, k + 1, k - 1);
@@ -114,15 +117,17 @@ export function skylightPanes() {
 
 export function paintSkylight(pen: CanvasRenderingContext2D) {
   const casts = H(SKATE_PIPE.shell.thickness);
-  const reach = shadow.z * .37;
+  const reach = pipeFrame.dz(shadow.x, shadow.z) * .37;
+  const drift = pipeFrame.dx(shadow.x, shadow.z);
   const diagonal = 1 + reach * reach;
   const light = (z: number) => {
     const y = -Math.sqrt(Math.max(0, radius * radius - z * z));
     const a = z * reach - y;
     const h = (a + Math.sqrt(a * a + diagonal * ((radius + casts) ** 2 - radius * radius))) / diagonal;
-    return { dx: shadow.x * h, solid: Math.abs(z - h * reach) >= (radius + casts) * Math.sin(opening) };
+    return { dx: drift * h, solid: Math.abs(z - h * reach) >= (radius + casts) * Math.sin(opening) };
   };
   pen.save();
+  orientBowl(pen);
   const falloff = pen.createLinearGradient(0, axis - radius, 0, axis + radius);
   for (let i = 0; i <= segments; i++) {
     const t = i / segments;

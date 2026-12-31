@@ -4,7 +4,7 @@ import { SKATE_PIPE } from "@/config/skatePipe";
 import { BOARD_SHAPE as board } from "@/config/skateSupport";
 import type { SkateInput } from "./input";
 import type { Park } from "./park";
-import { skylight } from "./pipePlan";
+import { parkFrame, pipeFrame, skylight } from "./pipePlan";
 import { angleTo, ride, type SkateBoard } from "./ride";
 
 const { ride: tuning, shell } = SKATE_PIPE;
@@ -17,15 +17,18 @@ const alignAt = Math.PI - shell.opening - Math.asin(board.halfLength / radius);
 const rake = Math.atan2(board.rearY - board.frontY, board.front - board.rear);
 const spin = new Matrix4(), tilt = new Matrix4(), orientation = new Euler();
 
-function seat(b: SkateBoard, angle: number, heading: number) {
+function seat(b: SkateBoard, angle: number, stance: number) {
   const { support } = b;
+  const heading = b.heading + pipeFrame.yaw + stance;
   const reach = board.front * Math.abs(Math.sin(heading)) + board.halfWidth * Math.abs(Math.cos(heading));
   const wheel = radius - board.radius;
   const lift = board.clearance + wheel - Math.sqrt(wheel * wheel - reach * reach);
-  support.x = b.x;
+  const offset = -Math.sin(angle) * lift;
+  support.x = b.x + parkFrame.dx(0, offset);
   support.y = b.y + Math.cos(angle) * lift;
-  support.z = b.z - Math.sin(angle) * lift;
-  spin.makeRotationX(-angle).multiply(tilt.makeRotationY(heading)).multiply(tilt.makeRotationZ(rake));
+  support.z = b.z + parkFrame.dz(0, offset);
+  spin.makeRotationY(parkFrame.yaw).multiply(tilt.makeRotationX(-angle))
+    .multiply(tilt.makeRotationY(heading)).multiply(tilt.makeRotationZ(rake));
   orientation.setFromRotationMatrix(spin, "YZX");
   b.yaw = support.yaw = orientation.y;
   b.pitch = support.pitch = orientation.z;
@@ -35,7 +38,6 @@ function seat(b: SkateBoard, angle: number, heading: number) {
 export class PipeRide {
   private angle: number;
   private speed: number;
-  private readonly start: number;
   private readonly track: number;
   private readonly slip: number;
   private returning = false;
@@ -43,27 +45,28 @@ export class PipeRide {
   private slope = 0;
 
   static enter(b: SkateBoard, park: Park, stance: number) {
-    if (!park.terrain || b.mode !== "ride" || b.sliding || b.braking ||
-      b.x < laneMin || b.x > laneMax ||
-      Math.abs(b.vz) < tuning.load * Math.cos(tuning.cone) || Math.abs(b.vx) > Math.abs(b.vz)) return null;
-    const direction = Math.sign(b.vz);
-    const across = (b.z - z) * direction;
+    if (!park.terrain || b.mode !== "ride" || b.sliding || b.braking) return null;
+    const x = pipeFrame.x(b.x, b.z);
+    if (x < laneMin || x > laneMax) return null;
+    const vx = pipeFrame.dx(b.vx, b.vz), vz = pipeFrame.dz(b.vx, b.vz);
+    if (Math.abs(vz) < tuning.load * Math.cos(tuning.cone) || Math.abs(vx) > Math.abs(vz)) return null;
+    const direction = Math.sign(vz);
+    const across = (pipeFrame.z(b.x, b.z) - z) * direction;
     if (across < 0 || across > radius * Math.sin(tuning.cone) ||
-      -direction * Math.sin(b.heading) < Math.cos(tuning.cone) ||
+      -direction * Math.sin(b.heading + pipeFrame.yaw) < Math.cos(tuning.cone) ||
       Math.abs(Math.hypot(across, centerY - b.ground) - radius) > SKATE_COLLISION.skin ||
       b.ground >= centerY || Math.abs(b.y - b.ground) > SKATE_COLLISION.step) return null;
     const angle = Math.asin(across / radius);
-    const slope = b.vx / Math.hypot(b.vz, b.vy);
-    const control = b.x + slope * (alignAt - angle) * radius / 3;
+    const slope = vx / Math.hypot(vz, b.vy);
+    const control = x + slope * (alignAt - angle) * radius / 3;
     if (control < laneMin || control > laneMax) return null;
-    return new PipeRide(b, stance, direction, angle, slope);
+    return new PipeRide(b, stance, x, direction, angle, slope);
   }
 
-  private constructor(b: SkateBoard, stance: number, private readonly direction: number,
+  private constructor(b: SkateBoard, stance: number, private readonly start: number, private readonly direction: number,
     private readonly entry: number, private readonly entrySlope: number) {
-    this.start = b.x;
-    this.track = clamp(b.x + entrySlope * (alignAt - entry) * radius / 2, laneMin, laneMax);
-    this.slip = angleTo(Math.atan2(-direction, entrySlope), b.heading);
+    this.track = clamp(start + entrySlope * (alignAt - entry) * radius / 2, laneMin, laneMax);
+    this.slip = angleTo(Math.atan2(-direction, entrySlope), b.heading + pipeFrame.yaw);
     this.angle = entry;
     this.speed = Math.min(tuning.speed, b.speed);
     b.mode = "loop";
@@ -90,28 +93,31 @@ export class PipeRide {
 
   private place(b: SkateBoard, stance: number, previousAngle = this.angle) {
     const { angle, speed, direction } = this;
-    const { x, slope } = this.line(b.x, previousAngle);
+    const { x, slope } = this.line(pipeFrame.x(b.x, b.z), previousAngle);
     this.slope = slope;
     const along = speed / Math.hypot(1, slope);
     const s = Math.sin(angle), c = Math.cos(angle);
-    b.x = x;
+    const across = z + direction * radius * s;
+    const vx = along * slope, vz = direction * along * c;
+    b.x = parkFrame.x(x, across);
     b.y = b.ground = centerY - radius * c;
-    b.z = z + direction * radius * s;
-    b.vx = along * slope;
+    b.z = parkFrame.z(x, across);
+    b.vx = parkFrame.dx(vx, vz);
     b.vy = along * s;
-    b.vz = direction * along * c;
+    b.vz = parkFrame.dz(vx, vz);
     b.speed = Math.abs(speed);
     const slip = this.slip * (1 - smoothstep(angle, this.entry, alignAt));
-    b.heading += angleTo(b.heading, Math.atan2(-direction, slope) + slip);
-    seat(b, direction * angle, b.heading + stance);
+    b.heading += angleTo(b.heading, Math.atan2(-direction, slope) + slip + parkFrame.yaw);
+    seat(b, direction * angle, stance);
+    return along;
   }
 
   static recover(b: SkateBoard, stance: number, time: number, loop: PipeRide) {
     const fall = Math.max(0, b.y - b.ground);
     const remaining = (b.vy + Math.sqrt(b.vy ** 2 + 2 * ride.gravity * fall)) / ride.gravity;
     const t = smoothstep(time / (time + remaining), 0, 1);
-    const landingAngle = Math.atan2(b.z - z, centerY - b.ground);
-    seat(b, lerp(loop.direction * loop.angle, landingAngle, t), b.heading + stance);
+    const landingAngle = Math.atan2(pipeFrame.z(b.x, b.z) - z, centerY - b.ground);
+    seat(b, lerp(loop.direction * loop.angle, landingAngle, t), stance);
   }
 
   advance(b: SkateBoard, input: SkateInput, stance: number) {
@@ -132,13 +138,13 @@ export class PipeRide {
     const exit = this.returning && this.angle <= this.entry;
     const finish = this.angle >= tau;
     this.angle = clamp(this.angle, this.entry, tau);
-    this.place(b, stance, angle);
+    const along = this.place(b, stance, angle);
     if (exit || finish) {
       b.mode = "ride";
       b.braking = false;
       return finish ? "complete" : "exit";
     }
-    const normal = b.vz ** 2 + b.vy ** 2 + radius * gravity * Math.cos(this.angle);
+    const normal = along ** 2 + radius * gravity * Math.cos(this.angle);
     if (normal < 0) return "release";
   }
 }

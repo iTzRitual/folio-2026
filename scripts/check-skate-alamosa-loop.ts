@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { Euler, Quaternion, Vector3 } from "three";
 import { SKATE } from "@/config/skate";
 import { ALAMOSA_DECK, SKATE_PIPE } from "@/config/skatePipe";
-import type { Point } from "@/lib/skate/course";
+import { BOARD_SHAPE } from "@/config/skateSupport";
+import type { Bend, Point } from "@/lib/skate/course";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import { BoardHull } from "@/lib/skate/hull";
-import { H } from "@/lib/skate/klodzkoPlan";
+import { H, stripBox } from "@/lib/skate/klodzkoPlan";
 import { createPark } from "@/lib/skate/park";
 import { resolveShell } from "@/lib/skate/pipeContact";
-import { ribs, shellThickness, skylight } from "@/lib/skate/pipePlan";
+import { parkFrame, pipeFrame, ribs, shellThickness, skylight } from "@/lib/skate/pipePlan";
 
 const { x, z, left, right, radius, centerY, floor } = skylight;
 const { tick, cruise } = SKATE.ride;
@@ -16,36 +17,46 @@ const { shell, ride } = SKATE_PIPE;
 const coping = H(ALAMOSA_DECK);
 assert(Math.abs(centerY - coping - H(.05)) < 1e-7);
 assert(Math.abs(coping - floor - H(2.65)) < 1e-7);
-const bounds = { left: left - radius, right: right + radius, back: z - radius, front: z + radius };
+const ends = [left - radius, right + radius];
+const bend: Bend = {
+  frame: (px, pz) => ({ u: pipeFrame.z(px, pz), dx: parkFrame.dx(0, 1), dz: parkFrame.dz(0, 1) }),
+  includes(px, pz) {
+    const u = pipeFrame.x(px, pz);
+    return u >= ends[0] && u <= ends[1] && Math.abs(pipeFrame.z(px, pz) - z) <= radius;
+  },
+  rows: w => ends.map(u => [parkFrame.x(u, w), parkFrame.z(u, w)] as const),
+};
 const profile = Array.from({ length: 2 * shell.segments + 1 }, (_, i): Point => {
   const angle = Math.PI / 2 * (i / shell.segments - 1);
   return [z + radius * Math.sin(angle), centerY - radius * Math.cos(angle)];
 });
+const bounds = stripBox(profile, bend);
 const park = createPark(false, 0, () => ({
-  bounds, spawn: { x, z, yaw: 0 }, rails: [], gaps: [], boosts: [],
+  bounds, spawn: { x, z, yaw: parkFrame.yaw }, rails: [], gaps: [], boosts: [],
   onTerrain: () => true, supported: () => true, wallRide: () => false,
-  ramps: [{ ...bounds, axis: "z", kind: "bank", bowl: true, profile, base: profile.map(() => 0), drop: 0 }],
+  ramps: [{ ...bounds, axis: "z", kind: "bank", bowl: true, bend, profile, base: profile.map(() => 0), drop: 0 }],
 }));
 
-function start(px: number, heading: number, speed: number) {
+function start(px: number, heading: number, speed: number, pz = z) {
   const events: SkateEvent[] = [];
-  const game = new SkateGame(park, event => events.push(event));
+  const spawn = { x: parkFrame.x(px, pz), z: parkFrame.z(px, pz), yaw: heading + parkFrame.yaw };
+  const game = new SkateGame({ ...park, spawn }, event => events.push(event));
   const { board, input } = game;
-  Object.assign(board, { x: px, y: floor, ground: floor, heading, yaw: heading, speed,
-    vx: speed * Math.cos(heading), vz: -speed * Math.sin(heading) });
-  Object.assign(board.support, { x: px, yaw: heading });
+  board.speed = speed;
+  board.vx = speed * Math.cos(spawn.yaw);
+  board.vz = -speed * Math.sin(spawn.yaw);
   return { game, board, input, events };
 }
 
 for (const sign of [-1, 1]) {
   const { game, board, input, events } = start(sign > 0 ? left - H(1) : right + H(1), sign > 0 ? 0 : Math.PI, 0);
   input.set("up", true);
-  for (let i = 0; i < 300 && sign * (board.x - x) <= right - x; i++) {
+  for (let i = 0; i < 300 && sign * (pipeFrame.x(board.x, board.z) - x) <= right - x; i++) {
     game.update(tick);
     assert.equal(board.mode, "ride");
-    assert(Math.abs(board.y - floor) < 1e-6 && Math.abs(board.z - z) < H(.01));
+    assert(Math.abs(board.y - floor) < 1e-6 && Math.abs(pipeFrame.z(board.x, board.z) - z) < H(.01));
   }
-  assert(sign * (board.x - x) > right - x);
+  assert(sign * (pipeFrame.x(board.x, board.z) - x) > right - x);
   assert(!events.length);
 }
 
@@ -72,36 +83,41 @@ function lap(px: number, sign: number, speed: number, carve = false) {
       if (track !== undefined) break;
       continue;
     }
+    const u = pipeFrame.x(b.x, b.z), w = pipeFrame.z(b.x, b.z) - z;
     if (track === undefined) {
-      assert(b.vz * sign > 0);
-      track = b.x;
+      assert(pipeFrame.dz(b.vx, b.vz) * sign > 0);
+      track = u;
     }
     assert(!game.saveCheckpoint());
-    assert(b.x >= left && b.x <= right);
-    assert(Math.abs(Math.hypot(b.z - z, b.y - centerY) - radius) < 1e-7);
+    assert(u >= left && u <= right);
+    assert(Math.abs(Math.hypot(w, b.y - centerY) - radius) < 1e-7);
+    assert(Math.abs(w * pipeFrame.dz(b.vx, b.vz) + (b.y - centerY) * b.vy) < 1e-7);
+    assert(Math.abs(pipeFrame.x(p.x, p.z) - u) < 1e-7);
     assert(Math.abs(b.speed - Math.hypot(b.vx, b.vy, b.vz)) < 1e-7);
     hull.update(p);
     for (let i = 0; i < hull.points.length; i += 3) {
-      const r = Math.hypot(p.y + hull.points[i + 1] - centerY, p.z + hull.points[i + 2] - z);
+      const across = pipeFrame.z(p.x + hull.points[i], p.z + hull.points[i + 2]) - z;
+      const r = Math.hypot(p.y + hull.points[i + 1] - centerY, across);
       assert(r <= radius + .00005);
     }
     if (b.y > centerY + radius * Math.cos(shell.opening)) {
-      if (!carve) assert(Math.abs(b.x - px) < 1e-7);
-      assert(Math.abs(b.vx) < 1e-7);
+      if (!carve) assert(Math.abs(u - px) < 1e-7);
+      assert(Math.abs(pipeFrame.dx(b.vx, b.vz)) < 1e-7);
       if (b.y > centerY + radius * .99) {
         assert(new Vector3(0, 1, 0).applyQuaternion(rotation).y < -.98);
         inverted = true;
       }
     }
     if (inverted && b.y < centerY && b.vy < 0) {
-      assert((b.z - z) * sign < 0);
+      assert(w * sign < 0);
       descending = true;
     }
   }
   assert(inverted && descending);
   assert.equal(b.mode, "ride");
-  assert(Math.abs(b.y - floor) < 1e-7 && Math.abs(b.z - z) < 1e-7 && b.vz * sign > 0);
-  if (carve) assert(b.vx * sign < 0);
+  assert(Math.abs(b.y - floor) < 1e-7 && Math.abs(pipeFrame.z(b.x, b.z) - z) < 1e-7);
+  assert(pipeFrame.dz(b.vx, b.vz) * sign > 0);
+  if (carve) assert(pipeFrame.dx(b.vx, b.vz) * sign < 0);
   assert.deepEqual(events.filter(e => e.type === "trick"), [{ type: "trick", name: "Skylight Loop", points: ride.points }]);
   assert(events.some(e => e.type === "land"));
 }
@@ -118,7 +134,7 @@ for (const sign of [-1, 1]) {
 
 for (const test of ["slow", "rollback", "brake", "release"] as const) {
   const speed = { slow: .12, rollback: .3, brake: cruise, release: .64 }[test];
-  const { game, board: b, input, events } = start(x, Math.PI / 2, speed);
+  const { game, board: b, input, events } = start(test === "release" ? x + H(2) : x, Math.PI / 2, speed);
   let entered = false, peak = floor;
   if (test === "brake") input.set("up", true);
   for (let i = 0; i < 260; i++) {
@@ -133,10 +149,17 @@ for (const test of ["slow", "rollback", "brake", "release"] as const) {
   if (test === "release") {
     assert.equal(b.mode, "air");
     assert(b.y > centerY && b.vy > 0);
+    for (let i = 0; i < 180 && b.mode === "air"; i++) {
+      game.update(tick);
+      assert(Math.abs(pipeFrame.x(b.x, b.z) - x - H(2)) < 1e-7);
+      assert(Math.abs(pipeFrame.x(b.support.x, b.support.z) - x - H(2)) < 1e-7);
+    }
+    assert.equal(b.mode, "ride");
+    assert(Math.abs(b.y - park.groundHeight(b.x, b.z)) < 1e-7);
   } else {
     assert.equal(b.mode, "ride");
     assert(peak > floor && peak < centerY);
-    if (entered) assert(b.vz > 0);
+    if (entered) assert(pipeFrame.dz(b.vx, b.vz) > 0);
   }
 }
 
@@ -147,23 +170,45 @@ function overhead(px: number, y: number) {
   b.y = b.support.y = y;
   b.vy = cruise;
   hull.update(b.support);
-  resolveShell(b, hull, { deckX: px, deckY: y - cruise * tick, deckZ: z });
+  resolveShell(b, hull, { deckX: b.x, deckY: y - cruise * tick, deckZ: b.z });
   return b.vy;
 }
 
+const roof = centerY + radius;
 for (const sign of [-1, 1]) {
-  const { board: b } = start(x, 0, cruise);
   const hull = new BoardHull();
+  const outside = z + sign * (radius + shellThickness(Math.PI / 2) + BOARD_SHAPE.halfWidth + H(.01));
+  const { board: b } = start(x, 0, cruise, outside);
+  const { x: px, z: pz, vx, vz } = b;
   b.y = b.ground = coping;
-  b.support.y = coping + (b.support.y - floor);
+  b.support.y = coping + BOARD_SHAPE.clearance;
   hull.update(b.support);
-  const outside = z + sign * (radius + shellThickness(Math.PI / 2) + hull.maxZ + H(.01));
-  b.z = b.support.z = outside;
-  resolveShell(b, hull, { deckX: x - tick * cruise, deckY: b.support.y, deckZ: outside });
-  assert(b.z === outside && b.y === coping && b.vx === cruise);
+  resolveShell(b, hull, { deckX: px - tick * vx, deckY: b.support.y, deckZ: pz - tick * vz });
+  assert(b.x === px && b.z === pz && b.y === coping && b.vx === vx && b.vz === vz);
+
+  const end = sign < 0 ? left : right;
+  const u = end + sign * (BOARD_SHAPE.halfLength - H(.02));
+  const { board: rim } = start(u, sign < 0 ? 0 : Math.PI, cruise);
+  rim.y = rim.support.y = roof + shellThickness(0) / 2;
+  hull.update(rim.support);
+  resolveShell(rim, hull, { deckX: rim.x - tick * rim.vx, deckY: rim.y, deckZ: rim.z - tick * rim.vz });
+  assert(sign * (pipeFrame.x(rim.x, rim.z) - end) >= BOARD_SHAPE.halfLength);
+  assert(Math.abs(pipeFrame.z(rim.x, rim.z) - z) < 1e-7);
+  assert(Math.hypot(rim.vx, rim.vz) < 1e-7);
+
+  const lane = end - sign * H(.6), across = outside - sign * H(.06);
+  const { board: side } = start(lane, 0, cruise, across);
+  side.y = side.support.y = centerY + H(.1);
+  side.vx = parkFrame.dx(cruise, -sign * cruise);
+  side.vz = parkFrame.dz(cruise, -sign * cruise);
+  hull.update(side.support);
+  resolveShell(side, hull, { deckX: side.x - tick * side.vx, deckY: side.y, deckZ: side.z - tick * side.vz });
+  assert(sign * (pipeFrame.z(side.x, side.z) - across) > 0);
+  assert(Math.abs(pipeFrame.x(side.x, side.z) - lane) < 1e-7);
+  assert(Math.abs(pipeFrame.dx(side.vx, side.vz) - cruise) < 1e-7);
+  assert(Math.abs(pipeFrame.dz(side.vx, side.vz)) < cruise * .05);
 }
 
-const roof = centerY + radius;
 assert.equal(overhead(right + H(1), roof), cruise);
 assert.equal(overhead(x, roof + shellThickness(0) + H(1)), cruise);
 for (const [i, rib] of ribs.entries()) {

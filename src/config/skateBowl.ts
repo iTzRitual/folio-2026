@@ -2,12 +2,12 @@ import { ALAMOSA_DECK, ALAMOSA_JOIN, FOOT, SKATE_PIPE } from "./skatePipe";
 
 export const SKATE_BOWL = {
   left: SKATE_PIPE.x - 19, front: 27.5, join: ALAMOSA_JOIN,
-  apron: { steps: 64, straight: 1.8, footing: .32 },
+  apron: { steps: 64, straight: 3.25, footing: .32, knee: [.95, 16.5], side: 1.18 },
   deck: ALAMOSA_DECK,
   west: 9 * FOOT, east: 11 * FOOT, north: 8 * FOOT,
   pipe: SKATE_PIPE,
   starts: {
-    entry: { u: ALAMOSA_JOIN - SKATE_PIPE.x + 2.65, yaw: Math.PI },
+    entry: { u: 25.5, yaw: Math.PI },
     loop: { u: 0, yaw: -Math.PI / 2 },
     flow: { u: 17.09, yaw: Math.PI },
     west: { u: -10.34, yaw: 0 },

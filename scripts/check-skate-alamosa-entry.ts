@@ -1,20 +1,23 @@
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
-import { ALAMOSA_DECK, ALAMOSA_JOIN, SKATE_PIPE as pipe } from "@/config/skatePipe";
+import { ALAMOSA_DECK, SKATE_PIPE as pipe } from "@/config/skatePipe";
 import { SkateGame } from "@/lib/skate/game";
 import { BoardHull } from "@/lib/skate/hull";
-import { H, X, Z } from "@/lib/skate/klodzkoPlan";
+import { H } from "@/lib/skate/klodzkoPlan";
+import { bowlPoint, parkFrame, pipeFrame, skylight } from "@/lib/skate/pipePlan";
 import { createPark } from "@/lib/skate/park";
 import type { SkateBoard } from "@/lib/skate/ride";
 import { BOARD_SHAPE } from "@/lib/skate/support";
 
 const park = createPark(false);
 const hull = new BoardHull();
-const east = (u: number) => X(pipe.x + u), south = (w: number) => Z(pipe.z + w);
+const along = (b: SkateBoard) => (pipeFrame.x(b.x, b.z) - skylight.x) / H(1);
 const { tick, cruise } = SKATE.ride;
 
 function start(u: number, w: number, yaw: number, speed: number) {
-  const spawn = { x: east(u), z: south(w), yaw };
+  const [x, z] = bowlPoint(u, w);
+  yaw += parkFrame.yaw;
+  const spawn = { x, z, yaw };
   const game = new SkateGame({ ...park, spawn }, () => {});
   Object.assign(game.board, { speed, vx: speed * Math.cos(yaw), vz: -speed * Math.sin(yaw) });
   return game;
@@ -42,10 +45,12 @@ function enter(u: number, w: number, speed: number, action: "push" | "coast" | "
   game.input.set("up", action === "push");
   if (action === "ollie") game.input.flick("ollie");
   let airborne = false, rolling = 0;
-  for (let i = 0; i < 360 && b.x > east(14); i++) {
+  for (let i = 0; i < 360 && along(b) > 14; i++) {
     game.update(tick);
     if (b.mode === "air") {
-      if (!airborne && action === "push" && speed === cruise) assert(b.vx < -.9 * cruise && Math.abs(b.vz) < .02);
+      if (!airborne && action === "push" && speed === cruise) {
+        assert(pipeFrame.dx(b.vx, b.vz) < -.9 * cruise && Math.abs(pipeFrame.dz(b.vx, b.vz)) < .02);
+      }
       const p = b.support;
       assert(Math.hypot(p.x - b.x, p.y - b.y, p.z - b.z) < BOARD_SHAPE.halfLength, "Tail caught above coping");
       airborne = true;
@@ -57,16 +62,31 @@ function enter(u: number, w: number, speed: number, action: "push" | "coast" | "
       rolling++;
     }
   }
-  assert(rolling > 40 && b.x <= east(14));
+  assert(rolling > 40 && along(b) <= 14);
   return airborne;
 }
 
 assert(enter(25, 0, cruise));
 assert(!enter(25, -.5, cruise));
-enter(ALAMOSA_JOIN - pipe.x + 1, 0, cruise);
+enter(25.5, 0, cruise);
 enter(25, 1, 0);
 assert(enter(25, 0, cruise, "ollie"));
 assert(enter(23, -2, .13, "coast"));
+
+for (const [x, z, yaw] of [[10.017, 3.734, 1.596], [10.406, 3.711, 1.645]]) {
+  for (const speed of [0, cruise * .57, cruise]) {
+    const game = start(x, z, yaw, speed);
+    game.input.set("up", true);
+    let contacts = 0;
+    for (let i = 0; i < 240; i++) {
+      game.update(tick);
+      if (game.board.mode !== "ride" || game.board.y >= H(-.25)) continue;
+      grounded(game.board);
+      contacts++;
+    }
+    assert(contacts > 15);
+  }
+}
 
 for (const sign of [-1, 1]) {
   const transfer = start(7, sign * pipe.radius, 0, cruise);
@@ -92,7 +112,7 @@ for (const sign of [-1, 1]) {
   game.update(tick);
   assert.equal(b.mode, "loop");
   for (let i = 0; i < 300 && b.mode === "loop"; i++) game.update(tick);
-  assert(b.vz * sign > 0);
+  assert(pipeFrame.dz(b.vx, b.vz) * sign > 0);
   grounded(b);
 }
 console.log("PASS: Alamosa board contact after roll-ins, drops, ollies, coping transfers and loop rollbacks.");
