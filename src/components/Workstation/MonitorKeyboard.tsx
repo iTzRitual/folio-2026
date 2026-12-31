@@ -1,6 +1,6 @@
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { windowControls, type DesktopFocus, type WindowControl } from "@/lib/desktopFocus";
 import { MONITOR_DEFAULTS, type MonitorState } from "@/lib/monitorState";
@@ -106,12 +106,16 @@ function moveDock(event: KeyboardEvent<HTMLDivElement>) {
   buttons[index].focus({ preventScroll: true });
 }
 
-function DesktopKeyboard({ view, focusRef, commands, controlsScale, runAction, playClips, minimize, close, portrait, source }: Props & {
+function showingClips(monitor: MonitorState) {
+  return monitor.inputMode === "LINE" && monitor.lineInput === "B";
+}
+
+function DesktopKeyboard({ view, framing, monitor: signal, focusRef, commands, controlsScale, runAction, playClips, minimize, close, portrait, source }: Props & {
   view: View;
   source: RefObject<HTMLButtonElement | null>;
 }) {
   const { app, textures, monitor } = view;
-  const clips = monitor.inputMode === "LINE" && monitor.lineInput === "B";
+  const clips = showingClips(monitor);
   const screen = useRef<HTMLDivElement>(null);
   const windowButtons = useRef<HTMLDivElement>(null);
   const pending = useRef<{ id: string; from: Element | null } | null>(null);
@@ -160,7 +164,7 @@ function DesktopKeyboard({ view, focusRef, commands, controlsScale, runAction, p
     }
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!view.focused) return;
     const cancel = (event: PointerEvent) => {
       if (event.type === "pointermove" && !event.movementX && !event.movementY) return;
@@ -169,7 +173,8 @@ function DesktopKeyboard({ view, focusRef, commands, controlsScale, runAction, p
       pending.current = null;
     };
     const escape = (event: globalThis.KeyboardEvent) => {
-      if (!clips || !portrait || event.key !== "Escape" || rootScrollLock.active || event.defaultPrevented) return;
+      if (!portrait || event.key !== "Escape" || rootScrollLock.active || event.defaultPrevented ||
+          !framing.current.focused || !showingClips(signal)) return;
       event.preventDefault();
       playClips(false);
       returnToDock("clips");
@@ -182,7 +187,7 @@ function DesktopKeyboard({ view, focusRef, commands, controlsScale, runAction, p
       window.removeEventListener("pointermove", cancel, true);
       window.removeEventListener("keydown", escape, true);
     };
-  }, [clips, portrait, playClips, view.focused]);
+  }, [framing, signal, portrait, playClips, view.focused]);
 
   const mark = (control: WindowControl) => {
     if (app === "safari") {

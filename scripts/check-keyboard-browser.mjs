@@ -125,6 +125,8 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     await press("Home", icon(apps[0]));
     if (await evaluate("document.activeElement.ariaDisabled === 'true'")) await press("Enter", icon(apps[0]));
     if (mobile) {
+      await key("Enter");
+      await press("Escape", icon("clips"));
       await press("Enter", '[data-part="inputSelect"] button');
       await wait("document.activeElement.textContent.includes('Source · B')", "clip signal on the CRT");
       await press("Escape", icon("clips"));
