@@ -5,6 +5,7 @@ import "./check-skate-alamosa";
 import "./check-skate-alamosa-entry";
 import "./check-skate-alamosa-loop";
 import "./check-skate-alamosa-camera";
+import "./check-skate-sightline";
 import "./check-park-builder";
 import "./check-skate-nitro";
 import assert from "node:assert/strict";

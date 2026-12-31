@@ -1,5 +1,5 @@
-import { MathUtils, Vector3, Vector4, type Camera, type Material } from "three";
-import { SKATE_PARK } from "@/config/skatePark";
+import { MathUtils, Matrix4, Vector3, Vector4, type Camera, type Material, type Object3D } from "three";
+import { BOARD_SHAPE } from "@/config/skateSupport";
 import { contains, rampHeight, type Park, type Ramp } from "@/lib/skate/park";
 import type { SkateBoard } from "@/lib/skate/ride";
 
@@ -24,31 +24,40 @@ export function occludes(occluder: Occluder, b: SkateBoard, eye: Vector3) {
 }
 
 export function deckSightline(board: SkateBoard, view: Camera) {
-  const point = new Vector3();
-  const focus = { value: new Vector4() };
+  const matrix = new Matrix4();
+  const center = { value: new Vector4(0, 0, 0, 0) };
+  const axis = { value: new Vector3() };
+  let deck: Object3D | undefined;
   const onBeforeRender: Material["onBeforeRender"] = (_renderer, _scene, camera, _geometry, object) => {
-    if (camera !== view || board.mode === "fall") {
-      focus.value.z = -1;
-      return;
-    }
-    const matrix = object.modelViewMatrix;
-    point.copy(board.support).applyMatrix4(matrix).negate();
-    focus.value.set(point.x, point.y, point.z, matrix.getMaxScaleOnAxis() * SKATE_PARK.boardLength);
+    center.value.w = 0;
+    if (camera !== view || board.mode === "fall") return;
+    if (!deck?.parent) deck = object.parent?.parent?.children.find(child => child.name === "FingerboardDeck");
+    if (!deck?.visible) return;
+    matrix.multiplyMatrices(camera.matrixWorldInverse, deck.matrixWorld);
+    const { elements: m } = matrix;
+    center.value.set(-m[12], -m[13], -m[14], matrix.getMaxScaleOnAxis() * BOARD_SHAPE.clearance);
+    axis.value.setFromMatrixColumn(matrix, 0).multiplyScalar(BOARD_SHAPE.front);
   };
   const onBeforeCompile: Material["onBeforeCompile"] = shader => {
-    shader.uniforms.deckFocus = focus;
-    shader.fragmentShader = "uniform vec4 deckFocus;\n" + shader.fragmentShader.replace("#include <clipping_planes_fragment>", `
-      #include <clipping_planes_fragment>
-      if (vViewPosition.z < deckFocus.z - deckFocus.w * .48) {
-        vec2 lateral = vViewPosition.xy * (deckFocus.z / vViewPosition.z) - deckFocus.xy;
-        float range = length(lateral) / deckFocus.w;
-        if (range < 2.2) {
-          float coverage = 1. - smoothstep(.83, 2.2, range);
-          coverage *= smoothstep(.48, .85, (deckFocus.z - vViewPosition.z) / deckFocus.w);
-          float screen = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
-          if (screen < coverage) discard;
+    shader.uniforms.deckCenter = center;
+    shader.uniforms.deckAxis = axis;
+    shader.fragmentShader = "uniform vec4 deckCenter;\nuniform vec3 deckAxis;\n" + shader.fragmentShader.replace("#include <opaque_fragment>", `
+      if (deckCenter.w > 0. && vViewPosition.z < deckCenter.z + abs(deckAxis.z)) {
+        vec3 ray = normalize(vViewPosition);
+        vec3 offset = cross(deckCenter.xyz, ray);
+        float reach = length(deckAxis) + deckCenter.w;
+        if (dot(offset, offset) < reach * reach) {
+          vec3 span = cross(deckAxis, ray);
+          float t = clamp(-dot(span, offset) / max(dot(span, span), 1e-10), -1., 1.);
+          float gap = dot(deckCenter.xyz + t * deckAxis - vViewPosition, ray);
+          float d = length(offset + t * span) / deckCenter.w;
+          if (gap > deckCenter.w && d < .88) {
+            vec3 ink = mix(vec3(.71, 1., .07), vec3(.014, .018, .027), smoothstep(.38, .62, d));
+            outgoingLight = mix(outgoingLight, ink, .78 * (1. - smoothstep(.65, .88, d)));
+          }
         }
       }
+      #include <opaque_fragment>
     `);
   };
   return { onBeforeCompile, onBeforeRender };
