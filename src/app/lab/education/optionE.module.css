@@ -447,6 +447,12 @@
   z-index: 1;
 }
 .master:has(.feature[data-grow][data-mode]) { z-index: 1 }
+.master:has(.feature[data-grow][data-mode]) :is(.caption, .read > span:not(:first-child)),
+.master:not([data-inline],[data-narrow]):has(.feature[data-grow][data-mode]) .record,
+.master[data-inline]:has(.feature[data-grow][data-mode]) :is(.record p, .school, .program) {
+  opacity: 0;
+  pointer-events: none;
+}
 .feature[data-grow] .origin > span { transform-origin: 100% 0 }
 .feature[data-grow][data-mode] .origin > span {
   transform: scale(var(--enlarge, 1));
@@ -455,23 +461,32 @@
 .feature[data-grow][data-mode] .prompt { visibility: hidden }
 .master .feature[data-grow] .project {
   inset: 0 0 auto auto;
-  width: min(22em, max(17em, 61dvh));
-  display: block;
+  width: calc(var(--film-width, 100%) + 14em);
+  grid-template-columns: minmax(0, 1fr) var(--film-width, 100%);
+  grid-template-rows: auto;
+  gap: 0;
+  align-items: center;
   visibility: hidden;
 }
 .master .feature[data-grow] .frame {
-  display: block;
+  grid-area: 1 / 2;
+  align-self: start;
   width: 100%;
 }
 .blurb {
+  grid-area: 1 / 1;
   display: grid;
   gap: .75em;
   justify-items: start;
-  padding: .92em 1em 1.1em;
+  padding: 1em 1.2em;
   color: var(--text-secondary);
   font-size: max(15px, .92em);
   text-wrap: pretty;
-  border-radius: 0 0 10px 10px;
+}
+.master[data-narrow] .blurb {
+  padding: .7em;
+  gap: .6em;
+  font-size: clamp(12px, 3.6vw, 15px);
 }
 .blurb > span:last-child { font-size: var(--meta) }
 .feature[data-grow][data-mode] .project {
@@ -482,6 +497,8 @@
   backdrop-filter: blur(15px);
 }
 @media (prefers-reduced-motion: no-preference) {
+  .master[data-inline]:has(.feature[data-grow]) :is(.record p, .school, .program) { transition: opacity .2s .115s }
+  .master:has(.feature[data-grow][data-mode]) :is(.caption, .read > span:not(:first-child), .record, .record p, .school, .program) { transition: opacity .125s }
   .feature[data-grow] .origin > span { transition: transform 245ms cubic-bezier(.27,.75,.33,1), border-radius 220ms }
   .feature[data-grow][data-mode] .origin > span { transition-duration: 390ms }
   .feature[data-grow] .project {
@@ -495,17 +512,6 @@
   }
 }
 @keyframes unfold {
-  from { opacity: 0; transform: translateY(-12px) }
+  from { opacity: 0; transform: translateX(12px) }
   to { opacity: 1; transform: none }
-}
-.closePreview {
-  grid-area: insert;
-  place-self: start end;
-  position: relative;
-  z-index: 2;
-  width: 44px;
-  height: 44px;
-  color: #141414;
-  font-size: 24px;
-  line-height: 1;
 }

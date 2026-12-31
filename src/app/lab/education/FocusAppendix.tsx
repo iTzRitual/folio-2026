@@ -6,27 +6,31 @@ import styles from "./optionE.module.css";
 
 export function FocusAppendix({ start, extent }: { start: number; extent?: number }) {
   const link = useRef<HTMLAnchorElement>(null);
-  const closeButton = useRef<HTMLButtonElement>(null);
   const slot = useRef<HTMLSpanElement>(null);
   const target = useRef<HTMLSpanElement>(null);
-  const touch = useRef(false);
-  const [mode, setMode] = useState<"hover" | "touch" | "focus" | null>(null);
+  const [mode, setMode] = useState<"hover" | "focus" | null>(null);
 
   useLayoutEffect(() => {
     const element = link.current, origin = slot.current, frame = target.current;
     if (!element || !origin || !frame || !mode) return;
+    const row = element.parentElement;
     const place = () => {
       const from = origin.getBoundingClientRect();
+      const style = element.style;
+      if (row && extent) {
+        const height = row.getBoundingClientRect().bottom - from.top;
+        const width = Math.min(height * 1.6, extent * .55, from.width * 2.2);
+        style.setProperty("--film-width", width + "px");
+      }
       const to = frame.getBoundingClientRect();
       if (!from.width || !to.width) return;
       const scale = to.width / from.width;
-      const style = element.style;
       style.setProperty("--travel-x", to.left - from.left + "px");
       style.setProperty("--travel-y", to.top - from.top + "px");
       style.setProperty("--enlarge", String(scale));
     };
     const dismiss = (event: PointerEvent) => {
-      if (!element.contains(event.target as Node) && event.target !== closeButton.current) setMode(null);
+      if (!element.contains(event.target as Node)) setMode(null);
     };
     const close = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMode(null);
@@ -35,6 +39,7 @@ export function FocusAppendix({ start, extent }: { start: number; extent?: numbe
     const observer = new ResizeObserver(place);
     observer.observe(frame);
     observer.observe(origin);
+    if (row && extent) observer.observe(row);
     document.addEventListener("pointerdown", dismiss, true);
     document.addEventListener("keydown", close);
     return () => {
@@ -42,9 +47,9 @@ export function FocusAppendix({ start, extent }: { start: number; extent?: numbe
       document.removeEventListener("pointerdown", dismiss, true);
       document.removeEventListener("keydown", close);
     };
-  }, [mode]);
+  }, [mode, extent]);
 
-  return <>
+  return (
     <a ref={link} className={styles.feature} href={live} target="_blank" rel="noopener noreferrer"
       style={{ scrollMarginTop: start }} data-mode={mode ?? undefined} data-grow={extent ? "" : undefined}
       aria-label="Appendix A · Controller Configurator · Try it live, opens in a new tab" aria-describedby="appendix-description"
@@ -52,15 +57,8 @@ export function FocusAppendix({ start, extent }: { start: number; extent?: numbe
         if (event.pointerType === "mouse" && !mode) setMode("hover");
       }}
       onPointerLeave={() => { if (mode === "hover") setMode(null); }}
-      onPointerDown={event => { touch.current = event.pointerType !== "mouse"; }}
       onFocus={event => { if (event.currentTarget.matches(":focus-visible")) setMode("focus"); }}
-      onBlur={() => setMode(null)}
-      onClick={event => {
-        if (touch.current && event.detail && !mode && !event.metaKey && !event.ctrlKey) {
-          event.preventDefault();
-          setMode("touch");
-        }
-      }}>
+      onBlur={() => setMode(null)}>
       <span className={styles.origin} ref={slot}>
         <span className={shared.film}><ControllerFilm /></span>
       </span>
@@ -77,7 +75,5 @@ export function FocusAppendix({ start, extent }: { start: number; extent?: numbe
         <span className={shared.action}>Try it live</span>
       </span>
     </a>
-    {extent && mode === "touch" && <button className={styles.closePreview} ref={closeButton} type="button"
-      aria-label="Close preview" onPointerDown={event => event.preventDefault()} onClick={() => setMode(null)}>×</button>}
-  </>;
+  );
 }
