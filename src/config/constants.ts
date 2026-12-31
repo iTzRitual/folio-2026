@@ -341,6 +341,7 @@ export const CONFIG = {
     LENIS_DECAY: 6,
     LENIS_DURATION: 1.8,
     LENIS_SETTLE_START: 1.3,
+    FOCUS: { MIN_SECONDS: .16, PER_VIEWPORT: .14, MAX_SECONDS: .44 },
   },
   scrollLoop: {
     DEFAULT: "drift",

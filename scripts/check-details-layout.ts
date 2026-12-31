@@ -14,7 +14,7 @@ import { MATCH } from "@/config/studySequence";
 import assert from "node:assert/strict";
 import { Euler, Mesh, ShaderLib, Vector3, type WebGLProgramParametersWithUniforms } from "three";
 import { CONFIG } from "@/config/constants";
-import { pageScrollEasing } from "@/lib/pageScrollMotion";
+import { focusEasing, focusTravel, pageScrollEasing } from "@/lib/pageScrollMotion";
 import { COMPOSITION } from "@/config/studyComposition";
 import { closeProfile, frameIndex, frameStudies, profileIndex, profileStudies } from "@/config/studyFrames";
 import { PROJECTION } from "@/config/studyProjection";
@@ -618,6 +618,11 @@ for (const shot of reel) {
         assert.ok(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= 1.001 && y + h <= 1.001);
     }
 }
+assert.equal(focusEasing(0), 0);
+assert.equal(focusEasing(1), 1);
+assert.equal(focusTravel(400, 900), focusTravel(-400, 900));
+assert.ok(focusTravel(50, 900) < focusTravel(900, 900));
+assert.equal(focusTravel(7000, 900), CONFIG.scrollTimeline.FOCUS.MAX_SECONDS);
 for (const hz of [20, 30, 60, 120]) {
     const finite = createCoast(featuredStops, true);
     const bounded = finite.transport;
@@ -631,6 +636,20 @@ for (const hz of [20, 30, 60, 120]) {
         assert.equal(bounded.active, expected);
         assert.ok(Math.abs(bounded.speed) < .0001);
     };
+    settle(0, 0);
+    finite.focus(1);
+    finite.advance(0, 1 / hz, false, 0, false, 1);
+    assert.ok(bounded.position > 0 && bounded.position < 1);
+    finite.focus(last);
+    finite.advance(.15, 1 / hz, false, 45, false, last);
+    const inFlight = bounded.position;
+    finite.focus(0);
+    assert.equal(bounded.position, inFlight);
+    settle(0, 0);
+    finite.focus(2);
+    finite.advance(2, 1 / hz, true);
+    assert.equal(bounded.position, 2);
+    finite.hold(-1);
     settle(0, 0);
     assert.equal(finite.step(-1), 0);
     bounded.wheel(-1200, 600);

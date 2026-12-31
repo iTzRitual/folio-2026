@@ -2,6 +2,15 @@ import { CONFIG } from "@/config/constants";
 
 const C = CONFIG.scrollTimeline;
 
+export function focusTravel(distance: number, height: number) {
+  const { MIN_SECONDS, PER_VIEWPORT, MAX_SECONDS } = C.FOCUS;
+  return Math.min(MAX_SECONDS, MIN_SECONDS + PER_VIEWPORT * Math.abs(distance) / height);
+}
+
+export function focusEasing(t: number) {
+  return 1 - (1 - t) ** 3;
+}
+
 export function pageScrollEasing(progress: number) {
   const time = Math.max(0, Math.min(1, progress)) * C.LENIS_DURATION;
   const tail = Math.max(0, Math.min(1, (time - C.LENIS_SETTLE_START) / (C.LENIS_DURATION - C.LENIS_SETTLE_START)));

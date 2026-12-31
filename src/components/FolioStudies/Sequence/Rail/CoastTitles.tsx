@@ -154,8 +154,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
               onPointerLeave={coast.leave}
               onFocus={event => {
                 if (!event.currentTarget.matches(":focus-visible")) return;
-                coast.transport.align(i, i);
-                coast.hold(i);
+                coast.focus(i);
               }}
               onBlur={() => coast.hold(-1)}
               className="scene-focus absolute left-0 top-0 pointer-events-auto cursor-pointer whitespace-nowrap"

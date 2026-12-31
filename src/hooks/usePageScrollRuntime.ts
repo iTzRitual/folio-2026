@@ -7,6 +7,7 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { previewPacing, projectDirection } from "@/lib/projectGallery";
 import { readingPosition, readingTarget, type ReadingPage } from "@/lib/readingPosition";
+import { focusEasing, focusTravel } from "@/lib/pageScrollMotion";
 import { DETAILS_SECTION_KEYS } from "@/data/detailsContent";
 import { calculateDetailsLayout, calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
 import { scrollTimeline } from "@/lib/scrollLoop";
@@ -171,12 +172,21 @@ export function usePageScrollRuntime({
       const y = section ? readingTarget(current, section, Number(readingOffset ?? 0),
         projectIndex === undefined ? undefined : Number(projectIndex)) : 0;
       const lenis = lenisRef.current?.lenis;
-      if (lenis?.limit) lenis.scrollTo(y, { immediate: true });
-      else window.scrollTo({ top: y, behavior: "instant" });
+      if (!lenis?.limit) {
+        window.scrollTo({ top: y, behavior: "instant" });
+        return;
+      }
+      const distance = y - lenis.scroll;
+      lenis.scrollTo(lenis.animatedScroll + distance, {
+        programmatic: false,
+        immediate: prefersReducedMotion || Math.abs(distance) < 1,
+        duration: focusTravel(distance, current.height),
+        easing: focusEasing,
+      });
     };
     document.addEventListener("focusin", reveal);
     return () => document.removeEventListener("focusin", reveal);
-  }, [enabled, removeLoader]);
+  }, [enabled, removeLoader, prefersReducedMotion]);
 
   useEffect(() => {
     if (!enabled || !loopEnabled || !removeLoader || prefersReducedMotion) return;

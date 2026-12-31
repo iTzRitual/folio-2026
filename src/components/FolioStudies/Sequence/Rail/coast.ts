@@ -169,9 +169,12 @@ export function createCoast(count: number, finite = false) {
       }
     }
     const stationary = !!drag || reduced || pause || reading >= 0;
+    const following = finite && !manual && reading >= 0 && Math.abs(end - reading) <= C.snapReach;
     if (dwell >= 0) dwell += dt;
     if (finite && !manual) {
-      if (delta) {
+      if (following) {
+        target = reading;
+      } else if (delta) {
         target = project(last, scroll);
       } else if (dy < 0 && scroll === 0 || dy > 0 && scroll === count - 1) {
         target = scroll;
@@ -189,8 +192,8 @@ export function createCoast(count: number, finite = false) {
         target += carry * dt;
       }
     }
-    const goal = finite ? settle(scroll, end, dt, manual || rest > 0 || reduced) : target;
-    const rate = drag?.moved ? M.drag : wheelLock > 0 ? M.steer : rest > 0 ? M.spring :
+    const goal = finite ? settle(scroll, end, dt, manual || rest > 0 || reduced || following) : target;
+    const rate = drag?.moved ? M.drag : wheelLock > 0 || following ? M.steer : rest > 0 ? M.spring :
       stationaryTime >= M.settle ? C.snapRate : M.scroll;
     const pull = goal - position;
     const impulse = (speed - rate * pull) * dt;
@@ -239,6 +242,12 @@ export function createCoast(count: number, finite = false) {
 
   return {
     transport, advance: update, inspect, leave, step,
+    focus(index: number) {
+      if (!finite) align(index, index);
+      drag = null;
+      wheelLock = rest = 0;
+      reading = index;
+    },
     hold(index: number) { reading = index; },
     get tabStop() { return reading < 0 ? transport.active : reading; },
     get focusing() { return rest > 0 && reading === indexOf(target); },
