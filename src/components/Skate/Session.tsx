@@ -127,8 +127,8 @@ function cameraRig(run: SkateSession) {
   };
 }
 
-export function Session({ portrait, audio, ready, close }: {
-  portrait: boolean; audio?: SkateAudio; ready: () => void; close: () => void;
+export function Session({ portrait, audio, ready, close, keyboard }: {
+  portrait: boolean; keyboard: boolean; audio?: SkateAudio; ready: () => void; close: () => void;
 }) {
   const root = useRef<Group>(null);
   const camera = useThree(state => state.camera);
@@ -137,7 +137,7 @@ export function Session({ portrait, audio, ready, close }: {
   const [prepared, setPrepared] = useState(false);
   const screen = useStudioScreen();
   const reduced = usePrefersReducedMotion();
-  const [run] = useState(() => new SkateSession(portrait, audio));
+  const [run] = useState(() => new SkateSession(portrait, audio, keyboard));
   const rig = useMemo(() => cameraRig(run), [run]);
   const trail = useMemo(() => createPointerTrail(), []);
   const tablet = useThree(state => portrait ? tabletFactor(state.size.width / state.size.height) : 0);

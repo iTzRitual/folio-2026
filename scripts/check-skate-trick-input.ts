@@ -4,6 +4,7 @@ import { FLIPS } from "@/config/skateTricks";
 import { BalanceDrag, FlickDrag, FlickPointer, moveLabel } from "@/lib/skate/gesture";
 import { SkateGame } from "@/lib/skate/game";
 import { SkateInput, type SkateFlick } from "@/lib/skate/input";
+import { flickKeys } from "@/lib/skate/keyboard";
 import { SkatePad } from "@/lib/skate/pad";
 import { SkateScore } from "@/lib/skate/score";
 import { SkateSession } from "@/lib/skate/session";
@@ -23,7 +24,9 @@ function drain(input: SkateInput) {
   const original = { window: globalThis.window, document: globalThis.document };
   const keyboard = new EventTarget();
   Object.assign(globalThis, { window: keyboard, document: new EventTarget() });
-  const input = new SkateInput();
+  const events: string[] = [];
+  const game = new SkateGame(false, event => events.push(event.type === "trick" ? event.name : event.type));
+  const { input } = game;
   const unbind = input.bind();
   function key(code: string, down: boolean, repeat = false) {
     const event = Object.assign(new Event(down ? "keydown" : "keyup", { cancelable: true }), { code, repeat });
@@ -31,20 +34,63 @@ function drain(input: SkateInput) {
     return event.defaultPrevented;
   }
   try {
-    for (const code of ["KeyN", "KeyV", "KeyJ", "KeyU", "KeyK", "KeyH", "KeyO", "KeyY", "KeyI", "KeyL", "KeyM", "KeyQ", "KeyE"]) {
+    for (const code of ["KeyN", "KeyV", "KeyH", "KeyY", "KeyM", "KeyQ", "KeyE"]) {
       assert(!key(code, true) && !key(code, true, true) && !key(code, false));
       assert(!input.charging && !input.wants("manual") && !input.wants("grind"));
       assert.deepEqual(drain(input), []);
     }
     for (const [code, action] of [
       ["KeyW", "up"], ["KeyA", "left"], ["KeyS", "down"], ["KeyD", "right"],
-      ["Space", "crouch"], ["ShiftLeft", "swap"], ["ShiftRight", "swap"], ["KeyR", "reset"],
+      ["Space", "crouch"], ["KeyG", "grind"], ["KeyR", "reset"],
     ] as const) {
       assert(key(code, true));
       assert(input.pressed(action) && input.held(action));
       input.finishTick();
       assert(key(code, true, true) && !input.pressed(action));
       assert(key(code, false) && !input.held(action));
+      assert.deepEqual(drain(input), []);
+    }
+    for (const code of ["ShiftLeft", "ShiftRight"]) {
+      assert(!key(code, true) && !input.pressed("swap"));
+      assert(!key("Tab", true) && !key(code, false) && !input.pressed("swap"));
+      assert(!key(code, true) && !key(code, false) && input.pressed("swap"));
+      input.finishTick();
+    }
+    for (const [code, nose] of [["KeyK", false], ["KeyI", true]] as const) {
+      for (const move of ["ollie", ...Object.keys(FLIPS)] as SkateFlick[]) {
+        game.reset();
+        events.length = 0;
+        assert(key(code, true) && input.charging && input.nose === nose);
+        for (let frame = 0; frame < 24; frame++) game.update(1 / 60);
+        assert.equal(game.board.charge, 1);
+        assert.equal(input.railWeight, nose ? 1 : -1);
+        for (const letter of flickKeys(move)) {
+          key("Key" + letter, true);
+          key("Key" + letter, true, true);
+          key("Key" + letter, false);
+        }
+        assert.equal(input.trick, null);
+        assert(key(code, false) && !input.charging);
+        for (let frame = 0; frame < 60; frame++) game.update(1 / 60);
+        assert.deepEqual(events, ["pop", moveLabel(move, nose), "land"]);
+      }
+      key(code, true);
+      input.cancelJump();
+      key(code, false);
+      assert.deepEqual(drain(input), []);
+    }
+    for (const [code, move] of [["KeyJ", "kickflip"], ["KeyL", "heelflip"], ["KeyU", "shove"], ["KeyO", "frontShove"]]) {
+      key(code, true);
+      key(code, true, true);
+      key(code, false);
+      assert.deepEqual(drain(input), [[move, false]]);
+    }
+    for (const modifier of ["altKey", "ctrlKey", "metaKey", "shiftKey", "isComposing"]) {
+      for (const code of ["KeyK", "KeyJ", "KeyG", "Space", "KeyR"]) {
+        const event = Object.assign(new Event("keydown", { cancelable: true }), { code, [modifier]: true });
+        assert(keyboard.dispatchEvent(event));
+      }
+      assert(!input.charging && !input.held("crouch") && !input.held("grind") && !input.pressed("reset"));
       assert.deepEqual(drain(input), []);
     }
     for (const [arrow, letter, sign] of [["ArrowLeft", "KeyA", -1], ["ArrowRight", "KeyD", 1]] as const) {
@@ -652,4 +698,4 @@ for (const device of ["mouse", "pad"] as const) {
   }
 }
 
-console.log("PASS: 42 mouse and stick gestures at 30/60 FPS, linked and late flips, live traces, balance and control boundaries.");
+console.log("PASS: 42 keyboard tricks, 42 mouse and stick gestures at 30/60 FPS, linked and late flips, live traces, balance and control boundaries.");

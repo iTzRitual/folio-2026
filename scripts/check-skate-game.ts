@@ -21,8 +21,8 @@ function key(code: string, down: boolean, ctrlKey = false) {
 }
 
 function tap(code: string) {
-  assert(key(code, true));
-  assert(key(code, false));
+  assert.equal(key(code, true), !code.startsWith("Shift"));
+  assert.equal(key(code, false), !code.startsWith("Shift"));
 }
 
 const motions = {
@@ -94,7 +94,7 @@ function testRun(portrait = false) {
 {
   const { input, events, run } = testRun();
   const dispose = input.bind();
-  for (const code of ["KeyE", "KeyQ", "KeyB", "KeyN", "KeyV", "KeyJ", "KeyU", "KeyK", "KeyH", "KeyM", "KeyL", "KeyI", "KeyY", "KeyO"]) {
+  for (const code of ["KeyE", "KeyQ", "KeyB", "KeyN", "KeyV", "KeyH", "KeyM", "KeyY"]) {
     assert(!key(code, true));
     assert(!key(code, false));
   }
@@ -111,13 +111,14 @@ for (const portrait of [false, true]) {
   const swap = portrait ? "ShiftRight" : "ShiftLeft";
   key(swap, true);
   run(.5);
+  assert(Math.cos(board.heading) > .999);
   keyboard.dispatchEvent(Object.assign(new Event("keydown"), { code: swap, repeat: true }));
+  key(swap, false);
   run(tick);
   assert(Math.cos(board.heading) < -.999);
   assert.equal(board.x, start);
   assert.equal(board.yaw, yaw);
   assert.equal(board.charge, 0);
-  key(swap, false);
   key("KeyW", true);
   run(.35);
   assert(board.x < start && board.vx < -.2);

@@ -4,6 +4,7 @@ import { FLIPS } from "@/config/skateTricks";
 import { useInputMode } from "@/hooks/useInputMode";
 import { lines, noseName } from "@/lib/skate/book";
 import { combos, describeSteps, type GuideStep, type Combo } from "@/lib/skate/guide";
+import { flickKeys } from "@/lib/skate/keyboard";
 import type { SkateSession } from "@/lib/skate/session";
 import { ComboPreview, type Selection } from "./ComboPreview";
 import styles from "./skate.module.css";
@@ -12,7 +13,7 @@ const flicks = ["ollie", "kickflip", "heelflip", "shove", "frontShove", "360", "
 type Flick = typeof flicks[number];
 const pages = ["Flips", "Combos", "Timing", "Controls"];
 
-type DeviceMode = { pad: boolean; touch: boolean };
+type DeviceMode = { pad: boolean; touch: boolean; keyboard: boolean };
 type Page = { run: SkateSession } & DeviceMode;
 type Diagram = { move: Flick; pad: boolean; nose?: boolean };
 const shapes = {
@@ -81,7 +82,12 @@ function Mark({ run, name }: { run: SkateSession; name: string }) {
   </svg>;
 }
 
-function Combinations({ run, selection, select }: {
+function keys(move: Flick | Combo[0], nose: boolean) {
+  return [nose ? "I" : "K", ...flickKeys(move)].join(" ");
+}
+
+function Combinations({ run, selection, select, keyboard }: {
+  keyboard: boolean;
   run: SkateSession;
   selection: Selection;
   select: (combo: Combo, nose: boolean) => void;
@@ -100,11 +106,11 @@ function Combinations({ run, selection, select }: {
             return <td key={String(nose)}>
               <button className={styles.diagram} aria-controls="skate-combo-preview"
                 aria-pressed={selection.combo === combo && selection.nose === nose}
-                aria-label={label + ". " + describeSteps(route, nose) + " " + progress}
+                aria-label={label + ". " + (keyboard ? keys(move, nose) : describeSteps(route, nose)) + " " + progress}
                 onFocus={e => { if (e.currentTarget.matches(":focus-visible")) select(combo, nose); }}
                 onClick={() => select(combo, nose)}>
                 <span>{nose ? "Nose" : "Tail"}</span>
-                <Sequence steps={route} nose={nose} />
+                {keyboard ? <kbd>{keys(move, nose)}</kbd> : <Sequence steps={route} nose={nose} />}
                 <Mark run={run} name={label} />
               </button>
             </td>;
@@ -112,12 +118,13 @@ function Combinations({ run, selection, select }: {
         </tr>;
       })}</tbody>
     </table>
-    <p>Hold the first direction to charge for triples. Keep the whole gesture in one motion.</p>
+    {!keyboard && <p>Hold the first direction to charge for triples. Keep the whole gesture in one motion.</p>}
   </>;
 }
 
-function Flips({ run, pad, touch }: Page) {
-  const basics = pad ? "Start the right stick at the white dot. Hold to charge, then sweep to the arrow and release."
+function Flips({ run, pad, touch, keyboard }: Page) {
+  const basics = keyboard ? "Hold K for the tail or I for the nose. Tap the other keys in order, then release the first key to pop. Hold longer to jump higher."
+    : pad ? "Start the right stick at the white dot. Hold to charge, then sweep to the arrow and release."
     : touch ? "Touch an open spot and swipe from the white dot to the arrow. Hold before the swipe to jump higher."
       : "Hold the left mouse button, draw from the white dot to the arrow and release. Hold longer to jump higher.";
   return <>
@@ -130,7 +137,7 @@ function Flips({ run, pad, touch }: Page) {
           <th scope="row">{name}</th>
           {[false, true].map(nose => <td key={String(nose)}>
             <div className={styles.diagram}>
-              <Flick move={move} nose={nose} pad={pad} />
+              {keyboard ? <kbd>{keys(move, nose)}</kbd> : <Flick move={move} nose={nose} pad={pad} />}
               <Mark run={run} name={nose ? noseName(name) : name} />
             </div>
           </td>)}
@@ -170,13 +177,14 @@ function ContactIcon({ move }: { move: keyof typeof contacts }) {
   </svg>;
 }
 
-function TimingInput({ move, pad, touch }: { move: TimingMove } & DeviceMode) {
+function TimingInput({ move, pad, touch, keyboard }: { move: TimingMove } & DeviceMode) {
   const turn = pad ? "LS left or right" : touch ? "the stick sideways" : "A or D";
+  const pop = keyboard ? <kbd>K</kbd> : <Flick move="ollie" pad={pad} />;
   switch (move) {
-    case "spin": return <><Flick move="ollie" pad={pad} />Hold {turn} in air</>;
+    case "spin": return <>{pop}Hold {turn} in air</>;
     case "fullSpin": return <>Hold {turn} off a quarter</>;
-    case "manual": return pad ? "LS ↑ then ↓ or hold LT" : touch ? "Stick ↑ then ↓ or hold Manual" : "W then S or hold RMB and drag down";
-    case "noseManual": return pad ? "LS ↓ then ↑" : touch ? "Stick ↓ then ↑" : "S then W or hold RMB and drag up";
+    case "manual": return keyboard ? "W then S" : pad ? "LS ↑ then ↓ or hold LT" : touch ? "Stick ↑ then ↓ or hold Manual" : "W then S or hold RMB and drag down";
+    case "noseManual": return keyboard ? "S then W" : pad ? "LS ↓ then ↑" : touch ? "Stick ↓ then ↑" : "S then W or hold RMB and drag up";
     case "slide": return <>Tap {turn} to land sideways</>;
     case "grind": return "Land parallel with both trucks on the rail";
     case "nosegrind": return "Angle the front truck onto the rail";
@@ -185,23 +193,24 @@ function TimingInput({ move, pad, touch }: { move: TimingMove } & DeviceMode) {
     case "noseslide": return "Turn across and catch the rail under the nose";
     case "tailslide": return "Turn across and catch the rail under the tail";
     case "stairs": return "Clear the three steps beside the hubba";
-    case "dropIn": return <>Ride straight up a quarter. Hold {pad ? "RT" : touch ? "Grind" : "RMB"} at the lip, then release.</>;
-    case "quarter": return <><Flick move="ollie" pad={pad} />Pop at the lip</>;
+    case "dropIn": return <>Ride straight up a quarter. Hold {keyboard ? "G" : pad ? "RT" : touch ? "Grind" : "RMB"} at the lip, then release.</>;
+    case "quarter": return <>{pop}Pop at the lip</>;
     default: return <>
-      <Flick move="ollie" pad={pad} />
+      {pop}
       <svg className={styles.wait} width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor"
         role="img" aria-label="Wait for the peak" strokeWidth="1.8" strokeLinecap="round">
         <circle cx="10" cy="10" r="8" /><path d="M10 5v5l3 2" />
       </svg>
-      <Flick move={move} pad={pad} />
+      {keyboard ? <kbd>{flickKeys(move)}</kbd> : <Flick move={move} pad={pad} />}
     </>;
   }
 }
 
-function Timing({ run, pad, touch }: Page) {
+function Timing({ run, pad, touch, keyboard }: Page) {
   return <>
     <p>While rolling or just before landing, tap ↑ then ↓ for a manual. Reverse the order for a nose manual. Release both directions.
-      On rails, the contact point picks the trick. To aim in the air, {pad ? "hold RS" : touch ? "swipe and hold" : "drag and hold LMB"} up for nose or down for tail.</p>
+      On rails, the contact point picks the trick. To aim in the air, {keyboard ? "hold I for nose or K for tail" :
+        <>{pad ? "hold RS" : touch ? "swipe and hold" : "drag and hold LMB"} up for nose or down for tail</>}.</p>
     <table className={styles.timing}>
       <thead><tr><th>Move</th><th>How to land it</th><th aria-label="Landed" /></tr></thead>
       <tbody>{lines.map(([name, move]) =>
@@ -211,17 +220,17 @@ function Timing({ run, pad, touch }: Page) {
           </span>}</th>
           <td><div>
             {isContact(move) && <ContactIcon move={move} />}
-            <TimingInput move={move} pad={pad} touch={touch} />
+            <TimingInput move={move} pad={pad} touch={touch} keyboard={keyboard} />
           </div></td>
           <td><Mark run={run} name={name} /></td>
         </tr>)}</tbody>
     </table>
-    <p>Keep the deck between the red ends with {pad ? "LS up and down" : touch ? "the stick" : "W / S or a vertical RMB drag"}.
-      Tap left or right again to leave a rail. Flick to pop out of either trick. Finish late flips near the peak.</p>
+    <p>Keep the deck between the red ends with {keyboard ? "W / S" : pad ? "LS up and down" : touch ? "the stick" : "W / S or a vertical RMB drag"}.
+      Tap left or right again to leave a rail. {keyboard ? "Tap K or I" : "Flick"} to pop out of either trick. Finish late flips near the peak.</p>
   </>;
 }
 
-function Controls({ pad, touch }: DeviceMode) {
+function Controls({ pad, touch, keyboard }: DeviceMode) {
   if (touch) return <>
     <p>Tap the stick forward to push. Hold Crouch for a higher pop. Release it in the bottom curve of a ramp to pump for speed.</p>
     <dl>{[
@@ -241,14 +250,14 @@ function Controls({ pad, touch }: DeviceMode) {
     ["Swap ends", "Shift", "Y / △"],
     ["Crouch / pump", "Hold / release Space", "Hold / release RB"],
     ["Brake / slide", "W + S", "LB"],
-    ["Pop / flip", "Drag LMB", "Right stick"],
-    ["Grind assist", "Hold RMB", "Hold RT"],
-    ["Drop in", "Hold RMB at lip, release", "Hold RT at lip, release"],
-    ["Manual", "W → S or RMB ↓", "LS ↑ ↓ or hold LT"],
-    ["Nose manual", "S → W or RMB ↑", "LS ↓ ↑"],
-    ["Balance", "W / S or drag RMB", "LS up / down"],
+    [keyboard ? "Pop / flip / shove" : "Pop / flip", keyboard ? "K / I · J / L · U / O" : "Drag LMB", "Right stick"],
+    ["Grind assist", keyboard ? "Hold G" : "Hold RMB", "Hold RT"],
+    ["Drop in", keyboard ? "Hold G at lip, release" : "Hold RMB at lip, release", "Hold RT at lip, release"],
+    ["Manual", keyboard ? "W → S" : "W → S or RMB ↓", "LS ↑ ↓ or hold LT"],
+    ["Nose manual", keyboard ? "S → W" : "S → W or RMB ↑", "LS ↓ ↑"],
+    ["Balance", keyboard ? "W / S" : "W / S or drag RMB", "LS up / down"],
     ["Leave rail", "Tap A / D", "Tap LS left / right"],
-    ["Set manual down", "W + S or release RMB", "LB or release LT"],
+    ["Set manual down", keyboard ? "W + S" : "W + S or release RMB", "LB or release LT"],
     ["Zoom CRT", "C", "R3"],
     ["Set / clear marker", "F", "L3"],
     ["Retry", "R", "View"],
@@ -256,13 +265,14 @@ function Controls({ pad, touch }: DeviceMode) {
     ["Exit", "Esc", "Menu then B / ○"],
   ];
   return <>
-    <p>{pad ? "Hold the left stick forward to cruise. Tap it forward to build speed. Use the right stick for tricks."
+    <p>{keyboard ? "Hold W to cruise. Tap W to build speed. Use K or I to pop, J or L to flip and U or O to shove."
+      : pad ? "Hold the left stick forward to cruise. Tap it forward to build speed. Use the right stick for tricks."
       : "Hold W to cruise. Tap W to build speed. Draw tricks with the left mouse button."}
       {" "}Crouch for a lower camera and a higher pop. Release in the bottom curve of a ramp to pump for speed.</p>
     <dl>{rows.map(([action, key, button]) => <div key={action}>
       <dt>{action}</dt><dd>{pad ? button : key}</dd>
     </div>)}</dl>
-    <p>Retry returns you to the last safe spot. Set a marker to return to the red X instead.</p>
+    <p>{keyboard && "Tab between the board and controls. "}Retry returns you to the last safe spot. Set a marker to return to the red X instead.</p>
   </>;
 }
 
@@ -295,7 +305,7 @@ function bindGuide(pad: SkateSession["pad"], body: HTMLDivElement, choose?: Skat
 
 export function Guide({ run }: { run: SkateSession }) {
   const page = run.guide;
-  const [choice, setChoice] = useState<boolean>();
+  const [choice, setChoice] = useState<"pad" | "pointer" | "keyboard">();
   const [selection, setSelection] = useState<Selection>(() => ({
     combo: combos.find(([move]) => move === "tre") ?? combos[0], nose: false, take: 0,
   }));
@@ -303,11 +313,17 @@ export function Guide({ run }: { run: SkateSession }) {
     setSelection(previous => ({ combo, nose, take: previous.take + 1 }));
   }
   const body = useRef<HTMLDivElement>(null);
-  const pad = choice ?? run.usingPad;
+  const device = choice ?? (run.usingPad ? "pad" : run.usingKeyboard ? "keyboard" : "pointer");
+  const pad = device === "pad";
+  const keyboard = device === "keyboard";
   const coarse = useInputMode() === "coarse";
-  const touch = coarse && !pad;
+  const mode = { pad, keyboard, touch: coarse && device === "pointer" };
+  const activeTab = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    activeTab.current?.focus({ preventScroll: true });
+  }, [page]);
   useEffect(() => bindGuide(run.pad, body.current!, page !== 1 ? undefined : (x, y) => {
-    setChoice(true);
+    setChoice("pad");
     setSelection(previous => ({
       combo: combos[(combos.indexOf(previous.combo) + y + combos.length) % combos.length],
       nose: x ? x > 0 : previous.nose,
@@ -325,18 +341,19 @@ export function Guide({ run }: { run: SkateSession }) {
         <span>{run.book.landed.size} / {run.book.size} landed</span>
       </header>
       <div className={styles.tabs} role="group" aria-label="Trick list pages">
-        {pages.map((title, index) => <button key={title} aria-pressed={page === index}
+        {pages.map((title, index) => <button key={title} ref={page === index ? activeTab : null} aria-pressed={page === index}
           onClick={() => run.showGuide(index)}>{title}</button>)}
       </div>
       <div className={styles.devices} role="group" aria-label="Show controls for">
-        <button aria-pressed={!pad} onClick={() => setChoice(false)}><Device pad={false} touch={coarse} />{coarse ? "Touch" : "Mouse"}</button>
-        <button aria-pressed={pad} onClick={() => setChoice(true)}><Device pad />Right stick</button>
+        <button aria-pressed={device === "pointer"} onClick={() => setChoice("pointer")}><Device pad={false} touch={coarse} />{coarse ? "Touch" : "Mouse"}</button>
+        <button aria-pressed={keyboard} onClick={() => setChoice("keyboard")}>Keyboard</button>
+        <button aria-pressed={pad} onClick={() => setChoice("pad")}><Device pad />Right stick</button>
       </div>
-      {page === 1 && <ComboPreview selection={selection} pad={pad} replay={() => select(selection.combo, selection.nose)} />}
+      {page === 1 && <ComboPreview selection={selection} pad={pad} keyboard={keyboard} replay={() => select(selection.combo, selection.nose)} />}
       <div key={page} ref={body} className={styles.guideBody} role="region" aria-label={pages[page]} tabIndex={0}>
-        {page === 0 ? <Flips run={run} pad={pad} touch={touch} />
-          : page === 1 ? <Combinations run={run} selection={selection} select={select} />
-          : page === 2 ? <Timing run={run} pad={pad} touch={touch} /> : <Controls pad={pad} touch={touch} />}
+        {page === 0 ? <Flips run={run} {...mode} />
+          : page === 1 ? <Combinations keyboard={keyboard} run={run} selection={selection} select={select} />
+          : page === 2 ? <Timing run={run} {...mode} /> : <Controls {...mode} />}
       </div>
       <footer>
         <button onClick={run.togglePause}>Resume <kbd>{run.usingPad ? "A / ×" : "P"}</kbd></button>

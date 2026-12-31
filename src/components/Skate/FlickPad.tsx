@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, type PointerEvent } from "react";
+import { useCallback, useLayoutEffect, useRef, type PointerEvent, type Ref } from "react";
 import { FlickPointer } from "@/lib/skate/gesture";
 import type { SkateSession } from "@/lib/skate/session";
 import type { PointerTrail } from "./PointerTrail";
@@ -7,7 +7,7 @@ import styles from "./skate.module.css";
 type Drag = PointerEvent<HTMLDivElement>;
 type Motion = { id: number; target: HTMLDivElement; pointer: FlickPointer };
 
-export function FlickPad({ run, trail }: { run: SkateSession; trail: PointerTrail }) {
+export function FlickPad({ run, trail, ref }: { run: SkateSession; trail: PointerTrail; ref: Ref<HTMLDivElement> }) {
   const { input } = run.game;
   const motion = useRef<Motion>(undefined);
   const label = useRef<HTMLDivElement>(null);
@@ -61,12 +61,14 @@ export function FlickPad({ run, trail }: { run: SkateSession; trail: PointerTrai
     if (!finger.pointer.drawing) delete e.currentTarget.dataset.drawing;
   }
 
-  return <div className={styles.draw} aria-hidden="true"
+  return <div ref={ref} className={styles.draw} role="application" tabIndex={0}
+    aria-label="Ride fingerboard. W A S D to ride, K to ollie, I to nollie, J or L to flip, U or O to shove, G to grind. P for tricks, Escape to exit."
     onContextMenu={e => e.preventDefault()}
     onPointerDown={e => {
       if (motion.current || !(e.buttons & 3)) return;
       e.preventDefault();
-      run.preferKeyboard();
+      run.selectDevice("pointer");
+      e.currentTarget.focus({ preventScroll: true });
       e.currentTarget.setPointerCapture(e.pointerId);
       motion.current = { id: e.pointerId, target: e.currentTarget, pointer: new FlickPointer(input) };
       sample(e);
@@ -75,6 +77,6 @@ export function FlickPad({ run, trail }: { run: SkateSession; trail: PointerTrai
     onPointerUp={e => { sample(e); cancel(e); }}
     onPointerCancel={cancel}
     onLostPointerCapture={cancel}>
-    <div ref={label} style={{ left: 0, top: 0 }} />
+    <div aria-hidden="true" ref={label} style={{ left: 0, top: 0 }} />
   </div>;
 }

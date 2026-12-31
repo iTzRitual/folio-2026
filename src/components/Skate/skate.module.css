@@ -84,6 +84,8 @@
   cursor: crosshair;
   touch-action: none;
 }
+.draw:focus-visible { outline: none }
+.draw:focus-visible:has(~ .controls [data-keyboard]) { outline: 2px solid var(--acid); outline-offset: -3px }
 .draw > * { pointer-events: none }
 .draw div {
   position: absolute;
@@ -258,6 +260,12 @@
 .guide footer button:first-child { color: var(--ink); background: var(--acid) }
 .guide footer button:first-child kbd { color: inherit }
 .touch { display: none }
+@media (max-width: 1500px) {
+  .keys[data-keyboard] span:nth-last-child(2), .keys[data-keyboard] span:nth-last-child(3) { display: none }
+}
+@media (max-width: 1200px) {
+  .keys[data-keyboard] span:nth-child(n+2):not(.drawHint) { display: none }
+}
 @media (max-width: 1150px) {
   .keys span { padding-inline: 7px }
   .keys span:nth-last-child(2), .keys span:nth-last-child(3), .keys[data-pad] span:last-child { display: none }
@@ -290,6 +298,12 @@
   .touch div { display: grid; grid-template-columns: repeat(2, min(22vw, 95px)); gap: 4px }
   .swipe { color: var(--acid); display: flex; justify-content: center; align-items: center; font-size: 10px; text-shadow: 0 1px 3px #000 }
   .guide small, .guide footer kbd { display: none }
+}
+@media (max-width: 860px), (pointer: coarse) {
+  .controls:has([data-keyboard]) ~ .touch { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 91px) }
+  .controls:has([data-keyboard]) { flex-direction: column; gap: 5px }
+  .keys[data-keyboard] { display: flex; font-size: 10px }
+  .keys[data-keyboard] span:not(.drawHint) { display: none }
 }
 @media (max-width: 610px) {
   .guide dl { grid-template-columns: 1fr }
@@ -332,6 +346,10 @@
     border: 0;
   }
   .repeat svg { background: #111317; border-radius: 50%; padding: 2px; outline: 1px solid #ffda5080 }
+}
+@media (max-width: 390px) {
+  .devices { gap: 9px }
+  .devices button { gap: 3px; font-size: 10px }
 }
 @media (max-width: 360px) {
   .hud nav button { padding: 0 5px }

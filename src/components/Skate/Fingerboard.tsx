@@ -6,6 +6,7 @@ import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { discovered } from "@/lib/sceneHints";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { acquireRootScrollLock, rootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
+import { skateShortcut } from "@/lib/skate/keyboard";
 import { skateAudio, type SkateAudio } from "@/lib/skate/audio";
 import styles from "../Workstation/sceneAction.module.css";
 import { SceneAction } from "../Workstation/SceneAction";
@@ -21,10 +22,11 @@ export function Fingerboard({ framing, portrait, supportY, lockRef }: {
   lockRef?: RefObject<RootScrollLockLease | null>;
 }) {
   const button = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
   const anchor = useRef<Group>(null);
   const target = useMemo(() => actionProjection("Skateboard_Deck"), []);
-  const [session, setSession] = useState<{ View: Session; audio?: SkateAudio; ready: () => void }>();
-  const [loading, setLoading] = useState(false);
+  const [session, setSession] = useState<{ View: Session; keyboard: boolean; audio?: SkateAudio; ready: () => void }>();
+  const [loading, setLoading] = useState<"keyboard" | "pointer">();
   const [failed, setFailed] = useState(false);
   const cleanup = useRef<() => void>(undefined);
   const passage = useFolioStudy()?.passage;
@@ -33,20 +35,24 @@ export function Fingerboard({ framing, portrait, supportY, lockRef }: {
 
   function close() {
     cleanup.current?.();
-    setLoading(false);
+    setLoading(undefined);
     setSession(undefined);
   }
 
-  async function launch() {
+  async function launch(keyboard = false) {
     if (cleanup.current || rootScrollLock.active || !framing.current.active) return;
+    returnFocus.current = false;
     const pending = new AbortController();
-    const timer = window.setTimeout(() => setLoading(true), 250);
+    const timer = window.setTimeout(() => setLoading(keyboard ? "keyboard" : "pointer"), 250);
     const stopLoading = () => {
       pending.abort();
       window.clearTimeout(timer);
     };
     window.addEventListener("keydown", event => {
-      if (event.key === "Escape") close();
+      if (event.key !== "Escape" || event.repeat || !skateShortcut(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close();
     }, { signal: pending.signal });
     const lease = acquireRootScrollLock(window.scrollY, { preventNativeScroll: true });
     if (lockRef) lockRef.current = lease;
@@ -57,6 +63,7 @@ export function Fingerboard({ framing, portrait, supportY, lockRef }: {
       cleanup.current = undefined;
       audio?.close();
       if (lockRef?.current === lease) lockRef.current = null;
+      returnFocus.current = keyboard;
       lease.release();
     };
     cleanup.current = cancel;
@@ -64,11 +71,11 @@ export function Fingerboard({ framing, portrait, supportY, lockRef }: {
       const { Session } = await loadSession();
       if (cleanup.current !== cancel) return;
       setFailed(false);
-      setSession({ View: Session, audio, ready() {
+      setSession({ View: Session, keyboard, audio, ready() {
         if (cleanup.current !== cancel) return;
         discovered.mark("deck");
         stopLoading();
-        setLoading(false);
+        setLoading(undefined);
       } });
     } catch {
       if (cleanup.current !== cancel) return;
@@ -83,15 +90,19 @@ export function Fingerboard({ framing, portrait, supportY, lockRef }: {
     const enabled = !!room && lens.active && !lens.focused && !lens.zoom && !rootScrollLock.active && !isCaseStudyActive();
     if (enabled) target.project(room, camera, size.width, size.height);
     target.place(button.current, enabled);
+    if (returnFocus.current && !session && !loading && button.current && !button.current.hidden) {
+      returnFocus.current = false;
+      if (document.activeElement === document.body) button.current.focus({ preventScroll: true });
+    }
     if (enabled && passage?.motion.enterRide()) void launch();
   }, .65);
 
   return <group name="Fingerboard" position-y={supportY} ref={anchor}>
     <Html calculatePosition={origin} onOcclude={() => {}} wrapperClass="workstation-control-overlay" zIndexRange={[4, 4]}>
-      <SceneAction ref={button} item="deck" label={failed ? "Retry fingerboard" : "Ride fingerboard"} hidden
-        onPointerEnter={() => void loadSession().catch(() => {})} onClick={launch} />
-      {loading && <button className={styles.back} type="button" onClick={close}>Loading park · Cancel</button>}
+      <SceneAction ref={button} item="deck" aria-haspopup="dialog" label={failed ? "Retry fingerboard" : "Ride fingerboard"} hidden
+        onPointerEnter={() => void loadSession().catch(() => {})} onClick={event => void launch(!event.detail)} />
+      {loading && <button className={styles.back} type="button" autoFocus={loading === "keyboard"} onClick={close}>Loading park · Cancel</button>}
     </Html>
-    {session && <session.View ready={session.ready} audio={session.audio} portrait={portrait} close={close} />}
+    {session && <session.View ready={session.ready} keyboard={session.keyboard} audio={session.audio} portrait={portrait} close={close} />}
   </group>;
 }

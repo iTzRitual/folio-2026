@@ -1,17 +1,17 @@
 import { SKATE } from "@/config/skate";
 import { SKATE_GRIND } from "@/config/skateGrind";
-import type { FLIPS } from "@/config/skateTricks";
 import { BalanceInput } from "./balance";
+import { nextFlick, skateShortcut, type SkateFlick } from "./keyboard";
 import { SkateTrace } from "./trace";
 
 const keys = {
   ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
   ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
-  Space: "crouch", ShiftLeft: "swap", ShiftRight: "swap", KeyR: "reset",
+  Space: "crouch", KeyG: "grind", KeyR: "reset",
 } as const;
 
-export type SkateAction = (typeof keys)[keyof typeof keys] | "brake" | "jump" | "nose" | "grind" | "manual";
-export type SkateFlick = "ollie" | keyof typeof FLIPS;
+export type SkateAction = (typeof keys)[keyof typeof keys] | "brake" | "jump" | "nose" | "swap" | "manual";
+export type { SkateFlick };
 type Flick = { trick: SkateFlick; nose: boolean };
 
 const opposite: Partial<Record<SkateAction, SkateAction>> = {
@@ -50,6 +50,8 @@ export class SkateInput {
   private readonly active = new Set<SkateAction>();
   private readonly taps = new Set<SkateAction>();
   private release?: Flick;
+  private keyboardPop?: Flick & { code: string };
+  private swapKey?: string;
 
   constructor(readonly onLip: () => boolean = () => false, readonly balancing: () => boolean = () => false) {}
 
@@ -159,6 +161,7 @@ export class SkateInput {
   }
 
   cancelJump() {
+    this.keyboardPop = undefined;
     this.weight = 0;
     if (this.trace.phase === "drawing") this.trace.clear();
     for (const action of ["jump", "nose"] as const) {
@@ -251,6 +254,7 @@ export class SkateInput {
   }
 
   clear(keepDrive = false, keepReplay = false) {
+    this.keyboardPop = this.swapKey = undefined;
     this.blockedDrive = 0;
     this.letGo = false;
     if (!keepReplay || this.trace.phase !== "released") this.trace.clear();
@@ -279,18 +283,52 @@ export class SkateInput {
 
   bind() {
     const key = (event: KeyboardEvent) => {
-      if (!Object.hasOwn(keys, event.code)) return;
-      const action = keys[event.code as keyof typeof keys];
+      const { code, repeat } = event;
       const down = event.type === "keydown";
-      if (down && typeof Element !== "undefined" && event.target instanceof Element && event.target.closest("[data-deck-player]")) return;
-      if (down && (event.ctrlKey || event.metaKey || event.altKey || event.isComposing)) return;
-      if (!down && !this.keyboard.has(event.code)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (down && (event.repeat || this.keyboard.has(event.code))) return;
-      if (down) this.keyboard.set(event.code, action);
-      else this.keyboard.delete(event.code);
-      this.sync(action);
+      const shift = code === "ShiftLeft" || code === "ShiftRight";
+      const button = typeof Element !== "undefined" && event.target instanceof Element && event.target.closest("button");
+      const allowed = !button && skateShortcut(event);
+      if (down && !repeat) this.swapKey = undefined;
+      if (shift) {
+        if (down && !repeat && !button && skateShortcut(event, true)) this.swapKey = code;
+        if (!down && this.swapKey === code) {
+          this.swapKey = undefined;
+          if (allowed) this.taps.add("swap");
+        }
+        return;
+      }
+      const pop = code === "KeyK" || code === "KeyI";
+      const flick = /^Key[UJLO]$/.test(code);
+      if (down) {
+        if (!allowed || !(pop || flick || Object.hasOwn(keys, code))) return;
+      } else if (!this.keyboard.has(code) && this.keyboardPop?.code !== code) return;
+      if (allowed) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      if (down && (repeat || this.keyboard.has(code))) return;
+      if (pop) {
+        if (down) {
+          if (this.charging) return;
+          const nose = code === "KeyI";
+          this.keyboardPop = { code, nose, trick: "ollie" };
+          this.set(nose ? "nose" : "jump", true);
+          this.weight = nose ? 1 : -1;
+        } else if (this.keyboardPop) {
+          if (!allowed) return this.cancelJump();
+          this.flick(this.keyboardPop.trick, this.keyboardPop.nose);
+        }
+      } else if (flick) {
+        const trick = nextFlick(this.keyboardPop?.trick ?? "ollie", code);
+        if (!trick) return;
+        if (this.keyboardPop) this.keyboardPop.trick = trick;
+        else if (!this.charging) this.flick(trick);
+      } else {
+        const action = keys[code as keyof typeof keys];
+        if (down) this.keyboard.set(code, action);
+        else this.keyboard.delete(code);
+        this.sync(action);
+      }
     };
     const clear = () => this.clear();
     const options = { capture: true };

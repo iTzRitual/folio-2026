@@ -1,12 +1,13 @@
 import type { CSSProperties } from "react";
 import { FLIPS } from "@/config/skateTricks";
 import { describeSteps, previewRoute, type Combo } from "@/lib/skate/guide";
+import { flickKeys } from "@/lib/skate/keyboard";
 import { traceScale } from "./StrokeReplay";
 import styles from "./skate.module.css";
 
 export type Selection = { combo: Combo; nose: boolean; take: number };
 
-export function ComboPreview({ selection, pad, replay }: { selection: Selection; pad: boolean; replay: () => void }) {
+export function ComboPreview({ selection, pad, keyboard, replay }: { selection: Selection; pad: boolean; keyboard: boolean; replay: () => void }) {
   const { combo, nose, take } = selection;
   const { points, directions, duration } = previewRoute(combo, pad, nose);
   const { x, y, scale } = traceScale(points, pad);
@@ -31,9 +32,9 @@ export function ComboPreview({ selection, pad, replay }: { selection: Selection;
       </g>
     </svg>
     <div aria-live="polite" aria-atomic="true">
-      <span>{nose ? "Nose" : "Tail"} · {pad ? "Right stick" : "One stroke"}</span>
+      <span>{nose ? "Nose" : "Tail"} · {keyboard ? "Keyboard" : pad ? "Right stick" : "One stroke"}</span>
       <h3>{name}</h3>
-      <p>{describeSteps(directions, nose)}</p>
+      <p>{keyboard ? `Hold ${nose ? "I" : "K"}, tap ${[...flickKeys(combo[0])].join(" then ")}, then release ${nose ? "I" : "K"}.` : describeSteps(directions, nose)}</p>
     </div>
     <button className={styles.repeat} onClick={replay} aria-label={"Replay " + name} title="Replay stroke">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"

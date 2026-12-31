@@ -24,8 +24,8 @@ function Touch({ run }: { run: SkateSession }) {
     e.currentTarget.style.setProperty("--x", x * reach + "%");
     e.currentTarget.style.setProperty("--z", z * reach + "%");
   }
-  return <div className={styles.touch}>
-    <button className={styles.stick} aria-label="Steer" onPointerDown={e => {
+  return <div className={styles.touch} onPointerDownCapture={() => run.selectDevice("pointer")}>
+    <button tabIndex={-1} className={styles.stick} aria-label="Steer" onPointerDown={e => {
       if (pointer.current !== undefined) return;
       pointer.current = e.pointerId;
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -37,7 +37,7 @@ function Touch({ run }: { run: SkateSession }) {
       e.currentTarget.removeAttribute("style");
     }} />
     <div>{touchKeys.map(([action, name]) =>
-      <button key={action} onPointerDown={e => {
+      <button tabIndex={-1} key={action} onPointerDown={e => {
         e.currentTarget.setPointerCapture(e.pointerId);
         input.set(action, true);
       }} onLostPointerCapture={() => input.set(action, false)}>{name}</button>)}
@@ -75,16 +75,16 @@ function BalanceGauge({ run }: { run: SkateSession }) {
 }
 
 function Hints({ run }: { run: SkateSession }) {
-  const { usingPad: pad, game } = run;
+  const { usingPad: pad, usingKeyboard: keyboard, game } = run;
   const marked = !!game.checkpoint;
-  if (game.balancing) return <div className={styles.keys}>
+  if (game.balancing) return <div className={styles.keys} data-keyboard={keyboard || undefined}>
     <span><kbd>{pad ? "LS ↑ ↓" : "W S"}</kbd> Balance</span>
     {game.board.mode === "grind"
       ? <span><kbd>{pad ? "Tap LS ← →" : "Tap A / D"}</kbd> Exit rail</span>
       : <span><kbd>{pad ? "LB" : "W + S"}</kbd> Set down</span>}
-    <span className={styles.drawHint}>{pad ? "RS" : "LMB"} <FlickIcon /> Pop out</span>
+    <span className={styles.drawHint}>{keyboard ? "K / I" : <>{pad ? "RS" : "LMB"} <FlickIcon /></>} Pop out</span>
   </div>;
-  return <div className={styles.keys} data-pad={pad || undefined}>
+  return <div className={styles.keys} data-pad={pad || undefined} data-keyboard={keyboard || undefined}>
     {pad ? <>
       <span><kbd>LS</kbd> Ride / push</span><span className={styles.drawHint}>RS <FlickIcon /> Flick</span>
       <span><kbd>RT</kbd> Grind</span><span><kbd>LT</kbd> Manual</span>
@@ -94,12 +94,13 @@ function Hints({ run }: { run: SkateSession }) {
       <span><kbd>W S</kbd> Ride</span><span><kbd>Tap W</kbd> Push</span><span><kbd>A D</kbd> Turn / spin</span>
       <span><kbd>Space</kbd> Crouch / pump</span><span><kbd>F</kbd> {marked ? "Clear" : "Marker"}</span>
       <span><kbd>R</kbd> Retry</span>
-      <span className={styles.drawHint}>LMB <FlickIcon /> Flick</span>
+      <span className={styles.drawHint}>{keyboard ? "K / I Pop · J / L Flip · U / O Shove · G Grind" : <>LMB <FlickIcon /> Flick</>}</span>
     </>}
   </div>;
 }
 
 export function SkateHud({ run, trail }: { run: SkateSession; trail: PointerTrail }) {
+  const play = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [host] = useState(() => document.querySelector<HTMLDialogElement>("dialog[data-music-host][open]"));
   useSyncExternalStore(run.subscribe, run.snapshot, run.snapshot);
@@ -124,19 +125,28 @@ export function SkateHud({ run, trail }: { run: SkateSession; trail: PointerTrai
   }, [host, run]);
   const { score, usingPad: pad, paused, leaving, started, focused } = run;
   const riding = started && !paused && !leaving;
+  useLayoutEffect(() => {
+    if (!riding) return;
+    const active = document.activeElement;
+    if (active === document.body || active === (host ?? dialog.current)) play.current?.focus({ preventScroll: true });
+  }, [host, riding]);
   const content = <>
-    {riding && <FlickPad run={run} trail={trail} />}
+    {riding && <FlickPad ref={play} run={run} trail={trail} />}
     <div className={styles.announcer} role="status">
       Session {format.format(score.total)} · Best combo {format.format(score.best.score)}
       {paused && score.best.line && <> · {score.best.line}</>}
       {!paused && score.count > 0 && <> · {score.tricks.slice(-3).join(" + ")} · ×{score.multiplier}</>}
       {!paused && score.status === "bail" && " · Bail"}
       {!paused && score.status === "record" && " · New best"}
-      {run.message}
+      {run.message && " · " + run.message}
     </div>
     {!paused && <div className={styles.controls}>
       {riding && <Hints run={run} />}
-      <nav>
+      <nav aria-label="Fingerboard controls" onClick={event => {
+        if (!event.detail) return;
+        run.selectDevice("pointer");
+        if (!run.paused && !run.leaving) play.current?.focus({ preventScroll: true });
+      }}>
         <button disabled={!started} onClick={() => {
           run.game.input.set("swap", true);
           run.game.input.set("swap", false);

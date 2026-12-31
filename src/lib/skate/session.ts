@@ -3,6 +3,7 @@ import { SKATE } from "@/config/skate";
 import type { SkateAudio } from "./audio";
 import { TrickBook } from "./book";
 import { SkateGame } from "./game";
+import { skateShortcut } from "./keyboard";
 import { SkatePad } from "./pad";
 import { PadSampler } from "./padSampler";
 import { PARK_LANDINGS } from "./park";
@@ -27,7 +28,9 @@ export class SkateSession {
   attachPointer = (node: SVGSVGElement | null) => { this.pointer = node; };
   paused = false;
   muted = false;
-  usingPad = false;
+  private device: "pad" | "keyboard" | "pointer";
+  get usingPad() { return this.device === "pad"; }
+  get usingKeyboard() { return this.device === "keyboard"; }
   leaving = false;
   focused = false;
   message = "";
@@ -40,7 +43,8 @@ export class SkateSession {
   private gripButton = "RMB";
   private readonly sampler: PadSampler;
 
-  constructor(scene: boolean | Park, readonly audio: SkateAudio | undefined) {
+  constructor(scene: boolean | Park, readonly audio: SkateAudio | undefined, keyboard = false) {
+    this.device = keyboard ? "keyboard" : "pointer";
     this.score = new SkateScore(readRecord(), (record, tricks) => {
       this.book.bank(tricks);
       audio?.bank(record);
@@ -61,11 +65,9 @@ export class SkateSession {
       if (event.type === "bail") this.pad.pulse(125, .48);
     });
     this.pad = new SkatePad(this.game.input, connected => {
-      if (!connected) this.preferKeyboard();
+      if (!connected) this.selectDevice("pointer");
     }, this.togglePause, this.leave, () => {
-      if (this.usingPad) return;
-      this.usingPad = true;
-      this.notify();
+      this.selectDevice("pad");
     }, this.toggleFocus, this.toggleMarker, delta => this.showGuide(this.guide + delta));
     this.sampler = new PadSampler(this.pad);
   }
@@ -86,7 +88,7 @@ export class SkateSession {
 
   get rideState() {
     const b = this.game.board;
-    const grip = this.usingPad ? "RT" : this.gripButton;
+    const grip = this.usingPad ? "RT" : this.usingKeyboard ? "G" : this.gripButton;
     if (b.mode === "stall") return this.game.input.held("grind") ? `Release ${grip} to drop in` : `Tap ${grip} to drop in`;
     if (b.mode === "dropIn") return "Drop In";
     if (b.wallRide) return "Wallride";
@@ -105,11 +107,11 @@ export class SkateSession {
     return Math.max(this.game.board.charge, this.game.board.boost);
   }
 
-  preferKeyboard = () => {
-    if (!this.usingPad) return;
-    this.usingPad = false;
+  selectDevice(device: SkateSession["device"]) {
+    if (device === this.device) return;
+    this.device = device;
     this.notify();
-  };
+  }
 
   toggleMarker = () => {
     if (this.leaving || this.paused || !this.started) return;
@@ -168,15 +170,15 @@ export class SkateSession {
   bind() {
     this.gripButton = window.matchMedia?.("(pointer: coarse)").matches ? "Grind" : "RMB";
     const key = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing) return;
-      if (typeof Element !== "undefined" && event.target instanceof Element && event.target.closest("[data-deck-player]")) return;
-      this.preferKeyboard();
+      if (!skateShortcut(event) || event.repeat || this.leaving) return;
+      if (this.usingPad || (!this.paused && (event.code === "Tab" || /^Key[GIJKLOPU]$/.test(event.code))))
+        this.selectDevice("keyboard");
       if (event.code === "Escape") this.leave();
       else if (event.code === "KeyP") this.togglePause();
       else if (this.paused && (event.code === "ArrowRight" || event.code === "ArrowLeft"))
         this.showGuide(this.guide + (event.code === "ArrowRight" ? 1 : -1));
-      else if (event.code === "KeyC") this.toggleFocus();
-      else if (event.code === "KeyF") this.toggleMarker();
+      else if (!this.paused && event.code === "KeyC") this.toggleFocus();
+      else if (!this.paused && event.code === "KeyF") this.toggleMarker();
       else return;
       event.stopPropagation();
       event.preventDefault();
