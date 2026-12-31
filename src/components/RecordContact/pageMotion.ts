@@ -8,7 +8,8 @@ type PaperSurface = ReturnType<typeof createPaperSurface>;
 type PageEffect = {
   leaf: Mesh | null;
   grip: number;
-  move(book: Group, paper: PaperSurface, from: Print, to: Print, amount: number, forward: boolean, height: number): void;
+  swapAt?: number;
+  move(book: Group, paper: PaperSurface, from: Print, to: Print, amount: number, height: number, forward: boolean): void;
   dispose?(): void;
 };
 
@@ -30,7 +31,8 @@ export function createPageMotion(duration: number, effect: PageEffect) {
         to = page;
         amount = 0;
       }
-      const back = amount < 1 && pageIndex(page) === pageIndex(from);
+      if (effect.swapAt !== undefined && amount < effect.swapAt) to = page;
+      const back = effect.swapAt === undefined && amount < 1 && pageIndex(page) === pageIndex(from);
       const speed = back ? -1 : pageIndex(page) === pageIndex(to) ? 1 : CV_TURN.catchUp;
       amount = MathUtils.clamp(amount + Math.min(dt, .05) * speed / duration, 0, 1);
       if (amount === 0 || amount === 1) {
@@ -46,7 +48,7 @@ export function createPageMotion(duration: number, effect: PageEffect) {
         return true;
       }
       const forward = pageIndex(to) > pageIndex(from);
-      effect.move(book, paper, from, to, amount, forward, height);
+      effect.move(book, paper, from, to, amount, height, forward);
       return true;
     },
     dispose() { effect.dispose?.(); },

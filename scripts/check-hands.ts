@@ -100,19 +100,32 @@ function testPageTurns() {
     };
     assert.equal(advance(null), false);
     for (const height of [360, 900]) {
+      let forward: number[][] | undefined;
       for (const target of [second, third, null]) {
+        const path: number[][] = [];
         assert.ok(advance(target, true, height));
         let travel = 0, frames = 1;
         while (advance(target, true, height)) {
+          path.push([...stack.position.toArray(), ...stack.quaternion.toArray(), turn.grip]);
           travel = Math.max(travel, Math.abs(stack.rotation.z));
           assert.ok(turn.grip >= paper.HAND.SUPPORT && turn.grip <= 1);
           assert.ok(++frames <= 36);
+        }
+        if (create === turnPreviews.flick) {
+          forward ??= path;
+          assert.deepEqual(path, forward);
         }
         assert.ok(travel > .03 && frames >= 20);
         atRest();
       }
     }
     for (let i = 0; i < 8; i++) advance(second);
+    if (create === turnPreviews.flick) {
+      const prep = stack.rotation.z;
+      assert.ok(advance(null));
+      assert.ok(stack.rotation.z < prep);
+      for (let i = 0; i < 18; i++) advance(null);
+    }
     for (let i = 0; i < 12; i++) advance(null);
     atRest();
     for (const target of [second, third, null, third, second]) advance(target);

@@ -4,8 +4,8 @@ export const CV_TURN = {
   flick: {
     duration: .45, lift: .22, strike: .47, release: .77, settle: .89, lag: .11,
     prep: .3, follow: .095, pitch: .052, yaw: .192, roll: .076,
-    dip: .0054, travel: .0083, draw: .14, pull: .017, returnPull: .034,
-    returnYaw: .52, returnRoll: .87, compact: .58, height: [370, 610],
+    dip: .0054, travel: .0083, draw: .14, pull: .017,
+    compact: .58, height: [370, 610],
     twist: .12, bend: .63, grip: .055, shutter: .015, slide: .0029,
   },
   radius: .032,

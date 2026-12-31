@@ -12,7 +12,7 @@ function preview(kind: "wrist" | "leaf") {
     return createPageMotion(tuning.duration, {
       leaf: leaf?.mesh ?? null,
       grip: 1,
-      move(book, paper, from, to, amount, forward) {
+      move(book, paper, from, to, amount, _height, forward) {
         const sign = forward ? 1 : -1;
         const beat = Math.sin(Math.PI * amount);
         const weight = beat * beat * (1 + .68 * Math.cos(Math.PI * amount));
