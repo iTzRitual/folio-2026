@@ -1,6 +1,6 @@
 import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useCallback, useContext, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
+import { useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { Group } from "three";
 import { CONFIG } from "@/config/constants";
@@ -155,10 +155,19 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
     setSession(opened);
   }
 
+  useLayoutEffect(() => {
+    player?.setPanelExpanded(album !== undefined && !compact);
+  }, [player, album, compact]);
+
   const fromDeck = useEffectEvent((source: HTMLButtonElement, keyboard: boolean) => {
     if (!player || session || rootScrollLock.active) return;
     if (player.hasAlbum) {
       opener.current = source;
+      if (album !== undefined && !compact) {
+        restore.current = null;
+        setCompact(true);
+        return;
+      }
       restore.current = keyboard ? "player" : null;
       if (album === undefined) player.setPlaying(!reduced);
       setAlbum(player.current()?.index ?? featuredRecord);

@@ -57,7 +57,7 @@ export function makeSurface(key: SceneTarget | null, matte: Scene, masks: Shader
   const names = spec && "maskRoot" in spec ? [spec.maskRoot] : spec?.names ?? ["ContactSheet"];
   const channel = spec?.channel ?? maskColors.length - 1;
   const isSpeaker = key === "leftSpeaker" || key === "rightSpeaker";
-  const isDisc = key === "record";
+  const isDisc = key === "record" || key === "cabinetPlayer";
   const selector = `button[data-scene-item="${key}"]`;
   let owner: Group | null = null;
   let previous: Object3D | undefined;

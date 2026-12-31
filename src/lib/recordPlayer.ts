@@ -96,10 +96,12 @@ export class RecordPlayer {
   get action() {
     if (!this.library) return "Spin record";
     if (this.audio) return this.audio.paused ? "Play" : "Pause";
-    return this.hasAlbum ? "Show Apple Music controls" : "Select vinyl to play";
+    if (!this.hasAlbum) return "Select vinyl to play";
+    return this.panelExpanded ? "Minimize Apple Music controls" : "Show Apple Music controls";
   }
 
   hasAlbum = false;
+  private panelExpanded = false;
   get spinning() { return this.playing; }
   private get rate() { return turn * (this.record?.print?.rpm ?? vinyl.RPM) / 60; }
   get angularVelocity() { return -this.rate * this.speed; }
@@ -109,6 +111,8 @@ export class RecordPlayer {
       if (!button) continue;
       if (this.library) {
         button.removeAttribute("aria-pressed");
+        if (this.hasAlbum && !this.audio) button.setAttribute("aria-expanded", String(this.panelExpanded));
+        else button.removeAttribute("aria-expanded");
         if (this.audio) button.removeAttribute("aria-haspopup");
         else button.setAttribute("aria-haspopup", "dialog");
       } else button.setAttribute("aria-pressed", String(this.playing));
@@ -119,6 +123,13 @@ export class RecordPlayer {
 
   setAlbum(available: boolean) {
     this.hasAlbum = available;
+    if (!available) this.panelExpanded = false;
+    this.syncButton();
+  }
+
+  setPanelExpanded(expanded: boolean) {
+    if (this.panelExpanded === expanded) return;
+    this.panelExpanded = expanded;
     this.syncButton();
   }
 

@@ -1,7 +1,46 @@
 import assert from "node:assert/strict";
+import { CircleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene } from "three";
+import { makeSurface, newMasks } from "../src/components/Workstation/Discovery/surface";
 import { RecordPlayer } from "../src/lib/recordPlayer";
 import { attachLocalPlayback } from "../src/lib/localPlayback";
 import { appleAlbum, catalogue } from "../src/components/Collection/catalogue";
+
+{
+  const room = new Group();
+  const spindle = new Group();
+  const mat = new Mesh(new CylinderGeometry(1,1,.05),new MeshBasicMaterial());
+  const disc = new Mesh(new CircleGeometry(1,48),new MeshBasicMaterial());
+  disc.name = "VinylRecord";
+  mat.name = "Platter_FeltMat";
+  spindle.rotation.x = -Math.PI / 2;
+  room.add(mat,spindle);
+  spindle.add(disc);
+  const masks = newMasks();
+  const mark = makeSurface("cabinetPlayer",new Scene(),masks);
+  const eye = new PerspectiveCamera(43,1.6,.01,100);
+  eye.position.set(1.7,2.1,3.8);
+  eye.lookAt(0,0,0);
+  eye.updateMatrixWorld();
+  const location = () => {
+    mark.project(room,eye,1440,900);
+    assert(mark.enabled && mark.w > 0 && mark.h > 0);
+    return [mark.x,mark.y,mark.w,mark.h,mark.u,mark.v];
+  };
+  disc.visible = false;
+  const start = location();
+  disc.visible = true;
+  for (let i = 0; i < 72; i++) {
+    mat.rotation.y = disc.rotation.z = Math.PI * i / 36;
+    assert.deepEqual(location(),start);
+  }
+  room.position.x = .5;
+  assert.notDeepEqual(location(),start);
+  for (const mesh of [mat,disc]) {
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  }
+  for (const mask of masks) mask.dispose();
+}
 
 const deck = new RecordPlayer(true);
 assert.equal(deck.spinning, false);
@@ -86,6 +125,12 @@ const verifyActions = (label: string, dialog = false) => {
   }
 };
 verifyActions("Show Apple Music controls",true);
+deck.setPanelExpanded(true);
+verifyActions("Minimize Apple Music controls",true);
+for (const button of buttons) assert.equal(button.getAttribute("aria-expanded"), "true");
+deck.setPanelExpanded(false);
+verifyActions("Show Apple Music controls",true);
+for (const button of buttons) assert.equal(button.getAttribute("aria-expanded"), "false");
 deck.setPlaying(true);
 const test = new TestAudio();
 const detach = attachLocalPlayback(deck, test as unknown as HTMLAudioElement, () => assert.fail());
@@ -134,4 +179,4 @@ assert.equal(classic.loaded, true);
 classic.activate({} as HTMLButtonElement, false);
 assert.equal(classic.spinning, false);
 
-console.log("PASS: empty deck, collection activation, Apple album routes, speaker transport, volume and cleanup.");
+console.log("PASS: stable turntable marker, album panel actions, Apple album routes, speaker transport, volume and cleanup.");
