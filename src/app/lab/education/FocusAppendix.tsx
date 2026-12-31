@@ -4,8 +4,9 @@ import { live, project } from "./controller";
 import shared from "./education.module.css";
 import styles from "./optionE.module.css";
 
-export function FocusAppendix({ start }: { start: number }) {
+export function FocusAppendix({ start, extent }: { start: number; extent?: number }) {
   const link = useRef<HTMLAnchorElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const slot = useRef<HTMLSpanElement>(null);
   const target = useRef<HTMLSpanElement>(null);
   const touch = useRef(false);
@@ -25,7 +26,7 @@ export function FocusAppendix({ start }: { start: number }) {
       style.setProperty("--enlarge", String(scale));
     };
     const dismiss = (event: PointerEvent) => {
-      if (!element.contains(event.target as Node)) setMode(null);
+      if (!element.contains(event.target as Node) && event.target !== closeButton.current) setMode(null);
     };
     const close = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMode(null);
@@ -43,9 +44,9 @@ export function FocusAppendix({ start }: { start: number }) {
     };
   }, [mode]);
 
-  return (
+  return <>
     <a ref={link} className={styles.feature} href={live} target="_blank" rel="noopener noreferrer"
-      style={{ scrollMarginTop: start }} data-mode={mode ?? undefined}
+      style={{ scrollMarginTop: start }} data-mode={mode ?? undefined} data-grow={extent ? "" : undefined}
       aria-label="Appendix A · Controller Configurator · Try it live, opens in a new tab" aria-describedby="appendix-description"
       onPointerEnter={event => {
         if (event.pointerType === "mouse" && !mode) setMode("hover");
@@ -63,11 +64,12 @@ export function FocusAppendix({ start }: { start: number }) {
       <span className={styles.origin} ref={slot}>
         <span className={shared.film}><ControllerFilm /></span>
       </span>
-      <span className={styles.project}>
+      <span className={styles.project} style={extent ? { maxWidth: extent } : undefined}>
         <span className={styles.frame} ref={target} />
-        <span className={styles.words}>
-          <span>{project.title}</span>
+        <span className={extent ? styles.blurb : styles.words}>
+          {!extent && <span>{project.title}</span>}
           <span id="appendix-description">I modeled the controller in Blender and built the configurator in Three.js.</span>
+          {extent && <span aria-hidden="true" className={shared.action}>Try it live</span>}
         </span>
       </span>
       <span className={styles.prompt} aria-hidden="true">
@@ -75,5 +77,7 @@ export function FocusAppendix({ start }: { start: number }) {
         <span className={shared.action}>Try it live</span>
       </span>
     </a>
-  );
+    {extent && mode === "touch" && <button className={styles.closePreview} ref={closeButton} type="button"
+      aria-label="Close preview" onPointerDown={event => event.preventDefault()} onClick={() => setMode(null)}>×</button>}
+  </>;
 }

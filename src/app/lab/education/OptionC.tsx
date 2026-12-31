@@ -240,7 +240,11 @@ export function OptionFocus(props: PaperProps) {
   return <Paper {...props} film rail focus />;
 }
 
-function Paper({ metrics, children, film, rail, focus, publication }: PaperProps & { film: boolean; rail?: boolean; focus?: boolean }) {
+export function OptionG(props: PaperProps) {
+  return <Paper {...props} film rail focus grow />;
+}
+
+function Paper({ metrics, children, film, rail, focus, grow, publication }: PaperProps & { film: boolean; rail?: boolean; focus?: boolean; grow?: boolean }) {
   const { education, em, width, inline, start } = metrics;
   const styles = film ? optionE : optionC;
   const left = !film && inline && metrics.column > 8 * em;
@@ -313,7 +317,7 @@ function Paper({ metrics, children, film, rail, focus, publication }: PaperProps
         <span className={shared.action}>{label.text}</span>
         <span className={styles.language}>PDF · PL</span>
       </a>
-      {appendix && (focus ? <FocusAppendix start={start} /> : rail ? (
+      {appendix && (focus ? <FocusAppendix start={start} extent={grow ? width : undefined} /> : rail ? (
         <a className={styles.preview} href={live} target="_blank" rel="noopener noreferrer"
           style={{ scrollMarginTop: start }} aria-label="Appendix A · Controller Configurator, opens in a new tab">
           <span className={shared.film}><ControllerFilm /></span>

@@ -410,14 +410,14 @@
 .feature[data-mode] .prompt > span:first-child { opacity: 0; transform: translateY(-145%) }
 .feature[data-mode] .prompt > span:last-child { opacity: 1; transform: none }
 .master:has(.feature) .read { z-index: 1 }
-.master:has(.feature[data-mode]) :is(.record,.caption,.read > span:first-child) {
+.master:has(.feature[data-mode]:not([data-grow])) :is(.record,.caption,.read > span:first-child) {
   pointer-events: none;
   opacity: 0;
 }
 .master:has(.feature[data-mode]) .read:focus-visible > span:first-child { opacity: 1 }
 @media (prefers-reduced-motion: no-preference) {
   .master:has(.feature) :is(.record,.caption,.read > span:first-child) { transition: opacity .2s .115s }
-  .master:has(.feature[data-mode]) :is(.record,.caption,.read > span:first-child) { transition: opacity .125s }
+  .master:has(.feature[data-mode]:not([data-grow])) :is(.record,.caption,.read > span:first-child) { transition: opacity .125s }
   .feature .origin > span { transition: transform 390ms cubic-bezier(.22,.75,.19,1), border-radius 320ms }
   .feature[data-mode] .origin > span { transition-duration: 500ms }
   .feature .prompt > span { transition: opacity 140ms, transform 220ms cubic-bezier(.2,.72,.26,1) }
@@ -441,3 +441,71 @@
 .master[data-narrow] .frame { width: min(calc(100% - 44px), 14.5em) }
 .master[data-narrow] .words { gap: .4em; max-width: calc(100% - var(--slot) - .95em) }
 .master[data-narrow] .words > :first-child { font-size: calc(1.13 * var(--meta)) }
+
+.feature[data-grow] {
+  position: relative;
+  z-index: 1;
+}
+.master:has(.feature[data-grow][data-mode]) { z-index: 1 }
+.feature[data-grow] .origin > span { transform-origin: 100% 0 }
+.feature[data-grow][data-mode] .origin > span {
+  transform: scale(var(--enlarge, 1));
+  border-radius: calc(10px / var(--enlarge, 1));
+}
+.feature[data-grow][data-mode] .prompt { visibility: hidden }
+.master .feature[data-grow] .project {
+  inset: 0 0 auto auto;
+  width: min(22em, max(17em, 61dvh));
+  display: block;
+  visibility: hidden;
+}
+.master .feature[data-grow] .frame {
+  display: block;
+  width: 100%;
+}
+.blurb {
+  display: grid;
+  gap: .75em;
+  justify-items: start;
+  padding: .92em 1em 1.1em;
+  color: var(--text-secondary);
+  font-size: max(15px, .92em);
+  text-wrap: pretty;
+  border-radius: 0 0 10px 10px;
+}
+.blurb > span:last-child { font-size: var(--meta) }
+.feature[data-grow][data-mode] .project {
+  visibility: visible;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 95%, transparent);
+  box-shadow: 0 12px 40px rgb(0 0 0 / .17), 0 2px 6px rgb(0 0 0 / .12);
+  backdrop-filter: blur(15px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .feature[data-grow] .origin > span { transition: transform 245ms cubic-bezier(.27,.75,.33,1), border-radius 220ms }
+  .feature[data-grow][data-mode] .origin > span { transition-duration: 390ms }
+  .feature[data-grow] .project {
+    transition: opacity .12s, visibility 0s .12s;
+    opacity: 0;
+  }
+  .feature[data-grow][data-mode] .project { opacity: 1; transition: opacity .17s .12s }
+  .feature[data-grow][data-mode=focus] :is(.project, .origin > span) { transition: none }
+  .feature[data-grow][data-mode]:not([data-mode=focus]) .blurb {
+    animation: unfold 260ms .14s cubic-bezier(.2,.72,.26,1) backwards;
+  }
+}
+@keyframes unfold {
+  from { opacity: 0; transform: translateY(-12px) }
+  to { opacity: 1; transform: none }
+}
+.closePreview {
+  grid-area: insert;
+  place-self: start end;
+  position: relative;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  color: #141414;
+  font-size: 24px;
+  line-height: 1;
+}
