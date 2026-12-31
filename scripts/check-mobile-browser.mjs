@@ -12,6 +12,15 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
     throw new Error(`Mobile check timed out: ${expression}`);
   };
   const frames = () => evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
+  const press = async key => {
+    const codes = { Tab: 9, Enter: 13, Escape: 27, End: 35, Home: 36 };
+    for (const type of ["keyDown", "keyUp"]) {
+      await send("Input.dispatchKeyEvent", {
+        type, key, code: key, windowsVirtualKeyCode: codes[key],
+        text: type === "keyDown" && key === "Enter" ? "\r" : "",
+      });
+    }
+  };
   const resize = async (width, height) => {
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
     await wait(`innerWidth === ${width} && innerHeight === ${height} && document.querySelector("canvas")?.clientWidth === ${width}`);
@@ -52,14 +61,14 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   const theme = await evaluate("document.documentElement.dataset.theme");
   await tap(`[...document.querySelectorAll('.js-only-app button')].find(el => el.textContent.trim() === '${theme === "light" ? "Dark" : "Light"}')`);
   await wait(`document.documentElement.dataset.theme !== "${theme}"`);
-  await tap(`document.querySelector('button[aria-label="Scroll to explore CV"]')`);
-  await wait("Math.abs(scrollY - innerHeight * .5) < 2");
-  await frames();
-  const projectY = await evaluate(`(() => {
-    const y = text => Array.from(document.querySelectorAll('.js-only-app p')).find(el => el.textContent === text).getBoundingClientRect().top;
-    return scrollY + (y("Featured Projects") - y("Experience")) * 1.01;
-  })()`);
-  const links = `[...document.querySelectorAll('[data-featured-project]')]`;
+  await press("Home");
+  await wait("document.activeElement?.matches('.section-navigation summary')");
+  await press("Enter");
+  await press("Tab");
+  await press("Tab");
+  await press("Enter");
+  await wait(`document.activeElement?.matches('h2[data-reading-section="projects"]')`);
+  const links = `[...document.querySelectorAll('[data-vertical-rail] [data-featured-project]')]`;
   const projects = await evaluate(`${links}.map(link => ({
     slug: link.dataset.featuredProject, title: link.textContent.trim(), href: link.getAttribute('href'),
   }))`);
@@ -70,9 +79,8 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
     }));
   })()`);
   assert.equal(projects.length, 5);
-  assert.deepEqual(projects.map(({title, href}) => ({title, href})), fallbackProjects);
-  const preview = "document.querySelector('[data-project-preview]:not([hidden])')";
-  const checkLink = async expression => {
+  assert.deepEqual(projects.map(p => p.href), fallbackProjects.map(p => p.href));
+  const checkLink = async (expression, point = expression) => {
     const href = await evaluate(`(${expression}).getAttribute("href")`);
     await evaluate(`window.checkedProject = null;
       document.addEventListener("click", event => {
@@ -81,7 +89,7 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
         window.checkedProject = [link?.getAttribute("href"), link?.target];
       }, {capture: true, once: true})`);
     const y = await evaluate("scrollY");
-    await tap(expression);
+    await tap(point);
     await wait("!!window.checkedProject");
     assert.deepEqual(await evaluate("window.checkedProject"), [href, "_blank"]);
     assert.equal(await evaluate("location.pathname"), "/");
@@ -89,13 +97,14 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   };
   for (const [i, project] of projects.entries()) {
     console.log(`Checking ${project.title}`);
-    await evaluate(`window.scrollTo(0, ${Math.round(projectY + i * 219)})`);
-    await wait(`${preview}?.dataset.projectPreview === ${JSON.stringify(project.slug)}`);
-    await wait(`!${links}[${i}].closest('[inert]')`);
+    assert.ok(project.title && fallbackProjects[i].title.split(" - ")[0] === project.title);
+    const link = `${links}[${i}]`;
+    await press("Tab");
+    await wait(`document.activeElement === ${link} && ${link}.dataset.active === 'true'
+      && !${link}.closest('[inert], [data-folded]') && !document.documentElement.classList.contains('lenis-scrolling')`);
     await frames();
-    await checkLink(`${links}[${i}]`);
-    await checkLink(preview);
-    if (i === 1) await checkLink(`${links}[${i}].nextElementSibling`);
+    await checkLink(link);
+    await checkLink(link, `${link}.querySelector('[data-project-strip]:not([hidden])')`);
   }
   const path = "/projects/controller-configurator";
   await evaluate(`history.pushState(null, "", "${path}");
@@ -108,29 +117,36 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await wait("!!document.querySelector('[data-study-scroll]')");
   await tap("document.querySelector('[data-study-scroll] button')");
   await wait("!document.querySelector('[data-study-scroll]') && document.body.style.overflow !== 'hidden'");
-  const paper = "document.querySelector('[role=group][aria-label=Contact]')";
+  const paper = `document.querySelector('main[aria-label="CV and contact"]').parentElement`;
   const toolbar = `document.querySelector('[aria-controls="contact-messages"]').parentElement`;
   const toolbarOpacity = () => evaluate(`getComputedStyle(${toolbar}).opacity`);
-  await evaluate(`(() => {
-    const travel = document.querySelector('[data-record-distance]');
-    window.scrollTo(0, travel.offsetTop - innerHeight + travel.offsetHeight * .3);
-  })()`);
-  await wait(`!${paper}.hidden && !!document.querySelector('[aria-controls="contact-messages"]')`);
-  assert.equal(await toolbarOpacity(), "0", "The controls stay hidden while the CV rests on the cabinet");
-  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "End", code: "End", windowsVirtualKeyCode: 35 });
-  await send("Input.dispatchKeyEvent", { type: "keyUp", key: "End", code: "End", windowsVirtualKeyCode: 35 });
-  await wait("!!document.querySelector('[aria-label=Contact][role=group]:not([hidden]):not([inert]) a[download]')");
+  await press("Home");
+  await wait("document.activeElement?.matches('.section-navigation summary') && !scrollY");
+  await frames();
+  await evaluate("scrollTo(0, document.querySelector('[data-record-distance]').offsetTop - innerHeight)");
+  const cabinet = `document.querySelector('[data-cv-cue]:not([hidden])')`;
+  const sheet = `document.querySelector('[data-cabinet-paper]:not([hidden])')`;
+  await wait(`!!${cabinet}`);
+  await tap(cabinet);
+  await wait(`!!${sheet} && !!document.querySelector('[aria-controls="contact-messages"]')`);
+  assert.ok(await evaluate(`${paper}.hidden && !${toolbar}.getClientRects().length`), "The controls stay hidden while the CV rests on the cabinet");
+  await tap(sheet);
+  await wait(`!${paper}.hidden && !${paper}.inert && !!${paper}.querySelector('a[download]')`);
   assert.equal(await toolbarOpacity(), "1", "The controls appear when the CV is raised");
-  const copy = `${paper}.querySelector('button[data-copied]')`;
+  const copy = `${toolbar}.querySelector('button[data-copied]')`;
+  const record = `document.querySelector('[data-scene-item="record"]:not([hidden])')`;
   await wait(`${paper}.style.getPropertyValue('--projection').startsWith('matrix(') && ${paper}.querySelector('img')?.naturalWidth > 0`);
+  await wait(`!!${record}`);
   assert.ok(await evaluate(`(() => {
     const paper = ${paper};
     const download = paper.querySelector('a[download]');
     const page = paper.querySelector('img');
     const actions = [download, ${copy}];
-    const record = document.querySelector('button[aria-label="Spin record"]');
-    const controls = [...paper.querySelectorAll('a, button'), record];
+    const record = ${record};
+    const profiles = [...${toolbar}.querySelectorAll('a[target="_blank"]')];
+    const controls = [...paper.querySelectorAll('a, button'), record].filter(el => el.getClientRects().length);
     return !paper.querySelector('form') && page.naturalWidth / page.naturalHeight === 595 / 842
+      && profiles.length === 3 && profiles.every(el => el.getBoundingClientRect().height >= 44)
       && page.closest('a').href === download.href && download.pathname === '/cv/natan-mokrzycki.pdf'
       && actions.every(el => {
         const r = el.getBoundingClientRect();
@@ -141,23 +157,22 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
         return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
           && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
       });
-  })()`), "The full page, printed links, record and floating actions are reachable on mobile");
-  const spin = `document.querySelector('button[aria-label="Spin record"]')`;
-  assert.equal(await evaluate(`${spin}.getAttribute('aria-pressed')`), "true");
-  for (const pressed of ["false", "true"]) {
-    await tap(spin);
-    await wait(`${spin}.getAttribute('aria-pressed') === '${pressed}'`);
-  }
+  })()`), "The full page, profile links, record and floating actions are reachable on mobile");
+  assert.equal(await evaluate(`${record}.getAttribute('aria-label')`), "View my vinyl collection");
+  await tap(record);
+  await wait(`!!document.querySelector('dialog[data-collection][data-phase="open"]')`);
+  await press("Escape");
+  await wait(`!document.querySelector('dialog[data-collection]') && !!document.querySelector('[data-shelf-link]:not([hidden])')`);
+  await press("End");
+  await wait(`!!${record} && !${paper}.inert && !${paper}.hidden`);
   await evaluate(`Object.defineProperty(navigator, "clipboard", {
     configurable: true, value: { writeText: async value => { window.copiedEmail = value; } }
   }); true`);
-  for (const control of [copy, `${paper}.querySelector('[aria-label="Copy printed email"]')`]) {
-    await tap(control);
-    await wait(`${copy}.querySelector('[role=status]').textContent === 'Email copied'`);
-    assert.equal(await evaluate("window.copiedEmail"), "n.mokrzycki@icloud.com");
-    await evaluate("delete window.copiedEmail");
-    await wait(`${copy}.dataset.copied === 'false'`);
-  }
+  await tap(copy);
+  await wait(`${copy}.querySelector('[role=status]').textContent === 'Email copied'`);
+  assert.equal(await evaluate("window.copiedEmail"), "n.mokrzycki@icloud.com");
+  await evaluate("delete window.copiedEmail");
+  await wait(`${copy}.dataset.copied === 'false'`);
   const pageLink = `${paper}.querySelector('a[aria-label^="Open full CV"]')`;
   for (const [direction, number] of [["Next", 2], ["Next", 3], ["Previous", 2], ["Previous", 1], ["Next", 2]]) {
     await tap(`${paper}.querySelector('[aria-label="${direction} CV page"]')`);
@@ -173,7 +188,8 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   const suggestion = `[...${phone}.querySelectorAll('button')].find(el => el.textContent === 'A project')`;
   const contactY = await evaluate("scrollY");
   await wait(`!!${bubble} && ${lowered}`);
-  const controlRects = () => evaluate(`[...${toolbar}.children].map(el => {
+  const buttons = `[...${toolbar}.querySelectorAll(':scope > :is(a, button)')]`;
+  const controlRects = () => evaluate(`${buttons}.map(el => {
     const r = el.getBoundingClientRect();
     return [r.left, r.top, r.width, r.height].map(Math.round);
   })`);
@@ -214,7 +230,7 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   })()`), "The raised phone has a readable projected screen and the CV is put away");
   assert.deepEqual(await controlRects(), restingControls, "The toolbar stays in place above both hands");
   assert.equal(await toolbarOpacity(), "1", "The controls remain visible above the phone");
-  assert.ok(await evaluate(`[...${toolbar}.children].every(el => {
+  assert.ok(await evaluate(`${buttons}.every(el => {
     const r = el.getBoundingClientRect();
     return r.bottom + 10 < ${phone}.getBoundingClientRect().top &&
       el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
@@ -246,17 +262,14 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   const url = new URL(await evaluate(`${mail}.href`));
   assert.equal(url.pathname, "n.mokrzycki@icloud.com");
   assert.equal(url.searchParams.get("body"), `${message.trim()}\r\n\r\nReply to visitor@example.com`);
-  for (const type of ["keyDown", "keyUp"]) {
-    await send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
-  }
+  await press("Escape");
   await wait(lowered);
   assert.equal(await evaluate(`${pageLink}.hash`), "#page=2");
   assert.deepEqual(await controlRects(), restingControls);
   assert.equal(await evaluate("scrollY"), contactY);
   await evaluate("document.activeElement?.blur()");
-  for (const type of ["keyDown", "keyUp"]) {
-    await send("Input.dispatchKeyEvent", { type, key: "Home", code: "Home", windowsVirtualKeyCode: 36 });
-  }
+  await press("Home");
+  await wait(`scrollY === 0 && ${paper}.hidden`);
   await frames();
   assert.ok(await evaluate(`scrollY === 0 && ${paper}.hidden`), "Home must release the CV camera before the hero returns");
   await evaluate("scrollTo(0, document.querySelector('[data-record-distance]').offsetTop - innerHeight)");
@@ -272,7 +285,7 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await new Promise(resolve => setTimeout(resolve, 1350));
   const source = "performance.getEntriesByName(location.origin + '/source-manifest.json').some(entry => entry.responseStatus === 200)";
   assert.equal(await evaluate(source), false, "Signing in shows the desktop without opening an app");
-  await touch({ x: 218, y: 490 });
+  await touch({ x: 195, y: 490 });
   await wait(source);
   const deskScroll = await evaluate("scrollY");
   await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{x: 196, y: 460}] });
@@ -284,10 +297,21 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   assert.equal(await evaluate("scrollY"), deskScroll, "Dragging the code keeps the page still");
   await tap(leave);
   await wait(`!!${login} && !${leave}`);
-  await evaluate("scrollBy(0, -innerHeight * 2)");
+  const swipeDown = async () => {
+    await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 28, y: 138 }] });
+    for (const y of [216, 328, 438, 558, 698, 793]) {
+      await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 28, y }] });
+      await frames();
+    }
+    await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  await swipeDown();
+  await wait(`scrollY < ${deskScroll} - innerHeight * .8 && !${login} && !document.documentElement.classList.contains("lenis-scrolling")`);
+  assert.ok(await evaluate("!!document.querySelector('.workstation-html-overlay-hidden')"), "The first swipe settles on the phone");
+  await swipeDown();
   await wait("!document.querySelector('.workstation-html-overlay-hidden') && document.body.style.overflow !== 'hidden'");
   await send("Emulation.setEmulatedMedia", { features: [{name:"prefers-reduced-motion",value:"reduce"}] });
   await send("Page.navigate", { url: new URL(path, base).href });
   await wait(`${status} && !!document.querySelector('[data-study-scroll]')`);
-  return `PASS: mobile WebGL, eight viewports, theme, record playback controls, CV download, pagination, email copy, phone handoff, chat draft and mailto review, ${projects.length} scroll previews, touch entry, history, CRT login, editor launch, touch scroll, logout, reverse scroll and reduced-motion direct entry.`;
+  return `PASS: mobile WebGL, eight viewports, theme, vinyl collection, CV download, pagination, email copy, phone handoff, chat draft and mailto review, ${projects.length} vertical project previews, touch entry, history, CRT login, editor launch, touch scroll, logout, reverse scroll and reduced-motion direct entry.`;
 }

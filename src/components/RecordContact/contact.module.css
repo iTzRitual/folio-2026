@@ -180,7 +180,7 @@
     top: max(var(--preview-toolbar, 0px), env(safe-area-inset-top) + clamp(8px, 10dvh - 45px, 7dvh));
     row-gap: 8px;
     bottom: auto;
-    transform-origin: 50% 50%;
+    transform-origin: 50% 0;
     transform: translate(-50%, calc((1 - var(--presence, 0)) * 14px)) rotate(-1.55deg) scale(var(--preview-fit, 1));
   }
   @media (aspect-ratio >= 26/25) {
