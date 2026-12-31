@@ -35,31 +35,36 @@ function truckContact(line: GrindLine, b: SkateBoard, gap: number, along: number
   const frontGap = nose >= line.start && nose <= line.end ? Math.abs(gap + front * reach) : Infinity;
   const rearGap = tail >= line.start && tail <= line.end ? Math.abs(gap + rear * reach) : Infinity;
   const closest = Math.min(frontGap, rearGap);
-  if (!Number.isFinite(closest) || (closest > radius && Math.abs(gap) > radius)) return;
-  if (closest <= radius) {
-    if (Math.abs(frontGap - rearGap) > tuning.truckBias) return frontGap < rearGap ? 1 : -1;
-    const rise = (front - rear) * Math.sin(pitch) - (line.heightAt(nose) - line.heightAt(tail));
-    if (Math.abs(rise) > tuning.heightBias) return rise < 0 ? 1 : -1;
-  }
-  return 0;
+  if (!Number.isFinite(closest)) return;
+  const centered = Math.abs(gap) <= radius;
+  if (!centered && closest > BOARD_SHAPE.halfWidth + tuning.tipMargin) return;
+  if (closest > radius) return centered && position >= line.start && position <= line.end ? 0 : undefined;
+  if (Math.abs(frontGap - rearGap) > tuning.truckBias) return frontGap < rearGap ? 1 : -1;
+  const rise = (front - rear) * Math.sin(pitch) - (line.heightAt(nose) - line.heightAt(tail));
+  return Math.abs(rise) > tuning.heightBias ? -Math.sign(rise) : 0;
 }
 
 export function catchGrind(lines: readonly GrindLine[], b: SkateBoard, input: SkateInput, fromWall: boolean, crosswise = false, stance = 0) {
   const air = b.mode === "air";
   const aim = air ? input.railWeight : 0;
   if (b.sliding || b.braking || input.wants("brake") || b.mode === "manual" || input.manualEnd) return;
-  const alignment = fromWall ? tuning.wallTransferAlignment : tuning.alignment;
+  let best: Grind | undefined;
+  let nearest = Infinity;
   for (const line of lines) {
     if (!air && line.kind === "rail") continue;
+    const street = air && (line.kind === "rail" || (line.kind === "edge" && !!line.ramp?.rim));
+    if (best && !street) continue;
     const along = b[line.axis];
     const overhang = along - clamp(along, line.start, line.end);
-    if (overhang && (!air || !line.rail || Math.abs(overhang) > BOARD_SHAPE.front)) continue;
+    if (overhang && (!street || line.trace || Math.abs(overhang) > BOARD_SHAPE.front)) continue;
     const frame = lineFrame(line, along);
     const cross = line.axis === "x" ? b.z : b.x;
     const span = line.axis === "x" ? frame.dx : frame.dz;
-    const radius = line.kind === "rail" ? tuning.railRadius : tuning.edgeRadius;
+    const radius = line.kind === "rail" ? tuning.railRadius : street ? tuning.ledgeRadius : tuning.edgeRadius;
     const gap = (cross - frame.cross) * span;
     if (Math.abs(gap) > (air ? BOARD_SHAPE.tip.x + tuning.tipMargin : radius)) continue;
+    const separation = gap * gap + overhang * overhang;
+    if (separation >= nearest) continue;
     if (!air && !line.trace && line.ramp && !contains(line.ramp, b.x, b.z)) continue;
     const slope = line.slopeAt(along);
     const horizontal = b.vx * frame.dx + b.vz * frame.dz;
@@ -67,13 +72,15 @@ export function catchGrind(lines: readonly GrindLine[], b: SkateBoard, input: Sk
     if (line.kind === "coping" && Math.cos(b.pitch) * Math.cos(b.roll) < tuning.copingUpright) continue;
     const offset = b.y - line.heightAt(along);
     const contact = line.kind === "coping" ? tuning.copingContact : tuning.contact;
-    if (offset > contact || (air && normal > 0) || offset < -contact + Math.min(0, normal) * dt) continue;
+    const tolerance = line.kind === "rail" && Math.abs(gap) > BOARD_SHAPE.track ? 0 : contact;
+    if (offset > contact || (air && normal > 0) || offset < Math.min(0, normal) * dt - tolerance) continue;
     const scale = Math.hypot(1, slope);
     const speed = (horizontal + slope * b.vy) / scale;
     const transverse = b.vz * frame.dx - b.vx * frame.dz;
     const approach = air ? Math.hypot(horizontal, transverse) : b.speed;
     if (Math.abs(speed) < ride.grindSpeed || speed * horizontal <= 0) continue;
     if (air && Math.abs(horizontal) * scale < ride.grindSpeed) continue;
+    const alignment = fromWall ? tuning.wallTransferAlignment : street ? tuning.streetAlignment : tuning.alignment;
     if (Math.abs(air ? horizontal : speed) < alignment * approach) continue;
     const distance = line.distanceAlong(along) + overhang;
     if ((speed > 0 ? line.length - distance : distance) < axle) continue;
@@ -87,15 +94,20 @@ export function catchGrind(lines: readonly GrindLine[], b: SkateBoard, input: Sk
       const reach = Math.abs(across * Math.cos(b.pitch));
       if (!aim && Math.abs(gap) > BOARD_SHAPE.tip.x * reach + tuning.tipMargin) continue;
       if (!aim && Math.abs(gap) >= tipStart * reach) weight = Math.sign(gap * sign * across);
-      if (Math.abs(gap) > radius && (!weight || Math.abs(Math.abs(gap) - tuning.slideReach) > radius)) continue;
+      const slidingAway = sideways && gap * sign * transverse > 0;
+      if (street && !weight && slidingAway && Math.abs(gap) > -BOARD_SHAPE.rear * reach) continue;
+      if (!street && Math.abs(gap) > radius && (!weight || Math.abs(Math.abs(gap) - tuning.slideReach) > radius)) continue;
     } else if (air) {
       const across = (line.axis === "x" ? -1 : 1) * (Math.cos(b.heading) * frame.dz + Math.sin(b.heading) * frame.dx);
       const truck = truckContact(line, b, gap, facing, across, radius, stance);
       if (truck === undefined) continue;
       weight ||= truck;
     }
-    return { line, speed, distance, steering: 0, weight, side: 0, offset: 0, tilt: 0 };
+    nearest = separation;
+    best = { line, speed, distance, steering: 0, weight, side: 0, offset: 0, tilt: 0 };
+    if (!street) break;
   }
+  return best;
 }
 
 export function grindPosition({ line, distance }: Grind) {
