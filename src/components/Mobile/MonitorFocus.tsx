@@ -44,6 +44,7 @@ export function MonitorFocus({ framing, onFocus, desktopHost }: {
     const visible = lens.active && revealProgressRef.current >= desk.INTERACTION_START && !gaming.session && !isCaseStudyActive();
     const hideEnter = !visible || lens.focused || lens.zoom > 0;
     const hideLeave = !visible || !lens.focused;
+    if (desktopHost.current?.hidden !== hideLeave) desktopHost.current?.toggleAttribute("hidden", hideLeave);
     if (enter.current && enter.current.hidden !== hideEnter) enter.current.hidden = hideEnter;
     if (leave.current && leave.current.hidden !== hideLeave) {
       leave.current.hidden = hideLeave;
@@ -85,7 +86,7 @@ export function MonitorFocus({ framing, onFocus, desktopHost }: {
         </svg>
         Desk
       </button>
-      <div ref={desktopHost} />
+      <div ref={desktopHost} hidden />
     </Html>
   );
 }

@@ -114,6 +114,11 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     for (const id of apps) await press("Tab", icon(id));
     await press("Home", icon(apps[0]));
     if (await evaluate("document.activeElement.ariaDisabled === 'true'")) await press("Enter", icon(apps[0]));
+    if (mobile) {
+      await press("Enter", '[data-part="inputSelect"] button');
+      await wait("document.activeElement.textContent.includes('Source · B')", "clip signal on the CRT");
+      await press("Escape", icon("clips"));
+    }
     await press("End", icon(apps.at(-1)));
     await press("ArrowLeft", icon(apps.at(-2)));
     await press("ArrowRight", icon(apps.at(-1)));
@@ -123,6 +128,23 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     await press("Enter", '[aria-label="Visual Studio Code window"] button:first-child');
     await press("Enter", icon("vscode"));
     await press("Escape", screen);
+    if (!mobile) {
+      const panel = '[data-scene-item="panel"]';
+      await press("Tab", panel);
+      await press("Enter", '[aria-label="Back to desk"]');
+      await press("Tab", 'button[aria-pressed="true"]');
+      for (const id of ["inputSelect", "inputMode", "syncExternal", "blueOnly", "underScan", "hvDelay",
+        "biasR", "biasG", "biasB", "gainR", "gainG", "gainB", "aperture", "brightness", "chroma", "phase", "contrast", "power"]) {
+        await press("Tab", `[data-part="${id}"] > :is(button,input)`);
+        if (id === "brightness") {
+          await key("ArrowRight");
+          await wait("document.activeElement.value === '1'", "brightness adjustment");
+          await key("Enter");
+          await wait("document.activeElement.value === '0'", "brightness reset");
+        }
+      }
+      await press("Escape", panel);
+    }
     await press("Escape", summary);
     await send("Page.navigate", { url: new URL("/projects/galactic-reborn", base).href });
     await wait(`document.querySelector('.js-only-app[data-renderer-status="ready"]') &&
@@ -132,7 +154,7 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     await press("Tab", ".case-study-overlay button");
     if (mobile) await press("Tab", ".case-study-overlay a");
     await press("Escape", project(1));
-    console.log(`PASS: ${size.width} × ${size.height}, sections, bidirectional Tab, gallery, CV, vinyl, studio and direct project URL.`);
+    console.log(`PASS: ${size.width} × ${size.height}, sections, bidirectional Tab, gallery, CV, vinyl, studio, ${apps.length} Dock icons, CRT controls and direct project URL.`);
   }
   return "PASS: keyboard focus stays in the viewport without displacing WebGL.";
 }

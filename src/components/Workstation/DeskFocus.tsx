@@ -14,7 +14,7 @@ import styles from "./sceneAction.module.css";
 const origin = (): [number, number] => [0, 0];
 
 type FocusProps = {
-  framing: RefObject<{ active: boolean; focused: boolean; zoom: number; height: number }>;
+  framing: RefObject<{ active: boolean; focused: boolean; controls: boolean; zoom: number; height: number }>;
   onFocus: (focused: boolean, code?: boolean, controls?: boolean) => void;
   panel: boolean;
   onDesktop: () => void;
@@ -72,9 +72,10 @@ function FocusTools({ framing, onFocus, panel, onPanel, onResize, onDesktop }: F
   </>;
 }
 
-export function DeskFocus({ room, framing, contact, visit, onFocus, desktopHost, ...tools }: FocusProps & {
+export function DeskFocus({ room, framing, contact, visit, onFocus, desktopHost, panelHost, ...tools }: FocusProps & {
   room: RefObject<Group | null>;
   desktopHost: RefObject<HTMLDivElement | null>;
+  panelHost: RefObject<HTMLDivElement | null>;
   contact: NonNullable<Journey["contact"]>;
   visit: NonNullable<Journey["visit"]>;
 }) {
@@ -136,12 +137,17 @@ export function DeskFocus({ room, framing, contact, visit, onFocus, desktopHost,
     targets.keys.place(keys.current, desk);
     targets.sheet.place(sheet.current, desk);
     targets.turntable.place(turntable.current, desk);
+    const hideDock = !focused || lens.controls;
+    const hidePanel = !focused || !lens.controls;
+    if (desktopHost.current && desktopHost.current.hidden !== hideDock) desktopHost.current.hidden = hideDock;
+    if (panelHost.current && panelHost.current.hidden !== hidePanel) panelHost.current.hidden = hidePanel;
     if (leave.current && leave.current.hidden === focused) {
       leave.current.hidden = !focused;
       if (focused && focusReturn.current) leave.current.focus({ preventScroll: true });
     }
     if (!lens.focused && lens.zoom === 0 && focusReturn.current) {
-      if (desk && document.activeElement === document.body) focusReturn.current.focus({ preventScroll: true });
+      const active = document.activeElement;
+      if (desk && (active === document.body || active?.closest("[hidden]"))) focusReturn.current.focus({ preventScroll: true });
       focusReturn.current = null;
     }
   }, .65);
@@ -170,7 +176,8 @@ export function DeskFocus({ room, framing, contact, visit, onFocus, desktopHost,
       Back to desk
       <kbd>Esc</kbd>
     </button>
-    <div ref={desktopHost} />
+    <div ref={desktopHost} hidden />
     <FocusTools framing={framing} onFocus={onFocus} {...tools} />
+    <div ref={panelHost} hidden />
   </Html>;
 }

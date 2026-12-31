@@ -140,15 +140,19 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const waitingForMonitor = useRef(false);
   const blockedPress = useRef(false);
   const previousPortrait = useRef(portrait);
-  const [panelOpen, setPanelOpen] = useState(false);
+  const [panelOpen, setPanel] = useState(false);
   const framing = useRef({
-    active: false, focused: false, zoom: 0, time: 0, openCode: false,
+    active: false, focused: false, zoom: 0, time: 0, openCode: false, controls: false,
     height: Number(CONFIG.workstation.TV_FOCUS.SCREEN_HEIGHT), panel: 0,
   });
+  const setPanelOpen = useCallback((open: boolean) => {
+    framing.current.controls = open;
+    setPanel(open);
+  }, []);
   const resizeMonitor = useCallback((height: number) => {
     framing.current.height = height;
     setPanelOpen(false);
-  }, []);
+  }, [setPanelOpen]);
   const focusMonitor = useCallback((focused: boolean, code = false, controls = false) => {
     if (focused && !framing.current.active) return;
     if (focused && portrait) discovered.mark("screen");
@@ -159,7 +163,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       setPanelOpen(controls);
     }
     if (focused && !controls && !monitorState.power) monitorState.power = true;
-  }, [monitorState, portrait]);
+  }, [monitorState, portrait, setPanelOpen]);
   const { inputMode, qualityTier } = useSceneCapabilities();
   const { theme, setTheme } = useTheme();
   const { page: pageGroupRef, surface: surfaceGroupRef } = loopView;
@@ -192,6 +196,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const hiddenOverlayRoot = useRef<HTMLElement | null>(null);
   const desktopController = useMemo(() => new WorkstationDesktop(), []);
   const desktopHost = useRef<HTMLDivElement>(null);
+  const panelHost = useRef<HTMLDivElement>(null);
   const keyboardFocus = useRef<DesktopFocus | null>(null);
   const returnBridgeRef = useRef<DesktopReturn | null>(null);
   const previousRevealRef = useRef<number | null>(null);
@@ -747,11 +752,11 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     desktopController.switchTo(appId, prefersReducedMotion, desktopPresentation);
   };
 
-  const playClips = (selected: boolean) => {
+  const playClips = useCallback((selected: boolean) => {
     monitorState.inputMode = "LINE";
     monitorState.lineInput = selected ? "B" : "A";
     syncPlayStationSignal();
-  };
+  }, [monitorState, syncPlayStationSignal]);
 
   const commands: Partial<Record<string, (delta: number) => void>> = {
     gaming: delta => { if (delta <= CONFIG.monitor.TAP_SLOP) gaming.launch(); },
@@ -960,7 +965,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       inputMode === "fine" && !portrait && !prefersReducedMotion);
     feed?.frameDesk(view, handheld ? lens.zoom : 0);
     if (desktopFocus && lens.zoom) {
-      const target = Number(panelOpen && !feed && !gaming.session);
+      const target = Number(lens.controls && !feed && !gaming.session);
       const travel = Math.min(delta, .08) / focus.PANEL_SECONDS;
       lens.panel = prefersReducedMotion ? target : THREE.MathUtils.clamp(target, lens.panel - travel, lens.panel + travel);
       focusDesktopMonitor(view, planeWidth, lens.zoom * reveal, lens.height, lens.panel);
@@ -1482,7 +1487,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       <SceneHints room={surfaceGroupRef} portrait={portrait} />
       {!portrait && journey?.contact && journey.visit && (
         <DeskFocus room={surfaceGroupRef} framing={framing} contact={journey.contact} visit={journey.visit}
-          desktopHost={desktopHost}
+          desktopHost={desktopHost} panelHost={panelHost}
           onFocus={focusMonitor} panel={panelOpen} onPanel={setPanelOpen} onResize={resizeMonitor}
           onDesktop={() => {
             if (!framing.current.active) return;
@@ -1491,7 +1496,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
             if (desktopController.activeApp) animateWindowTo(desktopController.activeApp, 1);
           }} />
       )}
-      <MonitorKeyboard framing={framing} portrait={portrait} panel={panelOpen} monitor={monitorState}
+      <MonitorKeyboard framing={framing} portrait={portrait} panelHost={panelHost} monitor={monitorState}
         desktop={desktopController} capture={capture} sources={sourceManifestRef} playClips={playClips}
         host={desktopHost} focusRef={keyboardFocus} commands={commands} runAction={runAction}
         minimize={app => animateWindowTo(app, 1)} close={closeWindow} onSignal={syncPlayStationSignal}

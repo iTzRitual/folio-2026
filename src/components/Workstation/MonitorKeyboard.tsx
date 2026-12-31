@@ -3,32 +3,24 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { windowControls, type DesktopFocus, type WindowControl } from "@/lib/desktopFocus";
-import { MONITOR_CONTROLS } from "@/lib/monitorControls";
-import {
-  buttonActive, knobNormalized, MONITOR_DEFAULTS, resetMonitorKnob, setMonitorKnob,
-  toggleMonitorButton, type MonitorButton, type MonitorKnob, type MonitorState,
-} from "@/lib/monitorState";
+import { MONITOR_DEFAULTS, type MonitorState } from "@/lib/monitorState";
 import { rootScrollLock } from "@/lib/rootScrollLock";
 import type { SourceManifest } from "@/lib/sourceManifest";
 import { revealSourceFile, scrollSourceFile, type VSCodeRenderer } from "@/lib/vscodeRenderer";
 import type { WindowAppId, WorkstationDesktop } from "@/lib/workstationDesktop";
 import type { PortfolioCapture } from "./PortfolioCapture";
+import { PanelKeyboard, usePanelFocus } from "./PanelKeyboard";
 import { DesktopMenu } from "./DesktopMenu";
 import { useGamingController } from "./Gaming";
 import styles from "./monitorKeyboard.module.css";
 
 const origin = (): [number, number] => [0, 0];
-const knobs = MONITOR_CONTROLS.filter(control => control.kind === "knob");
 const fields = Object.keys(MONITOR_DEFAULTS) as (keyof MonitorState)[];
-const labels: Record<MonitorButton, string> = {
-  power: "Power", inputMode: "Input", inputSelect: "Source", blueOnly: "Blue only",
-  underScan: "Underscan", hvDelay: "H/V delay", syncExternal: "External sync",
-};
 
 type Props = {
   framing: RefObject<{ active: boolean; focused: boolean }>;
   portrait: boolean;
-  panel: boolean;
+  panelHost: RefObject<HTMLDivElement | null>;
   monitor: MonitorState;
   desktop: WorkstationDesktop;
   capture: PortfolioCapture;
@@ -45,7 +37,9 @@ type Props = {
 };
 
 type View = {
+  focused: boolean;
   host: HTMLDivElement;
+  panelHost: HTMLDivElement | null;
   textures: NonNullable<PortfolioCapture["desktop"]>;
   monitor: MonitorState;
   results: boolean;
@@ -64,33 +58,6 @@ function selectBoundary(event: KeyboardEvent<HTMLSelectElement>) {
   if (menu.selectedIndex === index) return;
   menu.selectedIndex = index;
   menu.dispatchEvent(new Event("change", { bubbles: true }));
-}
-
-function MonitorPanel({ monitor, current, onSignal }: Pick<Props, "monitor" | "onSignal"> & { current: MonitorState }) {
-  const [knob, setKnob] = useState<MonitorKnob>("brightness");
-  const mode = current.inputMode;
-  const source = mode === "LINE" ? current.lineInput : current.rgbMode;
-  const amount = Math.round(knobNormalized(current, knob) * 100);
-  return <>
-    {MONITOR_CONTROLS.map(control => {
-      if (control.kind !== "button") return null;
-      const id = control.id;
-      const value = id === "inputMode" ? mode : id === "inputSelect" ? source : null;
-      return <button type="button" key={id} disabled={!current.power && id !== "power"}
-        aria-pressed={value ? undefined : id === "power" ? current.power : buttonActive(current, id)}
-        onClick={() => { toggleMonitorButton(monitor, id); onSignal(); }}>
-        {labels[id]}{value && " · " + value}
-      </button>;
-    })}
-    <select aria-label="Picture control" value={knob} disabled={!current.power} onKeyDown={selectBoundary}
-      onChange={event => setKnob(event.target.value as MonitorKnob)}>
-      {knobs.map(({ id }) => <option value={id} key={id}>{id[0].toUpperCase() + id.slice(1).replace(/([RGB])$/, " $1")}</option>)}
-    </select>
-    <input type="range" min={-100} max={100} value={amount} aria-label={knob} disabled={!current.power}
-      onChange={event => setMonitorKnob(monitor, knob, event.currentTarget.valueAsNumber / 100)} />
-    <output>{amount}</output>
-    <button type="button" disabled={!current.power} onClick={() => resetMonitorKnob(monitor, knob)}>Reset {knob}</button>
-  </>;
 }
 
 function CodeReader({ view, focusRef }: { view: View; focusRef: Props["focusRef"] }) {
@@ -139,7 +106,10 @@ function moveDock(event: KeyboardEvent<HTMLDivElement>) {
   buttons[index].focus({ preventScroll: true });
 }
 
-function DesktopKeyboard({ view, focusRef, commands, controlsScale, runAction, playClips, minimize, close, portrait }: Props & { view: View }) {
+function DesktopKeyboard({ view, focusRef, commands, controlsScale, runAction, playClips, minimize, close, portrait, source }: Props & {
+  view: View;
+  source: RefObject<HTMLButtonElement | null>;
+}) {
   const { app, textures, monitor } = view;
   const clips = monitor.inputMode === "LINE" && monitor.lineInput === "B";
   const screen = useRef<HTMLDivElement>(null);
@@ -148,11 +118,17 @@ function DesktopKeyboard({ view, focusRef, commands, controlsScale, runAction, p
   const covered = clips || !monitor.power || (portrait && app === "vscode");
   const available = (id: string) => Boolean(commands[id]);
 
+  useLayoutEffect(() => () => { focusRef.current = null; }, [focusRef]);
+
   const open = (id: string) => {
     if (!available(id)) return;
     if (id === app) {
       windowButtons.current?.querySelector("button")?.focus({ preventScroll: true });
       return;
+    }
+    if (id === "clips") {
+      source.current?.focus({ preventScroll: true });
+      pending.current = { id: "dock:clips", from: document.activeElement };
     }
     if (id === "safari" || id === "vscode") pending.current = { id, from: document.activeElement };
     commands[id]?.(0);
@@ -185,6 +161,7 @@ function DesktopKeyboard({ view, focusRef, commands, controlsScale, runAction, p
   });
 
   useEffect(() => {
+    if (!view.focused) return;
     const cancel = (event: PointerEvent) => {
       if (event.type === "pointermove" && !event.movementX && !event.movementY) return;
       const active = document.activeElement;
@@ -205,7 +182,7 @@ function DesktopKeyboard({ view, focusRef, commands, controlsScale, runAction, p
       window.removeEventListener("pointermove", cancel, true);
       window.removeEventListener("keydown", escape, true);
     };
-  }, [clips, portrait, playClips]);
+  }, [clips, portrait, playClips, view.focused]);
 
   const mark = (control: WindowControl) => {
     if (app === "safari") {
@@ -225,7 +202,7 @@ function DesktopKeyboard({ view, focusRef, commands, controlsScale, runAction, p
           onClick={() => open(id)}>{label}</button>;
       })}
     </div>
-    {!clips && app && <div ref={windowButtons} role="group" aria-label={app === "safari" ? "Safari window" : "Visual Studio Code window"}>
+    {!clips && monitor.power && app && <div ref={windowButtons} role="group" aria-label={app === "safari" ? "Safari window" : "Visual Studio Code window"}>
       {!portrait && <button type="button" onFocus={() => mark("close")} onClick={() => release(close)}>Close window</button>}
       <button type="button" onFocus={() => mark("minimize")} onClick={() => release(minimize)}>Minimize</button>
       {app === "vscode" && <CodeReader view={view} focusRef={focusRef} />}
@@ -240,7 +217,9 @@ function DesktopKeyboard({ view, focusRef, commands, controlsScale, runAction, p
 }
 
 export function MonitorKeyboard(props: Props) {
-  const { framing, portrait, panel, monitor, desktop, capture, sources, onSignal, host, focusRef } = props;
+  const { framing, portrait, panelHost, monitor, desktop, capture, sources, onSignal, host, focusRef } = props;
+  const source = useRef<HTMLButtonElement>(null);
+  const activePart = usePanelFocus();
   const gaming = useGamingController();
   const [view, setView] = useState<View | null>(null);
   const last = useRef<View | null>(null);
@@ -249,7 +228,7 @@ export function MonitorKeyboard(props: Props) {
     const lens = framing.current;
     const previous = last.current;
     const textures = capture.desktop;
-    if (!lens.active || !lens.focused || !textures || !host.current || rootScrollLock.active) {
+    if (!lens.active || !textures || !host.current || rootScrollLock.active) {
       if (previous) {
         focusRef.current = null;
         last.current = null;
@@ -260,20 +239,23 @@ export function MonitorKeyboard(props: Props) {
     const active = desktop.activeApp;
     const app = active && desktop.runtimes[active].state === "open" ? active : null;
     const editor = app === "vscode" ? textures.vscode : undefined;
-    if (previous && previous.host === host.current && previous.textures === textures && previous.results === gaming.resultsEnabled &&
+    if (previous && previous.focused === lens.focused && previous.host === host.current && previous.panelHost === panelHost.current &&
+        previous.textures === textures && previous.results === gaming.resultsEnabled &&
         previous.app === app && previous.path === editor?.selectedPath &&
         previous.sources === sources.current && fields.every(key => previous.monitor[key] === monitor[key])) return;
     last.current = {
-      host: host.current, textures, monitor: { ...monitor }, app, editor, path: editor?.selectedPath,
+      focused: lens.focused, host: host.current, panelHost: panelHost.current, textures, monitor: { ...monitor }, app, editor, path: editor?.selectedPath,
       sources: sources.current, results: gaming.resultsEnabled,
     };
     setView(last.current);
   }, .68);
   if (!view) return null;
+  const controls = <PanelKeyboard monitor={monitor} current={view.monitor} onSignal={onSignal} source={source} active={activePart} />;
   return <Html calculatePosition={origin} wrapperClass="workstation-control-overlay" zIndexRange={[6, 6]}>
-    {!panel || portrait ? createPortal(<DesktopKeyboard {...props} view={view} />, view.host) :
-    <div role="group" aria-label="CRT controls" className={styles.bar} data-lenis-prevent="">
-      <MonitorPanel monitor={monitor} current={view.monitor} onSignal={onSignal} />
-    </div>}
+    {createPortal(<>
+      <DesktopKeyboard {...props} view={view} source={source} />
+      {portrait && controls}
+    </>, view.host)}
+    {!portrait && view.panelHost && createPortal(controls, view.panelHost)}
   </Html>;
 }
