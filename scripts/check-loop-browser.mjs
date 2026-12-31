@@ -8,7 +8,7 @@ function observeLoop(record) {
   const next = () => new Promise(resolve => requestAnimationFrame(resolve));
   const controls = document.querySelector("[data-loop-controls]");
   const range = controls.querySelector("input");
-  const paper = document.querySelector('[role="group"][aria-label="Contact"]');
+  const paper = document.querySelector('main[aria-label="CV and contact"]').parentElement;
   const style = document.createElement("style");
   style.textContent = "[data-loop-controls], nextjs-portal { visibility:hidden !important }";
   document.head.append(style);
@@ -31,7 +31,7 @@ function observeLoop(record) {
       y: scrollY,
       top: paper.getBoundingClientRect().top,
       held: !paper.hidden && paper.inert,
-      mask: getComputedStyle(paper.firstElementChild).maskImage,
+      mask: getComputedStyle(paper.querySelector("[data-cv-document]").parentElement).maskImage,
     };
   };
   const advance = () => { time += 1000 / 30; };
@@ -74,8 +74,8 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, mobile: false, deviceScaleFactor: 1 });
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
   await send("Page.navigate", { url });
-  const paper = "document.querySelector('[aria-label=Contact][role=group]')";
-  const activeCV = `!!document.querySelector('[role=group][aria-label=Contact]:not([inert]):not([hidden]) a[download]') && ${paper}.querySelector('img')?.naturalWidth > 0 && ${paper}.style.getPropertyValue('--projection').startsWith('matrix(')`;
+  const paper = `document.querySelector('main[aria-label="CV and contact"]').parentElement`;
+  const activeCV = `!${paper}.hidden && !${paper}.inert && !!${paper}.querySelector('a[download]') && ${paper}.querySelector('img')?.naturalWidth > 0 && ${paper}.style.getPropertyValue('--projection').startsWith('matrix(')`;
   const actions = `${paper}.querySelector('a[download]').parentElement`;
   const wheel = deltaY => send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 120, y: 120, deltaX: 0, deltaY });
   const touch = (type, y) => send("Input.dispatchTouchEvent", { type, touchPoints: y ? [{ x: 90, y }] : [] });
@@ -108,7 +108,7 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...aim, button: "left", clickCount: 1 });
     await wait(`${skull}?.dataset.state === 'rest' && ${skull}.dataset.charge === '0'`);
     assert.equal(await evaluate("scrollY"), 0);
-    const mask = `getComputedStyle(${paper}.firstElementChild).maskImage`;
+    const mask = `getComputedStyle(${paper}.querySelector('[data-cv-document]').parentElement).maskImage`;
     const limit = await evaluate("document.documentElement.scrollHeight - innerHeight");
     const deskPosition = "(document.querySelector('[data-record-distance]').offsetTop - innerHeight)";
     const desk = await evaluate(deskPosition);
@@ -158,8 +158,11 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
       await send("Input.dispatchMouseEvent", { type, ...center, button: "left", clickCount: 1 });
     }
     await wait(`!!${leave} && !${tv} && !${hint}`);
+    await press("Tab", 9);
+    await wait("document.activeElement?.dataset.dockApp === 'finder'");
     await escape();
     await wait(`!!${tv} && !${leave}`);
+    await wait(`document.activeElement === ${tv}`);
     assert.ok(Math.abs(await evaluate("scrollY") - desk) <= 1, "TV focus is independent of page scroll");
     const tapScene = async (label, selector = `[data-scene-action="${label}"]`) => {
       const target = `[...document.querySelectorAll('button${selector}:not([hidden])')].at(-1)`;
@@ -179,14 +182,15 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
     await wait(`!!${leave} && !${tv} && !!document.querySelector('button[aria-pressed="true"]')`);
     await escape();
     await wait(`!!${tv} && !${leave}`);
-    await tapScene("View my CV", '[data-cv-cue="c"]');
+    await tapScene("View music cabinet", '[data-cv-cue="c"]');
+    await tapScene("View my CV", "[data-cabinet-paper]");
     await at(contact);
     await wait(activeCV);
     await tapScene("Back to desk", "[data-desk-cue]");
     await at(desk);
     await wait(`!!${tv}`);
     await send("Emulation.setTouchEmulationEnabled", { enabled: false });
-    await send("Emulation.setDeviceMetricsOverride", { width: 1200, height: 1150, mobile: false, deviceScaleFactor: 1 });
+    await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1380, mobile: false, deviceScaleFactor: 1 });
     await wait(`${deskPosition} > ${limit} && Math.abs(scrollY - ${deskPosition}) <= 1 && !!${tv}`);
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, mobile: false, deviceScaleFactor: 1 });
     await wait(`${deskPosition} === ${desk} && Math.abs(scrollY - ${desk}) <= 1 && !!${tv}`);
@@ -225,7 +229,7 @@ export async function checkLoopBrowser(devtools, sessionId, url, directory) {
       assert.equal(await evaluate(`getComputedStyle(${actions}).opacity`), "1");
       assert.equal(await evaluate(`${actions}.querySelector('a').pathname`), "/cv/natan-mokrzycki.pdf");
       assert.equal(await evaluate(`${actions}.querySelector('button[data-copied]').textContent`), "n.mokrzycki@icloud.com");
-      assert.ok(await evaluate(`[...${actions}.children].every(el => {
+      assert.ok(await evaluate(`[...${actions}.querySelectorAll(":scope > :is(a, button)")].every(el => {
         const r = el.getBoundingClientRect();
         return r.left > ${paper}.getBoundingClientRect().right && r.right <= innerWidth &&
           el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
