@@ -1,10 +1,17 @@
 import { MathUtils } from "three";
+import { CONFIG } from "@/config/constants";
 import { RAIL } from "@/config/studyRail";
 import { railOffset, type Transport } from "./transport";
 
 const M = RAIL.motion;
 const C = RAIL.coast;
 const { clamp, damp, smoothstep, euclideanModulo: mod } = MathUtils;
+
+export function captionOpacity({ dragging, position, active, speed }: Transport) {
+  const { HIDE_DISTANCE, HIDE_SPEED } = CONFIG.detailsLayout.PROJECT_CAPTION;
+  if (dragging) return 0;
+  return 1 - smoothstep(Math.max(Math.abs(position - active) / HIDE_DISTANCE, Math.abs(speed) / HIDE_SPEED), 0, 1);
+}
 
 export function createCoast(count: number, finite = false) {
   const limit = (value: number) => finite ? clamp(value, 0, count - 1) : value;

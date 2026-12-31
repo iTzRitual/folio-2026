@@ -7,6 +7,7 @@ import { PortfolioHtml } from "@/components/PortfolioHtml";
 import type { FeaturedProjectsProps } from "@/components/ProjectDirections/types";
 import { CONFIG, FONTS } from "@/config/constants";
 import { featuredRail, railModes } from "@/config/studyRail";
+import { projectLink, useWorkPreview } from "@/context/WorkPreviewContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useSweptColor } from "@/context/ThemeContext";
@@ -20,6 +21,7 @@ import { useProjectScroll } from "../../Projection/useProjectScroll";
 import { coastFragment } from "./coastGlass";
 import { linkArrow, stepProject } from "./CoastTitles";
 import { reel } from "./materials";
+import { CaptionMirrors, ProjectCaption } from "./ProjectCaption";
 import { railFilm } from "./railFilm";
 import { positionLink } from "./verticalControls";
 import { verticalInk, verticalPath, verticalVertex } from "./verticalPath";
@@ -57,7 +59,7 @@ function Caption({ text, em, ink }: { text: string; em: number; ink: ReturnType<
   const width = useMemo(() => measureTextWidth(text, 100, tracking, ready) * em / 100, [text, em, ready]);
   const arrow = useMemo(() => linkArrow(width, em), [width, em]);
   return (
-    <group ref={group} position={[-aspect / 2, -.5 - em * V.TITLE, 0]}>
+    <group ref={group}>
       <Text font={FONTS.karlaLight} anchorX="left" anchorY="middle" fontSize={em}
         frustumCulled={false} raycast={() => null} letterSpacing={tracking}
         glyphGeometryDetail={CONFIG.detailsCurl.GLYPH_DETAIL}>
@@ -76,6 +78,8 @@ export function VerticalRail(props: FeaturedProjectsProps) {
   const { layout, startTrigger, leftX, top } = props;
   const { projectStage: stage, headingFontSize: heading } = layout;
   const { first, step, block, travel } = stage;
+  const openWork = useWorkPreview();
+  const captions = stage.captions;
   const height = stage.rail!.height;
   const { label: em, span } = stage.rail!.flow!;
   const width = height * aspect;
@@ -87,6 +91,7 @@ export function VerticalRail(props: FeaturedProjectsProps) {
   const ink = useMemo(() => verticalInk(stack.path, em / height), [stack, em, height]);
   const strips = useRef<Group>(null);
   const links = useRef<HTMLDivElement>(null);
+  const mirrors = useRef<HTMLDivElement>(null);
   const lastFold = useRef<number | null>(null);
   const { group, gate, reduced } = useProjectScroll(props, block + travel, undefined, curlScrimCoverY);
 
@@ -136,10 +141,11 @@ export function VerticalRail(props: FeaturedProjectsProps) {
       const title = end + em * V.TITLE;
       const show = end > topEdge - extra && start < floor + extra;
       stack.setVisibility(i, show && enabled, end > topEdge - extra - step && start < floor + extra + step);
-      node.children[i].visible = title + em > topEdge - extra && start < floor + extra;
+      node.children[i].visible = title + (captions?.height ?? 0) + extra > topEdge && start < floor + extra;
       const link = bar?.children[i] as HTMLAnchorElement | undefined;
       if (link && enabled && moved) {
-        positionLink(link, stack.path, width, start, end, title, topEdge, floor, motion.active === i);
+        const mirror = mirrors.current?.children[i] as HTMLElement | undefined;
+        positionLink(link, stack.path, width, start, end, title, topEdge, floor, motion.active === i, mirror, captions);
       }
     }
     if (enabled && bar) lastFold.current = topEdge;
@@ -168,7 +174,10 @@ export function VerticalRail(props: FeaturedProjectsProps) {
                     toneMapped={false} transparent depthWrite={false} />
                 </mesh>
               ))}
-              <Caption text={project.title} em={em / height} ink={ink} />
+              <group position={[-aspect / 2, -.5 - em / height * V.TITLE, 0]}>
+                <Caption text={project.title} em={em / height} ink={ink} />
+                {captions && <ProjectCaption captions={captions} index={i} height={height} ink={ink} />}
+              </group>
             </group>
           ))}
         </group>
@@ -177,8 +186,9 @@ export function VerticalRail(props: FeaturedProjectsProps) {
             data-folded="" className="relative pointer-events-none font-karla font-light text-transparent"
             style={{ width: 0, height: 0, fontSize: em * projectProjection, letterSpacing: tracking + "em" }}>
             {reel.map(({ project }, index) => (
-              <a key={project.slug} data-featured-project={project.slug} href={project.link} target="_blank" rel="noopener noreferrer"
+              <a key={project.slug} data-featured-project={project.slug} {...projectLink(project, openWork)}
                 data-reading-section="projects" data-project-index={index}
+                aria-describedby={captions ? "project-caption-" + project.slug : undefined}
                 aria-keyshortcuts="ArrowUp ArrowDown" onKeyDown={stepProject}
                 className="scene-focus absolute left-0 top-0 pointer-events-auto cursor-pointer whitespace-nowrap"
                 style={{ minHeight: V.TOUCH, alignContent: "center", paddingRight: "1.5em", touchAction: "manipulation", color: "transparent" }}>
@@ -187,6 +197,7 @@ export function VerticalRail(props: FeaturedProjectsProps) {
                 {project.title}
               </a>
             ))}
+            {captions && <CaptionMirrors ref={mirrors} captions={captions} />}
           </div>
         </PortfolioHtml>
       </group>

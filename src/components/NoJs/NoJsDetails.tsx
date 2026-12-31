@@ -1,3 +1,4 @@
+import { projectLink, useWorkPreview } from "@/context/WorkPreviewContext";
 import Image from "next/image";
 import {
     bioData,
@@ -15,6 +16,7 @@ import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
 import { EmployerName } from "../EmployerName";
 
 export function NoJsDetails() {
+    const openWork = useWorkPreview();
     return (
         <section className="w-full max-w-275 px-4 pb-16 sm:px-8 sm:pb-24">
             <div className="mb-12">
@@ -64,9 +66,7 @@ export function NoJsDetails() {
                         >
                             -{" "}
                             <a
-                                href={item.link}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                                {...projectLink(item, openWork)}
                                 className="underline decoration-(--text-hint) underline-offset-4 transition-colors hover:text-(--text-primary)"
                             >
                                 {item.name}
@@ -81,6 +81,7 @@ export function NoJsDetails() {
                                     Litepaper
                                 </a>
                             )}
+                            {openWork && <p className="mt-1 max-w-[32em] text-base font-light leading-snug">{item.caption}</p>}
                         </li>
                     ))}
                 </ul>

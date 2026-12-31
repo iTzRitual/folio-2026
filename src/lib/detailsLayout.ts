@@ -1,5 +1,5 @@
 import { mobileComposition, projectReel, type StudioDevice } from "./mobileComposition";
-import { featuredRail, railModes } from "@/config/studyRail";
+import { featuredRail, RAIL, railModes } from "@/config/studyRail";
 import { CONFIG } from "@/config/constants";
 import {
     projectsData,
@@ -19,7 +19,7 @@ import { calculateHeroSafeZone } from "./heroSafeZone";
 import { measureQualifications } from "./qualificationsLayout";
 import { measureExperience } from "./experienceLayout";
 import { measureBio } from "./bioLayout";
-import { measureTextWidth } from "./textMetrics";
+import { measureTextWidth, wrapText } from "./textMetrics";
 import { measureTools } from "./toolkitLayout";
 
 export interface DetailsSectionOffsets {
@@ -35,6 +35,7 @@ export interface DetailsLayout {
     projectLineHeight: number;
     projectStage: {
         compact: boolean;
+        captions?: ReturnType<typeof measureProjectCaptions>;
         rail?: { inset: number; height: number; flow?: { focus: number; label: number; span: number } };
         rows: number;
         first: number;
@@ -104,6 +105,7 @@ interface DetailsLayoutInput {
     editedPacing?: boolean;
     cvProjects?: boolean;
     projectStops?: ProjectStops;
+    projectCaptions?: boolean;
     device?: StudioDevice;
     portrait?: PortraitLayoutOptions;
     preface?: PrefaceMeasure;
@@ -143,26 +145,57 @@ function projectTypography(width: number, pitch: number, fontSize: number, ready
     });
 }
 
-function verticalRail(viewWidth: number, content: number, height: number, sheetTop: number, heading: number, body: number) {
+function measureProjectCaptions(title: number, ready: boolean, width?: number) {
+    const { LETTER_SPACING, PROJECT_CAPTION: C } = CONFIG.detailsLayout;
+    const size = Math.max(C.MIN, title * C.SCALE);
+    const offset = title * C.OFFSET;
+    const lineHeight = size * C.LEADING;
+    const measure = width ?? size * C.MEASURE;
+    const advance = (text: string) => measureTextWidth(text, size, LETTER_SPACING, ready);
+    const rows = projectsData.map(({ caption }) => {
+        let lines = wrapText(caption, measure, size, LETTER_SPACING, ready);
+        const target = advance(caption) / lines.length;
+        for (let limit = target; lines.length > 1 && limit < measure; limit += size * C.BALANCE_STEP) {
+            const fit = wrapText(caption, limit, size, LETTER_SPACING, ready);
+            if (fit.length !== lines.length) continue;
+            lines = fit;
+            break;
+        }
+        return { lines, width: Math.max(...lines.map(advance)) };
+    });
+    const height = offset + lineHeight * Math.max(...rows.map(row => row.lines.length));
+    return { size, lineHeight, offset, height, rows };
+}
+
+function verticalRail(viewWidth: number, content: number, height: number, sheetTop: number, heading: number, body: number, ready: boolean, credits: boolean) {
     const V = CONFIG.mobile.STUDIO.VERTICAL_RAIL;
     const floor = height * (1 - CONFIG.detailsCurl.RADIUS_MULT);
     const span = floor - sheetTop;
     const width = viewWidth > height ? Math.min(viewWidth * V.WIDE_WIDTH, content) : content;
-    const preview = width / railModes[featuredRail.mode].aspect;
+    const { aspect } = railModes[featuredRail.mode];
+    const preview = width / aspect;
     const label = Math.min(body, V.LABEL_MAX, Math.max(V.LABEL_MIN, preview * V.LABEL_SCALE));
-    const head = heading * V.HEAD;
-    const film = Math.min(preview, Math.max(label * V.GAP, span - head - label * V.FOOT));
+    const C = CONFIG.detailsLayout.PROJECT_CAPTION;
+    const gap = credits ? C.VERTICAL_GAP : V.GAP;
+    const head = heading * (credits && viewWidth > height ? C.WIDE_HEAD : V.HEAD);
+    const narrowest = Math.min(preview, Math.max(label * gap, span - head - label * (V.FOOT + gap)));
+    const reach = viewWidth / 2 + narrowest * aspect * (.5 - V.DEEP.loss * (.5 + V.SWING)) - label / 2;
+    const captions = credits ? measureProjectCaptions(label, ready, Math.min(reach, width * C.VERTICAL_WIDTH)) : undefined;
+    const extra = captions ? captions.height - captions.offset : 0;
+    const foot = label * V.FOOT + extra;
+    const film = Math.min(preview, Math.max(label * gap, span - head - foot));
     const first = head + film / 2;
-    const step = Math.round(film + label * V.GAP);
-    const block = first + film / 2 + label * V.FOOT;
-    const focus = span / 2 - first;
+    const step = Math.round(film + label * gap + extra);
+    const block = first + film / 2 + foot;
+    const focus = (span - (credits ? foot : 0)) / 2 - first;
     return {
+        captions,
         rail: { inset: 0, height: film, flow: { focus, label, span } },
         rows: projectsData.length, first, block, panelHeight: block, step, travel: step * (projectsData.length - 1),
     };
 }
 
-function mobileDetailsLayout(width: number, height: number, bio: BioVariant, ready: boolean, device?: StudioDevice): DetailsLayout {
+function mobileDetailsLayout(width: number, height: number, bio: BioVariant, ready: boolean, credits: boolean, device?: StudioDevice): DetailsLayout {
     const reel = projectReel(width, height, device);
     const { content, sheetTop, studio, columns, offset } = reel;
     const S = CONFIG.mobile.STUDIO;
@@ -200,12 +233,15 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
     if (!studio) y += Math.min(content, height * .6) * .44 + gap * .5;
     const settings = S.RAIL;
     const plate = axis ? S.AXIS.plate : S.TYPE.plate;
-    const head = heading * settings.head;
-    const foot = body * settings.clearance;
-    const film = Math.max(60, Math.min(width * plate / railModes[featuredRail.mode].aspect, usableHeight - head - foot));
-    const inset = Math.max(0, (usableHeight - head - film - foot) * (axis ? .37 : .2));
     const vertical = studio && (width <= height || (studio.touch && height >= S.VERTICAL_RAIL.TABLET_MIN_HEIGHT));
-    const flow = vertical ? verticalRail(width, content, height, sheetTop, heading, body) : undefined;
+    const flow = vertical ? verticalRail(width, content, height, sheetTop, heading, body, ready, credits) : undefined;
+    const C = CONFIG.detailsLayout.PROJECT_CAPTION;
+    const captions = flow?.captions ?? (credits && studio ? measureProjectCaptions(body, ready,
+        Math.max(C.LANDSCAPE_MIN_EM * C.MIN, width * C.LANDSCAPE_WIDTH)) : undefined);
+    const head = heading * (captions ? C.WIDE_HEAD : settings.head);
+    const foot = captions ? body * RAIL.coast.label + captions.height : body * settings.clearance;
+    const film = Math.max(captions ? S.VERTICAL_RAIL.TOUCH : 60, Math.min(width * plate / railModes[featuredRail.mode].aspect, usableHeight - head - foot));
+    const inset = Math.max(0, (usableHeight - head - film - foot) * (axis ? .37 : .2));
     const block = flow?.block ?? (studio ? inset + head + film + foot : reel.block);
     const step = flow?.step ?? (studio ? Math.round(Math.max(124, height * settings.step)) : reel.step);
     const first = flow?.first ?? reel.first;
@@ -232,7 +268,7 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
         projectLineHeight: reel.pitch, bodyTopOffset: lead, bodyColumnOffset: offset,
         bodyMaxWidth: measure, sideOutset: 0, tools, ...biography,
         projectStage: {
-            compact: true, rows: flow?.rows ?? reel.rows, first, block, panelHeight: block,
+            compact: true, captions, rows: flow?.rows ?? reel.rows, first, block, panelHeight: block,
             rail: flow?.rail ?? (studio ? { inset, height: film } : undefined),
             previewX: reel.previewX, previewTop: reel.previewTop, topInset: sheetTop,
             previewWidth: reel.previewWidth, rowWidth, step, travel,
@@ -272,13 +308,14 @@ export function calculateDetailsLayout({
     editedPacing = false,
     cvProjects = false,
     projectStops,
+    projectCaptions = false,
     device,
     portrait: portraitOptions,
     preface: measurePreface,
 }: DetailsLayoutInput): DetailsLayout {
     const { compact, tablet } = mobileComposition(viewportWidth, viewportHeight, device);
     if (compact) {
-        return mobileDetailsLayout(viewportWidth, viewportHeight, bioVariant, fontsReady, device);
+        return mobileDetailsLayout(viewportWidth, viewportHeight, bioVariant, fontsReady, projectCaptions, device);
     }
     const { marginX, marginY, extraMarginX } = calculateHeroSafeZone({
         viewportWidth,
@@ -358,7 +395,9 @@ export function calculateDetailsLayout({
     };
 
     if (tablet && projectStops === "all" && !cvProjects) {
-        Object.assign(projectStage, verticalRail(viewportWidth, safeWidth, viewportHeight, topInset, headingFontSize, bodyFontSize));
+        Object.assign(projectStage, verticalRail(viewportWidth, safeWidth, viewportHeight, topInset, headingFontSize, bodyFontSize, fontsReady, projectCaptions));
+    } else if (projectCaptions && projectStops === "all" && !cvProjects) {
+        projectStage.captions = measureProjectCaptions(bodyFontSize, fontsReady);
     }
 
     const qualifications = measureQualifications(bodyMaxWidth, bodyFontSize, fontsReady);

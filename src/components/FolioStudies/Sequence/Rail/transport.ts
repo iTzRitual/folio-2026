@@ -13,16 +13,18 @@ export function railLayout(layout: DetailsLayout, width: number, mode: RailMode)
   const { aspect, size, gap } = railModes[mode];
   const mobile = CONFIG.mobile.STUDIO.RAIL;
   const inset = stage.rail?.inset ?? 0;
-  const top = stage.rail?.flow ? stage.first - stage.rail.height * .5 : inset + heading * (stage.rail ? mobile.head : L.head);
-  const foot = em * (stage.rail ? mobile.foot : L.foot);
+  const top = stage.rail?.flow ? stage.first - stage.rail.height * .5 : inset + heading * (stage.rail ? stage.captions ? CONFIG.detailsLayout.PROJECT_CAPTION.WIDE_HEAD : mobile.head : L.head);
+  const captions = mode === "finite" && !stage.rail?.flow ? stage.captions : undefined;
+  const foot = em * (captions ? RAIL.coast.label : stage.rail ? mobile.foot : L.foot);
+  const clearance = captions ? captions.height + (stage.rail ? 0 : em * CONFIG.detailsLayout.PROJECT_CAPTION.CLEARANCE) : em * L.bottom;
   const room = stage.panelHeight - em * L.clearance;
-  const maxHeight = (mode === "finite" ? Math.min(room, layout.usableHeight) : room) - top - foot - em * L.bottom;
+  const maxHeight = (mode === "finite" ? Math.min(room, layout.usableHeight) : room) - top - foot - clearance;
   const height = stage.rail?.height ?? Math.min(maxHeight, stage.block * L.maxScale, width * size / aspect);
   const step = height * (aspect + gap);
   const film = mode === "arc" || mode === "invert" ? 2 * step * arcPoint(.5 * aspect / (aspect + gap), 0) : height * aspect;
   const y = top + height + foot;
   const arrow = L.arrows * em;
-  return { mode, width, em, inset, compact: !!stage.rail, top, y, heading, height, film, step, arrow, bottom: y + L.bottom * em };
+  return { mode, width, em, inset, compact: !!stage.rail, top, y, heading, height, film, step, arrow, captions, bottom: y + clearance };
 }
 
 export type RailLayout = ReturnType<typeof railLayout>;

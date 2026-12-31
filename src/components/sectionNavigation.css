@@ -3,6 +3,18 @@
     pointer-events: none;
 }
 
+[data-project-controls] > .scene-focus[aria-describedby]:focus-visible {
+    outline: none;
+}
+
+[data-project-controls] > .scene-focus[aria-describedby]:focus-visible::after {
+    content: "";
+    position: absolute;
+    inset: calc(50% - .62em) -4px;
+    outline: 2px solid var(--text-primary);
+    pointer-events: none;
+}
+
 .section-navigation {
     position: absolute;
     top: max(12px, env(safe-area-inset-top));

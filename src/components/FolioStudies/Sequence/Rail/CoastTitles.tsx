@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "reac
 import { MathUtils, Shape, Vector3, type Group, type Mesh, type MeshBasicMaterial } from "three";
 import { PortfolioHtml } from "@/components/PortfolioHtml";
 import { CONFIG, FONTS } from "@/config/constants";
+import { projectLink, useWorkPreview } from "@/context/WorkPreviewContext";
 import { RAIL } from "@/config/studyRail";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
@@ -14,9 +15,10 @@ import { curlAngle, curlDropOpacity } from "@/lib/detailsCurl";
 import { projectProjection } from "@/lib/projectGallery";
 import { measureTextWidth } from "@/lib/textMetrics";
 import type { ProjectionState } from "../../Projection/types";
-import type { Coast } from "./coast";
+import { captionOpacity, type Coast } from "./coast";
 import { coastInk } from "./coastGlass";
 import { reel } from "./materials";
+import { CaptionMirrors, ProjectCaption } from "./ProjectCaption";
 import type { RailFilm } from "./railFilm";
 import type { RailLayout } from "./transport";
 
@@ -52,9 +54,12 @@ export function linkArrow(width: number, em: number) {
 }
 
 export function CoastTitles({ gate, grid, film, coast }: Props) {
+  const openWork = useWorkPreview();
   const { pxTo3DWidth: unit, size } = useHeroLayout();
   const group = useRef<Group>(null);
   const links = useRef<HTMLDivElement>(null);
+  const copy = useRef<Group>(null);
+  const mirrors = useRef<HTMLDivElement>(null);
   const arrows = useRef<Array<Mesh | null>>([]);
   const point = useRef(new Vector3());
   const color = useSweptColor("textPrimary", group, useCallback((hex: string) => {
@@ -62,7 +67,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
       if ("material" in child) (child.material as MeshBasicMaterial).color?.set(hex);
     });
   }, []));
-  const { em, height, top } = grid;
+  const { em, height, top, captions } = grid;
   const { inputMode } = useSceneCapabilities();
   const touch = grid.compact || inputMode === "coarse";
   const { spine, offsets } = film;
@@ -70,6 +75,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
   const emSize = em / height;
   const ready = useFontsReady();
   const [ranges] = useState(() => reel.map(() => new Float32Array(4)));
+  const [captionRange] = useState(() => new Float32Array(4));
   const widths = useMemo(() => reel.map(({ project }) =>
     measureTextWidth(project.title, em, tracking, ready) / height), [ready, em, height]);
   const shapes = useMemo(() => widths.map(width => linkArrow(width, emSize)), [widths, emSize]);
@@ -86,10 +92,26 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
     }
     if (!gate.current.visible) return;
     const active = coast.transport.active;
+    const opacity = captions ? captionOpacity(coast.transport) : 0;
     if (bar.dataset.position !== String(active + 1)) bar.dataset.position = String(active + 1);
     for (let i = 0; i < offsets.length; i++) {
       const item = bar.children[i] as HTMLAnchorElement;
       spine.caption(ranges[i], offsets[i].value, widths[i], emSize, size.width * .5 / pixels, touch, i === active);
+      if (captions && copy.current && mirrors.current) {
+        const mirror = mirrors.current.children[i] as HTMLElement;
+        const show = i === active && opacity > 0 && ranges[i][3] > 0;
+        copy.current.children[i].visible = show;
+        if (mirror.hidden === show) mirror.hidden = !show;
+        if (show) {
+          const width = captions.rows[i].width / height;
+          spine.caption(captionRange, offsets[i].value, width, emSize, size.width * .5 / pixels, false, true, opacity * ranges[i][3]);
+          const [at, stretch, scale] = captionRange;
+          const x = spine.x(at, 0) * pixels + size.width * .5;
+          const y = (captions.offset / height * scale - spine.label(at, emSize, scale)) * pixels;
+          const ratio = (spine.x(at + width * stretch, 0) - spine.x(at, 0)) / width;
+          mirror.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + ratio + "," + scale + ")";
+        }
+      }
       const arrow = arrows.current[i];
       if (arrow) {
         const material = arrow.material as MeshBasicMaterial;
@@ -139,13 +161,22 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
           </mesh>
         ))}
       </group>
+      {captions && (
+        <group ref={copy} scale={height * unit}>
+          {reel.map(({ project }, i) => (
+            <ProjectCaption key={project.slug} captions={captions} index={i} height={height}
+              ink={coastInk(spine, captionRange, emSize)} />
+          ))}
+        </group>
+      )}
       <PortfolioHtml center>
         <div ref={links} role="group" aria-label="Featured Projects" aria-roledescription="carousel" data-folded=""
           data-project-controls="" className="relative pointer-events-none font-karla font-light text-transparent"
           style={{ width: size.width, height: 0, fontSize: em * projectProjection, letterSpacing: tracking + "em", lineHeight: 1.65 }}>
           {reel.map(({ project }, i) => (
-            <a key={project.slug} data-featured-project={project.slug} href={project.link} target="_blank" rel="noopener noreferrer"
+            <a key={project.slug} data-featured-project={project.slug} {...projectLink(project, openWork)}
               data-reading-section="projects" data-project-index={i}
+              aria-describedby={captions ? "project-caption-" + project.slug : undefined}
               aria-keyshortcuts="ArrowLeft ArrowRight"
               onKeyDown={stepProject}
               onPointerMove={event => {
@@ -165,6 +196,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
               {project.title}
             </a>
           ))}
+          {captions && <CaptionMirrors ref={mirrors} captions={captions} />}
         </div>
       </PortfolioHtml>
     </group>

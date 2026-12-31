@@ -179,7 +179,7 @@ export function createSpine() {
     return C.start + (a + ratio) / density;
   }
 
-  function caption(range: Float32Array, offset: number, width: number, em: number, half: number, touch = false, active = false) {
+  function caption(range: Float32Array, offset: number, width: number, em: number, half: number, touch = false, active = false, opacity = 1) {
     let at = origin(offset);
     let originX = x(at, 0);
     const end = x(offset - origin(0), 0);
@@ -202,7 +202,7 @@ export function createSpine() {
     range[0] = at;
     range[1] = (parameter(originX + length) - at) / width;
     range[2] = scale;
-    range[3] = smoothstep(span / width, .48, .77);
+    range[3] = opacity * smoothstep(span / width, .48, .77);
     if (touch) {
       const arrow = x(at + width * range[1], 0) + em * scale;
       const margin = Math.min(half + originX, half - arrow);

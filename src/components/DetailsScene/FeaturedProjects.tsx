@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useRef } from "react";
 import { useLenis } from "lenis/react";
 import { MathUtils, type Group } from "three";
 import { CONFIG, FONTS } from "@/config/constants";
+import { useWorkPreview } from "@/context/WorkPreviewContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
@@ -32,6 +33,7 @@ export function FeaturedProjects(props: FeaturedProjectsProps) {
   const reduced = usePrefersReducedMotion();
   const lenis = useLenis();
   const visited = useRef(false);
+  const preview = !!useWorkPreview();
   const { Projects, projectAnchor, device } = useFolioStudy() ?? {};
   const previousTravel = useRef(layout.projectStage.travel);
 
@@ -48,7 +50,7 @@ export function FeaturedProjects(props: FeaturedProjectsProps) {
   }, [projectAnchor, ready, layout, lenis, size.height, device]);
 
   useEffect(() => {
-    if ((!direction && !projectAnchor) || visited.current || location.hash !== "#projects") return;
+    if ((!direction && !projectAnchor) || visited.current || (!preview && location.hash !== "#projects")) return;
     if (!ready || (!lenis && !reduced)) return;
     const frame = requestAnimationFrame(() => {
       visited.current = true;
@@ -59,7 +61,7 @@ export function FeaturedProjects(props: FeaturedProjectsProps) {
       else window.scrollTo(0, target);
     });
     return () => cancelAnimationFrame(frame);
-  }, [projectAnchor, direction, layout, lenis, ready, reduced, size.height]);
+  }, [projectAnchor, preview, direction, layout, lenis, ready, reduced, size.height]);
 
   if (Projects && !direction && (!layout.projectStage.compact || layout.projectStage.rail)) {
     return <Suspense fallback={null}><Projects {...props} /></Suspense>;

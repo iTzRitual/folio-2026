@@ -30,7 +30,7 @@ import { createTransport, railExposure, railLayout, railOffset, railUnfold } fro
 import { joinPlate, reel } from "@/components/FolioStudies/Sequence/Rail/materials";
 import { foldEdge, foldStep } from "@/components/FolioStudies/Sequence/Rail/fold";
 import { arcPoint, arcStep } from "@/components/FolioStudies/Sequence/Rail/arcStep";
-import { createCoast } from "@/components/FolioStudies/Sequence/Rail/coast";
+import { captionOpacity, createCoast } from "@/components/FolioStudies/Sequence/Rail/coast";
 import { coastInk, coastVertex } from "@/components/FolioStudies/Sequence/Rail/coastGlass";
 import { applyCurlShader, curlUniforms, SHEET_CURL_GLSL } from "@/lib/detailsCurl";
 import { coastOffset, createSpine } from "@/components/FolioStudies/Sequence/Rail/spine";
@@ -76,11 +76,12 @@ const touchScreen = (width: number, height: number) => ({
     width, height,
     layout: calculateDetailsLayout({
         viewportWidth: width, viewportHeight: height, projectStops: "all",
+        projectCaptions: true,
         device: { variant: "pick", safe: { top: 0, bottom: 0, side: 0 }, touch: true },
     }),
 });
 
-for (const [width, height] of [[320, 568], [390, 844], [430, 932], [744, 1133], [768, 1024],
+for (const [width, height] of [[320, 568], [375, 500], [390, 844], [430, 932], [744, 1133], [768, 1024],
     [820, 1180], [1024, 1366], [1180, 820], [1366, 1024]]) {
     const portrait = touchScreen(width, height);
     const rotated = touchScreen(height, width);
@@ -89,6 +90,11 @@ for (const [width, height] of [[320, 568], [390, 844], [430, 932], [744, 1133], 
     assert.ok(rail?.flow);
     const { span, label, focus } = rail.flow;
     const filmWidth = rail.height * railModes[featuredRail.mode].aspect;
+    const captions = stage.captions;
+    assert.ok(captions && captions.size < label);
+    assert.deepEqual(captions.rows.map(row => row.lines.join(" ")), projectsData.map(item => item.caption));
+    const captionBottom = label * CONFIG.mobile.STUDIO.VERTICAL_RAIL.TITLE + captions.height;
+    assert.ok(stage.first + rail.height / 2 + captionBottom <= stage.block);
     assert.ok(filmWidth <= width && filmWidth > width * .55);
     assert.ok(stage.first + rail.height / 2 + label * 1.8 < span);
     assert.ok(stage.step >= rail.height + label * 3);
@@ -108,6 +114,16 @@ for (const [width, height] of [[320, 568], [390, 844], [430, 932], [744, 1133], 
     for (const deep of [false, true]) {
         const path = verticalPath(false, span / filmWidth, deep);
         const still = verticalPath(true, span / filmWidth, deep);
+        const end = stage.first + focus + rail.height / 2;
+        const anchor = sampleVertical(path, end / span, -.5);
+        assert.ok(end - anchor.baseline * filmWidth + captionBottom < span);
+        for (const t of [0, .25, .5, .75, 1]) {
+            const label = sampleVertical(path, t, -.5);
+            const next = stage.step - rail.height;
+            const top = sampleVertical(path, t + next / span, .5);
+            assert.ok(captionBottom - label.baseline * filmWidth < next - top.lift * filmWidth);
+            for (const row of captions.rows) assert.ok(label.x * filmWidth + row.width < width / 2);
+        }
         for (const x of [-.5, 0, .5]) {
             let previous = -Infinity;
             for (let row = 0; row <= 100; row++) {
@@ -363,6 +379,25 @@ assert.equal(finishes[featuredRail.treatment].id, "rush");
 assert.equal(featuredRail.stopped, false);
 const featuredStops = projectsData.length;
 assert.equal(railModes[featuredRail.mode].stops, "all");
+{
+    const coast = createCoast(featuredStops, true);
+    const motion = coast.transport;
+    motion.align(0, 0);
+    assert.equal(captionOpacity(motion), 1);
+    motion.begin(280, 0);
+    motion.pull(100, 100, 300);
+    assert.equal(captionOpacity(motion), 0);
+    motion.end(110, true);
+    coast.advance(0, 1 / 60, false);
+    assert.equal(captionOpacity(motion), 0);
+    for (let frame = 0; frame < 120; frame++) coast.advance(0, 1 / 60, false);
+    assert.equal(motion.active, 1);
+    assert.ok(captionOpacity(motion) > .999);
+    coast.focus(3);
+    coast.advance(3, 1 / 60, true);
+    assert.equal(motion.active, 3);
+    assert.equal(captionOpacity(motion), 1);
+}
 const bodyShader = { ...ShaderLib.basic, uniforms: {} } as WebGLProgramParametersWithUniforms;
 const captionShader = { ...ShaderLib.basic, uniforms: {} } as WebGLProgramParametersWithUniforms;
 applyCurlShader(bodyShader);
@@ -432,7 +467,7 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
         if (railMode(id)) {
             const projectStops = railModes[id].stops;
             const stops = projectStops === "all" ? projectsData.length : projectStops;
-            const study = calculateDetailsLayout({ ...view, projectStops });
+            const study = calculateDetailsLayout({ ...view, projectStops, projectCaptions: id === "finite" });
             const { travel, step } = study.projectStage;
             const delta = layout.projectStage.travel - travel;
             const rail = railLayout(study, width, id);
@@ -442,6 +477,11 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
                 const half = railModes[id].aspect / (2 * (railModes[id].aspect + railModes[id].gap));
                 const projected = rail.height * projectProjection / viewportWidth;
                 const margin = (1 - width * projectProjection / viewportWidth) / 2;
+                const captions = rail.captions;
+                assert.ok(captions && captions.size < rail.em);
+                assert.deepEqual(captions.rows.map(row => row.lines.join(" ")), projectsData.map(item => item.caption));
+                assert.ok(captions.rows.every(row => row.lines.length === 2));
+                assert.ok(rail.y + captions.height <= rail.bottom);
                 assert.ok(rail.bottom <= study.usableHeight + 1e-4);
                 assert.equal(railUnfold(-study.usableHeight, rail, study.usableHeight), 0);
                 assert.ok(railUnfold(-study.usableHeight * .5, rail, study.usableHeight) > .75);
@@ -451,6 +491,13 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
                 for (let i = 0; i < stops; i++) {
                     motion.align(i, i);
                     spine.refresh(rail, viewportWidth, motion, 1);
+                    const caption = new Float32Array(4);
+                    const line = captions.rows[i].width / rail.height;
+                    spine.caption(caption, 0, line, rail.em / rail.height, .5 / projected);
+                    assert.equal(caption[3], 1);
+                    assert.ok(Math.abs(caption[0] - spine.origin(0)) < 1e-6);
+                    assert.ok(.5 + spine.x(caption[0], 0) * projected > 0);
+                    assert.ok(.5 + spine.x(caption[0] + line * caption[1], 0) * projected < 1);
                     assert.ok(spine.pick(spine.x(0, 0), 0, i) === 0);
                     assert.equal(spine.pick(spine.x(-1, 0), 0, i), i ? -1 : null);
                     assert.equal(spine.pick(spine.x(1, 0), 0, i), i === stops - 1 ? null : 1);

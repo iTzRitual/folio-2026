@@ -6,6 +6,7 @@ import { FeaturedProjects } from "./DetailsScene/FeaturedProjects";
 import { ProjectPreviewOverlay } from "./DetailsScene/ProjectPreviewOverlay";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useWorkPreview } from "@/context/WorkPreviewContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
@@ -93,6 +94,7 @@ export function Details({
   const direction = mobile.compact ? null : projectDirection(search);
   const editedPacing = previewPacing(search);
   const projectStops = study?.projectStops;
+  const projectCaptions = !!useWorkPreview();
   const portrait = prefersReducedMotion ? undefined : study?.portrait;
   const preface = study?.composition?.preface;
   const Lead = preface?.View;
@@ -106,11 +108,12 @@ export function Details({
         editedPacing,
         cvProjects: direction === "cv",
         projectStops,
+        projectCaptions,
         device,
         bioVariant,
         fontsReady,
       }),
-    [size.width, size.height, bioVariant, fontsReady, editedPacing, direction, portrait, preface, projectStops, device],
+    [size.width, size.height, bioVariant, fontsReady, editedPacing, direction, portrait, preface, projectStops, projectCaptions, device],
   );
 
   const headingSize = layout.headingFontSize * pxTo3DWidth;
