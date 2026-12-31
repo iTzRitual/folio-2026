@@ -24,7 +24,7 @@ interface DetailsTextProps {
   role: ThemeRole;
   startTrigger: boolean;
   quiet?: boolean;
-  caption?: { pending: boolean; opacity: () => number };
+  caption?: { pending: boolean; progress: () => number };
   delay?: number;
   duration?: number;
   direction?: "leftToRight" | "rightToLeft";
@@ -57,6 +57,7 @@ export function DetailsText({
   blockRole,
   onSync,
 }: DetailsTextProps) {
+  const textRef = useRef<Mesh & { clipRect: number[] | null }>(null);
   const materialRef = useRef<THREE.MeshBasicMaterial>(null);
   const blockMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
   const shownRef = useRef(false);
@@ -70,7 +71,24 @@ export function DetailsText({
     const ink = materialRef.current;
     if (!ink) return;
     if (caption) {
-      ink.opacity = caption.pending ? 0 : caption.opacity();
+      const mesh = textRef.current;
+      if (!mesh || caption.pending) {
+        ink.opacity = 0;
+        return;
+      }
+      const t = caption.progress();
+      if (t === 1 && ink.opacity === 1 && mesh.position.y === 0) return;
+      const { CAPTION_MIN, CAPTION_RISE } = CONFIG.toolkit;
+      ink.opacity = CAPTION_MIN + (1 - CAPTION_MIN) * t;
+      const rise = calculatedFontSize * CAPTION_RISE * (1 - t);
+      mesh.position.y = -rise;
+      if (rise && bounds) {
+        mesh.clipRect ??= [bounds.minX - calculatedFontSize, 0, bounds.maxX + calculatedFontSize, 0];
+        mesh.clipRect[1] = bounds.minY + rise;
+        mesh.clipRect[3] = bounds.maxY + rise;
+      } else {
+        mesh.clipRect = null;
+      }
       return;
     }
     if (reveal && !shownRef.current) {
@@ -145,6 +163,7 @@ export function DetailsText({
   return (
     <group position={position} ref={groupRef}>
       <Text
+        ref={textRef}
         anchorX={anchorX}
         anchorY={anchorY}
         fontSize={calculatedFontSize}

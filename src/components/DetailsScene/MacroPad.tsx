@@ -20,7 +20,7 @@ import { PortfolioHtml } from "../PortfolioHtml";
 type PadProps = {
   pad: DetailsLayout["tools"]["pad"];
   active: number;
-  activate: (n: number) => void;
+  activate: (n: number, instant?: boolean) => void;
   ready: boolean;
 };
 const S = CONFIG.toolkit;
@@ -52,23 +52,19 @@ export function MacroPad({ pad, active, activate, ready }: PadProps) {
   const { pxTo3DWidth: unit, pxTo3DHeight: vertical } = useHeroLayout();
   const lastRow = useRef(0);
   const light = useTheme().theme === "Light";
-  const accent = useRef({ pointer: false, until: 0 });
-  const lightUp = () => {
-    accent.current.until = performance.now() + S.TAP_MS;
-  };
+  const tap = useRef({ key: -1, until: 0 });
   const maps = useLoader(ImageLoader, light ? profileMaps.light : profileMaps.dark);
   const { pointerGainRef } = useSceneMotion();
   const statusId = useId();
-  const intent = useRef<{ key: number; timer: number } | null>(null);
+  const intent = useRef<number | null>(null);
   const hot = useRef(-1);
   const cancelHover = useCallback(() => {
-    if (intent.current) window.clearTimeout(intent.current.timer);
+    if (intent.current !== null) window.clearTimeout(intent.current);
     intent.current = null;
     hot.current = -1;
   }, []);
   const leave = useCallback(() => {
     cancelHover();
-    accent.current.pointer = false;
     pointerGainRef.current = 1;
   }, [cancelHover, pointerGainRef]);
   useEffect(() => {
@@ -92,13 +88,14 @@ export function MacroPad({ pad, active, activate, ready }: PadProps) {
   const reduced = usePrefersReducedMotion();
   const { groupRef, twinRef } = useCurlFade((visible, delta) => {
     const ink = material.current;
-    if (!visible && (hot.current !== -1 || accent.current.pointer)) leave();
+    if (!visible && hot.current !== -1) leave();
     if (!ready || !ink || !visible) return;
     const current = state.current;
     const dt = Math.min(delta, CONFIG.detailsReveal.MAX_FRAME_DELTA);
     current.elapsed += dt;
     if (active !== current.selected) {
       current.selected = active;
+      current.strength = 0;
       current.phase = reduced ? 1 : 0;
       current.dirty = true;
     }
@@ -106,7 +103,9 @@ export function MacroPad({ pad, active, activate, ready }: PadProps) {
       current.light = light;
       current.dirty = true;
     }
-    const target = accent.current.pointer || performance.now() < accent.current.until ? 1 : 0;
+    const tapped = tap.current.key === active && performance.now() < tap.current.until;
+    const lit = hot.current === -1 ? tapped : hot.current === active;
+    const target = lit ? 1 : 0;
     if (current.strength !== target) {
       current.strength =
         reduced || Math.abs(target - current.strength) < 0.005
@@ -134,6 +133,11 @@ export function MacroPad({ pad, active, activate, ready }: PadProps) {
     }
   });
   useEffect(() => () => surface.texture.dispose(), [surface]);
+  const select = useCallback((index: number, instant = false) => {
+    cancelHover();
+    tap.current = { key: index, until: performance.now() + S.TAP_MS };
+    activate(index, instant);
+  }, [activate, cancelHover]);
   useEffect(() => {
     const onDigit = (e: KeyboardEvent) => {
       if (
@@ -156,36 +160,25 @@ export function MacroPad({ pad, active, activate, ready }: PadProps) {
         getComputedStyle(twinRef.current).visibility !== "visible"
       )
         return;
-      cancelHover();
-      lightUp();
       const next = Number(e.key) - 1;
       if (twinRef.current.contains(document.activeElement))
         twinRef.current.querySelectorAll("button")[next]?.focus({ preventScroll: true });
-      activate(next);
+      select(next, true);
     };
     window.addEventListener("keydown", onDigit);
     return () => window.removeEventListener("keydown", onDigit);
-  }, [activate, ready, twinRef, cancelHover]);
+  }, [ready, twinRef, select]);
 
   const hover = (index: number) => {
     if (!ready || hot.current === index) return;
     cancelHover();
-    if (index === active) return;
     hot.current = index;
-    intent.current = {
-      key: index,
-      timer: window.setTimeout(() => {
-        if (intent.current?.key === index) {
-          cancelHover();
-          activate(index);
-        }
-      }, S.HOVER_MS),
-    };
-  };
-  const select = (index: number) => {
-    lightUp();
-    cancelHover();
-    activate(index);
+    if (index === active) return;
+    tap.current.until = 0;
+    intent.current = window.setTimeout(() => {
+      intent.current = null;
+      if (hot.current === index) activate(index);
+    }, S.HOVER_MS);
   };
   const { width, height } = pad;
   const scale = width / board.width;
@@ -237,15 +230,12 @@ export function MacroPad({ pad, active, activate, ready }: PadProps) {
                 onClick={() => {
                   if (i === active && !reduced) {
                     state.current.weights[i] = S.RETAP;
-                    state.current.selected = -1;
+                    state.current.phase = 0;
                   }
                   select(i);
                 }}
                 onPointerMove={(event) => {
-                  if (event.pointerType === "mouse") {
-                    accent.current.pointer = true;
-                    hover(i);
-                  }
+                  if (event.pointerType === "mouse") hover(i);
                 }}
                 onPointerLeave={cancelHover}
                 onKeyDown={(event) => {
@@ -272,7 +262,7 @@ export function MacroPad({ pad, active, activate, ready }: PadProps) {
                   }
                   buttons[next].focus({ preventScroll: true });
                 }}
-                onFocus={() => select(i)}
+                onFocus={(event) => select(i, event.currentTarget.matches(":focus-visible"))}
               />
             );
           })}

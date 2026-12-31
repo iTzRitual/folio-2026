@@ -11,7 +11,7 @@ import { MacroPad } from "./MacroPad";
 
 type Props = { layout: DetailsLayout["tools"]; ready: boolean };
 
-type Selection = { shown: number; pending?: number };
+type Selection = { shown: number; pending?: number; instant?: boolean };
 
 function captionInk(count: number, publish: () => void) {
   const ready = new Set<Mesh>();
@@ -27,23 +27,22 @@ function captionInk(count: number, publish: () => void) {
         publish();
       }
     },
-    opacity(reduced: boolean) {
-      if (complete || reduced) return 1;
+    progress(instant: boolean) {
+      if (complete) return 1;
       if (start === null) return 0;
-      const { CAPTION_MS, CAPTION_MIN } = CONFIG.toolkit;
-      const t = Math.min(1, (performance.now() - start) / CAPTION_MS);
+      const t = instant ? 1 : Math.min(1, (performance.now() - start) / CONFIG.toolkit.CAPTION_MS);
       complete = t === 1;
-      return 1 - (1 - CAPTION_MIN) * (1 - t) ** 3;
+      return 1 - (1 - t) ** 3;
     },
   };
 }
 
 export function Toolkit({ layout, ready }: Props) {
-  const [{ shown, pending }, select] = useState<Selection>({ shown: 0 });
-  const activate = useCallback((index: number) => {
+  const [{ shown, pending, instant }, select] = useState<Selection>({ shown: 0 });
+  const activate = useCallback((index: number, instant = false) => {
     select((state) => {
       if (index === (state.pending ?? state.shown)) return state;
-      return index === state.shown ? { shown: index } : { shown: state.shown, pending: index };
+      return index === state.shown ? { shown: index } : { shown: state.shown, pending: index, instant };
     });
   }, []);
   return (
@@ -54,11 +53,12 @@ export function Toolkit({ layout, ready }: Props) {
       {[shown, pending].map((index) => {
         if (index === undefined) return null;
         const runs = layout.content[index];
-        const publish = () => select((s) => (s.pending === index ? { shown: index } : s));
+        const publish = () => select((s) => (s.pending === index ? { shown: index, instant: s.instant } : s));
         return (
           <Caption
             key={index + "-" + runs.length}
             runs={runs}
+            instant={instant}
             ready={ready}
             publish={index === pending ? publish : undefined}
           />
@@ -70,17 +70,19 @@ export function Toolkit({ layout, ready }: Props) {
 
 function Caption({
   runs,
+  instant,
   ready,
   publish,
 }: {
   runs: Props["layout"]["content"][number];
   ready: boolean;
+  instant?: boolean;
   publish?: () => void;
 }) {
   const { pxTo3DWidth: unit, pxTo3DHeight: vertical } = useHeroLayout();
   const [ink] = useState(() => (publish ? captionInk(runs.length, publish) : null));
   const reduced = usePrefersReducedMotion();
-  const caption = ink ? { pending: !!publish, opacity: () => ink.opacity(reduced) } : undefined;
+  const caption = ink ? { pending: !!publish, progress: () => ink.progress(reduced || !!instant) } : undefined;
   const { BODY_DELAY, BODY_STAGGER_STEP } = CONFIG.detailsTimings;
   return (
     <>
