@@ -372,6 +372,7 @@ export class SkateGame {
       this.launch("drop", b.vy);
       this.flight!.pipe = loop;
     } else {
+      b.y = b.ground = this.park.groundHeight(b.x, b.z);
       this.swapEnds();
       this.pose();
     }
@@ -390,12 +391,12 @@ export class SkateGame {
     }
     const curb = b.ground ? Math.max(ride.curb, 1.4 * dt * b.speed) : SKATE_COLLISION.step;
     if (!park.supported(b.x, b.z, b.y) || ground - b.ground > curb) {
-      if (park.terrain && ground > 0 && rise) {
+      if (park.terrain && ground > 0) {
         const face = contact(park, { x, z, ground });
-        if (face) {
+        if (face && (rise || face.field)) {
           b.vx = dx;
           b.vz = dz;
-          return this.launch("drop", rise, face);
+          return this.launch("drop", rise, face, face.field ? slopeAt(face, { x, z, ground }) : undefined);
         }
       }
       return this.launch("drop", rise);

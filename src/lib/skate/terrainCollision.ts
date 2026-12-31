@@ -1,5 +1,5 @@
 import { SKATE_COLLISION as tuning } from "@/config/skateCollision";
-import { contains, rampHeight, rampSample, type Ramp } from "./course";
+import { contains, rampHeight, rampSample, type Ramp, type TerrainField } from "./course";
 import type { BoardHull } from "./hull";
 import { groundAt, type Surface, type Wall } from "./terrain";
 import type { SkateBoard } from "./ride";
@@ -89,6 +89,19 @@ function nearestBoundary(ring: Surface["ring"], x: number, z: number, hull: Boar
   if (distance < Infinity) return { nx, nz, offset };
 }
 
+function fieldWall(field: TerrainField, p: Position, x: number, y: number, z: number) {
+  const ux = p.x - x, uz = p.z - z;
+  const span = Math.hypot(ux, uz);
+  let low = 0, high = 1;
+  while ((high - low) * span > clearance) {
+    const t = (low + high) / 2;
+    if (field.height(x + t * ux, z + t * uz) > y) low = t;
+    else high = t;
+  }
+  const { dx, dz } = field.sample(x + high * ux, z + high * uz);
+  return { dx, dz, distance: -high * (ux * dx + uz * dz) };
+}
+
 export function resolveTerrain(surfaces: Surface[], b: SkateBoard, hull: BoardHull, previous: Position) {
   const { support: p } = b;
   let moved = false;
@@ -125,8 +138,20 @@ export function resolveTerrain(surfaces: Surface[], b: SkateBoard, hull: BoardHu
         gz -= into * edge.nz;
       }
       const cos = 1 / Math.hypot(1, gx, gz);
-      if (rise * cos <= lift) continue;
-      lift = rise * cos;
+      const depth = rise * cos;
+      if (depth <= lift) continue;
+      if (ramp.field && surface > p.y && depth > step && y > ramp.field.height(p.x, p.z)) {
+        const wall = fieldWall(ramp.field, p, x, y, z);
+        if (wall.distance > 0) {
+          if (wall.distance <= lift) continue;
+          lift = wall.distance;
+          nx = -wall.dx;
+          nz = -wall.dz;
+          ny = 0;
+          continue;
+        }
+      }
+      lift = depth;
       nx = -gx * cos;
       nz = -gz * cos;
       ny = cos;

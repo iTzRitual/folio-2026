@@ -6,6 +6,7 @@ import { resolveShell } from "./pipeContact";
 import { Obstacles } from "./obstacles";
 import { contains, profileSegment, rampHeight, type Park, type Ramp } from "./park";
 import type { SkateBoard } from "./ride";
+import { contact } from "./surface";
 
 type Axis = "x" | "z";
 const { skin, step, clearance } = tuning;
@@ -121,7 +122,7 @@ export class DeckContacts {
     if (squared <= tuning.supportStep ** 2) return false;
     const travel = Math.hypot(b.x - prev.x, b.y - prev.y, b.z - prev.z);
     const distance = Math.max(tuning.supportStep, travel + tuning.seam);
-    if (squared <= distance * distance) return false;
+    if (squared <= distance * distance || contact(park, b)?.field) return false;
     const t = 1 - distance / Math.sqrt(squared);
     p.x += dx * t;
     p.y += dy * t;
