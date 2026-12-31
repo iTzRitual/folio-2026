@@ -1254,7 +1254,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
         windowGroupRef.current?.visible || vscodeWindowGroupRef.current?.visible ||
         !monitorState.power || monitorState.syncExternal || monitorState.inputMode !== "LINE" ||
         monitorState.lineInput !== "A") return;
-    redraw.prepare(surface, textures.dock.texture, textures.toolbar.texture, monitorState);
+    redraw.prepare(surface, textures.dock.texture, textures.toolbar.texture, monitorState, textures.dock.heightRatio);
   }, .7);
 
   const handlePageClick = (event: ThreeEvent<MouseEvent>) => {

@@ -19,21 +19,28 @@ export class WorkstationRedraw {
   private readonly previous: Signal[] = [];
   private index = 0;
   private changed = false;
+  private dockStrip = 1;
   private settled = 0;
   private fullFrames = 0;
   private limitedAt = -Infinity;
   private region: ReturnType<typeof redrawRegion> | undefined;
 
-  prepare(surface: Group, dock: Texture, toolbar: Texture, monitor: MonitorState) {
+  prepare(surface: Group, dock: Texture, toolbar: Texture, monitor: MonitorState, dockHeightRatio = 1) {
     this.surface = surface;
     this.index = 0;
     this.changed = false;
     this.track(surface.id);
     this.track(dock.id);
-    this.track(dock.version);
     this.track(toolbar.id);
     this.track(toolbar.version);
     for (const key of controls) this.track(monitor[key]);
+    this.dockStrip = this.changed ? 1 : dockHeightRatio;
+    this.track(dock.version);
+  }
+
+  get desktopUpdateRatio() {
+    if (!this.surface?.visible) return null;
+    return this.changed ? this.dockStrip : 1;
   }
 
   private track(value: Signal) {

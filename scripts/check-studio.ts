@@ -386,6 +386,26 @@ function checkDeskRedraw() {
   const buffer = new WebGLRenderTarget(1280, 720, { samples: 4 });
   buffer.scissor.set(4, 8, 320, 220);
   const redraw = new WorkstationRedraw();
+  const strip = 212 / 1080;
+  const checkDesktop = (ratio: number | null, texture = dock) => {
+    redraw.prepare(root, texture, toolbar, monitor, strip);
+    assert.equal(redraw.desktopUpdateRatio, ratio);
+    redraw.invalidate();
+    assert.equal(redraw.desktopUpdateRatio, null);
+  };
+  checkDesktop(1);
+  dock.needsUpdate = true;
+  checkDesktop(strip);
+  toolbar.needsUpdate = dock.needsUpdate = true;
+  checkDesktop(1);
+  monitor.brightness += .1;
+  dock.needsUpdate = true;
+  checkDesktop(1);
+  root.visible = false;
+  dock.needsUpdate = true;
+  checkDesktop(null);
+  root.visible = true;
+  checkDesktop(1, new Texture());
   let partial = false;
   let reuse = false;
   function draw() {

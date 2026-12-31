@@ -191,6 +191,7 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
   );
 
   const warmFrame = useRef<(() => void) | null>(null);
+  const desktopReady = useRef(false);
   const feedRef = useRef<CameraFeed | null>(null);
   const resources = useMemo(() => {
     const tuning = CONFIG.workstation;
@@ -259,6 +260,8 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
   }, [resources]);
 
   useFrame(({ camera: mainCamera, gl, size, scene: world }, delta) => {
+    const hadDesktop = desktopReady.current;
+    desktopReady.current = false;
     if (inFront.has(gl)) return;
     monitorRuntime.update(monitorUniforms, monitorState, delta, reducedMotion);
     if (!meshRef.current) return;
@@ -301,7 +304,11 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
       return;
     }
     const restoring = uniforms.desktop.value !== target.texture;
-    if (!restoring && !warmFrame.current && redraw?.canReuseScreen(mainCamera)) return;
+    const updateRatio = redraw?.desktopUpdateRatio;
+    if (!restoring && !warmFrame.current && redraw?.canReuseScreen(mainCamera)) {
+      desktopReady.current = true;
+      return;
+    }
     const onRendered = warmFrame.current;
     warmFrame.current = null;
     const cameraLeft = -width / 2;
@@ -346,7 +353,8 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
     if (resized) target.setSize(capacity, Math.round(capacity / aspect));
     const targetWidth = THREE.MathUtils.clamp(desiredWidth, minWidth, capacity);
     const resizeRatio = Math.abs(target.viewport.z - targetWidth) / target.viewport.z;
-    if (restoring || resized || resizeRatio >= CONFIG.workstation.TARGET_RESIZE_THRESHOLD) {
+    const reset = restoring || resized || resizeRatio >= CONFIG.workstation.TARGET_RESIZE_THRESHOLD;
+    if (reset) {
       uniforms.desktop.value = target.texture;
       const targetHeight = Math.round(targetWidth / aspect);
       target.viewport.set(0, 0, targetWidth, targetHeight);
@@ -356,13 +364,20 @@ export const CRTDisplay = forwardRef<CRTDisplayHandle, {
       material.uniforms.desktopScale.value.set(targetWidth / target.width, targetHeight / target.height);
     }
     const previousTarget = gl.getRenderTarget();
+    const fullHeight = target.scissor.w;
+    const stableDesktop = updateRatio != null && !onRendered;
+    if (hadDesktop && stableDesktop && !reset && target.scissorTest && updateRatio < 1) {
+      target.scissor.w = Math.min(fullHeight, Math.ceil(target.viewport.w * updateRatio) + 1);
+    }
     const autoClear = gl.autoClear;
     try {
       gl.autoClear = true;
       gl.setRenderTarget(target);
       gl.render(scene, screenCamera);
       resources.light.render(gl, screenCamera, delta);
+      desktopReady.current = stableDesktop;
     } finally {
+      target.scissor.w = fullHeight;
       gl.setRenderTarget(previousTarget);
       gl.autoClear = autoClear;
     }
