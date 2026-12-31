@@ -9,6 +9,7 @@ import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { rootScrollLock } from "@/lib/rootScrollLock";
 import { actionProjection } from "./actionProjection";
 import { SceneAction } from "./SceneAction";
+import action from "@/components/Workstation/action.module.css";
 import styles from "./sceneAction.module.css";
 
 const origin = (): [number, number] => [0, 0];
@@ -56,8 +57,8 @@ function FocusTools({ framing, onFocus, panel, onPanel, onResize, onDesktop }: F
   }
 
   return <>
-    <button type="button" className={styles.controls} aria-pressed={panel} onClick={() => onPanel(!panel)}>
-      {panel ? "Use TV" : "Use controls"}
+    <button type="button" className={`${action.action} ${styles.controls}`} aria-pressed={panel} onClick={() => onPanel(!panel)}>
+      <span className={action.bracket}>{panel ? "Use TV" : "Use controls"}</span>
     </button>
     {debug && <div className={styles.tuner} data-lenis-prevent="">
       <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>CRT / {height}% {expanded ? "−" : "+"}</button>
@@ -168,13 +169,15 @@ export function DeskFocus({ room, framing, contact, visit, onFocus, desktopHost,
       contact.player.attachDesk(node);
     }} item="player" label={contact.player.action} aria-haspopup="dialog" hidden
       onClick={event => contact.player.activate(event.currentTarget, !event.detail)} />
-    <button ref={leave} className={styles.back} type="button" aria-label="Back to desk" aria-keyshortcuts="Escape" hidden
+    <button ref={leave} className={`${action.action} ${styles.back}`} type="button" aria-label="Back to desk" aria-keyshortcuts="Escape" hidden
       onClick={() => onFocus(false)}>
-      <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5" fill="none" aria-hidden="true">
-        <path d="M7 3 2 8l5 5M2 8h12" />
-      </svg>
-      Back to desk
-      <kbd>Esc</kbd>
+      <span className={action.bracket}>
+        <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5" fill="none" aria-hidden="true">
+          <path d="M7 3 2 8l5 5M2 8h12" />
+        </svg>
+        Back to desk
+        <kbd>Esc</kbd>
+      </span>
     </button>
     <div ref={desktopHost} hidden />
     <FocusTools framing={framing} onFocus={onFocus} {...tools} />

@@ -1,0 +1,53 @@
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.action[hidden] { display: none }
+.bracket {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .42em;
+  padding: .36em .45em;
+  background: rgb(5 6 9 / 88%);
+  color: #fff;
+  font: 600 var(--command-font, clamp(12px, .87vw, 15px))/1.18 "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  -webkit-font-smoothing: antialiased;
+}
+.bracket::before { content: "[" / "" }
+.bracket::after { content: "]" / "" }
+.bracket svg { flex: none; width: 1.15em; height: 1.15em }
+.bracket kbd { font: inherit; opacity: .73 }
+.action:focus-visible { outline: none }
+.action:focus-visible .bracket {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px #090a0d;
+}
+.action:is(:focus-visible, :active, [aria-expanded=true]) .bracket {
+  color: #080b10;
+  background: #f2f7ff;
+}
+.action:disabled { opacity: .52; cursor: default }
+@media (hover: hover) and (pointer: fine) {
+  .action:where(:not(:disabled)):hover .bracket { color: #080b10; background: #f2f7ff }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bracket { transition: transform 110ms ease-out, color 100ms linear, background-color 100ms linear }
+  .action:active .bracket { transform: scale(.965) }
+}

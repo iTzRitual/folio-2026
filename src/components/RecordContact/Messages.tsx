@@ -7,6 +7,7 @@ import { CONFIG } from "@/config/constants";
 import { contactMessages as copy, contactSheet, heroContent } from "@/data/content";
 import { acquireRootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
 import type { RenderControls } from "./Letter";
+import action from "@/components/Workstation/action.module.css";
 import styles from "./messages.module.css";
 
 const M = CONFIG.workstation.MESSAGES;
@@ -287,15 +288,14 @@ export default function Messages({ screen, reduced, lockRef, controls }: {
   const swap = !wide && inHand;
   const toolbar = controls(
     <button type="button" aria-label={swap && open ? "Back to CV" : "Message Natan"} ref={trigger}
-      aria-haspopup="dialog" aria-controls="contact-messages" aria-expanded={open} className={styles.trigger}
+      aria-haspopup="dialog" aria-controls="contact-messages" aria-expanded={open} className={action.action}
       onClick={() => open ? close() : setOpen(true)}>
-      {swap && open ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round"
-        strokeLinejoin="round" strokeWidth="1.7" aria-hidden="true">
-        <path d="M5 2.5h9l5 5v14H5zM14 2.5V8h5M8.5 12h7m-7 4h5"/>
-      </svg> : <svg viewBox="0 0 28 28" aria-hidden="true" fill="currentColor">
-        <path d="M14 3C7 3 2 7.5 2 13.5c0 3 1.4 5.5 4 7.5l-1 5 6-2.5a15 15 0 0 0 3 .3c7 0 12-4.4 12-10.3S21 3 14 3Z" />
-        {[9,14,19].map(x => <circle key={x} cx={x} cy="13.5" r="1.5" fill="#fc502c" />)}
-      </svg>}
+      <span className={action.bracket}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d={swap && open ? "M10 5 3 12l7 7M3 12h18" : "M3 4h18v13H9l-6 4zM7 9h10m-10 4h6"} />
+        </svg>
+        {swap && open ? "Back to CV" : "Message"}
+      </span>
     </button>
   );
 

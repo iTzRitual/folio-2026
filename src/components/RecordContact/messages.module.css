@@ -1,20 +1,3 @@
-.trigger {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  min-width: 0;
-  height: clamp(48px, 6.7dvh, 68px);
-  border-radius: 3px;
-  background: #fc502c;
-  box-shadow: inset 0 1px #ffffff38, 0 1.5px #bf371b, 0 8px 18px #24170d38;
-  color: #141414;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.trigger svg { width: 52%; height: auto }
-@media (max-height: 520px) {
-  .trigger { height: 44px }
-}
 .modal {
   --presence: 1;
   position: fixed;
@@ -32,7 +15,6 @@
 }
 .modal::backdrop { background: transparent }
 .modal:has([data-keyboard]) > :first-child { visibility: hidden }
-.modal .trigger:focus:not(:focus-visible) { outline: 0 }
 .screen {
   position: fixed;
   inset: 0 auto auto 0;

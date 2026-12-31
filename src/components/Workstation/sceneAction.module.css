@@ -14,7 +14,7 @@
   background: #e4f6ff21;
   box-shadow: inset 0 0 0 1px #fffb;
 }
-.tip, .back {
+.tip {
   position: fixed;
   font: 600 clamp(12px, .87vw, 15px)/1.15 "Helvetica Neue", Arial, sans-serif;
   color: #fff;
@@ -50,40 +50,18 @@
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .tip:not([data-open]) span { transform: translateY(-2px) scale(.96) }
 }
-.back {
+.back, .controls {
   position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  left: max(24px, env(safe-area-inset-left));
-  top: calc(100dvh - 44px - max(24px, env(safe-area-inset-bottom)));
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid #ffffff36;
-  background: rgb(5 6 9 / 78%);
-  cursor: pointer;
-  font-size: 12px;
+  left: max(1.7vw, 18px, env(safe-area-inset-left));
+  top: calc(100dvh - 44px - max(2dvh, 12px, env(safe-area-inset-bottom)));
 }
+.controls { margin-top: -44px }
 :global([data-gaming]) :is(.back, .controls, .tuner),
-.back[hidden] { display: none }
-.back kbd {
-  font-weight: 500;
-  font-family: inherit;
-  font-size: 10px;
-  color: #ffffffc4;
-  border: 1px solid #ffffff40;
-  border-radius: 3px;
-  padding: 2px 4px;
-  margin-left: 6px;
-}
-.back:focus-visible { outline: 2px solid #fff; outline-offset: 3px }
-@media (hover: hover) and (pointer: fine) {
-  .back:hover { border-color: #ffffffad; background: #050609 }
-}
+.back[hidden] ~ .controls { display: none }
 @media (pointer: coarse) {
   .back kbd { display: none }
 }
-.controls, .tuner {
+.tuner {
   position: absolute;
   left: max(24px, env(safe-area-inset-left));
   background: #07090ef2;
@@ -92,29 +70,25 @@
   font: 600 12px/1.2 "Helvetica Neue", Arial, sans-serif;
   text-transform: uppercase;
   white-space: nowrap;
+  top: 24px;
+  padding: 6px;
 }
-.controls {
-  top: calc(100dvh - 96px - max(24px, env(safe-area-inset-bottom)));
-  padding: 0 14px;
-  min-height: 44px;
-  cursor: pointer;
-}
-.back[hidden] ~ .controls { display: none }
-.tuner { top: 24px; padding: 6px; }
 .tuner input { display: block; width: 100%; margin: 10px 0; accent-color: #ff7445 }
 .tuner div { display: flex; gap: 3px; margin-top: 3px }
 .tuner button { flex: 1; padding: 10px; text-align: left; cursor: pointer; background: #ffffff10 }
 .tuner button[aria-expanded] { width: 100%; font-family: monospace }
-.tuner button:hover, .controls:hover { background: #303238 }
+.tuner button:hover { background: #303238 }
 .tuner button[aria-pressed=true] { background: #ff7445; color: #111 }
 @media (max-aspect-ratio: 17/10), (max-width: 1279px) {
   .back, .controls {
-    top: calc(100dvh - 38px);
-    min-height: 34px;
-    left: 6px;
-    padding: 0 9px;
-    font-size: 11px;
+    top: calc(100dvh - 44px - env(safe-area-inset-bottom));
+    left: max(10px, env(safe-area-inset-left));
+    margin-top: 0;
+    --command-font: 12px;
   }
-  .controls { left: 182px }
+  .controls { left: calc(max(10px, env(safe-area-inset-left)) + 176px) }
+  @media (pointer: coarse) {
+    .controls { left: calc(max(10px, env(safe-area-inset-left)) + 142px) }
+  }
   .tuner { left: 6px; top: 6px }
 }

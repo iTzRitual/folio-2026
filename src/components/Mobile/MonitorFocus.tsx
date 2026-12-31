@@ -5,6 +5,7 @@ import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { CONFIG } from "@/config/constants";
 import { mobileMonitorWidth } from "@/lib/workstationFrame";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
+import action from "@/components/Workstation/action.module.css";
 import { useGamingController } from "../Workstation/Gaming";
 
 const origin = (): [number, number] => [0, 0];
@@ -75,16 +76,18 @@ export function MonitorFocus({ framing, onFocus, desktopHost }: {
           onFocus(true);
         }} />
       <button ref={leave} hidden type="button" aria-label="Back to desk"
-        className="absolute left-[50vw] flex h-11 -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full border border-white/25 bg-black/55 px-5 text-sm font-medium whitespace-nowrap text-white backdrop-blur-md"
-        style={{ top: "calc(100dvh - max(4dvh, env(safe-area-inset-bottom)) - 44px)" }}
+        className={action.action}
+        style={{ position: "absolute", left: "50vw", transform: "translateX(-50%)", top: "calc(100dvh - max(4dvh, env(safe-area-inset-bottom)) - 44px)" }}
         onClick={event => {
           event.stopPropagation();
           onFocus(false);
         }}>
-        <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5" fill="none" aria-hidden="true">
-          <path d="M7 3 2 8l5 5M2 8h12" />
-        </svg>
-        Desk
+        <span className={action.bracket}>
+          <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5" fill="none" aria-hidden="true">
+            <path d="M7 3 2 8l5 5M2 8h12" />
+          </svg>
+          Back to desk
+        </span>
       </button>
       <div ref={desktopHost} hidden />
     </Html>

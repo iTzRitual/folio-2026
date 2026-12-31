@@ -4,6 +4,7 @@ import { CONFIG } from "@/config/constants";
 import { contactSheet, heroContent } from "@/data/content";
 import { paperHeight, paperWidth, sheetHeight, sheetWidth } from "./letterPose";
 import { CvPager } from "./CvPager";
+import action from "@/components/Workstation/action.module.css";
 import styles from "./contact.module.css";
 
 const { email, pdf, pages, links } = contactSheet;
@@ -41,26 +42,32 @@ export function Letter({ renderControls, alternatePrint }: {
 
   const controls: RenderControls = trigger => (
     <div className={styles.controls}>
-      <a className={styles.download} href={pdf} download={`${heroContent.title} CV.pdf`}>
-        Download CV
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" aria-hidden="true">
-          <path d="M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5" />
-        </svg>
+      <a className={action.action} href={pdf} download={`${heroContent.title} CV.pdf`}>
+        <span className={action.bracket}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5" />
+          </svg>
+          Download CV
+        </span>
       </a>
       {trigger}
-      <button className={styles.copy} type="button" onClick={copyEmail} data-copied={copied} aria-label={`Copy email address ${email}`}>
-        <span className={styles.label}>
-          <span>{email}</span>
-          <span role="status">{copied && "Email copied"}</span>
+      <button className={`${action.action} ${styles.copy}`} type="button" onClick={copyEmail} data-copied={copied} aria-label={`Copy email address ${email}`}>
+        <span className={action.bracket}>
+          <span className={styles.label}>
+            <span>{email}</span>
+            <span role="status">{copied && "Email copied"}</span>
+          </span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M8 8h13v13H8zM15 5V2.5H3V15h2" />
+            <path d="m3 12 6 6L21 6" />
+          </svg>
         </span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" aria-hidden="true">
-          <path d="M8 8h13v13H8zM15 5V2.5H3V15h2" />
-          <path d="m3 12 6 6L21 6" />
-        </svg>
       </button>
       <div className={styles.profiles}>
         {links.map(({ label, href }) => (
-          <a key={label} href={href} target="_blank" rel="noreferrer">{label}</a>
+          <a key={label} className={action.action} href={href} target="_blank" rel="noreferrer">
+            <span className={action.bracket}>{label}</span>
+          </a>
         ))}
       </div>
     </div>
