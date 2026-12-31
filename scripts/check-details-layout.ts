@@ -33,7 +33,7 @@ import { arcPoint, arcStep } from "@/components/FolioStudies/Sequence/Rail/arcSt
 import { createCoast } from "@/components/FolioStudies/Sequence/Rail/coast";
 import { coastInk, coastVertex } from "@/components/FolioStudies/Sequence/Rail/coastGlass";
 import { applyCurlShader, curlUniforms, SHEET_CURL_GLSL } from "@/lib/detailsCurl";
-import { coastOffset, createSpine } from "@/components/FolioStudies/Sequence/Rail/spine";
+import { coastOffset, createSpine, typeRange } from "@/components/FolioStudies/Sequence/Rail/spine";
 import { createInversion } from "@/components/FolioStudies/Sequence/Rail/inversion";
 import { createGesture, cursorLayout } from "@/components/FolioStudies/Sequence/Cursors/motion";
 import { projectIndex, projectLane, indexRow } from "@/components/FolioStudies/ProjectList/layout";
@@ -402,7 +402,11 @@ const bodyShader = { ...ShaderLib.basic, uniforms: {} } as WebGLProgramParameter
 const captionShader = { ...ShaderLib.basic, uniforms: {} } as WebGLProgramParametersWithUniforms;
 applyCurlShader(bodyShader);
 const captionSpine = createSpine();
-coastInk(captionSpine, new Float32Array(4), 1)(captionShader);
+const proof = typeRange();
+coastInk(captionSpine, proof, 1)(captionShader);
+assert.equal(captionShader.uniforms.uTitle.value, proof.box);
+assert.equal(captionShader.uniforms.uCurve.value, proof.curve);
+assert.equal(captionShader.uniforms.uInkDepth, captionSpine.inkDepth);
 assert.equal(captionShader.uniforms.uLevel, captionSpine.level);
 for (const shader of [bodyShader, captionShader]) {
     for (const key of ["uCurlFoldY", "uCurlBottomY", "uCurlRadius", "uCurlFadeStart", "uCurlFadeEndRise", "uCurlFadeEndDrop"]) {
@@ -491,13 +495,13 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
                 for (let i = 0; i < stops; i++) {
                     motion.align(i, i);
                     spine.refresh(rail, viewportWidth, motion, 1);
-                    const caption = new Float32Array(4);
+                    const caption = typeRange();
                     const line = captions.rows[i].width / rail.height;
                     spine.caption(caption, 0, line, rail.em / rail.height, .5 / projected);
-                    assert.equal(caption[3], 1);
-                    assert.ok(Math.abs(caption[0] - spine.origin(0)) < 1e-6);
-                    assert.ok(.5 + spine.x(caption[0], 0) * projected > 0);
-                    assert.ok(.5 + spine.x(caption[0] + line * caption[1], 0) * projected < 1);
+                    assert.equal(caption.box[3], 1);
+                    assert.ok(Math.abs(caption.at(0) - spine.origin(0)) < 1e-6);
+                    assert.ok(.5 + spine.x(caption.at(0), 0) * projected > 0);
+                    assert.ok(.5 + spine.x(caption.at(line), 0) * projected < 1);
                     assert.ok(spine.pick(spine.x(0, 0), 0, i) === 0);
                     assert.equal(spine.pick(spine.x(-1, 0), 0, i), i ? -1 : null);
                     assert.equal(spine.pick(spine.x(1, 0), 0, i), i === stops - 1 ? null : 1);
@@ -515,21 +519,30 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
                             assert.ok(spine.x(t - half, 0) * projected < .5);
                         }
                     }
-                    for (const offset of [-1, -.18, 0, 1, 2]) {
-                        const full = new Float32Array(4);
-                        const clipped = new Float32Array(4);
+                    for (const offset of [-2, -1, -.18, 0, .5, 1, 2]) {
+                        const full = typeRange();
+                        const clipped = typeRange();
                         const em = rail.em / rail.height;
-                        spine.caption(full, offset, 6 * em, em, 1 / projected);
-                        spine.caption(clipped, offset, 6 * em, em, .25 / projected);
-                        assert.ok(Math.abs(full[0] - spine.origin(offset)) < 1e-6);
-                        assert.deepEqual(clipped, full);
-                        const note = new Float32Array(4);
-                        const measure = captions.rows[i].width / rail.height;
-                        spine.subtitle(note, full, offset, measure);
-                        assert.equal(note[0], full[0]);
-                        assert.equal(note[2], full[2]);
-                        assert.equal(note[3], full[3]);
-                        assert.ok(note[0] + note[1] * measure <= offset - spine.origin(0) + .002);
+                        spine.caption(full, offset, line, em, 1 / projected);
+                        spine.caption(clipped, offset, line, em, .25 / projected);
+                        assert.ok(Math.abs(full.at(0) - spine.origin(offset)) < 1e-6);
+                        assert.deepEqual(clipped.box, full.box);
+                        assert.deepEqual(clipped.curve, full.curve);
+                        assert.equal(full.box[3], 1);
+                        const start = spine.x(full.at(0), 0);
+                        const span = spine.x(offset - spine.origin(0), 0) - start;
+                        assert.ok(spine.x(full.at(line), 0) - start <= span * RAIL.coast.inkWidth + 1e-5);
+                        const drop = captions.offset / rail.height;
+                        for (let k = 0; k < 10; k++) {
+                            const a = full.at(line * k / 10);
+                            const b = full.at(line * (k + 1) / 10);
+                            const height = spine.inkScale(a, full.box[2]);
+                            const pitch = (spine.x(b, 0) - spine.x(a, 0)) * 10 / line;
+                            assert.ok(pitch > height * .77 && pitch < height * 1.23);
+                            const title = spine.label(a, em, full.box[2]);
+                            const note = spine.label(a, em, full.box[2], drop);
+                            assert.ok(Math.abs(title - note - drop * height) < 1e-6);
+                        }
                     }
                 }
                 const curve = spine.values.slice();

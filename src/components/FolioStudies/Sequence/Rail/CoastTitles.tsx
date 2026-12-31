@@ -17,6 +17,7 @@ import type { ProjectionState } from "../../Projection/types";
 import type { Coast } from "./coast";
 import { coastInk } from "./coastGlass";
 import { reel } from "./materials";
+import { typeRange } from "./spine";
 import { CaptionMirrors, ProjectCaption } from "./ProjectCaption";
 import type { RailFilm } from "./railFilm";
 import type { RailLayout } from "./transport";
@@ -72,8 +73,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
   const pixels = height * projectProjection;
   const emSize = em / height;
   const ready = useFontsReady();
-  const [ranges] = useState(() => reel.map(() => new Float32Array(4)));
-  const [captionRanges] = useState(() => reel.map(() => new Float32Array(4)));
+  const [ranges] = useState(() => reel.map(typeRange));
   const widths = useMemo(() => reel.map(({ project }) =>
     measureTextWidth(project.title, em, tracking, ready) / height), [ready, em, height]);
   const shapes = useMemo(() => widths.map(width => linkArrow(width, emSize)), [widths, emSize]);
@@ -93,21 +93,23 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
     if (bar.dataset.position !== String(active + 1)) bar.dataset.position = String(active + 1);
     for (let i = 0; i < offsets.length; i++) {
       const item = bar.children[i] as HTMLAnchorElement;
-      spine.caption(ranges[i], offsets[i].value, widths[i], emSize, size.width * .5 / pixels, touch, i === active);
+      const width = captions ? Math.max(captions.rows[i].width / height, widths[i] + emSize) : widths[i];
+      spine.caption(ranges[i], offsets[i].value, width, emSize, size.width * .5 / pixels, touch, i === active);
+      const [at, , scale, alpha] = ranges[i].box;
       if (captions && copy.current && mirrors.current) {
         const mirror = mirrors.current.children[i] as HTMLElement;
-        const show = ranges[i][3] > 0 && spine.visible(offsets[i].value);
+        const show = alpha > 0 && spine.visible(offsets[i].value);
         copy.current.children[i].visible = show;
         if (mirror.hidden === show) mirror.hidden = !show;
         if (show) {
-          const width = captions.rows[i].width / height;
-          const captionRange = captionRanges[i];
-          spine.subtitle(captionRange, ranges[i], offsets[i].value, width);
-          const [at, stretch, scale] = captionRange;
+          const span = captions.rows[i].width / height;
+          const end = ranges[i].at(span);
+          const drop = captions.offset / height;
           const x = spine.x(at, 0) * pixels + size.width * .5;
-          const y = (captions.offset / height * scale - spine.label(at, emSize, scale)) * pixels;
-          const ratio = (spine.x(at + width * stretch, 0) - spine.x(at, 0)) / width;
-          mirror.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + ratio + "," + scale + ")";
+          const lift = spine.label(at, emSize, scale, drop);
+          const dx = (spine.x(end, 0) - spine.x(at, 0)) / span;
+          const dy = (lift - spine.label(end, emSize, scale, drop)) / span;
+          mirror.style.transform = "matrix(" + [dx, dy, 0, spine.inkScale(at, scale), x, -lift * pixels].join(",") + ")";
         }
       }
       const arrow = arrows.current[i];
@@ -118,8 +120,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
         arrow.visible = material.opacity > .01;
       }
       if (!enabled) continue;
-      const [at, stretch, scale, alpha] = ranges[i];
-      const end = at + widths[i] * stretch;
+      const end = ranges[i].at(widths[i]);
       const x = spine.x(at, 0) * pixels + size.width * .5;
       const dx = (spine.x(end, 0) - spine.x(at, 0)) * pixels;
       const lift = spine.label(at, emSize, scale);
@@ -132,9 +133,8 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
         item.setAttribute("aria-current", String(i === active));
       }
       if (!visible) continue;
-      const length = Math.hypot(dx, dy);
-      item.style.transform = "translate3d(" + x + "px," + (-lift * pixels) + "px,0) rotate(" +
-        Math.atan2(dy, dx) + "rad) scale(" + length / (widths[i] * pixels) + "," + scale + ") translateY(-50%)";
+      const span = widths[i] * pixels;
+      item.style.transform = "matrix(" + [dx / span, dy / span, 0, spine.inkScale(at, scale), x, -lift * pixels].join(",") + ") translateY(-50%)";
     }
   });
 
@@ -163,7 +163,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
         <group ref={copy} scale={height * unit}>
           {reel.map(({ project }, i) => (
             <ProjectCaption key={project.slug} captions={captions} index={i} height={height}
-              ink={coastInk(spine, captionRanges[i], emSize)} />
+              ink={coastInk(spine, ranges[i], emSize)} />
           ))}
         </group>
       )}

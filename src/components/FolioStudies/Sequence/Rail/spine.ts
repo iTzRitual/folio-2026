@@ -62,11 +62,23 @@ export function coastOffset(i: number, position: number, count: number) {
   return railOffset(position, i + C.bias, count) + C.bias;
 }
 
+export function typeRange() {
+  const box = new Float32Array(4);
+  const curve = new Float32Array(2);
+  function at(width: number) {
+    return box[0] + width * (box[1] + width * (curve[0] + width * curve[1]));
+  }
+  return { box, curve, at };
+}
+
+export type TypeRange = ReturnType<typeof typeRange>;
+
 export function createSpine() {
   const values = new Float32Array(C.knots * 4);
   const areas = new Float32Array(reel.length);
   const mirror = { value: 0 };
   const level = { value: 0 };
+  const inkDepth = { value: 0 };
   let finite = false;
   let focus: number = C.focus;
   const x = (t: number, row: number) => {
@@ -81,6 +93,7 @@ export function createSpine() {
     const power = Math.abs(bend);
     finite = grid.mode === "finite";
     level.value = straighten;
+    inkDepth.value = grid.captions ? C.inkDepth : 0;
     mirror.value = finite ? smoothstep(position / Math.max(1, last), C.transferStart, C.transferEnd) : 0;
     const margin = (1 - grid.width * projectProjection / width) / 2;
     const slope = grid.compact ? clamp((aspect + gap) / full, CONFIG.mobile.STUDIO.RAIL.minSlope, CONFIG.mobile.STUDIO.RAIL.slope)
@@ -159,8 +172,12 @@ export function createSpine() {
     return index - Math.round(position);
   }
 
-  function label(t: number, em: number, scale = 1) {
-    return x(t, 1) - x(t, 2) * .5 - scale * em * C.label;
+  function inkScale(t: number, scale: number) {
+    return scale * lerp(1, x(t, 2), inkDepth.value);
+  }
+
+  function label(t: number, em: number, scale = 1, drop = 0) {
+    return x(t, 1) - x(t, 2) * .5 - inkScale(t, scale) * (em * C.label + drop);
   }
 
   function origin(offset: number) {
@@ -179,8 +196,33 @@ export function createSpine() {
     return C.start + (a + ratio) / density;
   }
 
-  function caption(range: Float32Array, offset: number, width: number, em: number, half: number, touch = false, active = false) {
+  function advance(t: number) {
+    const radius = .5 / density;
+    const run = x(t + radius, 0) - x(t - radius, 0);
+    return inkScale(t, 1) / Math.max(1e-6, run * density);
+  }
+
+  function caption({ box: range, curve }: TypeRange, offset: number, width: number, em: number, half: number, touch = false, active = false) {
     let at = origin(offset);
+    if (inkDepth.value) {
+      const left = x(at, 0);
+      const room = (x(offset - origin(0), 0) - left) * C.inkWidth;
+      const middle = parameter(left + .5 * Math.min(room, width * inkScale(at, 1)));
+      const size = (inkScale(at, 1) + 2 * inkScale(middle, 1) + inkScale(2 * middle - at, 1)) * .25;
+      const end = parameter(left + Math.min(room, width * size));
+      const fit = clamp(room / (width * size), 0, 1);
+      const mean = Math.max(0, end - at) / width;
+      const start = Math.min(1.5 * mean, advance(at) * fit);
+      const finish = Math.min(1.5 * mean, advance(end) * fit);
+      range[0] = at;
+      range[1] = start;
+      range[2] = fit;
+      range[3] = 1;
+      curve[0] = (3 * mean - 2 * start - finish) / width;
+      curve[1] = (start + finish - 2 * mean) / (width * width);
+      return;
+    }
+    curve.fill(0);
     let originX = x(at, 0);
     const end = x(offset - origin(0), 0);
     let right = end;
@@ -211,20 +253,11 @@ export function createSpine() {
     }
   }
 
-  function subtitle(range: Float32Array, title: Float32Array, offset: number, width: number) {
-    const start = x(title[0], 0);
-    const end = Math.min(start + width * title[2], x(offset - origin(0), 0));
-    range[0] = title[0];
-    range[1] = Math.max(0, (parameter(end) - title[0]) / width);
-    range[2] = title[2];
-    range[3] = title[3];
-  }
-
   function visible(offset: number) {
     return finite ? Math.abs(offset) < C.span / 2 : offset > C.near && offset < C.far;
   }
 
-  return { values, refresh, x, pick, label, origin, caption, subtitle, visible, inView, mirror, level, get focus() { return focus; } };
+  return { values, refresh, x, pick, label, inkScale, inkDepth, origin, caption, visible, inView, mirror, level, get focus() { return focus; } };
 }
 
 export type Spine = ReturnType<typeof createSpine>;

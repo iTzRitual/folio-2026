@@ -2,7 +2,7 @@ import type { WebGLProgramParametersWithUniforms } from "three";
 import { RAIL, railModes } from "@/config/studyRail";
 import { curlUniforms, SHEET_CURL_GLSL } from "@/lib/detailsCurl";
 import { SWEEP_GLSL } from "@/lib/themeSweep";
-import type { Spine } from "./spine";
+import type { Spine, TypeRange } from "./spine";
 
 const C = RAIL.coast;
 const { aspect, gap } = railModes.coast;
@@ -12,6 +12,8 @@ uniform float uLevel;
 #ifdef COAST_TEXT
 uniform vec4 uTitle;
 uniform float uEm;
+uniform float uInkDepth;
+uniform vec2 uCurve;
 #else
 uniform float uOffset;
 #endif
@@ -20,7 +22,7 @@ varying float vDepth;
 
 vec4 projectStrip(vec2 p) {
 #ifdef COAST_TEXT
-  float t = uTitle.x + p.x * uTitle.y;
+  float t = uTitle.x + p.x * (uTitle.y + p.x * (uCurve.x + p.x * uCurve.y));
 #else
   float t = uOffset + p.x / ${aspect + gap};
 #endif
@@ -28,7 +30,8 @@ vec4 projectStrip(vec2 p) {
   int i = int(sampleT);
   vec4 path = mix(uSpine[i], uSpine[i+1], fract(sampleT));
 #ifdef COAST_TEXT
-  vec2 ribbon = path.xy + vec2(0., -.5*path.z + (p.y - uEm * ${C.label}) * uTitle.z);
+  float scale = uTitle.z * mix(1., path.z, uInkDepth);
+  vec2 ribbon = path.xy + vec2(0., -.5*path.z + (p.y - uEm * ${C.label}) * scale);
 #else
   float bow = path.w * cos(3.14159265 * clamp(p.y, -.5, .5));
   vec2 ribbon = path.xy + vec2(bow, path.z * p.y);
@@ -129,10 +132,11 @@ void main(){
 }
 `;
 
-export function coastInk(spine: Spine, title: Float32Array, em: number) {
+export function coastInk(spine: Spine, title: TypeRange, em: number) {
   return (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, curlUniforms, {
-      uSpine: { value: spine.values }, uTitle: { value: title }, uEm: { value: em }, uLevel: spine.level,
+      uSpine: { value: spine.values }, uTitle: { value: title.box }, uCurve: { value: title.curve }, uEm: { value: em },
+      uLevel: spine.level, uInkDepth: spine.inkDepth,
     });
     shader.vertexShader = "#define COAST_TEXT\n" + surface + shader.vertexShader.replace(
       "#include <project_vertex>",

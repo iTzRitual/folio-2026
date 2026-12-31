@@ -64,6 +64,7 @@ export const RAIL = {
     label: 1.29, velocity: .039, gain: .034, decay: 3.75, response: 8,
     lead: .58, unfold: .94, startLoop: .39, endLoop: .5, maxLoops: 4, rim: .245, dispersion: .0075,
     pull: .19, far: 3.27, near: -1.56,
+    inkDepth: .58, inkWidth: .8,
     typeFloor: .835, typeMargin: .48, typeDrag: .2, typeEase: 3.2, gutter: .00305,
     dwell: .23, brake: 9.5, sampleMove: 9, reveal: 17,
     lock: .365, glide: .36, slow: .31, pacing: [.18, .39, .61, .82],
