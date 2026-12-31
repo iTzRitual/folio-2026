@@ -1,0 +1,425 @@
+:global(body):has(.preview) {
+  margin: 0;
+  font-family: var(--font-karla), sans-serif;
+  font-weight: 300;
+}
+
+:where(body:has(.preview)) :where(.preview, .preview *, :global(#thesis), :global(#thesis) *) {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0 solid;
+}
+
+:where(body:has(.preview)) :where(h1, h2, h3, h4, button, input) {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  background: transparent;
+}
+
+:where(body:has(.preview)) :where(a) {
+  color: inherit;
+  text-decoration: none;
+}
+
+.preview {
+  min-height: 100dvh;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--bg);
+  color: var(--text-primary);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -.032em;
+}
+
+.preview :is(a, button) {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.preview :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+.masthead {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 2;
+  background: var(--bg);
+  pointer-events: none;
+}
+
+.masthead::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 6vh;
+  background: linear-gradient(var(--bg) 17%, transparent);
+}
+
+.tools,
+.signature,
+.tools [role="group"],
+.compare {
+  display: flex;
+  align-items: center;
+}
+
+.tools {
+  position: absolute;
+  justify-content: space-between;
+  color: var(--text-secondary);
+  transform: translateY(-50%);
+  letter-spacing: -.02em;
+  pointer-events: auto;
+}
+
+.tools time {
+  font-variant-numeric: tabular-nums;
+}
+
+.preview:not([data-compact]) .tools [role="group"] {
+  position: absolute;
+  left: 47.2%;
+}
+
+.tools :is(a, button),
+.compare button {
+  display: grid;
+  align-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  text-align: right;
+  transition: color 150ms;
+}
+
+.tools button + button::before {
+  content: "/";
+  font-weight: 300;
+  color: var(--text-secondary);
+  margin-inline: .45em;
+}
+
+.tools button,
+.compare button {
+  grid-auto-flow: column;
+  justify-content: start;
+  align-items: center;
+}
+
+.tools button:first-child {
+  margin-left: min(0px, 2.2em - 44px);
+  justify-content: end;
+}
+
+.tools [aria-pressed="true"],
+.compare [aria-pressed="true"] {
+  font-weight: 800;
+}
+
+.tools :is(a, button):hover,
+.compare :is([aria-pressed="true"], button:hover) {
+  color: var(--text-primary);
+}
+
+.signature {
+  position: relative;
+  z-index: 1;
+  justify-content: space-between;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.signature h1 {
+  margin-left: -.067em;
+  font-weight: 800;
+  letter-spacing: -.03em;
+  -webkit-text-stroke: .01em;
+}
+
+.signature div {
+  text-align: right;
+  letter-spacing: -.02em;
+  line-height: 1.2;
+}
+
+[data-compact] .tools time {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.sheet {
+  display: grid;
+  margin-inline: auto;
+  padding-bottom: max(42px, 6vh);
+}
+
+.sheet h2 {
+  position: sticky;
+  align-self: start;
+  letter-spacing: -.03em;
+}
+
+.degrees {
+  display: grid;
+  min-width: 0;
+}
+
+.degree {
+  position: relative;
+  white-space: pre;
+}
+
+.degree > :is(h3, span),
+.read,
+.stack,
+.stack span,
+.read .action {
+  position: absolute;
+}
+
+.read,
+.stack span {
+  inset: 0;
+}
+
+.stack {
+  left: 0;
+  top: 0;
+}
+
+.stack span {
+  background-size: 100% 100%;
+  background-blend-mode: multiply;
+  border-radius: 2.8% 5.6% 5.6% 3.75% / 2% 4% 4% 2.7%;
+  box-shadow: 0 .11em .2em #0005;
+  transition: transform 280ms cubic-bezier(.2,.72,.26,1);
+}
+
+.stack span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #0003, transparent 4%, #0002 6.4%, transparent 9.4%);
+}
+
+.read:is(:hover, :focus-visible) .stack span {
+  transform: rotate(var(--fan));
+}
+
+.action {
+  color: var(--text-primary);
+  letter-spacing: -.032em;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 36%, transparent);
+  text-decoration-thickness: 1.2px;
+  text-underline-offset: .2em;
+  transition: text-decoration-color 180ms;
+}
+
+.action::after {
+  content: "";
+  display: inline-block;
+  vertical-align: .04em;
+  width: .56em;
+  height: .56em;
+  margin-left: .3em;
+  background: currentColor;
+  mask: url("/link_arrow.svg") center / contain no-repeat;
+  transition: transform 220ms cubic-bezier(.2,.72,.26,1);
+}
+
+.preview a:is(:hover, :focus-visible) .action {
+  text-decoration-color: currentColor;
+}
+
+.preview a:is(:hover, :focus-visible) .action::after {
+  transform: translate(.09em, -.09em);
+}
+
+.insert {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 310ms cubic-bezier(.2,.8,.25,1), opacity 120ms;
+}
+
+.insert[data-visible] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 340ms cubic-bezier(.2,.8,.25,1), opacity 210ms 75ms;
+}
+
+.insert > div {
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: .7em;
+}
+
+.appendix {
+  position: relative;
+  margin-top: .8em;
+  display: grid;
+  grid-template-areas: "caption object" "note object" "live object";
+  grid-template-columns: 1fr 5.4em;
+  column-gap: .85em;
+  align-items: center;
+}
+
+.appendix[data-inline] {
+  grid-template-areas: "object caption live" "object note .";
+  column-gap: 1.24em;
+  row-gap: .4em;
+  align-content: center;
+}
+
+.object {
+  grid-area: object;
+  filter: drop-shadow(0 .22em .19em rgb(0 0 0 / 16%));
+  transition: transform 330ms cubic-bezier(.2,.78,.28,1);
+}
+
+.crop {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 6 / 5;
+  mask: url("./controller.svg") center / contain no-repeat;
+}
+
+.crop video {
+  position: absolute;
+  object-fit: fill;
+  max-width: none;
+  width: calc(1280 / 600 * 100%);
+  height: 160%;
+  left: calc(-530 / 600 * 100%);
+  top: -38.8%;
+}
+
+.caption {
+  grid-area: caption;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .25em .68em;
+}
+
+.caption h4 {
+  font-size: 1.1em;
+  letter-spacing: -.039em;
+}
+
+.caption span {
+  color: var(--text-secondary);
+}
+
+.appendix p {
+  grid-area: note;
+  line-height: 1.36;
+  color: var(--text-body);
+  font-size: max(15px, .94em);
+  max-width: 30em;
+  text-wrap: pretty;
+}
+
+.live {
+  grid-area: live;
+  justify-self: start;
+}
+
+.live::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.live::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.appendix[data-inline] :is(.caption, .live) {
+  align-self: end;
+}
+
+.appendix[data-inline] p {
+  align-self: start;
+}
+
+.appendix:not([data-inline]) .caption {
+  flex-direction: column-reverse;
+  gap: .32em;
+  margin-bottom: .5em;
+}
+
+.appendix:not([data-inline]) .object {
+  align-self: center;
+  margin-bottom: .5em;
+}
+
+.appendix:not([data-inline]) .live {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.appendix:has(.live:is(:hover, :focus-visible)) .object {
+  transform: translateY(-.1em) rotate(-5deg) scale(1.045);
+}
+
+.compare {
+  position: fixed;
+  left: 0;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  font-size: 14px;
+  letter-spacing: -.02em;
+  color: var(--text-hint);
+}
+
+.compare button + button::before {
+  content: "";
+  width: 1px;
+  height: .9em;
+  margin-inline: .9em;
+  background-color: var(--border);
+}
+
+[data-compact] .sheet {
+  padding-bottom: 1.4em;
+}
+
+[data-compact] .sheet h2 {
+  position: static;
+}
+
+[data-compact] .compare {
+  position: relative;
+  bottom: auto;
+  width: fit-content;
+  margin-bottom: 1em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview *,
+  .preview *::after {
+    transition: none !important;
+  }
+
+  .read .stack span,
+  .preview .appendix .object,
+  .preview a .action::after {
+    transform: none !important;
+  }
+}
