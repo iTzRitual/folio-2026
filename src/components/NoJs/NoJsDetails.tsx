@@ -19,11 +19,11 @@ export function NoJsDetails() {
                 <h3 className="w-full border-b border-(--border) pb-2 text-left text-3xl font-black text-(--text-primary)">
                     {DETAILS_SECTION_HEADINGS.experience}
                 </h3>
-                <ul className="mt-6 grid gap-x-12 gap-y-8 font-karla font-light sm:grid-cols-2">
+                <ul className="mt-6 grid gap-x-12 gap-y-8 font-karla font-light md:grid-cols-2">
                     {experienceData.map((item) => (
                         <li
                             key={item.company}
-                            className="text-left text-(--text-body) first:col-span-full"
+                            className="text-left text-(--text-body) first:col-span-full last:col-span-full"
                         >
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                                 <Image src={item.logo} width={40} height={40} className="size-8 sm:size-10" unoptimized alt="" />
@@ -32,10 +32,10 @@ export function NoJsDetails() {
                             </div>
                             {"story" in item ? (
                                 <p className="mt-4 max-w-[32em] text-xl leading-snug tracking-tight sm:text-2xl">
-                                    {item.story.map(({ lead, focus, year }) => (
-                                        <span key={year}>
-                                            {lead} <span className="whitespace-nowrap text-(--text-primary)">{focus}
-                                                <sup className="ml-1 text-sm text-(--text-hint)"><span className="sr-only"> in </span>{year}</sup>
+                                    {item.story.map(part => (
+                                        <span key={part.focus}>
+                                            {part.lead} <span className="whitespace-nowrap text-(--text-primary)">{part.focus}
+                                                {"year" in part && <sup className="ml-1 text-sm text-(--text-hint)"><span className="sr-only"> in </span>{part.year}</sup>}
                                             </span>{" "}
                                         </span>
                                     ))}

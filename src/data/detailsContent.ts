@@ -28,7 +28,7 @@ type DetailsSectionContent = {
 const experienceLines = experienceData.flatMap(item => [
   `${item.company} ${item.duration}`,
   "story" in item
-    ? item.story.map(part => `${part.lead} ${part.focus} (${part.year})`).join(" ")
+    ? item.story.map(part => `${part.lead} ${part.focus}${"year" in part ? ` (${part.year})` : ""}`).join(" ")
     : "note" in item ? `${item.position} ${item.note}` : item.position,
 ]);
 const educationLines = educationData.map(

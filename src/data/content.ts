@@ -59,6 +59,8 @@ export const contactMessages = {
 
 const galacticRole = "Co-founder, UI/UX Designer & Frontend Developer";
 
+const teachingRole = ["High School", "Computer Science Teacher"] as const;
+
 export const experienceData = [
     {
         company: "Nowa Łukasz Walter",
@@ -79,10 +81,22 @@ export const experienceData = [
         note: "(contract)",
     },
     {
+        company: "Medical",
+        logo: "/media/experience/medical.svg",
+        duration: "2023 – 2025",
+        position: teachingRole.join(" "),
+        positionLines: teachingRole,
+    },
+    {
         company: "Galactic Reborn",
         logo: "/media/experience/galactic-reborn.png",
         duration: "2023 – 2024",
-        position: galacticRole,
+        story: [
+            { lead: "As a", focus: "co-founder," },
+            { lead: "I gave", focus: "Galactic Reborn" },
+            { lead: "its", focus: "visual identity" },
+            { lead: "and helped turn my", focus: "designs into code.", keepTogether: true },
+        ],
     },
 ] as const;
 
@@ -124,7 +138,7 @@ export const projectsData = [
         stack: "React · TypeScript · Material UI · Figma",
         lede: "A landing page for a strategy game that starts with one planet and grows into a race across the galaxy.",
         body: [
-            "I worked on the game with three teammates. The landing page was my first substantial React project, and I took it from the initial layouts through to the frontend.",
+            "Four of us set out to build a Web3 strategy game. I wrote user stories and designed the first game screens. I also helped the team build the homepage in React.",
             "A ship hangs over the edge of a planet on the first screen. As you scroll, the artwork moves to the other side and makes room for the first decisions a player faces, from building a fleet to choosing allies.",
             "I also designed the litepaper. Its flowchart connects the decisions players make each turn, and the economy diagrams trace where Galactic Credits come from and how players spend them.",
         ],

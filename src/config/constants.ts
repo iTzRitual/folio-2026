@@ -1088,7 +1088,7 @@ export const CONFIG = {
     DATE_TRACKING: -0.025,
     STORY: {
       SIZE: 1.41, LINE: 1.34, MEASURE: 31.5, TRACKING: -0.039,
-      BEFORE: 1.05, AFTER: 2.45,
+      BEFORE: 1.05, AFTER: 1.86, MAX_GAP: 46,
       YEAR: 0.49, YEAR_MIN: 12, YEAR_GAP: 0.27, RISE: 0.35,
     },
     COMPACT: {

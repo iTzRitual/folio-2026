@@ -40,13 +40,19 @@ function checkExperience(layout: DetailsLayout, ready: boolean, assert: (conditi
     }
     boxes.push({ left, right, top, bottom });
   }
-  const galactic = experienceData[2];
-  const title = runs.find(run => run.text === galactic.company)!;
-  const roles = runs.filter(run => run.order === title.order && run.role === "textBody");
-  assert(roles.map(run => run.text).join(" ") === galactic.position, "Galactic Reborn keeps all roles in reading order");
+  const [, micro, school, galactic] = marks;
+  assert(school.y === micro.y ? school.x > micro.x : school.y > micro.y, "Medical follows micro1");
+  assert(galactic.x === 0 && galactic.y > school.y + school.size, "Galactic Reborn has its own row");
+  const description = runs.filter(run => run.order > galactic.order).map(run => run.text).join(" ");
+  assert(description === experienceData[3].story.map(part => `${part.lead} ${part.focus}`).join(" "), "Galactic Reborn preserves the full sentence");
   for (const item of experienceData) {
-    assert(runs.filter(run => run.text === item.company).length === 1, `${item.company} is listed once`);
+    const mark = marks.find(mark => mark.logo === item.logo);
+    assert(runs.filter(run => run.order === mark?.order && run.text === item.company).length === 1, `${item.company} has one heading`);
     if ("story" in item) for (const part of item.story) {
+      if (!("year" in part)) {
+        assert(runs.some(run => run.text === part.focus && !run.year), "Galactic Reborn keeps its highlighted work");
+        continue;
+      }
       assert(runs.filter(run => run.text === part.year).length === 1, `${part.year} stays in the work history`);
     }
   }

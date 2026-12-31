@@ -4,7 +4,7 @@ import { measureTextWidth } from "./textMetrics";
 
 const E = CONFIG.experience;
 const S = E.STORY;
-const [walter, micro1, galactic] = experienceData;
+const [walter, micro1, medical, galactic] = experienceData;
 
 export type ExperienceRun = {
     text: string;
@@ -18,7 +18,10 @@ export type ExperienceRun = {
     order: number;
 };
 
-function measureStory(width: number, em: number, compact: boolean, ready: boolean) {
+function measureStory(
+    story: typeof walter.story | typeof galactic.story,
+    width: number, em: number, compact: boolean, ready: boolean, firstOrder: number,
+) {
     const size = em * (compact ? E.COMPACT.STORY : S.SIZE);
     const line = size * (compact ? E.COMPACT.LINE : S.LINE);
     const limit = Math.min(width, size * (compact ? E.COMPACT.MEASURE : S.MEASURE));
@@ -29,13 +32,23 @@ function measureStory(width: number, em: number, compact: boolean, ready: boolea
     const runs: ExperienceRun[] = [];
     let x = 0;
     let y = em * S.BEFORE;
-    let order = 1;
+    let order = firstOrder;
 
-    for (const { lead, focus, year } of walter.story) {
-        const labelWidth = measureTextWidth(year, small, E.DATE_TRACKING, ready);
+    for (const entry of story) {
+        const { lead, focus } = entry;
+        const year = "year" in entry ? entry.year : undefined;
+        const suffixWidth = year ? yearGap + measureTextWidth(year, small, E.DATE_TRACKING, ready) : 0;
+        if ("keepTogether" in entry && entry.keepTogether) {
+            const width = measure(lead) + space + measure(focus) + suffixWidth;
+            if (width <= limit && x + width > limit) {
+                x = 0;
+                y += line;
+                order++;
+            }
+        }
         for (const part of [lead, focus]) {
             const active = part === focus;
-            const together = active && measure(part) + yearGap + labelWidth <= limit;
+            const together = active && measure(part) + suffixWidth <= limit;
             const words = together ? [part] : part.split(" ");
             let phrase = "";
             const flush = () => {
@@ -49,7 +62,7 @@ function measureStory(width: number, em: number, compact: boolean, ready: boolea
             };
             for (const [i, word] of words.entries()) {
                 const next = phrase ? phrase + " " + word : word;
-                const suffix = active && i === words.length - 1 ? yearGap + labelWidth : 0;
+                const suffix = active && i === words.length - 1 ? suffixWidth : 0;
                 if (x + measure(next) + suffix > limit && (x || phrase)) {
                     flush();
                     x = 0;
@@ -59,25 +72,25 @@ function measureStory(width: number, em: number, compact: boolean, ready: boolea
                 phrase = phrase ? phrase + " " + word : word;
             }
             flush();
-            if (active) {
+            if (active && year) {
                 runs.push({
                     text: year, year, x: x + yearGap, y: y + (line - small) / 2 - S.RISE * size,
                     size: small, tracking: E.DATE_TRACKING, role: "textHint", order,
                 });
-                x += yearGap + labelWidth;
+                x += suffixWidth;
             }
             x += space;
         }
     }
 
-    return { runs, bottom: y + line + em * (compact ? E.COMPACT.AFTER : S.AFTER), order };
+    return { runs, bottom: y + line, order };
 }
 
 export function measureExperience(width: number, em: number, compact: boolean, ready: boolean) {
     const header = (item: typeof experienceData[number], style: typeof E | typeof E.COMPACT | typeof E.NARROW) => {
         const size = em * style.MARK;
         const start = size + em * style.MARK_GAP;
-        const name = em * (item === walter && !compact ? E.LEAD_NAME : style.NAME);
+        const name = em * ("story" in item && !compact ? E.LEAD_NAME : style.NAME);
         const date = Math.max(style.DATE_MIN, em * (compact ? E.COMPACT.DATE : E.DATE));
         const nameWidth = measureTextWidth(item.company, name, E.NAME_TRACKING, ready);
         const dateWidth = measureTextWidth(item.duration, date, E.DATE_TRACKING, ready);
@@ -87,9 +100,8 @@ export function measureExperience(width: number, em: number, compact: boolean, r
     const style = header(walter, standard).required > width ? E.NARROW : standard;
     const marks: { x: number; y: number; size: number; logo: string; order: number }[] = [];
     const runs: ExperienceRun[] = [];
-    const story = measureStory(width, em, compact, ready);
     const column = width * (1 - E.COLUMN_GAP) / 2;
-    const beside = !compact && [micro1, galactic].every(item => header(item, style).required <= column);
+    const beside = [micro1, medical].every(item => header(item, style).required <= column);
     const label = (item: typeof experienceData[number], x: number, y: number, span: number, order: number) => {
         const { size, start, name, date, nameWidth, required } = header(item, style);
         const font = name * Math.min(1, (span - required + nameWidth) / nameWidth);
@@ -103,7 +115,9 @@ export function measureExperience(width: number, em: number, compact: boolean, r
         const text = note ? item.position + " " + note : item.position;
         const available = span - start;
         const measure = (line: string) => measureTextWidth(line, em, E.TRACKING, ready);
-        const lines = !note && measure(text) > available ? item.position.split(/ (?=& )/) : [item.position];
+        const lines = "positionLines" in item && measure(text) > available
+            ? item.positionLines
+            : [item.position];
         const widest = note ? measure(text) : Math.max(...lines.map(measure));
         const fontSize = em * Math.min(1, available / widest);
         const top = y + size + em * E.ROLE_GAP;
@@ -118,13 +132,19 @@ export function measureExperience(width: number, em: number, compact: boolean, r
         return top + lines.length * fontSize * E.LINE;
     };
 
-    const top = label(walter, 0, 0, width, 0);
-    for (const run of story.runs) runs.push({ ...run, y: run.y + top });
-    const lower = top + story.bottom;
-    const first = label(micro1, 0, lower, beside ? column : width, story.order + 1);
-    const second = beside
-        ? label(galactic, width - column, lower, column, story.order + 2)
-        : label(galactic, 0, first + em * E.STACK_GAP, width, story.order + 2);
-
-    return { marks, runs, height: Math.max(first, second), lower };
+    const feature = (item: typeof walter | typeof galactic, y: number, order: number) => {
+        const top = label(item, 0, y, width, order);
+        const story = measureStory(item.story, width, em, compact, ready, order + 1);
+        for (const run of story.runs) runs.push({ ...run, y: run.y + top });
+        return { order: story.order, bottom: top + story.bottom };
+    };
+    const gap = compact ? em * E.COMPACT.AFTER : Math.min(em * S.AFTER, S.MAX_GAP);
+    const first = feature(walter, 0, 0);
+    const lower = first.bottom + gap;
+    const left = label(micro1, 0, lower, beside ? column : width, first.order + 1);
+    const right = beside
+        ? label(medical, width - column, lower, column, first.order + 2)
+        : label(medical, 0, left + em * E.STACK_GAP, width, first.order + 2);
+    const last = feature(galactic, Math.max(left, right) + gap, first.order + 3);
+    return { marks, runs, height: last.bottom, lower };
 }
