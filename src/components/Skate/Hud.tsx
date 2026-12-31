@@ -82,11 +82,11 @@ function BalanceGauge({ run }: { run: SkateSession }) {
 function Camera({ run, touch }: { run: SkateSession; touch: boolean }) {
   const title = run.focused ? "Desk view" : "Zoom CRT";
   return <button type="button" className={`${action.action} ${styles.camera}`}
-    aria-label={title} aria-keyshortcuts="C" onClick={run.toggleFocus} aria-pressed={run.focused}>
+    aria-label={title} aria-keyshortcuts="C" onClick={run.toggleFocus}>
     <span className={action.bracket}>
       {touch ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <path d="M2 7h5l2-3h6l2 3h5v13H2z" /><circle cx="12" cy="13" r="4" />
-      </svg> : run.usingPad ? <kbd className={styles.padKey}>R3</kbd> : <RideKey active={run.focused}>C</RideKey>}
+      </svg> : run.usingPad ? <kbd className={styles.padKey}>R3</kbd> : <RideKey>C</RideKey>}
       {title}
     </span>
   </button>;
@@ -185,7 +185,7 @@ export function SkateHud({ run, trail }: { run: SkateSession; trail: PointerTrai
       {run.message && " · " + run.message}
     </div>
     {!paused && !leaving && <nav className={styles.controls} aria-label="Fingerboard controls"
-      data-touch={touch || undefined} data-zoomed={focused || undefined} onClick={event => {
+      data-touch={touch || undefined} onClick={event => {
         if (event.detail) run.selectDevice("pointer");
         if (!run.paused && !run.leaving) play.current?.focus({ preventScroll: true });
       }}>

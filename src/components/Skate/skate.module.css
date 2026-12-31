@@ -144,7 +144,6 @@
   opacity: 1;
   background: radial-gradient(circle, #28292e 44%, #505156 51%, #1a1b20 67%, #3b3d41 70%);
 }
-.controls[data-zoomed] .camera { bottom: max(3.2dvh, var(--bottom)) }
 .touch {
   position: absolute;
   left: var(--left);
@@ -197,6 +196,7 @@
   text-shadow: 0 1px 3px #000;
   background: #090a0d8c;
 }
+.controls[data-touch] .camera { bottom: max(6.7dvh, var(--bottom) + 52px) }
 .controls[data-touch] .run {
   left: var(--left);
   flex-direction: row;
@@ -217,7 +217,7 @@
   .gauge { top: 50%; left: 78% }
 }
 @media (max-height: 530px) and (orientation: landscape) {
-  .controls[data-touch] .camera { bottom: calc(var(--bottom) + 54px); left: 45% }
+  .controls[data-touch] .camera { bottom: calc(var(--bottom) + 54px) }
   .touch div { grid-template-columns: repeat(2, 82px) }
   .touch .stick { max-width: 26dvh }
 }
