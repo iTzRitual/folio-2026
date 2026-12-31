@@ -1,8 +1,8 @@
-import { profileHeight } from "./course";
+import { profileHeight, type Frame } from "./course";
 import { MathUtils } from "three";
 import { SKATE_COLLISION } from "@/config/skateCollision";
 import { SKATE } from "@/config/skate";
-import { MANUAL_TRICKS } from "@/config/skateGrind";
+import { MANUAL_TRICKS, SKATE_GRIND } from "@/config/skateGrind";
 import { SkateBalance } from "./balance";
 import { FLIPS, SKATE_TRICKS as tricks } from "@/config/skateTricks";
 import { GalleryJump } from "./transfer";
@@ -11,12 +11,14 @@ import { PipeRide } from "./pipeRide";
 import { DeckContacts } from "./collision";
 import { canStall, DropIn } from "./dropIn";
 import { BoardFlip } from "./flip";
+import { flightPose, takeoffPose } from "./flightPose";
 import { SkateInput, type SkateFlick } from "./input";
 import { BOARD_LENGTH, contains, createPark, insideSolid, type Park, type Ramp } from "./park";
 import { angleTo, axle, ride, spawnBoard, Trucks, underMonitor, type SkateBoard } from "./ride";
 import { contact, landing, slopeAt, slopeFrame, tangentVelocity } from "./surface";
 import { BOARD_SHAPE, supportPose, surfacePose } from "./support";
 import { sweptLanding } from "./terrainCollision";
+import { launchTransition, rollIn, transitionFrame } from "./transition";
 import { SafePositions, type Checkpoint } from "./respawn";
 import { SkateRoutes } from "./routes";
 import { lineFrame, makeGrindLines, type GrindLine } from "./edges";
@@ -39,6 +41,8 @@ type Flight = {
   carryManual: boolean;
   pipe?: PipeRide;
   face?: Ramp;
+  transition?: Frame;
+  departure?: ReturnType<typeof takeoffPose>;
   pitch: number;
   slope: number;
   rise: number;
@@ -308,22 +312,23 @@ export class SkateGame {
       const face = coast?.face ?? (this.rail || this.flight || b.wallRide ? undefined : contact(this.park, b));
       const power = move === "ollie" ? b.charge : Math.max(.56, b.charge);
       const impulse = lerp(ride.ollie, ride.charged, power) + b.crouch * ride.crouch.extraPop;
-      const incline = Math.atan(coast?.slope ?? slopeAt(face, b));
+      const slope = coast?.slope ?? slopeAt(face, b);
+      const transition = coast?.transition ?? transitionFrame(this.park, face, b, slope);
       const velocity = this.flight?.kind === "drop" ? 0 : b.vy;
       if (b.wallRide) this.peelOff();
-      if (face) {
+      if (face && !transition) {
         const { dx, dz } = slopeFrame(face, b);
-        const recoil = Math.sin(incline) ** 5 * impulse * ride.rampKick;
+        const recoil = Math.sin(Math.atan(slope)) ** 5 * impulse * ride.rampKick;
         b.vx -= dx * recoil;
         b.vz -= dz * recoil;
       }
-      this.launch("pop", impulse + Math.max(-impulse * .5, velocity), face, coast?.slope, nose);
+      this.launch("pop", impulse + Math.max(-impulse * .5, velocity), face, slope, nose, transition);
     }
     this.pending = null;
     if (move !== "ollie") this.flip = new BoardFlip(move, late);
   }
 
-  private launch(kind: Takeoff, rise: number, face?: Ramp, slope = slopeAt(face, this.board), nose = false) {
+  private launch(kind: Takeoff, rise: number, face?: Ramp, slope = slopeAt(face, this.board), nose = false, transition?: Frame) {
     const b = this.board;
     if (this.rail) {
       this.transfer = "rail";
@@ -336,14 +341,18 @@ export class SkateGame {
         this.slideAngle = angleTo(b.heading + this.stance, b.yaw);
       }
     }
-    const { dx, dz } = slopeFrame(face, b);
+    const { dx, dz } = transition ?? slopeFrame(face, b);
+    if (transition) rise = launchTransition(b, transition, slope, rise, kind === "coast" && this.input.held("crouch"));
     const along = this.rail ? this.rail.line.axis === "z" ? -Math.sin(b.heading) : Math.cos(b.heading)
       : Math.cos(b.heading) * dx - Math.sin(b.heading) * dz;
     const pitch = Math.atan(slope * along);
+    const departure = transition || face?.field || face?.halfpipe || (kind === "drop" && face?.bend)
+      ? takeoffPose(b, b.heading + this.stance + this.slideAngle) : undefined;
+    b.rim = undefined;
     this.flight = {
-      kind, face, slope, pitch, rise, nose,
+      kind, face, slope, pitch, rise, nose, transition, departure,
       carryManual: b.mode === "manual" && kind !== "pop" && !this.manualLock,
-      quarterAir: face?.kind === "quarter" && Math.abs(pitch) > .65 && b.vy > 0,
+      quarterAir: (face?.kind === "quarter" || !!transition) && Math.abs(pitch) > .65 && b.vy > 0,
       x: b.x, z: b.z, heading: b.heading, speed: b.speed, time: 0, styled: false,
     };
     this.rail = null;
@@ -362,7 +371,8 @@ export class SkateGame {
   private rideLoop(loop: PipeRide) {
     const { board: b, input } = this;
     if (input.charging || input.trick) input.cancelJump();
-    const result = loop.advance(b, input, this.stance);
+    this.contacts.begin(b);
+    const result = loop.advance(b, input, this.stance, this.trucks);
     if (!result) return;
     this.loop = null;
     if (result === "complete") {
@@ -376,8 +386,10 @@ export class SkateGame {
       this.flight!.pipe = loop;
     } else {
       b.y = b.ground = this.park.groundHeight(b.x, b.z);
-      this.swapEnds();
+      if (result === "exit") this.swapEnds();
+      if (b.vy < 0 && result === "carve") landing(b, contact(this.park, b));
       this.pose();
+      if (this.contacts.resolve(this.park, b)) this.bail();
     }
   }
 
@@ -385,24 +397,32 @@ export class SkateGame {
     const { board: b, park, input } = this;
     const { ground, vy: rise, vx: dx, vz: dz, x, z } = b;
     const release = this.trucks.roll(b, input, park, extension);
-    this.loop = PipeRide.enter(b, park, this.stance);
+    this.loop = input.x ? null : PipeRide.enter(b, park, this.stance);
     if (this.loop) {
-      this.trucks.reset();
+      this.trucks.resetDrive();
       this.pending = this.transfer = this.switchRequest = null;
       this.slideAngle = this.bank = 0;
       return;
     }
     const curb = b.ground ? Math.max(ride.curb, 1.4 * dt * b.speed) : SKATE_COLLISION.step;
-    if (!park.supported(b.x, b.z, b.y) || ground - b.ground > curb) {
-      if (park.terrain && ground > 0) {
-        const face = contact(park, { x, z, ground });
-        if (face && (rise || face.field)) {
-          b.vx = dx;
-          b.vz = dz;
-          return this.launch("drop", rise, face, face.field ? slopeAt(face, { x, z, ground }) : undefined);
-        }
+    const drop = !park.supported(b.x, b.z, b.y) || ground - b.ground > curb;
+    const face = park.terrain && ground > 0 && (drop || (!rise && ground > b.ground))
+      ? contact(park, { x, z, ground }) : undefined;
+    const field = face?.field;
+    const edge = field && !rise && field.sample(b.x, b.z).slope > ride.transition.wallGrade;
+    if (drop || (edge && b.sliding)) {
+      if (face && (rise || face.field)) {
+        b.vx = dx;
+        b.vz = dz;
+        return this.launch("drop", rise, face, face.field ? slopeAt(face, { x, z, ground }) : undefined);
       }
       return this.launch("drop", rise);
+    }
+    if (edge && b.mode === "ride") b.rim = ground;
+    if (b.rim !== undefined) {
+      const wall = field ?? contact(park, b)?.field;
+      if (!wall || b.ground >= b.rim || b.ground <= b.rim - BOARD_LENGTH) b.rim = undefined;
+      else rollIn(wall, b, b.rim, !!edge);
     }
     b.y = b.ground;
     const { vy, vx } = b;
@@ -432,7 +452,11 @@ export class SkateGame {
       this.transfer = null;
       return;
     }
-    if (release) return this.launch("coast", b.vy, release.ramp, release.slope);
+    if (release) {
+      const { ramp, slope, frame } = release;
+      const transition = ramp.halfpipe ? undefined : transitionFrame(park, ramp, b, slope, frame);
+      return this.launch("coast", b.vy, ramp, slope, false, transition);
+    }
     if (b.vy < 0) this.followMomentum();
     const rail = !b.sliding && this.targetRail();
     if (rail) return this.lockRail(rail);
@@ -465,7 +489,7 @@ export class SkateGame {
     const ceiling = Math.max(before, b.y) + SKATE_COLLISION.step;
     const supported = park.supported(b.x, b.z, ceiling);
     const layer = park.terrain?.layer(b.x, b.z, ceiling);
-    b.ground = !supported ? 0 : layer ? sweptLanding(layer, b, x, before, z)
+    b.ground = !supported ? 0 : layer ? flight.pipe?.wallContact(b) ?? sweptLanding(layer, b, x, before, z)
       : park.groundHeight(b.x, b.z, ceiling, surface);
     const touching = supported && b.y <= b.ground;
     if (touching) b.y = b.ground;
@@ -512,7 +536,7 @@ export class SkateGame {
     this.flight = null;
     if (rail) return this.lockRail(rail);
     const approach = Math.atan2(-b.vz, b.vx);
-    const reverse = this.input.z > 0 && Math.cos(approach - flight.heading) < 0;
+    const reverse = this.input.z > 0 && (flight.transition ? flight.pitch < 0 : Math.cos(approach - flight.heading) < 0);
     const ground = contact(park, b);
     const wallTransfer = this.transfer === "rail" && ground?.kind === "wall" && this.input.held("lip");
     const impact = landing(b, ground, wallTransfer);
@@ -714,22 +738,36 @@ export class SkateGame {
     b.steer = this.trucks.axleAngle(b) * forward;
     const sideways = b.sliding ? -Math.sign(this.input.x) * ride.slideAngle
       : (this.rail?.side ?? 0) * Math.PI / 2;
-    this.slideAngle = this.trucks.landingAngle ?? damp(this.slideAngle, sideways, 24, dt);
+    const angle = damp(this.slideAngle, sideways, 24, dt);
+    const landing = this.trucks.landingAngle;
+    if (landing !== undefined) {
+      this.slideAngle = landing;
+    } else if (this.rail ? this.rail.line.trace : this.transfer === "rail") {
+      const current = this.rail ? angleTo(b.heading + this.stance, b.yaw) : this.slideAngle;
+      const limit = SKATE_GRIND.alignRate * dt;
+      this.slideAngle = current + clamp(angleTo(current, angle), -limit, limit);
+    } else this.slideAngle = angle;
     b.yaw = b.heading + this.stance + this.slideAngle;
     const support = b.support;
     if (b.wallRide) {
       pitch = Math.atan2(b.vy, Math.abs(b.vx));
       roll = Math.sign(b.vx) * Math.PI / 2;
     } else if (this.flight) {
-      const { pitch: angle, heading, kind, rise, time, nose, pipe } = this.flight;
+      const { pitch: angle, heading, kind, rise, time, nose, pipe, departure } = this.flight;
       if (!this.flip && pipe) return PipeRide.recover(b, this.stance, time, pipe);
       const pop = kind === "pop" ? (nose ? -1 : 1) * tricks.tilt * Math.sin(Math.min(1, time * ride.gravity / rise) * Math.PI) : 0;
+      const tuck = (nose ? -1 : 1) * (this.flip?.tuck ?? 0);
+      if (departure) {
+        flightPose(park, b, departure, rise, time, this.flip?.yaw ?? 0,
+          (pop * Math.cos(angle) + tuck) * forward, (this.flip?.roll ?? 0) * forward);
+        this.bank = b.roll;
+        return;
+      }
       const orientation = Math.cos(b.heading - heading);
-      const descent = b.vy < 0 ? 1 - smootherstep(b.y - b.ground, 0, axle * 2) : 0;
-      const level = this.flight.face?.halfpipe && rise > 0 ? smootherstep(Math.abs(b.vy) / rise, 0, 1) : 1;
-      const exit = angle * orientation * level + pop * Math.cos(angle);
       const ground = surfacePose(park, b, b.heading, support);
-      pitch = lerp(exit + (nose ? -1 : 1) * (this.flip?.tuck ?? 0), ground.pitch, descent);
+      const descent = b.vy < 0 ? 1 - smootherstep(b.y - b.ground, 0, axle * 2) : 0;
+      const exit = angle * orientation + pop * Math.cos(angle);
+      pitch = lerp(exit + tuck, ground.pitch, descent);
       roll = ground.roll * descent;
     } else {
       const manual = b.mode === "manual" ? this.manualEnd * ride.manualAngle : 0;
@@ -737,7 +775,7 @@ export class SkateGame {
         : this.rail ? SKATE.balance.grindTilt : 0;
       const load = (this.input.nose ? -1 : 1) * b.charge * ride.chargeAngle;
       const tilt = manual + load + (this.rail?.tilt ?? 0) + correction * this.balance.position;
-      supportPose(park, b, b.yaw, tilt * forward, 0, this.rail?.line, support);
+      supportPose(park, b, b.yaw, tilt * forward, 0, this.rail?.line, support, b.mode === "ride" ? b.rim : undefined);
       b.pitch = support.pitch;
       b.yaw = support.yaw;
       this.bank = b.roll = support.roll;

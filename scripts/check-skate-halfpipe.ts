@@ -52,6 +52,31 @@ function enter(x: number, z: number, heading: number) {
   supportPose(park, board, heading, 0, 0, undefined, board.support);
 }
 
+for (const side of [-1, 1]) {
+  const heading = side > 0 ? 0 : Math.PI;
+  enter(mid, -11.25, heading + side * .13);
+  input.set("up", true);
+  for (let frame = 0; frame < 55; frame++) game.update(tick);
+  assert.equal(board.heading, heading + side * .13);
+  assert(walls.some(wall => contains(wall, board.x, board.z)));
+
+  enter(mid, -11.25, heading);
+  const key = side > 0 ? "right" : "left";
+  input.set("up", true);
+  let settled = 0;
+  for (let frame = 0; frame < 68; frame++) {
+    input.set(key, frame < 13);
+    game.update(tick);
+    assert.equal(board.mode, "ride");
+    assert(!board.wallRide);
+    const turn = (heading - board.heading) * side;
+    if (frame === 12) assert(turn > .1);
+    if (frame === 46) settled = turn;
+    if (frame > 46) assert(Math.abs(turn - settled) < .002);
+  }
+  assert(settled > .18 && settled < .23);
+}
+
 function session(mode: "roll" | "hold" | "pump" | "flick", direction: number, pad = false) {
   const camera = new SkateCamera(park);
   const lens = new PerspectiveCamera(55, 4 / 3, SKATE.camera.clip, 100);
@@ -112,4 +137,4 @@ for (let i = 0; i < 1200; i++) {
   assert(board.mode === "air" || board.mode === "ride");
 }
 assert(launches >= 3);
-console.log("PASS: seamless halfpipe, rolling returns, pump cadence, repeated vert airs and late flips.");
+console.log("PASS: seamless halfpipe, steering release, rolling returns, pump cadence, repeated vert airs and late flips.");

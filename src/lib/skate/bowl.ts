@@ -8,12 +8,14 @@ import { apronEnd, apronFront, apronProfile, cornerProfile, atDepth, bowlEdge, b
 import { bowlPoint, parkFrame } from "./pipePlan";
 import type { Edge, Point, Profile, Ramp } from "./course";
 
+function startAt<T extends object>(starts: T, line: string | null) {
+  return line && Object.hasOwn(starts, line) ? starts[line as keyof T] : null;
+}
+
 export function bowlStart(line: string | null) {
-  if (FRONT_BOWL && (line === "plaza" || line === "rail" || line === "hip" || line === "lane" || line === "tunnel")) {
-    const { x, z, yaw } = bowl.forecourt.starts[line];
-    return { x: X(x), z: Z(z), yaw };
-  }
-  const start = line === "entry" || line === "loop" || line === "flow" || line === "west" ? bowl.starts[line] : null;
+  const plaza = FRONT_BOWL && startAt(bowl.forecourt.starts, line);
+  if (plaza) return { x: X(plaza.x), z: Z(plaza.z), yaw: plaza.yaw };
+  const start = startAt(bowl.starts, line);
   if (!start) return null;
   const [x, z] = bowlPoint(start.u, 0);
   return { x, z, yaw: start.yaw + parkFrame.yaw };

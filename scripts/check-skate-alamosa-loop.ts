@@ -94,15 +94,21 @@ function lap(px: number, sign: number, speed: number, carve = false) {
     assert(Math.abs(w * pipeFrame.dz(b.vx, b.vz) + (b.y - centerY) * b.vy) < 1e-7);
     assert(Math.abs(pipeFrame.x(p.x, p.z) - u) < 1e-7);
     assert(Math.abs(b.speed - Math.hypot(b.vx, b.vy, b.vz)) < 1e-7);
-    hull.update(p);
+    hull.update(p, b.steer);
     for (let i = 0; i < hull.points.length; i += 3) {
       const across = pipeFrame.z(p.x + hull.points[i], p.z + hull.points[i + 2]) - z;
       const r = Math.hypot(p.y + hull.points[i + 1] - centerY, across);
       assert(r <= radius + .00005);
     }
     if (b.y > centerY + radius * Math.cos(shell.opening)) {
-      if (!carve) assert(Math.abs(u - px) < 1e-7);
-      assert(Math.abs(pipeFrame.dx(b.vx, b.vz)) < 1e-7);
+      const axial = pipeFrame.dx(b.vx, b.vz);
+      if (carve) {
+        assert(axial > .05 * b.speed);
+        assert(Math.abs(axial - b.speed * Math.cos(b.heading + pipeFrame.yaw)) < .001);
+      } else {
+        assert(Math.abs(u - px) < 1e-7);
+        assert(Math.abs(axial) < 1e-7);
+      }
       if (b.y > centerY + radius * .99) {
         assert(new Vector3(0, 1, 0).applyQuaternion(rotation).y < -.98);
         inverted = true;

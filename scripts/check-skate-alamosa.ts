@@ -1,3 +1,4 @@
+import "./check-skate-landing";
 import assert from "node:assert/strict";
 import { Color, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
 import { klodzkoGeometry } from "@/components/Skate/KlodzkoGeometry";

@@ -108,6 +108,7 @@ function run(index: number, stick: boolean) {
   let arrived = -1, boosted = false, airborne = false, landed = false;
   for (let i = 0; i < 1500; i++) {
     const turn = i >= 690 && i < 822;
+    input.set("crouch", i < 690);
     const steer = arrived >= 0 && i > arrived + delay && i <= arrived + delay + duration;
     if (stick) input.stick(turn ? -1 : Number(steer), turn || steer ? 0 : -1);
     else {

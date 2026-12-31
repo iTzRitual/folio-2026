@@ -4,7 +4,8 @@ import { SKATE_COLLISION } from "@/config/skateCollision";
 import { SKATE_SLIDE } from "@/config/skateSlide";
 import type { SkateInput } from "./input";
 import { BOARD_LENGTH, contains, insideSolid, type Park } from "./park";
-import { contact, curvatureAt, slopeAt, slopeFrame, tangentVelocity, travel } from "./surface";
+import { contact, curvatureAt, slopeFrame, tangentVelocity, travel } from "./surface";
+import { wallTravel } from "./transition";
 import { BOARD_SHAPE } from "./support";
 
 export const ride = SKATE.ride;
@@ -18,7 +19,7 @@ export function spawnBoard({ spawn, groundHeight }: Park) {
   const ground = groundHeight(spawn.x, spawn.z);
   return {
     support: { ...spawn, y: ground + BOARD_SHAPE.clearance, pitch: 0, roll: 0 },
-    ...spawn, heading: spawn.yaw, pitch: 0, roll: 0, steer: 0, ground, y: ground,
+    ...spawn, heading: spawn.yaw, pitch: 0, roll: 0, steer: 0, ground, y: ground, rim: undefined as number | undefined,
     vx: 0, vy: 0, vz: 0, speed: 0, charge: 0, crouch: 0, boost: 0, pumpTime: 0, braking: false,
     mode: "ride" as Mode, wallRide: false, sliding: false, nitro: false, fallTime: 0, fallEnd: SKATE.fall.end as number,
   };
@@ -49,7 +50,12 @@ export class Trucks {
   private skid: { start: number; angle: number; elapsed: number; duration: number } | null = null;
 
   reset() {
-    this.angular = this.padTime = 0;
+    this.angular = 0;
+    this.resetDrive();
+  }
+
+  resetDrive() {
+    this.padTime = 0;
     this.lastPad = -1;
     this.pushTime = this.strength = this.carry = 0;
     this.skid = null;
@@ -57,9 +63,8 @@ export class Trucks {
 
   get landingAngle() { return this.skid?.angle; }
 
-  axleAngle(b: SkateBoard) {
-    if (b.sliding || b.wallRide || (b.mode !== "ride" && b.mode !== "manual")) return 0;
-    const along = b.vx * Math.cos(b.heading) - b.vz * Math.sin(b.heading);
+  axleAngle(b: SkateBoard, along = b.vx * Math.cos(b.heading) - b.vz * Math.sin(b.heading)) {
+    if (b.sliding || b.wallRide || (b.mode !== "ride" && b.mode !== "manual" && b.mode !== "loop")) return 0;
     const halfBase = (BOARD_SHAPE.front - BOARD_SHAPE.rear) / 2;
     const angle = Math.atan(-this.angular * halfBase / Math.max(ride.carveSpeed, b.speed));
     const limit = ride.trucks.maxSteer;
@@ -146,12 +151,12 @@ export class Trucks {
     return false;
   }
 
-  private steer(b: SkateBoard, control: number, rate: number, channel = false) {
+  steer(b: SkateBoard, control: number, rate: number, pumping = false) {
     const response = control ? ride.rotation : ride.steerRelease;
     this.angular = damp(this.angular, -control * rate, response, dt);
     if (Math.abs(this.angular) < .001) this.angular = 0;
     let turn = this.angular * dt;
-    if (channel && !control && !b.sliding && !b.braking) {
+    if (pumping && !control && !this.angular && !b.sliding && !b.braking) {
       const { align, tracking } = ride.halfpipe;
       const offset = b.heading - Math.round(b.heading / Math.PI) * Math.PI;
       const weight = 1 - MathUtils.smoothstep(Math.abs(offset), align / 2, align);
@@ -188,7 +193,8 @@ export class Trucks {
     const steer = lerp(ride.pivot, ride.turn, clamp(speed / ride.carveSpeed, 0, 1));
     const stability = lerp(1, ride.highSpeedTurn, MathUtils.smoothstep(speed, ride.cruise, ride.turbo));
     const rate = b.nitro ? ride.nitro.turn : steer * stability;
-    const turn = this.steer(b, input.x, underMonitor(park, b) ? ride.tunnelTurn : b.sliding ? SKATE_SLIDE.steerRate : rate, pipe);
+    const pumping = pipe && ramp.kind === "quarter" && extension > 0 && !manual && speed < ride.halfpipe.limit;
+    const turn = this.steer(b, input.x, underMonitor(park, b) ? ride.tunnelTurn : b.sliding ? SKATE_SLIDE.steerRate : rate, pumping);
 
     const gravity = ride.gravity * slope / scale;
     const along = forward * dx - across * dz;
@@ -212,7 +218,7 @@ export class Trucks {
       const assist = uphill && !b.nitro && !pipe ? (ramp?.kind === "bridge" ? Math.abs(throttle) : ride.uphillAssist * effortRatio) : 0;
       const pumpLimit = pipe ? ride.halfpipe.limit : ride.turbo;
       if (extension > 0 && ramp && b.mode === "ride" && speed < pumpLimit) {
-        const { maxGain, leverage } = pipe ? ride.halfpipe : ride.pump;
+        const { maxGain, leverage } = pipe || ramp.field ? ride.halfpipe : ride.pump;
         const load = Math.min(maxGain, curvatureAt(ramp, b) * leverage);
         const gain = load * along ** 2 * extension / scale;
         const impulse = Math.min(pumpLimit - speed, speed * gain);
@@ -234,7 +240,9 @@ export class Trucks {
     b.vx = longitudinal * Math.cos(b.heading) + slip * Math.sin(b.heading);
     b.vz = -longitudinal * Math.sin(b.heading) + slip * Math.cos(b.heading);
     const velocity = b.vx * dx + b.vz * dz;
-    const path = ramp && travel(ramp, b, u, velocity);
+    const path = ramp?.field && slope > ride.transition.wallGrade
+      ? wallTravel(ramp.field, b, dx, dz, slope, velocity)
+      : ramp && travel(ramp, b, u, velocity);
     const correction = path ? path.position - u - velocity * dt : 0;
     let x = b.x + b.vx * dt + dx * correction;
     let z = b.z + b.vz * dt + dz * correction;
@@ -252,7 +260,7 @@ export class Trucks {
     b.ground = park.groundHeight(b.x, b.z, b.y + SKATE_COLLISION.step, ramp);
     const next = contact(park, b);
     const launch = ramp && path?.release !== undefined && x === b.x && z === b.z
-      ? { ramp, slope: path.release } : undefined;
+      ? { ramp, slope: path.release, frame: ramp.field ? { u, dx, dz } : undefined } : undefined;
     if (launch?.ramp.mega && b.vz < 0) {
       const speed = Math.hypot(b.vx, b.vz);
       const climb = b.ground - launch.ramp.profile.at(-1)![1];
@@ -261,8 +269,9 @@ export class Trucks {
       b.vx = clamp(approach * Math.cos(b.heading), -span, span);
       b.vz = -Math.sqrt(speed ** 2 - b.vx ** 2);
     }
-    const grade = launch?.slope ?? slopeAt(next, b);
-    const frame = slopeFrame(launch?.ramp ?? next, b);
+    const surface = slopeFrame(launch?.ramp ?? next, b);
+    const grade = launch?.slope ?? surface.slope;
+    const frame = launch?.frame ?? surface;
     const normal = b.vx * frame.dx + b.vz * frame.dz;
     const horizontal = vert ? 0 : normal / Math.hypot(1, grade);
     b.vx += frame.dx * (horizontal - normal);

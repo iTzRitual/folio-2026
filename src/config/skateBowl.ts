@@ -19,6 +19,7 @@ export const SKATE_BOWL = {
     backLeft: -5.75, flank: 17, crest: 16.85, turn: 17.85, shoulder: 25, tip: 6, divisions: 32, bankRun: 1.82,
     rail: { width: .075, rise: .012, clearance: .12 },
     starts: {
+      quarter: { x: 26, z: 6.65, yaw: 0 },
       plaza: { x: 14, z: 11.5, yaw: -141 * Math.PI / 180 },
       rail: { x: 24.4, z: 14.16, yaw: 0 },
       lane: { x: 10.7, z: 16.16, yaw: Math.PI },
@@ -32,6 +33,7 @@ export const SKATE_BOWL = {
   pipe: SKATE_PIPE,
   starts: {
     entry: { u: 25.5, yaw: Math.PI },
+    carve: { u: 6.8, yaw: -Math.PI / 2 },
     loop: { u: 0, yaw: -Math.PI / 2 },
     flow: { u: 17.09, yaw: Math.PI },
     west: { u: -10.34, yaw: 0 },

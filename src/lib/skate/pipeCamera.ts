@@ -1,209 +1,195 @@
 import { MathUtils, Vector3 } from "three";
-import { SKATE_BOWL as bowl } from "@/config/skateBowl";
-import { FRONT_BOWL, SKATE_PIPE } from "@/config/skatePipe";
-import { deckHeight } from "./alamosa";
-import { bowlField } from "./bowlField";
-import { apronFront, H, outline, X, Z } from "./klodzkoPlan";
-import { parkFrame, pipeFrame, shellThickness, skylight } from "./pipePlan";
+import { SKATE } from "@/config/skate";
+import { SKATE_PIPE } from "@/config/skatePipe";
+import { profileHeight, type Profile } from "./course";
+import { H } from "./klodzkoPlan";
+import { contains, rampHeight, type Park, type Ramp } from "./park";
+import { parkFrame, pipeFrame, shellSection, shellThickness, skylight } from "./pipePlan";
 import { angleTo, type SkateBoard } from "./ride";
 
-const { bank, camera, shell } = SKATE_PIPE;
+export type SkateShot = { position: Vector3; target: Vector3; fov: number };
+
+const { camera, shell } = SKATE_PIPE;
+const { loop } = camera;
+const { follow, crouch } = SKATE.camera;
 const { x, z, centerY, left, right, radius } = skylight;
-const { clamp, lerp, smoothstep, smootherstep } = MathUtils;
+const { clamp, lerp, smootherstep } = MathUtils;
 const outer = radius + shellThickness(Math.PI / 2);
-const margin = H(camera.clearance);
-const flare = H(shell.flare);
-const lead = H(camera.lead);
-const approachSpan = H(camera.approach);
-const trail = H(camera.bowlArm);
-const headroom = H(camera.headroom);
-const bankStart = left + H(shell.rim);
-const bankEnd = bankStart + H(bank.width);
-const westRun = H(-bowl.trough.west - SKATE_PIPE.length / 2);
 const crest = centerY + radius + shellThickness(0);
-const join = X(bowl.join);
+const margin = H(camera.clearance);
+const runway = H(camera.runway), lead = H(camera.lead) - margin * 2;
+const arch: Profile = Array.from({ length: shell.segments + 1 }, (_, i) => {
+  const { across, height } = shellSection(Math.PI / 2 * i / shell.segments, 1);
+  return [across, height];
+});
 
-function frontWeight(b: SkateBoard) {
-  const deep = 1 - smootherstep(b.x, join, X(bowl.apron.knee[0]));
-  const offset = margin + flare + deep * (approachSpan + margin);
-  return smoothstep(b.z + offset, Z(bowl.forecourt.crest) - approachSpan, Z(bowl.apron.knee[1])) *
-    (1 - smootherstep(b.x, X(bowl.apron.side), X(bowl.apron.side) + approachSpan));
-}
-
-function endGap(along: number) {
-  return Math.max(left - along, along - right);
-}
-
-function outsideWeight(board: Vector3, radial: number, gap: number) {
-  if (!FRONT_BOWL || radial <= radius) return 0;
-  const vertical = board.y - centerY;
-  const thickness = shellThickness(Math.atan2(board.z - z, vertical));
-  const bankGap = Math.max(bankStart - board.x, board.x - bankEnd);
-  const onBank = 1 - smootherstep(bankGap, 0, flare);
-  const alongShell = smootherstep(-gap, 0, radius);
-  const overArch = smootherstep(vertical, 0, radius * camera.align) * (1 - smootherstep(gap, 0, radius));
-  return Math.max(onBank, alongShell, overArch) * smootherstep(radial - radius, 0, thickness * .9);
-}
-
-function toPark(p: Vector3) {
-  p.set(parkFrame.x(p.x, p.z), p.y, parkFrame.z(p.x, p.z));
+function gap(u: number) {
+  return Math.max(left - u, u - right);
 }
 
 export class BowlCamera {
-  private readonly board = new Vector3();
-  private readonly origin = new Vector3();
-  private readonly support = new Vector3();
+  private readonly surface?: Ramp;
+  private readonly slopes: Ramp[];
   private readonly eye = new Vector3();
-  private readonly aim = new Vector3();
+  private tilt = -Math.PI / 2;
+  private loopSide = 1;
+  private orbit = 0;
   private yaw = 0;
-  private side = 1;
-  private lane = 0;
-  private weight = 0;
-  private compression = 0;
-  private radial = 0;
-  private flank = 0;
-  private outside = 0;
-  private release = 1;
-  private reach = 1;
+  private pitch = 0;
+  private constrained = false;
+  private loopWeight = 0;
 
-  update(b: SkateBoard, dt: number, reset: boolean) {
-    reset ||= !this.weight;
-    const across = pipeFrame.z(b.x, b.z);
-    const entry = join + H(bowl.apron.straight) * (1 - smootherstep(Math.abs(across - z), radius, 2 * radius));
-    this.weight = FRONT_BOWL ? frontWeight(b)
-      : smootherstep(entry - b.x, 0, approachSpan);
-    if (!this.weight) return 0;
-    this.release = reset ? 1 : MathUtils.damp(this.reach, 1, camera.returnRate, dt);
-    this.reach = 1;
-    this.compression = smoothstep(b.crouch, 0, 1);
-    this.origin.copy(b);
-    this.support.copy(b.support);
-    const along = pipeFrame.x(b.x, b.z);
-    this.board.set(along, b.y, across);
-    const gap = endGap(along);
-    this.radial = Math.hypot(across - z, Math.max(0, b.y - centerY));
-    const outside = outsideWeight(this.board, this.radial, gap);
-    this.outside = reset ? outside : MathUtils.damp(this.outside, outside, camera.turn / 3, dt);
-    const axial = (1 - smootherstep(gap, 0, lead)) * (1 - smootherstep(this.radial, radius, outer));
-    const bearing = b.heading + pipeFrame.yaw;
-    const forward = Math.cos(bearing);
-    const side = Math.sign(along - x);
-    const atEnd = gap > 0 || (reset && this.radial > outer);
-    if (FRONT_BOWL && atEnd && Math.abs(forward) < camera.align) this.side = -side;
-    else if (reset || (b.mode !== "loop" && Math.abs(forward) > camera.align))
-      this.side = forward < -camera.align ? -1 : 1;
-    const cross = FRONT_BOWL ? smootherstep(Math.abs(Math.sin(bearing)), 0, camera.align) : 0;
-    const rate = cross < this.flank ? camera.turn / 3 : camera.turn / 2;
-    this.flank = reset ? cross : MathUtils.damp(this.flank, cross, rate, dt);
-    const axis = this.side < 0 ? Math.PI : 0;
-    const heading = b.mode === "air" && !reset ? this.yaw : bearing;
-    const exit = smootherstep(gap, 0, radius - margin);
-    const outward = smootherstep(side * forward, camera.align, 1);
-    const crossing = (1 - exit) * (1 - exit * outward) * (1 - smoothstep(this.radial, radius, outer + radius));
-    const lane = lerp(axial, crossing, this.flank) * (1 - this.outside);
-    const direction = heading + angleTo(heading, axis) * lane;
-    const laneRate = camera.turn * lerp(1 / 3, camera.align, Math.max(this.outside, exit));
-    const follow = MathUtils.damp(this.lane, lane, laneRate, dt);
-    this.lane = reset ? lane : lerp(lane, follow, smootherstep(this.flank, 0, camera.align));
-    const step = angleTo(this.yaw, direction) * (1 - Math.exp(-dt * camera.turn));
-    const lowCrossing = this.compression * this.flank * (1 - this.outside) * smootherstep(lane, 0, camera.align);
-    const limit = dt * camera.maxTurn * lerp(1, camera.crouch.arm, lowCrossing);
-    this.yaw = reset ? direction : this.yaw + clamp(step, -limit, limit);
-    return this.weight;
+  constructor(park: Park) {
+    this.surface = park.ramps.find(r => r.field);
+    this.slopes = park.ramps.flatMap(r => r.approach ? [r.approach] : r.bowl && !r.field ? [r] : []);
   }
 
-  frame(position: Vector3, target: Vector3, aspect = 1) {
-    const { board: b, eye, aim, lane, weight, yaw, outside } = this;
-    if (!weight) return;
-    const flank = this.flank * (1 - outside);
-    const narrow = 1 - smootherstep(aspect, camera.narrow, 1);
-    const distance = H(camera.chase);
-    const dx = Math.cos(yaw), dz = -Math.sin(yaw);
-    const gap = endGap(b.x);
-    const side = Math.sign(b.x - x);
-    const edge = Math.abs(b.z - z) - outer;
-    const descent = outside * smootherstep((b.z - z) * dz, 0, radius) * (1 - smootherstep(edge, 0, trail));
-    const arm = lerp(trail, headroom, descent);
-    const deck = H(deckHeight(this.origin.x, this.origin.z));
-    const head = Math.max(deck + headroom, b.y + H(camera.bowlRise));
-    eye.set(b.x - dx * lerp(arm, distance, lane), head, b.z - dz * arm * (1 - flank * lane));
-    const rim = (1 - outside) * smootherstep(this.radial, radius * camera.align, radius) *
-      (1 - smootherstep(edge, 0, margin));
-    if (gap > 0) {
-      const limit = (side > 0 ? right : left) + side * margin;
-      const guard = (1 - smootherstep(edge, 0, radius)) * smootherstep(gap, 0, radius - margin);
-      eye.x += side * Math.max(0, side * (limit - eye.x)) * lerp(rim, guard, flank);
-    }
-    const mouth = endGap(eye.x);
-    const inside = lane + (1 - lane) * (1 - outside) * (1 - flank) * (1 - smootherstep(mouth, 0, approachSpan)) *
-      (1 - smootherstep(this.radial, radius, outer));
-    eye.y = lerp(eye.y, centerY + radius * camera.lift + (b.y - centerY) * camera.follow, inside);
-    eye.z = lerp(eye.z, z + radius * (camera.shoulder * dx - dz * camera.align) + (b.z - z) * camera.follow, inside);
-
-    if (edge >= 0 && gap < approachSpan) {
-      const away = Math.sign(b.z - z);
-      const cover = (1 - outside) * (1 - smootherstep(gap, 0, approachSpan)) *
-        (1 - this.flank * smootherstep(mouth, 0, margin));
-      eye.z += away * Math.max(0, outer + margin - (eye.z - z) * away) * cover;
-    }
-
-    const runway = side > 0 ? 1 - smootherstep(gap, H(camera.runway), H(camera.runway) + 2 * radius)
-      : 1 - smootherstep(gap, 0, westRun + radius);
-    const approach = (1 - outside) * (1 - flank) * runway * smootherstep(gap, 0, H(camera.tiltSpan)) *
-      (1 - smootherstep(Math.abs(b.z - z), radius * camera.shoulder, radius)) *
-      smootherstep(-side * dx, camera.align, 1);
-    if (approach) {
-      eye.x = lerp(eye.x, b.x - dx * distance, approach);
-      eye.y = lerp(eye.y, b.y + H(camera.rise), approach);
-      eye.z = lerp(eye.z, b.z + radius * camera.shoulder * dx * (1 - narrow) - dz * distance, approach);
-    }
-    if (this.flank && gap < lead + 2 * radius) {
-      const lip = Math.abs(Math.abs(b.z - z) - radius);
-      const porch = smootherstep(gap, -flare, flare) * (1 - smootherstep(b.y - deck, 0, radius));
-      const shorten = lerp(flank, this.flank, porch) * (1 - lane) * (1 - smootherstep(lip, margin, 2 * radius)) *
-        (1 - smootherstep(gap, lead, lead + 2 * radius));
-      eye.x = lerp(eye.x, b.x, shorten);
-      eye.z = lerp(eye.z, b.z, shorten);
-    }
-    const low = this.compression;
-    const inset = lerp(1, camera.crouch.arm, low);
-    eye.set(lerp(b.x, eye.x, inset), lerp(b.y, eye.y, lerp(1, camera.crouch.rise, low)), lerp(b.z, eye.z, inset));
-    if (b.y < deck && gap > 0 && this.origin.x < X(bowl.apron.side) &&
-      (!FRONT_BOWL || (outline(this.origin.x, this.origin.z) &&
-        (this.origin.x < X(bowl.apron.knee[0]) || this.origin.z >= apronFront(this.origin.x))))) this.clearBank();
-    const focus = lerp(camera.focus, camera.narrowFocus, narrow);
-    const ahead = H(lerp(camera.bowlLead, camera.look, lane));
-    aim.set(b.x + dx * ahead, lerp(b.y, centerY, lane * (1 - focus)),
-      lerp(b.z + dz * ahead, z, lane * (1 - focus)));
-    aim.lerp(b, low * (1 - camera.crouch.focus));
-    const leadLimit = eye.distanceTo(b) * lerp(camera.safeLead, camera.portraitLead, narrow);
-    const offset = aim.distanceTo(b);
-    if (offset > leadLimit) aim.lerp(b, 1 - leadLimit / offset);
-    if (approach) {
-      const down = Math.atan2(eye.y - b.y, Math.hypot(eye.x - b.x, eye.z - b.z));
-      const up = Math.atan2(crest - eye.y, gap + Math.abs(eye.x - b.x));
-      const pitch = lerp(-up, down, camera.pitchBias);
-      const run = Math.hypot(aim.x - eye.x, aim.z - eye.z);
-      const room = smootherstep(Math.hypot(eye.x - b.x, eye.z - b.z) / distance, camera.align, 1);
-      aim.y = lerp(aim.y, eye.y - run * Math.tan(pitch), approach * room);
-    }
-    toPark(eye);
-    toPark(aim);
-    position.lerp(eye, weight);
-    target.lerp(aim, weight);
+  overBowl(p: { x: number; z: number }) {
+    return !!this.surface && contains(this.surface, p.x, p.z);
   }
 
-  private clearBank() {
-    const { support, eye } = this;
-    const rise = eye.y - support.y;
-    if (rise <= 0) return;
-    const field = bowlField();
-    const dx = eye.x - pipeFrame.x(support.x, support.z);
-    const dz = eye.z - pipeFrame.z(support.x, support.z);
-    const px = parkFrame.dx(dx, dz), pz = parkFrame.dz(dx, dz);
+  private turning(b: SkateBoard) {
+    if (b.mode === "grind" || b.mode === "slide") return true;
+    const release = this.constrained ? camera.maxTurn / follow.turn : Math.PI / 2;
+    return b.mode !== "air" && Math.abs(angleTo(this.yaw, b.heading)) > release;
+  }
+
+  turnLimit(b: SkateBoard) {
+    return this.constrained || (this.turning(b) && this.overBowl(b)) ? camera.maxTurn : follow.maxTurn;
+  }
+
+  frame(b: SkateBoard, chase: SkateShot, dt: number, snap: boolean) {
+    const { eye } = this;
+    const { position, target } = chase;
+    if (!this.surface) return;
+    if ((snap || !this.constrained) && !this.overBowl(b) && !this.overBowl(position) &&
+      !this.slopes.some(r => contains(r, b.x, b.z) || contains(r, position.x, position.z))) {
+      this.tilt = -Math.PI / 2;
+      this.loopWeight = 0;
+      this.constrained = false;
+      return;
+    }
+    const p = b.support;
+    const u = pipeFrame.x(p.x, p.z), w = pipeFrame.z(p.x, p.z) - z;
+    const end = gap(u);
+    const dy = p.y - centerY;
+    const r = Math.hypot(w, Math.max(0, dy));
+    const exterior = r > radius + shellThickness(Math.atan2(w, dy)) / 2;
+    const side = Math.sign(u - x);
+    const low = smootherstep(b.crouch, 0, 1);
+    eye.set(pipeFrame.x(position.x, position.z), position.y, pipeFrame.z(position.x, position.z) - z);
+    const dx = u - eye.x, dz = w - eye.z;
+    const arm = Math.hypot(dx, dz);
+    if (!arm) return;
+
+    if (snap || !this.loopWeight) this.loopSide = Math.abs(dx) > margin ? -Math.sign(dx) : side || 1;
+    const phase = b.mode === "loop" ? .5 + dy / (2 * Math.hypot(w, dy)) : 0;
+    this.loopWeight = snap ? phase : Math.max(phase, this.loopWeight - dt * (b.mode === "loop" ? loop.release : loop.recovery));
+    if (this.loopWeight) {
+      const length = H(loop.distance) * lerp(1, crouch.distance / follow.distance, low);
+      eye.x = lerp(eye.x, u + this.loopSide * length, this.loopWeight);
+      eye.y = lerp(eye.y, centerY + radius * loop.lift + dy * loop.follow, this.loopWeight);
+      eye.z = lerp(eye.z, w * loop.follow - dz * loop.inset, this.loopWeight);
+      target.lerp(p, this.loopWeight);
+    }
+
+    const orbit = Math.atan2(eye.z - w, eye.x - u);
+    const delta = angleTo(this.orbit, orbit);
+    const step = camera.maxTurn * dt;
+    const lag = snap || !this.constrained ? 0 : delta - clamp(delta, -step, step);
+    this.orbit = orbit - lag;
+    if (lag || this.loopWeight) {
+      const length = Math.max(Math.min(arm, crouch.distance), Math.hypot(eye.x - u, eye.z - w));
+      eye.x = u + length * Math.cos(this.orbit);
+      eye.z = w + length * Math.sin(this.orbit);
+      target.lerp(p, smootherstep(Math.abs(lag), 0, camera.align));
+    }
+
+    if (end > 0) {
+      const guard = smootherstep(Math.abs(w), radius, radius + margin) * smootherstep(end, 0, margin) *
+        smootherstep(Math.hypot(eye.z, eye.y - centerY), radius - margin, radius) *
+        (1 - smootherstep(Math.abs(eye.z), radius, outer + margin));
+      eye.x += side * Math.max(0, Math.min(end, margin) - gap(eye.x)) * guard;
+    }
+    if (!exterior || (this.loopWeight && end > 0)) {
+      const scale = Math.min(1, (radius - margin) / Math.hypot(eye.z, eye.y - centerY));
+      const mouth = gap(eye.x);
+      const axial = 1 - smootherstep(Math.abs(dz) / arm, 0, camera.align);
+      const interior = Math.max(axial, smootherstep(-end, 0, radius), smootherstep(-Math.max(end, mouth), 0, margin));
+      const extent = lerp(smootherstep(margin - mouth, 0, margin + radius), 1 - smootherstep(mouth, 0, radius), interior);
+      const rim = 1 - smootherstep(r, radius, outer);
+      const blend = Math.max(this.loopWeight, rim * Math.max(extent, this.loopWeight * (2 - this.loopWeight)));
+      const correction = lerp(1, scale, blend);
+      eye.z *= correction;
+      eye.y = centerY + (eye.y - centerY) * correction;
+    }
+    position.set(parkFrame.x(eye.x, z + eye.z), eye.y, parkFrame.z(eye.x, z + eye.z));
+
+    const approach = smootherstep(end, H(camera.tiltSpan) / 2, lead) * (1 - smootherstep(end, runway, runway + radius)) *
+      (1 - smootherstep(Math.abs(w), 0, radius)) * smootherstep(-side * dx / arm, camera.align, 1);
+    const dip = approach * (1 - low) * (1 - smootherstep(end, lead, runway + radius));
+    position.y -= H(camera.dip) * dip;
+    this.clearBank(b, chase, dt, snap, exterior, Math.abs(dz) > arm * camera.align);
+    if (approach) {
+      chase.fov += camera.widen * approach;
+      const run = Math.hypot(target.x - position.x, target.z - position.z);
+      const pitch = Math.atan2(position.y - target.y, run);
+      const up = Math.atan2(crest - position.y, end + Math.abs(eye.x - u));
+      const down = Math.atan2(position.y - p.y, Math.hypot(position.x - p.x, position.z - p.z));
+      const span = Math.tan(MathUtils.degToRad(chase.fov) / 2);
+      const tilt = Math.max(down - Math.atan(camera.boardLimit * span), Math.min(pitch, Math.atan(camera.archLimit * span) - up));
+      target.y = lerp(target.y, position.y - run * Math.tan(tilt), approach);
+    }
+    const aiming = this.steady(chase, dt, snap);
+    const nearShell = end < radius && Math.abs(w) < outer + arm;
+    this.constrained = aiming || this.turning(b) || !!lag || !!this.loopWeight || this.tilt > 0 || !!approach || nearShell;
+  }
+
+  private steady({ position, target }: SkateShot, dt: number, snap: boolean) {
+    const tx = target.x - position.x, ty = target.y - position.y, tz = target.z - position.z;
+    const yaw = Math.atan2(-tz, tx), pitch = Math.atan2(ty, Math.hypot(tx, tz));
+    const turn = angleTo(this.yaw, yaw), lift = pitch - this.pitch;
+    const scale = camera.maxAim * dt / Math.hypot(turn, lift);
+    if (!snap && this.constrained && scale < 1) {
+      this.yaw += turn * scale;
+      this.pitch += lift * scale;
+      const length = Math.hypot(tx, ty, tz);
+      const arm = Math.cos(this.pitch) * length;
+      target.set(
+        position.x + arm * Math.cos(this.yaw),
+        position.y + length * Math.sin(this.pitch),
+        position.z - arm * Math.sin(this.yaw),
+      );
+      return true;
+    }
+    this.yaw = yaw;
+    this.pitch = pitch;
+    return false;
+  }
+
+  private clearBank(b: SkateBoard, chase: SkateShot, dt: number, snap: boolean, exterior: boolean, crossing: boolean) {
+    const { position, target } = chase;
+    const p = b.support;
+    const { surface } = this;
+    if (!surface?.field) return;
+    const { field } = surface;
+    const rise = position.y - p.y;
+    const dx = position.x - p.x, dz = position.z - p.z;
+    const arm = Math.hypot(dx, dz);
+    if (!arm) return;
     const slope = (step: number) => {
       const t = (step / camera.samples) ** 2;
-      return (field.height(support.x + t * px, support.z + t * pz) - support.y) / t + margin;
+      const x = p.x + t * dx, v = p.z + t * dz;
+      let h = contains(surface, x, v) ? field.height(x, v) : -Infinity;
+      for (const ramp of this.slopes) {
+        if ((ramp.bowl || crossing) && contains(ramp, x, v)) h = Math.max(h, rampHeight(ramp, x, v));
+      }
+      if (exterior && gap(pipeFrame.x(x, v)) <= 0) {
+        const w = Math.abs(pipeFrame.z(x, v) - z);
+        if (w <= outer) h = Math.max(h, profileHeight(arch, w));
+      }
+      const reach = Math.sqrt(rise ** 2 + arm ** 2 * (1 - t * t) + margin ** 2);
+      return Math.min(h - p.y + margin * t, reach) / t;
     };
     let required = rise, peak = 0;
     for (let i = 1; i <= camera.samples; i++) {
@@ -215,14 +201,40 @@ export class BowlCamera {
     }
     for (let step = .5; peak && step >= 1 / 32; step /= 2) {
       const low = slope(peak - step);
-      const high = peak < camera.samples ? slope(peak + step) : 0;
+      const high = peak < camera.samples ? slope(peak + step) : -Infinity;
       if (Math.max(low, high) <= required) continue;
       peak += low > high ? -step : step;
       required = Math.max(low, high);
     }
-    const ratio = Math.min(this.release, rise / required);
-    this.reach = Math.min(this.reach, ratio);
-    eye.x -= dx * (1 - ratio);
-    eye.z -= dz * (1 - ratio);
+
+    const rest = Math.atan2(rise, arm);
+    const minimum = Math.atan2(required, arm);
+    let pitch = rest;
+    if (b.mode === "ride" && b.vx * dx + b.vz * dz < 0 && gap(pipeFrame.x(b.x, b.z)) > 0) {
+      const motion = smootherstep(b.speed, 0, SKATE.ride.carveSpeed);
+      const span = H(camera.tiltSpan);
+      let h = field.height(b.x, b.z);
+      for (let i = 1; i <= camera.samples; i++) {
+        const d = i * span / camera.samples;
+        const next = field.height(b.x - dx * d / arm, b.z - dz * d / arm);
+        const angle = Math.min(camera.maxTilt, Math.atan2(h - next, span / camera.samples));
+        const weight = 1 - smootherstep(d, margin * 2, span);
+        pitch = Math.max(pitch, lerp(rest, angle, weight * motion));
+        h = next;
+      }
+    }
+    const step = camera.maxTurn * dt;
+    const start = Math.max(rest, this.tilt);
+    const change = clamp(pitch - start, -step, step);
+    this.tilt = Math.max(minimum, snap ? pitch : start + change);
+    if (this.tilt > rest) {
+      const angle = this.tilt;
+      const length = Math.hypot(arm, rise);
+      const reach = length * Math.cos(angle) / arm;
+      position.x = p.x + dx * reach;
+      position.z = p.z + dz * reach;
+      position.y = p.y + length * Math.sin(angle);
+      target.lerp(p, 1 - reach);
+    } else this.tilt = -Math.PI / 2;
   }
 }

@@ -1,11 +1,12 @@
 import { rampFrame, rampProfile, rampSample } from "./course";
 import { CONFIG } from "@/config/constants";
+import { SKATE } from "@/config/skate";
 import { SKATE_COLLISION } from "@/config/skateCollision";
 import { SKATE_PARK } from "@/config/skatePark";
 import { SKATE_SOLIDS } from "@/config/skateSolids";
 import { BOARD_SHAPE } from "@/config/skateSupport";
 import { lineFrame, type GrindLine } from "./edges";
-import { contains, profileSegment, rampHeight, type Park, type Ramp } from "./park";
+import { BOARD_LENGTH, contains, profileSegment, rampHeight, type Park, type Ramp } from "./park";
 
 export { BOARD_SHAPE };
 export type SupportPose = { x: number; y: number; z: number; yaw: number; pitch: number; roll: number };
@@ -168,17 +169,28 @@ class SupportFrame {
     this.profile = undefined;
     if (part) {
       this.roof = part.kind === "bridge" ? park.roofSurface(b.x, b.z) : 0;
-      const { dx, dz, u } = part.transition ? rampSample(part, b.x, b.z) : rampFrame(part, b.x, b.z);
+      const field = part.field?.sample(b.x, b.z);
+      const { dx, dz, u } = field ?? (part.transition ? rampSample(part, b.x, b.z) : rampFrame(part, b.x, b.z));
       this.dx = dx;
       this.dz = dz;
       this.u = u;
+      if (field && (field.slope > SKATE.ride.transition.wallGrade ||
+        (!line && b.ground > 0 && field.slope < SKATE.ride.transition.popStart))) {
+        this.align(Math.atan(field.slope));
+        return part;
+      }
       const p = this.profile = rampProfile(part, b.x, b.z);
       const i = this.at = profileSegment(p, this.u);
       const angle = Math.atan2(p[i + 1][1] - p[i][1], p[i + 1][0] - p[i][0]);
       this.align(angle);
       const along = Math.abs(this.dx * Math.cos(heading) - this.dz * Math.sin(heading));
       const span = halfBase * along + tread * Math.sqrt(Math.max(0, 1 - along * along));
-      const delta = this.section(span) - this.section(-span);
+      const lower = this.section(-span);
+      if (field && !line && b.ground > 0 && lower < -radius) {
+        this.profile = undefined;
+        return part;
+      }
+      const delta = this.section(span) - lower;
       this.align(angle + Math.atan2(delta, 2 * span));
       if (part.wheelPatch && !line && contains(part.wheelPatch, b.x, b.z)) this.seatAcross(park, b, heading, part.wheelPatch);
       return part;
@@ -272,11 +284,23 @@ class SupportFrame {
   }
 
   solve(park: Park, b: Contact, heading: number, tilt: number, lean: number, line: GrindLine | undefined,
-    surface: boolean, out: SupportPose) {
+    surface: boolean, out: SupportPose, rim?: number) {
     const part = this.setup(park, b, heading, line);
-    const { dx, dz, sin, cos } = this;
+    const { dx, dz } = this;
     const ch = Math.cos(heading), sh = Math.sin(heading);
     const along = ch * dx - sh * dz, cross = -ch * dz - sh * dx;
+    let offset = 0;
+    if (rim !== undefined && part?.field) {
+      const depth = rim - b.ground;
+      const reach = halfBase * Math.abs(along) + tread * Math.abs(cross);
+      const travel = Math.min(reach, depth);
+      const { sin, cos } = this;
+      this.align(Math.atan2(sin, cos) * depth / BOARD_LENGTH);
+      this.profile = undefined;
+      offset = travel * (1 - cos) - reach * (1 - this.cos);
+      this.height += travel * sin - reach * this.sin;
+    }
+    const { sin, cos } = this;
     const bank = Math.cos(lean), turn = Math.sin(lean);
     const pitch = surface ? 0 : rake + tilt;
     const ct = Math.cos(pitch), st = Math.sin(pitch);
@@ -307,8 +331,8 @@ class SupportFrame {
           lift = this.roofLift(park, b, lift, cross * ct, along * turn - cross * st * bank, along * bank + cross * st * turn);
       }
     }
-    out.x = b.x - dx * sin * lift;
-    out.z = b.z - dz * sin * lift;
+    out.x = b.x - dx * (sin * lift + offset);
+    out.z = b.z - dz * (sin * lift + offset);
     out.y = this.height + cos * lift;
     if (!line && !surface && part?.kind === "quarter") clearCoping(part, out);
     return out;
@@ -321,8 +345,8 @@ function empty(): SupportPose {
   return { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
 }
 
-export function supportPose(park: Park, b: Contact, heading: number, tilt = 0, lean = 0, line?: GrindLine, out = empty()) {
-  return frame.solve(park, b, heading, tilt, lean, line, false, out);
+export function supportPose(park: Park, b: Contact, heading: number, tilt = 0, lean = 0, line?: GrindLine, out = empty(), rim?: number) {
+  return frame.solve(park, b, heading, tilt, lean, line, false, out, rim);
 }
 
 export function surfacePose(park: Park, b: Contact, heading: number, out = empty()) {

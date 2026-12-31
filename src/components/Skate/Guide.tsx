@@ -160,7 +160,7 @@ function TimingInput({ move, device, compact }: { move: TimingMove; device: Devi
     case "stairs": return compact ? "Pop over 3 steps" : "Clear the three steps beside the hubba";
     case "dropIn": return compact ? <>Release <Lip device={device} /> at lip</>
       : <>Ride straight up a quarter. Hold <Lip device={device} /> at the lip, then release.</>;
-    case "quarter": return "Pop at the lip";
+    case "quarter": return "Pop or flip at the lip";
     default: return <>
       <Stroke gesture="ollie" device={device} />
       {device === "keyboard" && <RideKey>K</RideKey>}
@@ -239,7 +239,8 @@ function Controls({ device }: { device: Device }) {
       <Control action="Trick list">{touch ? "Tap Tricks" : key(pad ? "Menu" : "P")}</Control>
       <Control action="Exit">{pad ? <>{key("Menu")} then {key("B / ○")}</> : touch ? "Tap ×" : key("Esc")}</Control>
     </dl>
-    <p>Crouch for a higher pop. Release in the bottom curve of a ramp to pump for speed.
+    <p>Ride up a quarter or bowl at speed to air and return. Hold crouch over the lip to transfer onto the deck.
+      Release crouch in the bottom curve for a speed boost.
       Retry takes you to the last safe spot or the red X if you set a marker.</p>
   </>;
 }

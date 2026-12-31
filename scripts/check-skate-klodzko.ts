@@ -1,6 +1,7 @@
 import "./check-skate-gallery";
 import "./check-skate-rooftop";
 import "./check-skate-halfpipe";
+import "./check-skate-vert";
 import "./check-skate-alamosa";
 import "./check-skate-alamosa-entry";
 import "./check-skate-alamosa-loop";

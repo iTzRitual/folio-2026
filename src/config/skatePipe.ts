@@ -20,17 +20,13 @@ export const SKATE_PIPE = {
   },
   bank: { width: 3.05, reach: 6.37, steps: 40, junction: .5 },
   ride: {
-    approach: 5, entry: .065, cone: .54, align: 6, steer: .54, exit: 7.45,
+    climb: .77, cone: .24, carve: .42, steerRate: 1.8,
     gravity: .76, drag: .055, push: 1.72, speed: .85, load: .21, full: .4, coast: .6,
-    brake: 1.15, steerRate: 2.6, points: 1200,
+    brake: 1.15, points: 1200,
   },
   camera: {
-    lead: 7.8, approach: 3.2, clearance: .34, turn: 8, maxTurn: 3.6, align: .55,
-    chase: 3.45, fov: 63,
-    crouch: { arm: .76, rise: .42, focus: .52 },
-    runway: 12, rise: 1.54, pitchBias: .58, tiltSpan: 4.2,
-    shoulder: .21, lift: .19, follow: .13, look: 1.18, focus: .62, narrowFocus: .84,
-    narrow: .4, safeLead: .3, portraitLead: .14, samples: 18, returnRate: 7,
-    bowlArm: 3.35, bowlRise: 3.95, bowlLead: .88, headroom: 1.7,
+    clearance: .34, samples: 18, maxTurn: 3.6, maxAim: 5.2, tiltSpan: 4.2, maxTilt: 1.18, fallPan: .5,
+    lead: 7.8, runway: 12, align: .55, dip: .43, widen: 7, boardLimit: .54, archLimit: .93,
+    loop: { distance: 3.45, lift: .19, follow: .13, inset: .55, release: 1, recovery: 1.4 },
   },
 } as const;

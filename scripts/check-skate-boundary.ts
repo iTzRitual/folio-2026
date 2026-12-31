@@ -263,14 +263,16 @@ function ride(test: "ribbon" | "post" | "ollie" | "overPost" | "retry") {
   const initial = position.array.slice(), initialPosts = hardware.instanceMatrix.array.slice();
   const direct = test === "post" || test === "retry" || test === "overPost";
   const jump = test === "ollie" || test === "overPost";
-  const steer = FRONT_BOWL ? 420 : 0, release = FRONT_BOWL ? 434 : direct ? 96 : 88;
-  const pop = (FRONT_BOWL ? 504 : 144) + (direct ? 6 : 0);
+  const steer = FRONT_BOWL ? 420 : 0, release = FRONT_BOWL ? 430 : direct ? 96 : 88;
+  const pop = (FRONT_BOWL ? 532 : 144) + (direct ? 6 : 0);
   const step = 2;
   let impact = 0, fall = 0, retry = 0, torn = 0, fallen = 0;
   let gap = 0, bend = 0, turn = 0, stretch = 0, drop = 0;
   motion.update(board, 0, run.resets);
   input.set("up", true);
   for (let i = 0; i < 720; i += step) {
+    if (FRONT_BOWL && i === 250) input.set("crouch", true);
+    if (FRONT_BOWL && i === 326) input.set("crouch", false);
     if (!FRONT_BOWL || direct) {
       if (i === steer) input.set("right", true);
       if (i === release) input.set("right", false);

@@ -2,7 +2,7 @@ import { MathUtils, Vector3 } from "three";
 import { SKATE } from "@/config/skate";
 import { SKATE_PIPE } from "@/config/skatePipe";
 import { deckFront } from "./klodzkoPlan";
-import { BowlCamera } from "./pipeCamera";
+import { BowlCamera, type SkateShot } from "./pipeCamera";
 import type { SkateBoard } from "./game";
 import { contains, insideSolid, rampHeight, type Park } from "./park";
 import { angleTo } from "./ride";
@@ -10,7 +10,7 @@ import { angleTo } from "./ride";
 const { follow, fall, crouch } = SKATE.camera;
 const { damp, lerp, clamp } = MathUtils;
 
-export type SkateShot = { position: Vector3; target: Vector3; fov: number };
+export type { SkateShot };
 
 function blocked(park: Park, x: number, y: number, z: number) {
   if (x > park.bounds.right || z < park.bounds.back) return true;
@@ -21,7 +21,7 @@ function blocked(park: Park, x: number, y: number, z: number) {
     if (y < prop.top && y > prop.bottom && insideSolid(prop, x, z)) return true;
   }
   for (const ramp of park.ramps) {
-    if (y < ramp.base[0] || !contains(ramp, x, z)) continue;
+    if (ramp.bowl || ramp.approach || y < ramp.base[0] || !contains(ramp, x, z)) continue;
     const h = rampHeight(ramp, x, z);
     if (y < h + .006 && (ramp.kind !== "bridge" || y > h - .02)) return true;
   }
@@ -30,19 +30,22 @@ function blocked(park: Park, x: number, y: number, z: number) {
 
 export class SkateCamera {
   readonly chase: SkateShot = { position: new Vector3(), target: new Vector3(), fov: follow.fov };
-  private readonly bowl = new BowlCamera();
+  private readonly bowl: BowlCamera;
   private heading = 0;
   private line = 0;
   private vert = 0;
   private profile = 0;
   private lift = 0;
+  private takeoff = 0;
   private arm = 1;
   private sway = 0;
   private initialized = false;
-  private local = false;
+  private departure?: SkateShot;
   private readonly last = new Vector3();
 
-  constructor(private readonly park: Park) {}
+  constructor(private readonly park: Park) {
+    this.bowl = new BowlCamera(park);
+  }
 
   reset() {
     this.initialized = false;
@@ -50,14 +53,8 @@ export class SkateCamera {
 
   update(b: SkateBoard, dt: number) {
     const snap = !this.initialized || this.last.distanceToSquared(b) > .25 ** 2;
-    const focus = this.park.terrain && b.mode !== "fall" ? this.bowl.update(b, dt, snap) : 0;
-    if (focus < 1) this.track(b, dt, snap || this.local);
-    this.local = focus === 1;
-    if (focus) {
-      const { chase } = this;
-      this.bowl.frame(chase.position, chase.target);
-      chase.fov = lerp(chase.fov, SKATE_PIPE.camera.fov, focus);
-    }
+    if (snap) this.departure = undefined;
+    this.track(b, dt, snap);
     this.last.copy(b);
     this.initialized = true;
     return this;
@@ -110,24 +107,38 @@ export class SkateCamera {
       const time = (speed + b.vy) / SKATE.ride.gravity;
       const x = b.x + b.vx * time, z = b.z + b.vz * time;
       if (time < Math.min(fall.anticipation, speed * fall.panTime) &&
-        (z > this.front(x) || x < park.bounds.left - SKATE.ride.curb) && !park.supported(x, z, b.y))
+        (z > this.front(x) || x < park.bounds.left - SKATE.ride.curb) && !park.supported(x, z, b.y)) {
+        if (!snap && !this.departure && this.bowl.overBowl(chase.position)) {
+          this.departure = {
+            position: chase.position.clone().sub(this.last),
+            target: chase.target.clone().sub(this.last),
+            fov: chase.fov,
+          };
+        }
         return this.drop(b, -time);
+      }
     }
+    this.departure = undefined;
     const { transition } = follow;
     if (snap || b.mode !== "air") this.line = b.heading;
     const direction = this.approach(b, dt, snap);
     const turn = angleTo(this.heading, direction);
-    this.heading = snap ? direction : this.heading + clamp(turn * (1 - Math.exp(-follow.turn * dt)), -follow.maxTurn * dt, follow.maxTurn * dt);
+    const transitionLimit = this.vert * transition.distance > SKATE.camera.clip ? SKATE_PIPE.camera.maxAim : follow.maxTurn;
+    const limit = Math.min(transitionLimit, this.bowl.turnLimit(b)) * dt;
+    this.heading = snap ? direction : this.heading + clamp(turn * (1 - Math.exp(-follow.turn * dt)), -limit, limit);
     const side = clamp(turn * 2.5, -1, 1) * follow.corner;
     this.sway = snap ? 0 : damp(this.sway, side, 9, dt);
     const dx = Math.cos(this.heading), dz = -Math.sin(this.heading);
     const altitude = b.mode === "air" ? Math.max(0, b.y - b.ground) : 0;
     const height = b.y - Math.min(follow.airMax, altitude * .44);
-    this.lift = snap ? height : damp(this.lift, height, follow.climb, dt);
-    this.lift = clamp(this.lift, b.y - follow.airMax, b.y + follow.airMax);
+    if (snap || b.mode !== "air") this.takeoff = b.ground;
+    const airOffset = Math.min(altitude, Math.max(follow.airMax, b.y - this.takeoff));
+    const lift = snap ? height : damp(this.lift, height, follow.climb, dt);
+    const floor = snap ? -Infinity : this.lift - follow.height * follow.climb * dt;
+    this.lift = Math.max(floor, clamp(lift, b.y - follow.airMax, b.y + follow.airMax));
     const low = MathUtils.smootherstep(b.crouch, 0, 1) * (1 - this.vert);
     const rise = lerp(follow.height, crouch.height, low) + (b.wallRide ? .052 : this.vert * transition.lift);
-    const length = lerp(follow.distance, crouch.distance, low) + .018 * b.boost + this.vert * (transition.distance + altitude * .79);
+    const length = lerp(follow.distance, crouch.distance, low) + .018 * b.boost + this.vert * (transition.distance + airOffset * .79);
     const backX = -dx * length - dz * this.sway;
     const backZ = -dz * length + dx * this.sway + (b.wallRide ? .088 : 0);
     const roof = park.gallery && b.y < park.gallery.bottom && contains(park.gallery, b.x, b.z) ? park.gallery.bottom
@@ -147,9 +158,10 @@ export class SkateCamera {
     const offset = (1 - this.arm) * follow.closeLift;
     chase.position.set(b.x + backX * this.arm, Math.min(cameraY + offset, headroom), b.z + backZ * this.arm);
     const ahead = lerp(follow.lead, crouch.lead, low) * lerp(follow.closeLead, 1, this.arm ** 3) * (1 - this.vert * .95);
-    const targetY = lerp(this.lift, b.y, follow.float) + follow.focus - this.vert * altitude * .34;
+    const targetY = lerp(this.lift, b.y, follow.float) + follow.focus - this.vert * airOffset * .34;
     chase.target.set(b.x + dx * ahead, targetY, b.z + dz * ahead);
     chase.fov = lerp(follow.fov, crouch.fov, low) + b.boost * follow.boostFov + this.vert * transition.fov;
+    if (park.terrain) this.bowl.frame(b, chase, dt, snap);
     if (b.y < park.tunnel.height) this.underpass(b, dx, dz);
   }
 
@@ -199,16 +211,18 @@ export class SkateCamera {
     const y = b.y - b.vy * past - .5 * SKATE.ride.gravity * past ** 2;
     const arrivalSpeed = Math.max(0, -b.vy - SKATE.ride.gravity * t);
     const lead = Math.min(fall.anticipation, arrivalSpeed * fall.panTime);
-    const pan = MathUtils.smootherstep(t + lead, 0, fall.panTime);
     const dx = Math.cos(this.heading), dz = -Math.sin(this.heading);
     const sideX = dx > .15 || crossingX > bounds.right - fall.reach ? -fall.reach : fall.reach;
     const eyeX = front ? x + sideX : rear ? x - fall.reach : Math.min(x + fall.gap, left - fall.gap);
     const eyeZ = front ? Math.max(z - fall.gap, edge + fall.gap)
       : rear ? (bounds.back + cabinet.back) / 2 : z + fall.reach;
+    const start = this.departure;
+    const pan = MathUtils.smootherstep(t + lead, 0, start ? SKATE_PIPE.camera.fallPan : fall.panTime);
+    const lift = MathUtils.smootherstep(t + lead, 0, fall.panTime);
     chase.position.set(
-      lerp(x - dx * follow.distance, eyeX, pan),
-      y + follow.height + pan * fall.lift,
-      lerp(z - dz * follow.distance, eyeZ, pan),
+      lerp(x + (start?.position.x ?? -dx * follow.distance), eyeX, pan),
+      y + lerp(start?.position.y ?? follow.height, follow.height + fall.lift, lift),
+      lerp(z + (start?.position.z ?? -dz * follow.distance), eyeZ, pan),
     );
     if (y < 0) {
       const clearance = Math.max(0, chase.position.y) / -y;
@@ -216,7 +230,11 @@ export class SkateCamera {
       if (front) chase.position.z = Math.max(chase.position.z, edge + clip - (z - edge) * clearance);
       else chase.position.x = Math.min(chase.position.x, left - clip + (left - x) * clearance);
     }
-    chase.target.set(x + (1 - pan) * dx * follow.lead, y + follow.focus + pan * fall.focus, z + (1 - pan) * dz * follow.lead);
-    chase.fov = follow.fov + fall.fov * pan;
+    chase.target.set(
+      x + (1 - pan) * (start?.target.x ?? dx * follow.lead),
+      y + lerp(start?.target.y ?? follow.focus, follow.focus + fall.focus, pan),
+      z + (1 - pan) * (start?.target.z ?? dz * follow.lead),
+    );
+    chase.fov = lerp(start?.fov ?? follow.fov, follow.fov + fall.fov, pan);
   }
 }

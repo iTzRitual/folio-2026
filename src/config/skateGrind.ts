@@ -17,6 +17,7 @@ export const SKATE_GRIND = {
   slidePitch: .285,
   slideReach: .03 * SKATE_PARK.scale,
   slideCapture: 30,
+  alignRate: 14,
   capture: 46,
   drag: .085,
   stall: .064,

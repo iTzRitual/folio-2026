@@ -1,4 +1,5 @@
 import { SKATE_COLLISION as tuning } from "@/config/skateCollision";
+import { SKATE } from "@/config/skate";
 import { contains, rampHeight, rampSample, type Ramp, type TerrainField } from "./course";
 import type { BoardHull } from "./hull";
 import { groundAt, type Surface, type Wall } from "./terrain";
@@ -10,7 +11,8 @@ type Position = { x: number; y: number; z: number };
 export function sweptLanding(ramps: Ramp[], b: SkateBoard, x: number, y: number, z: number) {
   const ceiling = Math.max(y, b.y) + step;
   const floor = groundAt(ramps, b.x, b.z);
-  if (floor <= ceiling) return floor;
+  if (floor <= ceiling && (floor <= b.y || floor <= b.ground ||
+    !ramps.some(ramp => ramp.field && contains(ramp, b.x, b.z)))) return floor;
   const dx = b.x - x, dy = b.y - y, dz = b.z - z;
   let low = 0, high = 1, hit = floor;
   for (let i = 0; i < 10; i++) {
@@ -98,8 +100,8 @@ function fieldWall(field: TerrainField, p: Position, x: number, y: number, z: nu
     if (field.height(x + t * ux, z + t * uz) > y) low = t;
     else high = t;
   }
-  const { dx, dz } = field.sample(x + high * ux, z + high * uz);
-  return { dx, dz, distance: -high * (ux * dx + uz * dz) };
+  const { dx, dz, slope } = field.sample(x + high * ux, z + high * uz);
+  return { dx, dz, slope, distance: -high * (ux * dx + uz * dz) };
 }
 
 export function resolveTerrain(surfaces: Surface[], b: SkateBoard, hull: BoardHull, previous: Position, first: boolean) {
@@ -153,9 +155,10 @@ export function resolveTerrain(surfaces: Surface[], b: SkateBoard, hull: BoardHu
       const cos = 1 / Math.hypot(1, gx, gz);
       const depth = rise * cos;
       if (depth <= lift) continue;
-      if (ramp.field && surface > p.y && depth > step && y > ramp.field.height(p.x, p.z)) {
+      if (ramp.field && (depth > step || !slope) && y > ramp.field.height(p.x, p.z)) {
         const wall = fieldWall(ramp.field, p, x, y, z);
-        if (wall.distance > 0) {
+        if (wall.distance > 0 && (depth > step || wall.distance < depth) &&
+          (surface > p.y || wall.slope > SKATE.ride.transition.wallGrade)) {
           if (wall.distance <= lift) continue;
           lift = wall.distance;
           nx = -wall.dx;

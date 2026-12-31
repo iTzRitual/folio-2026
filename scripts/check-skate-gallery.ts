@@ -102,6 +102,7 @@ function transfer(turnTicks: number, stick: boolean) {
   for (let i = 0; i < 1550; i++) {
     const turn = i >= 690 && i < 690 + turnTicks;
     const drive = !turn;
+    input.set("crouch", i < 690);
     if (stick) input.stick(turn ? -1 : 0, drive ? -1 : 0);
     else {
       input.set("up", drive);

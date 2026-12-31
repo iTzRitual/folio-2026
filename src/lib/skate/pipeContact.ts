@@ -48,19 +48,25 @@ export function resolveShell(b: SkateBoard, hull: BoardHull, previous: Previous)
     p.z += parkFrame.dz(0, radial) * push;
     return;
   }
-  if (end && overlap < push) {
+  const departing = !outside && b.mode === "air" && end * pipeFrame.dx(b.vx, b.vz) > 0;
+  if (departing) {
+    push = Math.min(overlap, push);
+    axial = end;
+  } else if (end && overlap < push) {
     push = overlap;
     axial = end;
     ny = radial = 0;
   }
   const nx = parkFrame.dx(axial, radial), nz = parkFrame.dz(axial, radial);
   push += skin;
-  b.x += nx * push;
-  b.y += ny * push;
-  b.z += nz * push;
   p.x += nx * push;
   p.y += ny * push;
   p.z += nz * push;
+  const rolling = (b.mode === "ride" || b.mode === "slide") && b.y === b.ground && b.y < centerY;
+  if ((!outside && rolling) || departing) return;
+  b.x += nx * push;
+  b.y += ny * push;
+  b.z += nz * push;
   const inward = Math.min(0, b.vx * nx + b.vy * ny + b.vz * nz);
   b.vx -= nx * inward;
   b.vy -= ny * inward;
