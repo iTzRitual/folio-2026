@@ -42,17 +42,50 @@ function AlbumList({ state, selected }: { state: Journey; selected: number }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const search = useRef({ text: "", time: 0 });
+  const intent = useRef<"hover" | "tap" | "keyboard">("keyboard");
+  const grace = useRef<number | undefined>(undefined);
   const [active, setActive] = useState(-1);
+  const [pointed, setPointed] = useState(-1);
   const open = active >= 0;
+  const highlighted = pointed < 0 ? active : pointed;
+
+  useLayoutEffect(() => {
+    if (!open || !state.kinetic) return;
+    state.hover(highlighted === selected ? -1 : highlighted);
+    return () => state.hover(-1);
+  }, [open, state, selected, highlighted]);
 
   useLayoutEffect(() => {
     if (!open) return;
-    list.current?.focus({ preventScroll: true });
+    if (intent.current !== "hover") list.current?.focus({ preventScroll: true });
     const target = list.current?.children[active] as HTMLElement | undefined;
-    target?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    target?.scrollIntoView({ block: intent.current === "keyboard" ? "nearest" : "center", behavior: "instant" });
   }, [open, active]);
 
+  useLayoutEffect(() => {
+    if (!open) return;
+    const dismiss = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || intent.current !== "hover") return;
+      event.stopPropagation();
+      event.preventDefault();
+      setActive(-1);
+      setPointed(-1);
+    };
+    document.addEventListener("keydown", dismiss, true);
+    return () => {
+      window.clearTimeout(grace.current);
+      document.removeEventListener("keydown", dismiss, true);
+    };
+  }, [open]);
+
+  function leave(event: PointerEvent) {
+    if (event.pointerType !== "mouse" || intent.current !== "hover") return;
+    window.clearTimeout(grace.current);
+    grace.current = window.setTimeout(() => close(false), 160);
+  }
   function close(focus = true) {
+    window.clearTimeout(grace.current);
+    setPointed(-1);
     setActive(-1);
     search.current.text = "";
     if (focus) trigger.current?.focus({ preventScroll: true });
@@ -68,9 +101,12 @@ function AlbumList({ state, selected }: { state: Journey; selected: number }) {
     if (!open && key !== "ArrowDown" && key !== "ArrowUp") return;
     event.preventDefault();
     event.stopPropagation();
+    window.clearTimeout(grace.current);
+    intent.current = "keyboard";
+    setPointed(-1);
     if (!open) return setActive(selected);
     if (key === "Escape") return close();
-    if (key === "Enter" || key === " ") return choose(active);
+    if (key === "Enter" || key === " ") return choose(highlighted);
     if (key === "Home") return setActive(0);
     if (key === "End") return setActive(catalogue.length - 1);
     if (key === "ArrowUp" || key === "PageUp") return setActive(Math.max(0, active - (key === "ArrowUp" ? 1 : 6)));
@@ -83,31 +119,47 @@ function AlbumList({ state, selected }: { state: Journey; selected: number }) {
       [item.artist, item.title].some(value => value.toLocaleLowerCase().startsWith(text)));
     if (next >= 0) setActive(next);
   }
-  return <div className={styles.picker} data-pressing-list="" onKeyDown={keys}
-    onBlur={event => {
-      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) close(false);
-    }}>
-    <Command ref={trigger} aria-label="Vinyl collection" aria-haspopup="listbox" aria-controls={open ? id : undefined} aria-expanded={open}
-      onClick={() => open ? close() : setActive(selected)}>
-      <span>Vinyl<span className={styles.fullLabel}> collection</span></span>
-      <svg className={styles.down} aria-hidden="true" viewBox="0 0 18 18" width="18" height="18">
-        <path d="m3.5 6.5 5.5 5.3 5.5-5.3" stroke="currentColor" strokeWidth="1.9" fill="none" />
-      </svg>
-    </Command>
-    {open && <>
-      <div aria-hidden="true" className={styles.scrim} onPointerDown={event => { event.preventDefault(); close(); }} />
-      <div ref={list} id={id} role="listbox" tabIndex={0} aria-label="Select album" className={styles.list}
-        aria-activedescendant={id + "-" + active} onMouseDown={event => event.preventDefault()}>
+  return <>
+    {open && <div aria-hidden="true" className={styles.scrim} data-pressing-list=""
+      onPointerDown={event => { event.preventDefault(); close(intent.current !== "hover"); }} />}
+    <div className={styles.picker} data-pressing-list="" onKeyDown={keys}
+      onPointerEnter={event => {
+        window.clearTimeout(grace.current);
+        if (event.pointerType !== "mouse" || open) return;
+        intent.current = "hover";
+        setActive(selected);
+      }}
+      onPointerLeave={leave}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) close(false);
+      }}>
+      <Command ref={trigger} aria-label="Vinyl collection" aria-haspopup="listbox" aria-controls={open ? id : undefined} aria-expanded={open}
+        onClick={event => {
+          if (open && intent.current === "hover") {
+            list.current?.focus({ preventScroll: true });
+            return;
+          }
+          if (open) return close();
+          intent.current = event.detail ? "tap" : "keyboard";
+          setActive(selected);
+        }}>
+        <span>Vinyl<span className={styles.fullLabel}> collection</span></span>
+        <svg className={styles.down} aria-hidden="true" viewBox="0 0 18 18" width="18" height="18">
+          <path d="m3.5 6.5 5.5 5.3 5.5-5.3" stroke="currentColor" strokeWidth="1.9" fill="none" />
+        </svg>
+      </Command>
+      {open && <div ref={list} id={id} role="listbox" tabIndex={0} aria-label="Select album" className={styles.list}
+        aria-activedescendant={id + "-" + highlighted} onPointerLeave={() => setPointed(-1)} onMouseDown={event => event.preventDefault()}>
         {catalogue.map((album, i) => <div key={album.id} id={id + "-" + i} role="option"
-          aria-label={albumName(i)} aria-selected={i === selected} data-active={active === i || undefined}
+          aria-label={albumName(i)} aria-selected={i === selected} data-active={highlighted === i || undefined}
+          onPointerEnter={event => { if (event.pointerType === "mouse") setPointed(i); }}
           onClick={() => choose(i)}>
           <span className={styles.art} style={{ backgroundImage: `url(${previews[album.id]})` }} />
-          <span><strong>{album.title}</strong><small>{album.artist}</small></span>
-          <span className={styles.check} aria-hidden="true">{i === selected ? "[ • ]" : ""}</span>
+          <span className={styles.legend}><strong>{album.title}</strong><small>{album.artist}</small></span>
         </div>)}
-      </div>
-    </>}
-  </div>;
+      </div>}
+    </div>
+  </>;
 }
 
 export function ShelfControls({ state, destination, comparing }: {

@@ -33,54 +33,83 @@
   justify-content: space-between;
   align-items: flex-start;
 }
-.picker { position: relative }
-.picker > button { position: relative; z-index: 2 }
+.picker { position: relative; z-index: 2; pointer-events: auto }
+.picker > button { position: relative; z-index: 1 }
 .picker [aria-expanded=true] .down { rotate: 180deg }
 .scrim {
   position: fixed;
   inset: 0;
   z-index: 1;
-  background-color: rgb(0 0 0 / 29%);
+  background: linear-gradient(270deg, #040608ec 0, #040608c9 min(370px, 85vw), #04060800 max(58vw, 680px));
   pointer-events: auto;
+  animation: shade-in .18s ease-out both;
 }
 .list {
-  pointer-events: auto;
   position: absolute;
-  z-index: 2;
-  top: calc(100% + 3px);
+  top: 100%;
   right: 0;
-  width: min(390px, 100vw - 2 * var(--side));
-  max-height: min(64dvh, 590px);
+  width: min(394px, 100vw - 2 * var(--side));
+  max-height: min(86dvh - 40px, 880px);
   overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  padding: 5px;
-  scrollbar-color: #777 #131316;
-  scrollbar-width: thin;
-  color: #fff;
-  background-color: rgb(7 8 11 / 95%);
-  box-shadow: 0 22px 56px #0005;
-  outline: 1px solid #fff2;
-  letter-spacing: -.025em;
-  font: 500 16px/1.2 var(--font-karla), sans-serif;
-  animation: enter .2s cubic-bezier(.18,.8,.2,1) both;
+  padding-block: 35px 48px;
+  scroll-padding-block: 35px 48px;
+  scrollbar-width: none;
+  color: #f2f7ff;
+  mask-image: linear-gradient(transparent, black 32px, black calc(100% - 47px), transparent);
+  font: 600 clamp(12px, .87vw, 15px)/1.16 "Helvetica Neue", Arial, sans-serif;
+  text-transform: uppercase;
+  text-align: right;
+  animation: roll .24s cubic-bezier(.16,.76,.32,1) both;
 }
+.list:focus { outline: none }
 .list [role=option] {
+  --art-width: clamp(42px, 6dvh, 68px);
   display: grid;
   align-items: center;
-  grid-template-columns: 41px minmax(0, 1fr) max-content;
+  grid-template-columns: minmax(0, 1fr) calc(var(--art-width) + 10px);
+  grid-template-areas: "title art";
+  justify-items: end;
   gap: 12px;
-  padding: 7px;
+  padding: 6px 6px 6px 0;
   cursor: pointer;
 }
-.art { aspect-ratio: 1; background: #29292c center / cover }
-.list :is(strong,small) { display: block }
-.list small { margin-top: 2px; opacity: .73 }
-.list [data-active] { color: #090a0d; background: #f2f7ff }
-.check { font: 600 13px/1 "Helvetica Neue", Arial, sans-serif }
-@media (hover: hover) {
-  .list [role=option]:hover { color: #090a0d; background: #fff }
-  .list:has([role=option]:hover) [data-active]:not(:hover) { color: #fff; background: transparent }
+.art {
+  position: relative;
+  grid-area: art;
+  width: var(--art-width);
+  aspect-ratio: 1;
+  background: #29292c center / cover;
+  box-shadow: inset 1px 0 0 #ffffff66, inset 3px 0 2px #1115, -2px 1px 0 #c5bdb8, -6px 2px 14px #0006;
+  transform: perspective(16em) rotateY(-26deg);
+  transform-origin: right center;
+  transition: transform 230ms cubic-bezier(.18,.79,.3,1);
+}
+.legend { grid-area: title; min-width: 0; text-wrap: pretty; text-shadow: 0 2px 5px #0009 }
+.legend strong { font-weight: inherit }
+.legend small {
+  display: block;
+  margin-top: .56em;
+  font-size: .88em;
+  color: #c2c4ca;
+}
+.list [aria-selected=true] strong::before { content: "[ " }
+.list [aria-selected=true] strong::after { content: " ]" }
+.list [data-active] .art {
+  transform: perspective(16em) translateX(-3px) rotateY(-4deg) scale(1.09);
+}
+.list [data-active] strong {
+  color: #080b10;
+  background: #f2f7ff;
+  box-shadow: 0 0 0 .28em #f2f7ff;
+  text-shadow: none;
+  box-decoration-break: clone;
+}
+@keyframes shade-in { from { opacity: 0 } }
+@keyframes roll {
+  from { opacity: 0; transform: translate3d(9px, -10px, 0) }
+  to { opacity: 1; transform: none }
 }
 .loading {
   position: absolute;
