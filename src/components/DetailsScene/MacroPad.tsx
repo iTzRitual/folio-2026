@@ -48,12 +48,12 @@ function drawing() {
   };
 }
 
-function KeyArtwork({ light, artwork }: { light: boolean; artwork: RefObject<HTMLImageElement[] | null> }) {
+function KeyArtwork({ light, artworkRef }: { light: boolean; artworkRef: RefObject<HTMLImageElement[] | null> }) {
   const maps = useLoader(ImageLoader, light ? profileMaps.light : profileMaps.dark);
   useLayoutEffect(() => {
-    artwork.current = maps;
-    return () => { artwork.current = null; };
-  }, [artwork, maps]);
+    artworkRef.current = maps;
+    return () => { artworkRef.current = null; };
+  }, [artworkRef, maps]);
   return null;
 }
 
@@ -62,7 +62,7 @@ export function MacroPad({ pad, active, activate, ready }: PadProps) {
   const lastRow = useRef(0);
   const light = useTheme().theme === "Light";
   const tap = useRef({ key: -1, until: 0 });
-  const artwork = useRef<HTMLImageElement[] | null>(null);
+  const artworkRef = useRef<HTMLImageElement[] | null>(null);
   const { pointerGainRef } = useSceneMotion();
   const statusId = useId();
   const intent = useRef<number | null>(null);
@@ -98,7 +98,7 @@ export function MacroPad({ pad, active, activate, ready }: PadProps) {
   const { groupRef, twinRef } = useCurlFade((visible, delta) => {
     const ink = material.current;
     if (!visible && hot.current !== -1) leave();
-    const maps = artwork.current;
+    const maps = artworkRef.current;
     if (!ready || !ink || !visible || !maps) return;
     const current = state.current;
     const dt = Math.min(delta, CONFIG.detailsReveal.MAX_FRAME_DELTA);
@@ -164,7 +164,7 @@ export function MacroPad({ pad, active, activate, ready }: PadProps) {
   return (
     <group ref={groupRef} position={[(width / 2) * unit, (-height / 2) * vertical, 0]}>
       <Suspense fallback={null}>
-        <KeyArtwork light={light} artwork={artwork} />
+        <KeyArtwork light={light} artworkRef={artworkRef} />
       </Suspense>
       <mesh>
         <planeGeometry args={[width * unit, height * vertical, 1, 24]} />
