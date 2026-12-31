@@ -7,6 +7,7 @@ export const SKATE_BOWL = {
   west: 9 * FOOT, east: 11 * FOOT, north: 8 * FOOT,
   pipe: SKATE_PIPE,
   starts: {
+    entry: { u: ALAMOSA_JOIN - SKATE_PIPE.x + 2.65, yaw: Math.PI },
     loop: { u: 0, yaw: -Math.PI / 2 },
     flow: { u: 17.09, yaw: Math.PI },
     west: { u: -10.34, yaw: 0 },

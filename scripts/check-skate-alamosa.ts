@@ -10,7 +10,7 @@ import { bowlStart } from "@/lib/skate/bowl";
 import { lineFrame, makeGrindLines } from "@/lib/skate/edges";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import { BoardHull } from "@/lib/skate/hull";
-import { deckFront, H, X, Z } from "@/lib/skate/klodzkoPlan";
+import { atDepth, bowlSeam, deckFront, H, X, Z } from "@/lib/skate/klodzkoPlan";
 import { createPark } from "@/lib/skate/park";
 import { ribs, skylight } from "@/lib/skate/pipePlan";
 import { supportPose } from "@/lib/skate/support";
@@ -69,7 +69,13 @@ for (let i = 0; i < indices.length; i += 3) {
   area += patch;
   if (i % 39 === 0) near(field.height((a.x + b.x + c.x) / 3, (a.z + b.z + c.z) / 3), (a.y + b.y + c.y) / 3);
 }
-near(area / (unit * unit), (bowl.join - bowl.left) * bowl.front, 1e-5);
+let footprint = 0;
+for (let i = 1; i < bowlSeam.length; i++) {
+  const [a, u] = bowlSeam[i - 1], [b, v] = bowlSeam[i];
+  footprint += ((a + b) / 2 - X(bowl.left)) * (v - u);
+}
+near(area / (unit * unit), footprint / (unit * unit), 1e-5);
+for (const [u, w] of outlines[1]) assert(east(u) < atDepth(bowlSeam, south(w)) - H(.15));
 
 for (const { ramp, faces } of park.terrain!.surfaces) {
   if (!ramp.bowl) continue;
@@ -94,7 +100,7 @@ for (const [i, rib] of ribs.entries()) {
     near(pane.distance, skylight.radius, H(.001));
   }
 }
-for (let u = -17.51; u < 26.4; u += 1.143) for (let w = -15.377; w < 11.5; w += 1.149) {
+for (let u = -17.51; u < bowl.join - pipe.x; u += 1.143) for (let w = -15.377; w < 11.5; w += 1.149) {
   const x = east(u), z = south(w);
   ray.set(new Vector3(x, 1, z), new Vector3(0, -1, 0));
   const [hit] = ray.intersectObjects([slab, concrete]);
@@ -180,13 +186,14 @@ for (const sign of [-1, 1]) {
 }
 const hull = new BoardHull();
 for (const lane of [1.2, 6.6, 7.35, 8.2, 13.7, 14.3, 16, 20]) for (const sign of [-1, 1]) {
-  const west = bowl.join - 1.65, east = lane > 17 ? bowl.join + 1.2 : -2.24;
+  const seam = (atDepth(bowlSeam, Z(lane)) - X(0)) / unit;
+  const west = seam - (lane >= 16 ? .18 : 1.2), east = seam + 1.8;
   const { game, b } = run((sign < 0 ? east : west) - pipe.x, lane - pipe.z, sign < 0 ? Math.PI : 0, .38);
   const end = X(sign < 0 ? west : east);
   for (let i = 0; sign * (b.x - end) < 0 && i < 270; i++) {
     const { x, y, z } = b.support;
     game.update(SKATE.ride.tick);
-    assert.equal(b.mode, "ride");
+    assert.equal(b.mode, "ride", `Connector z=${lane}, direction ${sign}, tick ${i}`);
     near(b.y, H(bowl.deck));
     near(b.y, game.park.groundHeight(b.x, b.z));
     const p = b.support;

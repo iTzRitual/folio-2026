@@ -36,8 +36,9 @@ export class BowlCamera {
 
   update(b: SkateBoard, dt: number, reset: boolean) {
     reset ||= !this.weight;
-    this.weight = this.desk ? smootherstep(b.x - west, 0, H(camera.approach)) * smootherstep(join - b.x, 0, lead)
-      : smootherstep(join - b.x, 0, H(camera.approach));
+    const entry = join + H(bowl.apron.straight) * (1 - smootherstep(Math.abs(b.z - z), radius, 2 * radius));
+    this.weight = this.desk ? smootherstep(b.x - west, 0, H(camera.approach)) * smootherstep(entry - b.x, 0, lead)
+      : smootherstep(entry - b.x, 0, H(camera.approach));
     if (!this.weight) return 0;
     this.release = reset ? 1 : MathUtils.damp(this.reach, 1, camera.returnRate, dt);
     this.reach = 1;
@@ -87,7 +88,7 @@ export class BowlCamera {
       eye.z += away * Math.max(0, outer + margin - (eye.z - z) * away) * cover;
     }
 
-    const runway = side > 0 ? 1 - smootherstep(gap, H(camera.runway), H(camera.runway) + lead)
+    const runway = side > 0 ? 1 - smootherstep(gap, H(camera.runway), H(camera.runway) + 2 * radius)
       : 1 - smootherstep(gap, 0, westRun + radius);
     const approach = runway * smootherstep(gap, 0, H(camera.tiltSpan)) *
       (1 - smootherstep(Math.abs(b.z - z), radius * camera.shoulder, radius)) *
@@ -134,12 +135,24 @@ export class BowlCamera {
     const field = bowlField();
     const dx = eye.x - board.x, dz = eye.z - board.z;
     const origin = board.y + BOARD_SHAPE.clearance / 2;
-    let required = 0;
+    const slope = (step: number) => {
+      const t = (step / camera.samples) ** 2;
+      return (field.height(board.x + t * dx, board.z + t * dz) - origin) / t;
+    };
+    let required = 0, peak = 0;
     for (let i = 1; i <= camera.samples; i++) {
-      const t = (i / camera.samples) ** 2;
-      const { height } = field.sample(board.x + t * dx, board.z + t * dz);
-      const near = (Math.max(.5, i - 1) / camera.samples) ** 2;
-      required = Math.max(required, (height - origin) / near);
+      const value = slope(i);
+      if (value > required) {
+        required = value;
+        peak = i;
+      }
+    }
+    for (let step = .5; peak && step >= 1 / 32; step /= 2) {
+      const low = slope(peak - step);
+      const high = peak < camera.samples ? slope(peak + step) : 0;
+      if (Math.max(low, high) <= required) continue;
+      peak += low > high ? -step : step;
+      required = Math.max(low, high);
     }
     const ratio = Math.min(this.release, rise / (required + margin));
     this.reach = Math.min(this.reach, ratio);

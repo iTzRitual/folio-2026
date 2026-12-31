@@ -2,13 +2,13 @@ import { SKATE_BOWL as bowl } from "@/config/skateBowl";
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import { apronHeight, outlines } from "./alamosa";
 import { bowlField } from "./bowlField";
-import { apronProfile, atDepth, clip, deckFront, H, stripBox, westRim, X, Z } from "./klodzkoPlan";
+import { apronProfile, atDepth, bowlSeam, clip, deckFront, H, stripBox, westRim, X, Z } from "./klodzkoPlan";
 import type { Edge, Point, Profile, Ramp } from "./course";
 
 const { pipe, deck, join } = bowl;
 
 export function bowlStart(line: string | null) {
-  const start = line === "loop" || line === "flow" || line === "west" ? bowl.starts[line] : null;
+  const start = line === "entry" || line === "loop" || line === "flow" || line === "west" ? bowl.starts[line] : null;
   return start && { x: X(pipe.x + start.u), z: Z(pipe.z), yaw: start.yaw };
 }
 
@@ -43,15 +43,17 @@ function coping(ramp: Ramp, edges: Edge[]) {
 
 export function addBowl(ramps: Ramp[], edges: Edge[]) {
   const lip = H(deck), left = X(bowl.left), right = X(join);
+  const profile: Profile = bowlSeam.map(([, z]) => [z, lip]);
+  const seam = (z: number) => atDepth(bowlSeam, z);
   const ramp: Ramp = {
-    axis: "x", kind: "bank", bowl: true, drop: 0, finish: "deck",
+    axis: "z", kind: "bank", bowl: true, drop: 0, finish: "deck",
     left, right, back: Z(0), front: Z(bowl.front),
-    profile: [[left, lip], [right, lip]], base: [0, 0], field: bowlField(),
+    profile, base: profile.map(() => 0), field: bowlField(), bend: clip(() => left, seam, "z"),
   };
   ramps.push(ramp);
   coping(ramp, edges);
   const landing: Profile = westRim.map(([, z]) => [z, lip]);
-  const bend = clip(() => right, z => atDepth(westRim, z), "z");
+  const bend = clip(seam, z => atDepth(westRim, z), "z");
   const apron = clip(() => Z(site.depth), deckFront, "x");
   ramps.push({
     axis: "x", kind: "bank", bowl: true, finish: "deck", drop: 0, profile: apronProfile, base: apronProfile.map(() => 0),

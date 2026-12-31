@@ -193,6 +193,10 @@ export const returnWall: Profile = Array.from({ length: 41 }, (_, i) => {
 });
 
 const landing = X(bowl.join), lip = X(bowl.join + bowl.apron.straight), endX = X(site.plaza.left);
+export const bowlSeam: PlanPoint[] = [
+  ...westRim.map(([x, z]): PlanPoint => [landing + (x - westRim[0][0]), z]),
+  [landing, Z(bowl.front)],
+];
 const shoulder: PlanPoint[] = Array.from({ length: bowl.apron.steps + 1 }, (_, i) => {
   const t = i / bowl.apron.steps;
   return [Z(depth + (bowl.front - depth) * (1 - t) ** 2), lip + (endX - lip) * t * t];

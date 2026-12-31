@@ -197,7 +197,7 @@ function surface(model: Model, ramp: Ramp, floor = 0, joins: Ramp[] = []) {
       model.triangle(ids[triangles[i]], ids[triangles[i + 1]], ids[triangles[i + 2]]);
     }
     return model.walls(ring, ring.map(v => v.clone().setY(floor)), paint.wall,
-      (a, b) => a.x === ramp.right && b.x === ramp.right);
+      (a, b) => a.x !== ramp.left && b.x !== ramp.left);
   }
   const ids = rows.map(row => row.map(v => model.add(v, color,
     ramp.blendFloor ? MathUtils.lerp(shade, 1, MathUtils.smoothstep(v.y, 0, H(falloff))) : 1)));

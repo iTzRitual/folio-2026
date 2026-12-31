@@ -4,8 +4,10 @@ import { SKATE } from "@/config/skate";
 import { SKATE_BOWL as bowl } from "@/config/skateBowl";
 import { SKATE_PIPE } from "@/config/skatePipe";
 import { BOARD_SHAPE } from "@/config/skateSupport";
+import { bowlStart } from "@/lib/skate/bowl";
 import { bowlField } from "@/lib/skate/bowlField";
 import { SkateCamera } from "@/lib/skate/camera";
+import { SkateGame } from "@/lib/skate/game";
 import { boundary, H, X, Z } from "@/lib/skate/klodzkoPlan";
 import { createDeskCamera, createOverview } from "@/lib/skate/overview";
 import { createPark } from "@/lib/skate/park";
@@ -31,7 +33,7 @@ function clear(point: Vector3) {
   return dy >= 0 && r > radius + shellThickness(Math.atan2(dz, dy));
 }
 
-function checkLens(view: PerspectiveCamera) {
+function checkLens(view: PerspectiveCamera, approach: boolean) {
   const previous = new Vector3(), orientation = new Quaternion();
   let ready = false;
   return (label: string, direction = 0) => {
@@ -54,7 +56,8 @@ function checkLens(view: PerspectiveCamera) {
         assert(clear(sample.lerpVectors(previous, view.position, t)), label + " camera crossed shell");
     }
     if (ready) {
-      assert(previous.distanceTo(view.position) < H(.42), label + " camera step");
+      const step = approach ? Math.max(H(.42), anchor.distanceTo(view.position) * .11) : H(.42);
+      assert(previous.distanceTo(view.position) < step, label + " camera step");
       assert(orientation.angleTo(view.quaternion) < .105, label + " angular step");
     }
     previous.copy(view.position);
@@ -63,13 +66,13 @@ function checkLens(view: PerspectiveCamera) {
   };
 }
 
-function cameras() {
+function cameras(approach = false) {
   const rig = new SkateCamera(park), desk = createDeskCamera();
   const crt = new PerspectiveCamera(55, 4 / 3, SKATE.camera.clip, 100);
-  const check = checkLens(crt);
+  const check = checkLens(crt, approach);
   const views = [16 / 9, 390 / 844, 320 / 940].map(aspect => {
     const view = new PerspectiveCamera(aspect > 1 ? 50 : 75, aspect, .01, 100);
-    return { view, verify: checkLens(view) };
+    return { view, verify: checkLens(view, approach) };
   });
   return (label: string, direction = 0) => {
     const { chase } = rig.update(b, dt);
@@ -113,6 +116,20 @@ for (const sign of [-1, 1]) {
       frame(`loop ${sign} ${rib.center} ${i}`);
     }
   }
+}
+
+for (const speed of [0, cruise]) {
+  const run = new SkateGame({ ...park, spawn: bowlStart("entry")! }, () => {});
+  Object.assign(run.board, { speed, vx: -speed });
+  run.input.set("up", true);
+  const frame = cameras(true);
+  for (let i = 0; i < 180 && run.board.x > x + H(14); i++) {
+    Object.assign(b, run.board);
+    anchor.copy(b.support);
+    frame(`Kłodzko drop ${speed} ${i}`);
+    run.update(dt);
+  }
+  assert(run.board.x <= x + H(14));
 }
 
 for (const aspect of [320 / 940, 390 / 844, 16 / 9]) {
