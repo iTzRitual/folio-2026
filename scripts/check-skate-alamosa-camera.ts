@@ -64,7 +64,7 @@ function checkLens(view: PerspectiveCamera, approach: boolean, height: typeof fi
     if (ready) {
       const step = approach ? Math.max(H(.42), anchor.distanceTo(view.position) * .11) : H(.42);
       assert(previous.distanceTo(view.position) < step, label + " camera step");
-      assert(orientation.angleTo(view.quaternion) < .105, label + " angular step");
+      assert(orientation.angleTo(view.quaternion) < Math.PI / 30, label + " angular step");
     }
     previous.copy(view.position);
     orientation.copy(view.quaternion);
@@ -135,6 +135,7 @@ for (const sign of [-1, 1]) {
         vx: parkFrame.dx(sign * cruise, 0), vy: 0, vz: parkFrame.dz(sign * cruise, 0),
         heading: parkFrame.yaw + (sign > 0 ? 0 : Math.PI) });
       anchor.set(b.x, y + BOARD_SHAPE.clearance, b.z);
+      Object.assign(b.support, anchor);
       frame(`line ${sign} ${offset} ${i}`, sign);
     }
   }
@@ -149,6 +150,7 @@ for (const sign of [-1, 1]) {
       Object.assign(b, { mode: "loop", x: pos.x, y, z: pos.z, ground: y, heading: parkFrame.yaw - sign * Math.PI / 2,
         vx: parkFrame.dx(0, v), vy: sign * s * cruise, vz: parkFrame.dz(0, v), speed: cruise });
       anchor.copy(worldPoint(rib.center, y + c * BOARD_SHAPE.clearance, z + s * (radius - BOARD_SHAPE.clearance)));
+      Object.assign(b.support, anchor);
       frame(`loop ${sign} ${rib.center} ${i}`);
     }
   }
@@ -201,21 +203,30 @@ for (const speed of [0, cruise]) {
 
 const plaza = bowlStart("plaza");
 if (plaza) {
+  const tunnel = bowlStart("tunnel")!;
   for (const spawn of [
     plaza,
-    ...[[2, 90], [7.5, 90], [3, 78], [4.5, 63], [6.7, 84], [19.5, 96], [23.8, 117]].map(([x, degrees]) =>
+    tunnel,
+    { ...tunnel, x: X(18.5) },
+    { x: X(19.5), z: 2 * z - tunnel.z, yaw: Math.PI / 2 },
+    ...[[8.6, 93], [17.5, 82], [17.8, 80], [18.2, 90], [19, 96]].map(([x, degrees]) =>
+      ({ x: X(x), z: tunnel.z, yaw: -degrees * Math.PI / 180 })),
+    ...[[15.4, 90], [16.4, 90], [2, 90], [7.5, 90], [3, 78], [4.5, 63], [6.7, 84], [19.5, 96], [23.8, 117]].map(([x, degrees]) =>
       ({ x: X(x), z: Z(12), yaw: -degrees * Math.PI / 180 })),
   ]) {
     const run = new SkateGame({ ...park, spawn }, () => {});
     const frame = cameras(true, park.groundHeight);
+    const crouched = cameras(true, park.groundHeight);
     let crossed = false;
     run.input.set("up", true);
     for (let i = 0; i < 180; i++) {
       Object.assign(b, run.board);
       anchor.copy(b.support);
       assert(b.mode !== "bail" && b.mode !== "fall");
-      crossed ||= b.z >= z;
+      crossed ||= spawn.z < z ? b.z >= z : b.z <= z;
       frame(`Front crossing ${spawn.x} at ${i}`);
+      b.crouch = 1;
+      crouched(`Crouched crossing ${spawn.x} at ${i}`);
       run.update(dt);
     }
     assert(crossed, `Front crossing ${spawn.x} never reached the pipe centerline`);
