@@ -1,11 +1,12 @@
 import { SKATE_BOWL as bowl } from "@/config/skateBowl";
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
+import { FRONT_BOWL } from "@/config/skatePipe";
 import { apronHeight, outlines } from "./alamosa";
 import { bowlField } from "./bowlField";
 import { apronFront, apronProfile, atDepth, bowlEdge, bowlOuter, bowlSeam, clip, H, stripBox, westRim, X, Z } from "./klodzkoPlan";
 import { bowlPoint, parkFrame } from "./pipePlan";
-import type { Edge, Point, Profile, Ramp } from "./course";
+import type { Bend, Edge, Point, Profile, Ramp } from "./course";
 
 const { deck } = bowl;
 
@@ -51,6 +52,21 @@ function coping(ramp: Ramp, edges: Edge[]) {
   }
 }
 
+function frontBank(bend: Bend): Ramp["transition"] {
+  const start = Z(site.depth), run = Z(bowl.apron.knee[1]) - start;
+  const t = (z: number) => Math.min(1, Math.max(0, (z - start) / run));
+  const count = bowl.forecourt.divisions;
+  bend.rows = x => {
+    const span = apronFront(x) - start;
+    return Array.from({ length: count + 1 }, (_, i) => [x, start + span * i / count]);
+  };
+  return {
+    heights: apronProfile.map(() => H(deck)),
+    blend: (_, z) => t(z) ** 2 * (3 - 2 * t(z)),
+    crossSlope: (_, z) => -6 * t(z) * (1 - t(z)) / run,
+  };
+}
+
 export function addBowl(ramps: Ramp[], edges: Edge[]) {
   const lip = H(deck), left = X(bowl.left), right = X(bowl.apron.side);
   const depths = new Set([...bowlSeam, ...bowlOuter].map(([, z]) => z));
@@ -66,9 +82,10 @@ export function addBowl(ramps: Ramp[], edges: Edge[]) {
   const landing: Profile = westRim.map(([, z]) => [z, lip]);
   const bend = clip(seam, z => atDepth(westRim, z), "z");
   const apron = clip(() => Z(site.depth), apronFront, "x");
+  const transition = FRONT_BOWL ? frontBank(apron) : undefined;
   ramps.push({
     axis: "x", kind: "bank", bowl: true, finish: "deck", drop: 0, profile: apronProfile, base: apronProfile.map(() => 0),
-    ...stripBox(apronProfile, apron), bend: apron,
+    ...stripBox(apronProfile, apron), bend: apron, transition,
   }, {
     axis: "z", kind: "bank", bowl: true, finish: "deck", drop: 0, profile: landing, base: landing.map(() => 0),
     ...stripBox(landing, bend), bend,

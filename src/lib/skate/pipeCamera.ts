@@ -1,9 +1,9 @@
 import { MathUtils, Spherical, Vector3 } from "three";
 import { SKATE_BOWL as bowl } from "@/config/skateBowl";
-import { SKATE_PIPE } from "@/config/skatePipe";
+import { FRONT_BOWL, SKATE_PIPE } from "@/config/skatePipe";
 import { BOARD_SHAPE } from "@/config/skateSupport";
 import { bowlField } from "./bowlField";
-import { H, X } from "./klodzkoPlan";
+import { apronFront, H, X, Z } from "./klodzkoPlan";
 import { parkFrame, pipeFrame, shellThickness, skylight } from "./pipePlan";
 import { angleTo, type SkateBoard } from "./ride";
 
@@ -17,6 +17,14 @@ const deck = H(bowl.deck);
 const westRun = H(-bowl.trough.west - SKATE_PIPE.length / 2);
 const crest = centerY + radius + shellThickness(0);
 const join = X(bowl.join), west = X(bowl.left);
+
+function frontWeight(b: SkateBoard, desk: boolean) {
+  const approach = H(camera.approach);
+  const deep = 1 - smootherstep(b.x, join, X(bowl.apron.knee[0]));
+  const ready = Z(bowl.apron.knee[1]) - margin - deep * (approach + margin);
+  return smootherstep(b.z, ready - (desk ? lead : approach), ready) *
+    (1 - smootherstep(b.x, X(bowl.apron.side), X(bowl.apron.side) + approach));
+}
 
 function toPark(p: Vector3) {
   p.set(parkFrame.x(p.x, p.z), p.y, parkFrame.z(p.x, p.z));
@@ -43,7 +51,8 @@ export class BowlCamera {
     reset ||= !this.weight;
     const across = pipeFrame.z(b.x, b.z);
     const entry = join + H(bowl.apron.straight) * (1 - smootherstep(Math.abs(across - z), radius, 2 * radius));
-    this.weight = this.desk ? smootherstep(b.x - west, 0, H(camera.approach)) * smootherstep(entry - b.x, 0, lead)
+    this.weight = FRONT_BOWL ? frontWeight(b, this.desk)
+      : this.desk ? smootherstep(b.x - west, 0, H(camera.approach)) * smootherstep(entry - b.x, 0, lead)
       : smootherstep(entry - b.x, 0, H(camera.approach));
     if (!this.weight) return 0;
     this.release = reset ? 1 : MathUtils.damp(this.reach, 1, camera.returnRate, dt);
@@ -106,7 +115,8 @@ export class BowlCamera {
       eye.y = lerp(eye.y, b.y + H(camera.rise), approach);
       eye.z = lerp(eye.z, b.z + radius * camera.shoulder * dx * (1 - narrow) - dz * distance, approach);
     }
-    if (b.y < deck && gap > 0 && this.origin.x < X(bowl.apron.side)) this.clearBank();
+    if (b.y < deck && gap > 0 && this.origin.x < X(bowl.apron.side) &&
+      (!FRONT_BOWL || this.origin.x < X(bowl.apron.knee[0]) || this.origin.z >= apronFront(this.origin.x))) this.clearBank();
     const focus = lerp(camera.focus, camera.narrowFocus, narrow);
     const ahead = H(lerp(camera.bowlLead, camera.look, lane));
     aim.set(b.x + dx * ahead, lerp(b.y, centerY, lane * (1 - focus)),

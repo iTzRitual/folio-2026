@@ -6,6 +6,7 @@ import { SKATE } from "@/config/skate";
 import { BOARD_SHAPE } from "@/config/skateSupport";
 import { SKATE_BOWL as bowl } from "@/config/skateBowl";
 import { KLODZKO } from "@/config/skateKlodzko";
+import { FRONT_BOWL } from "@/config/skatePipe";
 import { apronHeight, outlines } from "@/lib/skate/alamosa";
 import { bowlStart } from "@/lib/skate/bowl";
 import { lineFrame, makeGrindLines } from "@/lib/skate/edges";
@@ -110,7 +111,9 @@ for (const { ramp, faces } of park.terrain!.surfaces) {
     const midX = x + dx * length / 2, midZ = z + dz * length / 2;
     const edge = deckFront(midX);
     const rear = midZ < Z(0) ? Math.min(Math.abs(midX - atDepth(bowlSeam, midZ)), Math.abs(midZ - Z(bowl.back))) : Infinity;
-    assert(Math.min(Math.abs(midX - bowlEdge(midZ)), Math.abs(midZ - Z(0)), Math.abs(edge - midZ), rear) < 1e-6,
+    const side = FRONT_BOWL && midZ >= Z(KLODZKO.depth) && midZ <= Z(bowl.forecourt.shoulder)
+      ? Math.abs(midX - X(bowl.apron.side)) : Infinity;
+    assert(Math.min(Math.abs(midX - bowlEdge(midZ)), Math.abs(midZ - Z(0)), Math.abs(edge - midZ), rear, side) < 1e-6,
       `Hidden wall at ${(midX - X(0)) / unit}, ${(midZ - Z(0)) / unit}`);
   }
 }
@@ -233,7 +236,8 @@ for (const sign of [-1, 1]) {
   }
 }
 const hull = new BoardHull();
-for (const lane of [1.2, 6.6, 7.35, 8.2, 13.7, 14.3, 16, 20]) for (const sign of [-1, 1]) {
+const lanes = FRONT_BOWL ? [1.2, 6.6, 7.35, 8.2, 13.7, 14.3] : [1.2, 6.6, 7.35, 8.2, 13.7, 14.3, 16, 20];
+for (const lane of lanes) for (const sign of [-1, 1]) {
   const seam = (atDepth(bowlSeam, Z(lane)) - X(0)) / unit;
   const west = seam - (lane >= 6 && lane <= 15 ? .48 : 1.2), east = Math.min(1.14, seam + (lane === 8.2 ? .95 : 1.6));
   const { game, b } = run(X(sign < 0 ? east : west), Z(lane), sign < 0 ? Math.PI : 0, .38);

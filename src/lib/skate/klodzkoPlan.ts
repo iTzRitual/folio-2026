@@ -1,5 +1,6 @@
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import { SKATE_BOWL as bowl } from "@/config/skateBowl";
+import { FRONT_BOWL } from "@/config/skatePipe";
 import { SKATE } from "@/config/skate";
 import { SKATE_PARK } from "@/config/skatePark";
 import type { Bend, Frame, PlanPoint, Profile, Ramp } from "./course";
@@ -195,47 +196,68 @@ export const returnWall: Profile = Array.from({ length: 41 }, (_, i) => {
 
 const landing = X(bowl.join), lip = X(bowl.join + bowl.apron.straight), endX = X(site.plaza.left);
 const side = X(bowl.apron.side);
+const { rear: recess, apron, forecourt } = bowl;
 const apronCut: PlanPoint[] = [
-  [Z(depth), landing + H(bowl.apron.inset)], [Z(bowl.apron.knee[1]), X(bowl.apron.knee[0])], [Z(bowl.front), side],
+  [Z(depth), landing + H(apron.inset)], [Z(apron.knee[1]), X(apron.knee[0])],
+  [Z(FRONT_BOWL ? forecourt.crest : bowl.front), side],
 ];
-const { rear: recess, apron } = bowl;
 const bowlRear: PlanPoint[] = Array.from({ length: apron.steps + 1 }, (_, i) => {
   const t = i / apron.steps;
   return point(recess.from + (recess.to - recess.from) * t, bowl.back + (recess.shelf - bowl.back) * t * t * (3 - 2 * t));
 });
 bowlRear.push(point(bowl.join, recess.end));
+const flank: PlanPoint[] = FRONT_BOWL ? Array.from({ length: apron.steps + 1 }, (_, i) => {
+  const t = i / apron.steps;
+  return point(forecourt.backLeft + (bowl.left - forecourt.backLeft) * t * t * (3 - 2 * t), forecourt.flank * t);
+}) : [point(bowl.left, bowl.back)];
 export const bowlOuter: PlanPoint[] = [
-  point(bowl.left, bowl.back),
+  ...flank,
   ...Array.from({ length: apron.steps + 1 }, (_, i) => {
     const t = i / apron.steps;
     return point(bowl.left + (apron.sweepEnd - bowl.left) * t * t * (2 - t), apron.sweepStart + (bowl.front - apron.sweepStart) * t);
   }),
 ];
 export const bowlEdge = (z: number) => atDepth(bowlOuter, z);
+const frontArc: PlanPoint[] = FRONT_BOWL ? Array.from({ length: apron.steps + 1 }, (_, i) => {
+  const t = i / apron.steps;
+  return point(apron.side + (forecourt.tip - apron.side) * t * t, forecourt.shoulder + (bowl.front - forecourt.shoulder) * t);
+}) : [];
 export const bowlSeam: PlanPoint[] = [
-  ...bowlRear,
+  ...(FRONT_BOWL ? [] : bowlRear),
   ...westRim.map(([x, z]): PlanPoint => [landing + (x - westRim[0][0]), z]),
   ...apronCut.slice(1).map(([z, x]): PlanPoint => [x, z]),
+  ...frontArc,
 ];
-const shoulder: PlanPoint[] = Array.from({ length: bowl.apron.steps + 1 }, (_, i) => {
-  const t = i / bowl.apron.steps;
-  return [Z(depth + (bowl.front - depth) * (1 - t) ** 2), lip + (endX - lip) * t * t];
-});
+const shoulder: PlanPoint[] = FRONT_BOWL ? frontArc.map(([x, z]): PlanPoint => [z, x]).reverse()
+  : Array.from({ length: apron.steps + 1 }, (_, i) => {
+    const t = i / apron.steps;
+    return [Z(depth + (bowl.front - depth) * (1 - t) ** 2), lip + (endX - lip) * t * t];
+  });
 
 export function deckFront(x: number) {
-  if (x <= lip) return Z(bowl.front);
-  if (x >= endX) return site.bounds.front;
+  if (x <= shoulder[0][1]) return Z(bowl.front);
+  if (x > shoulder.at(-1)![1]) return site.bounds.front;
   return atDepth(shoulder, x);
 }
 
 const turn: PlanPoint[] = returnWall.map(([u, h]): PlanPoint => [H(h), X(west.at(u, depth))]).reverse();
 export function apronFront(x: number) {
-  return x < side ? atDepth(apronCut, x) : deckFront(x);
+  return FRONT_BOWL || x < side ? atDepth(apronCut, x) : deckFront(x);
 }
 
 const stations = Array.from(new Set([...apronCut, ...turn, ...shoulder].map(([, x]) => x))).sort((a, b) => a - b);
-export const apronProfile: Profile = stations.filter(x => x <= turn.at(-1)![1])
+const cornerProfile: Profile = stations.filter(x => x <= turn.at(-1)![1])
   .map(x => [x, x <= turn[0][1] ? H(hip.height) : atDepth(turn, x)]);
+const { plaza } = site;
+function plazaSlope(start: number, end: number, up: boolean): Profile {
+  return Array.from({ length: site.blendSegments + 1 }, (_, i) => {
+    const t = i / site.blendSegments;
+    return [X(start + (end - start) * t), H(plaza.height * (up ? t : 1 - t))];
+  });
+}
+export const apronProfile: Profile = FRONT_BOWL ? [
+  ...cornerProfile, ...plazaSlope(plaza.left, plaza.start, true), ...plazaSlope(plaza.end, plaza.right, false), [side, 0],
+] : cornerProfile;
 
 export function outline(x: number, z: number) {
   const { desk } = SKATE_PARK;
@@ -291,12 +313,20 @@ export function stripBox(profile: Profile, bend: Bend) {
     back: Math.min(...zs) - epsilon, front: Math.max(...zs) + epsilon };
 }
 
-export const bowlBase: PlanPoint[] = [
+export const frontPerimeter: PlanPoint[] = [
+  ...bowlOuter, ...frontArc.slice().reverse(), [side, Z(forecourt.crest)],
+];
+export const bowlBase: PlanPoint[] = FRONT_BOWL ? [
+  ...frontPerimeter, [side, Z(depth)], ...westRim.slice().reverse(),
+] : [
   ...bowlOuter, [side, Z(bowl.front)], [side, origin.z], [landing, origin.z], ...bowlRear.slice().reverse(),
 ];
 
-export const boundary: PlanPoint[] = [
+const streetEdge: PlanPoint[] = FRONT_BOWL ? [...westRim, [side, Z(depth)]] : [
   [side, origin.z], ...stations.filter(x => x >= side).map((x): PlanPoint => [x, deckFront(x)]),
+];
+export const boundary: PlanPoint[] = [
+  ...streetEdge,
   point(alcove.deckEnd, depth), point(alcove.deckEnd, 0),
 ];
 

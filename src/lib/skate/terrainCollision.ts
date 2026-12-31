@@ -115,9 +115,16 @@ export function resolveTerrain(surfaces: Surface[], b: SkateBoard, hull: BoardHu
     const crossing = ramp.wheelPatch && b.mode === "ride" && contains(ramp.wheelPatch, b.x, b.z);
     const edge = crossing || contains(ramp, p.x, p.z) ? undefined : nearestBoundary(ring, p.x, p.z, hull);
     let lift = 0, nx = 0, nz = 0, ny = 0, side = 0;
-    let gap = first && seated && ramp.field && b.mode === "ride" && !edge ? Infinity : 0;
+    const bank = ramp.bowl && ramp.transition;
+    let gap = first && seated && (ramp.field || bank) && b.mode === "ride" && !edge ? Infinity : 0;
     for (let i = 0; i < hull.points.length; i += 3) {
       const x = p.x + hull.points[i], z = p.z + hull.points[i + 2], y = p.y + hull.points[i + 1];
+      if (bank && seated && z < ramp.back && y < -lift) {
+        lift = -y;
+        nx = nz = 0;
+        ny = 1;
+        continue;
+      }
       if (y >= height || !contains(ramp, x, z)) continue;
       if (crossing) {
         lift = Math.max(lift, rampHeight(ramp, x, z) - y);

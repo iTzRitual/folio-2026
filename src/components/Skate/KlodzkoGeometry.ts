@@ -2,9 +2,10 @@ import { BufferGeometry, Color, Float32BufferAttribute, MathUtils, ShapeUtils, V
 import { SKATE_BOWL } from "@/config/skateBowl";
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
+import { FRONT_BOWL } from "@/config/skatePipe";
 import { apronHeight, outlines } from "@/lib/skate/alamosa";
 import { rampHeight, type Course, type ParkBox, type PlanPoint, type Ramp } from "@/lib/skate/course";
-import { boundary, bowlBase, H, perimeter, westRim, Z } from "@/lib/skate/klodzkoPlan";
+import { boundary, bowlBase, frontPerimeter, H, perimeter, westRim, Z } from "@/lib/skate/klodzkoPlan";
 import { bowlPoint } from "@/lib/skate/pipePlan";
 import { groundAt, surfaceRows } from "@/lib/skate/terrain";
 import { railSections } from "@/lib/skate/railSections";
@@ -50,10 +51,10 @@ class Model {
     this.triangle(i, i + 2, i + 3, top);
   }
 
-  walls(ring: Vector3[], base: Vector3[], color: string, joined?: (a: Vector3, b: Vector3) => boolean) {
+  walls(ring: Vector3[], base: Vector3[], color: string, joined?: (a: Vector3, b: Vector3, i: number) => boolean) {
     for (let i = 0; i < ring.length; i++) {
       const j = (i + 1) % ring.length;
-      if (joined?.(ring[i], ring[j])) continue;
+      if (joined?.(ring[i], ring[j], i)) continue;
       this.quad(ring[j], ring[i], base[i], base[j], color, .64);
     }
   }
@@ -134,15 +135,21 @@ function slab(model: Model, separated: boolean) {
   }
   const seam = top.map(p => p.clone().setY(-H(.093)));
   const join = top[0].x;
-  const internal = (a: Vector3, b: Vector3) => !separated && a.x === join && b.x === join;
+  const internal = (a: Vector3, b: Vector3, i: number) => !separated &&
+    (FRONT_BOWL ? i < westRim.length : a.x === join && b.x === join);
   model.walls(top, seam, paint.wall, internal);
   model.walls(seam, bottom, paint.base, internal);
   if (separated) return;
   const height = H(SKATE_BOWL.deck - SKATE_BOWL.east - SKATE_BOWL.apron.footing);
   const skirt = bowlBase.map(p => vertex(p, 0));
   const base = bowlBase.map(p => vertex(p, height));
-  model.walls(skirt, base, paint.base, internal);
-  model.quad(bottom[0], bottom[1], bottom[1].clone().setY(height), bottom[0].clone().setY(height), paint.base);
+  model.walls(skirt, base, paint.base, FRONT_BOWL
+    ? (_, __, i) => i >= frontPerimeter.length && i < skirt.length - 1 : internal);
+  const joined = FRONT_BOWL ? westRim.length : 1;
+  for (let i = 0; i < joined; i++) {
+    const a = bottom[i], b = bottom[i + 1];
+    model.quad(a, b, b.clone().setY(height), a.clone().setY(height), paint.base);
+  }
   const floor = base.map(v => model.add(v, paint.base));
   for (const [a, b, c] of ShapeUtils.triangulateShape(base.map(p => new Vector2(p.x, p.z)), [])) {
     model.triangle(floor[a], floor[b], floor[c]);
@@ -210,9 +217,10 @@ function surface(model: Model, ramp: Ramp, floor = 0, joins: Ramp[] = []) {
       model.triangle(ids[triangles[i]], ids[triangles[i + 1]], ids[triangles[i + 2]]);
     }
     buildSkylight(model, ids, pipeEdges);
-    const edge = bowlBase.map(p => vertex(p, deck));
+    const edge = (FRONT_BOWL ? [westRim[0], ...frontPerimeter] : bowlBase).map(p => vertex(p, deck));
     return model.walls(edge, edge.map(v => v.clone().setY(floor)), paint.wall,
-      (a, b) => (a.x === ramp.right && b.x === ramp.right) || (a.z === site.origin.z && b.z === site.origin.z));
+      (a, b) => FRONT_BOWL ? b === edge[0]
+        : (a.x === ramp.right && b.x === ramp.right) || (a.z === site.origin.z && b.z === site.origin.z));
   }
   const ids = rows.map(row => row.map(v => model.add(v, color,
     ramp.blendFloor ? MathUtils.lerp(shade, 1, MathUtils.smoothstep(v.y, 0, H(falloff))) : 1)));

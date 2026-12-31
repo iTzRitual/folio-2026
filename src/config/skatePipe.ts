@@ -2,8 +2,15 @@ export const FOOT = .3048;
 export const ALAMOSA_DECK = 1.1;
 export const ALAMOSA_JOIN = -1.8;
 
+export const ALAMOSA_LAYOUTS = {
+  side: { x: -23.19, z: 5.67, r: 23.8 },
+  front: { x: 13.29, z: 20.49, r: 178.87 },
+} as const;
+export const FRONT_BOWL = new URLSearchParams(globalThis.location?.search).get("alamosa") === "front";
+const pose = FRONT_BOWL ? ALAMOSA_LAYOUTS.front : ALAMOSA_LAYOUTS.side;
+
 export const SKATE_PIPE = {
-  x: -23.19, z: 5.67, clockwise: 23.8 * Math.PI / 180,
+  x: pose.x, z: pose.z, clockwise: pose.r * Math.PI / 180,
   radius: 2.7, floor: ALAMOSA_DECK - 2.65, length: 9.75,
   shell: {
     thickness: .19, flare: .79, flareAngle: .74, opening: Math.PI / 4,

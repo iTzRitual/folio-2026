@@ -49,6 +49,7 @@ function compile(sourceFile) {
 
 try {
   const entry = process.argv[2] ?? "scripts/check-monitor.ts";
+  if (process.argv[3]?.startsWith("?")) globalThis.location = new URL(process.argv[3], "http://localhost/");
   require(compile(path.join(root, entry)));
 } finally {
   if (path.dirname(directory) !== path.resolve(tmpdir()) || !path.basename(directory).startsWith("folio-monitor-check-")) throw new Error("Unexpected monitor test directory");
