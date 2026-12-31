@@ -1,25 +1,59 @@
 import { SKATE_BOWL as bowl } from "@/config/skateBowl";
 import { KLODZKO as site } from "@/config/skateKlodzko";
+import { FRONT_BOWL } from "@/config/skatePipe";
 import { outlines } from "@/lib/skate/alamosa";
-import { H, X, Z } from "@/lib/skate/klodzkoPlan";
+import { boundary, bowlBase, H, X, Z } from "@/lib/skate/klodzkoPlan";
 import { orientBowl } from "@/lib/skate/pipePlan";
 
 const { finish, pipe, drainage } = bowl;
 const worldX = (u: number) => X(pipe.x + u);
 const worldZ = (w: number) => Z(pipe.z + w);
 
+const bands = outlines.map(outline => outline.map(([u, w], i, path) => {
+  const [a, b] = path[Math.max(0, i - 1)];
+  const [c, d] = path[Math.min(i + 1, path.length - 1)];
+  const scale = H(1) / Math.hypot(d - b, c - a);
+  const at = (offset: number) =>
+    [worldX(u) + scale * (d - b) * offset, worldZ(w) - scale * (c - a) * offset] as const;
+  return { lip: at(finish.reveal), edge: at(finish.rim) };
+}));
+
+export function clipBowlDeck(pen: CanvasRenderingContext2D) {
+  pen.beginPath();
+  for (const border of [bowlBase, boundary]) {
+    pen.moveTo(...border[0]);
+    for (const point of border) pen.lineTo(...point);
+    pen.closePath();
+  }
+  const [west, east] = bands;
+  const end = pipe.length / 2, foot = pipe.radius + pipe.shell.thickness + pipe.shell.flare;
+  const corner = (u: number, w: number) => pen.lineTo(worldX(u), worldZ(w));
+  pen.save();
+  orientBowl(pen);
+  pen.moveTo(...west[0].edge);
+  for (const { edge } of west) pen.lineTo(...edge);
+  corner(-end, -foot);
+  corner(end, -foot);
+  for (const { edge } of east) pen.lineTo(...edge);
+  corner(end, foot);
+  if (FRONT_BOWL) {
+    const start = -end + pipe.shell.rim, stop = start + pipe.bank.width;
+    corner(stop, foot);
+    corner(stop, pipe.bank.reach);
+    corner(start, pipe.bank.reach);
+    corner(start, foot);
+  }
+  corner(-end, foot);
+  pen.closePath();
+  pen.restore();
+  pen.clip("evenodd");
+}
+
 export function bowlFinish(pen: CanvasRenderingContext2D) {
   pen.save();
   orientBowl(pen);
-  for (const outline of outlines) {
-    const band = outline.map(([u, w], i, path) => {
-      const [a, b] = path[Math.max(0, i - 1)];
-      const [c, d] = path[Math.min(i + 1, path.length - 1)];
-      const scale = H(1) / Math.hypot(d - b, c - a);
-      const at = (offset: number) =>
-        [worldX(u) + scale * (d - b) * offset, worldZ(w) - scale * (c - a) * offset] as const;
-      return { lip: at(finish.reveal), edge: at(finish.rim) };
-    });
+  for (const [index, outline] of outlines.entries()) {
+    const band = bands[index];
     let length = 0;
     pen.beginPath();
     for (const { lip } of band) pen.lineTo(...lip);

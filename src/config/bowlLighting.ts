@@ -8,7 +8,7 @@ const post = join - 1.9;
 const ledge = rear.end + (rear.shelf - rear.end) * (post - join) / (rear.to - join);
 
 export const BOWL_LIGHTING = {
-  color: "#ffcc90", height: 6.45, reach: 2.05, offset, tilt: .24,
+  color: KLODZKO.lighting.color, height: 6.45, reach: 2.05, offset, tilt: .24,
   halo: 3.1, glow: .44, spill: .13, softness: 18,
   stations: FRONT_BOWL ? [
     {

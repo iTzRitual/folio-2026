@@ -6,6 +6,7 @@ import { SKATE_PARK } from "./skatePark";
 const { desk } = SKATE_PARK;
 const { CABINET_POSITION, CABINET_SIZE } = CONFIG.workstation;
 const length = 35, depth = 14;
+const concreteTone = "#bcbcbc";
 const span = (desk.right - desk.sideBevel - (CABINET_POSITION.x - CABINET_SIZE.x / 2)) * SKATE_PARK.scale;
 const unit = span / (length + 2.6);
 const end = {
@@ -41,7 +42,7 @@ export const KLODZKO = {
   },
   lighting: {
     stations: [megaFoot + .72, -.3, 8.25], inset: .24, height: 4.65, reach: 1.65, radius: .134,
-    color: "#ffe0b6", housing: "#50575d", power: 23, range: 10.4, penumbra: .64, spread: 1.02,
+    color: "#eff4ff", housing: "#50575d", power: 23, range: 10.4, penumbra: .64, spread: 1.02,
     rise: .32, stagger: .058, warm: .21, day: .08,
   },
   mega: {
@@ -101,8 +102,8 @@ export const KLODZKO = {
   joint: .018,
   shadow: { resolution: 1536, x: .44, z: .62 },
   concrete: {
-    flat: "#b1afae", bank: "#cccac9", deck: "#c5c4c5", wall: "#898889",
-    tread: "#c4c2c1", joint: "#88888b", base: "#444445", lip: "#dad9d7",
-    steel: "#25262b", edge: "#4b4d55", pipe: "#83858c",
+    flat: concreteTone, bank: concreteTone, deck: concreteTone, wall: concreteTone,
+    tread: concreteTone, joint: "#88888b", base: "#444445", lip: concreteTone,
+    steel: "#25262b", edge: "#4b4d55",
   },
 } as const;

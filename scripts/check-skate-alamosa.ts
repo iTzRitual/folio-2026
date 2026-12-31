@@ -195,12 +195,17 @@ for (let i = 0; i < positions.count; i++) {
   if (crowns.has(id)) crowns.set(id, -1);
   else crowns.set(id, colors.getX(i));
 }
-const steel = new Color(KLODZKO.concrete.pipe);
+const palette = KLODZKO.concrete;
+for (const tone of [palette.bank, palette.deck, palette.tread, palette.wall, palette.lip]) {
+  assert.equal(tone, palette.flat);
+}
+const steel = new Color(palette.steel);
 for (const path of outlines) {
   for (const [u, w] of path) {
     const [x, z] = bowlPoint(u, w);
     const id = key(x, H(apronHeight(u, w) + KLODZKO.coping * .6), z);
-    assert(crowns.get(id)! > steel.r * .5, `Missing, split or dark coping at ${u}, ${w}`);
+    const red = crowns.get(id)!;
+    assert(red > steel.r * .5 && red < steel.r * 1.6, `Missing, split or mismatched coping at ${u}, ${w}`);
   }
   for (let i = 1; i < path.length; i++) perimeter += H(Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
 }

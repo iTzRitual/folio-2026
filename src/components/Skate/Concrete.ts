@@ -3,7 +3,7 @@ import { BOWL_LIGHTING } from "@/config/bowlLighting";
 import { SKATE_BOWL } from "@/config/skateBowl";
 import { FRONT_BOWL } from "@/config/skatePipe";
 import { shoulderCrest } from "@/lib/skate/alamosa";
-import { bowlFinish } from "./BowlFinish";
+import { bowlFinish, clipBowlDeck } from "./BowlFinish";
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import type { Course, PlanPoint } from "@/lib/skate/course";
 import { east, H, join, mini, pipe, rampRows, streetlights, west, X, Z } from "@/lib/skate/klodzkoPlan";
@@ -14,6 +14,54 @@ import { paintSkylight } from "./PipeGeometry";
 const { alcove, concrete, bounds, plaza, roller, pyramid, dome, end, unit, depth, origin } = site;
 const { left, right } = bounds;
 const front = Z(SKATE_BOWL.front);
+const bankCrest = depth + SKATE_BOWL.forecourt.bankRun * plaza.height / site.hip.height;
+
+function pavingJoints(seam: (x1: number, z1: number, x2: number, z2: number) => void) {
+  const { left: edge, back, front: far, shoulder } = SKATE_BOWL;
+  const { hip } = site;
+  const along = (x: number, from: number = back, to: number = far) => seam(x, from, x, to);
+  const across = (z: number, from: number = edge, to: number = alcove.deckEnd) => seam(from, z, to, z);
+  const split = FRONT_BOWL ? 28 : far;
+  const pocket = FRONT_BOWL ? -3.65 : -5;
+  const middle = 14.2, outer = 18.8;
+  along(6.54, 0, split);
+  along(plaza.left, plaza.foot, depth);
+  along(plaza.right, plaza.foot);
+  along(middle, plaza.crest);
+  along(outer, plaza.crest, split);
+  along(end.toe, join);
+  across(4, edge, end.toe);
+  across(plaza.foot, west.at(0, plaza.foot), end.toe);
+  across(plaza.foot, edge, FRONT_BOWL ? pocket : SKATE_BOWL.pipe.x);
+  across(depth, edge, hip.toe);
+  for (const v of hip.pocket) {
+    const z = (west.last(0, v)[1] - origin.z) / unit;
+    const x = west.at(0, z);
+    seam(x, z, pocket, z + .68 * (x - pocket) / x);
+  }
+  if (FRONT_BOWL) {
+    along(pocket, 4, depth);
+    along(shoulder.high, plaza.foot, split);
+    along(shoulderCrest, split);
+    along(plaza.left, split);
+    along(plaza.start, bankCrest, split);
+    across(depth, plaza.start);
+    across(19);
+    across(22.5);
+    across(split);
+    across(32.4, 4, middle);
+    seam(shoulder.high, split, shoulder.high + 6, split + 3);
+    seam(shoulder.high + 3, split + 1.5, shoulder.high, split + 7.5);
+    seam(outer, split, outer + 3, split + 5);
+  } else {
+    for (const x of [-36.1, -31.2, -25.5, -21.9, -15.75, -10.5, pocket]) along(x);
+    across(-5.2);
+    across(0, edge, -31.2);
+    across(0, -21.9, SKATE_BOWL.join);
+    across(19.2);
+    for (const x of [shoulderCrest, hip.toe]) seam(x, depth, x + hip.exit * (far - depth), far);
+  }
+}
 
 export function concreteMap(park: Course) {
   const panel = document.createElement("canvas");
@@ -41,7 +89,6 @@ export function concreteMap(park: Course) {
     const { hip } = site;
     const { bankRun } = SKATE_BOWL.forecourt;
     const peak = shoulderCrest + hip.exit * bankRun;
-    const crest = depth + bankRun * plaza.height / hip.height;
     const wing = park.ramps.find(r => r.bowl && r.finish === "bank" && r.right < X(plaza.left));
     pen.save();
     pen.globalAlpha = .68;
@@ -50,15 +97,16 @@ export function concreteMap(park: Course) {
       trace(wing.profile.map(([u]) => rampRows(wing, u).at(-1)!));
       pen.stroke();
     }
-    seam(peak, depth + bankRun, plaza.start, crest);
-    seam(plaza.start, crest, plaza.left, depth);
-    seam(plaza.start, crest, plaza.start, plaza.stairs.front + plaza.hubba.width);
+    seam(peak, depth + bankRun, plaza.start, bankCrest);
+    seam(plaza.start, bankCrest, plaza.left, depth);
+    seam(plaza.start, bankCrest, plaza.start, plaza.stairs.front + plaza.hubba.width);
     pen.restore();
   }
   for (const x of [roller.left, roller.right, pyramid.left, pyramid.right]) seam(x, 0, x, plaza.foot);
-  for (const x of [6.54, plaza.left, plaza.right]) seam(x, x === 6.54 ? 0 : plaza.foot, x, depth);
-  for (const x of [14.2, 18.8]) seam(x, plaza.crest, x, depth);
-  for (const z of [4, plaza.foot]) seam(west.at(0, z), z, end.toe, z);
+  pen.save();
+  clipBowlDeck(pen);
+  pavingJoints(seam);
+  pen.restore();
   for (const [x, z] of [[pyramid.right, 4], [plaza.right, plaza.foot], [end.toe, join], [end.toe, end.width]]) {
     seam(dome.x, dome.z, x, z);
   }
@@ -89,12 +137,7 @@ export function concreteMap(park: Course) {
     pen.fillRect(X(x), alcove.back, H(site.cap.rim), Z(mega.foot) - alcove.back);
   }
   seam(alcove.wall, 0, alcove.deckEnd, 0);
-  seam(end.toe, join, end.toe, depth);
   for (const [i, z] of [join, end.width, ...end.vert].entries()) seam(end.toe, z, i ? alcove.deckEnd : end.toe + end.run, z);
-  for (const point of [west.last(0, site.hip.pocket[0]), west.last(0, site.hip.pocket[1])]) {
-    const z = (point[1] - origin.z) / unit;
-    seam(west.at(0, z), z, 0, z + .68);
-  }
 
   const { stairs } = plaza;
   for (let i = 0; i < stairs.count; i++) {

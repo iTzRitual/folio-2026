@@ -208,10 +208,9 @@ function surface(model: Model, ramp: Ramp, floor = 0, joins: Ramp[] = []) {
     const deck = H(SKATE_BOWL.deck);
     const ids = positions.map(({ x, y, z }, i) => {
       const joint = spring.has(i);
-      const top = y >= deck && !joint;
       const ao = MathUtils.lerp(shade, 1, MathUtils.smoothstep(y, deck - H(SKATE_BOWL.east), deck));
       const point = new Vector3(x, y, z);
-      return model.add(point, top ? paint.deck : paint.bank, ao, joint ? point : undefined);
+      return model.add(point, paint.deck, ao, joint ? point : undefined);
     });
     for (let i = 0; i < triangles.length; i += 3) {
       model.triangle(ids[triangles[i]], ids[triangles[i + 1]], ids[triangles[i + 2]]);
@@ -257,7 +256,7 @@ function hardware(model: Model, gallery: Model, course: Course, coping: Model) {
   const offset = radius * .4;
   for (const path of outlines) {
     const rim = path.map(([u, w]) => vertex(bowlPoint(u, w), H(apronHeight(u, w)) - offset));
-    coping.pipe(rim, radius, paint.pipe);
+    coping.pipe(rim, radius, paint.steel);
   }
   for (const edge of course.edges!) {
     if (edge.kind !== "coping" || edge.ramp.field) continue;
@@ -266,7 +265,7 @@ function hardware(model: Model, gallery: Model, course: Course, coping: Model) {
       return edge.axis === "x" ? new Vector3(s, y - offset, cross) : new Vector3(cross, y - offset, s);
     });
     const stage = edge.ramp.base[0] ? gallery : model;
-    stage.pipe(rim, radius, edge.inside === 1 ? paint.pipe : paint.steel);
+    stage.pipe(rim, radius, paint.steel);
   }
   const ground = (x: number, z: number) => groundAt(course.ramps, x, z);
   for (const rail of course.rails) for (const tube of railSections(rail, ground)) {
@@ -274,7 +273,7 @@ function hardware(model: Model, gallery: Model, course: Course, coping: Model) {
     const a = z - width / 2, b = z + width / 2;
     const left = y1 + height / 2, right = y2 + height / 2;
     model.box([new Vector3(x1, left, a), new Vector3(x1, left, b),
-      new Vector3(x2, right, b), new Vector3(x2, right, a)], height, paint.edge, paint.steel);
+      new Vector3(x2, right, b), new Vector3(x2, right, a)], height, paint.steel, paint.steel);
   }
 }
 

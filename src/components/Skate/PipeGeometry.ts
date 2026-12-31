@@ -25,7 +25,6 @@ export function buildSkylight(model: Model, ids: number[], edges: TerrainField["
   function face(a: number, b: number, axial: number, end: number, inner: boolean) {
     const count = shellSegments(a, b);
     const depth = inner ? 0 : 1;
-    const color = inner ? paint.bank : paint.deck;
     const near = inner && a === -side;
     const far = inner && b === side;
     const startProjection = near || far ? point(near ? a : b, axial) : undefined;
@@ -34,8 +33,8 @@ export function buildSkylight(model: Model, ids: number[], edges: TerrainField["
     for (let i = 0; i <= count; i++) {
       const angle = MathUtils.lerp(a, b, i / count);
       const joint = near && !i ? edges.near : far && i === count ? edges.far : null;
-      const u = joint ? ids[joint[0]] : model.add(point(angle, inner ? axial : end, depth), color, 1, startProjection);
-      const v = joint ? ids[joint[1]] : model.add(point(angle, inner ? end : axial, depth), color, 1, endProjection);
+      const u = joint ? ids[joint[0]] : model.add(point(angle, inner ? axial : end, depth), paint.deck, 1, startProjection);
+      const v = joint ? ids[joint[1]] : model.add(point(angle, inner ? end : axial, depth), paint.deck, 1, endProjection);
       if (i) {
         model.triangle(left, u, v);
         model.triangle(left, v, right);
