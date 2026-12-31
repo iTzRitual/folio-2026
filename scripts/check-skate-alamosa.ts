@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
+import { Color, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
 import { klodzkoGeometry } from "@/components/Skate/KlodzkoGeometry";
 import { createSkylightGlass } from "@/components/Skate/SkylightGlass";
 import { SKATE } from "@/config/skate";
 import { SKATE_BOWL as bowl } from "@/config/skateBowl";
 import { KLODZKO } from "@/config/skateKlodzko";
-import { outlines } from "@/lib/skate/alamosa";
+import { apronHeight, outlines } from "@/lib/skate/alamosa";
 import { bowlStart } from "@/lib/skate/bowl";
 import { lineFrame, makeGrindLines } from "@/lib/skate/edges";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
@@ -114,7 +114,21 @@ for (const u of [-4.875, -2, 0, 4.875]) for (let i = -46; i <= 46; i++) {
     skylight.centerY - skylight.radius * Math.cos(angle), H(.007));
 }
 let perimeter = 0;
+const hardware = stages.at(-1)!;
+const positions = hardware.getAttribute("position"), colors = hardware.getAttribute("color");
+const crowns = new Map<string, number>();
+const key = (x: number, y: number, z: number) => [x, y, z].map(Math.fround).join("/");
+for (let i = 0; i < positions.count; i++) {
+  const id = key(positions.getX(i), positions.getY(i), positions.getZ(i));
+  if (crowns.has(id)) crowns.set(id, -1);
+  else crowns.set(id, colors.getX(i));
+}
+const steel = new Color(KLODZKO.concrete.pipe);
 for (const path of outlines) {
+  for (const [u, w] of path) {
+    const id = key(east(u), H(apronHeight(u, w) + KLODZKO.coping * .6), south(w));
+    assert(crowns.get(id)! > steel.r * .5, `Missing, split or dark coping at ${u}, ${w}`);
+  }
   for (let i = 1; i < path.length; i++) perimeter += H(Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
 }
 let length = 0;

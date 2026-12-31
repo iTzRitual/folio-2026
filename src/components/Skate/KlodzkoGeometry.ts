@@ -2,8 +2,9 @@ import { BufferGeometry, Color, Float32BufferAttribute, MathUtils, ShapeUtils, V
 import { SKATE_BOWL } from "@/config/skateBowl";
 import { KLODZKO as site } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
+import { apronHeight, outlines } from "@/lib/skate/alamosa";
 import { rampHeight, type Course, type ParkBox, type PlanPoint, type Ramp } from "@/lib/skate/course";
-import { boundary, bowlBase, H, perimeter, Z } from "@/lib/skate/klodzkoPlan";
+import { boundary, bowlBase, H, perimeter, X, Z } from "@/lib/skate/klodzkoPlan";
 import { groundAt, surfaceRows } from "@/lib/skate/terrain";
 import { railSections } from "@/lib/skate/railSections";
 import { buildSkylight } from "./PipeGeometry";
@@ -225,12 +226,19 @@ function gallerySlab(model: Model, { left, right, back, front, top, bottom }: No
 }
 
 function hardware(model: Model, gallery: Model, course: Course) {
+  const radius = H(site.coping);
+  const offset = radius * .4;
+  const { pipe } = SKATE_BOWL;
+  for (const path of outlines) {
+    const rim = path.map(([u, w]) =>
+      new Vector3(X(pipe.x + u), H(apronHeight(u, w)) - offset, Z(pipe.z + w)));
+    model.pipe(rim, radius, paint.pipe);
+  }
   for (const edge of course.edges!) {
-    if (edge.kind !== "coping") continue;
-    const radius = H(site.coping);
+    if (edge.kind !== "coping" || edge.ramp.field) continue;
     const rim = edge.profile.map(([s, y], i) => {
       const cross = edge.trace?.[i][1] ?? edge.cross;
-      return edge.axis === "x" ? new Vector3(s, y - radius * .4, cross) : new Vector3(cross, y - radius * .4, s);
+      return edge.axis === "x" ? new Vector3(s, y - offset, cross) : new Vector3(cross, y - offset, s);
     });
     const stage = edge.ramp.base[0] ? gallery : model;
     stage.pipe(rim, radius, edge.inside === 1 ? paint.pipe : paint.steel);
