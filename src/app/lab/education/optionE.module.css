@@ -355,3 +355,89 @@
 .master[data-rail][data-narrow][data-plain] { grid-template-areas: "record record" "caption read"; grid-template-rows: auto auto }
 .master[data-rail][data-narrow] .record { padding-right: 0 }
 .master[data-rail][data-narrow] .preview { font-size: min(var(--meta), 3.55vw) }
+
+.feature {
+  grid-area: insert;
+  display: grid;
+  align-self: start;
+  gap: calc(.62 * var(--meta));
+  min-width: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.origin, .origin > span { display: block; width: 100%; aspect-ratio: 1.6 }
+.origin > span {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  transform-origin: 0 0;
+  border-radius: clamp(5px, .34em, 8px);
+}
+.origin video { padding: 1.3%; background: white }
+.feature .prompt {
+  position: relative;
+  justify-self: start;
+  font-size: var(--meta);
+  line-height: 1.06;
+}
+.feature:focus-visible { outline-offset: .4em }
+.project {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: min(44%, 17.6em) 1fr;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: start;
+  column-gap: 2em;
+  pointer-events: none;
+}
+.frame { width: 100%; aspect-ratio: 1.6; align-self: center }
+.words {
+  display: grid;
+  gap: .55em;
+  color: var(--text-secondary);
+  max-width: min(23em, calc(100% - var(--actions, 8em) - 1em));
+  opacity: 0;
+  text-wrap: pretty;
+  transform: translateY(10px);
+}
+.words > :first-child { color: var(--text-primary); font-size: var(--field); line-height: 1.16; letter-spacing: -.038em }
+.feature[data-mode] .words { transform: none; opacity: 1 }
+.feature[data-mode] .project { pointer-events: auto }
+.feature[data-mode] .origin > span {
+  transform: translate(var(--travel-x), var(--travel-y)) scale(var(--enlarge));
+  border-radius: 4px;
+}
+.feature[data-mode] .prompt > span:first-child { opacity: 0; transform: translateY(-145%) }
+.feature[data-mode] .prompt > span:last-child { opacity: 1; transform: none }
+.master:has(.feature) .read { z-index: 1 }
+.master:has(.feature[data-mode]) :is(.record,.caption,.read > span:first-child) {
+  pointer-events: none;
+  opacity: 0;
+}
+.master:has(.feature[data-mode]) .read:focus-visible > span:first-child { opacity: 1 }
+@media (prefers-reduced-motion: no-preference) {
+  .master:has(.feature) :is(.record,.caption,.read > span:first-child) { transition: opacity .2s .115s }
+  .master:has(.feature[data-mode]) :is(.record,.caption,.read > span:first-child) { transition: opacity .125s }
+  .feature .origin > span { transition: transform 390ms cubic-bezier(.22,.75,.19,1), border-radius 320ms }
+  .feature[data-mode] .origin > span { transition-duration: 500ms }
+  .feature .prompt > span { transition: opacity 140ms, transform 220ms cubic-bezier(.2,.72,.26,1) }
+  .words { transition: opacity .11s, transform .2s }
+  .feature[data-mode] .words { transition: opacity .23s .2s, transform .32s .17s cubic-bezier(.2,.72,.26,1) }
+  .master:has(.feature[data-mode=focus]) * { transition: none }
+}
+.master:not([data-inline]) .project {
+  grid-template-columns: 41% 1fr;
+  column-gap: 1.1em;
+}
+.master:not([data-inline]) .words { gap: .42em; max-width: 100% }
+.master:not([data-inline]) .words > span + span { font-size: var(--meta) }
+.master:not([data-inline]) .words > :first-child { font-size: calc(1.2 * var(--meta)) }
+.master[data-narrow] .feature .prompt { font-size: min(var(--meta), 3.55vw) }
+.master[data-narrow] .project {
+  grid-template-columns: 1fr;
+  grid-template-rows: auto 1fr;
+  gap: .8em;
+}
+.master[data-narrow] .frame { width: min(calc(100% - 44px), 14.5em) }
+.master[data-narrow] .words { gap: .4em; max-width: calc(100% - var(--slot) - .95em) }
+.master[data-narrow] .words > :first-child { font-size: calc(1.13 * var(--meta)) }

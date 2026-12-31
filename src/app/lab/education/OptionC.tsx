@@ -8,6 +8,7 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { Metrics } from "./layoutMetrics";
 import shared from "./education.module.css";
 import { ControllerFilm } from "./Appendix";
+import { FocusAppendix } from "./FocusAppendix";
 import optionC from "./optionC.module.css";
 import optionE from "./optionE.module.css";
 
@@ -235,7 +236,11 @@ export function OptionF(props: PaperProps) {
   return <Paper {...props} film rail />;
 }
 
-function Paper({ metrics, children, film, rail, publication }: PaperProps & { film: boolean; rail?: boolean }) {
+export function OptionFocus(props: PaperProps) {
+  return <Paper {...props} film rail focus />;
+}
+
+function Paper({ metrics, children, film, rail, focus, publication }: PaperProps & { film: boolean; rail?: boolean; focus?: boolean }) {
   const { education, em, width, inline, start } = metrics;
   const styles = film ? optionE : optionC;
   const left = !film && inline && metrics.column > 8 * em;
@@ -289,7 +294,7 @@ function Paper({ metrics, children, film, rail, publication }: PaperProps & { fi
       </div>
       <div className={styles.caption}>
         <p>{thesis.title}</p>
-        {appendix && (film
+        {appendix && !focus && (film
           ? wide && <p>I modeled the controller in Blender and built the configurator in Three.js.</p>
           : <p>For Appendix A, I modeled the gamepad in Blender and built the {project.title} with Three.js.</p>)}
       </div>
@@ -308,7 +313,7 @@ function Paper({ metrics, children, film, rail, publication }: PaperProps & { fi
         <span className={shared.action}>{label.text}</span>
         <span className={styles.language}>PDF · PL</span>
       </a>
-      {appendix && (rail ? (
+      {appendix && (focus ? <FocusAppendix start={start} /> : rail ? (
         <a className={styles.preview} href={live} target="_blank" rel="noopener noreferrer"
           style={{ scrollMarginTop: start }} aria-label="Appendix A · Controller Configurator, opens in a new tab">
           <span className={shared.film}><ControllerFilm /></span>
