@@ -56,7 +56,7 @@ function createSceneHints(portrait: boolean) {
     let clock: typeof desk | undefined;
     let hovered = false;
     for (const item of items) {
-      if (!item.ready()) {
+      if (!item.ready() || item.key === "rack" && !item.button?.hasAttribute("data-desk-rack")) {
         item.hide();
         continue;
       }
@@ -64,7 +64,7 @@ function createSceneHints(portrait: boolean) {
       item.project(room, camera, width, height);
       item.hovered = point === item.button || (focus === item.button && !!focus?.matches(":focus-visible"));
       if (item.hovered) hovered = true;
-      if (item.key === "screen" || item.key === "record") {
+      if (item.key === "screen" || item.key === "record" || item.key === "cabinetPlayer") {
         source.set(item.x + item.w * .5, item.y + item.h * (item.key === "record" ? .5 : .41));
       }
     }
@@ -85,6 +85,12 @@ function createSceneHints(portrait: boolean) {
       const { spec, key, x, y, w, h } = item;
       if (!item.enabled || !spec || !key || x > width || x+w < 0 || y > height || y+h < 0) continue;
       let show = key !== "back" && !(key === "sleeve" && item.button?.hasAttribute("data-side-cover"));
+      if (key === "rack") {
+        const start = Math.max(0, x);
+        const end = Math.min(x+w, sleeve?.enabled ? sleeve.x : width);
+        show = end - start >= 40;
+        item.u = (start + end) * .5;
+      }
       if (key === "player" && sleeve?.enabled && sleeve.u > 14) {
         const end = Math.min(x+w, sleeve.x);
         const start = Math.max(x, 0);

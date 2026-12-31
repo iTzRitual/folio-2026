@@ -74,7 +74,7 @@ export function makeSurface(key: SceneTarget | null, matte: Scene, masks: Shader
     previous = room.getObjectByName(names[0]);
     for (const name of names) {
       room.getObjectByName(name)?.traverse(node => {
-        if (!(node instanceof Mesh)) return;
+        if (!(node instanceof Mesh) || key === "rack" && !node.name) return;
         const mesh = new Mesh(node.geometry, masks[channel]);
         if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
         mesh.matrixAutoUpdate = false;
@@ -108,7 +108,7 @@ export function makeSurface(key: SceneTarget | null, matte: Scene, masks: Shader
       }
       bounds.makeEmpty();
       for (const { source, mesh } of proxies) {
-        mesh.visible = !isSpeaker || visibleSpeakerPart(source, camera);
+        mesh.visible = key === "rack" ? source.visible : !isSpeaker || visibleSpeakerPart(source, camera);
         if (!mesh.visible) continue;
         source.updateWorldMatrix(true, false);
         if (!mesh.matrix.equals(source.matrixWorld)) {
@@ -118,8 +118,9 @@ export function makeSurface(key: SceneTarget | null, matte: Scene, masks: Shader
         if (!spec) continue;
         modelView.multiplyMatrices(camera.matrixWorldInverse, source.matrixWorld);
         projection.multiplyMatrices(camera.projectionMatrix, modelView);
-        box.copy(mesh.geometry.boundingBox!).applyMatrix4(projection);
-        bounds.union(box);
+        box.copy(mesh.geometry.boundingBox!);
+        if (key === "rack") box.max.x = box.min.x;
+        bounds.union(box.applyMatrix4(projection));
       }
       this.enabled = isSpeaker ? !bounds.isEmpty() : proxies.length > 0;
       if (!spec || !this.enabled) return;

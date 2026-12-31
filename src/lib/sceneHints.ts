@@ -1,6 +1,6 @@
 import { SCENE_HINTS, type SceneTarget } from "@/config/sceneHints";
 
-const destination = (key: SceneTarget) => key === "player" ? "record" : key === "rightSpeaker" ? "leftSpeaker" : key;
+const destination = (key: SceneTarget) => key === "player" || key === "cabinetPlayer" ? "record" : key === "rightSpeaker" ? "leftSpeaker" : key;
 
 export function createHintHistory(storage: () => Pick<Storage, "getItem" | "setItem">, name: string) {
   const used = new Set<string>();

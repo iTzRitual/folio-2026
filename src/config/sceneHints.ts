@@ -25,6 +25,12 @@ export const sceneTargets = {
   rightSpeaker: {
     names: ["RightSpeakerCase"], maskRoot: "RightSpeaker", channel: 4, point: [.55, .35], delay: .48,
   },
+  cabinetPlayer: {
+    names: ["Platter_FeltMat"], channel: 3, point: [.5, .5], delay: 0,
+  },
+  rack: {
+    names: ["Sleeve_folded_collection"], channel: 2, point: [.5, .55], delay: 1.36,
+  },
   sleeve: {
     names: ["RecordSleeve"], channel: 2, point: [.606, .535], delay: 1.26,
   },

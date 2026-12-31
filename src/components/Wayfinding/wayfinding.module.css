@@ -171,9 +171,8 @@
   .object[data-cabinet-rack] > span > span { display: none }
 }
 .object[data-cabinet-paper] > span { top: 76% }
-.object[data-cabinet-platter] > span { left: 69% }
-.object[data-cabinet-platter] > span::before { content: "[+]" }
-.object[data-cabinet-platter][data-album] > span::before { content: "[ ♫ ]" }
+.object[data-desk-rack] { z-index: 5 }
+.object[data-desk-rack] > span { display: none }
 .object:focus-visible > span { opacity: 0 }
 .object:focus-visible { background: #e4f6ff21; box-shadow: inset 0 0 0 1px #fffb }
 @media (hover: hover) and (pointer: fine) {

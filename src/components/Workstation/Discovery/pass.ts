@@ -11,7 +11,7 @@ export function createHintPass(portrait: boolean) {
   const matte = new Scene();
   const materials = newMasks();
   const ids = Object.keys(sceneTargets) as SceneTarget[];
-  const items = ids.filter(id => !portrait || id === "screen" || id === "deck" || id === "record" ||
+  const items = ids.filter(id => !portrait || id === "screen" || id === "deck" || id === "record" || id === "cabinetPlayer" ||
       id === "leftSpeaker" || id === "rightSpeaker")
     .map(id => makeSurface(id, matte, materials));
   const paper = makeSurface(null, matte, materials);

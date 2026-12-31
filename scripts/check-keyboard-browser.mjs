@@ -98,6 +98,7 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
       ...(mobile ? [] : ['[data-scene-item="panel"]', '[data-scene-item="keyboard"]', '[data-scene-item="player"]']),
       '[data-scene-item="deck"]', "[data-cv-cue]", "[data-studio-return]",
       mobile ? "[data-shelf-link]" : '[data-scene-item="sleeve"]',
+      ...(mobile ? [] : ["[data-desk-rack]"]),
       "[data-cabinet-paper]", "[data-cabinet-platter]", "[data-desk-cue]", "[data-side-cover]", "[data-cabinet-rack]",
       reader,
     ];

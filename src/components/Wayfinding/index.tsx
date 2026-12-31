@@ -220,10 +220,8 @@ export function Wayfinding({ room, framing }: Props) {
     <SceneAction ref={node => {
       player.current = node;
       contact?.player.attachCabinet(node);
-    }} data-cabinet-platter="" label={contact?.player.action ?? "Select vinyl to play"} aria-haspopup="dialog"
-      className={styles.object} hidden onClick={event => contact?.player.activate(event.currentTarget, !event.detail)}>
-      <span data-focus-anchor="" aria-hidden="true" />
-    </SceneAction>
+    }} item="cabinetPlayer" data-cabinet-platter="" label={contact?.player.action ?? "Select vinyl to play"} aria-haspopup="dialog"
+      className={styles.object} hidden onClick={event => contact?.player.activate(event.currentTarget, !event.detail)} />
     <SceneAction ref={cue} label={enterLabel} data-attached-caption="" className={styles.cue} data-cv-cue="c" style={hitArea}
       onFocus={focusCue} onPointerEnter={attract} onPointerMove={attract} onPointerLeave={release} onPointerCancel={release}
       hidden onClick={event => go("cabinet", !event.detail)}>

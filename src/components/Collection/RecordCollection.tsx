@@ -14,6 +14,7 @@ import { acquireRootScrollLock, rootScrollLock, type RootScrollLockLease } from 
 import { actionProjection, projectParts } from "../Workstation/actionProjection";
 import { SceneAction } from "../Workstation/SceneAction";
 import { sceneStops } from "../RecordContact/settleScroll";
+import { useSelection } from "../RecordContact/useSelection";
 import { Direction } from "../Wayfinding/Direction";
 import styles from "../Wayfinding/wayfinding.module.css";
 import { appleAlbum, catalogue, edition, featuredRecord, inFront, kineticEdition } from "./catalogue";
@@ -64,6 +65,7 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
   const host = frame?.contact?.musicHost;
   const { revealProgressRef, loopProgressRef } = useHeroTransition();
   const front = useRef<HTMLButtonElement>(null);
+  const featured = catalogue[useSelection()?.index ?? featuredRecord];
   const [rack] = useState(() => projectParts(catalogue.map(album => album.title), "minX"));
   const atRest = () => framing.current.active || cabinet?.ready;
   const reduced = usePrefersReducedMotion();
@@ -147,7 +149,7 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
     if (opened === candidate) opened.enter(source, keyboard);
     if (visited.current || requested) opened.skipHint();
     visited.current = true;
-    discovered.mark("sleeve");
+    if (el === button.current) discovered.mark("sleeve");
     dwell.current = Infinity;
     if (requested) opened.startAt(requested,true);
     setSession(opened);
@@ -253,8 +255,11 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
     const projected = !flat && scene && (desk || session?.returning)
       && sleeve.project(scene, camera, size.width, size.height);
     const rackButton = front.current;
-    const openFront = !!desk && !!cabinet?.ready && !!scene && !!rackButton && rack.project(scene, camera, size.width, size.height);
+    const cabinetView = !!cabinet?.ready;
+    const openFront = !!desk && !flat && !!scene && !!rackButton && rack.project(scene, camera, size.width, size.height) &&
+      (cabinetView || (rack.anchor.x + rack.anchor.width * .5) * size.width >= 44);
     if (openFront) {
+      if (rackButton.hasAttribute("data-desk-rack") !== !cabinetView) rackButton.toggleAttribute("data-desk-rack", !cabinetView);
       const { width, height } = rack.anchor;
       const inverse = 100 / (width * size.width) + " " + 100 / (height * size.height);
       if (rackButton.style.getPropertyValue("--inverse") !== inverse) rackButton.style.setProperty("--inverse", inverse);
@@ -269,6 +274,11 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
       if (node.hasAttribute("data-side-cover") !== !!cabinet?.ready) node.toggleAttribute("data-side-cover", !!cabinet?.ready);
       const { x, width } = sleeve.anchor;
       const link = flat || !projected || (x + width / 2) * size.width < 44;
+      const label = link ? "View my vinyl collection" : "View album · " + featured.title;
+      if (node.dataset.sceneAction !== label) {
+        node.dataset.sceneAction = label;
+        node.setAttribute("aria-label", label);
+      }
       if (desk && (link ? !node.hasAttribute("data-shelf-link") : !node.dataset.sceneItem)) {
         node.toggleAttribute("data-shelf-link", link);
         if (link) delete node.dataset.sceneItem;
@@ -396,10 +406,11 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
           if (event.pointerType !== "touch" && !hoverAt.current) hoverAt.current = performance.now();
         }}
         onPointerLeave={() => { hoverAt.current = 0; }}
-        onClick={event => show(event.currentTarget, !event.detail || event.currentTarget.matches(":focus-visible"))}>
+        onClick={event => show(event.currentTarget, !event.detail || event.currentTarget.matches(":focus-visible"),
+          event.currentTarget.hasAttribute("data-shelf-link") ? null : featured.id)}>
         <Direction label="Vinyl collection" />
       </SceneAction>, document.body)}
-      {createPortal(<SceneAction ref={front} hidden label="Browse records" data-cabinet-rack=""
+      {createPortal(<SceneAction ref={front} hidden label="View vinyl collection" item="rack" data-cabinet-rack=""
         className={styles.object} aria-haspopup="dialog" onFocus={prefetch}
         onClick={event => show(event.currentTarget, !event.detail)}>
         <span data-focus-anchor="" aria-hidden="true">[ VINYL<span> COLLECTION</span> ]</span>
