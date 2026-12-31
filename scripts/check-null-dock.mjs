@@ -528,6 +528,7 @@ export async function checkNullDock(devtools, sessionId, base, out) {
     const item = report.resizeTV = { before: await scene(), frames: [] };
     await activate("gaming");
     await play();
+    const initialBounds = (await snapshot()).bounds;
     for (const [width, height] of [[1280, 720], [1024, 768], [1920, 1080], item.before.viewport]) {
       const previous = await snapshot();
       await metrics(width, height, false);
@@ -538,6 +539,9 @@ export async function checkNullDock(devtools, sessionId, base, out) {
       const camera = await qa("camera()");
       const [x, y, w, h] = frame.bounds;
       assert.ok(Math.abs(2 * x + w - width) < 3 && Math.abs(2 * y + h - height) < 3, "Projection centered after resize");
+      if (width === item.before.viewport[0] && height === item.before.viewport[1]) {
+        assert.deepEqual(frame.bounds, initialBounds, "The same viewport must reproduce the original CRT framing");
+      }
       assert.ok(Math.abs((camera[1].x - camera[0].x) / w - .61) < .02, "Game follows the new lens");
       assert.equal(frame.screen, "menu");
       item.frames.push({ frame, camera });

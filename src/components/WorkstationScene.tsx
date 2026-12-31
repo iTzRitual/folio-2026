@@ -773,6 +773,13 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     if (action === "Close Folio-2026") closeWindow("safari");
   };
 
+  const placeSurface = (surface: THREE.Group, transform: { scale: number; y: number }, reveal: number) => {
+    const progress = portrait ? 1 : prefersReducedMotion ? reveal :
+      THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(reveal, CONFIG.workstation.CRT_MORPH_END, 1, 0, 1), 0, 1);
+    surface.scale.setScalar(THREE.MathUtils.lerp(transform.scale, 1, progress));
+    surface.position.y = THREE.MathUtils.lerp(transform.y, 0, progress);
+  };
+
   useFrame((_, delta) => {
     if (gaming.session || returnBridgeRef.current || isCaseStudyActive()) return;
     desktopController.update(delta, prefersReducedMotion, desktopPresentation);
@@ -973,15 +980,6 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     }
     view.updateMatrixWorld();
 
-    const surfaceProgress = prefersReducedMotion
-      ? reveal
-      : THREE.MathUtils.mapLinear(
-          reveal,
-          CONFIG.workstation.CRT_MORPH_END,
-          1,
-          0,
-          1,
-        );
     if (!capture.ready && reveal >= CONFIG.workstation.BROWSER_REVEAL_START) {
       if (!capturePendingRef.current) {
         capturePendingRef.current = true;
@@ -997,16 +995,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     if (surfaceGroupRef.current && capture.ready) {
       const transform = capture.desktop?.transform;
 
-      if (transform) {
-        const progress = handheld ? 1 : THREE.MathUtils.clamp(surfaceProgress, 0, 1);
-        const scale = THREE.MathUtils.lerp(transform.scale, 1, progress);
-        surfaceGroupRef.current.scale.setScalar(scale);
-        surfaceGroupRef.current.position.y = THREE.MathUtils.lerp(
-          transform.y,
-          0,
-          progress,
-        );
-      }
+      if (transform) placeSurface(surfaceGroupRef.current, transform, reveal);
       surfaceGroupRef.current.visible =
         returning === 0 && reveal >= CONFIG.workstation.BROWSER_REVEAL_START;
     }
@@ -1251,8 +1240,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     const revealVisible =
       revealProgressRef.current >= CONFIG.workstation.BROWSER_REVEAL_START;
     pageGroupRef.current.visible = !revealVisible;
-    surfaceGroupRef.current.scale.setScalar(portrait ? 1 : transform.scale);
-    surfaceGroupRef.current.position.y = portrait ? 0 : transform.y;
+    placeSurface(surfaceGroupRef.current, transform, workstationReveal(revealProgressRef.current, prefersReducedMotion));
     surfaceGroupRef.current.visible = revealVisible;
   }, 0.5);
 
