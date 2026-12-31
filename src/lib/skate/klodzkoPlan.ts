@@ -169,12 +169,13 @@ function westBoundary(z: number) {
   return west.at(near + (far - near) * t * t * (3 - 2 * t), z);
 }
 
-export const westRim: PlanPoint[] = [point(-hip.apron, 0)];
+const offset = (z: number) => bowl.apron.inset * z / depth - hip.apron;
+export const westRim: PlanPoint[] = [point(offset(0), 0)];
 for (let i = 0; i <= 48; i++) {
   const z = perimeterA + (perimeterB - perimeterA) * i / 48;
-  westRim.push(point(westBoundary(z) - hip.apron, z));
+  westRim.push(point(westBoundary(z) + offset(z), z));
 }
-westRim.push(point(-hip.apron, depth));
+westRim.push(point(offset(depth), depth));
 
 export function atDepth(path: readonly PlanPoint[], z: number) {
   let a = 0, b = path.length - 1;
@@ -195,9 +196,24 @@ export const returnWall: Profile = Array.from({ length: 41 }, (_, i) => {
 const landing = X(bowl.join), lip = X(bowl.join + bowl.apron.straight), endX = X(site.plaza.left);
 const side = X(bowl.apron.side);
 const apronCut: PlanPoint[] = [
-  [Z(depth), landing], [Z(bowl.apron.knee[1]), X(bowl.apron.knee[0])], [Z(bowl.front), side],
+  [Z(depth), landing + H(bowl.apron.inset)], [Z(bowl.apron.knee[1]), X(bowl.apron.knee[0])], [Z(bowl.front), side],
 ];
+const { rear: recess, apron } = bowl;
+const bowlRear: PlanPoint[] = Array.from({ length: apron.steps + 1 }, (_, i) => {
+  const t = i / apron.steps;
+  return point(recess.from + (recess.to - recess.from) * t, bowl.back + (recess.shelf - bowl.back) * t * t * (3 - 2 * t));
+});
+bowlRear.push(point(bowl.join, recess.end));
+export const bowlOuter: PlanPoint[] = [
+  point(bowl.left, bowl.back),
+  ...Array.from({ length: apron.steps + 1 }, (_, i) => {
+    const t = i / apron.steps;
+    return point(bowl.left + (apron.sweepEnd - bowl.left) * t * t * (2 - t), apron.sweepStart + (bowl.front - apron.sweepStart) * t);
+  }),
+];
+export const bowlEdge = (z: number) => atDepth(bowlOuter, z);
 export const bowlSeam: PlanPoint[] = [
+  ...bowlRear,
   ...westRim.map(([x, z]): PlanPoint => [landing + (x - westRim[0][0]), z]),
   ...apronCut.slice(1).map(([z, x]): PlanPoint => [x, z]),
 ];
@@ -223,9 +239,15 @@ export const apronProfile: Profile = stations.filter(x => x <= turn.at(-1)![1])
 
 export function outline(x: number, z: number) {
   const { desk } = SKATE_PARK;
-  if (z < origin.z) return z >= site.bounds.back && x >= desk.left + desk.sideBevel && x <= site.bounds.right;
+  if (z < origin.z) return onBowlReturn(x, z) ||
+    (z >= site.bounds.back && x >= desk.left + desk.sideBevel && x <= site.bounds.right);
   if (z > deckFront(x) || x > site.bounds.right) return false;
-  return x >= site.bounds.left - epsilon;
+  return x >= bowlEdge(z) - epsilon;
+}
+
+export function onBowlReturn(x: number, z: number) {
+  return x <= landing && x >= site.bounds.left - epsilon && z >= Z(bowl.back) && z < origin.z &&
+    x <= atDepth(bowlSeam, z) + epsilon;
 }
 
 export function clip(start: (u: number) => number, stop: (u: number) => number, axis: Ramp["axis"]): Bend {
@@ -270,7 +292,7 @@ export function stripBox(profile: Profile, bend: Bend) {
 }
 
 export const bowlBase: PlanPoint[] = [
-  [site.bounds.left, origin.z], [site.bounds.left, Z(bowl.front)], [side, Z(bowl.front)], [side, origin.z],
+  ...bowlOuter, [side, Z(bowl.front)], [side, origin.z], [landing, origin.z], ...bowlRear.slice().reverse(),
 ];
 
 export const boundary: PlanPoint[] = [

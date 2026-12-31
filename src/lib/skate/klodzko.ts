@@ -1,7 +1,7 @@
 import { addBowl } from "./bowl";
 import { SKATE_BOWL } from "@/config/skateBowl";
 import { KLODZKO as site } from "@/config/skateKlodzko";
-import { atDepth, clip, east, gallery, galleryStrips, H, join, megaLip, mini, nitroStrip, outline, pipe, radialBump, returnWall, streetlights, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
+import { atDepth, clip, east, gallery, galleryStrips, H, join, megaLip, mini, nitroStrip, onBowlReturn, outline, pipe, radialBump, returnWall, streetlights, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
 import { profileHeight, profileSegment } from "./course";
 import type { Bend, Course, Edge, PlanPoint, Point, Profile, Rail, Ramp } from "./course";
 
@@ -358,7 +358,7 @@ export function createKlodzko(): Course {
     ceiling: { ...site.bounds, left: X(site.alcove.wall), back: site.alcove.back,
       front: site.bounds.front + site.alcove.overrun, height: site.alcove.ceiling },
     fixtures: streetlights, gallery,
-    onTerrain: (x, z) => z >= origin.z || x >= ribbon.left ||
+    onTerrain: (x, z) => z >= origin.z || onBowlReturn(x, z) || x >= ribbon.left ||
       (x >= X(pipe.west) && z <= Z(mouthZ)) || (x >= X(rightToe) && z <= Z(mega.foot)),
     spawn: { x: X(site.spawn.x), z: Z(site.spawn.z), yaw: 0 },
     gaps: [{ name: "Kłodzko Three", left: X(start - stairs.count * stairs.tread), right: X(start),

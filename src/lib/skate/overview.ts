@@ -4,7 +4,7 @@ import { SKATE_BOWL } from "@/config/skateBowl";
 import { SKATE } from "@/config/skate";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
-import { H, X, Z } from "./klodzkoPlan";
+import { bowlBase, H, X, Z } from "./klodzkoPlan";
 import type { SkateBoard } from "./ride";
 import { BowlCamera } from "./pipeCamera";
 import { parkFrame, shellThickness, skylight } from "./pipePlan";
@@ -21,11 +21,10 @@ const center = new Vector3(centerX, 0, overview.center);
 const wall = new Vector3(bounds.left, overview.wallTop, bounds.back).sub(center);
 
 const limits = [
-  ...[X(SKATE_BOWL.left), X(SKATE_BOWL.apron.side)].flatMap(x =>
-    [0, SKATE_BOWL.front].flatMap(z => [
-      new Vector3(x, H(SKATE_BOWL.deck), Z(z)),
-      new Vector3(x, -SKATE_PARK.desk.thickness, Z(z)),
-    ])),
+  ...bowlBase.flatMap(([x, z]) => [
+    new Vector3(x, H(SKATE_BOWL.deck), z),
+    new Vector3(x, -SKATE_PARK.desk.thickness, z),
+  ]),
   ...[skylight.left, skylight.right].map(x =>
     new Vector3(parkFrame.x(x, skylight.z), skylight.centerY + skylight.radius + shellThickness(0), parkFrame.z(x, skylight.z))),
   new Vector3(bounds.right, -SKATE_PARK.desk.thickness, Z(depth)),

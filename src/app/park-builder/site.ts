@@ -1,6 +1,6 @@
 import {
   Color, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, PlaneGeometry, Scene, ShaderMaterial,
+  MeshStandardMaterial, PlaneGeometry, Scene, ShaderMaterial, Shape, ShapeGeometry, Vector2,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { bowlLanternModel } from "@/components/Skate/BowlLanternModel";
@@ -156,10 +156,9 @@ export function buildSite(refresh: () => void, separateBowl = false) {
   const surface = new MeshStandardMaterial({ color: KLODZKO.concrete.flat });
   box(flat, surface, 2 * edge, desk.thickness, origin.z - alcove.back,
     desk.right + edge, -desk.thickness / 2, (origin.z + alcove.back) / 2);
-  const [[west, back], , [east, front]] = bowlBase;
-  const fill = new Mesh(new PlaneGeometry(east - west, front - back), surface);
+  const footprint = new Shape(bowlBase.map(([x, z]) => new Vector2(x, -z)));
+  const fill = new Mesh(new ShapeGeometry(footprint), surface);
   fill.rotation.x = -Math.PI / 2;
-  fill.position.set((west + east) / 2, 0, (back + front) / 2);
   flat.add(fill);
   model.add(slab, flat, obstacles, workstation(park));
   for (const [i, geometry] of stages.entries()) obstacles.add(new Mesh(geometry, i < 4 ? concrete : pavement));

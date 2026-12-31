@@ -8,7 +8,7 @@ import { bowlStart } from "@/lib/skate/bowl";
 import { bowlField } from "@/lib/skate/bowlField";
 import { SkateCamera } from "@/lib/skate/camera";
 import { SkateGame } from "@/lib/skate/game";
-import { boundary, H, X, Z } from "@/lib/skate/klodzkoPlan";
+import { boundary, bowlBase, H } from "@/lib/skate/klodzkoPlan";
 import { createDeskCamera, createOverview } from "@/lib/skate/overview";
 import { createPark } from "@/lib/skate/park";
 import { parkFrame, pipeFrame, ribs, shellThickness, skylight } from "@/lib/skate/pipePlan";
@@ -145,7 +145,7 @@ for (const aspect of [320 / 940, 390 / 844, 16 / 9]) {
   const view = new PerspectiveCamera(aspect > 1 ? 50 : 75, aspect, .01, 100);
   createOverview()(view, world, 1);
   view.updateMatrixWorld();
-  for (const [px, pz] of [...boundary, [X(bowl.apron.side), Z(bowl.front)], [X(bowl.left), Z(bowl.front)]]) {
+  for (const [px, pz] of [...boundary, ...bowlBase]) {
     const p = sample.set(px, H(bowl.deck), pz).project(view);
     assert(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) < 1);
   }

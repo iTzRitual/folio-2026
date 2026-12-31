@@ -1,8 +1,9 @@
 import { SKATE_BOWL as bowl } from "@/config/skateBowl";
 import { KLODZKO as site } from "@/config/skateKlodzko";
+import { SKATE_PARK } from "@/config/skatePark";
 import { apronHeight, outlines } from "./alamosa";
 import { bowlField } from "./bowlField";
-import { apronFront, apronProfile, atDepth, bowlSeam, clip, H, stripBox, westRim, X, Z } from "./klodzkoPlan";
+import { apronFront, apronProfile, atDepth, bowlEdge, bowlOuter, bowlSeam, clip, H, stripBox, westRim, X, Z } from "./klodzkoPlan";
 import { bowlPoint, parkFrame } from "./pipePlan";
 import type { Edge, Point, Profile, Ramp } from "./course";
 
@@ -18,6 +19,7 @@ export function bowlStart(line: string | null) {
 function coping(ramp: Ramp, edges: Edge[]) {
   for (const [region, outline] of outlines.entries()) {
     const path = outline.map(([u, w]) => bowlPoint(u, w));
+    const [exitX, exitZ] = path.at(-1)!;
     let start = 0;
     while (start < path.length - 1) {
       const [x, z] = path[start], [nx, nz] = path[start + 1];
@@ -27,7 +29,9 @@ function coping(ramp: Ramp, edges: Edge[]) {
       let end = start + 1;
       while (end + 1 < path.length) {
         const [u, w] = path[end], [a, b] = path[end + 1];
-        if ((path[end + 1][index] - path[end][index]) * sign < .45 * Math.hypot(u - a, w - b)) break;
+        const nearExit = Math.hypot(exitX - u, exitZ - w) < SKATE_PARK.boardLength;
+        const alignment = nearExit ? Math.SQRT1_2 : .45;
+        if ((path[end + 1][index] - path[end][index]) * sign < alignment * Math.hypot(u - a, w - b)) break;
         end++;
       }
       const run = path.slice(start, end + 1);
@@ -49,12 +53,13 @@ function coping(ramp: Ramp, edges: Edge[]) {
 
 export function addBowl(ramps: Ramp[], edges: Edge[]) {
   const lip = H(deck), left = X(bowl.left), right = X(bowl.apron.side);
-  const profile: Profile = bowlSeam.map(([, z]) => [z, lip]);
+  const depths = new Set([...bowlSeam, ...bowlOuter].map(([, z]) => z));
+  const profile: Profile = Array.from(depths).sort((a, b) => a - b).map(z => [z, lip]);
   const seam = (z: number) => atDepth(bowlSeam, z);
   const ramp: Ramp = {
     axis: "z", kind: "bank", bowl: true, drop: 0, finish: "deck",
-    left, right, back: Z(0), front: Z(bowl.front),
-    profile, base: profile.map(() => 0), field: bowlField(), bend: clip(() => left, seam, "z"),
+    left, right, back: Z(bowl.back), front: Z(bowl.front),
+    profile, base: profile.map(() => 0), field: bowlField(), bend: clip(bowlEdge, seam, "z"),
   };
   ramps.push(ramp);
   coping(ramp, edges);

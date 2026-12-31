@@ -3,6 +3,7 @@ import { Color, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "
 import { klodzkoGeometry } from "@/components/Skate/KlodzkoGeometry";
 import { createSkylightGlass } from "@/components/Skate/SkylightGlass";
 import { SKATE } from "@/config/skate";
+import { BOARD_SHAPE } from "@/config/skateSupport";
 import { SKATE_BOWL as bowl } from "@/config/skateBowl";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { apronHeight, outlines } from "@/lib/skate/alamosa";
@@ -10,7 +11,8 @@ import { bowlStart } from "@/lib/skate/bowl";
 import { lineFrame, makeGrindLines } from "@/lib/skate/edges";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import { BoardHull } from "@/lib/skate/hull";
-import { atDepth, bowlSeam, deckFront, H, X, Z } from "@/lib/skate/klodzkoPlan";
+import { atDepth, bowlBase, bowlEdge, bowlOuter, bowlSeam, deckFront, H, outline, X, Z } from "@/lib/skate/klodzkoPlan";
+import { bowlLanterns } from "@/lib/skate/bowlLanterns";
 import { createPark } from "@/lib/skate/park";
 import { bowlPoint, parkFrame, pipeFrame, ribs, skylight } from "@/lib/skate/pipePlan";
 import { supportPose } from "@/lib/skate/support";
@@ -46,10 +48,11 @@ for (const line of Object.keys(bowl.starts)) {
   near(run.board.y, park.groundHeight(start.x, start.z));
   near(run.board.heading, start.yaw);
 }
-assert(park.supported(X(bowl.left + .02), Z(bowl.front - .02)));
+assert(park.supported(X(bowl.apron.sweepEnd + .02), Z(bowl.front - .02)));
 assert(park.supported(X(bowl.join + .02), Z(16)));
+const apronStart = atDepth(bowlSeam, Z(KLODZKO.depth));
 for (let i = 1; i < 160; i++) {
-  const x = X(bowl.join + (KLODZKO.plaza.left - bowl.join) * i / 160);
+  const x = apronStart + (X(KLODZKO.plaza.left) - apronStart) * i / 160;
   const limit = deckFront(x);
   assert(park.supported(x, limit - H(.002)));
   assert(!park.supported(x, limit + H(.002)));
@@ -74,16 +77,29 @@ for (let i = 0; i < indices.length; i += 3) {
   area += patch;
   if (i % 39 === 0) near(field.height((a.x + b.x + c.x) / 3, (a.z + b.z + c.z) / 3), (a.y + b.y + c.y) / 3);
 }
+const patch = [...bowlOuter, ...bowlSeam.slice().reverse()];
 let footprint = 0;
-for (let i = 1; i < bowlSeam.length; i++) {
-  const [a, u] = bowlSeam[i - 1], [b, v] = bowlSeam[i];
-  footprint += ((a + b) / 2 - X(bowl.left)) * (v - u);
+for (let i = 0; i < patch.length; i++) {
+  const [a, u] = patch[i], [b, v] = patch[(i + 1) % patch.length];
+  footprint += (u * b - v * a) / 2;
 }
 near(area / (unit * unit), footprint / (unit * unit), 1e-5);
+for (const [x, z] of bowlBase) {
+  assert(x < park.cabinet.left || x > park.cabinet.right || z > park.cabinet.front);
+}
+for (const { x, z, mount } of bowlLanterns) {
+  const at = (u: number) => outline(X(x + u * Math.cos(mount)), Z(z - u * Math.sin(mount)));
+  assert(!at(0));
+  assert(at(.4));
+}
 for (const path of outlines) for (const [u, w] of path) {
   const [x, z] = bowlPoint(u, w);
-  assert(x > X(bowl.left + bowl.finish.rim) && x < atDepth(bowlSeam, z) - H(bowl.finish.rim));
-  assert(z > Z(bowl.finish.rim) && z < Z(bowl.front - bowl.finish.rim));
+  assert(x > bowlEdge(z) + H(bowl.finish.rim) && x < atDepth(bowlSeam, z) - H(bowl.finish.rim));
+  assert(z > Z(bowl.back + bowl.finish.rim) && z < Z(bowl.front - bowl.finish.rim));
+  for (let k = 0; k < 16; k++) {
+    const angle = k * Math.PI / 8;
+    assert(outline(x + H(bowl.finish.rim) * Math.cos(angle), z + H(bowl.finish.rim) * Math.sin(angle)));
+  }
   near(pipeFrame.x(x, z), skylight.x + H(u));
   near(pipeFrame.z(x, z), skylight.z + H(w));
 }
@@ -93,7 +109,8 @@ for (const { ramp, faces } of park.terrain!.surfaces) {
   for (const { x, z, dx, dz, length } of faces) {
     const midX = x + dx * length / 2, midZ = z + dz * length / 2;
     const edge = deckFront(midX);
-    assert(Math.min(Math.abs(midX - park.bounds.left), Math.abs(midZ - Z(0)), Math.abs(edge - midZ)) < 1e-6,
+    const rear = midZ < Z(0) ? Math.min(Math.abs(midX - atDepth(bowlSeam, midZ)), Math.abs(midZ - Z(bowl.back))) : Infinity;
+    assert(Math.min(Math.abs(midX - bowlEdge(midZ)), Math.abs(midZ - Z(0)), Math.abs(edge - midZ), rear) < 1e-6,
       `Hidden wall at ${(midX - X(0)) / unit}, ${(midZ - Z(0)) / unit}`);
   }
 }
@@ -111,9 +128,10 @@ for (const [i, rib] of ribs.entries()) {
     near(pane.distance, skylight.radius, H(.001));
   }
 }
-for (let u = bowl.left + .33; u < bowl.apron.side; u += 1.143) for (let w = .347; w < bowl.front; w += 1.149) {
+for (let u = bowl.left + .33; u < bowl.apron.side; u += 1.143) for (let w = bowl.back + .347; w < bowl.front; w += 1.149) {
   const x = X(u), z = Z(w);
-  if (x > atDepth(bowlSeam, z)) continue;
+  if (x < bowlEdge(z) || x > atDepth(bowlSeam, z)) continue;
+  assert(park.supported(x, z));
   const axial = pipeFrame.x(x, z);
   ray.set(new Vector3(x, 1, z), new Vector3(0, -1, 0));
   const hit = ray.intersectObjects([slab, concrete]).find(({ point }) =>
@@ -168,6 +186,7 @@ for (const path of outlines) {
 }
 let length = 0;
 for (const line of makeGrindLines(park).filter(line => line.ramp?.field)) {
+  assert(line.length >= BOARD_SHAPE.front - BOARD_SHAPE.rear);
   length += line.length;
   for (const [s, cross] of line.trace!) {
     const frame = lineFrame(line, s);
@@ -216,7 +235,7 @@ for (const sign of [-1, 1]) {
 const hull = new BoardHull();
 for (const lane of [1.2, 6.6, 7.35, 8.2, 13.7, 14.3, 16, 20]) for (const sign of [-1, 1]) {
   const seam = (atDepth(bowlSeam, Z(lane)) - X(0)) / unit;
-  const west = seam - (lane >= 13 ? .24 : 1.2), east = Math.min(1.14, seam + 1.8);
+  const west = seam - (lane >= 6 && lane <= 15 ? .48 : 1.2), east = Math.min(1.14, seam + (lane === 8.2 ? .95 : 1.6));
   const { game, b } = run(X(sign < 0 ? east : west), Z(lane), sign < 0 ? Math.PI : 0, .38);
   const end = X(sign < 0 ? west : east);
   for (let i = 0; sign * (b.x - end) < 0 && i < 270; i++) {

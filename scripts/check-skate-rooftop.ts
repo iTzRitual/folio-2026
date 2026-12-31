@@ -27,7 +27,11 @@ assert.equal(galleryStrips[1].front, front);
 assert.equal(back, KLODZKO.alcove.back);
 assert.equal(top, H(13.25));
 assert.equal(right, X(KLODZKO.mega.left));
-assert(!park.ramps.some(r => r.back < Z(0) - 1e-8 && r.left < left - 1e-8));
+assert(!park.ramps.some(r => !r.bowl && r.back < Z(0) - 1e-8 && r.left < left - 1e-8));
+for (const ramp of park.ramps) {
+  if (!ramp.bowl || ramp.back >= Z(0)) continue;
+  for (const [z] of ramp.profile) if (z < Z(0)) assert(ramp.bend!.rows(z).every(([x]) => x < park.cabinet.right));
+}
 assert.equal(galleryReveal(board), 0);
 assert.equal(galleryReveal({ x: gallery.x, y: bottom - .001, z: gallery.z }), 0);
 assert.equal(galleryReveal({ x: gallery.x, y: top, z: gallery.z }), 1);

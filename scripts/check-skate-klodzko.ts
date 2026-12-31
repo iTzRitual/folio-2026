@@ -53,7 +53,8 @@ for (const x of [-.61, -.2, .14, .5, 1]) {
 }
 near((X(35) - X(0)) / (Z(14) - Z(0)), 2.5);
 assert.equal(park.boosts.length, 3);
-assert(park.ramps.every(ramp => (ramp.back >= Z(0) - 1e-8 || ramp.left >= X(ramp.base[0] ? KLODZKO.gallery.left : pipe.west) - 1e-8) &&
+assert(park.ramps.every(ramp => (ramp.back >= Z(ramp.bowl ? SKATE_BOWL.back : 0) - 1e-8 ||
+  ramp.left >= X(ramp.base[0] ? KLODZKO.gallery.left : pipe.west) - 1e-8) &&
   ramp.front <= Z(ramp.bowl ? SKATE_BOWL.front : KLODZKO.depth) + 1e-8));
 assert.deepEqual(park.rails.map(rail => rail.name), ["Flat Rail", "Pad Rail", "A-Frame Rail", "Down Rail"]);
 assert(park.supported(X(-1), Z(.2)));
@@ -72,7 +73,9 @@ for (const [x, z, y] of [
 for (let i = 0; i <= 24; i++) {
   const [x, z] = west.last(hip.run + hip.padDepth, hip.pad[0] + (hip.pad[1] - hip.pad[0]) * i / 24);
   const outside = atDepth(westRim, z);
-  assert(x - outside > 2 * SKATE_PARK.boardLength);
+  const laneEdge = x - 2 * SKATE_PARK.boardLength;
+  assert(park.supported(laneEdge, z));
+  near(park.groundHeight(laneEdge, z), H(hip.height));
   for (const along of [.08, .5, .92]) {
     const lane = outside + (x - outside) * along;
     assert(park.supported(lane, z));

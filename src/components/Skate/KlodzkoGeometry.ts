@@ -142,8 +142,11 @@ function slab(model: Model, separated: boolean) {
   const skirt = bowlBase.map(p => vertex(p, 0));
   const base = bowlBase.map(p => vertex(p, height));
   model.walls(skirt, base, paint.base, internal);
-  model.quad(bottom[0], bottom[1], base[2], base[3], paint.base);
-  model.quad(base[0], base[3], base[2], base[1], paint.base);
+  model.quad(bottom[0], bottom[1], bottom[1].clone().setY(height), bottom[0].clone().setY(height), paint.base);
+  const floor = base.map(v => model.add(v, paint.base));
+  for (const [a, b, c] of ShapeUtils.triangulateShape(base.map(p => new Vector2(p.x, p.z)), [])) {
+    model.triangle(floor[a], floor[b], floor[c]);
+  }
 }
 
 function trimmed(model: Model, ramp: Ramp, ring: Vector3[]) {
@@ -207,8 +210,9 @@ function surface(model: Model, ramp: Ramp, floor = 0, joins: Ramp[] = []) {
       model.triangle(ids[triangles[i]], ids[triangles[i + 1]], ids[triangles[i + 2]]);
     }
     buildSkylight(model, ids, pipeEdges);
-    return model.walls(ring, ring.map(v => v.clone().setY(floor)), paint.wall,
-      (a, b) => a.x !== ramp.left && b.x !== ramp.left);
+    const edge = bowlBase.map(p => vertex(p, deck));
+    return model.walls(edge, edge.map(v => v.clone().setY(floor)), paint.wall,
+      (a, b) => (a.x === ramp.right && b.x === ramp.right) || (a.z === site.origin.z && b.z === site.origin.z));
   }
   const ids = rows.map(row => row.map(v => model.add(v, color,
     ramp.blendFloor ? MathUtils.lerp(shade, 1, MathUtils.smoothstep(v.y, 0, H(falloff))) : 1)));
@@ -273,7 +277,7 @@ export function klodzkoGeometry(course: Course, separateBowl = false) {
   const joins = course.ramps.filter(ramp => ramp.transition?.crossSlope);
   for (const ramp of course.ramps) {
     if (alamosa && ramp.bowl) {
-      if (ramp.field) surface(alamosa, ramp);
+      surface(alamosa, ramp);
       continue;
     }
     if (course.gallery && ramp.base[0] === course.gallery.top) surface(rooftop, ramp, course.gallery.top);

@@ -1,13 +1,13 @@
 import { ShapeUtils, Vector2, Vector3 } from "three";
 import { SKATE_BOWL as bowl } from "@/config/skateBowl";
 import { apronHeight, bedHeight, outlines, sweep } from "./alamosa";
-import { bowlSeam, H, X, Z } from "./klodzkoPlan";
+import { bowlOuter, bowlSeam, H } from "./klodzkoPlan";
 import { bowlPoint, pipeFrame, skylight } from "./pipePlan";
 import type { PlanPoint } from "./course";
 
 const { sections, extension, grid } = bowl;
 const corner: PlanPoint[] = [
-  [X(bowl.left), Z(0)], [X(bowl.left), Z(bowl.front)], ...bowlSeam.slice().reverse(),
+  ...bowlOuter, ...bowlSeam.slice().reverse(),
 ].map(([x, z]) => [(pipeFrame.x(x, z) - skylight.x) / H(1), (pipeFrame.z(x, z) - skylight.z) / H(1)]);
 
 export function bowlMesh() {
