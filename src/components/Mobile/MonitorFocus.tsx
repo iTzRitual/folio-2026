@@ -20,12 +20,13 @@ export function MonitorFocus({ framing, onFocus }: {
   const width = mobileMonitorWidth(size.width / size.height, false);
   const enter = useRef<HTMLButtonElement>(null);
   const leave = useRef<HTMLButtonElement>(null);
+  const keyboard = useRef<"enter" | "return" | null>(null);
   useEffect(() => {
     const exit = (event: KeyboardEvent) => {
       if (!gaming.session && !event.defaultPrevented && event.key === "Escape") onFocus(false);
     };
     const outside = (event: MouseEvent) => {
-      if (gaming.session || !framing.current.focused || event.target instanceof Element && event.target.closest("button, a, label, input")) return;
+      if (gaming.session || !framing.current.focused || event.target instanceof Element && event.target.closest("button, a, label, input, select, dialog")) return;
       const offset = (event.clientY - innerHeight / 2) / (innerWidth * mobileMonitorWidth(innerWidth / innerHeight, true)) - desk.FOCUS_Y;
       if (offset < -.56 || offset > .78) onFocus(false);
     };
@@ -43,7 +44,18 @@ export function MonitorFocus({ framing, onFocus }: {
     const hideEnter = !visible || lens.focused || lens.zoom > 0;
     const hideLeave = !visible || !lens.focused;
     if (enter.current && enter.current.hidden !== hideEnter) enter.current.hidden = hideEnter;
-    if (leave.current && leave.current.hidden !== hideLeave) leave.current.hidden = hideLeave;
+    if (leave.current && leave.current.hidden !== hideLeave) {
+      leave.current.hidden = hideLeave;
+      if (!hideLeave && keyboard.current === "enter") {
+        leave.current.focus({ preventScroll: true });
+        keyboard.current = "return";
+      }
+    }
+    if (keyboard.current === "return" && !hideEnter) {
+      enter.current?.focus({ preventScroll: true });
+      keyboard.current = null;
+    }
+    if (!lens.active && !gaming.session) keyboard.current = null;
   }, .1);
   return (
     <Html calculatePosition={origin} wrapperClass="workstation-control-overlay" zIndexRange={[3, 3]}>
@@ -56,7 +68,9 @@ export function MonitorFocus({ framing, onFocus }: {
         className="absolute left-[50vw] -translate-x-1/2 -translate-y-1/2 cursor-zoom-in rounded-lg focus-visible:outline-2 focus-visible:outline-white"
         onClick={event => {
           event.stopPropagation();
-          if (framing.current.active) onFocus(true);
+          if (!framing.current.active) return;
+          keyboard.current = event.detail ? null : "enter";
+          onFocus(true);
         }} />
       <button ref={leave} hidden type="button" aria-label="Back to desk"
         className="absolute left-[50vw] flex h-11 -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full border border-white/25 bg-black/55 px-5 text-sm font-medium whitespace-nowrap text-white backdrop-blur-md"

@@ -11,6 +11,7 @@ import { Wayfinding } from "./Wayfinding";
 import { RecordCollection } from "./Collection/RecordCollection";
 import { SpeakerControls } from "./Workstation/SpeakerControls";
 import { DeskFocus } from "./Workstation/DeskFocus";
+import { MonitorKeyboard } from "./Workstation/MonitorKeyboard";
 import { SceneHints } from "./Workstation/Discovery/SceneHints";
 import { discovered } from "@/lib/sceneHints";
 import { PhoneReveal } from "./Mobile/PhoneReveal";
@@ -1489,6 +1490,10 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
             if (desktopController.activeApp) animateWindowTo(desktopController.activeApp, 1);
           }} />
       )}
+      <MonitorKeyboard framing={framing} portrait={portrait} panel={panelOpen} monitor={monitorState}
+        desktop={desktopController} capture={capture} sources={sourceManifestRef} open={switchToApp} playClips={playClips}
+        minimize={app => animateWindowTo(app, 1)} close={closeWindow} onSignal={syncPlayStationSignal}
+        onTheme={() => setTheme(theme === "Light" ? "Dark" : "Light")} />
       <group ref={pageGroupRef}>
         <HiddenOverlayRoot value={hiddenOverlayRoot}>
           <Suspense fallback={null}>{children}</Suspense>

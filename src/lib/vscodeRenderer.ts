@@ -1047,6 +1047,13 @@ export function restoreVSCodeSession(
   drawVSCodeRenderer(renderer);
 }
 
+function expandAncestors(renderer: VSCodeRenderer, path: string) {
+  const parts = path.split("/");
+  for (let index = 1; index < parts.length; index += 1) {
+    renderer.expanded.add(parts.slice(0, index).join("/"));
+  }
+}
+
 export function setVSCodeSources(
   renderer: VSCodeRenderer,
   manifest: SourceManifest,
@@ -1065,13 +1072,7 @@ export function setVSCodeSources(
         : manifest.files[0]?.path ?? null;
   renderer.selectedPath = preferredPath;
 
-  if (preferredPath) {
-    const parts = preferredPath.split("/");
-    for (let index = 1; index < parts.length; index += 1) {
-      renderer.expanded.add(parts.slice(0, index).join("/"));
-    }
-  }
-
+  if (preferredPath) expandAncestors(renderer, preferredPath);
   renderer.rows = flattenTree(renderer.root, renderer.expanded);
   drawVSCodeRenderer(renderer);
 }
@@ -1245,6 +1246,45 @@ export function updateVSCodeHover(
   drawVSCodeRenderer(renderer);
 }
 
+function openFile(renderer: VSCodeRenderer, path: string) {
+  renderer.selectedPath = path;
+  renderer.showFiles = false;
+  renderer.editorScrollY = 0;
+  renderer.editorScrollX = 0;
+}
+
+export function revealSourceFile(renderer: VSCodeRenderer, path: string) {
+  if (!findFile(renderer.root, path)?.file) return;
+  expandAncestors(renderer, path);
+  renderer.rows = flattenTree(renderer.root, renderer.expanded);
+  const metrics = getMetrics(renderer);
+  const row = renderer.rows.findIndex(item => item.node.path === path);
+  const visible = (metrics.treeBottom - metrics.treeTop) / metrics.treeRowHeight;
+  renderer.treeScroll = Math.min(row, Math.max(renderer.treeScroll, row + 1 - visible));
+  clampTreeScroll(renderer, metrics);
+  openFile(renderer, path);
+  drawVSCodeRenderer(renderer);
+}
+
+export function scrollSourceFile(renderer: VSCodeRenderer, key: string) {
+  const metrics = getMetrics(renderer);
+  const page = Math.max(1, Math.floor((metrics.codeBottom - metrics.codeTop) / metrics.codeLineHeight) - 1);
+  switch (key) {
+    case "ArrowUp": renderer.editorScrollY--; break;
+    case "ArrowDown": renderer.editorScrollY++; break;
+    case "PageUp": renderer.editorScrollY -= page; break;
+    case "PageDown": renderer.editorScrollY += page; break;
+    case "Home": renderer.editorScrollY = renderer.editorScrollX = 0; break;
+    case "End": renderer.editorScrollY = Number.MAX_SAFE_INTEGER; break;
+    case "ArrowLeft": renderer.editorScrollX -= metrics.codeFontSize * 2; break;
+    case "ArrowRight": renderer.editorScrollX += metrics.codeFontSize * 2; break;
+    default: return false;
+  }
+  renderer.showFiles = false;
+  drawVSCodeRenderer(renderer);
+  return true;
+}
+
 export function handleVSCodeClick(
   renderer: VSCodeRenderer,
   x: number,
@@ -1275,10 +1315,7 @@ export function handleVSCodeClick(
     renderer.rows = flattenTree(renderer.root, renderer.expanded);
     clampTreeScroll(renderer, metrics);
   } else {
-    renderer.selectedPath = row.node.path;
-    renderer.showFiles = false;
-    renderer.editorScrollY = 0;
-    renderer.editorScrollX = 0;
+    openFile(renderer, row.node.path);
   }
 
   drawVSCodeRenderer(renderer);
