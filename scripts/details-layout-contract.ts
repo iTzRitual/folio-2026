@@ -1,6 +1,6 @@
 import { projectScroll } from "../src/lib/projectScroll";
 import { CONFIG } from "../src/config/constants";
-import { achievementsData, educationData, bioVariants, experienceData, projectsData, type BioVariant } from "../src/data/content";
+import { achievementsData, educationData, bioVariants, experienceData, projectsData, skillsData, type BioVariant } from "../src/data/content";
 import {
   DETAILS_SECTION_CONTENT,
   DETAILS_SECTION_HEADINGS,
@@ -9,6 +9,7 @@ import {
   type DetailsListSectionKey,
 } from "../src/data/detailsContent";
 import { calculateDetailsLayout, type DetailsLayout } from "../src/lib/detailsLayout";
+import { keyboard } from "../src/lib/toolkitLayout";
 import { measureTextWidth } from "../src/lib/textMetrics";
 
 export const detailsLayoutViewports = [
@@ -68,18 +69,27 @@ export function checkDetailsLayout(fontsReady = false) {
         assert(DETAILS_SECTION_HEADINGS[key].length > 0, `${key} has a heading`);
       }
       for (const key of Object.keys(DETAILS_SECTION_CONTENT) as DetailsListSectionKey[]) {
-        if (key === "skills") {
-          assert(layout.sectionLines.skills.length === 0, "Hidden skills have no visible copy");
-          assert(layout.sections.skills.headingY === layout.sections.skills.bottomY, "Hidden skills take no height");
-          continue;
-        }
         assert(layout.sectionLines[key].length > 0, `${key} preserves its copy`);
       }
-      const order = viewportWidth <= 900 ? DETAILS_SECTION_KEYS.filter(key => key !== "skills") : WIDE_STACKED_SECTION_KEYS;
+      const { tools, sections: { skills } } = layout;
+      assert(Math.abs(skills.bottomY - skills.bodyY - tools.height) < .001, "Skills reserve one stable block");
+      assert(tools.pad.width > 0 && tools.pad.width <= layout.bodyMaxWidth, "Keys fit the column");
+      assert(tools.content.length === skillsData.length && tools.content.length === keyboard.keys.length, "Every key has copy");
+      for (const [i, runs] of tools.content.entries()) {
+        const { focus, line } = skillsData[i];
+        assert(runs[0].text === focus && runs.slice(1).map(run => run.text).join(" ") === line, focus + " keeps its copy");
+        for (const run of runs) {
+          const width = measureTextWidth(run.text, run.size, CONFIG.toolkit.TRACK, fontsReady);
+          assert(run.x >= tools.pad.width || run.y >= tools.pad.height, focus + " clears the keyboard");
+          assert(run.x + width <= layout.bodyMaxWidth + .01, focus + " fits the column");
+          assert(run.y + run.size <= tools.height + .01, focus + " clears Education");
+        }
+      }
+      const order = DETAILS_SECTION_KEYS;
       for (let index = 1; index < order.length; index++) {
         assert(layout.sections[order[index]].headingY > layout.sections[order[index - 1]].bottomY, `${order[index]} clears the previous section`);
       }
-      const detailsBottom = Math.max(...WIDE_STACKED_SECTION_KEYS.map(key => layout.sections[key].bottomY), layout.sections.skills.bottomY);
+      const detailsBottom = Math.max(...WIDE_STACKED_SECTION_KEYS.map(key => layout.sections[key].bottomY));
       assert(layout.sections.bio.headingY > detailsBottom, "Bio reads as a separate screen");
       assert(layout.bioImageWidth > 0 && layout.bioImageHeight > 0 && layout.bio.lines.length > 0, "Bio retains its image and copy");
       assert(layout.bio.lines.map(line => line.text).join(" ") === bioVariants[bioVariant].join(" ").replaceAll("\n", " "), "All biography words survive wrapping");
@@ -101,9 +111,7 @@ export function checkDetailsLayout(fontsReady = false) {
         const { projects, experience, achievements } = layout.sections;
         const pitch = layout.projectLineHeight;
         assert(projects.headingY > experience.bottomY, "Experience clears the project preview");
-        if (stage.compact) {
-          assert(layout.sections.skills.headingY === projects.headingY, "A hidden section inserts no mobile gap");
-        } else {
+        if (!stage.compact) {
           const spacing = layout.headingFontSize * CONFIG.detailsLayout.SECTION_GAP_MULT;
           assert(Math.abs(projects.headingY - experience.bottomY - spacing) < .001, "Projects follow Experience by one section gap");
         }

@@ -21,6 +21,7 @@ type SceneMotionContextValue = {
   pointerRef: MutableRefObject<Vector2>;
   pointerVelocityRef: MutableRefObject<Vector2>;
   pointerIntensityRef: MutableRefObject<number>;
+  pointerGainRef: MutableRefObject<number>;
   scrollVelocityRef: MutableRefObject<number>;
   scrollSpeedRef: MutableRefObject<number>;
 };
@@ -49,6 +50,7 @@ export function SceneMotionProvider({ children }: { children: ReactNode }) {
   const previousPointerRef = useRef(new Vector2(0.5, 0.5));
   const pointerVelocityRef = useRef(new Vector2());
   const pointerIntensityRef = useRef(0);
+  const pointerGainRef = useRef(1);
   const previousScrollYRef = useRef<number | null>(null);
   const targetScrollVelocityRef = useRef(0);
   const scrollVelocityRef = useRef(0);
@@ -59,6 +61,7 @@ export function SceneMotionProvider({ children }: { children: ReactNode }) {
       pointerRef,
       pointerVelocityRef,
       pointerIntensityRef,
+      pointerGainRef,
       scrollVelocityRef,
       scrollSpeedRef,
     }),

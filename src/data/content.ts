@@ -386,17 +386,39 @@ export const DEFAULT_BIO_VARIANT: BioVariant = "narrative";
 export const bioData = bioVariants[DEFAULT_BIO_VARIANT];
 
 export const skillsData = [
-    "Visual Design",
-    "UI/UX Design",
-    "React",
-    "React Native",
-    "Three.js",
-    "React Three Fiber",
-    "GSAP",
-    "Blender",
-    "JavaScript",
-    "TypeScript",
-    "Liquid",
-    "Figma",
-    "After Effects",
+    {
+        label: "Web",
+        focus: "Frontend development",
+        line: "Frontend is my home base. I build e-commerce sites and full-stack web apps. My work also spans design, mobile and 3D.",
+    },
+    {
+        label: "Design",
+        focus: "Interface design",
+        line: "I turn conversations with clients into prototypes they can click through before we start building.",
+    },
+    {
+        label: "Mobile",
+        focus: "Mobile apps",
+        line: "I build apps for iOS and Android, from the screens you tap to the logic that keeps your data in sync.",
+    },
+    {
+        label: "3D",
+        focus: "Interactive 3D",
+        line: "I use light, materials and motion to give 3D objects a sense of weight, whether you’re watching an animation or moving them yourself.",
+    },
+    {
+        label: "Video",
+        focus: "Video editing",
+        line: "I used to cut gameplay to music. I edit less often now, but that sense of rhythm still shapes how my work feels.",
+    },
+    {
+        label: "Tools",
+        focus: "Custom tools",
+        line: "I ask clients what they wish their software could do. Then I build it.",
+    },
+    {
+        label: "AI",
+        focus: "Applied AI",
+        line: "I use AI every day to explore ideas and write code. I also build it into custom tools and the software teams already use.",
+    },
 ] as const;

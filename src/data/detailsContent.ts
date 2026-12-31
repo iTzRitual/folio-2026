@@ -7,13 +7,11 @@ import {
   skillsData,
 } from "@/data/content";
 
-export const SHOW_SKILLS = false;
-
 export const DETAILS_SECTION_KEYS = [
   "experience",
-  "skills",
   "projects",
   "achievements",
+  "skills",
   "education",
   "courses",
   "bio",
@@ -46,10 +44,6 @@ export const DETAILS_SECTION_CONTENT = {
     heading: "Experience",
     wideLines: experienceLines,
   },
-  skills: {
-    heading: "Skills",
-    wideLines: SHOW_SKILLS ? skillsData : [],
-  },
   projects: {
     heading: "Featured Projects",
     wideLines: projectsData.map((item) => item.name),
@@ -57,6 +51,10 @@ export const DETAILS_SECTION_CONTENT = {
   achievements: {
     heading: "Recognition",
     wideLines: achievementsData.map((item) => item.name),
+  },
+  skills: {
+    heading: "What can I do?",
+    wideLines: skillsData.map((item) => item.focus),
   },
   education: {
     heading: "Education",
@@ -70,9 +68,9 @@ export const DETAILS_SECTION_CONTENT = {
 
 export const DETAILS_SECTION_HEADINGS: Record<DetailsSectionKey, string> = {
   experience: DETAILS_SECTION_CONTENT.experience.heading,
-  skills: DETAILS_SECTION_CONTENT.skills.heading,
   projects: DETAILS_SECTION_CONTENT.projects.heading,
   achievements: DETAILS_SECTION_CONTENT.achievements.heading,
+  skills: DETAILS_SECTION_CONTENT.skills.heading,
   education: DETAILS_SECTION_CONTENT.education.heading,
   courses: DETAILS_SECTION_CONTENT.courses.heading,
   bio: "About me",
@@ -82,6 +80,7 @@ export const WIDE_STACKED_SECTION_KEYS = [
   "experience",
   "projects",
   "achievements",
+  "skills",
   "education",
   "courses",
 ] as const satisfies readonly DetailsListSectionKey[];

@@ -165,3 +165,18 @@ p .block-line-wrapper {
 }
 
 .mobile-study button { font-weight: 800; }
+
+[data-pad] button {
+  position: absolute;
+  cursor: pointer;
+  touch-action: manipulation;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  border-radius: 12%;
+  pointer-events: auto;
+}
+[data-pad] button:focus-visible {
+  outline: 2px solid #58adff;
+  outline-offset: -2px;
+}

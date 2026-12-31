@@ -1,3 +1,4 @@
+import { DETAILS_SECTION_KEYS } from "@/data/detailsContent";
 import type { DetailsLayout } from "./detailsLayout";
 import { scrollTimeline } from "./scrollLoop";
 
@@ -6,8 +7,6 @@ export interface ReadingPage {
   height: number;
   layout: DetailsLayout;
 }
-
-const keys = ["experience", "projects", "achievements", "education", "courses", "bio"] as const;
 
 function lineOffset(lines: string[], next: string[], line: number) {
   const count = (text: string) => text.replace(/\s/g, "").length;
@@ -43,10 +42,10 @@ export function readingPosition(from: ReadingPage, to: ReadingPage, y: number, a
   }
   const interpolate = (start: number, end: number, target: number, limit: number) =>
     b.transition + target + (limit - target) * (at - start) / Math.max(1, end - start);
-  for (const [i, key] of keys.entries()) {
+  for (const [i, key] of DETAILS_SECTION_KEYS.entries()) {
     const section = old.sections[key];
     const dest = next.sections[key];
-    const following = keys[i + 1];
+    const following = DETAILS_SECTION_KEYS[i + 1];
     const end = following ? old.sections[following].headingY : old.overflow;
     const limit = following ? next.sections[following].headingY : next.overflow;
     if (at >= end) continue;
@@ -73,7 +72,7 @@ export function readingPosition(from: ReadingPage, to: ReadingPage, y: number, a
         ? interpolate(section.bodyY, lower, dest.bodyY, target)
         : interpolate(lower, section.bottomY, target, dest.bottomY);
     }
-    if (key === "achievements" && at < section.bottomY) {
+    if ((key === "achievements" || key === "skills") && at < section.bottomY) {
       return interpolate(section.bodyY, section.bottomY, dest.bodyY, dest.bottomY);
     }
     if (key === "bio") {

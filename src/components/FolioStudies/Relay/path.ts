@@ -12,11 +12,11 @@ const S = RELAY.strip;
 const C = CONFIG.cvProjects;
 
 function clearance(layout: DetailsLayout, ready: boolean) {
-  const { bodyFontSize, bodyColumnOffset, bodyMaxWidth, skillsInset } = layout;
-  const right = bodyColumnOffset + bodyMaxWidth - skillsInset;
+  const { bodyFontSize, bodyColumnOffset, bodyMaxWidth } = layout;
+  const right = bodyColumnOffset + bodyMaxWidth;
   const available = ready ? bodyFontSize * S.minimum : 0;
   const space = available + bodyFontSize * S.clearance * 2;
-  return { inset: space + skillsInset, center: right - space / 2, available };
+  return { inset: space, center: right - space / 2, available };
 }
 
 export function experienceInset(layout: DetailsLayout, ready: boolean) {

@@ -14,10 +14,8 @@ import { useAnimationContext } from "@/context/AnimationContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useFontsReady } from "@/hooks/useFontsReady";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
-import {
-  DetailsSection,
-  type DetailsSectionItem,
-} from "./DetailsScene/DetailsSection";
+import { DetailsSection } from "./DetailsScene/DetailsSection";
+import { Toolkit } from "./DetailsScene/Toolkit";
 import { BioSection } from "./DetailsScene/BioSection";
 import { Qualifications } from "./DetailsScene/Qualifications";
 import { Experience } from "./DetailsScene/Experience";
@@ -51,7 +49,6 @@ export function Details({
     viewport,
     marginY,
     leftX: heroLeft,
-    rightX: heroRight,
     pxTo3DWidth,
     pxTo3DHeight,
     titleSettledBottomY,
@@ -86,6 +83,7 @@ export function Details({
   const projectsHeadingRef = useRef<Group>(null);
   const achievementsHeadingRef = useRef<Group>(null);
   const educationHeadingRef = useRef<Group>(null);
+  const toolsHeadingRef = useRef<Group>(null);
   const coursesHeadingRef = useRef<Group>(null);
   const bioRef = useRef<Group>(null);
   const [search] = useState(() => typeof window !== "undefined" ? window.location.search : "");
@@ -161,13 +159,11 @@ export function Details({
   ]);
 
   const leftX = heroLeft - layout.sideOutset * pxTo3DWidth;
-  const rightX = heroRight + layout.sideOutset * pxTo3DWidth;
   const experienceInset = useMemo(
     () => mobile.compact ? 0 : study?.experienceInset?.(layout, fontsReady) ?? 0,
     [study, layout, fontsReady, mobile.compact],
   );
   const bodyColumnX = leftX + layout.bodyColumnOffset * pxTo3DWidth;
-  const rightTitleX = rightX - layout.skillsInset * pxTo3DWidth;
 
   useFrame((state) => {
     const baseY = targetBaseY - detailsEntryOffset(viewport.height, progressRef.current);
@@ -230,6 +226,7 @@ export function Details({
     stickHeading(experienceHeadingRef.current, "experience");
     stickHeading(projectsHeadingRef.current, "projects");
     stickHeading(achievementsHeadingRef.current, "achievements");
+    stickHeading(toolsHeadingRef.current, "skills");
     stickHeading(educationHeadingRef.current, "education");
     stickHeading(coursesHeadingRef.current, "courses");
     const gapY =
@@ -263,7 +260,7 @@ export function Details({
 
     let changed = false;
     for (const key of DETAILS_SECTION_KEYS) {
-      if (revealedRef.current[key] || (key === "skills" && !layout.sectionLines.skills.length)) continue;
+      if (revealedRef.current[key]) continue;
 
       const worldY =
         groupY + sectionTop + (key === "bio" ? bioLift : 0)
@@ -279,11 +276,6 @@ export function Details({
   });
 
   const experienceReady = startTrigger && !!revealed.experience;
-
-  const skillItems: DetailsSectionItem[] = useMemo(
-    () => layout.sectionLines.skills.map((text) => ({ text })),
-    [layout.sectionLines.skills],
-  );
 
   const shared = {
     headingFontSize: headingSize,
@@ -318,23 +310,6 @@ export function Details({
         <Experience layout={layout.experience} ready={experienceReady} />
       </DetailsSection>
 
-      {skillItems.length > 0 && (
-        <DetailsSection
-          heading={DETAILS_SECTION_HEADINGS.skills}
-          items={skillItems}
-          headingX={mobile.compact ? leftX : rightTitleX}
-          headingY={sectionY("skills").headingY}
-          bodyX={mobile.compact ? leftX : rightX}
-          columnWidth={mobile.compact ? (rightX - leftX) * .52 : undefined}
-          bodyY={sectionY("skills").bodyY}
-          bodyAnchorX={mobile.compact ? "left" : "right"}
-          direction={"rightToLeft"}
-          startTrigger={startTrigger && !!revealed.skills}
-          staggerStep={CONFIG.detailsTimings.SKILLS_STAGGER_STEP}
-          {...shared}
-        />
-      )}
-
       <FeaturedProjects direction={direction} headingGroupRef={projectsHeadingRef} ready={startTrigger && fontsReady} layout={layout} leftX={leftX} top={sectionY("projects").headingY}
         startTrigger={startTrigger && !!revealed.projects} />
 
@@ -353,6 +328,23 @@ export function Details({
         {...shared}
       >
         <Qualifications layout={layout.qualifications.achievements} ready={startTrigger && !!revealed.achievements} />
+      </DetailsSection>
+
+      <DetailsSection
+        heading={DETAILS_SECTION_HEADINGS.skills}
+        quietCopy={quietCopy}
+        headingX={leftX}
+        headingY={sectionY("skills").headingY}
+        bodyX={bodyColumnX}
+        bodyY={sectionY("skills").bodyY}
+        bodyAnchorX="left"
+        direction="leftToRight"
+        startTrigger={startTrigger && !!revealed.skills}
+        headingGroupRef={toolsHeadingRef}
+        staggerStep={CONFIG.detailsTimings.BODY_STAGGER_STEP}
+        {...shared}
+      >
+        <Toolkit layout={layout.tools} ready={startTrigger && !!revealed.skills} />
       </DetailsSection>
 
       <DetailsSection

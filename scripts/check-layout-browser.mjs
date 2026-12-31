@@ -45,16 +45,21 @@ export async function checkLayoutBrowser(devtools, sessionId, base) {
         const { layout, restY, transitionDistance, depthScale, scrollHeight } = await contract();
         await wait(`Math.abs(document.querySelector('[data-portfolio-fixture] > main.pointer-events-none').getBoundingClientRect().height - ${scrollHeight}) < 2`, `${label} spacer reflow`);
         for (const [section, lines] of Object.entries(layout.sectionLines)) {
-          if (section === "skills") {
-            assert.equal(lines.length, 0, `${label}: no hidden skills rows`);
-            assert.equal(await evaluate(findLine("Skills")), null, `${label}: no Skills heading`);
-            continue;
-          }
           const parts = section === "experience" ? layout.experience.runs : layout.qualifications[section]?.runs;
           const first = parts ? parts[0].text : lines[0];
           const target = Math.max(transitionDistance, Math.min(transitionDistance + layout.overflow, transitionDistance + layout.sections[section].bodyY + (restY - height * 0.45) / depthScale));
           await scroll(target);
           await wait(`${findLine(first, section)} !== null`, `${label}/${section} line mount`);
+          if (section === "skills") {
+            const pad = "[data-portfolio-fixture] [data-pad]";
+            await wait(`document.querySelectorAll('${pad} button').length === ${lines.length}`, `${label}: all seven keys`);
+            const rect = await evaluate(`document.querySelector('${pad}').getBoundingClientRect().toJSON()`);
+            const distance = await evaluate("scrollY") - transitionDistance;
+            const y = restY + (layout.sections.skills.bodyY - distance) * depthScale;
+            assert.ok(Math.abs(rect.y - y) < 3 && rect.x > 0 && rect.right < width, `${label}: keyboard aligns with its section`);
+            assert.equal(await evaluate(`document.querySelector('${pad} button').ariaPressed`), "true", `${label}: Web starts active`);
+            continue;
+          }
           if (parts) {
             const rows = await evaluate(`[...document.querySelectorAll('[data-portfolio-fixture] p')].filter(p => !p.closest('.no-js-fallback')).map(p => {
               const {x,y,width} = p.getBoundingClientRect();

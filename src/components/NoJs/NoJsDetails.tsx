@@ -8,8 +8,9 @@ import {
     courseTopics,
     experienceData,
     projectsData,
+    skillsData,
 } from "@/data/content";
-import { DETAILS_SECTION_CONTENT, DETAILS_SECTION_HEADINGS, SHOW_SKILLS } from "@/data/detailsContent";
+import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
 
 export function NoJsDetails() {
     return (
@@ -112,6 +113,18 @@ export function NoJsDetails() {
                 </ul>
             </div>
 
+            <div className="mb-12 text-left font-karla font-light">
+                <h3 className="mb-5 text-3xl text-(--text-primary)">{DETAILS_SECTION_HEADINGS.skills}</h3>
+                <dl className="grid gap-5">
+                    {skillsData.map(entry => (
+                        <div key={entry.focus} className="grid gap-1 md:grid-cols-2 md:text-lg">
+                            <dt className="text-(--text-primary)">{entry.focus}</dt>
+                            <dd className="text-(--text-body)">{entry.line}</dd>
+                        </div>
+                    ))}
+                </dl>
+            </div>
+
             <div className="mb-12">
                 <h3 className="w-full border-b border-(--border) pb-2 text-left text-3xl font-black text-(--text-primary)">
                     {DETAILS_SECTION_HEADINGS.education}
@@ -154,24 +167,6 @@ export function NoJsDetails() {
                     </div>
                 ))}
             </div>
-
-            {SHOW_SKILLS && (
-                <div className="mb-12">
-                    <h3 className="w-full border-b border-(--border) pb-2 text-left text-3xl font-black text-(--text-primary)">
-                        {DETAILS_SECTION_HEADINGS.skills}
-                    </h3>
-                    <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-                        {DETAILS_SECTION_CONTENT.skills.wideLines.map((skill) => (
-                            <li
-                                key={skill}
-                                className="text-left text-lg leading-relaxed font-karla text-(--text-body)"
-                            >
-                                - {skill}
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            )}
 
             <div className="mb-36 grid grid-cols-[29%_1fr] items-start gap-x-[6%] gap-y-5 text-left font-karla font-light text-(--text-body) md:grid-cols-[minmax(0,18rem)_1fr] md:gap-y-7 md:text-lg">
                 <Image

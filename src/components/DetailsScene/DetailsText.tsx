@@ -24,6 +24,7 @@ interface DetailsTextProps {
   role: ThemeRole;
   startTrigger: boolean;
   quiet?: boolean;
+  caption?: { pending: boolean; opacity: () => number };
   delay?: number;
   duration?: number;
   direction?: "leftToRight" | "rightToLeft";
@@ -47,6 +48,7 @@ export function DetailsText({
   role,
   startTrigger,
   quiet,
+  caption,
   delay = 0,
   duration = CONFIG.copy.DURATION,
   direction = "leftToRight",
@@ -69,6 +71,10 @@ export function DetailsText({
   const { groupRef, twinRef } = useCurlFade((visible, delta) => {
     const ink = materialRef.current;
     if (!ink) return;
+    if (caption) {
+      ink.opacity = caption.pending ? 0 : caption.opacity();
+      return;
+    }
     if (reveal && !shownRef.current) {
       if (!startTrigger || !bounds || (visible === 0 && !elapsed.current)) return;
       if (elapsed.current > 0 || visible >= CONFIG.detailsReveal.MIN_VISIBLE_OPACITY) {
@@ -181,6 +187,7 @@ export function DetailsText({
       <PortfolioHtml className={`${xAlignClass} ${yAlignClass}`}>
         <div
           ref={twinRef}
+          hidden={caption?.pending}
           onPointerEnter={onHover && (event => { if (event.pointerType === "mouse") onHover(true); })}
           onPointerLeave={onHover && (() => onHover(false))}
           className={`whitespace-nowrap m-0 p-0 text-transparent pointer-events-auto font-karla ${fontWeightClass} leading-none`}

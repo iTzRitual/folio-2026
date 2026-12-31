@@ -147,7 +147,7 @@ for (const [width, height] of detailsLayoutViewports) {
         assert.ok(page.edge >= safe.side && page.top >= safe.top + 22 && page.bottom >= safe.bottom + 22);
         assert.ok(page.sheetTop > page.masthead + page.signature + page.quote * (1 + BYLINE.leading));
         assert.ok(glassHeight >= 48 && glassX > page.edge && glassX < width - page.edge);
-        assert.equal(layout.sectionLines.skills.length, 0);
+        assert.equal(layout.tools.content.length, 7);
         const rail = railLayout(layout, page.content, featuredRail.mode);
         const stage = layout.projectStage;
         assert.ok(rail.compact && rail.top + rail.height + rail.em * 2 <= layout.usableHeight + 1);
@@ -986,7 +986,7 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
         assert.equal(intro.lines.join(" "), original.includes(preface) ? heroContent.subtitle : afterCopy.edit.pair.join(" "));
         assert.ok(intro.top + intro.line * intro.lines.length <= intro.height);
         assert.equal(layout.sections.experience.headingY, intro.height);
-        assert.equal(layout.sections.skills.headingY, intro.height);
+        assert.ok(Math.abs(layout.sections.skills.headingY - base.sections.skills.headingY - intro.height) < 1e-6);
         assert.deepEqual(layout.projectStage, base.projectStage);
         assert.ok(Math.abs(layout.sections.projects.headingY - base.sections.projects.headingY - intro.height) < 1e-6);
         assert.ok(Math.abs(calculateDetailsOverflowViewports({ ...input, preface }) * viewportHeight - layout.overflow) < 1e-6);
@@ -1057,7 +1057,7 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
         }
     }
     assert.deepEqual(sections.experience, original.sections.experience);
-    assert.deepEqual(sections.skills, original.sections.skills);
+    assert.ok(Math.abs((sections.skills.headingY - sections.achievements.bottomY) - (sections.education.headingY - sections.skills.bottomY)) < 1e-6);
     assert.equal(sections.projects.headingY, original.sections.projects.headingY);
     assert.ok(sections.projects.headingY > sections.experience.bottomY);
     assert.ok(sections.projects.bodyY + pitch * (projects.length - 1) < sections.achievements.headingY);

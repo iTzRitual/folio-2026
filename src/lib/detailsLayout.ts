@@ -11,7 +11,6 @@ import {
 import {
     DETAILS_SECTION_CONTENT,
     DETAILS_SECTION_HEADINGS,
-    SHOW_SKILLS,
     WIDE_STACKED_SECTION_KEYS,
     type DetailsListSectionKey,
     type DetailsSectionKey,
@@ -21,7 +20,7 @@ import { measureQualifications } from "./qualificationsLayout";
 import { measureExperience } from "./experienceLayout";
 import { measureBio } from "./bioLayout";
 import { measureTextWidth } from "./textMetrics";
-export type DetailsColumn = "left" | "right";
+import { measureTools } from "./toolkitLayout";
 
 export interface DetailsSectionOffsets {
     headingY: number;
@@ -57,7 +56,7 @@ export interface DetailsLayout {
     bodyColumnOffset: number;
     bodyMaxWidth: number;
     sideOutset: number;
-    skillsInset: number;
+    tools: ReturnType<typeof measureTools>;
     bio: ReturnType<typeof measureBio>["bio"];
     portrait?: { sheetWidth: number; copyRight: number };
     preface?: PrefaceLayout;
@@ -180,6 +179,7 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
     const pitch = body * 1.4;
     const experience = measureExperience(measure, body, true, ready);
     const qualifications = measureQualifications(measure, body, ready);
+    const tools = measureTools(measure, body, ready, usableHeight);
     const sectionLines = {
         experience: [...DETAILS_SECTION_CONTENT.experience.wideLines],
         skills: [...DETAILS_SECTION_CONTENT.skills.wideLines],
@@ -192,20 +192,12 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
     const gap = Math.min(height * .125, 125);
     const lead = columns ? heading * .3 : heading * 1.65;
     let y = 0;
-    const place = (key: DetailsListSectionKey, count = sectionLines[key].length, line = pitch) => {
-        const bodyY = y + lead + (!columns && DETAILS_SECTION_HEADINGS[key].includes("\n") ? heading * 1.15 : 0);
-        const bottomY = bodyY + count * line;
-        sections[key] = { headingY: y, bodyY, bottomY };
-        y = bottomY + gap;
-    };
     const { HEADING_LINE, HEADING_GAP } = CONFIG.experience.COMPACT;
     const experienceTop = columns ? lead : heading * HEADING_LINE + body * HEADING_GAP;
     sections.experience = { headingY: 0, bodyY: experienceTop, bottomY: experienceTop + experience.height };
     y = sections.experience.bottomY + gap;
     const modelAnchorY = y + Math.min(content, height * .6) * .22;
     if (!studio) y += Math.min(content, height * .6) * .44 + gap * .5;
-    if (SHOW_SKILLS) place("skills", Math.ceil(sectionLines.skills.length / 2));
-    else sections.skills = { headingY: y, bodyY: y, bottomY: y };
     const settings = S.RAIL;
     const plate = axis ? S.AXIS.plate : S.TYPE.plate;
     const head = heading * settings.head;
@@ -224,9 +216,9 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
         bottomY: y + travel + block,
     };
     y = sections.projects.bottomY + gap * (studio ? 1 : .4);
-    for (const key of ["achievements", "education", "courses"] as const) {
+    for (const key of ["achievements", "skills", "education", "courses"] as const) {
         const bodyY = y + experienceTop;
-        const bottomY = bodyY + qualifications[key].height;
+        const bottomY = bodyY + (key === "skills" ? tools.height : qualifications[key].height);
         sections[key] = { headingY: y, bodyY, bottomY };
         y = bottomY + gap;
     }
@@ -238,7 +230,7 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
     return {
         headingFontSize: heading, bodyFontSize: body, bodyLineHeight: pitch,
         projectLineHeight: reel.pitch, bodyTopOffset: lead, bodyColumnOffset: offset,
-        bodyMaxWidth: measure, sideOutset: 0, skillsInset: 0, ...biography,
+        bodyMaxWidth: measure, sideOutset: 0, tools, ...biography,
         projectStage: {
             compact: true, rows: flow?.rows ?? reel.rows, first, block, panelHeight: block,
             rail: flow?.rail ?? (studio ? { inset, height: film } : undefined),
@@ -298,7 +290,6 @@ export function calculateDetailsLayout({
     const contentWidth = Math.max(safeWidth, L.SHEET_MIN_WIDTH);
     const sideOutset = (contentWidth - safeWidth) / 2;
     const columnSpan = Math.min(viewportWidth, contentWidth * L.COLUMN_SPAN_LIMIT);
-    const skillsInset = SHOW_SKILLS ? columnSpan * L.RIGHT_TITLE_OFFSET_MULT : 0;
 
     const { headingFontSize, bodyFontSize } = desktopTypeSizes(contentWidth);
     const bodyLineHeight = bodyFontSize * L.BODY_LINE_HEIGHT_MULT;
@@ -371,6 +362,7 @@ export function calculateDetailsLayout({
     }
 
     const qualifications = measureQualifications(bodyMaxWidth, bodyFontSize, fontsReady);
+    const tools = measureTools(bodyMaxWidth, bodyFontSize, fontsReady);
     const sectionLines: Record<DetailsListSectionKey, string[]> = {
         experience: [...DETAILS_SECTION_CONTENT.experience.wideLines],
         skills: [...DETAILS_SECTION_CONTENT.skills.wideLines],
@@ -380,55 +372,39 @@ export function calculateDetailsLayout({
         courses: qualifications.courses.runs.map(run => run.text),
     };
 
-    const lineHeights: Record<Exclude<DetailsListSectionKey, "experience" | "education" | "achievements" | "courses">, number> = {
-        projects: projectLineHeight,
-        skills: bodyLineHeight,
-    };
-
     const preface = measurePreface?.({
         width: contentWidth,
         height: viewportHeight,
         room: usableHeight,
         ready: fontsReady,
     });
-    const start = preface?.height ?? 0;
-    const cursors: Record<DetailsColumn, number> = { left: start, right: start };
+    let cursor = preface?.height ?? 0;
     const offsets = {} as Record<DetailsSectionKey, DetailsSectionOffsets>;
 
-    const place = (key: DetailsListSectionKey, column: DetailsColumn) => {
-        const top = cursors[column];
-        if (key === "experience" || key === "education" || key === "achievements" || key === "courses") {
-            const bottomY = top + (key === "experience" ? experience.height : qualifications[key].height);
-            offsets[key] = { headingY: top, bodyY: top, bottomY };
-            cursors[column] = bottomY + sectionGap;
-            return;
-        }
+    let portrait: DetailsLayout["portrait"];
+    const placeCvProjects = () => {
+        const top = cursor;
         const headingHeight = headingBlockHeight(
-            DETAILS_SECTION_HEADINGS[key],
+            DETAILS_SECTION_HEADINGS.projects,
             headingFontSize,
         );
-        const height = Math.max(
+        const listHeight = Math.max(
             headingHeight,
-            bodyTopOffset + sectionLines[key].length * lineHeights[key],
+            bodyTopOffset + sectionLines.projects.length * projectLineHeight,
         );
         const inkHeight = Math.max(
             headingHeight,
             bodyTopOffset +
-                (sectionLines[key].length - 1) * lineHeights[key] +
+                (sectionLines.projects.length - 1) * projectLineHeight +
                 bodyLineHeight,
         );
 
-        offsets[key] = {
+        offsets.projects = {
             headingY: top,
             bodyY: top + bodyTopOffset,
             bottomY: top + inkHeight,
         };
-        cursors[column] = top + height + sectionGap;
-    };
-
-    let portrait: DetailsLayout["portrait"];
-    const placeCvProjects = () => {
-        place("projects", "left");
+        cursor = top + listHeight + sectionGap;
         const { CENTER, SIDE_GAP, WIDTH } = CONFIG.cvProjects;
         const { BUTTON_PAD_X_EM, ARROW_GAP_MULT, ARROW_SIZE_MULT } = CONFIG.detailsLink;
         const measure = (text: string) => measureTextWidth(text, bodyFontSize, L.LETTER_SPACING, fontsReady);
@@ -436,11 +412,7 @@ export function calculateDetailsLayout({
             + bodyFontSize * (BUTTON_PAD_X_EM * 2 + ARROW_GAP_MULT + ARROW_SIZE_MULT);
         const left = bodyColumnOffset + rowWidth;
         const start = offsets.experience.bottomY;
-        const right = contentWidth - sectionLines.skills.reduce((occupied, skill, index) => {
-            const lower = offsets.skills.bodyY + (index + 1) * bodyLineHeight;
-            if (lower < start - bodyFontSize * CONFIG.cvProjects.FOLD_GAP_EM) return occupied;
-            return Math.max(occupied, measure(skill));
-        }, 0);
+        const right = contentWidth;
         const first = bodyTopOffset + bodyFontSize / 2;
         const block = offsets.projects.bottomY - offsets.projects.headingY;
         const { RADIUS_MULT, MAX_ANGLE } = CONFIG.detailsCurl;
@@ -458,8 +430,8 @@ export function calculateDetailsLayout({
         const lastRow = first + projectLineHeight * (projectsData.length - 1);
         const lastFrame = lastRow - projectLineHeight / 2 + width / CONFIG.projectPreview.ASPECT
             + bodyFontSize * CONFIG.cvProjects.FOLD_GAP_EM;
-        projectStage.previewEnd = Math.max(cursors.left - offsets.projects.headingY - bodyLineHeight, lastFrame);
-        cursors.left = offsets.projects.headingY + projectStage.previewEnd + bodyLineHeight;
+        projectStage.previewEnd = Math.max(cursor - offsets.projects.headingY - bodyLineHeight, lastFrame);
+        cursor = offsets.projects.headingY + projectStage.previewEnd + bodyLineHeight;
         projectStage.block = block;
         projectStage.panelHeight = block;
         projectStage.first = first;
@@ -481,27 +453,22 @@ export function calculateDetailsLayout({
         }
     };
 
-    if (SHOW_SKILLS) place("skills", "right");
-    else offsets.skills = { headingY: start, bodyY: start, bottomY: start };
     for (const key of WIDE_STACKED_SECTION_KEYS) {
         if (key === "projects" && cvProjects) {
             placeCvProjects();
             continue;
         }
-        if (key !== "projects") {
-            place(key, "left");
-            continue;
-        }
-        const top = Math.max(cursors.left, cursors.right);
-        const bottomY = top + projectStage.panelHeight + projectStage.travel;
-        offsets.projects = { headingY: top, bodyY: top + projectStage.first, bottomY };
-        cursors.left = bottomY + sectionGap;
+        const bodyY = key === "projects" ? cursor + projectStage.first : cursor;
+        const height = key === "projects" ? projectStage.panelHeight + projectStage.travel
+            : key === "experience" ? experience.height
+            : key === "skills" ? tools.height
+            : qualifications[key].height;
+        const bottomY = cursor + height;
+        offsets[key] = { headingY: cursor, bodyY, bottomY };
+        cursor = bottomY + sectionGap;
     }
 
-    const detailsHeight = Math.max(
-        0,
-        Math.max(cursors.left, cursors.right) - sectionGap,
-    );
+    const detailsHeight = Math.max(0, cursor - sectionGap);
     const detailsOverflow = Math.max(0, detailsHeight - usableHeight);
 
     const bioStep = editedPacing
@@ -524,7 +491,7 @@ export function calculateDetailsLayout({
         bodyColumnOffset,
         bodyMaxWidth,
         sideOutset,
-        skillsInset,
+        tools,
         ...biography,
         portrait,
         projectStage,

@@ -102,7 +102,8 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
     const reading = desktopStudy?.heroAberration === "reading" ? 1 : MathUtils.smoothstep(progressRef.current, 0, 1);
     const { x, y } = motion.pointerVelocityRef.current;
     const limit = CONFIG.customAberration.READING_POINTER_LIMIT_PX;
-    const gain = fullPointer ? 1 : MathUtils.lerp(1, limit / Math.hypot(limit, x * size.width, y * size.height), reading);
+    const pointerLimit = fullPointer ? 1 : MathUtils.lerp(1, limit / Math.hypot(limit, x * size.width, y * size.height), reading);
+    const gain = pointerLimit * motion.pointerGainRef.current;
     effect.setPointer(
       motion.pointerRef.current,
       pointerIntensity,
