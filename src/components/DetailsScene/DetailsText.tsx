@@ -118,7 +118,7 @@ export function DetailsText({
   });
 
   const handleSync = (mesh: Mesh) => {
-    const measured = readTextBounds(mesh);
+    const measured = readTextBounds(mesh, caption ? "caption" : "block");
     if (measured) {
       reveal?.measure(mesh, text);
       setBounds((current) =>

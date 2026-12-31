@@ -12,7 +12,7 @@ import { advance, createTurn } from "@/components/FolioStudies/Sequence/Corner/t
 import { alignment, createCut, nextCut } from "@/components/FolioStudies/Sequence/montage";
 import { MATCH } from "@/config/studySequence";
 import assert from "node:assert/strict";
-import { Euler, ShaderLib, Vector3, type WebGLProgramParametersWithUniforms } from "three";
+import { Euler, Mesh, ShaderLib, Vector3, type WebGLProgramParametersWithUniforms } from "three";
 import { CONFIG } from "@/config/constants";
 import { pageScrollEasing } from "@/lib/pageScrollMotion";
 import { COMPOSITION } from "@/config/studyComposition";
@@ -57,8 +57,20 @@ import { createProjectFrame } from "@/lib/projectFrame";
 import { mobileComposition } from "@/lib/mobileComposition";
 import { createProjectFlight, advanceProjectFlight, projectOffset, projectPlayback, projectPose } from "@/lib/projectFlight";
 import { checkDetailsLayout, detailsLayoutViewports } from "./details-layout-contract";
+import { readTextBounds } from "@/lib/textBounds";
 
 console.log(checkDetailsLayout());
+
+{
+    const line = Object.assign(new Mesh(), {
+        textRenderInfo: {
+            blockBounds: [0, -1, 3, 0],
+            glyphBounds: new Float32Array([0, -0.75, 1, 0.125, 1, -1.125, 2, -0.25, 2, -1, 3, 0]),
+        },
+    });
+    assert.deepEqual(readTextBounds(line, "caption"), { minX: 0, minY: -1.125, maxX: 3, maxY: 0.125 });
+    assert.deepEqual(readTextBounds(line), { minX: 0, minY: -1, maxX: 3, maxY: 0 });
+}
 
 const touchScreen = (width: number, height: number) => ({
     width, height,
