@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:skate": "node scripts/check-monitor.mjs scripts/check-skate-game.ts && node scripts/check-monitor.mjs scripts/check-skate-park.ts && node scripts/check-monitor.mjs scripts/check-skate-session.ts && node scripts/check-monitor.mjs scripts/check-skate-alamosa-front.ts \"?alamosa=front\" && node scripts/check-monitor.mjs scripts/check-skate-boundary.ts && node scripts/check-monitor.mjs scripts/check-skate-boundary.ts \"?alamosa=front\"",
+    "test:skate": "node scripts/check-monitor.mjs scripts/check-skate-game.ts && node scripts/check-monitor.mjs scripts/check-skate-park.ts && node scripts/check-monitor.mjs scripts/check-skate-session.ts \"?alamosa=side\" && node scripts/check-monitor.mjs scripts/check-skate-alamosa-front.ts && node scripts/check-monitor.mjs scripts/check-skate-boundary.ts && node scripts/check-monitor.mjs scripts/check-skate-boundary.ts \"?alamosa=side\"",
     "test:mobile": "node scripts/check-browser.mjs --mobile",
     "test:browser": "node scripts/check-browser.mjs",
     "test:portfolio": "node scripts/check-browser.mjs --portfolio",
