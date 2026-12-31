@@ -1,6 +1,6 @@
 "use client";
 
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { MathUtils, Vector3, type BufferGeometry, type Group, type Mesh, type MeshStandardMaterial, type Texture } from "three";
 import { KLODZKO } from "@/config/skateKlodzko";
@@ -15,6 +15,7 @@ import { concreteMap } from "./Concrete";
 import { galleryMap, galleryReveal } from "./GalleryPark";
 import { klodzkoGeometry } from "./KlodzkoGeometry";
 import { createGalleryArrows, createNitroSurface, loadNitroMap } from "./NitroStrip";
+import { deckSightline } from "./Sightline";
 import { Streetlights } from "./Streetlights";
 import { createSkylightGlass } from "./SkylightGlass";
 
@@ -40,7 +41,8 @@ function SkylightGlass() {
   return <primitive object={panes} raycast={noRaycast} />;
 }
 
-function Drop({ time, index, geometry, map, rider, rooftop, paint }: {
+function Drop({ time, index, geometry, map, rider, rooftop, paint, sight }: {
+  sight?: ReturnType<typeof deckSightline>;
   time: Clock; index: number; geometry: BufferGeometry; map: Texture; rider?: SkateBoard; rooftop?: BufferGeometry; paint: Texture;
 }) {
   const secrets = useRef<Mesh<BufferGeometry, MeshStandardMaterial>>(null);
@@ -77,7 +79,7 @@ function Drop({ time, index, geometry, map, rider, rooftop, paint }: {
     }
   }, .62);
   return <mesh ref={body} geometry={geometry} raycast={noRaycast}>
-    <meshStandardMaterial defines={playfieldDefines} transparent={!!rider} vertexColors map={index < 4 ? map ?? null : null} metalness={metal ? .3 : 0} roughness={metal ? .34 : 1} />
+    <meshStandardMaterial {...sight} defines={playfieldDefines} transparent={!!rider} vertexColors map={index < 4 ? map ?? null : null} metalness={metal ? .3 : 0} roughness={metal ? .34 : 1} />
     {index === 1 && <NitroStrip paint={paint} />}
     {index === 0 && <SkylightGlass />}
     {rooftop && <mesh ref={secrets} geometry={rooftop} raycast={noRaycast} renderOrder={1}>
@@ -91,6 +93,8 @@ export function SkatePark({ park, time, board, portrait }: { park: Park; time: C
   const group = useRef<Group>(null);
   const panel = useRef<Group>(null);
   useStudioSubject(group, "manual");
+  const view = useThree(state => state.camera);
+  const sight = useMemo(() => deckSightline(board, view), [board, view]);
   const map = useMemo(() => concreteMap(park), [park]);
   const { base, stages, gallery: upper, rooftop } = useMemo(() => klodzkoGeometry(park), [park]);
   const floor = useMemo(() => galleryMap(), []);
@@ -118,7 +122,7 @@ export function SkatePark({ park, time, board, portrait }: { park: Park; time: C
         <meshStandardMaterial defines={playfieldDefines} vertexColors map={map} roughness={1} />
       </mesh>
     </group>
-    {stages.map((geometry, index) => <Drop key={index} index={index} geometry={geometry} time={time} map={map} paint={paint} />)}
+    {stages.map((geometry, index) => <Drop key={index} index={index} sight={sight} geometry={geometry} time={time} map={map} paint={paint} />)}
     <Drop index={2} geometry={upper} time={time} rider={board} map={floor} paint={paint} rooftop={rooftop} />
   </group>;
 }

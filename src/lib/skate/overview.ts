@@ -6,7 +6,6 @@ import { KLODZKO } from "@/config/skateKlodzko";
 import { SKATE_PARK } from "@/config/skatePark";
 import { bowlBase, H, X, Z } from "./klodzkoPlan";
 import type { SkateBoard } from "./ride";
-import { BowlCamera } from "./pipeCamera";
 import { parkFrame, shellThickness, skylight } from "./pipePlan";
 
 const { bounds, overview, end, depth } = KLODZKO;
@@ -76,7 +75,6 @@ const { damp, lerp, clamp, smootherstep, smoothstep } = MathUtils;
 
 export function createDeskCamera() {
   const wide = createOverview();
-  const bowl = new BowlCamera(true);
   const eye = new Vector3(), target = new Vector3(), rider = new Vector3();
   const axes = new Matrix4(), rotation = new Quaternion();
   const lead = new Vector3(), board = new Vector3(), offset = new Vector3();
@@ -89,7 +87,6 @@ export function createDeskCamera() {
 
   function update(b: SkateBoard, dt: number, reset = false) {
     if (b.mode === "fall") return;
-    bowl.update(b, dt, !ready || reset);
     board.set(b.x, b.y, b.z);
     const height = Math.min(follow.rise, follow.ground * b.ground + follow.air * Math.max(0, b.y - b.ground));
     const pace = Math.hypot(b.vx, b.vz);
@@ -150,7 +147,6 @@ export function createDeskCamera() {
       .addScaledVector(across, clamp(pan, Math.max(right - distance * hx, x - dx), Math.min(distance * hx - left, x + dx)))
       .addScaledVector(rise, clamp(tilt, Math.max(top - distance * hy, y - dy), Math.min(distance * hy - bottom, y + dy)));
     eye.multiplyScalar(distance).add(target);
-    bowl.frame(eye, target, view.aspect);
     eye.applyMatrix4(world);
     target.applyMatrix4(world);
     rotation.setFromRotationMatrix(axes.lookAt(eye, target, up));
