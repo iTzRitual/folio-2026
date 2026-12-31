@@ -30,7 +30,7 @@ import { createTransport, railExposure, railLayout, railOffset, railUnfold } fro
 import { joinPlate, reel } from "@/components/FolioStudies/Sequence/Rail/materials";
 import { foldEdge, foldStep } from "@/components/FolioStudies/Sequence/Rail/fold";
 import { arcPoint, arcStep } from "@/components/FolioStudies/Sequence/Rail/arcStep";
-import { captionOpacity, createCoast } from "@/components/FolioStudies/Sequence/Rail/coast";
+import { createCoast } from "@/components/FolioStudies/Sequence/Rail/coast";
 import { coastInk, coastVertex } from "@/components/FolioStudies/Sequence/Rail/coastGlass";
 import { applyCurlShader, curlUniforms, SHEET_CURL_GLSL } from "@/lib/detailsCurl";
 import { coastOffset, createSpine } from "@/components/FolioStudies/Sequence/Rail/spine";
@@ -383,20 +383,20 @@ assert.equal(railModes[featuredRail.mode].stops, "all");
     const coast = createCoast(featuredStops, true);
     const motion = coast.transport;
     motion.align(0, 0);
-    assert.equal(captionOpacity(motion), 1);
+
     motion.begin(280, 0);
     motion.pull(100, 100, 300);
-    assert.equal(captionOpacity(motion), 0);
+
     motion.end(110, true);
     coast.advance(0, 1 / 60, false);
-    assert.equal(captionOpacity(motion), 0);
+
     for (let frame = 0; frame < 120; frame++) coast.advance(0, 1 / 60, false);
     assert.equal(motion.active, 1);
-    assert.ok(captionOpacity(motion) > .999);
+
     coast.focus(3);
     coast.advance(3, 1 / 60, true);
     assert.equal(motion.active, 3);
-    assert.equal(captionOpacity(motion), 1);
+
 }
 const bodyShader = { ...ShaderLib.basic, uniforms: {} } as WebGLProgramParametersWithUniforms;
 const captionShader = { ...ShaderLib.basic, uniforms: {} } as WebGLProgramParametersWithUniforms;
@@ -523,6 +523,13 @@ for (const [viewportWidth, viewportHeight] of detailsLayoutViewports) {
                         spine.caption(clipped, offset, 6 * em, em, .25 / projected);
                         assert.ok(Math.abs(full[0] - spine.origin(offset)) < 1e-6);
                         assert.deepEqual(clipped, full);
+                        const note = new Float32Array(4);
+                        const measure = captions.rows[i].width / rail.height;
+                        spine.subtitle(note, full, offset, measure);
+                        assert.equal(note[0], full[0]);
+                        assert.equal(note[2], full[2]);
+                        assert.equal(note[3], full[3]);
+                        assert.ok(note[0] + note[1] * measure <= offset - spine.origin(0) + .002);
                     }
                 }
                 const curve = spine.values.slice();

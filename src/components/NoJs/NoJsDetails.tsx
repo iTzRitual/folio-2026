@@ -1,4 +1,4 @@
-import { projectLink, useWorkPreview } from "@/context/WorkPreviewContext";
+import { useWorkPreview } from "@/context/WorkPreviewContext";
 import Image from "next/image";
 import {
     bioData,
@@ -66,7 +66,9 @@ export function NoJsDetails() {
                         >
                             -{" "}
                             <a
-                                {...projectLink(item, openWork)}
+                                href={item.link}
+                                target="_blank"
+                                rel="noopener noreferrer"
                                 className="underline decoration-(--text-hint) underline-offset-4 transition-colors hover:text-(--text-primary)"
                             >
                                 {item.name}

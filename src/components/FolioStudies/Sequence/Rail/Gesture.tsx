@@ -14,7 +14,6 @@ import type { ProjectionState } from "../../Projection/types";
 import type { RailLayout, Transport } from "./transport";
 import type { Spine } from "./spine";
 import type { Coast } from "./coast";
-import { useWorkPreview } from "@/context/WorkPreviewContext";
 import { reel } from "./materials";
 
 type Props = Pick<ProjectionState, "gate"> & {
@@ -25,7 +24,6 @@ type Props = Pick<ProjectionState, "gate"> & {
 };
 
 export function Gesture({ grid, motion, gate, spine, coast }: Props) {
-  const openWork = useWorkPreview();
   const { pxTo3DWidth: unit, size } = useHeroLayout();
   const group = useRef<Group>(null);
   const surface = useRef<HTMLDivElement>(null);
@@ -148,7 +146,6 @@ export function Gesture({ grid, motion, gate, spine, coast }: Props) {
             if (!moved && dir !== null && (!coast || near && motion.active + dir === down.project)) {
               if (dir && grid.mode === "finite" && coast) coast.step(dir, motion.active);
               else if (dir) motion.step(dir);
-              else if (coast && openWork) openWork(reel[motion.active].project.slug);
               else if (coast) window.open(reel[motion.active].project.link, "_blank", "noopener,noreferrer");
             }
             e.currentTarget.style.cursor = (coast ? dir === 0 : !!dir) ? "pointer" : "grab";

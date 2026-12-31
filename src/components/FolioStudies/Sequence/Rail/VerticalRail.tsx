@@ -7,7 +7,6 @@ import { PortfolioHtml } from "@/components/PortfolioHtml";
 import type { FeaturedProjectsProps } from "@/components/ProjectDirections/types";
 import { CONFIG, FONTS } from "@/config/constants";
 import { featuredRail, railModes } from "@/config/studyRail";
-import { projectLink, useWorkPreview } from "@/context/WorkPreviewContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useSweptColor } from "@/context/ThemeContext";
@@ -78,7 +77,6 @@ export function VerticalRail(props: FeaturedProjectsProps) {
   const { layout, startTrigger, leftX, top } = props;
   const { projectStage: stage, headingFontSize: heading } = layout;
   const { first, step, block, travel } = stage;
-  const openWork = useWorkPreview();
   const captions = stage.captions;
   const height = stage.rail!.height;
   const { label: em, span } = stage.rail!.flow!;
@@ -186,7 +184,7 @@ export function VerticalRail(props: FeaturedProjectsProps) {
             data-folded="" className="relative pointer-events-none font-karla font-light text-transparent"
             style={{ width: 0, height: 0, fontSize: em * projectProjection, letterSpacing: tracking + "em" }}>
             {reel.map(({ project }, index) => (
-              <a key={project.slug} data-featured-project={project.slug} {...projectLink(project, openWork)}
+              <a key={project.slug} data-featured-project={project.slug} href={project.link} target="_blank" rel="noopener noreferrer"
                 data-reading-section="projects" data-project-index={index}
                 aria-describedby={captions ? "project-caption-" + project.slug : undefined}
                 aria-keyshortcuts="ArrowUp ArrowDown" onKeyDown={stepProject}

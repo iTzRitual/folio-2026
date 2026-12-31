@@ -179,7 +179,7 @@ export function createSpine() {
     return C.start + (a + ratio) / density;
   }
 
-  function caption(range: Float32Array, offset: number, width: number, em: number, half: number, touch = false, active = false, opacity = 1) {
+  function caption(range: Float32Array, offset: number, width: number, em: number, half: number, touch = false, active = false) {
     let at = origin(offset);
     let originX = x(at, 0);
     const end = x(offset - origin(0), 0);
@@ -202,7 +202,7 @@ export function createSpine() {
     range[0] = at;
     range[1] = (parameter(originX + length) - at) / width;
     range[2] = scale;
-    range[3] = opacity * smoothstep(span / width, .48, .77);
+    range[3] = smoothstep(span / width, .48, .77);
     if (touch) {
       const arrow = x(at + width * range[1], 0) + em * scale;
       const margin = Math.min(half + originX, half - arrow);
@@ -211,11 +211,20 @@ export function createSpine() {
     }
   }
 
+  function subtitle(range: Float32Array, title: Float32Array, offset: number, width: number) {
+    const start = x(title[0], 0);
+    const end = Math.min(start + width * title[2], x(offset - origin(0), 0));
+    range[0] = title[0];
+    range[1] = Math.max(0, (parameter(end) - title[0]) / width);
+    range[2] = title[2];
+    range[3] = title[3];
+  }
+
   function visible(offset: number) {
     return finite ? Math.abs(offset) < C.span / 2 : offset > C.near && offset < C.far;
   }
 
-  return { values, refresh, x, pick, label, origin, caption, visible, inView, mirror, level, get focus() { return focus; } };
+  return { values, refresh, x, pick, label, origin, caption, subtitle, visible, inView, mirror, level, get focus() { return focus; } };
 }
 
 export type Spine = ReturnType<typeof createSpine>;
