@@ -28,6 +28,26 @@ function mount(panel: ShaderMaterial, face: Texture | undefined, back: Texture |
   uniforms.rearInk.value = Number(!!back);
 }
 
+export function placeSleeveShadow(cast: Mesh, card: Mesh, reverse: boolean) {
+  const turn = card.rotation.y;
+  const sweep = Math.abs(Math.sin(turn));
+  cast.position.z = (reverse ? 1 : -1) * (.036 + .5 * sweep);
+  cast.scale.x = Math.abs(Math.cos(turn)) + card.scale.z * sweep;
+}
+
+export function turnDisc(disc: Mesh, radius: number, turn: number, camera: Camera) {
+  disc.rotation.y = turn;
+  disc.scale.setScalar(radius);
+  if (turn <= 0 || turn >= Math.PI) return;
+  const eye = disc.parent!.worldToLocal(camera.getWorldPosition(point));
+  const reach = radius * Math.sin(turn);
+  const distance = eye.z - disc.position.z;
+  if (distance <= 0) return;
+  const fraction = reach / (distance + reach);
+  disc.position.lerp(eye, fraction);
+  disc.scale.multiplyScalar(1 - fraction);
+}
+
 function spindle(disc: Mesh, state: Journey, camera: Camera) {
   disc.updateWorldMatrix(true,false);
   point.setFromMatrixPosition(disc.matrixWorld).project(camera);
@@ -45,9 +65,9 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
   const empty = album.prints.includes("frontEmpty");
   const twin = album.format === "twin";
   const windowSize = twin ? settings.TWIN_WINDOW : album.format === "window" ? settings.WINDOW : 0;
+  const radius = CONFIG.workstation.VINYL.RADIUS/album.side;
   const discs = media.map((stock,number) => {
     const disc = new Mesh(platter,wax(index,proof,pointer));
-    disc.scale.setScalar(CONFIG.workstation.VINYL.RADIUS/album.side);
     disc.name = album.title + " · " + (number + 1);
     disc.userData.volume = number;
     const uniforms = disc.material.uniforms;
@@ -233,7 +253,8 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
         const angle = state.kinetic
           ? state.reduced ? 0 : settings.REVEAL_ANGLE * (1 - state.zoom**2 * smoothstep(state.exchange,0,1))
           : cut.spin - amount * .85;
-        disc.rotation.y = selected && active && state.kinetic ? smootherstep(state.turn,0,1) * Math.PI : 0;
+        const turn = selected && active && state.kinetic ? smootherstep(state.turn,0,1) * Math.PI : 0;
+        turnDisc(disc,radius,turn,shot.camera);
         disc.rotation.z = active && selected ? (twin ? angle * exposure : angle) + state.twirl : 0;
         disc.renderOrder = count-rank;
         if (selected && active) spindle(disc,state,shot.camera);
@@ -265,5 +286,5 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
     for (const mesh of targets) mesh.material.dispose();
   }
 
-  return { group, targets, discs, pose, records, take, flowing, dispose };
+  return { group, card, targets, discs, pose, records, take, flowing, dispose };
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { Box3, Group, Matrix4, PerspectiveCamera, Raycaster, Vector2, Vector3 } from "three";
+import { Box3, Group, Matrix4, Mesh, PerspectiveCamera, Raycaster, Vector2, Vector3 } from "three";
 import { OBB } from "three/examples/jsm/math/OBB.js";
 import { CabinetShot } from "@/components/Collection/CabinetShot";
 import { catalogue, geometry, leaves, printFile, shelfLayout } from "@/components/Collection/catalogue";
@@ -10,6 +10,7 @@ import { jacketForms } from "@/components/Collection/jacketGeometry";
 import { jacketStock } from "@/components/Collection/jacketStock";
 import { Journey } from "@/components/Collection/journey";
 import { collectionTarget } from "@/components/Collection/materials";
+import { placeSleeveShadow, turnDisc } from "@/components/Collection/recordKit";
 import { photo } from "@/components/Collection/photo";
 import sharp from "sharp";
 import sleevePreviews from "@/components/Collection/sleevePreviews.json";
@@ -65,6 +66,41 @@ for (const [i,record] of catalogue.entries()) {
 }
 
 assert.deepEqual(Object.keys(jacketStock).sort(),catalogue.map(album => album.id).sort());
+{
+  const camera = new PerspectiveCamera(35,1.6,.001,50);
+  camera.position.set(.13,-.04,.92);
+  camera.updateMatrixWorld();
+  const rack = new Group();
+  rack.scale.setScalar(.32);
+  rack.rotation.set(-.05,.14,-.04);
+  const disc = new Mesh();
+  const card = new Mesh();
+  const cast = new Mesh();
+  rack.add(disc,card,cast);
+  const projected = new Vector3();
+  const { LEAF_DEPTH } = CONFIG.workstation.VINYL.COLLECTION;
+  for (const album of catalogue) {
+    const radius = CONFIG.workstation.VINYL.RADIUS / album.side;
+    card.scale.z = album.depth;
+    for (let frame=0; frame<=120; frame++) {
+      const turn = Math.PI * (1 - Math.abs(1-frame/60));
+      card.rotation.y = turn;
+      placeSleeveShadow(cast,card,false);
+      const depth = .5 * (Math.sin(turn) + Math.abs(Math.cos(turn)) * album.depth);
+      assert.ok(cast.position.z < -depth, album.title + " · sleeve shadow");
+      disc.position.set(.98, .04, (album.media.length-1)*LEAF_DEPTH*.5);
+      const front = disc.position.z;
+      const center = disc.getWorldPosition(new Vector3()).project(camera);
+      turnDisc(disc,radius,turn,camera);
+      const back = disc.position.z - Math.abs(Math.sin(disc.rotation.y))*disc.scale.x;
+      assert.ok(back >= front - 1e-8, album.title + " · disc clearance");
+      disc.getWorldPosition(projected).project(camera);
+      assert.ok(Math.hypot(projected.x-center.x,projected.y-center.y)<1e-8);
+      if (frame % 60 === 0) assert.equal(disc.scale.x,radius);
+    }
+  }
+}
+
 const forms = jacketForms();
 for (const album of catalogue) {
   const shape = forms.get(album,"cover");

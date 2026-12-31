@@ -10,7 +10,7 @@ import { jacketForms } from "./jacketGeometry";
 import type { Journey } from "./journey";
 import { shadow } from "./materials";
 import { printCache } from "./printCache";
-import { recordKit } from "./recordKit";
+import { placeSleeveShadow, recordKit } from "./recordKit";
 import { SetDown } from "./SetDown";
 import { shelfProof } from "./physicalShelf";
 import { nearDiscRim, ShelfPicking } from "./shelfPicking";
@@ -43,7 +43,7 @@ export function stage(gl: WebGLRenderer, state: Journey) {
     const { group } = kit;
     const cast = new Mesh(square,shadow());
     const hue = new Color(album.color).convertLinearToSRGB();
-    cast.position.set(.03,-.061,-.036);
+    cast.position.set(.03,-.061,0);
     group.add(cast);
     scene.add(group);
     return { proof, group, rest, cut: cuts[i], cast, kit, hue };
@@ -202,7 +202,7 @@ export function stage(gl: WebGLRenderer, state: Journey) {
       group.scale.setScalar(cut.scale);
       kit.pose(state,cut,dt,motion);
       kit.records(state,cut,dt,move,shot);
-      cast.position.z = cut.rotation.dot(camera.quaternion) ** 2 < .5 ? .036 : -.036;
+      placeSleeveShadow(cast, kit.card, cut.rotation.dot(camera.quaternion) ** 2 < .5);
       cast.visible = cut.shade > .03;
       cast.material.uniforms.strength.value = cut.shade;
     }
