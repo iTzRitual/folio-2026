@@ -8,6 +8,9 @@ import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
 import { useFontsReady } from "@/hooks/useFontsReady";
 import type { Publication } from "@/lib/qualificationsLayout";
 import { Appendix } from "./Appendix";
+import { OptionA } from "./OptionA";
+import { OptionB } from "./OptionB";
+import { OptionC } from "./OptionC";
 import { educationMetrics, type Metrics } from "./layoutMetrics";
 import styles from "./education.module.css";
 
@@ -114,7 +117,17 @@ function Degree({ publication, metrics, end }: { publication: Publication; metri
   );
 }
 
-function Education({ metrics, after }: { metrics: Metrics; after: boolean }) {
+const options = { a: OptionA, b: OptionB, c: OptionC };
+const layouts = { before: "Before", after: "After", a: "A", b: "B", c: "C" };
+type Layout = keyof typeof layouts;
+
+function selectedLayout(): Layout {
+  const name = new URLSearchParams(location.search).get("v")?.toLowerCase();
+  return name && Object.hasOwn(layouts, name) ? name as Layout : "a";
+}
+
+function Education({ metrics, layout }: { metrics: Metrics; layout: Layout }) {
+  const Variant = layout === "before" || layout === "after" ? null : options[layout];
   const { em, width, heading, column, inset, start, education, rowGap } = metrics;
   return (
     <main className={styles.sheet} style={{
@@ -126,10 +139,12 @@ function Education({ metrics, after }: { metrics: Metrics; after: boolean }) {
         {education.links.map((publication, index) => {
           const next = education.links[index + 1];
           const end = next ? next.heading.y - rowGap : education.height;
+          const degree = <Degree publication={publication} metrics={metrics} end={end} />;
+          const thesis = publication.thesis?.id === "master";
           return (
             <article key={publication.href} aria-label={publication.thesis?.degree}>
-              <Degree publication={publication} metrics={metrics} end={end} />
-              {publication.thesis?.id === "master" && <Appendix metrics={metrics} visible={after} />}
+              {thesis && Variant ? <Variant metrics={metrics}>{degree}</Variant> : degree}
+              {thesis && !Variant && <Appendix metrics={metrics} visible={layout === "after"} />}
             </article>
           );
         })}
@@ -142,7 +157,23 @@ export function EducationPreview() {
   const surface = useRef<HTMLDivElement>(null);
   const ready = useFontsReady();
   const [metrics, setMetrics] = useState<Metrics | null>(null);
-  const [after, setAfter] = useState(true);
+  const [layout, setLayout] = useState<Layout>("a");
+
+  useEffect(() => {
+    const read = () => setLayout(selectedLayout());
+    read();
+    window.addEventListener("popstate", read);
+    return () => window.removeEventListener("popstate", read);
+  }, []);
+
+  function select(next: Layout) {
+    if (next === layout) return;
+    const url = new URL(location.href);
+    url.searchParams.set("v", next);
+    history.replaceState(history.state, "", url);
+    setLayout(next);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
 
   useEffect(() => {
     if (!ready) return;
@@ -159,10 +190,13 @@ export function EducationPreview() {
       {metrics && (
         <>
           <Masthead metrics={metrics} />
-          <Education metrics={metrics} after={after} />
+          <Education metrics={metrics} layout={layout} />
           <aside className={styles.compare} aria-label="Compare Education layouts" style={{ marginLeft: metrics.edge }}>
-            <button type="button" aria-pressed={!after} onClick={() => setAfter(false)}>Before</button>
-            <button type="button" aria-pressed={after} onClick={() => setAfter(true)}>After</button>
+            {(Object.keys(layouts) as Layout[]).map(id => (
+              <button type="button" key={id} aria-pressed={layout === id} onClick={() => select(id)}>
+                {layouts[id]}
+              </button>
+            ))}
           </aside>
         </>
       )}

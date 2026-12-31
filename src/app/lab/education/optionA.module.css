@@ -1,0 +1,79 @@
+.entry {
+  position: relative;
+  display: flow-root;
+}
+
+.note,
+.caption {
+  display: flex;
+  align-items: baseline;
+}
+
+.note {
+  gap: .65em;
+  min-height: 44px;
+  padding-block: .35em .6em;
+  margin-bottom: -.6em;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+.note[data-inline] {
+  margin-bottom: min(-.6em, 1.65em - 44px);
+}
+
+.caption {
+  flex: 1;
+  flex-wrap: wrap;
+  gap: .12em 1em;
+}
+
+.reference {
+  display: inline-block;
+  padding-right: .8em;
+  font-size: max(12px, .84em);
+  letter-spacing: -.012em;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.credit {
+  font-size: max(13px, .93em);
+  color: var(--text-secondary);
+  letter-spacing: -.025em;
+}
+
+.thumb {
+  position: absolute;
+  top: .55em;
+  width: 4.65em;
+  pointer-events: none;
+  filter: drop-shadow(0 .2em .22em rgb(0 0 0 / 22%));
+  opacity: 0;
+  transform: translateY(.3em) rotate(3deg) scale(.94);
+  transition: opacity 140ms, transform 220ms cubic-bezier(.2,.72,.26,1);
+}
+
+.note[data-inline] .thumb {
+  top: auto;
+  bottom: 2.45em;
+  width: 6.7em;
+}
+
+.thumb > span {
+  display: block;
+  background-size: calc(1280 / 600 * 100%) auto;
+  background-position: calc(530 / 680 * 100%) calc(194 / 300 * 100%);
+}
+
+.note:is(:hover, :focus-visible) .thumb {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb {
+    transform: none;
+    transition: none;
+  }
+}

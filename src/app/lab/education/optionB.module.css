@@ -1,0 +1,243 @@
+main:has(.master[data-margin]) > h2 {
+  position: static;
+}
+
+.master {
+  position: relative;
+}
+
+.master[data-margin] {
+  min-height: calc(var(--headroom) + var(--plate) * .78);
+}
+
+.appendix {
+  display: grid;
+  align-items: baseline;
+  grid-template-areas: "caption" "note" "live";
+  grid-template-columns: minmax(0, 1fr);
+  margin-left: var(--indent);
+  padding-top: .55em;
+  row-gap: .35em;
+}
+
+.master[data-inline] .appendix {
+  grid-template-areas: "caption live" "note .";
+  grid-template-columns: minmax(0, 1fr) var(--action);
+  column-gap: 1em;
+  padding-top: .9em;
+}
+
+.plate {
+  position: absolute;
+  width: var(--plate);
+  aspect-ratio: 1.24;
+  left: calc(-1 * var(--column));
+  top: var(--headroom);
+  max-height: min(calc(100% - var(--headroom)), max(5em, 100svh - var(--start) - 80px));
+}
+
+.plate::before {
+  content: "";
+  position: absolute;
+  inset: 84% 7% 0 12%;
+  background: radial-gradient(ellipse closest-side, #0003, transparent);
+  filter: blur(.28em);
+}
+
+.master .specimen {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y pinch-zoom;
+  scroll-margin-top: var(--start);
+  filter: drop-shadow(.06em .32em .28em #0003);
+}
+
+.master .specimen[data-ready] {
+  cursor: grab;
+}
+
+.master .specimen[data-ready]:active {
+  cursor: grabbing;
+}
+
+.poster,
+.specimen canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.poster {
+  margin: auto;
+  width: 92%;
+  height: auto;
+  aspect-ratio: 6 / 5;
+  background-size: 213.3333% 160%;
+  background-position: 77.9412% 64.6667%;
+  mask: url("./controller.svg") center / contain no-repeat;
+}
+
+.specimen[aria-pressed="false"] .poster {
+  filter: grayscale(1);
+}
+
+.specimen[data-ready] .poster {
+  display: none;
+}
+
+.caption {
+  grid-area: caption;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: .85em;
+  row-gap: .28em;
+  position: relative;
+}
+
+.caption h4 {
+  font-size: 1.08em;
+  letter-spacing: -.039em;
+  line-height: 1.08;
+}
+
+.legend {
+  color: var(--text-secondary);
+  font-size: var(--meta);
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: .75em;
+}
+
+.master[data-inline][data-margin] .legend {
+  position: absolute;
+  right: calc(100% + 1.05em);
+  bottom: .1em;
+  width: calc(var(--column) - var(--plate) + var(--indent) - 1.5em);
+}
+
+.legend::before {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, currentColor 45%, transparent);
+}
+
+.appendix p {
+  grid-area: note;
+  color: var(--text-body);
+  font-size: max(15px, .94em);
+  line-height: 1.36;
+  text-wrap: balance;
+  max-width: 29em;
+}
+
+.live {
+  grid-area: live;
+  font-size: var(--meta);
+  justify-self: start;
+  position: relative;
+}
+
+.live::before {
+  content: "";
+  position: absolute;
+  inset: 50% -.25em auto;
+  transform: translateY(-50%);
+  height: max(44px, 2em);
+}
+
+.master:not([data-inline]) .live {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.master:not([data-margin]) .appendix {
+  position: relative;
+}
+
+.master[data-pocket] .plate {
+  inset: calc(-1 * var(--lift)) 0 auto auto;
+  max-height: none;
+}
+
+.master[data-pocket] .caption {
+  display: grid;
+  align-content: center;
+}
+
+.master[data-pocket="narrow"] .caption {
+  margin-right: calc(var(--plate) + .5em);
+  min-height: calc(var(--plate) * .81 - var(--lift) - .55em);
+}
+
+.master[data-pocket="wide"] .appendix {
+  padding-right: calc(var(--plate) + .75em);
+  min-height: calc(var(--plate) * .81 - var(--lift));
+}
+
+.master[data-pocket="wide"] .plate {
+  top: 45%;
+  transform: translateY(-50%);
+}
+
+.master[data-margin]:not([data-inline]) .appendix {
+  position: relative;
+}
+
+.master[data-margin]:not([data-inline]) .plate {
+  max-height: none;
+  top: 1.1em;
+  transform: translateY(-50%);
+}
+
+.master[data-margin]:not([data-inline]) .legend {
+  position: relative;
+  display: block;
+}
+
+.master[data-margin]:not([data-inline]) .legend::before {
+  position: absolute;
+  right: calc(100% + .6em);
+  width: calc(var(--column) - var(--plate) - .2em);
+  top: 50%;
+}
+
+.master[data-pocket] .legend::before {
+  order: 1;
+}
+
+.master[data-inline]:not([data-margin]) .appendix {
+  margin-left: calc(var(--plate) + 1em);
+  min-height: calc(var(--plate) * .81);
+  align-content: center;
+}
+
+.master[data-inline]:not([data-margin]) .legend::before {
+  display: none;
+}
+
+.master[data-inline]:not([data-margin]) .plate {
+  top: 0;
+  left: calc(-1 * var(--plate) - 1em);
+  max-height: none;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .specimen {
+    transition: transform 280ms cubic-bezier(.2,.72,.26,1);
+  }
+
+  .specimen:hover,
+  .master:has(.live:is(:hover, :focus-visible)) .specimen {
+    transform: translateY(-.16em) rotate(-2deg);
+  }
+}

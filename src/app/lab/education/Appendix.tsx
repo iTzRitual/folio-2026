@@ -1,13 +1,11 @@
 import { useEffect, useRef } from "react";
 import { CONFIG } from "@/config/constants";
-import { projectsData } from "@/data/content";
+import { live, project } from "./controller";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { rootScrollLock, subscribeRootScrollLock } from "@/lib/rootScrollLock";
 import type { Metrics } from "./layoutMetrics";
 import styles from "./education.module.css";
 
-const project = projectsData.find(item => item.slug === "controller-configurator")!;
-const live = "https://r3f-controller-configurator-2025.vercel.app/";
 
 function play(clip: HTMLVideoElement) {
   clip.playbackRate = 1.25;
@@ -64,7 +62,7 @@ export function Appendix({ metrics, visible }: { metrics: Metrics; visible: bool
           </div>
           <div className={styles.caption}>
             <h4>{project.title}</h4>
-            <span style={{ fontSize: label.size }}>Appendix A</span>
+            <span style={{ fontSize: label.size }}>Appendix</span>
           </div>
           <p>I modeled this controller in Blender, then used Three.js to let you rotate and recolor it in your browser.</p>
           <a className={styles.live} href={live} rel="noopener noreferrer" target="_blank"
