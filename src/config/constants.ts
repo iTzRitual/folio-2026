@@ -672,6 +672,7 @@ export const CONFIG = {
       },
       LABEL: featuredSleeve + "/label1a.webp",
       GROOVES: "/textures/music-cabinet/xlt21-grooves.png",
+      SLIPMAT: "/textures/music-cabinet/technics-slipmats.png",
       RADIUS: .149,
       LABEL_RADIUS: .05,
       HOLE_RADIUS: .00355,

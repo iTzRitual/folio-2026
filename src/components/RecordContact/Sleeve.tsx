@@ -3,7 +3,7 @@
 import { useFrame, useLoader } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { MathUtils, Matrix4, TextureLoader, type Mesh, type Group, type Object3D } from "three";
+import { MathUtils, Matrix4, TextureLoader, Mesh, type Group, type Object3D } from "three";
 import type { Journey } from "@/context/SceneJourneyContext";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { CONFIG } from "@/config/constants";
@@ -22,11 +22,12 @@ import { useSelection, useSleeveTexture } from "./useSelection";
 import { kineticEdition } from "../Collection/catalogue";
 import { mountShelf } from "../Collection/physicalShelf";
 import { createVinyl } from "./vinyl";
+import { mountSlipmat } from "./slipmat";
 
 const record = CONFIG.workstation.VINYL;
 const flat = -Math.PI / 2;
 const ContactPhone = lazy(() => import("./ContactPhone"));
-const sleeveMaps = [contactSheet.pages[0], record.LABEL];
+const sleeveMaps = [contactSheet.pages[0], record.LABEL, record.SLIPMAT];
 
 export function preloadSleeve(withPhone: boolean) {
   useLoader.preload(WorkstationTextureLoader, sleeveMaps);
@@ -62,7 +63,11 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   const { workstation: w } = useDebugSettings();
   const { x, y, z } = w.turntablePosition;
   const arm = useMemo(() => model.getObjectByName("Tonearm_Pivot"), [model]);
-  const [ink, original] = useLoader(WorkstationTextureLoader, sleeveMaps);
+  const felt = useMemo(() => model.getObjectByName("Platter_FeltMat"), [model]);
+  const [ink, original, printMat] = useLoader(WorkstationTextureLoader, sleeveMaps);
+  useLayoutEffect(() => {
+    if (felt instanceof Mesh) return mountSlipmat(felt, model.getObjectByName("Print_MatBrand"), printMat);
+  }, [felt, model, printMat]);
   const label = useSleeveTexture(original, "label");
   const grooves = useLoader(TextureLoader, record.GROOVES);
   const print = useSelection()?.print;
@@ -126,6 +131,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
       player.advance(dt, contact.reduced);
       arm.rotation.set(player.pitch, player.yaw, 0, "YXZ");
       vinyl.pose(platter.current, arm, player.rotation);
+      if (felt) felt.rotation.y = player.rotation;
     }
     if (t === 0 && last.current === 0) return;
     const lift = paperLift(t);
