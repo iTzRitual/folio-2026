@@ -37,13 +37,14 @@ export function Wayfinding({ room, framing }: Props) {
   const [place] = useState(cabinetAnchor);
   const paper = useRef<HTMLButtonElement>(null);
   const player = useRef<HTMLButtonElement>(null);
+  const home = useRef<HTMLButtonElement>(null);
   const [surfaces] = useState(() => ({
     paper: actionProjection("ContactSheet"),
     player: actionProjection("Chassis_UpperShell"),
   }));
-  const pending = useRef<"desk" | "cv" | "cabinet" | null>(null);
+  const pending = useRef<"enter" | "desk" | "cv" | "cabinet" | "home" | null>(null);
 
-  function go(stage: "desk" | "cv" | "cabinet", keyboard: boolean) {
+  function go(stage: "desk" | "cv" | "cabinet" | "home", keyboard: boolean) {
     if (!contact || rootScrollLock.active || isCaseStudyActive()) return;
     pending.current = keyboard ? stage : null;
     if (stage === "cabinet" || (stage === "desk" && contact.cabinet.ready)) {
@@ -62,18 +63,37 @@ export function Wayfinding({ room, framing }: Props) {
       cancel();
       if (cue.current) cue.current.hidden = true;
       if (back.current) back.current.hidden = true;
+      if (home.current) home.current.hidden = true;
     });
     window.addEventListener("pointerdown", cancel, options);
     window.addEventListener("blur", cancel, { signal: controller.signal });
     window.addEventListener("wheel", cancel, { ...options, passive: true });
     window.addEventListener("keydown", event => {
       cancel();
-      if (event.target instanceof HTMLElement && event.target.matches('[data-passage="studio"]') &&
-        (event.key === "Enter" || event.key === " ")) pending.current = "desk";
+      if ((event.key === "Home" || event.key === "End") && !event.altKey && !event.ctrlKey && !event.metaKey &&
+        !event.shiftKey && !event.defaultPrevented && !event.isComposing && !rootScrollLock.active &&
+        contact && journey?.visit && !isCaseStudyActive() && !document.querySelector("[data-loader-count]") &&
+        !(event.target instanceof Element && event.target.closest("dialog, textarea, input, select, [contenteditable], [data-lenis-prevent]:not(.section-navigation)"))) {
+        event.preventDefault();
+        pending.current = event.key === "Home" ? "home" : "cv";
+        journey.visit(pending.current, true);
+        return;
+      }
+      if (event.target instanceof HTMLElement && (event.key === "Enter" || event.key === " ")) {
+        if (event.target.matches('[data-passage="studio"], [data-enter-desk]')) pending.current = "enter";
+        if (event.target.hasAttribute("data-desk-paper")) pending.current = "cv";
+      }
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || rootScrollLock.active ||
         !contact || (event.target instanceof Element && event.target.closest("[data-deck-player]")) ||
-        (contact.progress !== 1 && !contact.cabinet.ready) || contact.exitView || isCaseStudyActive() ||
+        contact.exitView || isCaseStudyActive() ||
         contact.messages?.current?.dataset.open === "true") return;
+      if (cue.current && !cue.current.hidden) {
+        event.preventDefault();
+        pending.current = "home";
+        journey?.visit?.("home");
+        return;
+      }
+      if (contact.progress !== 1 && !contact.cabinet.ready) return;
       event.preventDefault();
       pending.current = "desk";
       if (contact.cabinet.ready) contact.cabinet.approach(false);
@@ -115,6 +135,7 @@ export function Wayfinding({ room, framing }: Props) {
     const button = cue.current;
     const exit = back.current;
     if (button.hidden === desk) button.hidden = !desk;
+    if (home.current && home.current.hidden === desk) home.current.hidden = !desk;
     if (exit.hidden === (reading || resting)) exit.hidden = !reading && !resting;
     if (desk && room.current) place(button, room.current, camera, size.width, size.height);
     if (reading || resting) {
@@ -128,11 +149,20 @@ export function Wayfinding({ room, framing }: Props) {
       if (exit.style.left !== left) exit.style.left = left;
       if (exit.style.top !== top) exit.style.top = top;
     }
+    if (pending.current === "home") {
+      if (!lens.active && window.scrollY < 1) {
+        const start = document.querySelector<HTMLElement>(".section-navigation summary");
+        start?.focus({ preventScroll: true });
+        if (start && start === document.activeElement) pending.current = null;
+      }
+      return;
+    }
     if (!pending.current || !visible) return;
     const links = contact.links.current;
-    const target = pending.current === "desk" ? desk && button
+    const target = pending.current === "enter" ? desk && document.querySelector<HTMLButtonElement>('[data-scene-item="screen"]:not([hidden])')
+      : pending.current === "desk" ? desk && button
       : pending.current === "cabinet" ? resting && paper.current
-      : reading && links && !links.hidden && !links.inert && links.querySelector<HTMLAnchorElement>("a[download]");
+      : reading && links && !links.hidden && !links.inert && links.querySelector<HTMLAnchorElement>("[data-cv-document]");
     if (target) {
       pending.current = null;
       target.focus({ preventScroll: true });
@@ -154,5 +184,7 @@ export function Wayfinding({ room, framing }: Props) {
       hidden onClick={event => go("desk", !event.detail)}>
       <Direction label="Desk" caption={exitLabel} right />
     </SceneAction>
+    <button ref={home} type="button" className="keyboard-passage font-karla" hidden
+      aria-keyshortcuts="Escape" onClick={() => go("home", true)}>Back to portfolio</button>
   </>, document.body)}</Html>;
 }

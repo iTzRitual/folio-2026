@@ -68,7 +68,7 @@ export function Letter({ renderControls, alternatePrint }: {
 
   return <>
     <div className={styles.sheet}>
-      <a className={styles.page} href={index ? `${pdf}#page=${index + 1}` : pdf} target="_blank" rel="noopener"
+      <a className={styles.page} data-cv-document="" href={index ? `${pdf}#page=${index + 1}` : pdf} target="_blank" rel="noopener"
         aria-label="Open full CV (PDF, 3 pages)" aria-busy={requested !== index}>
         {pages.map((src, i) => (i === index || i === requested) && (
           <Image key={src} src={src} width={sheetWidth} height={sheetHeight} alt={`${heroContent.title} — CV, page ${i + 1}`}

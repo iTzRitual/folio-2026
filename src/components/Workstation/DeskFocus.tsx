@@ -100,7 +100,7 @@ export function DeskFocus({ room, framing, contact, visit, onFocus, ...tools }: 
     };
     const outside = (event: MouseEvent) => {
       if (!framing.current.focused || framing.current.zoom < 1 || rootScrollLock.active ||
-        (event.target instanceof Element && event.target.closest("a, button, input, label, dialog"))) return;
+        (event.target instanceof Element && event.target.closest("a, button, input, select, label, dialog, [data-lenis-prevent]"))) return;
       if (!targets.tv.contains(event.clientX, event.clientY)) onFocus(false);
     };
     const back = contact.back.current;
@@ -155,7 +155,7 @@ export function DeskFocus({ room, framing, contact, visit, onFocus, ...tools }: 
     <SceneAction ref={tv} item="screen" label="Use TV" hidden onClick={event => enter(event.currentTarget)} />
     <SceneAction ref={controlsButton} item="panel" label="Use controls" hidden onClick={event => enter(event.currentTarget, false, true)} />
     <SceneAction ref={keys} item="keyboard" label="Open code" hidden onClick={event => enter(event.currentTarget, true)} />
-    <SceneAction ref={sheet} label="View CV" hidden onClick={() => visit("cv")} />
+    <SceneAction ref={sheet} data-desk-paper="" label="View CV" hidden onClick={() => visit("cv")} />
     <SceneAction ref={node => {
       turntable.current = node;
       contact.player.attachDesk(node);

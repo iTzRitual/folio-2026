@@ -69,6 +69,7 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
   const [session, setSession] = useState<Journey | null>(null);
   const current = useRef<View | null>(null);
   const restore = useRef(false);
+  const opener = useRef<HTMLButtonElement | null>(null);
   const visited = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const gl = useThree(state => state.gl);
@@ -117,6 +118,7 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
 
   function show(el: HTMLButtonElement, keyboard: boolean, requested?: string | null) {
     if (rootScrollLock.active || !atRest() || session || el.hidden) return;
+    opener.current = el;
     const r = el.getBoundingClientRect();
     const source = {
       x: (r.left + r.width / 2) / window.innerWidth, y: (r.top + r.height / 2) / window.innerHeight,
@@ -285,8 +287,10 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
       }
     }
     if (!session && desk && restore.current && button.current && !button.current.hidden) {
-      button.current.focus({ preventScroll: true });
-      restore.current = document.activeElement !== button.current;
+      const target = opener.current?.isConnected && !opener.current.hidden ? opener.current : button.current;
+      target.focus({ preventScroll: true });
+      restore.current = document.activeElement !== target;
+      if (!restore.current) opener.current = null;
     }
   }, .68);
 

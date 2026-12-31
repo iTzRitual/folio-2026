@@ -9,7 +9,7 @@ import type { DebugSettings } from "@/config/debugSettings";
 
 export type Journey = {
   frame: (camera: PerspectiveCamera, crt: ReturnType<typeof getCRTReferenceFrame>, settings: DebugSettings, width: number, portrait: boolean, delta: number) => void;
-  visit?: (stage: "desk" | "cv") => void;
+  visit?: (stage: "desk" | "cv" | "home", immediate?: boolean) => void;
   deskLock?: RefObject<RootScrollLockLease | null>;
   contact?: {
     cabinet: { wanted: boolean; amount: number; ready: boolean; approach: (value: boolean) => void };

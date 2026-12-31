@@ -13,6 +13,7 @@ import { staticPhoneFrame } from "@/lib/phoneReveal";
 import { LOOP_VIEWPORTS } from "@/lib/scrollLoop";
 import { rootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
 import { CONFIG } from "@/config/constants";
+import { heroContent } from "@/data/content";
 import { sheetWidth, sheetHeight } from "./letterPose";
 import { Letter } from "./Letter";
 import { contactTarget, createRecordJourney } from "./camera";
@@ -31,10 +32,13 @@ export function ContactLinks({ contact, phoneLock, visit }: {
   const { player, links, messages, alternatePrint, reduced, back } = contact;
   return <>
     <div ref={links} className={styles.actions} style={{ width: sheetWidth, height: sheetHeight }}
-      data-messages={messages ? "" : undefined} role="group" aria-label="Contact" hidden>
-      <Letter alternatePrint={alternatePrint} renderControls={messages ? controls =>
-        <Messages screen={messages} reduced={reduced} lockRef={phoneLock} controls={controls} />
-        : undefined} />
+      data-messages={messages ? "" : undefined} hidden>
+      <main aria-label="CV and contact">
+        <h1 className="sr-only">{heroContent.title} — CV and contact</h1>
+        <Letter alternatePrint={alternatePrint} renderControls={messages ? controls =>
+          <Messages screen={messages} reduced={reduced} lockRef={phoneLock} controls={controls} />
+          : undefined} />
+      </main>
     </div>
     <SceneAction ref={element => player.attach(element)} item="record" label={player.action} aria-haspopup="dialog" className={styles.record}
       onClick={event => player.activate(event.currentTarget, !event.detail)} hidden />
@@ -62,13 +66,16 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
   const study = useFolioStudy();
   const messages = !!study || previewMessages || pathname === "/" || pathname === "/debug";
   const journey = useMemo(() => createRecordJourney(reduced, messages), [reduced, messages]);
-  const visit = useCallback((stage: "desk" | "cv") => {
+  const visit = useCallback((stage: "desk" | "cv" | "home", immediate = false) => {
     const spacer = travel.current;
     if (!spacer || rootScrollLock.active) return;
-    const stops = sceneStops(spacer);
     const lenis = lenisRef.current?.lenis;
-    if (reduced || !lenis) window.scrollTo({ top: stops[stage], behavior: "instant" });
-    else moveScene(lenis, stops, stage);
+    const stops = sceneStops(spacer);
+    if (stage === "home" || immediate || reduced || !lenis) {
+      const top = stage === "home" ? 0 : stops[stage];
+      if (lenis) lenis.scrollTo(top, { immediate: true, programmatic: false });
+      else window.scrollTo({ top, behavior: "instant" });
+    } else moveScene(lenis, stops, stage);
   }, [reduced, lenisRef]);
   const value = useMemo(() => ({ ...journey, visit, deskLock }), [journey, visit]);
   const onScroll = useCallback<DeskStop["nativeScroll"]>(lenis => {
