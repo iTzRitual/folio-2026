@@ -8,7 +8,7 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { Metrics } from "./layoutMetrics";
 import shared from "./education.module.css";
 import { ControllerFilm } from "./Appendix";
-import { FocusAppendix } from "./FocusAppendix";
+import { FocusAppendix, type AppendixStyle } from "./FocusAppendix";
 import optionC from "./optionC.module.css";
 import optionE from "./optionE.module.css";
 
@@ -237,14 +237,26 @@ export function OptionF(props: PaperProps) {
 }
 
 export function OptionFocus(props: PaperProps) {
-  return <Paper {...props} film rail focus />;
+  return <Paper {...props} film rail focus="spread" />;
 }
 
 export function OptionG(props: PaperProps) {
-  return <Paper {...props} film rail focus grow />;
+  return <Paper {...props} film rail focus="glass" />;
 }
 
-function Paper({ metrics, children, film, rail, focus, grow, publication }: PaperProps & { film: boolean; rail?: boolean; focus?: boolean; grow?: boolean }) {
+export function OptionH(props: PaperProps) {
+  return <Paper {...props} film rail focus="overlay" />;
+}
+
+export function OptionI(props: PaperProps) {
+  return <Paper {...props} film rail focus="note" />;
+}
+
+export function OptionJ(props: PaperProps) {
+  return <Paper {...props} film rail focus="cinema" />;
+}
+
+function Paper({ metrics, children, film, rail, focus, publication }: PaperProps & { film: boolean; rail?: boolean; focus?: AppendixStyle }) {
   const { education, em, width, inline, start } = metrics;
   const styles = film ? optionE : optionC;
   const left = !film && inline && metrics.column > 8 * em;
@@ -256,6 +268,9 @@ function Paper({ metrics, children, film, rail, focus, grow, publication }: Pape
   useEffect(() => () => dismiss.current?.(), []);
   if (!thesis || !cover) return children;
   const appendix = thesis.id === "master";
+  const narrow = width < paper.PROGRAM_WIDTH * em;
+  const annotated = focus === "overlay" || focus === "note" || focus === "cinema";
+  const inset = appendix && annotated && width >= 390 ? width * (narrow ? .52 : .35) : undefined;
 
   const pdf = href + "#page=" + thesis.entry;
   const read = async (event: MouseEvent<HTMLAnchorElement>) => {
@@ -271,9 +286,11 @@ function Paper({ metrics, children, film, rail, focus, grow, publication }: Pape
   };
 
   return (
-    <div className={styles.master} data-rail={rail || undefined} data-plain={!appendix || undefined} data-left={left || undefined} data-inline={wide || undefined} data-narrow={width < paper.PROGRAM_WIDTH * em || undefined}
+    <div className={styles.master} data-rail={rail || undefined} data-plain={!appendix || undefined} data-left={left || undefined} data-inline={wide || undefined} data-narrow={narrow || undefined}
+      data-annotated={inset ? true : undefined}
       style={{
         "--meta": label.size + "px",
+        "--inset": inset && inset + "px",
         "--actions": rail && inline ? width - label.x + "px" : undefined,
         "--indent": film ? education.runs[0].x + "px" : undefined,
         "--cover": cover.width + "px",
@@ -317,7 +334,7 @@ function Paper({ metrics, children, film, rail, focus, grow, publication }: Pape
         <span className={shared.action}>{label.text}</span>
         <span className={styles.language}>PDF · PL</span>
       </a>
-      {appendix && (focus ? <FocusAppendix start={start} extent={grow ? width : undefined} /> : rail ? (
+      {appendix && (focus ? <FocusAppendix start={start} extent={width} variant={focus} inset={inset} /> : rail ? (
         <a className={styles.preview} href={live} target="_blank" rel="noopener noreferrer"
           style={{ scrollMarginTop: start }} aria-label="Appendix A · Controller Configurator, opens in a new tab">
           <span className={shared.film}><ControllerFilm /></span>

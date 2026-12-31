@@ -380,6 +380,14 @@
   line-height: 1.06;
 }
 .feature:focus-visible { outline-offset: .4em }
+.feature:focus-visible[data-mode=focus][data-grow] { outline: none }
+.feature:focus-visible[data-mode=focus][data-grow] .frame {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+.feature:focus-visible[data-mode=focus][data-grow=cinema] .frame { color: #fff }
+.feature:focus-visible[data-mode=focus][data-grow=note] .frame { z-index: 1 }
 .project {
   position: absolute;
   inset: 0;
@@ -484,15 +492,15 @@
   font-size: clamp(12px, 3.6vw, 15px);
 }
 .blurb > span:last-child { font-size: var(--meta) }
-.feature[data-grow][data-mode] .project {
-  visibility: visible;
+.feature[data-grow][data-mode] .project { visibility: visible }
+.feature[data-grow=glass][data-mode] .project {
   border-radius: 10px;
   background: color-mix(in srgb, var(--bg) 89%, var(--text-primary));
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 12%, transparent),
     0 10px 24px rgb(0 0 0 / .2), 0 2px 6px rgb(0 0 0 / .09);
 }
 @supports (backdrop-filter: blur(1px)) {
-  .feature[data-grow][data-mode] .project {
+  .feature[data-grow=glass][data-mode] .project {
     background:
       linear-gradient(125deg, rgb(217 227 253 / .16), rgb(176 190 224 / .07) 50%, transparent),
       color-mix(in srgb, var(--bg) 40%, transparent);
@@ -515,4 +523,117 @@
 @keyframes unfold {
   from { opacity: 0; transform: translateX(12px) }
   to { opacity: 1; transform: none }
+}
+
+.master[data-rail][data-annotated] {
+  grid-template-areas: "record . insert" "caption . read";
+  grid-template-columns: minmax(0, 1fr) max(0px, var(--inset) - var(--slot)) var(--slot);
+}
+.master[data-annotated] .caption p { max-width: 24em; text-wrap: balance }
+.master[data-rail][data-annotated][data-narrow] {
+  grid-template-areas: "record record record" "caption . insert" "caption . read";
+}
+.master[data-annotated][data-narrow] .feature[data-grow] .blurb {
+  font-size: 14px;
+  line-height: 1.24;
+}
+.master:has(.feature:is([data-grow=note],[data-grow=cinema])[data-mode]) { z-index: 3 }
+.master .feature:is([data-grow=note],[data-grow=overlay]) .project {
+  z-index: 2;
+  grid-template-columns: var(--film-width, 100%);
+  width: var(--film-width, 100%);
+  pointer-events: none;
+}
+.master .feature:is([data-grow=note],[data-grow=overlay]) .frame { grid-area: 1 / 1 }
+.feature:is([data-grow=note],[data-grow=overlay]) .blurb {
+  position: absolute;
+  inset-inline: 0;
+  display: grid;
+  align-items: end;
+  grid-template-columns: 1fr auto;
+  font-size: clamp(14px, .75em, 20px);
+  letter-spacing: -.025em;
+  line-height: 1.28;
+  font-weight: 400;
+  gap: .55em;
+  text-wrap: pretty;
+}
+.feature:is([data-grow=note],[data-grow=overlay]) .blurb > span:last-child {
+  font-size: 1.36em;
+  line-height: 1;
+  text-decoration: none;
+}
+.feature:is([data-grow=note],[data-grow=overlay]) .blurb > span:last-child::after { margin: 0 }
+.feature[data-grow=overlay] .blurb {
+  --text-primary: white;
+  color: white;
+  bottom: 0;
+  padding: 3.15em 1em .98em;
+  text-shadow: 0 1px 3px #000b;
+  border-radius: 0 0 10px 10px;
+  background: linear-gradient(transparent, rgb(9 9 10 / .22) 12%, rgb(10 10 11 / .90) 52%, #111114 100%);
+}
+.feature[data-grow=note] .blurb {
+  bottom: 100%;
+  padding: .6em 0 .76em;
+  background-color: var(--bg);
+  box-shadow: 0 -7px 12px var(--bg);
+  border-radius: 8px 8px 0 0;
+}
+.master[data-narrow] .feature[data-grow=note] .project { grid-template-rows: auto auto }
+.master[data-narrow] .feature[data-grow=note] .frame { grid-row: 2 }
+.master[data-narrow] .feature[data-grow=note] .blurb {
+  position: static;
+  grid-area: 1 / 1;
+  box-shadow: none;
+  padding: 0 0 .45em;
+}
+.master[data-narrow] .feature[data-grow=note][data-mode] .origin > span {
+  transform: translateY(var(--travel-y)) scale(var(--enlarge, 1));
+}
+.feature[data-mode]:is([data-grow=note],[data-grow=overlay]) .project { pointer-events: auto }
+.feature[data-mode]:is([data-grow=note],[data-grow=overlay]) .blurb { animation-name: caption-rise }
+@keyframes caption-rise {
+  from { opacity: 0; transform: translateY(9px) }
+  to { opacity: 1; transform: none }
+}
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: rgb(7 8 10 / .75);
+  backdrop-filter: blur(7px);
+  visibility: hidden;
+  opacity: 0;
+}
+.feature[data-mode] .curtain { opacity: 1; visibility: visible }
+.master .feature[data-grow=cinema] .project {
+  --text-primary: #fff;
+  top: calc(-1 * var(--lift, 0px));
+  width: 100vw;
+}
+.feature[data-grow=cinema] .origin > span { box-shadow: 0 14px 60px rgb(0 0 0 / .17) }
+.feature[data-grow=cinema][data-mode] .origin > span {
+  transform: translateY(calc(-1 * var(--lift, 0px))) scale(var(--enlarge, 1));
+}
+.feature[data-grow=cinema] .blurb {
+  padding: 0 2.2em 0 0;
+  line-height: 1.35;
+  gap: .9em;
+  color: #e6e6e6;
+}
+.feature[data-grow=cinema] .blurb > span:first-child {
+  font-size: 1.72em;
+  letter-spacing: -.045em;
+  line-height: 1.02;
+  color: #fff;
+  text-wrap: balance;
+}
+.feature[data-grow=cinema] .blurb > span:last-child { margin-top: .52em }
+.master[data-narrow] .feature[data-grow=cinema] .blurb { padding-right: 1em }
+.master[data-narrow] .feature[data-grow=cinema] .blurb > span:first-child { font-size: 1.26em }
+@media (prefers-reduced-motion: no-preference) {
+  .curtain { transition: opacity .16s, visibility 0s .16s }
+  .feature[data-mode] .curtain { transition: opacity .24s }
 }

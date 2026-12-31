@@ -4,11 +4,18 @@ import { live, project } from "./controller";
 import shared from "./education.module.css";
 import styles from "./optionE.module.css";
 
-export function FocusAppendix({ start, extent }: { start: number; extent?: number }) {
+export type AppendixStyle = "spread" | "glass" | "overlay" | "note" | "cinema";
+
+type Props = { start: number; extent: number; variant: AppendixStyle; inset?: number };
+
+export function FocusAppendix({ start, extent, variant, inset }: Props) {
+  const grow = variant !== "spread";
+  const preview = !!inset || variant === "glass" || !grow;
   const link = useRef<HTMLAnchorElement>(null);
   const slot = useRef<HTMLSpanElement>(null);
   const target = useRef<HTMLSpanElement>(null);
-  const [mode, setMode] = useState<"hover" | "focus" | null>(null);
+  const [intent, setIntent] = useState<"hover" | "focus" | null>(null);
+  const mode = preview ? intent : null;
 
   useLayoutEffect(() => {
     const element = link.current, origin = slot.current, frame = target.current;
@@ -17,10 +24,15 @@ export function FocusAppendix({ start, extent }: { start: number; extent?: numbe
     const place = () => {
       const from = origin.getBoundingClientRect();
       const style = element.style;
-      if (row && extent) {
+      if (row && grow) {
         const height = row.getBoundingClientRect().bottom - from.top;
-        const width = Math.min(height * 1.6, extent * .55, from.width * 2.2);
+        const cinema = variant === "cinema";
+        const room = cinema ? Math.max(0, from.top - 32) : 0;
+        const limit = cinema ? extent * .59 : inset ?? extent * .55;
+        const maxScale = cinema ? 4 : variant === "glass" ? 2.2 : 2.55;
+        const width = Math.min((height + room) * 1.6, limit, from.width * maxScale);
         style.setProperty("--film-width", width + "px");
+        style.setProperty("--lift", Math.max(0, width / 1.6 - height) + "px");
       }
       const to = frame.getBoundingClientRect();
       if (!from.width || !to.width) return;
@@ -30,16 +42,16 @@ export function FocusAppendix({ start, extent }: { start: number; extent?: numbe
       style.setProperty("--enlarge", String(scale));
     };
     const dismiss = (event: PointerEvent) => {
-      if (!element.contains(event.target as Node)) setMode(null);
+      if (!element.contains(event.target as Node)) setIntent(null);
     };
     const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMode(null);
+      if (event.key === "Escape") setIntent(null);
     };
     place();
     const observer = new ResizeObserver(place);
     observer.observe(frame);
     observer.observe(origin);
-    if (row && extent) observer.observe(row);
+    if (row && grow) observer.observe(row);
     document.addEventListener("pointerdown", dismiss, true);
     document.addEventListener("keydown", close);
     return () => {
@@ -47,27 +59,29 @@ export function FocusAppendix({ start, extent }: { start: number; extent?: numbe
       document.removeEventListener("pointerdown", dismiss, true);
       document.removeEventListener("keydown", close);
     };
-  }, [mode, extent]);
+  }, [mode, extent, variant, grow, inset]);
 
   return (
     <a ref={link} className={styles.feature} href={live} target="_blank" rel="noopener noreferrer"
-      style={{ scrollMarginTop: start }} data-mode={mode ?? undefined} data-grow={extent ? "" : undefined}
+      style={{ scrollMarginTop: start }} data-mode={mode ?? undefined} data-grow={grow ? variant : undefined}
       aria-label="Appendix A · Controller Configurator · Try it live, opens in a new tab" aria-describedby="appendix-description"
       onPointerEnter={event => {
-        if (event.pointerType === "mouse" && !mode) setMode("hover");
+        if (event.pointerType === "mouse" && !mode && preview) setIntent("hover");
       }}
-      onPointerLeave={() => { if (mode === "hover") setMode(null); }}
-      onFocus={event => { if (event.currentTarget.matches(":focus-visible")) setMode("focus"); }}
-      onBlur={() => setMode(null)}>
+      onPointerLeave={() => { if (intent === "hover") setIntent(null); }}
+      onFocus={event => { if (preview && event.currentTarget.matches(":focus-visible")) setIntent("focus"); }}
+      onBlur={() => setIntent(null)}>
+      {variant === "cinema" && <span className={styles.curtain} aria-hidden="true" />}
       <span className={styles.origin} ref={slot}>
         <span className={shared.film}><ControllerFilm /></span>
       </span>
-      <span className={styles.project} style={extent ? { maxWidth: extent } : undefined}>
+      <span className={styles.project} style={grow ? { maxWidth: extent } : undefined}>
         <span className={styles.frame} ref={target} />
-        <span className={extent ? styles.blurb : styles.words}>
-          {!extent && <span>{project.title}</span>}
+        <span className={grow ? styles.blurb : styles.words}>
+          {!grow && <span>{project.title}</span>}
+          {variant === "cinema" && <span>Appendix A</span>}
           <span id="appendix-description">I modeled the controller in Blender and built the configurator in Three.js.</span>
-          {extent && <span aria-hidden="true" className={shared.action}>Try it live</span>}
+          {grow && <span aria-hidden="true" className={shared.action}>{variant === "glass" || variant === "cinema" ? "Try it live" : ""}</span>}
         </span>
       </span>
       <span className={styles.prompt} aria-hidden="true">
