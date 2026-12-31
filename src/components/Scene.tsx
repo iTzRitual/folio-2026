@@ -43,7 +43,7 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { PhoneReveal } from "./Mobile/PhoneReveal";
 import { portraitDesk } from "@/lib/mobileComposition";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
-import { bioImage, PROJECT_ORBIT_MEDIA } from "@/data/content";
+import { bioImage } from "@/data/content";
 import { LINK_ARROW_URL } from "@/hooks/useColorTexture";
 import { preloadSleeve } from "./RecordContact/Sleeve";
 import { preloadWindow } from "./WindowLandscape";
@@ -63,7 +63,6 @@ const roomModels = [
 
 if (typeof window !== "undefined") {
   useGLTF.preload(CONFIG.model.MODEL_URL);
-  useTexture.preload(PROJECT_ORBIT_MEDIA.preview);
   useTexture.preload(LINK_ARROW_URL);
   useTexture.preload(bioImage.src);
   useGLTF.preload(W.CRT_MODEL_URL);
