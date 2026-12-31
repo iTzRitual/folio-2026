@@ -144,27 +144,6 @@
   color: #06150b;
 }
 
-.entry:not(:focus-within) .launch {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.option {
-  display: none;
-  gap: 8px;
-  min-height: 44px;
-  padding: 12px;
-  align-items: center;
-  background: #06150b;
-  accent-color: #89fdaa;
-  cursor: pointer;
-  pointer-events: auto;
-}
-
-.entry:focus-within .launch + .option {
-  display: flex;
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .entry :is(button, a), .controls button {
     transition: scale 100ms ease-out;

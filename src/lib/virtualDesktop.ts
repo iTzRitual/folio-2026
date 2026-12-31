@@ -3,6 +3,7 @@ import { mobileComposition } from "./mobileComposition";
 import { CONFIG } from "@/config/constants";
 import type { DebugSettings } from "@/config/debugSettings";
 import { buildCustomAberrationProgram } from "@/lib/customAberrationShader";
+import { focusFrame, focusWindowControl, windowControls, type DockFocus, type ToolbarFocus } from "./desktopFocus";
 
 export type DesktopTuning = DebugSettings["desktop"] & { compact?: boolean };
 
@@ -179,24 +180,13 @@ export function getBrowserControlHit(
   pointerY: number,
   textureToCssScale: number,
 ) {
-  const controlRadius =
-    layout.chromeHeight *
-    CONFIG.workstation.BROWSER_CONTROL_RADIUS_MULT *
-    tuning.safariControlsScale;
-  const sidePadding =
-    layout.chromeHeight * CONFIG.workstation.BROWSER_SIDE_PADDING_MULT;
-  const controlGap =
-    layout.chromeHeight *
-    CONFIG.workstation.BROWSER_CONTROL_GAP_MULT *
-    tuning.safariControlsScale;
-  const controlY = layout.y + layout.chromeHeight / 2;
-  const firstControlX = layout.x + sidePadding;
-  const hitRadius = Math.max(controlRadius * 1.8, 22 * textureToCssScale);
+  const lights = windowControls(layout, tuning.safariControlsScale);
+  const hitRadius = Math.max(lights.radius * 1.8, 22 * textureToCssScale);
   let closestIndex = -1;
   let closestDistance = Number.POSITIVE_INFINITY;
 
   for (let index = 0; index < CONFIG.workstation.BROWSER_LIGHTS.length; index += 1) {
-    const controlX = firstControlX + index * (controlRadius * 2 + controlGap);
+    const controlX = lights.x + index * lights.pitch;
     const distance = Math.abs(pointerX - controlX);
 
     if (distance < closestDistance) {
@@ -208,7 +198,7 @@ export function getBrowserControlHit(
   if (
     closestIndex < 0 ||
     closestDistance > hitRadius ||
-    Math.abs(pointerY - controlY) > hitRadius
+    Math.abs(pointerY - lights.y) > hitRadius
   ) {
     return null;
   }
@@ -330,9 +320,10 @@ function drawDockTooltip(
   x: number,
   index: number,
   activeScale: number,
+  disabled = false,
 ) {
   const item = getDockItemBounds(layout, scales, x, index);
-  const label = layout.apps[index].label;
+  const label = layout.apps[index].label + (disabled ? " · Soon" : "");
   const { fontSize, height, arrowHeight, tooltipY, stroke } = dockTooltipMetrics(layout, activeScale);
   const paddingX = fontSize * 0.55;
   const arrowWidth = fontSize * 0.58;
@@ -605,6 +596,7 @@ function drawDock(
   width: number,
   hoveredIndex: number | null,
   activeScale: number,
+  focus?: DockFocus,
 ) {
   const { y, height } = layout;
   const radius = height * 0.27;
@@ -634,7 +626,13 @@ function drawDock(
   context.restore();
 
   if (hoveredIndex !== null) {
-    drawDockTooltip(context, layout, scales, x, hoveredIndex, activeScale);
+    if (focus) {
+      const item = getDockItemBounds(layout, scales, x, hoveredIndex);
+      const pad = layout.itemSize * .055;
+      focusFrame(context, item.x - pad, item.y - pad, item.width + 2 * pad, item.height + 2 * pad,
+        item.width * .24 + pad, Math.max(2, layout.itemSize * .056));
+    }
+    drawDockTooltip(context, layout, scales, x, hoveredIndex, activeScale, focus?.disabled);
   }
 }
 
@@ -656,6 +654,7 @@ export type DockRenderer = {
   entrySettled: boolean;
   smoothedPointerX: number | null;
   hoveredIndex: number | null;
+  focus?: DockFocus;
 };
 
 function redrawDockRenderer(renderer: DockRenderer, activeScale: number) {
@@ -669,6 +668,7 @@ function redrawDockRenderer(renderer: DockRenderer, activeScale: number) {
     renderer.width,
     renderer.hoveredIndex,
     activeScale,
+    renderer.focus,
   );
   renderer.texture.needsUpdate = true;
 }
@@ -746,11 +746,18 @@ export function updateDockRenderer(
   pointerX: number | null,
   showTooltip: boolean,
   delta: number,
+  focus?: DockFocus,
 ) {
-  let changed = false;
+  if (focus && !renderer.layout.apps[focus.index]) focus = undefined;
+  let changed = renderer.focus?.index !== focus?.index || renderer.focus?.disabled !== focus?.disabled;
+  renderer.focus = focus;
+  if (focus) {
+    const { itemX, itemSize, itemGap } = renderer.layout;
+    pointerX = itemX + (itemSize + itemGap) * focus.index + itemSize / 2;
+  }
 
   if (pointerX === null) {
-    changed = renderer.hoveredIndex !== null;
+    changed ||= renderer.hoveredIndex !== null;
     renderer.anchor = null;
     renderer.leftAnchor = renderer.layout.x;
     renderer.rightAnchor = renderer.layout.x + renderer.layout.width;
@@ -830,7 +837,7 @@ export function updateDockRenderer(
     renderer.entrySettled = true;
   }
 
-  const hoveredIndex =
+  const hoveredIndex = focus ? focus.index :
     showTooltip && pointerX !== null
       ? getDockHoveredIndex(renderer.layout, renderer.scales, renderer.x, pointerX)
       : null;
@@ -1021,6 +1028,8 @@ export type ToolbarRenderer = {
   layout: ReturnType<typeof getToolbarLayout>;
   menuType: "actions" | "go" | null;
   hoveredMenuItem: number | null;
+  focus?: ToolbarFocus;
+  showGameResult: boolean;
   timestamp: string;
 };
 
@@ -1089,10 +1098,12 @@ function getToolbarLayout(
   };
 }
 
-function getToolbarMenuItems(menuType: "actions" | "go", apps: DockApp[]) {
-  return menuType === "actions"
-    ? apps === mobileApps ? ["Go to Top", "Toggle Theme"] : ["Go to Top", "Toggle Theme", "Close Folio-2026"]
-    : apps.map((app) => app.label);
+const sharedActions = ["Go to Top", "Toggle Theme", "Game results"];
+const desktopActions = [...sharedActions, "Close Folio-2026"];
+
+export function getToolbarMenuItems(menuType: "actions" | "go", apps: DockApp[]) {
+  if (menuType === "go") return apps.map(app => app.label);
+  return apps === mobileApps ? sharedActions : desktopActions;
 }
 
 function getToolbarMenuBounds(
@@ -1197,7 +1208,7 @@ function drawToolbarMenu(
     const itemY = menu.y + layout.menuPadding + index * layout.menuItemHeight;
 
     if (renderer.hoveredMenuItem === index) {
-      context.fillStyle = "rgba(255, 255, 255, 0.14)";
+      context.fillStyle = renderer.focus?.kind === "menu" ? "#1458b0" : "rgba(255, 255, 255, 0.14)";
       context.beginPath();
       context.roundRect(
         menu.x + layout.height * 0.12,
@@ -1228,6 +1239,9 @@ function drawToolbarMenu(
       labelX,
       itemY + layout.menuItemHeight / 2,
     );
+    if (menuType === "actions" && labels[index] === "Game results" && renderer.showGameResult) {
+      context.fillText("✓", menu.x + menu.width - layout.height, itemY + layout.menuItemHeight / 2);
+    }
   }
 
   context.restore();
@@ -1285,6 +1299,16 @@ export function drawToolbar(renderer: ToolbarRenderer) {
   );
   context.fill();
 
+  const focus = renderer.focus;
+  if (focus?.kind === "menu") {
+    const actions = focus.name === "actions";
+    const x = actions ? layout.actionsX : layout.goX;
+    const width = actions ? layout.actionsWidth : layout.goWidth;
+    const stroke = Math.max(2, layout.height * .09);
+    focusFrame(context, x - layout.height * .29, stroke / 2, width, layout.height - stroke, stroke * 2, stroke);
+  } else if (focus?.kind === "safari") {
+    focusWindowControl(context, focus.x, focus.y, focus.radius);
+  }
   if (renderer.menuType) {
     drawToolbarMenu(context, renderer);
   }
@@ -1297,22 +1321,29 @@ export function updateToolbarRenderer(
   pointerX: number | null,
   pointerY: number | null,
   status?: string,
+  focus?: ToolbarFocus,
+  showGameResult = true,
 ) {
   const timestamp = status ?? formatToolbarTimestamp(new Date());
+  if (focus?.kind === "menu") renderer.menuType = focus.item === null ? null : focus.name;
+  else if (renderer.focus?.kind === "menu") renderer.menuType = null;
   const hit =
     renderer.menuType && pointerX !== null && pointerY !== null
       ? getToolbarHit(renderer.layout, renderer.menuType, pointerX, pointerY)
       : null;
-  const hoveredMenuItem = hit?.type === "menu-item" ? hit.index : null;
+  const hoveredMenuItem = focus?.kind === "menu" ? focus.item : hit?.type === "menu-item" ? hit.index : null;
 
   if (
     renderer.timestamp === timestamp &&
-    renderer.hoveredMenuItem === hoveredMenuItem
+    renderer.hoveredMenuItem === hoveredMenuItem &&
+    renderer.focus === focus && renderer.showGameResult === showGameResult
   ) {
     return;
   }
 
   renderer.timestamp = timestamp;
+  renderer.focus = focus;
+  renderer.showGameResult = showGameResult;
   renderer.hoveredMenuItem = hoveredMenuItem;
   drawToolbar(renderer);
 }
@@ -1346,6 +1377,7 @@ export function createToolbarRenderer({
     layout: getToolbarLayout(width, context, compact),
     menuType: null,
     hoveredMenuItem: null,
+    showGameResult: true,
     timestamp: formatToolbarTimestamp(new Date()),
   };
 

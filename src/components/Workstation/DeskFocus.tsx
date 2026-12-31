@@ -72,8 +72,9 @@ function FocusTools({ framing, onFocus, panel, onPanel, onResize, onDesktop }: F
   </>;
 }
 
-export function DeskFocus({ room, framing, contact, visit, onFocus, ...tools }: FocusProps & {
+export function DeskFocus({ room, framing, contact, visit, onFocus, desktopHost, ...tools }: FocusProps & {
   room: RefObject<Group | null>;
+  desktopHost: RefObject<HTMLDivElement | null>;
   contact: NonNullable<Journey["contact"]>;
   visit: NonNullable<Journey["visit"]>;
 }) {
@@ -169,6 +170,7 @@ export function DeskFocus({ room, framing, contact, visit, onFocus, ...tools }: 
       Back to desk
       <kbd>Esc</kbd>
     </button>
+    <div ref={desktopHost} />
     <FocusTools framing={framing} onFocus={onFocus} {...tools} />
   </Html>;
 }

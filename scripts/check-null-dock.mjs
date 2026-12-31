@@ -176,7 +176,7 @@ function observeDock() {
         onTV: !!canvas?.parentElement.hasAttribute("data-tv"),
         deskAction: !!document.querySelector('[aria-label="Back to desk"]')?.getClientRects().length,
         screen: canvas?.dataset.screen, busy: canvas?.dataset.busy, sameCanvas: !!canvas && canvas === terminal,
-        focus: focus === canvas ? "game" : focus === entry()?.querySelector("button") ? "launcher" : focus?.tagName,
+        focus: focus === canvas ? "game" : focus?.matches("[data-dock-app=gaming]") ? "launcher" : focus?.tagName,
         inert: !!main()?.closest("[inert]"), locked: document.documentElement.style.overflow === "hidden", bodyLocked: document.body.style.overflow === "hidden",
         y: scrollY, desk: this.desk, viewport: [innerWidth, innerHeight], line, icons: icons.size,
         ...stats, contexts: connected.length, audio: audio.size, liveGameTextures: uploaded.size,
@@ -552,18 +552,25 @@ export async function checkNullDock(devtools, sessionId, base, out) {
     item.after = await restored();
     assertReturn(item.before, item.after);
   };
-  const focusLauncher = async () => {
-    const launcher = "dockQA.entry().querySelector('button')";
-    for (let n = 0; n < 20 && !await evaluate(`document.activeElement === ${launcher}`); n++) await key("Tab");
-    assert.equal(await evaluate(`document.activeElement === ${launcher} && getComputedStyle(${launcher}).opacity === "1"`), true, "Tab reveals Gaming launcher");
+  const tabTo = async (target, reverse = false) => {
+    for (let n = 0; n < 32 && !await evaluate(target); n++) await key("Tab", reverse ? 8 : 0);
+    assert.ok(await evaluate(`(${target}) && document.activeElement.matches(':focus-visible')`), target);
   };
+  const focusLauncher = (reverse = false) => tabTo("document.activeElement.matches('[data-dock-app=gaming]')", reverse);
   const keyboard = async () => {
     await focusLauncher();
     await shot("keyboard-launcher");
-    await key("Tab");
-    await key(" ");
-    assert.ok(await evaluate("document.activeElement.matches('input[type=checkbox]:not(:checked)')"), "Result opt-out");
-    await key("Tab", 8);
+    const actions = "document.activeElement.textContent === 'Actions' && !!document.activeElement.closest('[data-crt-desktop]')";
+    await tabTo(actions);
+    for (const checked of [true, false]) {
+      await key("Enter");
+      await key("ArrowDown");
+      await key("ArrowDown");
+      await wait(`document.activeElement.matches('[role=menuitemcheckbox][aria-checked="${checked}"]')`, "Game results");
+      await key(checked ? " " : "Escape");
+      await wait(actions, "Actions menu closed");
+    }
+    await focusLauncher(true);
     const before = await scene();
     assert.equal(before.focus, "launcher");
     await key("Enter");

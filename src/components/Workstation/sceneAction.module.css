@@ -99,7 +99,7 @@
   min-height: 44px;
   cursor: pointer;
 }
-.back[hidden] + .controls { display: none }
+.back[hidden] ~ .controls { display: none }
 .tuner { top: 24px; padding: 6px; }
 .tuner input { display: block; width: 100%; margin: 10px 0; accent-color: #ff7445 }
 .tuner div { display: flex; gap: 3px; margin-top: 3px }

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { CONFIG } from "@/config/constants";
+import { focusFrame, focusWindowControl, windowControls, type EditorTarget } from "./desktopFocus";
 import type { SourceFile, SourceManifest } from "@/lib/sourceManifest";
 
 export type VSCodeScrollbarKind = "tree-y" | "editor-y" | "editor-x";
@@ -55,6 +56,7 @@ type EditorMetrics = {
 };
 
 export type VSCodeRenderer = {
+  focus?: EditorTarget;
   canvas: HTMLCanvasElement;
   context: CanvasRenderingContext2D;
   texture: THREE.CanvasTexture;
@@ -273,30 +275,23 @@ function fileColor(name: string) {
 
 function drawTrafficLights(renderer: VSCodeRenderer) {
   const { context, layout, controlsScale } = renderer;
-  const radius =
-    layout.chromeHeight *
-    CONFIG.workstation.BROWSER_CONTROL_RADIUS_MULT *
-    controlsScale;
-  const sidePadding =
-    layout.chromeHeight * CONFIG.workstation.BROWSER_SIDE_PADDING_MULT;
-  const gap =
-    layout.chromeHeight *
-    CONFIG.workstation.BROWSER_CONTROL_GAP_MULT *
-    controlsScale;
-  const centerY = layout.y + layout.chromeHeight / 2;
+  const { x, y, radius, pitch } = windowControls(layout, controlsScale);
 
   CONFIG.workstation.BROWSER_LIGHTS.forEach((color, index) => {
     context.fillStyle = color;
     context.beginPath();
     context.arc(
-      layout.x + sidePadding + index * (radius * 2 + gap),
-      centerY,
+      x + index * pitch,
+      y,
       radius,
       0,
       Math.PI * 2,
     );
     context.fill();
   });
+  if (renderer.focus === "close" || renderer.focus === "minimize") {
+    focusWindowControl(context, x + (renderer.focus === "close" ? 0 : pitch), y, radius);
+  }
 }
 
 function drawChrome(renderer: VSCodeRenderer) {
@@ -928,6 +923,7 @@ function drawMobileEditor(renderer: VSCodeRenderer, metrics: EditorMetrics) {
     context.lineTo(closeX + font * .42, cy + sign * font * .42);
   }
   context.stroke();
+  if (renderer.focus === "minimize") focusWindowControl(context, closeX, cy, font * .55);
 }
 
 export function drawVSCodeRenderer(renderer: VSCodeRenderer) {
@@ -949,6 +945,14 @@ export function drawVSCodeRenderer(renderer: VSCodeRenderer) {
     drawChrome(renderer);
     drawSidebar(renderer, metrics);
     drawEditor(renderer, metrics);
+  }
+  if (renderer.focus === "files" || renderer.focus === "source") {
+    const files = renderer.focus === "files";
+    const x = files ? metrics.sidebarX : metrics.editorX;
+    const width = files ? metrics.sidebarWidth : metrics.editorWidth;
+    const stroke = Math.max(2, layout.chromeHeight * .055);
+    focusFrame(context, x + stroke, metrics.contentTop + stroke, width - stroke * 2,
+      metrics.contentBottom - metrics.contentTop - stroke * 2, stroke * 2, stroke);
   }
   context.restore();
   context.strokeStyle = "#303030";
@@ -1219,9 +1223,18 @@ export function updateVSCodeHover(
   renderer: VSCodeRenderer,
   x: number | null,
   y: number | null,
+  focus?: EditorTarget,
 ) {
+  const changed = renderer.focus !== focus;
+  renderer.focus = focus;
+  if (renderer.layout.compact) {
+    if (changed) {
+      if (focus === "files" || focus === "source") renderer.showFiles = focus === "files";
+      drawVSCodeRenderer(renderer);
+    }
+    return;
+  }
   const metrics = getMetrics(renderer);
-  if (renderer.layout.compact) return;
   const scrollbar =
     x !== null && y !== null ? getScrollbarAt(renderer, x, y) : null;
   const row =
@@ -1236,7 +1249,7 @@ export function updateVSCodeHover(
   const hoveredScrollbar = scrollbar?.kind ?? null;
 
   if (
-    hoveredPath === renderer.hoveredPath &&
+    !changed && hoveredPath === renderer.hoveredPath &&
     hoveredScrollbar === renderer.hoveredScrollbar
   ) {
     return;
@@ -1263,6 +1276,7 @@ export function revealSourceFile(renderer: VSCodeRenderer, path: string) {
   renderer.treeScroll = Math.min(row, Math.max(renderer.treeScroll, row + 1 - visible));
   clampTreeScroll(renderer, metrics);
   openFile(renderer, path);
+  if (renderer.layout.compact && renderer.focus === "files") renderer.showFiles = true;
   drawVSCodeRenderer(renderer);
 }
 

@@ -40,7 +40,7 @@ class Gaming {
   private echo?: { message: string; until: number };
   private startFrame = 0;
   private returnTo?: { target: HTMLElement; attempts: number };
-  private restoreLauncher = false;
+  private restoreLauncher?: HTMLElement;
   private timeout = 0;
 
   constructor(private notify: (phase: Phase) => void, private freeze: (frozen: boolean) => void) {}
@@ -120,6 +120,8 @@ class Gaming {
     this.showOutcome = enabled;
     this.echo = undefined;
   }
+
+  get resultsEnabled() { return this.showOutcome; }
 
   get status() {
     if (this.echo && performance.now() >= this.echo.until) this.echo = undefined;
@@ -270,14 +272,17 @@ class Gaming {
   dismiss = () => this.change("idle");
 
   restoreEntryFocus(target: HTMLButtonElement | null) {
-    if (!target || !this.restoreLauncher) return;
-    this.returnTo = { target, attempts: 0 };
-    if (this.phase === "idle") this.restoreLauncher = false;
+    if (!this.restoreLauncher) return;
+    if (this.phase === "idle") {
+      this.returnTo = { target: this.restoreLauncher, attempts: 0 };
+      this.restoreLauncher = undefined;
+    } else if (target) this.returnTo = { target, attempts: 0 };
   }
 
   private finish(next?: "idle" | "error") {
     const run = this.session;
-    this.restoreLauncher = !!(next === "error" && run && this.nodes?.entry.contains(run.focus));
+    this.restoreLauncher = next === "error" && run?.focus instanceof HTMLElement && run.focus.closest("[data-crt-desktop]")
+      ? run.focus : undefined;
     this.session = null;
     window.clearTimeout(this.timeout);
     cancelAnimationFrame(this.startFrame);
@@ -354,15 +359,11 @@ export function GamingLayer({ overflow, phase }: {
   }, [active, gaming, overflow]);
   return <>
     <div ref={entry} className={styles.entry} hidden>
-      {phase === "error" ? <>
+      {phase === "error" && <>
         <span role="alert">Couldn’t load NULL_.</span>
         <a href="/null" target="_blank" rel="noopener noreferrer">Open standalone</a>
         <button ref={entryButton} type="button" onClick={gaming.dismiss}>Dismiss</button>
-      </> : <button ref={entryButton} type="button" className={styles.launch} onClick={gaming.launch}>Gaming · Launch NULL_</button>}
-      <label className={styles.option}>
-        <input type="checkbox" defaultChecked onChange={event => gaming.toggleOutcome(event.currentTarget.checked)} />
-        Show result on return
-      </label>
+      </>}
     </div>
     <dialog ref={dialog} className={styles.screen} aria-label="Gaming · NULL_" data-lenis-prevent=""
       data-phase={phase}

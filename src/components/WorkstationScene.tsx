@@ -22,6 +22,7 @@ import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import type { DesktopFocus } from "@/lib/desktopFocus";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
@@ -90,6 +91,7 @@ import {
   getDockHoveredIndex,
   getDockItemBounds,
   getToolbarHit,
+  getToolbarMenuItems,
   isThemeToggleHit,
   setDockAppRunning,
   setGeniePresentation,
@@ -189,6 +191,8 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const capturePendingRef = useRef(false);
   const hiddenOverlayRoot = useRef<HTMLElement | null>(null);
   const desktopController = useMemo(() => new WorkstationDesktop(), []);
+  const desktopHost = useRef<HTMLDivElement>(null);
+  const keyboardFocus = useRef<DesktopFocus | null>(null);
   const returnBridgeRef = useRef<DesktopReturn | null>(null);
   const previousRevealRef = useRef<number | null>(null);
   const sourceLoadStartedRef = useRef(false);
@@ -749,14 +753,25 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     syncPlayStationSignal();
   };
 
-  const launch = (appId: string | undefined, delta: number) => {
-    if (appId === "gaming" && delta <= CONFIG.monitor.TAP_SLOP) gaming.launch();
-    if (appId === "clips") playClips(true);
-    if (appId === "safari" || appId === "vscode") switchToApp(appId);
+  const commands: Partial<Record<string, (delta: number) => void>> = {
+    gaming: delta => { if (delta <= CONFIG.monitor.TAP_SLOP) gaming.launch(); },
+    clips: () => playClips(true),
+    safari: () => switchToApp("safari"),
+    vscode: () => switchToApp("vscode"),
   };
 
   const closeWindow = (appId: WindowAppId) =>
     desktopController.close(appId, desktopPresentation);
+
+  const runAction = (action: string) => {
+    if (action === "Go to Top") {
+      if (keyboardFocus.current && journey?.visit) journey.visit("home");
+      else window.scrollTo({ top: 0, behavior: prefersReducedMotion ? "auto" : "smooth" });
+    }
+    if (action === "Toggle Theme") setTheme(theme === "Light" ? "Dark" : "Light");
+    if (action === "Game results") gaming.toggleOutcome(!gaming.resultsEnabled);
+    if (action === "Close Folio-2026") closeWindow("safari");
+  };
 
   useFrame((_, delta) => {
     if (gaming.session || returnBridgeRef.current || isCaseStudyActive()) return;
@@ -1036,16 +1051,19 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       pageUv && dockRenderer
         ? (1 - pageUv.y) * dockRenderer.screen.height
         : null;
+    const activeFocus = framing.current.focused && !gaming.session ? keyboardFocus.current : null;
     const toolbarRenderer = capture.desktop?.toolbar;
     if (toolbarRenderer) {
-      updateToolbarRenderer(toolbarRenderer, pointerX, pointerY, gaming.status);
+      updateToolbarRenderer(toolbarRenderer, pointerX, pointerY, gaming.status,
+        activeFocus?.kind === "menu" || activeFocus?.kind === "safari" ? activeFocus : undefined, gaming.resultsEnabled);
     }
     const vscodeRenderer = capture.desktop?.vscode;
     if (vscodeRenderer) {
       updateVSCodeHover(
         vscodeRenderer,
-        desktopController.activeApp === "vscode" ? pointerX : null,
-        desktopController.activeApp === "vscode" ? pointerY : null,
+        desktopController.activeApp === "vscode" && !activeFocus ? pointerX : null,
+        desktopController.activeApp === "vscode" && !activeFocus ? pointerY : null,
+        activeFocus?.kind === "vscode" ? activeFocus.control : undefined,
       );
     }
     const pointerInsideDockContainer =
@@ -1081,9 +1099,10 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       updateDockRenderer(
         dockRenderer,
         desktop.dockMagnification,
-        pointerInsideDock ? pointerX : null,
+        !activeFocus && pointerInsideDock ? pointerX : null,
         inputMode === "fine",
-        delta,
+        prefersReducedMotion && (activeFocus?.kind === "dock" || dockRenderer.focus) ? 1 : delta,
+        activeFocus?.kind === "dock" ? activeFocus : undefined,
       );
       const safari = desktopController.runtimes.safari;
       if (!phoneReveal && !prefersReducedMotion && safari.animation) {
@@ -1331,17 +1350,10 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
         toolbarRenderer.menuType = null;
         toolbarRenderer.hoveredMenuItem = null;
 
-        if (menuType === "actions" && toolbarHit.index === 0) {
-          window.scrollTo({ top: 0, behavior: prefersReducedMotion ? "auto" : "smooth" });
-        }
-
-        if (menuType === "actions" && toolbarHit.index === 1) {
-          setTheme(theme === "Light" ? "Dark" : "Light");
-        }
-
+        if (menuType === "actions") runAction(getToolbarMenuItems(menuType, toolbarRenderer.layout.apps)[toolbarHit.index]);
         if (menuType === "go") {
           const appId = toolbarRenderer.layout.apps[toolbarHit.index]?.id;
-          if (portrait || appId === "gaming") launch(appId, event.delta);
+          if (appId) commands[appId]?.(event.delta);
         }
 
         drawToolbar(toolbarRenderer);
@@ -1379,7 +1391,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       if (dockItemHit) {
         event.stopPropagation();
 
-        launch(dockRenderer.layout.apps[dockIndex].id, event.delta);
+        commands[dockRenderer.layout.apps[dockIndex].id]?.(event.delta);
         return;
       }
     }
@@ -1475,13 +1487,14 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
 
   return (
     <group>
-      {portrait && <MonitorFocus framing={framing} onFocus={focusMonitor} />}
+      {portrait && <MonitorFocus framing={framing} onFocus={focusMonitor} desktopHost={desktopHost} />}
       {journey?.contact && journey.visit && <Wayfinding room={surfaceGroupRef} framing={framing} />}
       {journey?.contact && <RecordCollection room={surfaceGroupRef} framing={framing} portrait={portrait} gaming={gaming} />}
       {journey?.contact && <SpeakerControls room={surfaceGroupRef} framing={framing} contact={journey.contact} />}
       <SceneHints room={surfaceGroupRef} portrait={portrait} />
       {!portrait && journey?.contact && journey.visit && (
         <DeskFocus room={surfaceGroupRef} framing={framing} contact={journey.contact} visit={journey.visit}
+          desktopHost={desktopHost}
           onFocus={focusMonitor} panel={panelOpen} onPanel={setPanelOpen} onResize={resizeMonitor}
           onDesktop={() => {
             if (!framing.current.active) return;
@@ -1491,9 +1504,10 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
           }} />
       )}
       <MonitorKeyboard framing={framing} portrait={portrait} panel={panelOpen} monitor={monitorState}
-        desktop={desktopController} capture={capture} sources={sourceManifestRef} open={switchToApp} playClips={playClips}
+        desktop={desktopController} capture={capture} sources={sourceManifestRef} playClips={playClips}
+        host={desktopHost} focusRef={keyboardFocus} commands={commands} runAction={runAction}
         minimize={app => animateWindowTo(app, 1)} close={closeWindow} onSignal={syncPlayStationSignal}
-        onTheme={() => setTheme(theme === "Light" ? "Dark" : "Light")} />
+        controlsScale={desktop.safariControlsScale} />
       <group ref={pageGroupRef}>
         <HiddenOverlayRoot value={hiddenOverlayRoot}>
           <Suspense fallback={null}>{children}</Suspense>

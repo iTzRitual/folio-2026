@@ -10,7 +10,8 @@ import { useGamingController } from "../Workstation/Gaming";
 const origin = (): [number, number] => [0, 0];
 const desk = CONFIG.mobile.DESK;
 
-export function MonitorFocus({ framing, onFocus }: {
+export function MonitorFocus({ framing, onFocus, desktopHost }: {
+  desktopHost: RefObject<HTMLDivElement | null>;
   onFocus: (focused: boolean) => void;
   framing: RefObject<{ active: boolean; focused: boolean; zoom: number }>;
 }) {
@@ -84,6 +85,7 @@ export function MonitorFocus({ framing, onFocus }: {
         </svg>
         Desk
       </button>
+      <div ref={desktopHost} />
     </Html>
   );
 }

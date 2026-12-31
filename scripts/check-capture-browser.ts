@@ -65,6 +65,12 @@ export function checkPortfolioCapture(renderer: WebGLRenderer) {
       assert(y > dock.screen.height - dock.canvas.height && y < dock.screen.height, "Dock hit areas must stay in desktop coordinates");
       updateDockRenderer(dock, DEBUG_DEFAULTS.desktop.dockMagnification, x, true, 1);
       assert(dock.hoveredIndex === 1 && dock.scales[1] > 1, "The second icon must magnify under the pointer");
+      const focus = { kind: "dock", index: 4, disabled: false } as const;
+      updateDockRenderer(dock, DEBUG_DEFAULTS.desktop.dockMagnification, x, false, 1, focus);
+      assert(dock.hoveredIndex === focus.index && dock.scales[focus.index] > 1, "Focus must magnify the chosen Dock icon even with a stationary pointer elsewhere");
+      const focusedVersion = dock.texture.version;
+      updateDockRenderer(dock, DEBUG_DEFAULTS.desktop.dockMagnification, x, false, 1 / 60, focus);
+      assert(dock.texture.version === focusedVersion, "A stationary keyboard focus must not redraw the Dock");
       updateDockRenderer(dock, DEBUG_DEFAULTS.desktop.dockMagnification, null, false, 1);
       const settled = dock.texture.version;
       updateDockRenderer(dock, DEBUG_DEFAULTS.desktop.dockMagnification, null, false, 1 / 60);
