@@ -130,8 +130,7 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
     if (arm && (view || revealProgressRef.current >= CONFIG.workstation.BROWSER_REVEAL_START)) {
       player.advance(dt, contact.reduced);
       arm.rotation.set(player.pitch, player.yaw, 0, "YXZ");
-      vinyl.pose(platter.current, arm, player.rotation);
-      if (felt) felt.rotation.y = player.rotation;
+      vinyl.pose(platter.current, arm, player.rotation, felt);
     }
     if (t === 0 && last.current === 0) return;
     const lift = paperLift(t);

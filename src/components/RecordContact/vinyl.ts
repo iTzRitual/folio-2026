@@ -113,8 +113,9 @@ export function createVinyl(label: Texture, grooves: Texture, print?: RecordPrin
     `;
   };
 
-  function pose(disc: Object3D, arm: Object3D, rotation: number) {
+  function pose(disc: Object3D, arm: Object3D, rotation: number, felt?: Object3D) {
     disc.rotation.z = rotation;
+    if (felt) felt.rotation.y = rotation;
     if (fluid) coating.liquidPose.value.y = fluid.lag;
     const offset = record.TIP_OFFSET;
     tip.set(offset.x, offset.y, offset.z).applyQuaternion(arm.quaternion).add(arm.position);
