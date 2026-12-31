@@ -1,5 +1,5 @@
 import { MathUtils } from "three";
-import { SKATE_PIPE as pipe } from "@/config/skatePipe";
+import { ALAMOSA_DECK, SKATE_PIPE as pipe } from "@/config/skatePipe";
 import { H, X, Z } from "./klodzkoPlan";
 
 const { x, z, radius, length, floor, shell } = pipe;
@@ -10,6 +10,12 @@ export const skylight = {
   x: X(x), z: Z(z), radius: H(radius), floor: H(floor), centerY: H(floor + radius),
   left: X(x - length / 2), right: X(x + length / 2),
 };
+
+export const shellSide = Math.acos((H(ALAMOSA_DECK) - skylight.centerY) / skylight.radius);
+
+export function shellSegments(a: number, b: number) {
+  return Math.round(shell.segments * (b - a) / shellSide);
+}
 
 function frame(yaw: number) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -38,6 +44,12 @@ export function orientBowl(pen: CanvasRenderingContext2D) {
 export function shellThickness(angle: number) {
   const foot = MathUtils.smoothstep(Math.abs(angle), Math.PI / 2 - shell.flareAngle, Math.PI / 2);
   return H(shell.thickness + foot * shell.flare);
+}
+
+export function shellSection(angle: number, depth: number) {
+  const r = skylight.radius + depth * shellThickness(angle);
+  const height = Math.max(H(ALAMOSA_DECK), skylight.centerY + r * Math.cos(angle));
+  return { height, across: r * Math.sin(angle) };
 }
 
 export const ribs = Array.from({ length: windows + 1 }, (_, i) => {

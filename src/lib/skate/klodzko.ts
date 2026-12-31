@@ -1,4 +1,5 @@
 import { addBowl } from "./bowl";
+import { addPipeLedge } from "./pipeLedge";
 import { SKATE_BOWL } from "@/config/skateBowl";
 import { FRONT_BOWL } from "@/config/skatePipe";
 import { KLODZKO as site } from "@/config/skateKlodzko";
@@ -354,6 +355,7 @@ export function createKlodzko(): Course {
     fence("Down Rail", 11.39, [[21.16, .95], [stop, .95], [right, .41]], 6, 0),
   ];
   if (FRONT_BOWL && farLip !== undefined) {
+    addPipeLedge(ramps, rails);
     const { width, rise, clearance } = SKATE_BOWL.forecourt.rail;
     rails.push(fence("Plaza Rail", depth, flat(block.right + clearance, (farLip - X(0)) / unit - clearance, height + rise), 0, height, 1, width));
   }

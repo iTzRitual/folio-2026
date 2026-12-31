@@ -9,7 +9,7 @@ import { bowlPoint, parkFrame } from "./pipePlan";
 import type { Edge, Point, Profile, Ramp } from "./course";
 
 export function bowlStart(line: string | null) {
-  if (FRONT_BOWL && (line === "plaza" || line === "rail" || line === "hip")) {
+  if (FRONT_BOWL && (line === "plaza" || line === "rail" || line === "hip" || line === "lane" || line === "tunnel")) {
     const { x, z, yaw } = bowl.forecourt.starts[line];
     return { x: X(x), z: Z(z), yaw };
   }
@@ -58,50 +58,84 @@ function addForecourt(ramps: Ramp[], eastBank: Ramp) {
   const { plaza, hip } = site;
   const start = Z(site.depth), rise = Z(bowl.apron.knee[1]) - start;
   const from = () => start;
-  const t = (z: number) => Math.min(1, Math.max(0, (z - start) / rise));
-  const deck = H(plaza.height), field = bowlField();
-  const top = (x: number) => field.height(x, apronFront(x));
-  const crest = X(shoulderCrest), foot = X(hip.toe);
-  const stair = X(plaza.left), pad = X(plaza.start);
-  const diagonal = (x: number) => Math.max(0, (foot - x) / (foot - crest), (x - stair) / (pad - stair));
-  const ridge = (x: number) => start + rise * diagonal(x);
+  const deck = H(plaza.height), lip = H(hip.height), run = H(bowl.forecourt.bankRun);
+  const crest = X(shoulderCrest), stair = X(plaza.left), pad = X(plaza.start);
+  const peak = crest + hip.exit * run;
+  const wheelPatch = {
+    left: cornerProfile[0][0], right: pad, back: start, front: start + rise, seam: crest, crest: start + run,
+  };
+  const height = (x: number) => lip + (deck - lip) * Math.max(0, x - peak) / (pad - peak);
+  const crown = (x: number) => start + run * height(x) / lip;
 
-  function face(profile: Profile, low: (x: number) => number, high: (x: number) => number,
-    heights: number[], smooth = false) {
-    const bend = clip(low, high, "x");
-    const steps = smooth ? bowl.forecourt.divisions : 4;
-    bend.rows = x => {
-      const a = low(x), b = high(x);
-      const stop = Math.min(start + rise, b);
-      const row = Array.from({ length: steps + 1 }, (_, i): Point => [x, a + (stop - a) * i / steps]);
-      if (high === apronFront) row.push([x, b]);
-      return row;
-    };
+  const scale = Math.hypot(1, hip.exit);
+  const side = cornerProfile.filter(([x]) => x >= crest).map(([x, h]): Point => [x / scale, h]);
+  const cuts = side.map(([u, h]): Point => [start + run * h / lip, u]);
+  const mitre: Profile = [
+    ...cuts.map(([z, u]): Point => [z, u * scale + (z - start) * hip.exit]),
+    [start, stair], [start + run * deck / lip, pad],
+  ];
+  const ridge = (x: number) => atDepth(mitre, x);
+  const hipEdge = (x: number) => start + (x - crest) / hip.exit;
+  const wing = clip(from, x => x < peak ? hipEdge(x) : ridge(x), "x");
+  wing.frame = (x, z) => ({ u: (x - (z - start) * hip.exit) / scale, dx: 1 / scale, dz: -hip.exit / scale });
+  wing.rows = u => {
+    const z = atDepth(cuts, u), x = u * scale;
+    return [[x, start], [x + (z - start) * hip.exit, z]];
+  };
+
+  function face(profile: Profile, bend: ReturnType<typeof clip>, heights = profile.map(([, h]) => h),
+    span = rise, smooth = false) {
+    const t = (z: number) => Math.min(1, Math.max(0, (z - start) / span));
     ramps.push({
-      axis: "x", kind: "bank", bowl: true, finish: "deck", drop: 0, profile, base: profile.map(() => 0),
-      ...stripBox(profile, bend), bend, transition: {
+      axis: "x", kind: "bank", bowl: true, finish: bend === wing ? "bank" : "deck", drop: 0,
+      profile, base: profile.map(() => 0),
+      ...stripBox(profile, bend), bend, wheelPatch: smooth ? undefined : wheelPatch, transition: {
         heights,
         blend: (_, z) => smooth ? t(z) ** 2 * (3 - 2 * t(z)) : t(z),
-        crossSlope: (_, z) => smooth ? -6 * t(z) * (1 - t(z)) / rise : t(z) < 1 ? -1 / rise : 0,
+        crossSlope: (_, z) => smooth ? -6 * t(z) * (1 - t(z)) / span : t(z) < 1 ? -1 / span : 0,
       },
     });
   }
 
-  face(cornerProfile, from, x => x < crest ? apronFront(x) : ridge(x),
-    cornerProfile.map(([x, h]) => {
-      if (x <= crest) return h;
-      const fraction = diagonal(x);
-      return fraction ? h + (top(x) * fraction - h) / fraction : top(x);
-    }));
-  const bank = apronProfile.filter(([x]) => x >= crest && x <= pad).map(([x]): Point => [x, 0]);
-  face(bank, ridge, apronFront, bank.map(([x]) => top(x)));
-  face([[stair, 0], [pad, deck]], from, ridge, [0, deck]);
+  function apron(low: (x: number) => number, steps: number) {
+    const bend = clip(low, apronFront, "x");
+    bend.rows = x => {
+      const a = low(x), b = apronFront(x);
+      const row = Array.from({ length: steps + 1 }, (_, i): Point => [x, a + (start + rise - a) * i / steps]);
+      row.push([x, b]);
+      return row;
+    };
+    return bend;
+  }
+
+  face(side, wing);
+  face(cornerProfile.filter(([x]) => x <= crest), clip(from, apronFront, "x"));
+  face([[crest, lip], [peak, lip]], clip(hipEdge, crown, "x"));
+  face([[stair, 0], [pad, deck]], clip(from, ridge, "x"));
+  const bank = mitre.map(([, x]): Point => [x, 0]);
+  face(bank, clip(ridge, crown, "x"), bank.map(() => lip), run);
+
+  const field = bowlField();
+  const xs = apronProfile.flatMap(([x], i) => {
+    if (x < crest || x >= pad) return [];
+    const width = apronProfile[i + 1][0] - x;
+    const steps = Math.ceil(width / H(bowl.step / 2));
+    return Array.from({ length: steps }, (_, j) => x + width * j / steps);
+  });
+  xs.push(peak, pad);
+  xs.sort((a, b) => a - b);
+  const top = xs.map(x => field.height(x, apronFront(x)));
+  const shelf = xs.map((x, i): Point => {
+    const h = height(x), offset = crown(x) - start;
+    return [x, h + (h - top[i]) * offset / (rise - offset)];
+  });
+  face(shelf, apron(crown, Math.ceil(bowl.forecourt.bankRun / bowl.step)), top);
 
   const upper = eastBank.profile.findIndex(([, y]) => y >= deck);
   const [a, h] = eastBank.profile[upper - 1], [b, k] = eastBank.profile[upper];
   const join = a + (b - a) * (deck - h) / (k - h);
   const landing: Profile = [[pad, deck], [join, deck], ...eastBank.profile.slice(upper)];
-  face(landing, from, apronFront, landing.map(() => deck), true);
+  face(landing, apron(from, bowl.forecourt.divisions), landing.map(() => deck), rise, true);
   return join;
 }
 

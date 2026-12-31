@@ -1,9 +1,9 @@
 import { BufferGeometry, Float32BufferAttribute, MathUtils, Vector3 } from "three";
 import { KLODZKO } from "@/config/skateKlodzko";
-import { ALAMOSA_DECK, SKATE_PIPE } from "@/config/skatePipe";
+import { SKATE_PIPE } from "@/config/skatePipe";
 import type { TerrainField } from "@/lib/skate/course";
 import { H } from "@/lib/skate/klodzkoPlan";
-import { orientBowl, parkFrame, pipeFrame, ribs, shellThickness, skylight } from "@/lib/skate/pipePlan";
+import { orientBowl, parkFrame, pipeFrame, ribs, shellSection, shellSegments, shellSide as side, skylight } from "@/lib/skate/pipePlan";
 
 type Model = {
   add(point: Vector3, color: string, light?: number, project?: Vector3): number;
@@ -12,20 +12,18 @@ type Model = {
 };
 
 const { concrete: paint, shadow } = KLODZKO;
-const { z: axis, radius, centerY, left: startX, right: endX } = skylight;
+const { z: axis, radius, left: startX, right: endX } = skylight;
 const { opening, segments, thickness, bevel, shade } = SKATE_PIPE.shell;
-const side = Math.acos((H(ALAMOSA_DECK) - centerY) / radius);
 
 function point(angle: number, axial: number, depth = 0) {
-  const r = radius + depth * shellThickness(angle);
-  const y = Math.max(H(ALAMOSA_DECK), centerY + r * Math.cos(angle));
-  const z = axis - r * Math.sin(angle);
-  return new Vector3(parkFrame.x(axial, z), y, parkFrame.z(axial, z));
+  const { height, across } = shellSection(angle, depth);
+  const z = axis - across;
+  return new Vector3(parkFrame.x(axial, z), height, parkFrame.z(axial, z));
 }
 
 export function buildSkylight(model: Model, ids: number[], edges: TerrainField["pipeEdges"]) {
   function face(a: number, b: number, axial: number, end: number, inner: boolean) {
-    const count = Math.round(segments * (b - a) / side);
+    const count = shellSegments(a, b);
     const depth = inner ? 0 : 1;
     const color = inner ? paint.bank : paint.deck;
     const near = inner && a === -side;
@@ -48,7 +46,7 @@ export function buildSkylight(model: Model, ids: number[], edges: TerrainField["
   }
 
   function edge(a: number, b: number, axial: number, near: boolean) {
-    const count = Math.round(segments * (b - a) / side);
+    const count = shellSegments(a, b);
     const lip = bevel / thickness;
     const trim = axial === startX || axial === endX;
     for (let i = 0; i < count; i++) {
@@ -89,7 +87,7 @@ export function buildSkylight(model: Model, ids: number[], edges: TerrainField["
 
 export function skylightPanes() {
   const vertices: number[] = [], normals: number[] = [], uv: number[] = [], faces: number[] = [];
-  const count = Math.round(segments * opening * 2 / side);
+  const count = shellSegments(-opening, opening);
   for (let i = 1; i < ribs.length; i++) {
     const a = ribs[i - 1].end, b = ribs[i].start;
     for (const outer of [0, 1]) {

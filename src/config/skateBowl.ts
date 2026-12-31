@@ -16,11 +16,13 @@ export const SKATE_BOWL = {
     inset: layout.inset, sweepStart: layout.sweepStart, sweepEnd: layout.sweepEnd,
   },
   forecourt: {
-    backLeft: -5.75, flank: 17, crest: 16.85, turn: 17.85, shoulder: 25, tip: 6, divisions: 32,
+    backLeft: -5.75, flank: 17, crest: 16.85, turn: 17.85, shoulder: 25, tip: 6, divisions: 32, bankRun: 1.82,
     rail: { width: .075, rise: .012, clearance: .12 },
     starts: {
       plaza: { x: 14, z: 11.5, yaw: -141 * Math.PI / 180 },
       rail: { x: 24.4, z: 14.16, yaw: 0 },
+      lane: { x: 10.7, z: 16.16, yaw: Math.PI },
+      tunnel: { x: 17.5, z: 11.95, yaw: -Math.PI / 2 },
       hip: { x: 7.56, z: 11.3, yaw: -Math.PI / 2 },
     },
   },

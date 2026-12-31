@@ -18,6 +18,10 @@ export const SKATE_PIPE = {
     windows: 8, rim: .23, rib: .226,
     segments: 48, bevel: .018, shade: .29, contact: .2,
   },
+  ledge: {
+    rise: .58, depth: .33, width: 3.05, run: 2.2, landing: .28, exit: 2.5,
+    rail: { width: .072, inset: .077, rise: .24, posts: 5 },
+  },
   ride: {
     approach: 5, entry: .065, cone: .54, align: 6, steer: .54, exit: 7.45,
     gravity: .76, drag: .055, push: 1.72, speed: .85, load: .21, full: .4, coast: .6,

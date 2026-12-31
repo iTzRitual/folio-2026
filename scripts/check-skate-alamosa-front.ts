@@ -58,35 +58,43 @@ for (let i = 0; i <= (KLODZKO.alcove.deckEnd - .5) / .05; i++) {
   assert(Math.abs(expected - after) < H(.001), `Street seam at ${x}`);
 }
 
-const [, stop] = SKATE_BOWL.apron.knee;
+const { bankRun } = SKATE_BOWL.forecourt;
+const peak = shoulderCrest + hip.exit * bankRun;
 const height = (x: number, z: number) => park.groundHeight(X(x), Z(z));
-const runUp = (t: number) => depth + (stop - depth) * t;
-for (const t of [.1, .25, .5, .75, .9]) {
-  for (const x of [hip.toe, SKATE_BOWL.shoulder.low, plaza.left]) {
-    assert(Math.abs(height(x, runUp(t)) - t * height(x, stop)) < H(.001));
+const crest = (h: number) => depth + bankRun * h / hip.height;
+assert(bankRun < 2);
+for (let i = 0; i <= 80; i++) {
+  const t = i / 80;
+  const x = peak + (plaza.start - peak) * t;
+  const y = hip.height + (plaza.height - hip.height) * t;
+  const z = crest(y), foot = hip.toe + (plaza.left - hip.toe) * t;
+  assert(Math.abs(height(x, z + .0001) - H(y)) < H(.0001), `Bank crest at ${x}`);
+  const hipX = shoulderCrest + (hip.toe - shoulderCrest) * t;
+  const hipY = height(hipX, depth) / H(1);
+  const stairX = plaza.left + (plaza.start - plaza.left) * t;
+  for (const f of [.25, .5, .75, 1]) {
+    const run = bankRun * hipY * f / hip.height;
+    assert(Math.abs(height(hipX + hip.exit * run, depth + run) - H(hipY)) < H(.0001), `Hip at ${hipX}`);
+    assert(Math.abs(height(stairX, crest(plaza.height * t * f)) - H(plaza.height * t)) < H(.0001), `Stairs at ${stairX}`);
+    assert(Math.abs(height(foot + (x - foot) * f, crest(y * f)) - H(y * f)) < H(.0001), `Bank at ${x}, ${f}`);
   }
-  const corner = hip.toe + (shoulderCrest - hip.toe) * t;
-  const stair = plaza.left + (plaza.start - plaza.left) * t;
-  for (const x of [corner, stair]) {
-    assert(Math.abs(height(x, runUp(t) - .0001) - height(x, runUp(t) + .0001)) < H(.001));
-  }
-  assert(Math.abs(height(stair, runUp(t)) - H(plaza.height * t)) < H(.001));
 }
 
-const lines = [1, 2.4, 4.55, 5.9, 7.5, 9.94, 12.5, 16, 19, 33.4, 34.45, 35.25, 37.4];
-for (const x of lines) for (const sign of [-1, 1]) {
-  const underArch: boolean = Math.abs(x - SKATE_PIPE.x) < SKATE_PIPE.length / 2;
-  const stop = underArch ? 15.78 : 17.05;
-  const spawn = { x: X(x), z: Z(sign < 0 ? stop : 13), yaw: -sign * Math.PI / 2 };
+function rideLine(axis: "x" | "z", lane: number, from: number, to: number) {
+  const sign = Math.sign(to - from);
+  const spawn = axis === "z"
+    ? { x: X(lane), z: Z(from), yaw: -sign * Math.PI / 2 }
+    : { x: X(from), z: Z(lane), yaw: sign < 0 ? Math.PI : 0 };
   const game: SkateGame = new SkateGame({ ...park, spawn }, () => {});
   const b = game.board;
-  Object.assign(b, { speed: cruise, vz: sign * cruise });
+  Object.assign(b, { speed: cruise, [axis === "z" ? "vz" : "vx"]: sign * cruise });
   game.input.set("up", true);
-  const target = Z(sign < 0 ? 13 : stop);
-  const label = `Front run x=${x}, direction ${sign}`;
-  for (let i = 0; sign * (b.z - target) < 0 && i < 160; i++) {
+  const target = axis === "z" ? Z(to) : X(to);
+  const label = `Front run along ${axis} at ${lane}, direction ${sign}`;
+  for (let i = 0; sign * (b[axis] - target) < 0 && i < 220; i++) {
     game.update(tick);
     assert.equal(b.mode, "ride", label);
+    if (axis === "x") assert(b.y >= H(plaza.height - .001), label);
     assert(Math.abs(b.y - park.groundHeight(b.x, b.z)) < H(.001), label);
     const p = b.support;
     hull.update(p, b.steer);
@@ -97,7 +105,18 @@ for (const x of lines) for (const sign of [-1, 1]) {
     }
     assert(Math.abs(gap) < H(.01), `${label} wheel clearance ${gap / H(1)}`);
   }
-  assert(sign * (b.z - target) >= 0, label);
+  assert(sign * (b[axis] - target) >= 0, label);
+}
+
+const lines = [1, 2.4, 4.55, 5.9, 7.5, plaza.left, 9.94, 10.9, 12.5, 16, 19, 33.4, 34.45, 35.25, 37.4];
+for (const x of lines) {
+  const stop = Math.abs(x - SKATE_PIPE.x) < SKATE_PIPE.length / 2 ? 15.78 : 17.05;
+  rideLine("z", x, 13, stop);
+  rideLine("z", x, stop, 13);
+}
+for (const [z, end] of [[16.16, 10.7], [16.95, 7.4]]) {
+  rideLine("x", z, .8, end);
+  rideLine("x", z, end, .8);
 }
 
 const rail = park.rails.find(r => r.name === "Plaza Rail");

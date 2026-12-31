@@ -1,4 +1,5 @@
 import { SKATE_COLLISION } from "@/config/skateCollision";
+import { FRONT_BOWL } from "@/config/skatePipe";
 import type { BoardHull } from "./hull";
 import { parkFrame, pipeFrame, shellThickness, skylight } from "./pipePlan";
 import type { SkateBoard } from "./ride";
@@ -45,6 +46,10 @@ export function resolveShell(b: SkateBoard, hull: BoardHull, previous: Previous)
     push = overlap;
     axial = end;
     ny = radial = 0;
+  } else if (FRONT_BOWL && outside && radial > 0 && b.mode === "ride" && b.ground > centerY) {
+    push /= radial;
+    radial = 1;
+    ny = 0;
   }
   const nx = parkFrame.dx(axial, radial), nz = parkFrame.dz(axial, radial);
   push += skin;

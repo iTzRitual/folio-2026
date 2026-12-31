@@ -38,12 +38,19 @@ export function concreteMap(park: Course) {
   }
   bowlFinish(pen);
   if (FRONT_BOWL) {
-    const crest = SKATE_BOWL.apron.knee[1];
+    const { hip } = site;
+    const { bankRun } = SKATE_BOWL.forecourt;
+    const peak = shoulderCrest + hip.exit * bankRun;
+    const crest = depth + bankRun * plaza.height / hip.height;
+    const wing = park.ramps.find(r => r.bowl && r.finish === "bank" && r.right < X(plaza.left));
     pen.save();
     pen.globalAlpha = .68;
-    seam(west.at(site.hip.run, site.hip.pad[1]), site.hip.pad[1], shoulderCrest, crest);
-    seam(shoulderCrest, crest, site.hip.toe, depth);
-    seam(shoulderCrest, crest, plaza.start, crest);
+    seam(west.at(hip.run, hip.pad[1]), hip.pad[1], peak, depth + bankRun);
+    if (wing) {
+      trace(wing.profile.map(([u]) => rampRows(wing, u).at(-1)!));
+      pen.stroke();
+    }
+    seam(peak, depth + bankRun, plaza.start, crest);
     seam(plaza.start, crest, plaza.left, depth);
     seam(plaza.start, crest, plaza.start, plaza.stairs.front + plaza.hubba.width);
     pen.restore();

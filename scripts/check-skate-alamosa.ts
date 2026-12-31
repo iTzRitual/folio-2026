@@ -17,6 +17,7 @@ import { bowlLanterns } from "@/lib/skate/bowlLanterns";
 import { createPark } from "@/lib/skate/park";
 import { bowlPoint, parkFrame, pipeFrame, ribs, skylight } from "@/lib/skate/pipePlan";
 import { supportPose } from "@/lib/skate/support";
+import { checkPipeLedge } from "./check-skate-pipe-ledge";
 
 const park = createPark(false);
 const { base, gallery, stages, rooftop } = klodzkoGeometry(park);
@@ -185,6 +186,7 @@ for (const u of [-4.875, -2, 0, 4.875]) for (let i = -46; i <= 46; i++) {
 }
 let perimeter = 0;
 const hardware = stages.at(-1)!;
+checkPipeLedge(park, concrete, new Mesh(hardware, material));
 const positions = hardware.getAttribute("position"), colors = hardware.getAttribute("color");
 const crowns = new Map<string, number>();
 const key = (x: number, y: number, z: number) => [x, y, z].map(Math.fround).join("/");
