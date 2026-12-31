@@ -21,6 +21,7 @@ import { Marker } from "./Marker";
 import { createPointerTrail } from "./PointerTrail";
 import { Sparks } from "./Sparks";
 import { SkatePark } from "./Park";
+import { ParkBoundary } from "./ParkBoundary";
 import { preparePark } from "./preparePark";
 import { occludes } from "./Sightline";
 
@@ -196,6 +197,7 @@ export function Session({ portrait, audio, ready, close, keyboard }: {
       <shaderMaterial {...mistBackground} side={BackSide} depthWrite={false} toneMapped={false} />
     </mesh>
     <SkatePark park={run.game.park} board={run.game.board} time={run.time} portrait={portrait} />
+    <ParkBoundary run={run} feed={rig.feed} />
     <Board run={run} reduced={reduced} feed={rig.feed} />
     <Marker game={run.game} feed={rig.feed} />
     {!reduced && <Sparks run={run} />}
