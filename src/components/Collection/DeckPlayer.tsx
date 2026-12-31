@@ -15,7 +15,7 @@ type Props = {
   compact: boolean;
   cueing: boolean;
   setCompact: (compact: boolean) => void;
-  close: () => void;
+  close: (keyboard: boolean) => void;
 };
 
 function AlbumFrame({ index, part }: { index: number; part: number }) {
@@ -52,6 +52,7 @@ export function DeckPlayer({ index, player, host, place, compact, cueing, setCom
   const names = album.id === "firestarter" ? ["Original EP","Andy C remix"] : ["Part 1","Part 2"];
   const toggle = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLDivElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const [tracks, setTracks] = useState<File[]>([]);
   const [drag, setDrag] = useState(false);
 
@@ -68,6 +69,23 @@ export function DeckPlayer({ index, player, host, place, compact, cueing, setCom
     if (place === "skate" && host.matches(":modal")) host.focus({ preventScroll: true });
     else if (content.current?.contains(document.activeElement)) toggle.current?.focus({ preventScroll: true });
   }, [compact, host, place]);
+
+  useLayoutEffect(() => {
+    const panel = content.current;
+    if (!panel || compact) return;
+    const update = () => { panel.tabIndex = panel.scrollHeight > panel.clientHeight ? 0 : -1; };
+    const observer = new ResizeObserver(update);
+    observer.observe(panel);
+    for (const child of panel.children) observer.observe(child);
+    update();
+    return () => observer.disconnect();
+  }, [compact, tracks, part]);
+
+  useLayoutEffect(() => {
+    if (tracks.length && document.activeElement === picker.current) {
+      content.current?.querySelector("audio")?.focus({ preventScroll: true });
+    }
+  }, [tracks]);
 
   useEffect(() => {
     const stop = () => setDrag(false);
@@ -96,7 +114,7 @@ export function DeckPlayer({ index, player, host, place, compact, cueing, setCom
       if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing || event.repeat) return;
       event.stopPropagation();
       event.preventDefault();
-      if (compact) close();
+      if (compact) close(true);
       else setCompact(true);
     }}
     onDragOver={event => {
@@ -120,15 +138,26 @@ export function DeckPlayer({ index, player, host, place, compact, cueing, setCom
           <path d="m3 6 5 5 5-5" />
         </svg>
       </button>
-      {tracks.length ? <button type="button" onClick={() => setTracks([])}>Apple Music</button>
+      {tracks.length ? <button type="button" onClick={event => {
+        if (!event.detail) toggle.current?.focus({ preventScroll: true });
+        setTracks([]);
+      }}>Apple Music</button>
         : <a target="_blank" rel="noopener noreferrer" href={"https://music.apple.com/" + path}>Apple Music ↗</a>}
-      <button type="button" aria-label="Close album" onClick={close}>
+      <button type="button" aria-label="Close album" onClick={event => close(!event.detail)}>
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
           <path d="M4 4l12 12M4 16L16 4"/>
         </svg>
       </button>
     </header>
-    <div ref={content} id="deck-album" className={styles.content} inert={compact}>
+    {!compact && <label className={styles.audioFiles}>
+      Open local audio files
+      <input ref={picker} type="file" accept="audio/*" multiple onChange={event => {
+        const files = Array.from(event.currentTarget.files ?? []);
+        if (files.length) setTracks(files);
+        event.currentTarget.value = "";
+      }} />
+    </label>}
+    <div ref={content} id="deck-album" role="region" aria-label="Album tracks" className={styles.content} inert={compact}>
       {tracks.length ? <LocalTracks files={tracks} player={player} /> : <>
         {album.apple.length > 1 && <nav aria-label="Album parts" className={styles.parts}>
           {album.apple.map((url,n) => <button key={url} type="button" aria-pressed={part === n}

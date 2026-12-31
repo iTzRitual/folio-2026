@@ -28,6 +28,16 @@ const prepare = (name: string) => name === "d" || name === "e" ? import("./roomS
 type View = ReturnType<typeof stage> | ReturnType<typeof studioStage>;
 type Reservation = { session: Journey; view?: View; until: number };
 
+function playerReturnTarget(opener: HTMLButtonElement | null) {
+  const available = (button: HTMLButtonElement) =>
+    button.isConnected && !button.disabled && !button.closest("[hidden],[inert]") && button.getClientRects().length > 0;
+  if (opener && available(opener)) return opener;
+  return Array.from(document.querySelectorAll<HTMLButtonElement>([
+    "[data-cabinet-platter]", '[data-scene-item="player"]', '[data-scene-item="record"]',
+    "[data-shelf-link]", 'button[aria-label="Back to desk"]',
+  ].join(","))).find(available);
+}
+
 function anchorDesk(lease?: RefObject<RootScrollLockLease | null>) {
   const lock = acquireRootScrollLock(window.scrollY, { preventNativeScroll: true });
   if (lease) lease.current = lock;
@@ -62,14 +72,20 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
   const [compact, setCompact] = useState(false);
   const [place, setPlace] = useState<DeckView>("cabinet");
   const pending = useRef<{ keyboard: boolean } | null>(null);
-  const closePlayer = useCallback(() => {
+  const restore = useRef<"object" | "player" | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const closePlayer = useCallback((keyboard = false) => {
+    if (keyboard) {
+      const target = host?.current?.matches(":modal") ? host.current : playerReturnTarget(opener.current);
+      target?.focus({ preventScroll: true });
+    }
+    opener.current = null;
+    restore.current = null;
     setAlbum(undefined);
     player?.setPlaying(false);
-  }, [player]);
+  }, [host, player]);
   const [session, setSession] = useState<Journey | null>(null);
   const current = useRef<View | null>(null);
-  const restore = useRef(false);
-  const opener = useRef<HTMLButtonElement | null>(null);
   const visited = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const gl = useThree(state => state.gl);
@@ -140,6 +156,8 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
   const fromDeck = useEffectEvent((source: HTMLButtonElement, keyboard: boolean) => {
     if (!player || session || rootScrollLock.active) return;
     if (player.hasAlbum) {
+      opener.current = source;
+      restore.current = keyboard ? "player" : null;
       if (album === undefined) player.setPlaying(!reduced);
       setAlbum(player.current()?.index ?? featuredRecord);
       setCompact(false);
@@ -286,11 +304,17 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
         }
       }
     }
-    if (!session && desk && restore.current && button.current && !button.current.hidden) {
-      const target = opener.current?.isConnected && !opener.current.hidden ? opener.current : button.current;
+    if (!session && restore.current === "player" && !rootScrollLock.active) {
+      const toggle = host?.current?.querySelector<HTMLButtonElement>('[aria-controls="deck-album"]');
+      toggle?.focus({ preventScroll: true });
+      if (toggle && document.activeElement === toggle) restore.current = null;
+    } else if (!session && desk && restore.current === "object" && button.current && !button.current.hidden) {
+      const target = playerReturnTarget(opener.current) ?? button.current;
       target.focus({ preventScroll: true });
-      restore.current = document.activeElement !== target;
-      if (!restore.current) opener.current = null;
+      if (document.activeElement === target) {
+        restore.current = null;
+        opener.current = null;
+      }
     }
   }, .68);
 
@@ -309,10 +333,11 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
 
     if (session.closing) {
       inFront.delete(gl);
-      restore.current = session.keyboard;
+      restore.current = session.keyboard ? "object" : null;
       session.end();
       if (session.changing) {
         const linked = Boolean(appleAlbum(session.selected));
+        if (linked && session.keyboard) restore.current = "player";
         session.deck?.setAlbum(linked);
         session.deck?.setPlaying(!session.reduced);
         setAlbum(linked ? session.selected : undefined);

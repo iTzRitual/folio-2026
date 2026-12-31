@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-const codes = { Tab: 9, Enter: 13, Escape: 27, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+const codes = { Tab: 9, Enter: 13, Escape: 27, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, p: 80 };
 const summary = ".section-navigation summary";
 const screen = '[data-scene-item="screen"]';
 const reader = "[data-cv-document]";
@@ -24,7 +24,7 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
   const key = async (key, shift = false) => {
     for (const type of ["keyDown", "keyUp"]) {
       await send("Input.dispatchKeyEvent", {
-        type, key, code: key, modifiers: shift ? 8 : 0,
+        type, key, code: key.length === 1 ? "Key" + key.toUpperCase() : key, modifiers: shift ? 8 : 0,
         windowsVirtualKeyCode: codes[key], nativeVirtualKeyCode: codes[key],
         text: type === "keyDown" && key === "Enter" ? "\r" : "",
       });
@@ -49,6 +49,8 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
   };
 
   await send("Page.enable");
+  await send("Network.enable");
+  await send("Network.setBlockedURLs", { urls: ["https://embed.music.apple.com/*"] });
   await send("Emulation.setFocusEmulationEnabled", { enabled: true });
   for (const mobile of [false, true]) {
     const size = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 };
@@ -97,6 +99,12 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     await press(mobile ? "ArrowDown" : "ArrowRight", project(1));
     await press(mobile ? "ArrowUp" : "ArrowLeft", project(0));
     await press("End", reader);
+    await press("Tab", "[data-cabinet-rack]", true);
+    await press("Enter", 'dialog[data-collection][data-phase="open"]');
+    await press("Enter", "dialog[data-collection][data-zoom]");
+    await press("p", '[aria-controls="deck-album"][aria-expanded="true"]');
+    await press("Escape", '[aria-controls="deck-album"][aria-expanded="false"]');
+    await press("Escape", "[data-cabinet-rack]");
     await press("Home", summary);
     for (const selector of order.slice(1, 5)) await press("Tab", selector);
     await press("Enter", screen);
@@ -111,7 +119,7 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     await press("Tab", ".case-study-overlay button");
     if (mobile) await press("Tab", ".case-study-overlay a");
     await press("Escape", project(1));
-    console.log(`PASS: ${size.width} × ${size.height}, sections, bidirectional Tab, gallery, CV, studio and direct project URL.`);
+    console.log(`PASS: ${size.width} × ${size.height}, sections, bidirectional Tab, gallery, CV, vinyl, studio and direct project URL.`);
   }
   return "PASS: keyboard focus stays in the viewport without displacing WebGL.";
 }

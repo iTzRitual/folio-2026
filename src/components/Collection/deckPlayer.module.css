@@ -57,6 +57,20 @@
 }
 
 .player header { gap: 5px; padding-left: 12px; }
+.audioFiles {
+  position: absolute;
+  inset: 44px 0 auto;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border-radius: 12px;
+  background: #101113;
+  outline: 1.5px solid white;
+  outline-offset: -3px;
+}
+.audioFiles:not(:focus-within) { clip-path: inset(50%); pointer-events: none; }
+.audioFiles input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 .player button, .player a {
   min-height: 44px;
   color: inherit;
@@ -89,6 +103,7 @@
   overscroll-behavior: contain;
   border-radius: 12px;
 }
+.content:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 .apple {
   position: relative;
   height: 450px;
