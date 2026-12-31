@@ -15,6 +15,7 @@
     "test:mobile": "node scripts/check-browser.mjs --mobile",
     "test:browser": "node scripts/check-browser.mjs",
     "test:portfolio": "node scripts/check-browser.mjs --portfolio",
+    "test:keyboard": "node scripts/check-browser.mjs --keyboard",
     "test:scrollbar": "node scripts/check-browser.mjs --scrollbar",
     "test:recovery": "node scripts/check-browser.mjs --recovery",
     "test:desktop": "node scripts/check-browser.mjs --desktop",

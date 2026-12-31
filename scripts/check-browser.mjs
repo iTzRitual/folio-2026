@@ -120,6 +120,7 @@ try {
   const loops = process.argv.includes("--loops");
   const siteLoop = loops && process.argv.includes("--site");
   const portfolio = process.argv.includes("--portfolio");
+  const keyboard = process.argv.includes("--keyboard");
   const scrollbar = process.argv.includes("--scrollbar");
   const recovery = process.argv.includes("--recovery");
   const desktop = process.argv.includes("--desktop");
@@ -130,7 +131,7 @@ try {
   const nullDock = process.argv.includes("--null-dock");
   const nullProfile = process.argv.includes("--profile-null");
   const nullRoute = nullGame || nullProfile;
-  const production = profiling || siteLoop || ((nullRoute || nullDock) && process.argv.includes("--production"));
+  const production = profiling || siteLoop || ((keyboard || nullRoute || nullDock) && process.argv.includes("--production"));
   let base = urlIndex < 0 ? process.argv.slice(2).find(argument => !argument.startsWith("--")) : process.argv[urlIndex + 1];
   if (urlIndex >= 0 && !base) throw new Error("--url requires the development server URL");
   if (!base) {
@@ -143,7 +144,7 @@ try {
     server.stdout.on("data", record);
     server.stderr.on("data", record);
   }
-  const url = siteLoop ? new URL(base).href : new URL(nullRoute ? "/null" : loops ? "/lab/loops" : mobile || profiling || loading || nullDock ? "/" : "/lab/regression", base).href;
+  const url = siteLoop ? new URL(base).href : new URL(nullRoute ? "/null" : loops ? "/lab/loops" : keyboard || mobile || profiling || loading || nullDock ? "/" : "/lab/regression", base).href;
   await waitForServer(url, server);
   browser = spawn(binary, [
     "--headless=new", "--no-first-run", "--no-default-browser-check",
@@ -167,7 +168,7 @@ try {
     socket.addEventListener("error", reject, { once: true });
   });
   const devtools = new DevTools(socket);
-  const { targetId } = await devtools.send("Target.createTarget", { url: loops || mobile || loading || portfolio || scrollbar || recovery || desktop || model || layout || profiling || nullRoute || nullDock ? "about:blank" : url });
+  const { targetId } = await devtools.send("Target.createTarget", { url: keyboard || loops || mobile || loading || portfolio || scrollbar || recovery || desktop || model || layout || profiling || nullRoute || nullDock ? "about:blank" : url });
   const { sessionId } = await devtools.send("Target.attachToTarget", { targetId, flatten: true });
   if (nullProfile) {
     const { profileNull } = await import("./profile-null.mjs");
@@ -178,6 +179,9 @@ try {
   } else if (nullGame) {
     const { checkNullBrowser } = await import("./check-null-browser.mjs");
     console.log(await checkNullBrowser(devtools, sessionId, base, path.join(root, "plans/null-evidence/browser")));
+  } else if (keyboard) {
+    const { checkKeyboardBrowser } = await import("./check-keyboard-browser.mjs");
+    console.log(await checkKeyboardBrowser(devtools, sessionId, base));
   } else if (mobile) {
     console.log(await checkMobileBrowser(devtools, sessionId, base));
   } else if (loops) {

@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+
+const codes = { Tab: 9, Enter: 13, Escape: 27, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+const summary = ".section-navigation summary";
+const screen = '[data-scene-item="screen"]';
+const reader = "[data-cv-document]";
+const passage = '[data-passage="studio"]';
+const section = key => `[data-reading-section="${key}"]`;
+const project = i => `[data-project-index="${i}"]`;
+const skill = i => `${section("skills")} button[aria-keyshortcuts="${i}"]`;
+
+export async function checkKeyboardBrowser(devtools, sessionId, base) {
+  const send = (method, params) => devtools.send(method, params, sessionId);
+  const evaluate = expression => devtools.evaluate(expression, sessionId);
+  const wait = async (condition, name, timeout = 12000) => {
+    const deadline = Date.now() + timeout;
+    while (Date.now() < deadline) {
+      if (await evaluate(`Boolean(${condition})`)) return;
+      await new Promise(resolve => setTimeout(resolve, 75));
+    }
+    const focus = await evaluate("document.activeElement?.outerHTML.slice(0, 320)");
+    throw new Error(`Expected ${name}, found ${focus} at scroll Y ${await evaluate("scrollY")}`);
+  };
+  const key = async (key, shift = false) => {
+    for (const type of ["keyDown", "keyUp"]) {
+      await send("Input.dispatchKeyEvent", {
+        type, key, code: key, modifiers: shift ? 8 : 0,
+        windowsVirtualKeyCode: codes[key], nativeVirtualKeyCode: codes[key],
+        text: type === "keyDown" && key === "Enter" ? "\r" : "",
+      });
+    }
+  };
+  const focus = async selector => {
+    await wait(`(() => {
+      const node = document.activeElement;
+      const canvas = document.querySelector(".workstation-canvas");
+      if (!node?.matches(${JSON.stringify(selector)}) || !node.matches(":focus-visible") ||
+          node.closest("[inert], [hidden], [data-folded]") || !canvas) return false;
+      const r = node.getBoundingClientRect();
+      if (node.dataset.projectIndex && node.dataset.active !== "true") return false;
+      return r.width > 0 && r.height > 0 && r.left >= -1 && r.top >= -1 &&
+        r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 &&
+        Math.abs(canvas.getBoundingClientRect().top) < 1 && canvas.parentElement.scrollTop === 0;
+    })()`, selector);
+  };
+  const press = async (name, selector, reverse) => {
+    await key(name, reverse);
+    await focus(selector);
+  };
+
+  await send("Page.enable");
+  await send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  for (const mobile of [false, true]) {
+    const size = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+    await send("Page.navigate", { url: "about:blank" });
+    await send("Emulation.setDeviceMetricsOverride", { ...size, deviceScaleFactor: 1, mobile });
+    await send("Emulation.setTouchEmulationEnabled", { enabled: mobile });
+    await send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: mobile ? "reduce" : "no-preference" }],
+    });
+    await send("Page.navigate", { url: new URL("/", base).href });
+    await wait(`document.querySelector('.js-only-app[data-renderer-status="ready"]') &&
+      !document.querySelector('[data-loader-count]') &&
+      document.querySelector('${passage}:not([hidden])')`, "the interactive portfolio", 90000);
+    assert.equal(await evaluate("document.querySelectorAll('.js-only-app main h2[data-reading-section]').length"), 7);
+    await press("Tab", summary);
+    await press("Enter", "details[open] summary");
+    await press("Tab", "details[open] button");
+    await press("Escape", summary);
+
+    const order = [
+      summary, '[aria-label="Light"]', '[aria-label="Dark"]', '[aria-label="Contact"]', passage,
+      ...Array.from({ length: 5 }, (_, i) => project(i)), section("achievements"),
+      ...Array.from({ length: 7 }, (_, i) => skill(i + 1)),
+      ...Array(2).fill(section("education")), ...Array(5).fill(section("courses")), "[data-enter-desk]",
+    ];
+    for (const selector of order.slice(1)) {
+      await press("Tab", selector);
+      if (selector === order[1] && !mobile) await press("Enter", selector + '[aria-pressed="true"]');
+    }
+    for (const selector of order.slice(0, -1).reverse()) await press("Tab", selector, true);
+    await press("Enter", "details[open] summary");
+    await press("Tab", "details[open] button");
+    await press("Tab", "details[open] button");
+    await press("Enter", "h2" + section("projects"));
+    await press("Tab", project(0));
+    await press(mobile ? "ArrowDown" : "ArrowRight", project(1));
+    await press(mobile ? "ArrowUp" : "ArrowLeft", project(0));
+    await press("End", reader);
+    await press("Home", summary);
+    for (const selector of order.slice(1, 5)) await press("Tab", selector);
+    await press("Enter", screen);
+    await press("Enter", '[aria-label="Back to desk"]');
+    await press("Escape", screen);
+    await press("Escape", summary);
+    console.log(`PASS: ${size.width} × ${size.height}, sections, bidirectional Tab, gallery, CV and studio.`);
+  }
+  return "PASS: keyboard focus stays in the viewport without displacing WebGL.";
+}
