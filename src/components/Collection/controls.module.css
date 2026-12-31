@@ -148,6 +148,20 @@ dialog:not([data-zoom]) .controls :is(.record,.pressings,.store,.detail) { displ
 .record, .pressings { left: var(--dx) }
 .record { top: min(var(--limit), var(--disc-bottom, 78%) + var(--space)) }
 .pressings { top: max(var(--inset), var(--disc-top, 16%) - 44px - var(--space)) }
+.pressings:has(button) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  min-height: 44px;
+  top: max(var(--inset) + 1.15 * var(--command-font), var(--disc-top, 16%) - 44px - var(--space));
+}
+.pressings button ~ .side {
+  position: absolute;
+  justify-self: center;
+  bottom: calc(50% + 1.2 * var(--command-font));
+  padding: .18em .38em;
+  font-size: calc(.85 * var(--command-font));
+}
 .side {
   padding: .36em .55em;
   background-color: #08090bd9;

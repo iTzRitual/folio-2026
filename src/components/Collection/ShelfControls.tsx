@@ -220,7 +220,10 @@ export function ShelfControls({ state, destination, comparing }: {
       {choice.media.length > 1 && choice.media.map((_, n) =>
         <Command key={n} data-detail-control="" aria-label={"Select LP " + (n+1)} aria-keyshortcuts={String(n+1)}
           aria-pressed={state.wanted === n} onClick={() => state.choose(n)}>LP {n+1}</Command>)}
-      <span className={styles.side} aria-live="polite">Side {side}</span>
+      <span className={styles.side} aria-live="polite" aria-atomic="true"
+        style={choice.media.length > 1 ? { gridColumn: (state.wanted + 1) + " / span 1" } : undefined}>
+        Side {side}
+      </span>
     </nav>}
     {state.room && !sheet && <nav className={styles.record} aria-label="Record controls">
       {state.kinetic && <Command data-detail-control="" aria-keyshortcuts="R" onClick={() => state.spin()}>Spin</Command>}
