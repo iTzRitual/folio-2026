@@ -294,7 +294,7 @@ export default function Messages({ screen, reduced, lockRef, controls }: {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d={swap && open ? "M10 5 3 12l7 7M3 12h18" : "M3 4h18v13H9l-6 4zM7 9h10m-10 4h6"} />
         </svg>
-        {swap && open ? "Back to CV" : "Message"}
+        <span>{swap && open ? "Back to CV" : "Message"}</span>
       </span>
     </button>
   );

@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import Home from "../../page";
+import { CvPreview } from "./CvPreview";
 
 export const metadata = {
   title: "Messages · Natan Mokrzycki",
@@ -6,5 +8,5 @@ export const metadata = {
 };
 
 export default function MessagePreview() {
-  return <Home />;
+  return <Suspense fallback={null}><CvPreview><Home /></CvPreview></Suspense>;
 }

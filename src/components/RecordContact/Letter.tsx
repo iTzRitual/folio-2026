@@ -41,13 +41,13 @@ export function Letter({ renderControls, alternatePrint }: {
   }
 
   const controls: RenderControls = trigger => (
-    <div className={styles.controls}>
+    <div className={styles.controls} data-cv-actions="">
       <a className={action.action} href={pdf} download={`${heroContent.title} CV.pdf`}>
         <span className={action.bracket}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5" />
           </svg>
-          Download CV
+          <span>Download CV</span>
         </span>
       </a>
       {trigger}

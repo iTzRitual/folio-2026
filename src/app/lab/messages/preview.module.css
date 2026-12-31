@@ -1,0 +1,137 @@
+.preview { display: contents }
+.choices {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(20px, env(safe-area-inset-right));
+  z-index: 36;
+  display: flex;
+  gap: 4px;
+}
+.choices button > span {
+  width: 100%;
+  gap: .38em;
+  padding-inline: .33em;
+}
+.choices button[aria-pressed=true] > span {
+  background: #f2f7ff;
+  color: #080b10;
+}
+
+@media (width >= 990px) and (height >= 570px) and (aspect-ratio >= 6/5) and (pointer: fine) {
+  .preview[data-option]:where(:not([data-option="0"])) [data-cv-actions] {
+    --command-font: clamp(13px, .99vw, 16px);
+    --offset-x: clamp(16px, 1.65vw, 34px);
+    --offset-y: -1.6dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .preview[data-option]:where(:not([data-option="0"])) [data-cv-actions] > :is(button, a) {
+    justify-content: flex-start;
+    width: auto;
+  }
+  .preview[data-option]:where(:not([data-option="0"])) [data-cv-actions] > :is(button, a) > span {
+    height: 2.24em;
+    width: auto;
+    gap: .48em;
+    padding-inline: .55em;
+  }
+  .preview[data-option]:where(:not([data-option="0"])) [data-cv-actions] [data-copied] > span > span { letter-spacing: 0 }
+  .preview[data-option]:where(:not([data-option="0"])) [data-cv-actions] svg { display: none }
+
+  .preview[data-option="B"] [data-cv-actions] > a { --letter-key: "D" }
+  .preview[data-option="B"] [data-cv-actions] > [aria-controls] { --letter-key: "M" }
+  .preview[data-option="B"] [data-cv-actions] > [data-copied] { --letter-key: "E" }
+  .preview[data-option="B"] [data-cv-actions] > :is(button, a)::before {
+    content: var(--letter-key) / "";
+    width: 2.5em;
+    height: 2.5em;
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    font: 600 1em/1 "Helvetica Neue", Arial, sans-serif;
+    color: #fff;
+    padding-bottom: .23em;
+    border-radius: .4em;
+    background: #222224 url("/toolkit/lsa-basalt-1.webp") center / cover no-repeat;
+    box-shadow: 0 1px 0 #111, 0 3px 4px #000b;
+    margin-right: .55em;
+  }
+  .preview[data-option="B"] [data-cv-actions] > :is(button, a):is(:hover, :focus-visible, [aria-expanded=true])::before {
+    background-image: url("/toolkit/lsa-ash-1.webp");
+    box-shadow: 0 1px 0 #111, 0 1px 3px #0008;
+    transform: translateY(2px);
+  }
+
+  .preview[data-option="C"] [data-cv-actions] {
+    --offset-x: -.75px;
+    --offset-y: -8dvh;
+    gap: 1px;
+  }
+  .preview[data-option="C"] [data-cv-actions] > :is(button, a) > span {
+    height: 2.88em;
+    gap: .63em;
+    padding-inline: 1em 1.15em;
+    border-radius: 0 .45em .45em 0;
+    background: linear-gradient(90deg, #c0bfbc, #faf9f7 15px, #f8f7f3);
+    box-shadow: 2px 3px 6px #0005, inset 0 -1px 0 #100e1426;
+    color: #121317;
+  }
+  .preview[data-option="C"] [data-cv-actions] > :is(button, a) > span::before,
+  .preview[data-option="C"] [data-cv-actions] > :is(button, a) > span::after {
+    content: none;
+  }
+  .preview[data-option="C"] [data-cv-actions] > :is(button, a):is(:hover, :focus-visible, [aria-expanded=true]) > span {
+    background: #121317;
+    padding-left: 1.68em;
+    color: #fff;
+  }
+
+  .preview[data-option="D"] [data-cv-actions] {
+    --offset-x: clamp(24px, 2.6vw, 52px);
+    --offset-y: -1dvh;
+    --command-font: clamp(17px, 1.44vw, 23px);
+  }
+  .preview[data-option="D"] [data-cv-actions]::before {
+    content: "";
+    position: absolute;
+    inset: -1.7em -3em -2em -1em;
+    pointer-events: none;
+    z-index: -1;
+    background: radial-gradient(ellipse at 45% 50%, #05050996 15%, transparent 76%);
+  }
+  .preview[data-option="D"] [data-cv-actions] > :is(button, a) > span {
+    position: relative;
+    font: 300 var(--command-font)/1 "CV Aeonik", Arial, sans-serif;
+    letter-spacing: -.015em;
+    text-transform: none;
+    text-shadow: 0 1px 3px #000, 0 1px 6px #000;
+    gap: 0;
+    padding: 0;
+    background: transparent;
+    height: auto;
+    color: #fff;
+  }
+  .preview[data-option="D"] [data-cv-actions] > :is(button, a) > span > span {
+    padding-block: .16em;
+    box-shadow: inset 0 -1px #ffffff77;
+  }
+  .preview[data-option="D"] [data-cv-actions] > :is(button, a) > span::before,
+  .preview[data-option="D"] [data-cv-actions] > :is(button, a) > span::after {
+    opacity: 0;
+    position: absolute;
+  }
+  .preview[data-option="D"] [data-cv-actions] > :is(button, a) > span::before { right: calc(100% + .35em) }
+  .preview[data-option="D"] [data-cv-actions] > :is(button, a) > span::after { left: calc(100% + .35em) }
+  .preview[data-option="D"] [data-cv-actions] > :is(button, a):is(:hover, :focus-visible, [aria-expanded=true]) > span::before,
+  .preview[data-option="D"] [data-cv-actions] > :is(button, a):is(:hover, :focus-visible, [aria-expanded=true]) > span::after { opacity: 1 }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .preview[data-option="C"] [data-cv-actions] > :is(button, a) > span { transition: padding-left .18s ease-out }
+    .preview[data-option="B"] [data-cv-actions] > :is(button, a)::before { transition: transform 110ms ease-out }
+  }
+}
+
+@media (pointer: coarse), (width < 990px), (height < 570px), (aspect-ratio < 6/5) {
+  .choices { display: none }
+}
