@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { lines } from "@/lib/skate/book";
 import { moveLabel } from "@/lib/skate/gesture";
-import { combos } from "@/lib/skate/guide";
+import { combos, flicks } from "@/lib/skate/guide";
 import type { SkateSession } from "@/lib/skate/session";
 
-export const flicks = ["ollie", "kickflip", "heelflip", "shove", "frontShove", "360", "front360"] as const;
 export const ends = [false, true] as const;
 export const pinLimit = 4;
 const library = [
@@ -35,8 +34,7 @@ function readPins(run: SkateSession) {
 
 export function ridingHints(run: SkateSession) {
   const pinned = readPins(run);
-  return [...pinned, ...defaults.filter(hint => !pinned.includes(hint))].slice(0, pinLimit)
-    .map(hint => ({ hint, pinned: pinned.includes(hint) }));
+  return (pinned.length ? pinned : defaults).map(hint => ({ hint, pinned: pinned.length > 0 }));
 }
 
 export function usePins(run: SkateSession) {

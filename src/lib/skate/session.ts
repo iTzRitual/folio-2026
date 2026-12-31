@@ -3,7 +3,7 @@ import { SKATE } from "@/config/skate";
 import type { SkateAudio } from "./audio";
 import { TrickBook } from "./book";
 import { SkateGame } from "./game";
-import { skateShortcut } from "./keyboard";
+import { isShift, rideKeys, rideShortcut } from "./keyboard";
 import { SkatePad } from "./pad";
 import { PadSampler } from "./padSampler";
 import { PARK_LANDINGS } from "./park";
@@ -29,6 +29,7 @@ export class SkateSession {
   paused = false;
   muted = false;
   private device: "pad" | "keyboard" | "pointer";
+  private desktop: "keyboard" | "pointer";
   get usingPad() { return this.device === "pad"; }
   get usingKeyboard() { return this.device === "keyboard"; }
   leaving = false;
@@ -40,11 +41,11 @@ export class SkateSession {
   private readonly listeners = new Set<() => void>();
   private version = 0;
   private lastDisplay = "";
-  private gripButton = "RMB";
+  private touch = false;
   private readonly sampler: PadSampler;
 
   constructor(scene: boolean | Park, readonly audio: SkateAudio | undefined, keyboard = false) {
-    this.device = keyboard ? "keyboard" : "pointer";
+    this.device = this.desktop = keyboard ? "keyboard" : "pointer";
     this.score = new SkateScore(readRecord(), (record, tricks) => {
       this.book.bank(tricks);
       audio?.bank(record);
@@ -65,7 +66,7 @@ export class SkateSession {
       if (event.type === "bail") this.pad.pulse(125, .48);
     });
     this.pad = new SkatePad(this.game.input, connected => {
-      if (!connected && this.usingPad) this.selectDevice("pointer");
+      if (!connected && this.usingPad) this.selectDevice(this.desktop);
     }, this.togglePause, this.leave, () => {
       this.selectDevice("pad");
     }, this.toggleFocus, this.toggleMarker, delta => this.showGuide(this.guide + delta), () => this.usingPad);
@@ -88,8 +89,8 @@ export class SkateSession {
 
   get rideState() {
     const b = this.game.board;
-    const grip = this.usingPad ? "RT" : this.usingKeyboard ? "G" : this.gripButton;
-    if (b.mode === "stall") return this.game.input.held("grind") ? `Release ${grip} to drop in` : `Tap ${grip} to drop in`;
+    const lip = this.usingPad ? "RT" : this.touch && !this.usingKeyboard ? "Lip" : "E";
+    if (b.mode === "stall") return this.game.input.held("lip") ? `Release ${lip} to drop in` : `Tap ${lip} to drop in`;
     if (b.mode === "dropIn") return "Drop In";
     if (b.mode === "loop") return "Skylight";
     if (b.wallRide) return "Wallride";
@@ -97,8 +98,8 @@ export class SkateSession {
     if (b.braking) return "Brake";
     if (b.nitro) return "Nitro";
     if (b.pumpTime > 0) return "Pump";
-    if (b.mode === "ride" && b.vy > 0 && !this.game.input.charging && !this.game.input.held("grind") &&
-      contact(this.game.park, b)?.kind === "quarter") return `Hold ${grip} for drop in`;
+    if (b.mode === "ride" && b.vy > 0 && !this.game.input.charging && !this.game.input.held("lip") &&
+      contact(this.game.park, b)?.kind === "quarter") return `Hold ${lip} for drop in`;
     return b.boost > .25 ? "Boost" : "";
   }
 
@@ -109,8 +110,12 @@ export class SkateSession {
   }
 
   selectDevice(device: SkateSession["device"]) {
+    if (device !== "pad") {
+      if (this.usingPad) this.pad.reset();
+      this.sampler.discard();
+      this.desktop = device;
+    } else if (!this.usingPad) this.game.input.clear(false, true);
     if (device === this.device) return;
-    if (this.usingPad) this.pad.reset();
     this.device = device;
     this.notify();
   }
@@ -170,13 +175,14 @@ export class SkateSession {
   };
 
   bind() {
-    this.gripButton = window.matchMedia?.("(pointer: coarse)").matches ? "Grind" : "RMB";
+    this.touch = !!window.matchMedia?.("(pointer: coarse)").matches;
     const key = (event: KeyboardEvent) => {
-      const shift = event.code === "ShiftLeft" || event.code === "ShiftRight";
-      if (!skateShortcut(event, shift) || event.repeat || this.leaving) return;
-      const direct = event.code === "Tab" || /^Key[GIJKLOPU]$/.test(event.code);
-      const shared = shift || event.code === "Space" || event.code.startsWith("Arrow") || /^Key[ACDFRSW]$/.test(event.code);
-      if ((direct && (!this.paused || this.usingPad)) || (this.usingPad && shared)) this.selectDevice("keyboard");
+      if (!rideShortcut(event, this.game.input.held("manual")) || event.repeat || this.leaving) return;
+      const { code } = event;
+      const riding = isShift(code) || Object.hasOwn(rideKeys, code) || /^Key[CFIJKLOU]$/.test(code);
+      const navigating = code === "Tab" || code === "KeyP" || code === "Escape"
+        || (this.paused && (code.startsWith("Arrow") || code === "Space" || code === "Enter"));
+      if (navigating || (!this.paused && riding)) this.selectDevice("keyboard");
       if (event.code === "Escape") this.leave();
       else if (event.code === "KeyP") this.togglePause();
       else if (this.paused && (event.code === "ArrowRight" || event.code === "ArrowLeft"))
@@ -187,9 +193,13 @@ export class SkateSession {
       event.stopPropagation();
       event.preventDefault();
     };
+    const pointer = (event: PointerEvent) => {
+      if (!this.leaving && !event.defaultPrevented && (event.button === 0 || event.button === 2)) this.selectDevice("pointer");
+    };
     const away = () => { if (!this.paused) this.togglePause(); };
     const visibility = () => { if (document.hidden) away(); };
     window.addEventListener("keydown", key, true);
+    window.addEventListener("pointerdown", pointer, true);
     window.addEventListener("blur", away);
     document.addEventListener("visibilitychange", visibility);
     this.unbind = this.game.input.bind();
@@ -198,6 +208,7 @@ export class SkateSession {
       stopSampling();
       this.unbind?.();
       window.removeEventListener("keydown", key, true);
+      window.removeEventListener("pointerdown", pointer, true);
       window.removeEventListener("blur", away);
       document.removeEventListener("visibilitychange", visibility);
     };

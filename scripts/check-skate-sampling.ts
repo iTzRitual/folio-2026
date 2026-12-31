@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
+import { FlickPointer } from "@/lib/skate/gesture";
+import { SkateInput } from "@/lib/skate/input";
+import { SkatePad } from "@/lib/skate/pad";
 import { SkateSession } from "@/lib/skate/session";
 
 type Path = [number, number, number][];
@@ -20,10 +23,15 @@ function sample(path: Path, time: number, axes: number[]) {
   axes[3] = y + (dy - y) * t;
 }
 
+function controller(index = 0, mapping: GamepadMappingType = "standard", id = "Test pad") {
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0, touched: false }));
+  return { index, id, mapping, connected: true, axes: [0, 0, 0, 0], buttons };
+}
+
 function clock() {
   let now = 0, tick = 0, gap = 0;
   let callback: (() => void) | undefined;
-  const device = { index: 0, mapping: "standard", connected: true, axes: [0, 0, 0, 0], buttons: [{ pressed: false }] };
+  const device = controller();
   const host = Object.assign(new EventTarget(), {
     setInterval(fn: () => void, delay: number) {
       assert(!callback && delay > 0);
@@ -63,6 +71,158 @@ function clock() {
     assert(!callback);
   }
   return { frame, stop, session, host, device, doc, api, active: () => !!callback };
+}
+
+{
+  const { frame, session, host, device, stop } = clock();
+  const { input, board } = session.game;
+  const key = (code: string, down: boolean, shiftKey = false, repeat = false) => {
+    const event = Object.assign(new Event(down ? "keydown" : "keyup", { cancelable: true }), { code, shiftKey, repeat });
+    host.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const raw = () => host.dispatchEvent(Object.assign(new Event("gamepadrawinputchanged"), { gamepad: device }));
+  try {
+    frame(20);
+    assert(!session.usingPad);
+    assert(key("KeyW", true));
+    for (const sign of [-1, 1, -1, 1]) {
+      device.axes = [.29 * sign, .32, .32, -.34 * sign];
+      frame(25);
+      assert(session.usingKeyboard && input.held("up") && !input.x && !input.manualEnd && !input.charging);
+      assert.equal(input.trace.phase, "idle");
+    }
+    assert(board.vx > 0);
+    device.axes.fill(0);
+    device.buttons[0].pressed = true;
+    raw();
+    assert(key("KeyD", true));
+    frame(25);
+    assert(session.usingKeyboard && input.held("up") && input.held("right"));
+    device.buttons[0].pressed = false;
+    frame(25);
+    device.buttons[0].pressed = true;
+    device.axes[0] = -.72;
+    frame(25);
+    assert(session.usingPad && input.held("up") && !input.held("right") && input.x < -.5);
+    key("KeyD", true, false, true);
+    key("KeyW", false);
+    key("KeyD", false);
+    key("KeyH", true);
+    host.dispatchEvent(new Event("pointermove"));
+    assert(session.usingPad && input.held("up"));
+    assert(key("KeyE", true));
+    frame(32);
+    assert(session.usingKeyboard && input.held("lip") && !input.z && !input.x && !input.push);
+    assert(key("KeyE", false));
+    assert(input.lipReleased);
+    frame(25);
+    assert(!input.lipReleased && !session.usingPad);
+    device.axes[3] = 1;
+    frame(25);
+    assert(session.usingPad && input.charging && !input.held("up") && !input.x);
+    host.dispatchEvent(Object.assign(new Event("pointerdown"), { button: 2, shiftKey: true }));
+    const pointer = new FlickPointer(input, true);
+    pointer.sample(2, 20, 20);
+    frame(25);
+    assert(!session.usingPad && !input.charging && !input.trick && input.manualEnd === -1);
+    pointer.cancel();
+    assert(!input.manualEnd && !input.correction);
+    device.axes.fill(0);
+    device.buttons[0].pressed = false;
+    frame(25);
+    key("ShiftLeft", true, true);
+    assert(key("KeyG", true, true));
+    key("ShiftLeft", false);
+    assert(input.manualEnd === -1 && !input.pressed("swap"));
+    assert(key("KeyG", false));
+    assert(!input.manualEnd);
+    key("ShiftRight", true, true);
+    pointer.sample(2, 20, 20);
+    key("ShiftRight", false);
+    assert(input.manualEnd === -1 && !input.pressed("swap"));
+    pointer.sample(0, 20, 20);
+    assert(!input.manualEnd);
+    device.connected = false;
+    frame(24);
+    assert(!session.paused && session.usingKeyboard);
+    device.connected = true;
+    frame(25);
+    device.buttons[7].pressed = true;
+    frame(25);
+    assert(session.usingPad && input.held("lip"));
+    device.connected = false;
+    frame(24);
+    assert(session.paused && session.usingKeyboard && !input.wants("lip") && !input.lipReleased);
+  } finally { stop(); }
+}
+
+{
+  const input = new SkateInput();
+  const activity: number[] = [];
+  const pad = new SkatePad(input, () => {}, () => {}, () => {}, () => activity.push(pad.deviceIndex));
+  const device = controller(0, "");
+  device.axes = [0, 0, -1, -1];
+  pad.poll([device], 0, false);
+  pad.poll([device], 16, false);
+  assert(!activity.length && !input.charging && !input.z && !input.x);
+  device.axes.fill(0);
+  pad.poll([device], 32, false);
+  device.buttons[0].value = 1;
+  pad.poll([device], 48, false);
+  pad.poll([device], 64, false);
+  assert(input.held("up"));
+  assert.deepEqual(activity, [0]);
+  device.buttons[0].value = 0;
+  pad.poll([device], 80, false);
+  assert(!input.held("up") && input.push > 0);
+}
+
+for (const [id, forward, right, vertical] of [
+  ["Generic", 0, 2, 3], ["Vendor: 054c", 1, 2, 5], ["Xbox", 0, 3, 4],
+] as const) {
+  const input = new SkateInput();
+  const chosen: boolean[] = [];
+  const pad = new SkatePad(input, connected => chosen.push(connected), () => {}, () => {});
+  const spare = controller();
+  const device = controller(1, "", id);
+  const devices = [spare, device];
+  if (id === "Xbox") device.axes = [0, 0, -1, 0, 0, -1, 0, 0];
+  if (id === "Vendor: 054c") device.axes = [0, 0, 0, -1, -1, 0];
+  pad.poll(devices, 0, false);
+  assert(!input.charging && !input.x && !input.z);
+  device.buttons[forward].pressed = true;
+  device.axes[0] = .8;
+  pad.poll(devices, 16, false);
+  assert(pad.deviceIndex === 1 && input.held("up") && input.x > .7 && !input.charging);
+  device.axes[vertical] = 1;
+  pad.poll(devices, 32, false);
+  assert(input.charging && !input.nose);
+  device.axes[vertical] = -.7;
+  device.axes[right] = -.7;
+  pad.poll(devices, 48, false);
+  assert.equal(input.trick, "kickflip");
+  device.connected = false;
+  pad.poll(devices, 64, false);
+  assert(!input.trick && !input.charging && !input.x && !input.z && !input.push);
+  assert.deepEqual(chosen, [true, false]);
+}
+
+{
+  const input = new SkateInput();
+  const choices: number[][] = [];
+  const pad = new SkatePad(input, () => {}, () => {}, () => {});
+  const device = controller(0, "", "DualSense");
+  pad.choose = (x, y) => choices.push([x, y]);
+  device.axes = [0, 0, 0, -1, -1, 0, 0, 0, 0, 9 / 7];
+  pad.poll([device], 0, true);
+  device.axes[9] = -3 / 7;
+  pad.poll([device], 16, true);
+  pad.poll([device], 32, true);
+  device.axes[9] = 1 / 7;
+  pad.poll([device], 48, true);
+  assert.deepEqual(choices, [[1, 0], [0, 1]]);
+  assert(!input.x && !input.z && !input.charging);
 }
 
 for (const frames of [[100], [50], [1000 / 60], [16, 54, 10, 75, 27, 90, 40]]) {
@@ -129,4 +289,4 @@ for (const frames of [[100], [50], [1000 / 60], [16, 54, 10, 75, 27, 90, 40]]) {
   } finally { stop(); }
 }
 
-console.log("PASS: timed stick strokes, double and late catches across slow and uneven frames, raw input, pause and disconnect.");
+console.log("PASS: deliberate device changes, raw pad layouts, timed strokes, slow and uneven frames, pause and disconnect.");

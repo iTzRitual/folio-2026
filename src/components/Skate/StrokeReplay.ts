@@ -6,6 +6,8 @@ import { trailMask } from "./TrailMask";
 const { replay: { tile, radius, fade, settle }, width } = SKATE_GESTURE.trail;
 const ink = "#100e14", white = "#f4feff";
 const tau = Math.PI * 2;
+const tipY = Math.sqrt(27);
+export const traceTip = `M-12 0L-3 ${-tipY}A6 6 0 1 1 -3 ${tipY}Z`;
 
 export function traceFrame(trace: SkateTrace) {
   if (trace.phase === "idle") return 0;
@@ -25,6 +27,15 @@ export function traceScale(points: readonly StrokePoint[], stick: boolean) {
   let square = stick ? 1 : .01;
   for (const point of points) square = Math.max(square, (point.x - x) ** 2 + (point.y - y) ** 2);
   return { x, y, scale: 36 / Math.sqrt(square) };
+}
+
+export function tracePath(points: readonly StrokePoint[], stick: boolean) {
+  const { x, y, scale } = traceScale(points, stick);
+  const positions = points.map(p => ({ x: (p.x - x) * scale, y: (p.y - y) * scale }));
+  const path = positions.map((p, i) => (i ? "L" : "M") + p.x.toFixed(2) + " " + p.y.toFixed(2)).join("");
+  const start = positions[0], end = positions[positions.length - 1], previous = positions[positions.length - 2];
+  const angle = Math.atan2(end.y - previous.y, end.x - previous.x) * 360 / tau;
+  return { path, start, end, angle };
 }
 
 export function drawTrace(ctx: CanvasRenderingContext2D, trace: SkateTrace) {
@@ -71,10 +82,10 @@ export function drawTrace(ctx: CanvasRenderingContext2D, trace: SkateTrace) {
   ctx.beginPath();
   if (trace.phase === "released" && points.length > 1) {
     ctx.rotate(Math.atan2(end.y - points[from].y, end.x - points[from].x));
-    ctx.moveTo(6, 0);
-    ctx.lineTo(-10, -8);
-    ctx.lineTo(-7, 0);
-    ctx.lineTo(-10, 8);
+    ctx.moveTo(-12, 0);
+    ctx.lineTo(-3, -tipY);
+    ctx.arc(0, 0, 6, -tau / 3, tau / 3);
+    ctx.lineTo(-12, 0);
     ctx.closePath();
   } else ctx.arc(0, 0, 6, 0, tau);
   ctx.strokeStyle = ink;

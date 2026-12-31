@@ -62,7 +62,7 @@ export function FlickPad({ run, trail, ref }: { run: SkateSession; trail: Pointe
   }
 
   return <div ref={ref} className={styles.draw} role="application" tabIndex={0}
-    aria-label="Ride fingerboard. W A S D to ride, K to ollie, I to nollie, J or L to flip, U or O to shove, G to grind. P for tricks, Escape to exit."
+    aria-label="Ride fingerboard. W A S D to ride, K to ollie, I to nollie, J or L to flip, U or O to shove. Hold G for manual, Shift and G for nose manual. Rails catch on contact. Hold E for lip tricks. P for tricks, Escape to exit."
     onContextMenu={e => e.preventDefault()}
     onPointerDown={e => {
       if (motion.current || !(e.buttons & 3)) return;
@@ -70,7 +70,7 @@ export function FlickPad({ run, trail, ref }: { run: SkateSession; trail: Pointe
       run.selectDevice("pointer");
       e.currentTarget.focus({ preventScroll: true });
       e.currentTarget.setPointerCapture(e.pointerId);
-      motion.current = { id: e.pointerId, target: e.currentTarget, pointer: new FlickPointer(input) };
+      motion.current = { id: e.pointerId, target: e.currentTarget, pointer: new FlickPointer(input, e.shiftKey) };
       sample(e);
     }}
     onPointerMove={sample}

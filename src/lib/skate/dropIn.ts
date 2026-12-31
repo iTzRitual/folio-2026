@@ -8,7 +8,7 @@ const { lerp, smootherstep } = MathUtils;
 const { dropIn, tick } = ride;
 
 export function canStall(ramp: Ramp, b: SkateBoard, input: SkateInput) {
-  if (ramp.kind !== "quarter" || b.mode !== "ride" || !input.held("grind") || input.charging) return false;
+  if (ramp.kind !== "quarter" || b.mode !== "ride" || !input.held("lip") || input.charging) return false;
   const across = ramp.axis === "x" ? b.z : b.x;
   const min = ramp.axis === "x" ? ramp.back : ramp.left;
   const max = ramp.axis === "x" ? ramp.front : ramp.right;
@@ -64,7 +64,7 @@ export class DropIn {
   }
 
   advance(b: SkateBoard, input: SkateInput) {
-    if (input.grindReleased) b.mode = "dropIn";
+    if (input.lipReleased) b.mode = "dropIn";
     this.elapsed += tick;
     if (b.mode === "stall") this.elapsed = Math.min(this.elapsed, dropIn.mount);
     const time = this.elapsed - dropIn.mount;

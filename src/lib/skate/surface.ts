@@ -83,13 +83,14 @@ export function tangentVelocity(ramp: Ramp | undefined, b: Position & Velocity) 
   return { u, dx, dz, slope, scale, vx: b.vx + delta * dx, vz: b.vz + delta * dz };
 }
 
-export function landing(b: Position & Velocity, ramp?: Ramp) {
+export function landing(b: Position & Velocity, ramp?: Ramp, absorb = false) {
   const { dx, dz } = slopeFrame(ramp, b);
   const slope = slopeAt(ramp, b);
   const scale = Math.hypot(1, slope);
   const velocity = b.vx * dx + b.vz * dz;
   const impact = Math.abs(b.vy - velocity * slope) / scale;
-  const tangent = (velocity + b.vy * slope) / scale;
+  const vertical = absorb && velocity * slope > 0 && b.vy < 0 ? 0 : b.vy;
+  const tangent = (velocity + vertical * slope) / scale;
   const speed = slope && !ramp?.halfpipe ? limitSpeed(tangent) : tangent;
   const delta = speed / scale - velocity;
   b.vx += dx * delta;

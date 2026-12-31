@@ -1,7 +1,10 @@
 import { MathUtils } from "three";
 import { SKATE } from "@/config/skate";
+import { SKATE_GESTURE } from "@/config/skateGesture";
 
 const { ride: { tick: dt }, balance: tune } = SKATE;
+const { manualEngage, manualRelease, manualSlope } = SKATE_GESTURE.pad;
+const buffer = Math.round(tune.landingBuffer / dt);
 
 export class BalanceInput {
   private direction = 0;
@@ -12,11 +15,31 @@ export class BalanceInput {
   private expires = 0;
   private lean = 0;
   private until = 0;
+  private stickEnd = 0;
+  private suppressTilt = false;
+  private tilt?: number;
   drag = 0;
 
-  reset() {
-    this.first = this.requested = this.lean = this.drag = 0;
+  reset(keepStick = false) {
+    this.direction = this.first = this.requested = this.lean = this.drag = 0;
     this.since = this.released = -Infinity;
+    if (!keepStick) this.stickEnd = 0;
+    this.suppressTilt = !!this.stickEnd;
+    this.tilt = undefined;
+  }
+
+  stick(x: number, y: number, tick: number, balancing: boolean, blocked: boolean) {
+    if (this.stickEnd * y < manualRelease) {
+      this.stickEnd = 0;
+      this.suppressTilt = false;
+    }
+    if (!this.stickEnd && Math.abs(y) >= manualEngage && Math.abs(y) >= Math.abs(x) * manualSlope) {
+      this.stickEnd = Math.sign(y);
+      if (!balancing && !blocked) this.requested = this.stickEnd;
+    }
+    if (this.stickEnd && this.requested === this.stickEnd) this.expires = tick + buffer;
+    const lean = Math.max(0, Math.abs(y) - SKATE.pad.deadZone) / (1 - SKATE.pad.deadZone);
+    this.tilt = balancing && !this.suppressTilt ? Math.sign(y) * lean : 0;
   }
 
   sample(value: number, tick: number, balancing: boolean) {
@@ -32,7 +55,7 @@ export class BalanceInput {
       const short = (tick - this.since) * dt <= tune.tap;
       if (short && this.first === -this.direction && (this.since - this.released) * dt <= tune.pair) {
         this.requested = this.direction;
-        this.expires = tick + Math.round(tune.landingBuffer / dt);
+        this.expires = tick + buffer;
         this.first = 0;
       } else {
         this.first = short ? this.direction : 0;
@@ -48,6 +71,7 @@ export class BalanceInput {
   }
 
   correction(value: number, tick: number) {
+    if (this.tilt !== undefined) return this.tilt;
     if (Math.abs(this.drag) >= tune.deadZone) return this.drag;
     if (this.lean && this.lean === this.direction) return value;
     return tick < this.until ? this.lean : 0;

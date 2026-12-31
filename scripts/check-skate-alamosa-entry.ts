@@ -105,11 +105,9 @@ for (const u of [-6.5, 6.8]) for (const sign of [-1, 1]) {
 
 for (const sign of [-1, 1]) {
   const transfer = start(7, sign * pipe.radius, 0, cruise);
-  transfer.input.set("grind", true);
   transfer.input.set("up", true);
   transfer.update(14 * tick);
   assert.equal(transfer.board.mode, "grind");
-  transfer.input.set("grind", false);
   const turn = sign > 0 ? "left" : "right";
   transfer.input.set(turn, true);
   transfer.update(4 * tick);

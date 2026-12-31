@@ -452,7 +452,7 @@ for (const portrait of [false, true]) {
   Object.assign(board, { x: 1.015, heading: Math.PI / 2 });
   input.set("up", true);
   const push = pushCadence(input, 1 / 60);
-  input.set("grind", true);
+  input.set("lip", true);
   let rode = false;
   for (let i = 0; i < 175; i++) {
     push();

@@ -3,11 +3,10 @@ import { SKATE_PARK } from "./skatePark";
 export const SKATE_GRIND = {
   railRadius: .017,
   edgeRadius: .0075,
-  edgeAssist: .012,
   contact: .002,
   copingContact: .005,
+  copingUpright: .94,
   alignment: .89,
-  assistedAlignment: .63,
   wallTransferAlignment: .41,
   boardslideAlignment: .52,
   weightCone: .46,

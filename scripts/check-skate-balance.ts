@@ -46,11 +46,14 @@ for (const nose of [false, true]) {
     const keyboard = new EventTarget();
     Object.assign(globalThis, { window: keyboard, document: new EventTarget() });
     const dispose = input.bind();
+    function key(code: string, down: boolean, shiftKey = false) {
+      const event = new Event(down ? "keydown" : "keyup", { cancelable: true });
+      keyboard.dispatchEvent(Object.assign(event, { code, shiftKey }));
+      assert.equal(event.defaultPrevented, code !== "ShiftLeft");
+    }
     function press(z: number, down: boolean) {
       if (device === "keyboard") {
-        const key = new Event(down ? "keydown" : "keyup", { cancelable: true });
-        keyboard.dispatchEvent(Object.assign(key, { code: z > 0 ? "KeyS" : "KeyW" }));
-        assert(key.defaultPrevented);
+        key(z > 0 ? "KeyS" : "KeyW", down);
       } else if (device === "touch") input.stick(0, down ? z : 0);
       else {
         if (device === "stick") sample.leftY = down ? z : 0;
@@ -60,12 +63,28 @@ for (const nose of [false, true]) {
     }
     try {
       roll();
-      for (const z of [-sign, sign]) {
-        press(z, true);
-        step(6);
-        press(z, false);
-        step(4);
+      if (device === "keyboard") {
+        if (nose) key("ShiftLeft", true, true);
+        key("KeyG", true, nose);
+        if (nose) key("ShiftLeft", false);
+        assert(!input.pressed("swap"));
+      } else if (device === "touch") {
+        for (const z of [-sign, sign]) {
+          press(z, true);
+          step(6);
+          press(z, false);
+          step(4);
+        }
+      } else {
+        sample.leftY = sign;
+        pad.apply(sample, false);
+        step();
+        pad.apply(sample, false);
+        assert.equal(input.correction, 0);
+        sample.leftY = 0;
+        pad.apply(sample, false);
       }
+      step();
       assert.equal(board.mode, "manual", device);
       assert.equal(Math.sign(board.pitch), sign);
       assert.deepEqual(score.tricks, [name]);
@@ -82,10 +101,8 @@ for (const nose of [false, true]) {
       assert(!board.braking);
       assert(events.some(e => e.type === "hold" && e.points === (nose ? 15 : 12)));
       if (device === "touch") input.set("manual", true);
-      else if (device === "keyboard") {
-        press(-1, true);
-        press(1, true);
-      } else {
+      else if (device === "keyboard") key("KeyG", false);
+      else {
         sample.mask = 1 << 4;
         pad.apply(sample, false);
       }
@@ -104,17 +121,67 @@ for (const nose of [false, true]) {
 
   {
     const { board, input, step, score, roll } = ride();
-    const mouse = new FlickPointer(input);
+    const mouse = new FlickPointer(input, nose);
     roll();
     mouse.sample(2, 100, 100);
-    mouse.sample(2, 100, 100 + 50 * sign);
-    step(28);
-    assert.equal(input.trace.label, name);
+    assert.equal(input.manualEnd, sign);
+    assert(!input.wants("lip"));
+    step();
+    assert.equal(board.mode, "manual");
     assert.equal(Math.sign(board.pitch), sign);
-    mouse.sample(0, 100, 100 + 50 * sign);
+    mouse.sample(2, 100, 100 - 50 * sign);
+    assert.equal(input.correction, -sign);
+    assert.equal(input.manualEnd, sign);
+    mouse.sample(0, 100, 100 - 50 * sign);
+    assert.equal(input.manualEnd, 0);
+    assert.equal(input.correction, 0);
     step();
     assert.equal(board.mode, "ride");
     assert.deepEqual(score.tricks, [name]);
+  }
+
+  {
+    const { board, input, step, score, events } = ride();
+    const pad = new SkatePad(input, () => {}, () => {}, () => {});
+    const sample = new PadSample();
+    function stick(x: number, y: number, count: number, mask = 1) {
+      sample.mask = mask;
+      sample.leftX = x;
+      sample.leftY = y;
+      for (let i = 0; i < count; i++) {
+        sample.at += tick * 1000;
+        pad.apply(sample, false);
+        step();
+      }
+    }
+    stick(.81, sign * .57, 8);
+    assert(input.x > .7 && input.spinX === input.x && !input.manualEnd);
+    stick(0, sign * .69, 50);
+    assert.equal(board.mode, "ride");
+    assert(!input.manualEnd && !input.correction && input.z === -1);
+    input.flick("ollie");
+    stick(0, 0, 16);
+    assert.equal(board.mode, "air");
+    stick(0, sign * .89, 2);
+    assert.equal(input.manualEnd, sign);
+    stick(0, sign * .55, 40);
+    assert.equal(board.mode, "manual");
+    assert.deepEqual(score.tricks, ["Ollie", name]);
+    assert(!input.correction && !events.some(event => event.type === "land"));
+    stick(.65, sign * .8, 4);
+    assert(input.x > .5 && !input.correction);
+    stick(0, 0, 2);
+    stick(0, -sign * .7, 5);
+    assert(input.correction * sign < -.5 && !input.brake);
+    stick(0, sign * .96, 4, 1 << 4);
+    assert.equal(board.mode, "ride");
+    stick(0, sign * .8, 25);
+    assert(!input.manualEnd && !input.correction);
+    assert.equal(events.filter(event => event.type === "manual").length, 1);
+    stick(0, sign * .2, 2);
+    stick(0, sign * .8, 2);
+    assert.equal(board.mode, "manual");
+    assert.equal(events.filter(event => event.type === "manual").length, 2);
   }
 
   {
@@ -141,7 +208,7 @@ for (const nose of [false, true]) {
   }
 }
 
-for (const motion of ["push", "reverse", "brake", "slow", "reset", "early"]) {
+for (const motion of ["push", "reverse", "quick reverse", "brake", "slow", "reset", "early"]) {
   const { game, events, input, roll, step } = ride();
   roll();
   if (motion === "early") input.flick("kickflip");

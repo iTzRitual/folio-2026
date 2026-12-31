@@ -160,7 +160,7 @@ for (const brake of ["down", "brake"] as const) {
     speed: ride.cruise, vz: -ride.cruise,
   });
   input.set("up", true);
-  input.set("grind", true);
+  input.set("lip", true);
   until(() => board.wallRide);
   until(() => !board.wallRide);
   assert(board.mode === "air" && board.x < wall.left);
@@ -176,8 +176,9 @@ for (const brake of ["down", "brake"] as const) {
 {
   const { game, board, input, run, until, tricks } = session();
   const pad = new SkatePad(input, () => {}, () => {}, () => {});
-  const axes = [0, -1, 0, 0];
-  const poll = () => pad.poll([{ connected: true, mapping: "standard", axes, buttons: [] }], 0, false);
+  const axes = [0, 0, 0, 0];
+  const buttons = [{ pressed: true, touched: true, value: 1 }];
+  const poll = () => pad.poll([{ connected: true, mapping: "standard", axes, buttons }], 0, false);
   poll();
   run(80);
   axes[3] = 1;
@@ -186,7 +187,7 @@ for (const brake of ["down", "brake"] as const) {
   axes.splice(0, 4, -1, 0, -.5, -.8);
   poll();
   run(sidewaysTicks);
-  axes.splice(0, 4, 0, -1, 0, 0);
+  axes.fill(0);
   poll();
   until(() => board.sliding);
   until(() => board.mode === "ride");

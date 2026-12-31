@@ -3,6 +3,7 @@ import "./check-skate-alamosa-entry";
 import "./check-skate-alamosa-loop";
 import "./check-skate-alamosa-camera";
 import "./check-skate-sightline";
+import "./check-skate-manual";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
 import { SKATE_BOWL } from "@/config/skateBowl";

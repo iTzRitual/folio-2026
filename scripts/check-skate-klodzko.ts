@@ -513,12 +513,12 @@ for (const [x, z, heading, speed, height] of [
   [6.7, 6.65, 0, 0, 1.5], [28, 11.3, 0, .7, 1.88], [25.9, -5.5, 0, .7, 1.5], [22, 5.4, -Math.PI / 2, .45, .94],
 ]) {
   start(X(x), Z(z), heading, speed);
-  input.set("grind", true);
+  input.set("lip", true);
   let i = 0;
   while (advance(1) !== "stall" && i++ < 700) continue;
   assert.equal(advance(30), "stall");
   assert(board.y >= H(height) && board.y < H(height + .15));
-  input.set("grind", false);
+  input.set("lip", false);
   assert.equal(advance(1), "dropIn");
   for (let tick = 0; tick < 125 && board.y > 0; tick++) advance(1);
   assert.equal(board.mode, "ride");

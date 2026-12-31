@@ -6,6 +6,9 @@ export const SKATE_GESTURE = {
     motion: { smoothMs: 23, mouse: [160, 1650], pad: [2.4, 19], levels: 12 },
     replay: { tile: 128, x: 862, y: 81, radius: 52, settle: .55, fade: .32 },
   },
-  mouse: { pullBand: .63, sideGate: .62, center: .3, minLift: .22, scoopLift: .36, manual: 22, manualSlope: .7 },
-  pad: { shoulder: .24, diagonalHold: 50, drift: .075, centerHold: 64, retreat: .15, lift: .5, reach: .73, rim: .84 },
+  mouse: { pullBand: .63, sideGate: .62, center: .3, minLift: .22, scoopLift: .36 },
+  pad: {
+    intent: .44, manualEngage: .74, manualRelease: .35, manualSlope: 1.15,
+    shoulder: .24, diagonalHold: 50, drift: .075, centerHold: 64, retreat: .15, lift: .5, reach: .73, rim: .84,
+  },
 } as const;

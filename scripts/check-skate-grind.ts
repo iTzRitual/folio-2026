@@ -9,6 +9,7 @@ import { PadSample, SkatePad } from "@/lib/skate/pad";
 import { SkateScore } from "@/lib/skate/score";
 import { barClearance } from "./skate-mesh";
 import { makeGrindLines } from "@/lib/skate/edges";
+import { catchGrind } from "@/lib/skate/grind";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import type { SkateFlick } from "@/lib/skate/input";
 import { BOARD_LENGTH } from "@/lib/skate/park";
@@ -57,7 +58,7 @@ for (const portrait of [false, true]) {
   const { input, board, park, count, until } = session(portrait);
   const rail = park.rails[0];
   board.z = rail.z1;
-  input.set("grind", true);
+  input.set("lip", true);
   until(() => {
     assert.equal(board.mode, "ride", "The elevated rail cannot pull the trucks off the desk");
     return board.x > rail.x2;
@@ -87,7 +88,7 @@ for (const portrait of [false, true]) {
   }
 }
 
-for (const assist of [false, true]) {
+for (const lip of [false, true]) {
   const { board, input, park, until, count } = session();
   const bar = park.rails[0];
   board.z = bar.z1 + .023;
@@ -95,14 +96,10 @@ for (const assist of [false, true]) {
   input.flick("kickflip");
   until(() => board.vy < 0, "descending near the rail");
   assert.equal(count("grind"), 0);
-  input.set("grind", assist);
+  input.set("lip", lip);
   until(() => board.mode !== "air", "catch window");
-  assert.equal(board.mode, assist ? "grind" : "ride");
-  if (assist) {
-    input.set("grind", false);
-    until(() => board.x > bar.x2 - BOARD_LENGTH / 2, "holding the grind hands free");
-    assert.equal(board.mode, "grind");
-  }
+  assert.equal(board.mode, "ride", "A near miss must not snap even with the lip control held");
+  assert.equal(count("grind"), 0);
 }
 
 for (const turn of ["left", "right"] as const) {
@@ -162,11 +159,11 @@ for (const turn of ["left", "right"] as const) {
   assert.equal(count("pop"), 2);
 }
 
-for (const assist of [false, true]) {
+for (const lip of [false, true]) {
   const { board, count, input, park, start, until, tricks } = session();
   const bar = park.rails[0];
   start((bar.x1 + bar.x2) / 2, bar.z1 - .09, -Math.PI / 2);
-  input.set("grind", assist);
+  input.set("lip", lip);
   input.flick("kickflip");
   until(() => board.z > bar.z1 && board.mode === "ride", "perpendicular rail hop");
   assert.deepEqual(tricks(), ["Kickflip", "Rail Hop"]);
@@ -197,6 +194,23 @@ for (const portrait of [false, true]) {
   assert.deepEqual(tricks(), ["50-50 Grind"]);
   assert.equal(count("pop"), 0);
   assert.equal(count("land"), 1);
+}
+
+{
+  const { park, start, board, input } = session();
+  const rim = makeGrindLines(park).find(line => line.name === "Kicker Coping")!;
+  const along = (rim.start + rim.end) / 2;
+  start(rim.cross, along, -Math.PI / 2, rim.heightAt(along));
+  for (const mode of ["air", "ride"] as const) {
+    board.mode = mode;
+    board.vy = mode === "air" ? -cruise : 0;
+    for (const [pitch, roll] of [[-.63, -1.37], [.9, 0], [0, Math.PI]]) {
+      Object.assign(board, { pitch, roll });
+      assert.equal(catchGrind([rim], board, input, false), undefined);
+    }
+    board.roll = board.pitch = 0;
+    assert.equal(catchGrind([rim], board, input, false)?.line, rim);
+  }
 }
 
 {

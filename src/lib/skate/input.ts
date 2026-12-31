@@ -1,16 +1,10 @@
 import { SKATE } from "@/config/skate";
 import { SKATE_GRIND } from "@/config/skateGrind";
 import { BalanceInput } from "./balance";
-import { nextFlick, skateShortcut, type SkateFlick } from "./keyboard";
+import { isShift, nextFlick, rideKeys, rideShortcut, type SkateFlick } from "./keyboard";
 import { SkateTrace } from "./trace";
 
-const keys = {
-  ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
-  ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
-  Space: "crouch", KeyG: "grind", KeyR: "reset",
-} as const;
-
-export type SkateAction = (typeof keys)[keyof typeof keys] | "brake" | "jump" | "nose" | "swap" | "manual";
+export type SkateAction = (typeof rideKeys)[keyof typeof rideKeys] | "brake" | "jump" | "nose" | "swap";
 export type { SkateFlick };
 type Flick = { trick: SkateFlick; nose: boolean };
 
@@ -52,6 +46,7 @@ export class SkateInput {
   private release?: Flick;
   private keyboardPop?: Flick & { code: string };
   private swapKey?: string;
+  private shift = false;
 
   constructor(readonly onLip: () => boolean = () => false, readonly balancing: () => boolean = () => false) {}
 
@@ -75,11 +70,12 @@ export class SkateInput {
   get manualTap() { return this.balance.manual(this.tick); }
   get manualEnd() { return this.wants("manual") ? this.heldEnd : this.manualTap; }
   get correction() { return this.balance.correction(this.heldDrive, this.tick); }
-  get grindReleased() { return this.letGo; }
+  get lipReleased() { return this.letGo; }
 
-  holdManual(nose: boolean) {
-    this.set("manual", true);
-    this.heldEnd = nose ? -1 : 1;
+  holdManual(nose = this.shift) {
+    this.swapKey = undefined;
+    this.buttons.add("manual");
+    this.sync("manual", nose);
   }
 
   private clearDrive() {
@@ -90,7 +86,7 @@ export class SkateInput {
   }
 
   beginBalance() {
-    this.balance.reset();
+    this.balance.reset(true);
     this.clearDrive();
     if (Math.abs(this.steer) >= SKATE_GRIND.turnRelease) this.stickSide = Math.sign(this.steer);
   }
@@ -105,23 +101,32 @@ export class SkateInput {
   }
 
   stick(x: number, z: number) {
-    this.steer = Math.min(1, Math.max(-1, x));
+    this.steerStick(x);
     this.drive = Math.min(1, Math.max(-1, z));
+    this.pedal(true);
+  }
+
+  padStick(x: number, y: number) {
+    this.steerStick(x);
+    this.balance.stick(x, y, this.tick, this.balancing(), this.brake || this.onLip());
+  }
+
+  private steerStick(x: number) {
+    this.steer = Math.min(1, Math.max(-1, x));
     if (Math.abs(this.steer) < SKATE_GRIND.turnRelease) this.stickSide = 0;
     else if (Math.abs(this.steer) >= SKATE_GRIND.turnDeadZone && Math.sign(this.steer) !== this.stickSide) {
       this.stickSide = Math.sign(this.steer);
       this.turn = this.steer;
     }
-    this.pedal();
   }
 
-  private pedal() {
+  private pedal(touch = false) {
     if (this.heldDrive * this.blockedDrive > 0) return;
     this.blockedDrive = 0;
     const active = this.held("up") || -this.drive >= (this.forward ? timing.release : timing.engage);
     const balancing = this.balancing();
-    if (this.brake || this.onLip()) this.balance.reset();
-    else this.balance.sample(this.heldDrive, this.tick, balancing);
+    if (this.brake || this.onLip()) this.balance.reset(true);
+    else if (touch || balancing) this.balance.sample(this.heldDrive, this.tick, balancing);
     if (balancing || this.manualTap) {
       this.forward = active;
       return this.clearDrive();
@@ -179,11 +184,11 @@ export class SkateInput {
     this.sync(action);
   }
 
-  cancelHold(action: "manual" | "grind") {
+  cancelHold(action: "manual" | "lip") {
     this.set(action, false);
-    if (action === "grind") this.letGo = false;
+    if (action === "lip") this.letGo = false;
     this.until.delete(action);
-    this.taps.delete(action);
+    if (!this.held(action)) this.taps.delete(action);
   }
 
   private bufferDirection(action: SkateAction, active: Set<SkateAction>, until: Map<SkateAction, number>) {
@@ -199,7 +204,7 @@ export class SkateInput {
     until.set(action, Math.min(this.tick + 2 * duration, start + duration));
   }
 
-  private sync(action: SkateAction) {
+  private sync(action: SkateAction, nose = false) {
     if (action === "left" || action === "right") {
       const spin = this.buttons.has(action) || this.keyboard.has(action === "left" ? "KeyA" : "KeyD");
       if (!spin) this.spinKeys.delete(action);
@@ -210,7 +215,7 @@ export class SkateInput {
     }
     const held = this.buttons.has(action) || [...this.keyboard.values()].includes(action);
     if (held === this.active.has(action)) return;
-    if (action === "grind") this.letGo = !held;
+    if (action === "lip") this.letGo = !held;
     if (!held) {
       this.active.delete(action);
       if (action === "up" || action === "down" || action === "brake") this.pedal();
@@ -228,14 +233,8 @@ export class SkateInput {
     this.taps.add(action);
     if (action === "jump" || action === "nose") this.release = undefined;
     this.bufferDirection(action, this.active, this.until);
-    if (action === "manual") {
-      this.heldEnd = 1;
-      this.until.delete("grind");
-    }
-    if (action === "grind") this.until.delete("manual");
-    if (action === "grind" || action === "manual" || action === "brake") {
-      this.until.set(action, this.tick + hold);
-    }
+    if (action === "manual") this.heldEnd = nose ? -1 : 1;
+    if (action === "lip" || action === "brake") this.until.set(action, this.tick + hold);
   }
 
   held(action: SkateAction) { return this.active.has(action); }
@@ -255,6 +254,7 @@ export class SkateInput {
 
   clear(keepDrive = false, keepReplay = false) {
     this.keyboardPop = this.swapKey = undefined;
+    this.shift = false;
     this.blockedDrive = 0;
     this.letGo = false;
     if (!keepReplay || this.trace.phase !== "released") this.trace.clear();
@@ -269,7 +269,7 @@ export class SkateInput {
       this.active.clear();
       this.stick(0, 0);
     }
-    this.balance.reset();
+    this.balance.reset(keepDrive);
     this.until.clear();
     this.spinUntil.clear();
     this.queue.length = 0;
@@ -285,22 +285,22 @@ export class SkateInput {
     const key = (event: KeyboardEvent) => {
       const { code, repeat } = event;
       const down = event.type === "keydown";
-      const shift = code === "ShiftLeft" || code === "ShiftRight";
       const button = typeof Element !== "undefined" && event.target instanceof Element && event.target.closest("button");
-      const allowed = !button && skateShortcut(event);
+      const allowed = !button && rideShortcut(event, this.held("manual"));
       if (down && !repeat) this.swapKey = undefined;
-      if (shift) {
-        if (down && !repeat && !button && skateShortcut(event, true)) this.swapKey = code;
+      if (isShift(code)) {
+        this.shift = down ? allowed : !!event.shiftKey;
+        if (down && !repeat && allowed && !this.held("manual")) this.swapKey = code;
         if (!down && this.swapKey === code) {
           this.swapKey = undefined;
-          if (allowed) this.taps.add("swap");
+          if (allowed && !this.shift) this.taps.add("swap");
         }
         return;
       }
       const pop = code === "KeyK" || code === "KeyI";
       const flick = /^Key[UJLO]$/.test(code);
       if (down) {
-        if (!allowed || !(pop || flick || Object.hasOwn(keys, code))) return;
+        if (!allowed || !(pop || flick || Object.hasOwn(rideKeys, code))) return;
       } else if (!this.keyboard.has(code) && this.keyboardPop?.code !== code) return;
       if (allowed) {
         event.preventDefault();
@@ -324,21 +324,27 @@ export class SkateInput {
         if (this.keyboardPop) this.keyboardPop.trick = trick;
         else if (!this.charging) this.flick(trick);
       } else {
-        const action = keys[code as keyof typeof keys];
+        const action = rideKeys[code as keyof typeof rideKeys];
         if (down) this.keyboard.set(code, action);
         else this.keyboard.delete(code);
-        this.sync(action);
+        this.sync(action, event.shiftKey ?? this.shift);
       }
+    };
+    const pointer = (event: PointerEvent) => {
+      this.swapKey = undefined;
+      this.shift = event.shiftKey;
     };
     const clear = () => this.clear();
     const options = { capture: true };
     window.addEventListener("keydown", key, options);
     window.addEventListener("keyup", key, options);
+    window.addEventListener("pointerdown", pointer, options);
     window.addEventListener("blur", clear);
     document.addEventListener("visibilitychange", clear);
     return (mode?: "pause") => {
       window.removeEventListener("keydown", key, options);
       window.removeEventListener("keyup", key, options);
+      window.removeEventListener("pointerdown", pointer, options);
       window.removeEventListener("blur", clear);
       document.removeEventListener("visibilitychange", clear);
       this.clear(false, mode === "pause");

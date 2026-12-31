@@ -2,6 +2,22 @@ import { FLIPS } from "@/config/skateTricks";
 
 export type SkateFlick = "ollie" | keyof typeof FLIPS;
 
+export const rideKeys = {
+  ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
+  ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
+  Space: "crouch", KeyG: "manual", KeyE: "lip", KeyR: "reset",
+} as const;
+
+export function isShift(code: string) {
+  return code === "ShiftLeft" || code === "ShiftRight";
+}
+
+export function rideShortcut(event: KeyboardEvent, manual: boolean) {
+  const { code } = event;
+  const steer = manual && (code.startsWith("Arrow") || /^Key[ADSW]$/.test(code));
+  return skateShortcut(event, isShift(code) || code === "KeyG" || steer);
+}
+
 export function skateShortcut(event: KeyboardEvent, allowShift = false) {
   if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || (event.shiftKey && !allowShift)) return false;
   return !(typeof Element !== "undefined" && event.target instanceof Element &&

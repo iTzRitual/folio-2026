@@ -47,9 +47,8 @@ function truckContact(line: GrindLine, b: SkateBoard, gap: number, along: number
 export function catchGrind(lines: readonly GrindLine[], b: SkateBoard, input: SkateInput, fromWall: boolean, crosswise = false, stance = 0) {
   const air = b.mode === "air";
   const aim = air ? input.railWeight : 0;
-  const assisted = input.wants("grind");
-  if (b.sliding || b.braking || input.wants("brake") || (!assisted && (input.manualEnd || b.mode === "manual"))) return;
-  const alignment = fromWall ? tuning.wallTransferAlignment : assisted ? tuning.assistedAlignment : tuning.alignment;
+  if (b.sliding || b.braking || input.wants("brake") || b.mode === "manual" || input.manualEnd) return;
+  const alignment = fromWall ? tuning.wallTransferAlignment : tuning.alignment;
   for (const line of lines) {
     if (!air && line.kind === "rail") continue;
     const along = b[line.axis];
@@ -58,15 +57,14 @@ export function catchGrind(lines: readonly GrindLine[], b: SkateBoard, input: Sk
     const frame = lineFrame(line, along);
     const cross = line.axis === "x" ? b.z : b.x;
     const span = line.axis === "x" ? frame.dx : frame.dz;
-    const radius = line.kind === "rail" ? assisted ? ride.catchRadius : tuning.railRadius
-      : assisted ? tuning.edgeAssist : tuning.edgeRadius;
+    const radius = line.kind === "rail" ? tuning.railRadius : tuning.edgeRadius;
     const gap = (cross - frame.cross) * span;
     if (Math.abs(gap) > (air ? BOARD_SHAPE.tip.x + tuning.tipMargin : radius)) continue;
     if (!air && !line.trace && line.ramp && !contains(line.ramp, b.x, b.z)) continue;
     const slope = line.slopeAt(along);
     const horizontal = b.vx * frame.dx + b.vz * frame.dz;
     const normal = b.vy - horizontal * slope;
-    if (air && line.kind === "coping" && !assisted && !aim && Math.abs(Math.sin(b.pitch)) > tuning.alignment) continue;
+    if (line.kind === "coping" && Math.cos(b.pitch) * Math.cos(b.roll) < tuning.copingUpright) continue;
     const offset = b.y - line.heightAt(along);
     const contact = line.kind === "coping" ? tuning.copingContact : tuning.contact;
     if (offset > contact || (air && normal > 0) || offset < -contact + Math.min(0, normal) * dt) continue;

@@ -2,6 +2,7 @@ import { testPark } from "./skate-test-park";
 import { pushCadence } from "./skate-test-drive";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
+import { SKATE_GRIND } from "@/config/skateGrind";
 import { SkateGame, type SkateEvent } from "@/lib/skate/game";
 import { BalanceDrag, FlickDrag } from "@/lib/skate/gesture";
 import type { SkateInput } from "@/lib/skate/input";
@@ -94,7 +95,7 @@ function testRun(portrait = false) {
 {
   const { input, events, run } = testRun();
   const dispose = input.bind();
-  for (const code of ["KeyE", "KeyQ", "KeyB", "KeyN", "KeyV", "KeyH", "KeyM", "KeyY"]) {
+  for (const code of ["KeyQ", "KeyB", "KeyN", "KeyV", "KeyH", "KeyM", "KeyY"]) {
     assert(!key(code, true));
     assert(!key(code, false));
   }
@@ -388,7 +389,7 @@ for (const portrait of [false, true]) {
   const approach = board.x;
   assert(approach > game.park.spawn.x && approach < game.park.rails[0].x1);
   assert.equal(board.z, game.park.spawn.z);
-  assert(input.held("up") && !input.wants("grind"));
+  assert(input.held("up") && !input.wants("lip"));
   run(tick);
   assert.equal(board.x, approach);
   key("KeyW", false);
@@ -426,7 +427,6 @@ for (const boost of [false, true]) {
   const y = game.park.groundHeight(x, bar.z1);
   Object.assign(board, { x, z: bar.z1, y, ground: y, vx: ride.cruise, speed: ride.cruise, charge: 1 });
   input.set("up", true);
-  input.set("grind", true);
   input.flick("ollie");
   until(() => board.mode === "grind", "ollie onto Hubba", 1);
   until(() => board.mode === "air", "ride off Hubba", 1);
@@ -653,16 +653,16 @@ for (const portrait of [false, true]) {
 }
 
 for (const portrait of [false, true]) {
-  for (const grind of [false, true]) {
+  for (const lip of [false, true]) {
     const { input, board, game, until, rideTo, face, tricks, events } = testRun(portrait);
     rideTo(1.015, board.z);
     face(Math.PI / 2);
     input.set("up", true);
-    input.set("grind", grind);
+    input.set("lip", lip);
     until(() => board.z === game.park.bounds.back, "top of the rear transition");
-    assert.equal(board.wallRide, grind);
+    assert.equal(board.wallRide, lip);
     assert(!events.some(e => e.type === "pop"));
-    if (!grind) {
+    if (!lip) {
       assert.deepEqual(tricks(), []);
       continue;
     }
@@ -712,13 +712,13 @@ for (const portrait of [false, true]) {
   rideTo(1.015, board.z);
   face(Math.PI / 2);
   input.set("up", true);
-  input.set("grind", true);
+  input.set("lip", true);
   until(() => board.wallRide && board.vy <= 0, "wallride apex");
   input.flick("ollie");
   until(() => board.mode === "grind", "transfer from wall to rear rail", 1);
   const bar = game.park.rails.find(r => r.name === "Back Rail")!;
   assert.equal(board.y, bar.y);
-  assert(Math.abs(board.z - bar.z1) < ride.catchRadius);
+  assert(Math.abs(board.z - bar.z1) < SKATE_GRIND.railRadius);
   assert.deepEqual(tricks(), ["Wallride", "Ollie", "Boardslide", "Wall to Rail"]);
 }
 
@@ -730,10 +730,9 @@ for (const portrait of [false, true]) {
     const runUp = bar.z1 + .022;
     rideTo(.91, runUp);
     rideTo(bar.x1, runUp);
-    face(0);
+    face(.04);
     input.set("up", true);
     const push = pushCadence(input);
-    input.set("grind", true);
     until(() => {
       push();
       return board.speed >= .49;
@@ -741,6 +740,7 @@ for (const portrait of [false, true]) {
     input.set("up", true);
     input.flick("kickflip");
     until(() => board.mode === "grind", "kickflip onto the rear rail", 1);
+    input.set("lip", true);
     input.set("left", true);
     if (pop) input.flick("ollie");
     until(() => board.heading > (pop ? .9 : 1.3), "steering towards the rear wall", .61);
@@ -753,7 +753,6 @@ for (const portrait of [false, true]) {
 function line(fps: number) {
   const { board, input, events, run, until, game } = testRun();
   input.stick(0, -1);
-  input.set("grind", true);
   until(() => board.x >= game.park.rails[0].x1 - BOARD_LENGTH * 2, "flip takeoff");
   input.flick("heelflip");
   run(.5, fps);

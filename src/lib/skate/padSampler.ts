@@ -30,8 +30,14 @@ export class PadSampler {
       window.removeEventListener("gamepadrawinputchanged", this.raw);
       this.timer = undefined;
     }
-    this.head = this.count = 0;
+    this.discard();
     this.last = -Infinity;
+  }
+
+  discard() {
+    const latest = (this.head + this.count - 1 + capacity) % capacity;
+    this.pad.suppress(this.count ? this.queue[latest] : undefined);
+    this.head = this.count = 0;
   }
 
   private get next() { return this.queue[(this.head + this.count) % capacity]; }
@@ -44,10 +50,9 @@ export class PadSampler {
 
   private raw = (event: Event) => {
     const pad = (event as GamepadEvent).gamepad;
-    if (!pad?.connected || pad.index !== this.pad.deviceIndex || document.hidden) return;
+    if (document.hidden) return;
     const at = performance.now();
-    this.next.read(pad, at);
-    this.record(at);
+    if (this.pad.readRaw(pad, at, this.next)) this.record(at);
   };
 
   private devices(paused: boolean) {
@@ -72,8 +77,10 @@ export class PadSampler {
   };
 
   frame(paused: boolean, started: boolean) {
-    if (!this.enabled || document.hidden) return;
+    if (!this.enabled) return;
+    if (document.hidden) return this.stop();
     if (paused || !started) {
+      if (this.timer !== undefined) this.stop();
       const pads = this.devices(paused);
       if (pads) this.pad.poll(pads, performance.now(), paused);
       return;

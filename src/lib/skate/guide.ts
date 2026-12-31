@@ -1,8 +1,9 @@
 import type { FLIPS } from "@/config/skateTricks";
 import type { StrokePoint } from "./trace";
 
+export const flicks = ["ollie", "kickflip", "heelflip", "shove", "frontShove", "360", "front360"] as const;
+export type Flick = typeof flicks[number];
 type Scoop = "left" | "right" | "return";
-export type GuideStep = "load" | Scoop | "kick" | "heel";
 export const combos = [
   ["varial", "left", "kick"],
   ["varialHeel", "right", "heel"],
@@ -21,18 +22,90 @@ export const combos = [
 ] as const satisfies readonly [keyof typeof FLIPS, ...Scoop[], "kick" | "heel"][];
 
 export type Combo = typeof combos[number];
+export type Gesture = Flick | Combo;
+export type Device = "keyboard" | "pad" | "touch";
 
-export function describeSteps(steps: readonly GuideStep[], nose: boolean) {
-  const edge = nose ? "top" : "bottom", finish = nose ? "lower" : "upper";
-  const labels = {
-    load: nose ? "Pull up" : "Pull down",
-    left: "left", right: "right", return: "back to " + edge + " center",
-    kick: "finish " + finish + " left", heel: "finish " + finish + " right",
-  };
-  return steps.map(step => labels[step]).join(", ") + ".";
+export function guideDevice(pad: boolean, keyboard: boolean, coarse: boolean): Device {
+  return pad ? "pad" : coarse && !keyboard ? "touch" : "keyboard";
 }
 
-export function previewRoute(combo: Combo, pad: boolean, nose: boolean) {
+export function moveOf(gesture: Gesture) {
+  return typeof gesture === "string" ? gesture : gesture[0];
+}
+
+function flickRoute(move: Flick, pad: boolean, nose: boolean) {
+  const sign = nose ? -1 : 1;
+  const side = flickSide(move);
+  const shove = move === "shove" || move === "frontShove";
+  const spin = move === "360" || move === "front360";
+  const points: StrokePoint[] = [];
+  const stops: number[] = [];
+  function add(x: number, y: number) {
+    points.push({ x, y: sign * y });
+  }
+  add(0, 0);
+  if (pad || (shove && nose)) {
+    add(0, 1);
+    stops.push(1);
+  }
+  if (spin || (shove && pad)) {
+    for (let i = 1; i <= (spin ? 16 : 8); i++) {
+      const angle = Math.PI * i / 16;
+      add(side * Math.sin(angle), Math.cos(angle) - (pad ? 0 : 1));
+    }
+  } else if (shove) add(side, nose ? 1 : 0);
+  else if (move === "ollie") add(0, -1);
+  else if (pad) add(side * Math.SQRT1_2, -Math.SQRT1_2);
+  else add(side, -1);
+  stops.push(points.length - 1);
+  const directions = stops.length === 2 ? ["load", move] : [move];
+  return { points, stops, directions, duration: pad && move === "ollie" ? .48 : .85 };
+}
+
+function flickSide(move: Flick) {
+  return move === "heelflip" || move === "frontShove" || move === "front360" ? 1 : -1;
+}
+
+export function describeGesture(gesture: Gesture, pad: boolean, nose: boolean) {
+  const load = nose ? "up" : "down", pop = nose ? "down" : "up";
+  const edge = nose ? "top" : "bottom", finish = nose ? "bottom" : "top";
+  const start = pad ? "Pull " + load + ", then " : "";
+  if (typeof gesture !== "string") {
+    const [, ...steps] = gesture;
+    const last = steps.pop() === "kick" ? "left" : "right";
+    const scoops = steps.map(step => step === "return" ? "back to " + edge + " center" : step);
+    return "Pull " + load + ", " + scoops.join(", ") + ". Flick to the " + finish + " " + last + ".";
+  }
+  const side = flickSide(gesture) === 1 ? "right" : "left";
+  switch (gesture) {
+    case "ollie": return pad ? start + "flick straight " + pop + "." : "Flick straight " + pop + ".";
+    case "kickflip": case "heelflip":
+      return (pad ? start + "flick" : "Flick") + " diagonally " + pop + " and " + side + ".";
+    case "shove": case "frontShove":
+      return pad ? start + "roll along the rim to the " + side + "."
+        : nose ? "Pull up, then flick straight " + side + "." : "Flick straight " + side + ".";
+    case "360": case "front360":
+      return (pad ? start + "sweep" : "Sweep") + " a half circle " + side + " to the " + finish + ".";
+  }
+}
+
+export function previewRoute(gesture: Gesture, pad: boolean, nose: boolean) {
+  return typeof gesture === "string" ? flickRoute(gesture, pad, nose) : comboRoute(gesture, pad, nose);
+}
+
+export function strokeBeats({ points, stops }: ReturnType<typeof previewRoute>) {
+  const lengths = [0];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    lengths.push(lengths[i - 1] + Math.hypot(b.x - a.x, b.y - a.y));
+  }
+  const total = lengths[lengths.length - 1];
+  const load = stops.length > 1 ? lengths[stops[0]] / total : 0;
+  const flick = stops.length > 1 ? lengths[stops[stops.length - 2]] / total : 0;
+  return { load, flick };
+}
+
+function comboRoute(combo: Combo, pad: boolean, nose: boolean) {
   const [, ...steps] = combo;
   const points: StrokePoint[] = [{ x: 0, y: 0 }, { x: 0, y: 1 }];
   const directions = ["load", ...steps] as const;

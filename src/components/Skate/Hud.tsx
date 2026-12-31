@@ -1,9 +1,11 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
+import { guideDevice } from "@/lib/skate/guide";
 import type { SkateSession } from "@/lib/skate/session";
 import { useInputMode } from "@/hooks/useInputMode";
 import action from "@/components/Workstation/action.module.css";
 import { Guide, QuickTricks } from "./Guide";
+import { Stroke } from "./ComboPreview";
 import { RideKey, RideKeys } from "./RideKeys";
 import { FlickPad } from "./FlickPad";
 import type { PointerTrail } from "./PointerTrail";
@@ -11,7 +13,7 @@ import styles from "./skate.module.css";
 
 const format = new Intl.NumberFormat("en-US");
 const touchKeys = [
-  ["manual", "Manual"], ["grind", "Grind"], ["crouch", "Crouch"],
+  ["manual", "Manual"], ["lip", "Lip"], ["crouch", "Crouch"],
 ] as const;
 
 function Touch({ run }: { run: SkateSession }) {
@@ -46,17 +48,9 @@ function Touch({ run }: { run: SkateSession }) {
       }} onLostPointerCapture={() => input.set(action, false)}>
         <span className={styles.touchLabel}>{name}</span>
       </button>)}
-      <span className={styles.swipe}>Swipe <FlickIcon /></span>
+      <span className={styles.swipe}>Swipe <Stroke gesture="kickflip" device="touch" /></span>
     </div>
   </div>;
-}
-
-function FlickIcon() {
-  return <svg viewBox="0 0 30 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round"
-    width="30" height="24" strokeWidth="2" aria-hidden="true">
-    <path d="M15 18V4m-4 4 4-4 4 4M8 15 3 10m0 4v-4h4m15 5 5-5m0 4v-4h-4"/>
-    <circle cx="15" cy="19" r="2" fill="currentColor"/>
-  </svg>;
 }
 
 function BalanceGauge({ run }: { run: SkateSession }) {
@@ -86,7 +80,7 @@ function Camera({ run, touch }: { run: SkateSession; touch: boolean }) {
     <span className={action.bracket}>
       {touch ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <path d="M2 7h5l2-3h6l2 3h5v13H2z" /><circle cx="12" cy="13" r="4" />
-      </svg> : run.usingPad ? <kbd className={styles.padKey}>R3</kbd> : <RideKey>C</RideKey>}
+      </svg> : <RideKey pad={run.usingPad}>{run.usingPad ? "R3" : "C"}</RideKey>}
       {title}
     </span>
   </button>;
@@ -102,19 +96,19 @@ function RunActions({ run, touch }: { run: SkateSession; touch: boolean }) {
   return <div className={styles.run}>
     <button type="button" className={action.action} aria-pressed={marked} aria-keyshortcuts="F" onClick={run.toggleMarker}>
       <span className={action.bracket}>
-        {!touch && <kbd>{pad ? "L3" : "F"}</kbd>}
+        {!touch && <RideKey pad={pad}>{pad ? "L3" : "F"}</RideKey>}
         {marked ? "Clear marker" : "Set marker"}
       </span>
     </button>
     <button type="button" className={action.action} aria-keyshortcuts="R" onClick={() => press("reset")}>
       <span className={action.bracket}>
-        {!touch && <kbd>{pad ? "View" : "R"}</kbd>}
+        {!touch && <RideKey pad={pad}>{pad ? "View" : "R"}</RideKey>}
         Retry
       </span>
     </button>
     <button type="button" className={action.action} aria-keyshortcuts="Shift" onClick={() => press("swap")}>
       <span className={action.bracket}>
-        {!touch && <kbd>{pad ? "Y / △" : "Shift"}</kbd>}
+        {!touch && <RideKey pad={pad}>{pad ? "Y / △" : "Shift"}</RideKey>}
         Swap ends
       </span>
     </button>
@@ -128,7 +122,7 @@ function ExitActions({ run, touch }: { run: SkateSession; touch: boolean }) {
         <svg viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.8" fill="none" aria-hidden="true">
           <path d="M3 3l10 10M13 3 3 13" />
         </svg>
-        {!touch && !run.usingPad && <kbd>Esc</kbd>}
+        {!touch && !run.usingPad && <RideKey>Esc</RideKey>}
       </span>
     </button>
     {run.audio && <button type="button" className={action.action} aria-label={run.muted ? "Enable sound" : "Mute sound"} onClick={run.toggleMute}>
@@ -167,7 +161,7 @@ export function SkateHud({ run, trail }: { run: SkateSession; trail: PointerTrai
     };
   }, [host, run]);
   const { score, paused, leaving, started, focused } = run;
-  const touch = useInputMode() === "coarse" && !run.usingKeyboard && !run.usingPad;
+  const touch = guideDevice(run.usingPad, run.usingKeyboard, useInputMode() === "coarse") === "touch";
   const riding = started && !paused && !leaving;
   useLayoutEffect(() => {
     if (!riding) return;

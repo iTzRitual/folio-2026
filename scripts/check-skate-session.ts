@@ -136,14 +136,14 @@ function run() {
 }
 
 {
-  const { buttons, step, axes, game, score } = run();
+  const { buttons, step, game, score } = run();
   const { board, input } = game;
   buttons[3].pressed = true;
   step(15);
   assert(Math.cos(board.heading) < -.999);
-  assert(!input.held("grind"));
+  assert(!input.held("lip"));
   buttons[3].pressed = false;
-  axes[1] = -1;
+  buttons[0].pressed = true;
   step(20);
   assert(board.vx < -.2);
   buttons[3].pressed = true;
@@ -201,9 +201,8 @@ for (const [name, path] of [
   step();
   assert(game.input.x > .5 && game.input.x < .65);
   game.reset();
-  buttons[7].pressed = true;
   axes[0] = 0;
-  axes[1] = -1;
+  buttons[0].pressed = true;
   step(80);
   assert.equal(game.board.mode, "ride");
   stick(0, 1, 8);

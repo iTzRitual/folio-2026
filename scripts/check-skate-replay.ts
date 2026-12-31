@@ -9,7 +9,7 @@ import { PadSample, SkatePad } from "@/lib/skate/pad";
 import { SkateTrace } from "@/lib/skate/trace";
 
 const trace = new SkateTrace();
-const stroke: number[][] = [], shifts: number[][] = [], turns: number[] = [];
+const stroke: number[][] = [], shifts: number[][] = [], turns: number[] = [], dots: number[][] = [];
 function noop() {}
 
 function mouseMotion(duration: number, chunks: number) {
@@ -76,14 +76,15 @@ for (const poll of [4, 8, 16]) {
 }
 
 const canvas = {
-  save: noop, restore: noop, clearRect: noop, fill: noop, arc: noop, beginPath: noop, closePath: noop, moveTo: noop, stroke: noop,
+  save: noop, restore: noop, clearRect: noop, fill: noop, beginPath: noop, closePath: noop, moveTo: noop, stroke: noop,
+  arc(x: number, y: number, radius: number) { dots.push([x, y, radius]); },
   translate(x: number, y: number) { shifts.push([x, y]); },
   lineTo(x: number, y: number) { stroke.push([x, y]); },
   rotate(angle: number) { turns.push(angle); },
 } as unknown as CanvasRenderingContext2D;
 
 function paint() {
-  stroke.length = shifts.length = turns.length = 0;
+  stroke.length = shifts.length = turns.length = dots.length = 0;
   drawTrace(canvas, trace);
 }
 
@@ -114,7 +115,9 @@ for (const source of ["mouse", "pad"] as const) {
   trace.advance(2.8);
   paint();
   assert.equal(traceFrame(trace), 1);
-  assert.deepEqual(stroke.slice(-path.length - 3, -3), live);
+  assert.deepEqual(stroke.slice(-path.length - 2, -2), live);
+  assert.deepEqual(stroke.slice(-2), [[-3, -Math.sqrt(27)], [-12, 0]]);
+  assert.deepEqual(dots.slice(-2), [[...live[0], 5], [0, 0, 6]]);
   assert.deepEqual(shifts.at(-1), live.at(-1));
   assert(Math.abs(turns[0] - Math.atan2(-1.83, -.38)) < .001);
   trace.advance(.3);

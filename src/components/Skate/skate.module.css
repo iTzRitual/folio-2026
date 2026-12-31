@@ -94,6 +94,7 @@
 }
 
 .controls {
+  --ride-size: clamp(22px, min(1.8vw, 3.4dvh), 30px);
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -133,17 +134,6 @@
   --ride-size: clamp(30px, 2.35vw, 42px);
 }
 .camera > span { gap: .6em; padding: 5px .6em }
-.camera .padKey {
-  display: grid;
-  place-items: center;
-  width: var(--ride-size);
-  height: var(--ride-size);
-  border-radius: 50%;
-  color: white;
-  text-shadow: 0 1px 2px #000b;
-  opacity: 1;
-  background: radial-gradient(circle, #28292e 44%, #505156 51%, #1a1b20 67%, #3b3d41 70%);
-}
 .touch {
   position: absolute;
   left: var(--left);
@@ -196,6 +186,7 @@
   text-shadow: 0 1px 3px #000;
   background: #090a0d8c;
 }
+.swipe svg { width: 26px; height: 26px }
 .controls[data-touch] .camera { bottom: max(6.7dvh, var(--bottom) + 52px) }
 .controls[data-touch] .run {
   left: var(--left);
@@ -205,7 +196,7 @@
 }
 @media (max-width: 860px), (max-height: 540px) {
   .hud { --bottom: max(6px, env(safe-area-inset-bottom)); --top: max(5px, env(safe-area-inset-top)) }
-  .controls { --command-font: 11px }
+  .controls { --command-font: 11px; --ride-size: 21px }
   .camera { --command-font: 12px; bottom: max(5.5dvh, var(--bottom)) }
   .controls[data-touch] .run { justify-content: space-evenly; gap: 0 }
   .touch { font-size: 11px }
@@ -216,13 +207,20 @@
   .touch div { grid-template-columns: repeat(2, min(26vw, 92px)) }
   .gauge { top: 50%; left: 78% }
 }
+@media (max-width: 570px) {
+  .controls:not([data-touch]) .camera { bottom: var(--bottom) }
+  .controls:not([data-touch]) :is(.steering, .run) { bottom: calc(var(--bottom) + 52px) }
+}
 @media (max-height: 530px) and (orientation: landscape) {
   .controls[data-touch] .camera { bottom: calc(var(--bottom) + 54px) }
   .touch div { grid-template-columns: repeat(2, 82px) }
   .touch .stick { max-width: 26dvh }
+  .controls:not([data-touch]) .run { bottom: var(--bottom) }
+  .controls:not([data-touch]) .steering { bottom: var(--bottom); padding-block: 0 }
 }
 @media (max-width: 390px) {
   .controls[data-touch] .run { --command-font: 10px }
+  .controls .run > button > span { gap: .25em; padding-inline: .25em }
 }
 @media (prefers-reduced-motion: reduce) {
   .hud[data-leaving], .draw:not([data-drawing]) > * { transition: none }

@@ -36,6 +36,7 @@ type Attempt = { flick: SkateFlick; nose: boolean };
 type Takeoff = "pop" | "coast" | "drop";
 type Flight = {
   kind: Takeoff;
+  carryManual: boolean;
   pipe?: PipeRide;
   face?: Ramp;
   pitch: number;
@@ -213,7 +214,7 @@ export class SkateGame {
     b.pumpTime = Math.max(0, b.pumpTime - dt);
     this.lockout = Math.max(0, this.lockout - dt);
     if ((this.transferTime -= dt) <= 0) this.transfer = null;
-    if (!input.wants("manual")) this.manualLock = false;
+    this.updateManualHold();
     const free = (!this.jump || !!this.flight) && !underMonitor(this.park, b) && this.park.supported(b.x, b.z, b.y);
     if (free) this.readGesture();
     else this.pending = null;
@@ -341,6 +342,7 @@ export class SkateGame {
     const pitch = Math.atan(slope * along);
     this.flight = {
       kind, face, slope, pitch, rise, nose,
+      carryManual: b.mode === "manual" && kind !== "pop" && !this.manualLock,
       quarterAir: face?.kind === "quarter" && Math.abs(pitch) > .65 && b.vy > 0,
       x: b.x, z: b.z, heading: b.heading, speed: b.speed, time: 0, styled: false,
     };
@@ -351,6 +353,7 @@ export class SkateGame {
     b.sliding = false;
     b.vy = rise;
     if (kind === "pop") {
+      this.manualLock = false;
       b.charge = 0;
       this.emit({ type: "pop" });
     }
@@ -412,7 +415,7 @@ export class SkateGame {
       this.stall.advance(b, input);
       return;
     }
-    if (release?.ramp.kind === "wall" && vy > ride.wallSpeed && input.wants("grind")) {
+    if (release?.ramp.kind === "wall" && vy > ride.wallSpeed && input.wants("lip")) {
       b.wallRide = true;
       b.mode = "ride";
       b.sliding = b.braking = false;
@@ -510,7 +513,9 @@ export class SkateGame {
     if (rail) return this.lockRail(rail);
     const approach = Math.atan2(-b.vz, b.vx);
     const reverse = this.input.z > 0 && Math.cos(approach - flight.heading) < 0;
-    const impact = landing(b, contact(park, b));
+    const ground = contact(park, b);
+    const wallTransfer = this.transfer === "rail" && ground?.kind === "wall" && this.input.held("lip");
+    const impact = landing(b, ground, wallTransfer);
     if (this.jump?.land(b)) {
       this.trucks.reset();
       this.followMomentum();
@@ -530,7 +535,8 @@ export class SkateGame {
       return;
     }
     this.followMomentum(reverse);
-    this.touchDown(impact);
+    const resumeManual = flight.carryManual && !flight.styled && (!this.latched || flight.time <= ride.coyoteTime);
+    this.touchDown(impact, resumeManual);
   }
 
   private scorePop(flight: Flight, stationary: boolean) {
@@ -603,23 +609,33 @@ export class SkateGame {
     this.balance.start(direction);
   }
 
-  private touchDown(impact: number) {
+  private updateManualHold() {
+    const { input, board, flight } = this;
+    const sameHold = input.held("manual") && !input.pressed("manual");
+    const balancing = board.mode === "manual" || flight?.carryManual;
+    if (!sameHold) this.manualLock = false;
+    if (input.brake || (balancing && this.latched && input.pressed("manual"))) this.manualLock = true;
+    if (flight?.carryManual && (this.manualLock || (!this.latched && !sameHold))) flight.carryManual = false;
+  }
+
+  private touchDown(impact: number, resumeManual = false) {
     const { board: b, input } = this;
     this.crosswise = false;
-    const continuing = b.mode === "manual";
-    if (input.brake || (continuing && this.latched && input.pressed("manual"))) this.manualLock = true;
+    const continuing = b.mode === "manual" || resumeManual;
     const end = continuing && this.latched ? this.manualEnd : input.manualEnd;
     const manual = end && !this.manualLock && b.speed >= ride.manualSpeed && this.manualClear(end);
-    b.y = b.ground + (manual ? axle * Math.sin(ride.manualAngle) : 0);
-    if (manual && !continuing) {
-      this.manualEnd = end;
-      this.latched = !input.wants("manual");
+    b.y = b.ground;
+    if (manual) {
       b.mode = "manual";
+      if (continuing) return;
+      this.manualEnd = end;
+      this.latched = !input.held("manual");
       this.beginBalance(end);
       this.emit({ type: "manual" });
       const trick = end < 0 ? MANUAL_TRICKS.noseManual : MANUAL_TRICKS.manual;
       this.emit({ type: "trick", ...trick });
-    } else if (!manual && b.mode !== "ride") {
+    } else if (b.mode !== "ride") {
+      if (continuing && input.held("manual")) this.manualLock = true;
       b.mode = "ride";
       this.landing = impact;
     }
@@ -777,7 +793,7 @@ export class SkateGame {
     this.switchRequest = null;
     this.bailTime = this.bank = this.slideAngle = 0;
     this.manualLock = true;
-    this.input.balance.reset();
+    this.input.balance.reset(b.mode === "manual");
     this.landing = null;
     b.mode = "bail";
     b.nitro = false;

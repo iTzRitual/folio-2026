@@ -24,18 +24,16 @@ for (const portrait of [false, true]) {
     const heading = inside > 0 ? Math.PI : 0;
     const y = park.groundHeight(start, z, .002);
     Object.assign(b, { x: start, z, y, ground: y, heading, yaw: heading, speed: cruise, vx: -inside * cruise });
-    const mouse = new FlickPointer(input);
     const pad = new SkatePad(input, () => {}, () => {}, () => {});
     const sample = new PadSample();
     function control(drive: boolean, grip: boolean) {
       if (portrait) {
         sample.at += tick * 1000;
-        sample.mask = grip ? 1 << 7 : 0;
-        sample.leftY = drive ? -1 : 0;
+        sample.mask = (grip ? 1 << 7 : 0) | Number(drive);
         pad.apply(sample, false);
       } else {
         input.set("up", drive);
-        mouse.sample(grip ? 2 : 0, 130, drive ? 80 : 160);
+        input.set("lip", grip);
       }
     }
     const gap = () => barClearance(b.support, quarter.axis, lip, top, SKATE_PARK.copingRadius);
@@ -84,23 +82,22 @@ for (const portrait of [false, true]) {
 for (const fps of [10, 30, 60, 120]) {
   const run = new SkateSession(testPark(false), undefined);
   const { board, input } = run.game;
-  const mouse = new FlickPointer(input);
   const step = () => run.game.update(1 / fps);
   input.set("up", true);
-  mouse.sample(2, 30, 40);
+  input.set("lip", true);
   for (let i = 0; i < 4 * fps; i++) step();
   assert(input.onLip());
-  mouse.cancel();
+  input.cancelHold("lip");
   input.clear();
   for (let i = 0; i < fps; i++) step();
   assert(input.onLip());
-  assert.match(run.rideState, /tap RMB/i);
-  mouse.sample(2, 30, 40);
+  assert.match(run.rideState, /tap E/i);
+  input.set("lip", true);
   input.set("crouch", true);
   for (let i = 0; i < fps / 2; i++) step();
   assert.equal(board.crouch, 1);
   assert.match(run.rideState, /release/i);
-  mouse.sample(0, 30, 40);
+  input.set("lip", false);
   for (let i = 0; i < fps / 2; i++) {
     if (board.x < 1.21 && !input.onLip()) input.set("crouch", false);
     step();
@@ -115,7 +112,7 @@ for (const fps of [10, 30, 60, 120]) {
   const game = new SkateGame(testPark(false), event => assert.equal(event.type, "reset"));
   const { input, board } = game;
   input.set("up", true);
-  input.set("grind", true);
+  input.set("lip", true);
   for (let i = 0; i < 450 && !input.onLip(); i++) game.update(tick);
   assert(input.onLip());
   input.set("reset", true);
@@ -129,10 +126,10 @@ for (const fps of [10, 30, 60, 120]) {
   input.set("up", false);
   input.set("up", true);
   for (let i = 0; i < 450 && board.y < .09; i++) game.update(tick);
-  input.set("grind", true);
+  input.set("lip", true);
   game.update(tick);
-  input.set("grind", false);
-  assert(input.wants("grind") && !input.held("grind"));
+  input.set("lip", false);
+  assert(input.wants("lip") && !input.held("lip"));
   for (let i = 0; i < 15 && board.mode === "ride"; i++) game.update(tick);
   assert.equal(board.mode, "air");
   assert(board.vy > cruise * .9);
@@ -152,17 +149,17 @@ for (const device of ["mouse", "pad"]) {
       }
     }
     function grip(held: boolean) {
-      if (device === "mouse") mouse.sample(held ? 2 : 0, 200, 200);
+      if (device === "mouse") input.set("lip", held);
       else {
-        stick.mask = held ? 1 << 7 : 0;
+        stick.mask = held ? (1 << 7) | 1 : 0;
         run.pad.apply(stick, false);
       }
     }
-    input.set("up", true);
+    if (device === "mouse") input.set("up", true);
     grip(true);
     advance(420);
     assert(input.onLip());
-    input.set("up", false);
+    if (device === "mouse") input.set("up", false);
     grip(false);
     advance(delay);
     if (device === "mouse") {

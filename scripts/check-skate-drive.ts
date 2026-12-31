@@ -9,7 +9,7 @@ const { ride, camera } = SKATE;
 const { tick } = ride;
 const noop = () => {};
 
-for (const control of ["key", "stick", "dpad"]) {
+for (const control of ["key", "face", "dpad"]) {
   for (const tap of [false, true]) {
     const game = new SkateGame(testPark(false), noop);
     const { board, input } = game;
@@ -22,8 +22,7 @@ for (const control of ["key", "stick", "dpad"]) {
         input.set("crouch", true);
       } else {
         sample.at = i * tick * 1000;
-        sample.mask = (1 << 5) | (forward && control === "dpad" ? 1 << 12 : 0);
-        sample.leftY = forward && control === "stick" ? -1 : 0;
+        sample.mask = (1 << 5) | (forward ? control === "dpad" ? 1 << 12 : 1 : 0);
         pad.apply(sample, false);
       }
       const speed = board.speed;
@@ -38,6 +37,35 @@ for (const control of ["key", "stick", "dpad"]) {
     assert.equal(board.speed, tap ? ride.push.maxSpeed : ride.cruise);
     assert.equal(board.boost, 0);
   }
+}
+
+{
+  const game = new SkateGame(testPark(false), event => assert.notEqual(event.type, "manual"));
+  const { board, input } = game;
+  const pad = new SkatePad(input, noop, noop, noop);
+  const sample = new PadSample();
+  const step = (mask: number, ticks: number) => {
+    sample.mask = mask;
+    for (let i = 0; i < ticks; i++) {
+      sample.at += tick * 1000;
+      pad.apply(sample, false);
+      game.update(tick);
+    }
+  };
+  step(1, 68);
+  assert.equal(board.speed, ride.cruise);
+  step(1 << 1, 8);
+  assert(board.braking && board.vx > 0 && board.speed < ride.cruise);
+  step(1 << 1, 78);
+  assert.equal(board.vx, -ride.reverse);
+  step(1 << 4, 45);
+  assert.equal(board.speed, 0);
+  step(0, 25);
+  step(1, 5);
+  step(0, 5);
+  step(1 << 1, 5);
+  step(0, 5);
+  assert.equal(input.manualEnd, 0);
 }
 
 {

@@ -105,8 +105,9 @@ for (const sign of [-1, 1]) {
   for (const drive of [0, -Math.SQRT1_2]) {
     const { board, input, until, advance, tricks } = session();
     const pad = new SkatePad(input, () => {}, () => {}, () => {});
-    const axes = [0, -1, 0, 0];
-    const poll = () => pad.poll([{ connected: true, mapping: "standard", axes, buttons: [] }], 0, false);
+    const axes = [0, 0, 0, 0];
+    const buttons = [{ pressed: true, touched: true, value: 1 }];
+    const poll = () => pad.poll([{ connected: true, mapping: "standard", axes, buttons }], 0, false);
     poll();
     advance(80);
     axes[3] = 1;

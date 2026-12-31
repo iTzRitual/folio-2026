@@ -34,20 +34,21 @@ function drain(input: SkateInput) {
     return event.defaultPrevented;
   }
   try {
-    for (const code of ["KeyN", "KeyV", "KeyH", "KeyY", "KeyM", "KeyQ", "KeyE"]) {
+    for (const code of ["KeyN", "KeyV", "KeyH", "KeyY", "KeyM", "KeyQ"]) {
       assert(!key(code, true) && !key(code, true, true) && !key(code, false));
-      assert(!input.charging && !input.wants("manual") && !input.wants("grind"));
+      assert(!input.charging && !input.wants("manual") && !input.wants("lip"));
       assert.deepEqual(drain(input), []);
     }
     for (const [code, action] of [
       ["KeyW", "up"], ["KeyA", "left"], ["KeyS", "down"], ["KeyD", "right"],
-      ["Space", "crouch"], ["KeyG", "grind"], ["KeyR", "reset"],
+      ["Space", "crouch"], ["KeyG", "manual"], ["KeyE", "lip"], ["KeyR", "reset"],
     ] as const) {
       assert(key(code, true));
       assert(input.pressed(action) && input.held(action));
       input.finishTick();
       assert(key(code, true, true) && !input.pressed(action));
       assert(key(code, false) && !input.held(action));
+      assert.equal(input.lipReleased, action === "lip");
       assert.deepEqual(drain(input), []);
     }
     for (const code of ["ShiftLeft", "ShiftRight"]) {
@@ -86,11 +87,18 @@ function drain(input: SkateInput) {
       assert.deepEqual(drain(input), [[move, false]]);
     }
     for (const modifier of ["altKey", "ctrlKey", "metaKey", "shiftKey", "isComposing"]) {
-      for (const code of ["KeyK", "KeyJ", "KeyG", "Space", "KeyR"]) {
+      for (const code of ["KeyK", "KeyJ", "KeyG", "KeyE", "Space", "KeyR"]) {
         const event = Object.assign(new Event("keydown", { cancelable: true }), { code, [modifier]: true });
+        if (code === "KeyG" && modifier === "shiftKey") {
+          assert(!keyboard.dispatchEvent(event));
+          assert.equal(input.manualEnd, -1);
+          assert(key("KeyG", false));
+          assert.equal(input.manualEnd, 0);
+          continue;
+        }
         assert(keyboard.dispatchEvent(event));
       }
-      assert(!input.charging && !input.held("crouch") && !input.held("grind") && !input.pressed("reset"));
+      assert(!input.charging && !input.held("crouch") && !input.held("lip") && !input.held("manual") && !input.pressed("reset"));
       assert.deepEqual(drain(input), []);
     }
     for (const [arrow, letter, sign] of [["ArrowLeft", "KeyA", -1], ["ArrowRight", "KeyD", 1]] as const) {
@@ -336,10 +344,10 @@ for (const first of [1, 2]) {
   pointer.sample(3, 200, 365);
   assert.equal(pointer.sample(2, 200, 365)?.label, "Nollie");
   pointer.sample(2, 200, 364);
-  assert(input.held("grind") && !input.wants("manual"));
+  assert(input.held("manual") && !input.wants("lip"));
   assert.equal(input.trace.label, "Nollie");
   pointer.sample(2, 200, 400);
-  assert(input.held("manual") && !input.wants("grind"));
+  assert(input.held("manual") && !input.wants("lip"));
   pointer.sample(0, 200, 400);
   pointer.cancel();
   assert.deepEqual(drain(input), [["ollie", true]]);
@@ -370,7 +378,7 @@ for (const manual of [true, false]) {
   pointer.sample(3, 110, 185);
   pointer.sample(3, 50, 125);
   pointer.cancel();
-  assert(!input.wants("manual") && !input.wants("grind") && !input.charging);
+  assert(!input.wants("manual") && !input.wants("lip") && !input.charging);
   assert.equal(input.trace.phase, "idle");
   assert.deepEqual(drain(input), []);
 }
@@ -424,9 +432,9 @@ for (const nose of [false, true]) {
     assert(!input.charging);
   }
   frame(0, 0, [6]);
-  assert(input.held("manual"));
+  assert(!input.manualEnd && !input.held("lip"));
   frame(0, 0, [7]);
-  assert(input.held("grind") && !input.wants("manual"));
+  assert(input.held("lip") && !input.wants("manual"));
   frame(0, -1);
   frame(0, -1, [8]);
   frame(0, 1);
@@ -503,20 +511,24 @@ for (const nose of [false, true]) {
   input.set("up", true);
   for (let i = 0; i < 20; i++) game.update(1 / 60);
   const drag = new BalanceDrag(input, 120, 60);
-  assert(input.held("grind") && !input.held("manual"));
+  assert(input.held("manual") && !input.held("lip"));
+  game.update(1 / 60);
+  assert.equal(board.mode, "manual");
   drag.add(126, 67);
   drag.add(176, 85);
-  assert(input.held("grind"));
+  assert(input.correction > 0);
   drag.add(122, 94);
-  assert(input.held("manual") && !input.wants("grind"));
+  assert(input.held("manual") && !input.wants("lip"));
   drag.add(120, 52);
+  assert(input.correction < 0);
   for (let i = 0; i < 20; i++) game.update(1 / 60);
   assert.equal(board.mode, "manual");
-  assert.equal(input.trace.label, "Manual");
+  assert.equal(input.manualEnd, 1);
+  assert.equal(input.trace.phase, "idle");
   drag.finish();
   game.update(1 / 60);
   assert.equal(board.mode, "ride");
-  assert(!input.charging && !input.held("grind"));
+  assert(!input.charging && !input.held("lip") && !input.correction);
   assert(events.includes("Manual") && !events.includes("pop"));
 }
 
@@ -616,15 +628,13 @@ function play(device: "mouse" | "pad", fps: number) {
   let balance: BalanceDrag | undefined;
   let buttons: number[] = [];
   function drive(on: boolean) {
-    if (device === "pad") pad.device.axes[1] = on ? -1 : 0;
+    if (device === "pad") buttons = on ? [A] : [];
     else input.set("up", on);
   }
   function manual(on: boolean) {
-    if (device === "pad") buttons = on ? [6] : [];
-    else if (on) {
-      balance = new BalanceDrag(input, 220, 100);
-      balance.add(216, 145);
-    } else balance?.finish();
+    if (device === "pad") pad.device.axes[1] = on ? 1 : 0;
+    else if (on) balance = new BalanceDrag(input, 220, 100);
+    else balance?.finish();
   }
   function idle(seconds: number) {
     for (let i = 0; i < Math.round(seconds * fps); i++) {
