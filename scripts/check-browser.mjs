@@ -148,6 +148,7 @@ try {
   await waitForServer(url, server);
   browser = spawn(binary, [
     "--headless=new", "--no-first-run", "--no-default-browser-check",
+    ...(process.platform === "darwin" ? ["--use-mock-keychain"] : []),
     "--remote-debugging-port=0", `--user-data-dir=${profile}`,
     ...(profiling || nullProfile || loops || process.argv.includes("--native-gpu") ? [] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]), "about:blank",
   ], { windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });

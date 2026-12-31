@@ -76,6 +76,8 @@ Two traps live here:
 
 ## Verifying changes
 
+Run browser checks through `scripts/check-browser.mjs` when possible. For standalone macOS checks that launch Chrome with a temporary profile, pass `--use-mock-keychain` so the test cannot prompt for the user's login keychain.
+
 The `<Html>` DOM mirrors are the reliable oracle: they are transform-positioned to match the WebGL text exactly, so `getBoundingClientRect()` on them verifies 3D layout numerically. Prefer that over screenshots.
 
 - **Headless layout checks** are the fastest signal: write a scratch script importing `@/lib/detailsLayout` and run `npx tsx` **from the project root** so tsconfig paths resolve. Note that Node has no `document`, so measurement falls back to the estimate and line counts may differ slightly from the browser.
