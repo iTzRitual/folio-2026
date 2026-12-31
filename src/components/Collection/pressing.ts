@@ -2,7 +2,7 @@ import {
   DoubleSide, ShaderMaterial, Uniform, type Texture, type Vector2,
 } from "three";
 import { recordSurface, waxUniforms } from "@/lib/vinylStock";
-import { catalogue } from "./catalogue";
+import { catalogue, shelfLayout } from "./catalogue";
 import { jacketStock } from "./jacketStock";
 
 const vertexShader = `
@@ -67,6 +67,7 @@ const sleeve = stock + `
   uniform sampler2D reverseFace;
   uniform sampler2D spines;
   uniform float hasSpines;
+  uniform bool useSheet;
   uniform float frontInk;
   uniform float rearInk;
   uniform vec2 aperture;
@@ -95,6 +96,16 @@ const sleeve = stock + `
     #endif
   }
 
+  vec4 frontAt(vec2 uv) {
+    if (useSheet) {
+      const float columns = ${shelfLayout.columns.toFixed(1)};
+      const float bleed = ${(shelfLayout.bleed / (shelfLayout.size + 2 * shelfLayout.bleed)).toFixed(8)};
+      vec2 cell = vec2(mod(seed - 1., columns), columns - 1. - floor((seed - 1.) / columns));
+      uv = (cell + mix(vec2(bleed), vec2(1. - bleed), uv)) / columns;
+    }
+    return texture2D(artwork, uv);
+  }
+
   vec3 spinePrint() {
     float u = mix(.003,.997,1.-st.y);
     float v = (seed-.5+(.5-panel.w)*.89)/${catalogue.length.toFixed(1)};
@@ -108,14 +119,14 @@ const sleeve = stock + `
     float across = abs(t - .5);
     float bevel = smoothstep(.34,.485,across);
     float gleam = pow(max(dot(ray,normalize(vec3(-.65,.71,.24))),0.),14.);
-    vec3 front = coverInk(texture2D(artwork, vec2(.003,st.y)));
+    vec3 front = coverInk(frontAt(vec2(.003,st.y)));
     if (section < 2.5) {
       vec3 ink = mix(front,spinePrint(),hasSpines);
       float skim = .024 * bevel + .095*gleam + .018*fibre;
       return (ink * (1.-.21*bevel) + vec3(.79,.88,1.)*skim) * illumination;
     }
     vec2 sampleAt = section > 3.5 ? vec2(.998,st.y) : vec2(st.x,panel.x > 0. ? .998 : .002);
-    front = coverInk(texture2D(artwork,sampleAt));
+    front = coverInk(frontAt(sampleAt));
     vec3 rear = coverInk(texture2D(reverseFace,vec2(1.-sampleAt.x,sampleAt.y)));
     vec3 color = mix(rear,front,max(1.-rearInk,smoothstep(.47,.53,t)));
     float raw = section > 3.5 ? .68 : .122;
@@ -137,7 +148,7 @@ const sleeve = stock + `
     illumination *= .85 + .15 * smoothstep(-.4, .9, dot(n, normalize(vec3(-.5, .61, .8))));
 
     if (panel.x == 0.) {
-      gl_FragColor = jacketColor(coverInk(texture2D(artwork,st))*illumination);
+      gl_FragColor = jacketColor(coverInk(frontAt(st))*illumination);
       return;
     }
     if (abs(panel.x) > 1.5) {
@@ -179,7 +190,7 @@ const sleeve = stock + `
     float relief = (.052 + .113*wear) * ridge + .126 * crease*wear + .052 * press * ring * wear + .18*rollover;
 
     vec3 paper = vec3(.266,.246,.232) + .028*pulp;
-    vec3 ink = panel.x > 0. ? mix(paper,coverInk(texture2D(artwork, st)),frontInk)
+    vec3 ink = panel.x > 0. ? mix(paper,coverInk(frontAt(st)),frontInk)
                           : mix(paper,coverInk(texture2D(reverseFace, st)),rearInk);
     if (wrapInk > .0) ink = mix(ink,spinePrint(),wrapInk);
     float seam = lap*exp(-abs(uv.x)*24.);
@@ -307,6 +318,7 @@ export function jacket(index: number, texture: Texture, pointer: Vector2, desk =
       reverseFace: new Uniform(texture),
       spines: new Uniform(texture),
       hasSpines: new Uniform(0),
+      useSheet: new Uniform(false),
       scoreLine: new Uniform(album.format === "box" ? -.1 : .009 + album.depth*.31),
       frontInk: new Uniform(1),
       rearInk: new Uniform(0),

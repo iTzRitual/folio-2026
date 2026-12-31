@@ -110,7 +110,9 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
     const sheet = opening * (1-smootherstep(state.sheetAmount,0,1));
     const filed = state.opened < 1 && state.inRoom === index && state.deck?.current()?.index === index;
     const lining = empty && selected && (state.zoom > .004 || state.changing || filed) ? face("frontEmpty") : undefined;
-    const front = lining ?? face("front") ?? proof;
+    const art = lining ?? face("front");
+    const useSheet = !art && cache.sheet.ready();
+    const front = art ?? (useSheet ? cache.sheet.texture : proof);
     const back = face("back");
     const full = card.material.uniforms;
     const lap = wing.material.uniforms;
@@ -121,6 +123,7 @@ export function recordKit(index: number, forms: ReturnType<typeof jacketForms>, 
     full.hasSpines.value = Number(cache.spines.ready());
     full.spines.value = full.hasSpines.value ? cache.spines.texture : proof;
     full.lap.value = 0;
+    full.useSheet.value = useSheet && !page;
     const aperture = selected && !state.changing && cut.slide > .7 && (twin || lining) && progress < .24 ? windowSize : 0;
     full.aperture.value[0] = aperture;
     full.aperture.value[1] = twin ? aperture : 0;

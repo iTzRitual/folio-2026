@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { Box3, Group, Matrix4, PerspectiveCamera, Raycaster, Vector2, Vector3 } from "three";
 import { OBB } from "three/examples/jsm/math/OBB.js";
 import { CabinetShot } from "@/components/Collection/CabinetShot";
-import { catalogue, geometry, leaves, printFile } from "@/components/Collection/catalogue";
+import { catalogue, geometry, leaves, printFile, shelfLayout } from "@/components/Collection/catalogue";
 import { Cut, separate } from "@/components/Collection/choreography";
 import { nearDiscRim, ShelfPicking } from "@/components/Collection/shelfPicking";
 import { jacketForms } from "@/components/Collection/jacketGeometry";
@@ -11,6 +11,7 @@ import { jacketStock } from "@/components/Collection/jacketStock";
 import { Journey } from "@/components/Collection/journey";
 import { collectionTarget } from "@/components/Collection/materials";
 import { photo } from "@/components/Collection/photo";
+import sharp from "sharp";
 import sleevePreviews from "@/components/Collection/sleevePreviews.json";
 import { CONFIG } from "@/config/constants";
 import { RecordPlayer } from "@/lib/recordPlayer";
@@ -740,6 +741,25 @@ assert.equal(reserved.source.x, .6);
 assert.equal(reserved.source.portrait, true);
 assert.equal(reserved.selected, 4);
 
+async function checkSleeveSheet() {
+  const { columns, size, bleed, source } = shelfLayout;
+  const stride = size + 2 * bleed;
+  const sheet = sharp("public" + source);
+  const info = await sheet.metadata();
+  assert(size >= 384 && bleed >= 2 && columns ** 2 >= catalogue.length);
+  assert.equal(info.width, columns * stride);
+  assert.equal(info.height, info.width);
+  for (const [i, album] of catalogue.entries()) {
+    const left = i % columns * stride + bleed;
+    const top = Math.floor(i / columns) * stride + bleed;
+    const crop = sheet.clone().extract({ left, top, width: size, height: size });
+    const pixels = (input: sharp.Sharp) => input.resize(24, 24, { fit: "fill" }).removeAlpha().raw().toBuffer();
+    const [actual, cover] = await Promise.all([pixels(crop), pixels(sharp("public" + album.file))]);
+    const error = actual.reduce((sum, channel, k) => sum + Math.abs(channel - cover[k]), 0);
+    assert(error / actual.length < 8, album.id);
+  }
+}
+
 async function checkCoverLoading() {
   const environment = globalThis as unknown as Record<string, unknown>;
   const oldImage = environment.Image;
@@ -820,4 +840,4 @@ async function checkCoverLoading() {
   }
 }
 
-checkCoverLoading().then(() => console.log("Record collection, staged artwork, handoff and playback checks passed."));
+Promise.all([checkCoverLoading(), checkSleeveSheet()]).then(() => console.log("Record collection, staged artwork, handoff and playback checks passed."));

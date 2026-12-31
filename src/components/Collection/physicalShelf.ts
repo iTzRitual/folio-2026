@@ -1,6 +1,6 @@
 import { Group, Mesh, SRGBColorSpace, Vector2, type Object3D } from "three";
 import type { RecordPlayer } from "@/lib/recordPlayer";
-import { catalogue, featuredRecord, type Album } from "./catalogue";
+import { catalogue, featuredRecord, shelfLayout, type Album } from "./catalogue";
 import { Cut } from "./choreography";
 import { jacketForms } from "./jacketGeometry";
 import { photo } from "./photo";
@@ -40,6 +40,15 @@ export function mountShelf(model: Object3D, player: RecordPlayer) {
     shelf.add(card);
     return { cut, card, art, stock };
   });
+  const sheet = photo(shelfLayout.source, "Record covers", false, () => {
+    for (const { stock, art } of rack) {
+      stock.card.uniforms.artwork.value = sheet.texture;
+      stock.card.uniforms.reverseFace.value = sheet.texture;
+      stock.card.uniforms.useSheet.value = true;
+      art.dispose();
+    }
+  });
+  sheet.texture.colorSpace = SRGBColorSpace;
   const shade = shelfShadows(rack.map(item => item.cut));
   shade.mesh.raycast = () => null;
   shelf.add(shade.mesh);
@@ -68,6 +77,7 @@ export function mountShelf(model: Object3D, player: RecordPlayer) {
       stock.dispose();
     }
     forms.dispose();
+    sheet.dispose();
     spines.dispose();
     shade.dispose();
   };

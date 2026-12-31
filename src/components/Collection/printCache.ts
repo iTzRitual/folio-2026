@@ -1,6 +1,6 @@
 import type { WebGLRenderer } from "three";
 import { CONFIG } from "@/config/constants";
-import { catalogue, leaves, printFile } from "./catalogue";
+import { catalogue, leaves, printFile, shelfLayout } from "./catalogue";
 import type { Journey } from "./journey";
 import { photo } from "./photo";
 
@@ -12,6 +12,7 @@ export function printCache() {
   const uploaded = new WeakSet<Photo>();
   const spines = photo("/textures/pressings/spines.webp", "Record spines");
   let revision = 0;
+  const sheet = photo(shelfLayout.source, "Record covers", false, () => { revision++; });
 
   function get(index: number, face: string) {
     const print = editions.get(index)?.get(face);
@@ -102,10 +103,11 @@ export function printCache() {
   function dispose() {
     for (const batch of editions.values()) for (const print of batch.values()) print.dispose();
     editions.clear();
+    sheet.dispose();
     spines.dispose();
   }
 
-  return { update, get, spines, dispose };
+  return { update, get, spines, sheet, dispose };
 }
 
 export type PrintCache = ReturnType<typeof printCache>;

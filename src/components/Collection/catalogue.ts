@@ -14,6 +14,13 @@ export const catalogue = sleeves.map(album => ({
   depth: album.mm / jacketStock[album.id].size,
 }));
 
+export const shelfLayout = {
+  source: root + "shelf.webp",
+  columns: Math.ceil(Math.sqrt(catalogue.length)),
+  size: 400,
+  bleed: 4,
+};
+
 export const featuredRecord = catalogue.findIndex(album => album.file === CONFIG.workstation.RECORD_COVER_URL);
 
 type Print = {
