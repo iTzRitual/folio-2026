@@ -115,7 +115,7 @@ function shade(room: Group, mesh: Mesh, material: MeshStandardMaterial, map: Tex
     material.normalMap = normalMap;
     material.onBeforeCompile = original;
     material.customProgramCacheKey = previousKey;
-    material.needsUpdate = true;
+    material.dispose();
   };
 }
 
