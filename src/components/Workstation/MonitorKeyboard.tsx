@@ -155,7 +155,7 @@ function DesktopKeyboard({ view, framing, monitor: signal, focusRef, commands, c
       pending.current = null;
       return;
     }
-    if (requested.id.startsWith("dock:") && !covered) {
+    if (requested.id.startsWith("dock:") && !covered && !showingClips(signal)) {
       pending.current = null;
       returnToDock(requested.id.slice(5));
     } else if (requested.id === app) {
