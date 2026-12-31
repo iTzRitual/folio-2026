@@ -1,4 +1,5 @@
 import { MathUtils, Vector2 } from "three";
+import { ControlAnchors } from "./controlAnchors";
 import { CONFIG } from "@/config/constants";
 import { catalogue, featuredRecord, geometry, leaves, type Edition } from "./catalogue";
 import type { RecordPlayer } from "@/lib/recordPlayer";
@@ -144,7 +145,8 @@ export class Journey {
   private lastAngle = 0;
   private lastTouch = 0;
   private down = new Vector2();
-  private center = new Vector2();
+  readonly center = new Vector2();
+  readonly controls = new ControlAnchors();
   private velocityAtTip = 0;
   private action?: () => boolean | void;
 

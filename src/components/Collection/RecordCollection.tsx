@@ -348,6 +348,7 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
     }
     const panel = dialog.current;
     if (session.room) {
+      session.controls.apply(panel);
       const ink = session.captionOpacity.toFixed(3);
       if (panel.style.getPropertyValue("--caption") !== ink) panel.style.setProperty("--caption", ink);
     }

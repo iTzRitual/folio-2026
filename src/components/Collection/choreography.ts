@@ -87,7 +87,7 @@ export class Cut {
       this.retreat = reduced ? 0 : damp(this.retreat, room, speed, dt);
       this.pull(state, shot);
     } else this.fan(state, shot);
-    const portrait = state.kinetic ? 1 - s(shot.camera.aspect,.54,1.08) : 1 - s(shot.camera.aspect,.48,.86);
+    const portrait = state.kinetic ? Number(shot.camera.aspect <= 1) : 1 - s(shot.camera.aspect,.48,.86);
     const raised = s(state.zoom,0,1) * portrait;
     if (show && state.turn) {
       const t = ease(state.turn,0,1);
@@ -133,14 +133,13 @@ export class Cut {
     const trim = sleeve.COMPACT_TRIM * compact + (firstOnShelf ? sleeve.EDGE_TRIM : 0);
     const width = min(.603, aspect * (.443 - trim));
     const tall = min(sleeve.PORTRAIT_HEIGHT, aspect * .811);
-    const portrait = state.kinetic ? 1 - s(aspect,.54,1.08) : 1 - s(aspect,.48,.86);
+    const portrait = state.kinetic ? Number(aspect <= 1) : 1 - s(aspect,.48,.86);
     const flip = ease(state.turn,0,1) * Number(i === state.selected);
-    const extension = state.kinetic ? print.offset + .31 * sin(PI * portrait) : .563-.06*portrait;
+    const extension = state.kinetic ? print.offset + collection.STAGGER * portrait : .563-.06*portrait;
     const spread = state.kinetic ? collection.STAGGER * (catalogue[i].media.length - 1) : 0;
     const gap = extension + spread;
-    const diagonalInset = 1 - portrait * (1-portrait) * spread * .76;
     const height = state.kinetic
-      ? min(print.height / (1 + portrait * gap), aspect * print.width / (1 + (1-portrait) * gap)) * diagonalInset
+      ? min(print.height / (1 + portrait * gap), aspect * print.width / (1 + (1-portrait) * gap))
       : min(.681, aspect * (.588 + .257*portrait));
     const size = lerp(lerp(width,tall,vertical), height, zoom);
     const inset = firstOnShelf ? sleeve.EDGE_SHIFT * (1 - s(aspect,sleeve.WIDE,1.63)) : 0;

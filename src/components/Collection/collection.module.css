@@ -24,23 +24,6 @@
 }
 
 .exhibit::backdrop { background: transparent }
-.exhibit button {
-  position: relative;
-  min-height: 44px;
-  min-width: 44px;
-  font: inherit;
-  letter-spacing: inherit;
-  color: inherit;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  pointer-events: auto;
-  transition: opacity .16s ease, transform .2s ease;
-}
-
-.exhibit button:focus-visible { outline: 1.5px solid white; outline-offset: 3px }
-.exhibit button:active { transform: scale(.96) }
-.exhibit button[aria-disabled=true] { opacity: .31; cursor: default }
 .stage { position: absolute; inset: 0; cursor: grab; touch-action: none }
 .exhibit[data-hot] .stage { cursor: pointer }
 .exhibit[data-hot][data-enlarge] .stage { cursor: zoom-in }
@@ -49,7 +32,7 @@
 .exhibit[data-disc][data-zoom] .stage { cursor: grab }
 .exhibit:not([data-phase=open]) [data-record-tip] { display: none }
 .exhibit[data-grab] .stage { cursor: grabbing !important }
-.header, .footer {
+.footer {
   position: absolute;
   left: max(env(safe-area-inset-left), var(--side));
   right: max(env(safe-area-inset-right), var(--side));
@@ -59,10 +42,8 @@
   pointer-events: none;
   transition: opacity .35s ease .17s, transform .65s cubic-bezier(.15, .87, .3, 1) .13s;
 }
-.header { top: max(env(safe-area-inset-top), var(--top)) }
-.header h2 { font-size: inherit; margin: 0; font-weight: 400; color: #f1f0ebc9 }
 .footer { bottom: max(env(safe-area-inset-bottom), var(--bottom)); align-items: end }
-.exhibit[data-phase=open] :is(.label,.transport) { opacity: var(--caption,1) }
+.exhibit[data-phase=open] .label { opacity: var(--caption,1) }
 .label h3 {
   font-size: clamp(29px,3.8vw,82px);
   font-weight: 540;
@@ -73,165 +54,44 @@
 .label p { margin: 0; color: #f0eee7c4 }
 .label p span { padding-left: 1.22em; color: #f0eee799; font-variant-numeric: tabular-nums }
 .label > div { animation: settle .32s cubic-bezier(.2,.8,.24,1) both }
-.exit, .arrows, .arrows button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.exit svg { width: 1.3em }
-.exit { gap: .55em }
-.arrows { gap: .85em; margin: 0 -.3em -.44em 0; pointer-events: auto }
-.arrows button { padding: .3em }
-.arrows svg { width: clamp(31px,2.7vw,50px); height: auto }
-.footer[data-comparing] .label { max-width: 48%; text-wrap: balance }
+
+.footer[data-comparing] .label { max-width: 47%; text-wrap: balance }
 .footer[data-comparing] .label + .label { text-align: right }
-.footer[data-comparing] .arrows { display: none }
-.footer[data-comparing] + .transport { visibility: hidden }
-.exit svg, .arrows svg { transition: translate .35s cubic-bezier(.18,.84,.18,1) }
-.transport {
-  position: absolute;
-  left: 50%;
-  bottom: calc(max(var(--bottom),env(safe-area-inset-bottom)) - 12px);
-  transform: translateX(-50%);
-  pointer-events: none;
-  white-space: nowrap;
-}
-.transport .inspect, .transport .flip, .waiting {
-  font: 600 clamp(11.5px,.85vw,14px)/1.2 "Helvetica Neue",Arial,sans-serif;
-  text-transform: uppercase;
-  letter-spacing: .01em;
-  color: #f3f5ffbe;
-  transition: opacity .26s ease .14s;
-}
-.transport .flip { display: none; margin-right: 1.4em }
-.exhibit[data-zoom] .flip { display: inline-block }
-.sideA, .exhibit[data-flipped] .sideB { display: none }
-.exhibit[data-flipped] .sideA { display: inline }
-.transport .waiting, .zoomOut, .exhibit[data-zoom] .zoomIn { display: none }
-.exhibit[data-zoom] .zoomOut { display: inline }
-.exhibit[data-phase=wait] .waiting { display: block; min-height: 28px }
-.exhibit[data-phase=wait] .inspect { display: none }
-.exhibit:is([data-phase=wait],[data-phase=out]) :is(.header,.footer,.inspect,.flip) {
+.exhibit:is([data-phase=wait],[data-phase=out]) .footer {
   opacity: 0;
   transform: translateY(8px);
   transition: opacity .18s ease, transform .3s ease;
 }
+
+.label { max-width: 50%; text-wrap: balance }
+.label h3[data-long] { font-size: clamp(20px,2.27vw,52px) }
+.exhibit[data-print] .label h3:not([data-long]) { font-size: clamp(24px, 2.85vw, 64px) }
+.exhibit[data-print] .footer { bottom: max(2.4dvh, 12px, env(safe-area-inset-bottom)) }
 .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
 @keyframes settle {
   from { opacity: .25; transform: translate3d(0, .35em, 0) }
   to { opacity: 1; transform: translate3d(0,0,0) }
 }
-@media (hover: hover) {
-  .exit:hover svg,.arrows button:first-child:not([aria-disabled=true]):hover svg { translate: -5px 0 }
-  .arrows button:last-child:not([aria-disabled=true]):hover svg { translate: 5px 0 }
-  .transport :is(.inspect,.flip):hover { color: #fff }
-}
 @media (max-aspect-ratio: 11/10), (max-width: 800px) {
-  .exhibit { --side: max(5.3vw,16px); --top: max(17px,3.6dvh); --bottom: max(32px,5.4dvh) }
-  .label { max-width: calc(100% - 104px) }
-  .label h3 { font-size: clamp(24px,6.6vw,48px) }
-  .arrows { gap: .15em; margin-right: -.52em }
-  .arrows svg { width: 24px }
-  .transport {
-    bottom: auto;
-    top: calc(max(var(--top),env(safe-area-inset-top)) + 42px);
-    left: auto;
-    right: max(env(safe-area-inset-right), var(--side));
-    transform: none;
-  }
+  .exhibit { --side: max(4.5vw,14px); --top: max(8px,2dvh); --bottom: max(14px,2.5dvh) }
+  .label { max-width: 100% }
+  .label h3, .exhibit[data-print] .label h3:not([data-long]) { font-size: clamp(20px,4.7vw,34px) }
+  .label h3[data-long] { font-size: clamp(17px,4.45vw,32px) }
+  .footer[data-comparing] .label h3 { font-size: clamp(16px,4.8vw,32px) }
+  .label p { font-size: clamp(13px,3.55vw,19px) }
+  .label p span { padding-left: .72em }
 }
-@media (orientation: portrait) {
-  .exhibit .footer[data-comparing] { bottom: max(21px,env(safe-area-inset-bottom)) }
-  .footer[data-comparing] .label h3 { font-size: clamp(18px,5.75vw,39px) }
-  .footer[data-comparing] .label p { font-size: clamp(12px,3.55vw,19px) }
-  .footer[data-comparing] .label p span { padding-left: .55em }
-  .exhibit:is([data-collection=d],[data-collection=e]) .transport {
-    top: auto;
-    bottom: max(12px,env(safe-area-inset-bottom));
-    left: max(env(safe-area-inset-left), var(--side));
-    right: max(env(safe-area-inset-right), var(--side));
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .exhibit:is([data-collection=d],[data-collection=e]) .transport button { font-size: clamp(11px,3vw,15px); margin-right:0 }
-  .exhibit:is([data-collection=d],[data-collection=e]) .footer { bottom: calc(max(12px,env(safe-area-inset-bottom)) + 46px) }
-  .exhibit:is([data-collection=d],[data-collection=e]):not([data-zoom]) .inspect { min-height:44px }
-  .exhibit[data-zoom]:is([data-collection=d],[data-collection=e]) .arrows { visibility: hidden }
-  .exhibit[data-zoom]:is([data-collection=d],[data-collection=e]) .label { max-width:100% }
+@media (max-height: 700px) {
+  .exhibit[data-print] .footer { bottom: max(1.6dvh,env(safe-area-inset-bottom)) }
+  .label p { font-size: clamp(11px,2.1dvh,14px) }
+  .exhibit[data-print] .label h3 { font-size: clamp(14px,3dvh,21px) }
 }
 @media (max-height: 570px) and (orientation: landscape) {
-  .exhibit { --top: 2dvh; --bottom: 4dvh }
-  .label h3 { font-size: 4.6dvh }
-  .transport { bottom: 1dvh; top: auto; right: auto; left: 53%; transform: translateX(-50%) }
-  .exhibit[data-zoom] .transport { right: max(20px,env(safe-area-inset-right)); left: auto; transform: none }
-  .exhibit[data-zoom]:is([data-collection=d],[data-collection=e]) .arrows { visibility:hidden }
-  .exhibit[data-zoom] .transport .flip { margin-right: .64em }
-  .arrows { gap: .28em }
+  .exhibit { --top: 2dvh; --bottom: 3dvh }
+  .label { max-width: 47% }
+  .exhibit[data-zoom] .label { display: none }
+  .label h3, .exhibit[data-print] .label h3:not([data-long]) { font-size: clamp(15px,4.1dvh,20px) }
 }
 @media (prefers-reduced-motion: reduce) {
   .exhibit *, .label > div { transition: none !important; animation: none !important }
-}
-
-.pick { position: relative; display: flex; align-items: center; gap: .35em; min-height: 44px }
-.pick span { translate: 0 -.16em }
-.pick select {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  pointer-events: auto;
-  width: 100%;
-  cursor: pointer;
-}
-.pick:focus-within { outline: 1.5px solid white; outline-offset: 3px }
-.pick:hover { color: #fff }
-.edition {
-  position: absolute;
-  max-width: 100%;
-  top: max(env(safe-area-inset-top), var(--top));
-  left: 50%;
-  transform: translateX(-50%);
-  display: none;
-  align-items: center;
-  font: 600 clamp(11.5px,.85vw,14px)/1.2 "Helvetica Neue",Arial,sans-serif;
-  letter-spacing: .01em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  color: #faf9f5;
-}
-.exhibit[data-zoom][data-phase=open] .edition { display:flex; opacity: var(--caption,1) }
-.edition svg { width: 1.65em; margin: auto }
-.edition button { padding: .3em .78em }
-.edition button[aria-pressed=false] { opacity: .53 }
-.edition button:hover { opacity: 1 }
-.edition button[aria-pressed=true] { text-decoration: underline; text-underline-offset: .35em }
-.side { margin: 0 .92em; letter-spacing: .02em; color: #f0eee7b8 }
-.label { text-wrap: balance }
-.exhibit[data-print] .label h3[data-long] { font-size: clamp(24px,2.77vw,61px) }
-@media (min-aspect-ratio: 11/10) and (min-width: 801px) {
-  .exhibit[data-print] .footer:not([data-comparing]) .label { max-width: 37% }
-  .exhibit[data-print] .label h3 { font-size: clamp(25px,3vw,64px) }
-  .exhibit[data-print] .transport { left: 59% }
-  .exhibit[data-print] .label h3[data-long] { font-size: clamp(22px,2.27vw,52px) }
-}
-@media (max-aspect-ratio: 11/10), (max-width: 800px) {
-  .exhibit[data-print] { --top: max(8px,2dvh) }
-  .edition { top: calc(max(var(--top),env(safe-area-inset-top)) + 40px) }
-  .exhibit[data-print] .label h3[data-long] { font-size: clamp(18px,4.7vw,34px) }
-}
-@media (max-width: 385px) {
-  .exhibit[data-print] .header { font-size: 13px }
-  .exhibit[data-print] .transport button { font-size: 10px }
-  .exhibit[data-print] .label p { font-size: 13px }
-  .edition button { padding-inline: .36em }
-}
-@media (max-height: 570px) and (orientation: landscape) {
-  .exhibit[data-print] .header { font-size: clamp(11px,3.2dvh,15px) }
-  .exhibit[data-print] .footer:not([data-comparing]) .label { max-width: 38% }
-  .exhibit[data-print] .label h3, .exhibit[data-print] .label h3[data-long] { font-size: 4.1dvh }
-  .exhibit[data-print] .label p { font-size: 3.2dvh }
-  .edition { top: max(0px,env(safe-area-inset-top)); font-size: 10px }
-  .edition button { padding-inline: .25em }
-  .exhibit[data-print] .transport button { font-size: 10px }
 }

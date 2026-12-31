@@ -206,6 +206,11 @@ export function stage(gl: WebGLRenderer, state: Journey) {
       cast.visible = cut.shade > .03;
       cast.material.uniforms.strength.value = cut.shade;
     }
+    if (!state.returning && !state.spreading && state.companion() < 0) {
+      const { group, kit } = rack[selected];
+      const last = (state.volume + kit.discs.length - 1) % kit.discs.length;
+      state.controls.project(group, camera, state.center, state.inspecting, kit.discs[last]);
+    }
     shade?.align(state.kinetic ? 1 : opened);
     controls.power.value = state.changing ? smoothstep(opened,.51,1) : smoothstep(opened,.26,1);
     controls.lift.value = zoom;
