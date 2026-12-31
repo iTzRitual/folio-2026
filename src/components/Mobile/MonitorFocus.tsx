@@ -21,7 +21,7 @@ export function MonitorFocus({ framing, onFocus, desktopHost }: {
   const width = mobileMonitorWidth(size.width / size.height, false);
   const enter = useRef<HTMLButtonElement>(null);
   const leave = useRef<HTMLButtonElement>(null);
-  const keyboard = useRef<"enter" | "return" | null>(null);
+  const focusStep = useRef<"enter" | "return" | null>(null);
   useEffect(() => {
     const exit = (event: KeyboardEvent) => {
       if (!gaming.session && !event.defaultPrevented && event.key === "Escape") onFocus(false);
@@ -48,16 +48,16 @@ export function MonitorFocus({ framing, onFocus, desktopHost }: {
     if (enter.current && enter.current.hidden !== hideEnter) enter.current.hidden = hideEnter;
     if (leave.current && leave.current.hidden !== hideLeave) {
       leave.current.hidden = hideLeave;
-      if (!hideLeave && keyboard.current === "enter") {
+      if (!hideLeave && focusStep.current === "enter") {
         leave.current.focus({ preventScroll: true });
-        keyboard.current = "return";
+        focusStep.current = "return";
       }
     }
-    if (keyboard.current === "return" && !hideEnter) {
+    if (focusStep.current === "return" && !hideEnter) {
       enter.current?.focus({ preventScroll: true });
-      keyboard.current = null;
+      focusStep.current = null;
     }
-    if (!lens.active && !gaming.session) keyboard.current = null;
+    if (!lens.active && !gaming.session) focusStep.current = null;
   }, .1);
   return (
     <Html calculatePosition={origin} wrapperClass="workstation-control-overlay" zIndexRange={[3, 3]}>
@@ -71,7 +71,7 @@ export function MonitorFocus({ framing, onFocus, desktopHost }: {
         onClick={event => {
           event.stopPropagation();
           if (!framing.current.active) return;
-          keyboard.current = event.detail ? null : "enter";
+          focusStep.current = "enter";
           onFocus(true);
         }} />
       <button ref={leave} hidden type="button" aria-label="Back to desk"

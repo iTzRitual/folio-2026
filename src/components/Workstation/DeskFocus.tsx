@@ -154,7 +154,7 @@ export function DeskFocus({ room, framing, contact, visit, onFocus, desktopHost,
 
   function enter(button: HTMLButtonElement, code = false, controls = false) {
     if (!framing.current.active || framing.current.zoom || rootScrollLock.active) return;
-    focusReturn.current = button.matches(":focus-visible") ? button : null;
+    focusReturn.current = button;
     onFocus(true, code, controls);
   }
 

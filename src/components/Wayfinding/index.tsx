@@ -127,6 +127,7 @@ export function Wayfinding({ room, framing }: Props) {
         contact.exitView || isCaseStudyActive() ||
         contact.messages?.current?.dataset.open === "true") return;
       if (cue.current && !cue.current.hidden) {
+        if (document.querySelector("[role=tooltip][data-open][data-pointer]")) return;
         event.preventDefault();
         pending.current = "home";
         journey?.visit?.("home");

@@ -71,6 +71,7 @@ export function SceneTooltip() {
         label.style.removeProperty("--charge");
       }
       position();
+      node.toggleAttribute("data-pointer", !keyboard);
       node.toggleAttribute("data-open", true);
     }
     function update() {
