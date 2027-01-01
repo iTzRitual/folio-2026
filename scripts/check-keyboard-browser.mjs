@@ -134,14 +134,24 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     await press("Enter", screen);
     await press("Enter", '[aria-label="Back to desk"]');
     const apps = mobile ? ["clips", "finder", "safari", "vscode", "music", "mail"] : ["finder", "safari", "vscode", "music", "mail"];
-    for (const id of apps) await press("Tab", icon(id));
+    const item = id => `[data-crt-item="${id}"]`;
+    const close = app => `[data-crt-window="${app}"] > button:first-child`;
+    await wait(`document.querySelector('${item("project-page-0")}')`, "Safari after entering the studio directly");
+    if (!mobile) for (const id of apps) await press("Tab", icon(id));
+    await press("Tab", close("reader"));
+    if (!mobile) await press("Tab", '[data-crt-window="reader"] > button:nth-child(2)');
+    await press("Enter", icon("safari"));
+    await wait("document.querySelector('[data-desktop-game]')", "desktop after minimizing Safari");
+    if (mobile) {
+      await press("Home", icon("clips"));
+      await press("Tab", '[aria-label="Back to desk"]', true);
+      for (const id of apps) await press("Tab", icon(id));
+    } else await press("End", icon("mail"));
     for (const id of ["gaming", "skate"]) await press("Tab", '[data-desktop-game="' + id + '"]');
     await press("Tab", '[data-desktop-game="gaming"]', true);
     await press("Tab", icon(apps.at(-1)), true);
     await press("Home", icon(apps[0]));
     if (await evaluate("document.activeElement.ariaDisabled === 'true'")) await press("Enter", icon(apps[0]));
-    const item = id => `[data-crt-item="${id}"]`;
-    const close = app => `[data-crt-window="${app}"] > button:first-child`;
     if (mobile) {
       await press("ArrowRight", icon("finder"));
       await press("Enter", close("finder"));
