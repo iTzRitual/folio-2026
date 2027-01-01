@@ -6,6 +6,7 @@ import { contactSheet, educationData, projectsData, skillsData, thesisAppendix }
 import { DETAILS_SECTION_KEYS } from "@/data/detailsContent";
 import { musicItems, musicPicks } from "@/lib/crtApps/music/index";
 import { readerItems, readerText } from "@/lib/crtApps/safari";
+import { previewFrame, sectionButton } from "@/lib/crtApps/safariPreview";
 import { pageId } from "@/lib/crtApps/projectPager";
 import { projectCover } from "@/lib/crtApps/editionRail";
 import { article } from "@/lib/crtApps/editionLayout";
@@ -220,6 +221,13 @@ assert.equal(session.section, "experience");
 for (const section of DETAILS_SECTION_KEYS) {
   session.read(section);
   const items = readerItems(section);
+  for (const phone of [false, true]) {
+    const link = readerItems(section, phone).find(item => item.id === "read");
+    assert.ok(link?.label.startsWith("Scroll to section"));
+  }
+  const frame = previewFrame(section, 1);
+  assert.equal(frame.x + frame.width, sectionButton.x + sectionButton.width);
+  assert.ok(frame.y > CRT_APPS.titleBar && frame.y + frame.height < CRT_APPS.height);
   checkTargets(items);
   checkTargets(session.items("reader", true), 780);
   if (section === "education") assert.equal(items.filter(item => item.file?.kind === "PDF document").length, educationData.length);

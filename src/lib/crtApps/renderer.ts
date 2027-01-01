@@ -13,6 +13,7 @@ import { drawMusic } from "./music";
 import { drawPreview } from "./finder/preview";
 import { stackPoint } from "./toolbox";
 import { drawReader } from "./safari";
+import { previewFrame, sectionButton } from "./safariPreview";
 import { appControlHit, appLayout, contains, type AppItem, type AppSession, type CanvasApp, type Field } from "./state";
 
 export class AppRenderer {
@@ -75,6 +76,11 @@ export class AppRenderer {
   private at(x: number, y: number) {
     const control = this.phone ? (x > 902 && y < 126 ? "minimize" : null) : appControlHit(x, y);
     if (control) return control;
+    if (this.app === "reader" && !this.phone && !this.session.tools && this.progress > 0) {
+      const card = previewFrame(this.session.section, this.progress);
+      if (contains(card, x, y) || (y >= sectionButton.y && y <= card.y &&
+          x >= sectionButton.x && x <= sectionButton.x + sectionButton.width)) return "read";
+    }
     const edition = this.app === "reader" && this.session.edition;
     if (edition && !edition.menu) {
       const frame = pageFrame(this.phone);
@@ -145,7 +151,7 @@ export class AppRenderer {
       const { edition, tools } = this.session;
       const r = this.layout;
       const frame = pageFrame(this.phone);
-      if (tools || edition.menu || touch || focus || x === null || y === null) edition.gallery.inspect(-1, -1);
+      if (tools || edition.menu || touch || focus || this.progress || x === null || y === null) edition.gallery.inspect(-1, -1);
       else edition.gallery.inspect(((x - r.x) / r.scale - frame.x) / frame.scale, ((y - r.y) / r.scale - frame.y) / frame.scale);
     }
     const hover = x === null || y === null ? null : this.hit(x, y);
@@ -172,7 +178,7 @@ export class AppRenderer {
       if (mail.caret !== caret) this.dirty = true;
       mail.caret = caret;
     }
-    const preview = !this.phone && app === "reader" && (hover === "read" || focus === "read");
+    const preview = !this.phone && app === "reader" && !this.session.tools && (focus ?? (touch ? null : hover)) === "read";
     if (this.progress !== Number(preview)) {
       const now = performance.now();
       const elapsed = Math.min(now - this.lastFrame, 48);

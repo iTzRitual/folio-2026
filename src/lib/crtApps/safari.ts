@@ -8,7 +8,7 @@ import {
 } from "@/data/content";
 import { DETAILS_SECTION_HEADINGS, DETAILS_SECTION_KEYS, type DetailsSectionKey } from "@/data/detailsContent";
 import { documents } from "./finder/files";
-import { drawSafariPreview, type PreviewSource } from "./safariPreview";
+import { drawSafariPreview, sectionButton as open, type PreviewSource } from "./safariPreview";
 import type { AppItem, Box } from "./items";
 
 type Story = { title: string; caption: string; image?: string; href?: string; date?: string };
@@ -48,7 +48,6 @@ const navigation: AppItem[] = DETAILS_SECTION_KEYS.map((section, index) => ({
   x: 24, y: 211 + 52 * index, width: 262, height: 50,
 }));
 navigation.push({ id: "tools", label: "My toolbox", x: 24, y: 577, width: 262, height: 50 });
-const open = { id: "read", x: 815, y: 10, width: 203, height: 48 };
 const rowRect = (section: DetailsSectionKey, index: number) => ({
   x: 312, y: 152 + index * articles[section].height, width: 702, height: articles[section].height,
 });
@@ -68,7 +67,7 @@ export function readerItems(section: DetailsSectionKey, phone = false, tools = f
   const items: AppItem[] = [];
   if (!phone && index > 0) items.push({ id: "previous", label: "Previous section", section: DETAILS_SECTION_KEYS[index - 1], x: 116, y: 10, width: 46, height: 48 });
   if (!phone && index < DETAILS_SECTION_KEYS.length - 1) items.push({ id: "next", label: "Next section", section: DETAILS_SECTION_KEYS[index + 1], x: 164, y: 10, width: 46, height: 48 });
-  items.push(...(phone ? phoneMenu : navigation), { ...(phone ? phoneOpen : open), label: "Open " + DETAILS_SECTION_HEADINGS[section] + " in portfolio" });
+  items.push(...(phone ? phoneMenu : navigation), { ...(phone ? phoneOpen : open), label: "Scroll to section · " + DETAILS_SECTION_HEADINGS[section] });
   articles[section].rows.forEach(({ href, title }, i) => {
     if (!href) return;
     const target = section === "education" ? { file: documents[i + 1] } : { href };
@@ -101,6 +100,32 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, pain
     ctx.beginPath();
     ctx.roundRect(x, y, width, height, radius);
     ctx.fill();
+  };
+  const sectionAction = (r: Box) => {
+    const over = active("read");
+    const size = view.phone ? 34 : 20;
+    const label = "Scroll to section";
+    const center = r.y + r.height / 2;
+    ctx.save();
+    box(r, over ? "#006ad4" : highlight, r.height / 2);
+    ctx.fillStyle = ctx.strokeStyle = over ? "#fff" : buttonText;
+    ctx.font = "500 " + size + "px " + system;
+    ctx.letterSpacing = "-0.03em";
+    ctx.textAlign = "center";
+    const x = r.x + r.width / 2 - size * .58;
+    ctx.fillText(label, x, center);
+    ctx.translate(x + ctx.measureText(label).width / 2 + size * .75, center);
+    ctx.scale(size, size);
+    ctx.lineWidth = .094;
+    ctx.lineCap = ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(0, -.35);
+    ctx.lineTo(0, .35);
+    ctx.moveTo(-.29, .06);
+    ctx.lineTo(0, .35);
+    ctx.lineTo(.29, .06);
+    ctx.stroke();
+    ctx.restore();
   };
   const write = (value: string, x: number, y: number, size: number, bold = false, color = ink, face = font) => {
     ctx.font = (bold ? "800 " : "300 ") + size + "px " + face;
@@ -163,8 +188,7 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, pain
       return ctx.restore();
     }
     if (!view.edition) write("Folio 2026", 48, 66, 45, true, ink, system);
-    box(phoneOpen, "#0075ea", 50);
-    write("Open section ↗", 573, 66, 38, false, "white", system);
+    sectionAction(phoneOpen);
     if (view.edition) {
       paintEdition(ctx, view, view.edition);
       return ctx.restore();
@@ -225,10 +249,7 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, pain
   }
   ctx.textAlign = "center";
   write(tools ? "Folio 2026  /  My toolbox" : "Folio 2026  /  " + DETAILS_SECTION_HEADINGS[section], 510, 34, 20, false, ink, system);
-  if (!tools) {
-    box(open, active("read") ? "#0075ea" : appearance(ctx).elevated, 24);
-    write("Open section ↗", 916, 34, 21, false, active("read") ? "#fff" : ink, system);
-  }
+  if (!tools) sectionAction(open);
   ctx.textAlign = "left";
   if (view.edition) {
     paintEdition(ctx, view, view.edition);
@@ -243,7 +264,7 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, pain
         paintTools(ctx, active, view.image);
         ctx.restore();
       }
-    } else if (view.preview) drawSafariPreview(ctx, view, open, 312, picture);
+    } else if (view.preview && !tools) drawSafariPreview(ctx, view, picture);
     return ctx.restore();
   }
   const [first, last] = heroContent.title.split(" ");
@@ -305,7 +326,7 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, pain
     }
   });
   if (view.preview) {
-    drawSafariPreview(ctx, view, open, rowRect(section, 0).x, picture);
+    drawSafariPreview(ctx, view, picture);
   }
   ctx.restore();
 }

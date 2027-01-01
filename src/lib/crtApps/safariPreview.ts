@@ -1,11 +1,12 @@
 import { CONFIG, THEMES, type Palette } from "@/config/constants";
 import { CRT_APPS } from "@/config/crtApps";
 import { featuredRail, RAIL, railModes } from "@/config/studyRail";
-import { bioImage, headerContent, heroContent, projectsData, skillsData, thesisAppendix } from "@/data/content";
+import { bioImage, headerContent, heroContent, skillsData, thesisAppendix } from "@/data/content";
+import { appearance } from "../crtAppearance";
+import { Gallery } from "./editionRail";
 import { DETAILS_SECTION_HEADINGS, type DetailsSectionKey } from "@/data/detailsContent";
 import { calculateDetailsLayout, type DetailsLayout } from "../detailsLayout";
 import { paintProfile, profileMaps } from "../skillKeys";
-import type { Box } from "./items";
 
 export type PreviewSource = {
   section: DetailsSectionKey;
@@ -20,6 +21,8 @@ const { width: viewportWidth, height: viewportHeight } = CRT_APPS;
 const rail = railModes[featuredRail.mode];
 const pads = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
 let layout: DetailsLayout | undefined;
+let gallery: Gallery | undefined;
+export const sectionButton = { id: "read", x: 815, y: 10, width: 203, height: 48 };
 
 function skillPad(image: PreviewSource["image"], light: boolean, pad: DetailsLayout["tools"]["pad"]) {
   const maps = light ? profileMaps.light : profileMaps.dark;
@@ -75,22 +78,12 @@ function drawPage(ctx: CanvasRenderingContext2D, view: PreviewSource, page: Deta
 
   text(title, 0, 0, heading);
   if (section === "projects") {
-    const { captions } = stage;
     const top = heading * RAIL.layout.head;
-    const foot = em * RAIL.coast.label;
-    const height = Math.min(width * rail.size / rail.aspect, page.usableHeight - top - foot - (captions?.height ?? 0));
-    const film = height * rail.aspect;
-    const left = (width - film) / 2;
-    const y = top + height + foot;
-    for (const offset of [-1, 0, 1]) {
-      const project = projectsData.at(offset);
-      if (!project) continue;
-      const x = left + offset * (film + rail.gap * height);
-      picture(project.preview, x, top, film, height, height * RAIL.surface.rounding);
-      text(project.title + " ↗", x, y - em / 2, em);
-    }
-    captions?.rows[0].lines.forEach((line, i) =>
-      text(line, left, y + captions.offset + i * captions.lineHeight, captions.size, palette.textBody));
+    gallery ??= new Gallery();
+    const scale = Math.min(viewportWidth / 736, (viewportHeight - stage.topInset - top - em) / 367);
+    ctx.translate((width - 736 * scale) / 2, top - 98 * scale);
+    ctx.scale(scale, scale);
+    gallery.draw(ctx, view, palette.textPrimary, palette.textBody, 1);
     return;
   }
 
@@ -131,36 +124,57 @@ function drawPage(ctx: CanvasRenderingContext2D, view: PreviewSource, page: Deta
   }
 }
 
-export function drawSafariPreview(ctx: CanvasRenderingContext2D, view: PreviewSource, open: Box, left: number, picture: Picture) {
-  const progress = Math.min(1, view.preview ?? 0);
-  if (progress <= 0) return;
+export function previewFrame(section: DetailsSectionKey, amount: number) {
+  const progress = 1 - (1 - amount) ** 3;
+  const left = 322;
+  const open = sectionButton;
   layout ??= calculateDetailsLayout({
     viewportWidth, viewportHeight, fontsReady: true, projectStops: rail.stops, projectCaptions: true,
   });
-  const palette = typeof document !== "undefined" && document.documentElement.dataset.theme === "dark" ? THEMES.Dark : THEMES.Light;
   const right = open.x + open.width;
   const width = open.width + (open.x - left) * progress;
   const x = right - width;
-  const y = CRT_APPS.titleBar + open.y * progress;
-  const scale = width / viewportWidth;
-  const { headingY, bottomY } = layout.sections[view.section];
+  const y = CRT_APPS.titleBar + 17 * progress;
+  const { headingY, bottomY } = layout.sections[section];
   const pageHeight = Math.min(viewportHeight, layout.projectStage.topInset + bottomY - headingY + layout.sectionGap);
   const height = open.height + ((right - left) * pageHeight / viewportWidth - open.height) * progress;
   const radius = open.height / 2 + (CRT_APPS.radius / 2 - open.height / 2) * progress;
+  return { x, y, width, height, radius, progress, layout };
+}
 
+export function drawSafariPreview(ctx: CanvasRenderingContext2D, view: PreviewSource, picture: Picture) {
+  const { x, y, width, height, radius, progress, layout } = previewFrame(view.section, view.preview ?? 0);
+  if (progress <= 0) return;
+  const light = appearance(ctx).paper === "#efeeee";
+  const palette = light ? THEMES.Light : THEMES.Dark;
+  const scale = width / viewportWidth;
+  const tip = sectionButton.x + sectionButton.width / 2;
   ctx.save();
+  ctx.save();
+  ctx.globalAlpha *= progress;
+  ctx.fillStyle = light ? "#0b101840" : "#030408a8";
+  ctx.fillRect(0, CRT_APPS.titleBar, viewportWidth, viewportHeight - CRT_APPS.titleBar);
+  ctx.restore();
   ctx.globalAlpha *= Math.min(1, progress * 3);
   ctx.beginPath();
-  ctx.roundRect(x, y, width, height, radius);
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(tip - 15, y);
+  ctx.bezierCurveTo(tip - 7, y, tip - 4, y - 10, tip, y - 10);
+  ctx.bezierCurveTo(tip + 4, y - 10, tip + 7, y, tip + 15, y);
+  ctx.arcTo(x + width, y, x + width, y + height, radius);
+  ctx.arcTo(x + width, y + height, x, y + height, radius);
+  ctx.arcTo(x, y + height, x, y, radius);
+  ctx.arcTo(x, y, x + width, y, radius);
+  ctx.closePath();
   ctx.fillStyle = palette.bg;
   ctx.save();
-  ctx.shadowColor = "#0004";
-  ctx.shadowBlur = 24 * progress;
-  ctx.shadowOffsetY = 8 * progress;
+  ctx.shadowColor = light ? "#16172161" : "#000d";
+  ctx.shadowBlur = 30 * progress;
+  ctx.shadowOffsetY = 13 * progress;
   ctx.fill();
   ctx.restore();
-  ctx.strokeStyle = "#0002";
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = light ? "#ffffffed" : "#ffffff61";
+  ctx.lineWidth = 1.5;
   ctx.stroke();
   ctx.clip();
   ctx.translate(x, y);
