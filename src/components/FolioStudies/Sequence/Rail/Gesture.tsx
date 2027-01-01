@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { Vector3, type Group } from "three";
 import { PortfolioHtml } from "@/components/PortfolioHtml";
 import { foldStep } from "./fold";
-import { arcStep } from "./arcStep";
+import { arcStep } from "@/lib/rail/arcStep";
 import { CONFIG } from "@/config/constants";
 import { curvedRail, RAIL } from "@/config/studyRail";
 import { useProjectPost } from "@/context/WorkPreviewContext";
@@ -12,9 +12,9 @@ import { caseStudyStage } from "@/lib/caseStudyStage";
 import { curlUniforms } from "@/lib/detailsCurl";
 import { projectProjection } from "@/lib/projectGallery";
 import type { ProjectionState } from "../../Projection/types";
-import type { RailLayout, Transport } from "./transport";
-import type { Spine } from "./spine";
-import type { Coast } from "./coast";
+import type { RailLayout, Transport } from "@/lib/rail/transport";
+import type { Spine } from "@/lib/rail/spine";
+import type { Coast } from "@/lib/rail/coast";
 import { reel } from "./materials";
 
 type Props = Pick<ProjectionState, "gate"> & {

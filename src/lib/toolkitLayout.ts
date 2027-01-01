@@ -23,6 +23,12 @@ export const keyboard = {
   }),
 };
 
+export const keyStrip = {
+  width: skillsData.length * pitch + 2 * boundary,
+  height: advance + 2 * boundary,
+  keys: skillsData.map((_, i) => ({ left: boundary + i * pitch, top: boundary, width: pitch, height: advance })),
+};
+
 type Run = {
   text: string;
   x: number;

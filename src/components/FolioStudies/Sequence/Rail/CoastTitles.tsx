@@ -15,13 +15,13 @@ import { curlAngle, curlDropOpacity } from "@/lib/detailsCurl";
 import { projectProjection } from "@/lib/projectGallery";
 import { measureTextWidth } from "@/lib/textMetrics";
 import type { ProjectionState } from "../../Projection/types";
-import type { Coast } from "./coast";
+import type { Coast } from "@/lib/rail/coast";
 import { coastInk } from "./coastGlass";
 import { reel } from "./materials";
-import { typeRange } from "./spine";
+import { typeRange } from "@/lib/rail/spine";
 import { CaptionMirrors, ProjectCaption, useProjectCaptions } from "./ProjectCaption";
 import type { RailFilm } from "./railFilm";
-import type { RailLayout } from "./transport";
+import type { RailLayout } from "@/lib/rail/transport";
 
 type Props = Pick<ProjectionState, "gate"> & {
   grid: RailLayout;

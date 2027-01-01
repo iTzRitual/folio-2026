@@ -18,8 +18,8 @@ export const profileMaps = {
   light: layers("salt", "oyster"),
 };
 
-function frame(c: Context, light: boolean) {
-  const { width: w, height: h } = keyboard;
+function frame(c: Context, light: boolean, layout: typeof keyboard) {
+  const { width: w, height: h } = layout;
   c.save();
   const edge = c.createLinearGradient(0, 0, w * 0.32, h);
   edge.addColorStop(0, light ? "#bbbcc1" : "#46464a");
@@ -75,16 +75,17 @@ export function paintProfile(
   phase: number,
   light: boolean,
   accent: number,
+  layout = keyboard,
 ) {
-  const { width, height, keys } = keyboard;
+  const { width, height, keys } = layout;
   const font = getFontFamily();
   c.clearRect(0, 0, c.canvas.width, c.canvas.height);
   c.save();
   c.scale(c.canvas.width / width, c.canvas.height / height);
-  frame(c, light);
+  frame(c, light, layout);
   for (const [i, key] of keys.entries()) {
     const rows = key.height / keys[0].height;
-    const row = rows > 1 ? 1 : Math.floor(i / settings.COLUMNS);
+    const row = key.top > keys[0].top || rows > 1 ? 1 : 0;
     const layer = (offset: number) => {
       const cap = art[offset + row];
       return rows > 1 ? enterCap(cap) : cap;

@@ -1,3 +1,4 @@
+import { pageFrame } from "./edition";
 import { appearance, setAppearance } from "@/lib/crtAppearance";
 import { CanvasTexture, LinearFilter, SRGBColorSpace } from "three";
 import { CRT_APPS as C } from "@/config/crtApps";
@@ -72,6 +73,19 @@ export class AppRenderer {
   private at(x: number, y: number) {
     const control = this.phone ? (x > 902 && y < 126 ? "minimize" : null) : appControlHit(x, y);
     if (control) return control;
+    const edition = this.app === "reader" && this.session.edition;
+    if (edition && !edition.menu) {
+      const frame = pageFrame(this.phone);
+      const px = (x - frame.x) / frame.scale, py = (y - frame.y) / frame.scale;
+      if (px >= 0 && py >= 0) {
+        if (!edition.passage.interactive) return null;
+        if (!this.session.tools && this.session.section === "projects" && py < 465) {
+          const index = edition.gallery.hit(px, py);
+          if (index === null || index === -1) return null;
+          return index === edition.project ? "row-" + index : index < edition.project ? "project-prev" : "project-next";
+        }
+      }
+    }
     for (const target of this.targets) {
       if (contains(target, x, y)) return target.id;
     }
@@ -190,7 +204,7 @@ export class AppRenderer {
         drawReader(ctx, {
           phone: this.phone, edition: session.edition, tools: !!session.tools, section: session.section,
           preview: this.progress, hover, focus, image, font: getFontFamily(),
-        }, () => session.tools?.draw(ctx, this.phone, image, touch ? null : hover, focus));
+        }, () => (session.tools ?? session.edition?.outgoingTools)?.draw(ctx, this.phone, image, touch ? null : hover, focus));
         break;
       case "mail": {
         const { maxScroll, scroll } = drawMail(ctx, mail, this.phone);

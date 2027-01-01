@@ -13,7 +13,8 @@ import { SpeakerControls } from "./Workstation/SpeakerControls";
 import { DeskFocus } from "./Workstation/DeskFocus";
 import { MonitorKeyboard } from "./Workstation/MonitorKeyboard";
 import { desktopGameAt, drawGameStrip, gameCanvas, shortcutLayout } from "@/lib/desktopGames";
-import { pageFrame, projectPitch } from "@/lib/crtApps/edition";
+import { pageFrame } from "@/lib/crtApps/edition";
+import { SafariSkull } from "./Workstation/SafariSkull";
 import type { Toolbox } from "@/lib/crtApps/toolbox";
 import { isCanvasApp } from "@/lib/crtApps/state";
 import { SceneHints } from "./Workstation/Discovery/SceneHints";
@@ -151,7 +152,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     tools: Toolbox; pointer: number; index: number; x: number; y: number;
     origin: { x: number; y: number }; moved: boolean;
   } | null>(null);
-  const galleryPress = useRef<{ pointer: number; x: number; y: number; origin: number } | null>(null);
+  const galleryPress = useRef<{ pointer: number; x: number; y: number; origin: number; stride: number } | null>(null);
   const consumedPress = useRef(false);
   const previousPortrait = useRef(portrait);
   const [panelOpen, setPanel] = useState(false);
@@ -644,12 +645,9 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       const edition = capture.apps.edition;
       if (edition && galleryPress.current && (!event || galleryPress.current.pointer === event.pointerId)) {
         galleryPress.current = null;
-        const drag = edition.drag;
-        edition.drag = null;
-        if (event?.type === "pointerup" && drag !== null && Math.abs(drag) > .16 &&
-            desktopController.openApp === "reader" && capture.apps.section === "projects" && !capture.apps.tools && !edition.menu) {
-          capture.apps.readerAction(drag > 0 ? "project-next" : "project-prev");
-        }
+        const cancel = event?.type !== "pointerup" || desktopController.openApp !== "reader" ||
+          capture.apps.section !== "projects" || !!capture.apps.tools || edition.menu;
+        if (edition.gallery.motion.end(performance.now(), cancel)) capture.apps.version++;
       }
       const press = tilePress.current;
       if (!press || (event && press.pointer !== event.pointerId)) return;
@@ -665,18 +663,16 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       const edition = capture.apps.edition;
       if (gallery && edition && gallery.pointer === event.pointerId) {
         if (desktopController.openApp !== "reader" || capture.apps.section !== "projects" || capture.apps.tools || edition.menu) return cancelPress();
-        if (edition.drag === null) {
+        if (!edition.gallery.motion.dragging) {
           const dx = Math.abs(event.clientX - gallery.x);
           const dy = Math.abs(event.clientY - gallery.y);
           if (Math.max(dx, dy) < 6) return;
           if (dy > dx) return cancelPress();
         }
         const point = screenPoint(event);
-        const apps = capture.desktop?.apps;
-        if (!point || !apps) return;
+        if (!point) return;
         consumedPress.current = true;
-        const stride = apps.layout.scale * pageFrame(apps.phone).scale * projectPitch;
-        edition.drag = THREE.MathUtils.clamp((gallery.origin - point.x) / stride, -1, 1);
+        edition.gallery.motion.pull(point.x - gallery.origin, performance.now(), gallery.stride);
         return;
       }
       const press = tilePress.current;
@@ -1645,8 +1641,10 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       const x = uv.x * dock.screen.width;
       const y = (1 - uv.y) * dock.screen.height;
       const id = apps.hit(x, y);
-      if (gallery && id?.startsWith("row-")) {
-        galleryPress.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, origin: x };
+      if (gallery && (id?.startsWith("row-") || id?.startsWith("project-"))) {
+        edition.gallery.motion.begin(0, performance.now());
+        const stride = apps.layout.scale * pageFrame(apps.phone).scale * edition.gallery.stride;
+        galleryPress.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, origin: x, stride };
         return;
       }
       if (!tools || !id?.startsWith("tile-")) return;
@@ -1706,6 +1704,9 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
         controlsScale={desktop.safariControlsScale} />
       <group ref={pageGroupRef}>
         <HiddenOverlayRoot value={hiddenOverlayRoot}>
+          {capture.apps.edition?.passage.variant === "C" && (
+            <Suspense fallback={null}><SafariSkull passage={capture.apps.edition.passage} /></Suspense>
+          )}
           <Suspense fallback={null}>{children}</Suspense>
         </HiddenOverlayRoot>
       </group>

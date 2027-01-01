@@ -2,7 +2,7 @@ import { MathUtils } from "three";
 import { CONFIG } from "@/config/constants";
 import { RAIL, railModes } from "@/config/studyRail";
 import { projectProjection } from "@/lib/projectGallery";
-import { reel } from "./materials";
+import { projectsData } from "@/data/content";
 import { railOffset, type RailLayout, type Transport } from "./transport";
 
 const C = RAIL.coast;
@@ -10,7 +10,7 @@ const { aspect, gap } = railModes.coast;
 const { clamp, lerp, smoothstep } = MathUtils;
 const density = (C.knots - 1) / C.span;
 const halfPlate = .5 * aspect / (aspect + gap);
-const last = reel.length - 1;
+const last = projectsData.length - 1;
 
 function shoulder(d: number) {
   const back = Math.max(0, d - C.shoulder);
@@ -75,7 +75,7 @@ export type TypeRange = ReturnType<typeof typeRange>;
 
 export function createSpine() {
   const values = new Float32Array(C.knots * 4);
-  const areas = new Float32Array(reel.length);
+  const areas = new Float32Array(projectsData.length);
   const mirror = { value: 0 };
   const level = { value: 0 };
   const inkDepth = { value: 0 };
@@ -87,7 +87,7 @@ export function createSpine() {
     const a = i * 4 + row;
     return lerp(values[a], values[a + 4], sample - i);
   };
-  function refresh(grid: RailLayout, width: number, motion: Transport, enter: number, straighten = 0, round = true) {
+  function refresh(grid: Pick<RailLayout, "width" | "height" | "mode" | "compact"> & { captions?: RailLayout["captions"] | boolean }, width: number, motion: Transport, enter: number, straighten = 0, round = true) {
     const full = width / (projectProjection * grid.height);
     const { focusX, focusY, bend, position } = motion;
     const power = Math.abs(bend);

@@ -39,6 +39,34 @@ for (const phone of [true, false]) {
 
 const session = new AppSession();
 assert.equal(session.edition, null);
+const { gallery } = new AppSession("?safari=folio").edition!;
+gallery.motion.begin(0, 0);
+gallery.motion.pull(-.6 * gallery.bounds(0).width, 800, gallery.stride);
+gallery.motion.end(1600);
+assert.equal(gallery.target, 1);
+for (let frame = 0; frame < 90; frame++) gallery.update(1000 / 60, false);
+assert.equal(gallery.motion.active, 1);
+gallery.step(-1);
+gallery.update(16, true);
+assert.equal(gallery.motion.position, 0);
+
+for (const variant of ["A", "B", "C"]) {
+  const { passage } = new AppSession("?safari=folio&take=" + variant).edition!;
+  assert.equal(passage.variant, variant);
+  passage.update("projects", 0, false);
+  passage.update("experience", 1, false);
+  passage.update("experience", 87, false);
+  assert.equal(passage.interactive, false);
+  assert.equal(passage.page, "projects");
+  passage.update("education", 102, false);
+  passage.update("education", 1200, false);
+  assert.equal(passage.page, "education");
+  assert.equal(passage.reveal(240), 1);
+  passage.update("tools", 1210, true);
+  assert.equal(passage.page, "tools");
+  assert.equal(passage.interactive, true);
+}
+
 for (const phone of [false, true]) {
   const studio = new AppSession("?safari=folio");
   const targets = () => studio.items("reader", phone);
@@ -57,12 +85,13 @@ for (const phone of [false, true]) {
         assert.equal(card?.href, project.slug === "folio-2026" ? "/projects/folio-2026" : project.link);
         studio.readerAction("project-next");
       }
-      assert.ok(targets().some(item => item.id === "row-0"));
-      studio.readerAction("project-prev");
       assert.ok(targets().some(item => item.id === "row-" + (projectsData.length - 1)));
+      studio.readerAction("project-prev");
+      assert.ok(targets().some(item => item.id === "row-" + (projectsData.length - 2)));
     }
     if (section === "skills") {
       assert.deepEqual(targets().filter(item => item.id.startsWith("key-")).map(item => item.label), skillsData.map(skill => skill.focus));
+      assert.equal(new Set(targets().filter(item => item.id.startsWith("key-")).map(item => item.y)).size, 1);
       studio.readerAction("key-3");
       assert.equal(studio.edition?.skill, 3);
     }

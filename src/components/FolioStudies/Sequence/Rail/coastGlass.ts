@@ -2,7 +2,7 @@ import type { WebGLProgramParametersWithUniforms } from "three";
 import { RAIL, railModes } from "@/config/studyRail";
 import { curlUniforms, SHEET_CURL_GLSL } from "@/lib/detailsCurl";
 import { SWEEP_GLSL } from "@/lib/themeSweep";
-import type { Spine, TypeRange } from "./spine";
+import type { Spine, TypeRange } from "@/lib/rail/spine";
 
 const C = RAIL.coast;
 const { aspect, gap } = railModes.coast;

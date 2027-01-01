@@ -62,14 +62,15 @@ export class AppSession {
   readonly edition: SafariEdition | null;
 
   constructor(search = typeof location === "undefined" ? "" : location.search) {
-    this.edition = new URLSearchParams(search).get("safari") === "folio" ? new SafariEdition() : null;
+    const params = new URLSearchParams(search);
+    this.edition = params.get("safari") === "folio" ? new SafariEdition(params.get("take")) : null;
   }
 
   readerAction(id: string) {
     const study = this.edition;
     if (!study) return false;
     if (id === "index") study.menu = !study.menu;
-    else if (id === "project-next" || id === "project-prev") study.project += id === "project-next" ? 1 : -1;
+    else if (id === "project-next" || id === "project-prev") study.gallery.step(id === "project-next" ? 1 : -1);
     else if (id.startsWith("key-")) study.skill = Number(id.slice(4));
     else return false;
     this.version++;
@@ -150,6 +151,7 @@ export class AppSession {
   read(section: DetailsSectionKey) {
     if (section === this.section && !this.tools && !this.edition?.menu) return;
     if (this.edition) this.edition.menu = false;
+    if (this.tools && this.edition) this.edition.outgoingTools = this.tools;
     this.tools = null;
     this.section = section;
     this.version++;

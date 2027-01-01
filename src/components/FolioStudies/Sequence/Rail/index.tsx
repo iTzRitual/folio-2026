@@ -16,14 +16,14 @@ import { useProjectScroll } from "../../Projection/useProjectScroll";
 import { VerticalRail } from "./VerticalRail";
 import { Caption } from "./Caption";
 import { CoastTitles } from "./CoastTitles";
-import { createCoast } from "./coast";
+import { createCoast } from "@/lib/rail/coast";
 import { coastFragment, coastVertex } from "./coastGlass";
 import { Gesture } from "./Gesture";
 import { arcFragment, arcVertex } from "./arc";
 import { railFragment, railVertex } from "./glass";
 import { reel } from "./materials";
 import { railDefines, railFilm } from "./railFilm";
-import { createTransport, railExposure, railLayout, railUnfold } from "./transport";
+import { createTransport, railExposure, railLayout, railUnfold } from "@/lib/rail/transport";
 
 export default function FeaturedRail(props: FeaturedProjectsProps) {
   if (props.layout.projectStage.rail?.flow) return <VerticalRail {...props} />;

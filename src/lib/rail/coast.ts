@@ -249,6 +249,7 @@ export function createCoast(count: number, finite = false) {
       reading = index;
     },
     hold(index: number) { reading = index; },
+    get destination() { return indexOf(target); },
     get tabStop() { return reading < 0 ? transport.active : reading; },
     get focusing() { return rest > 0 && reading === indexOf(target); },
     get inspecting() {

@@ -11,7 +11,7 @@ import { applyCurlShader, curlAngle, curlDropOpacity } from "@/lib/detailsCurl";
 import { projectProjection } from "@/lib/projectGallery";
 import type { ProjectionState } from "../../Projection/types";
 import { reel } from "./materials";
-import { railOffset, type RailLayout, type Transport } from "./transport";
+import { railOffset, type RailLayout, type Transport } from "@/lib/rail/transport";
 
 type Props = Pick<ProjectionState, "gate" | "reduced"> & {
   grid: RailLayout;

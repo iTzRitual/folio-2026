@@ -7,8 +7,8 @@ import { clip } from "../../Optic/reel";
 import { foldEdge } from "./fold";
 import { createInversion } from "./inversion";
 import { joinPlate, reel, type Sample } from "./materials";
-import { coastOffset, createSpine } from "./spine";
-import { railOffset, type Transport } from "./transport";
+import { coastOffset, createSpine } from "@/lib/rail/spine";
+import { railOffset, type Transport } from "@/lib/rail/transport";
 
 function fit(sample: Sample, aspect: number, inset?: readonly [number, number]) {
   const [left, top, w, h] = sample.box;

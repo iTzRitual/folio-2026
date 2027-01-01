@@ -1,5 +1,5 @@
 import { paintEdition } from "./editionPaint";
-import { projectIndex, type SafariEdition } from "./edition";
+import type { SafariEdition } from "./edition";
 import { stackTitle, stackSubtitle, stackBack } from "./tiles";
 import { appearance } from "@/lib/crtAppearance";
 import {
@@ -80,7 +80,7 @@ export function readerText(section: DetailsSectionKey, tools = false, edition?: 
   if (tools) return [stackTitle, stackSubtitle];
   if (edition && section === "skills") return [skillsData[edition.skill].line];
   if (edition && section === "projects") {
-    const project = projectsData[projectIndex(edition.project)];
+    const project = projectsData[edition.project];
     return [heroContent.title, ...heroContent.professions, project.title + " · " + project.credit];
   }
   return articles[section].rows.map(row => [row.title, row.date, row.caption].filter(Boolean).join(" · "));
@@ -232,8 +232,18 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, pain
   ctx.textAlign = "left";
   if (view.edition) {
     paintEdition(ctx, view, view.edition);
-    if (tools) paintTools(ctx, active, view.image);
-    else if (view.preview) drawSafariPreview(ctx, view, open, 312, picture);
+    const motion = view.edition.passage;
+    if (motion.page === "tools") {
+      const shown = motion.reveal(268);
+      if (shown > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(304, 68, 736, 576 * shown);
+        ctx.clip();
+        paintTools(ctx, active, view.image);
+        ctx.restore();
+      }
+    } else if (view.preview) drawSafariPreview(ctx, view, open, 312, picture);
     return ctx.restore();
   }
   const [first, last] = heroContent.title.split(" ");
