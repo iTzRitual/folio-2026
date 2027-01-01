@@ -127,8 +127,18 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     await press("Enter", 'dialog[data-collection][data-phase="open"]');
     await press("Enter", "dialog[data-collection][data-zoom]");
     await press("p", '[aria-controls="deck-album"][aria-expanded="true"]');
-    await press("Escape", '[aria-controls="deck-album"][aria-expanded="false"]');
-    await press("Escape", "[data-cabinet-rack]");
+    for (const expanded of [true, false]) {
+      const toggle = `[aria-controls="deck-album"][aria-expanded="${expanded}"]`;
+      if (!expanded) await press("Escape", toggle);
+      await evaluate("document.querySelector('[data-cabinet-rack]').focus({ preventScroll: true })");
+      await press("Enter", 'dialog[data-collection][data-phase="open"]');
+      assert.ok(await evaluate(`!!document.querySelector('[data-deck-player] iframe') &&
+        !document.querySelector('${toggle}').checkVisibility({ visibilityProperty: true })`), "Browsing hides the player without unloading it");
+      await press("Escape", "[data-cabinet-rack]");
+      await evaluate(`document.querySelector('${toggle}').focus({ preventScroll: true })`);
+      await focus(toggle);
+    }
+    await press("Escape", "[data-cabinet-platter]");
     await press("Home", summary);
     for (const selector of order.slice(1, 5)) await press("Tab", selector);
     await press("Enter", screen);
