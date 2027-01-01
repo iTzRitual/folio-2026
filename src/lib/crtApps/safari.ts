@@ -153,7 +153,7 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView) {
       ctx.fillText(item.label, 42, item.y + item.height / 2, item.width - 36);
     }
     if (tools) {
-      drawToolbox(ctx, tools, true, active);
+      drawToolbox(ctx, tools, true, active, view.image);
       return ctx.restore();
     }
     articles[section].rows.forEach((row, i) => {
@@ -219,7 +219,7 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView) {
     write(item.label, 42, item.y + 26, 25, false, selected ? buttonText : ink);
   }
   if (tools) {
-    drawToolbox(ctx, tools, false, active);
+    drawToolbox(ctx, tools, false, active, view.image);
     return ctx.restore();
   }
   write(DETAILS_SECTION_HEADINGS[section], 327, 118, 38);
