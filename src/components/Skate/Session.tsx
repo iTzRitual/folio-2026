@@ -1,6 +1,6 @@
 import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { BackSide, Group, Matrix4, PerspectiveCamera, Vector3, WebGLRenderTarget } from "three";
 import { CONFIG } from "@/config/constants";
 import { SKATE } from "@/config/skate";
@@ -8,6 +8,8 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { SkateAudio } from "@/lib/skate/audio";
 import { bowlStart } from "@/lib/skate/bowl";
 import { SkateCamera, type SkateShot } from "@/lib/skate/camera";
+import { lessonMode } from "@/lib/skate/lesson";
+import { createLessonCamera } from "@/lib/skate/lessonCamera";
 import { createDeskCamera } from "@/lib/skate/overview";
 import { BOARD_LENGTH, createPark } from "@/lib/skate/park";
 import { tabletFactor } from "@/lib/workstationFrame";
@@ -38,6 +40,7 @@ function cameraRig(run: SkateSession) {
   const target = new WebGLRenderTarget(screenWidth, Math.round(screenWidth / aspect));
   const hud = createScoreboard();
   const desk = createDeskCamera();
+  const coach = createLessonCamera();
   let reducedMotion = false;
   const sceneMatrix = new Matrix4();
   const feed = {
@@ -48,6 +51,7 @@ function cameraRig(run: SkateSession) {
     get focused() { return run.focused; },
     frameDesk(view: PerspectiveCamera, handheldFocus: number) {
       desk.frame(view, sceneMatrix, run.time.current / dropDuration, handheldFocus, reducedMotion);
+      coach.frame(view, sceneMatrix, run.lesson, run.started && !run.leaving, reducedMotion);
     },
   };
   const eye = new Vector3(), focus = new Vector3();
@@ -74,9 +78,11 @@ function cameraRig(run: SkateSession) {
 
   return {
     feed,
+    restoreLens: coach.release,
     update(camera: PerspectiveCamera, root: Group, dt: number, reduced: boolean) {
       const { game: { board: b }, focused, pointer } = run;
       reducedMotion = reduced;
+      coach.update(dt);
       desk.update(b, dt, resets !== run.resets);
       hud.update(run, dt);
       const width = focused ? focusedWidth : screenWidth;
@@ -143,8 +149,12 @@ export function Session({ portrait, audio, ready, close, keyboard }: {
     const park = createPark(portrait);
     const start = bowlStart(new URLSearchParams(location.search).get("line"));
     if (start) park.spawn = start;
-    return new SkateSession(park, audio, keyboard);
+    const session = new SkateSession(park, audio, keyboard);
+    const mode = lessonMode(location);
+    if (mode) session.startLesson(mode);
+    return session;
   });
+  const game = useSyncExternalStore(run.subscribe, run.currentGame, run.currentGame);
   const rig = useMemo(() => cameraRig(run), [run]);
   const trail = useMemo(() => createPointerTrail(), []);
   const tablet = useThree(state => portrait ? tabletFactor(state.size.width / state.size.height) : 0);
@@ -176,6 +186,7 @@ export function Session({ portrait, audio, ready, close, keyboard }: {
     const display = screen?.current;
     return () => {
       display?.setCameraFeed(null);
+      rig.restoreLens();
       rig.feed.hud.dispose();
       rig.feed.replay.texture.dispose();
       rig.feed.target.dispose();
@@ -196,10 +207,10 @@ export function Session({ portrait, audio, ready, close, keyboard }: {
       <boxGeometry args={[voidSize, voidSize, voidSize]} />
       <shaderMaterial {...mistBackground} side={BackSide} depthWrite={false} toneMapped={false} />
     </mesh>
-    <SkatePark park={run.game.park} board={run.game.board} time={run.time} portrait={portrait} />
+    <SkatePark park={game.park} board={game.board} time={run.time} portrait={portrait} />
     <ParkBoundary run={run} feed={rig.feed} />
     <Board run={run} reduced={reduced} feed={rig.feed} />
-    <Marker game={run.game} feed={rig.feed} />
+    <Marker game={game} feed={rig.feed} />
     {!reduced && <Sparks run={run} />}
     {prepared && <Html calculatePosition={origin} onOcclude={() => {}} wrapperClass="workstation-control-overlay" zIndexRange={[6, 6]}>
       <SkateHud run={run} trail={trail} />

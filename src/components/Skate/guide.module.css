@@ -393,8 +393,9 @@
 }
 @media (max-width: 445px) {
   .guide h2 { font-size: 14px }
+  .guide footer button kbd[data-shape] { display: none }
   .guide button.close { margin-right: -5px; gap: 3px }
-  .guide .tabs button, .guide footer button { font-size: 11px; gap: 3px; padding: 0 }
+  .guide .tabs button, .guide footer button[type=button] { font-size: 11px; gap: 3px; padding: 0 }
   .diagram .mark { width: 12px }
   .preview { --dial: 78px; grid-template-columns: var(--dial) minmax(0, 1fr); gap: 9px }
   .guide .preview .repeat {
@@ -419,7 +420,7 @@
   .guide[data-device=keyboard] .moves tbody tr { grid-template-columns: 1fr }
   .guide[data-device=keyboard] .moves tr th:first-child { grid-row: auto }
   .diagram .flick { width: 32px }
-  .guide footer button { font-size: 10px }
+  .guide footer button[type=button] { font-size: 10px; gap: 2px }
 }
 @media (max-height: 655px) {
   .guide { padding-block: 0 2px }

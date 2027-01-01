@@ -8,7 +8,7 @@ type Drag = PointerEvent<HTMLDivElement>;
 type Motion = { id: number; target: HTMLDivElement; pointer: FlickPointer };
 
 export function FlickPad({ run, trail, ref }: { run: SkateSession; trail: PointerTrail; ref: Ref<HTMLDivElement> }) {
-  const { input } = run.game;
+  const input = run.controls;
   const motion = useRef<Motion>(undefined);
   const label = useRef<HTMLDivElement>(null);
 
@@ -62,7 +62,8 @@ export function FlickPad({ run, trail, ref }: { run: SkateSession; trail: Pointe
   }
 
   return <div ref={ref} className={styles.draw} role="application" tabIndex={0}
-    aria-label="Ride fingerboard. W A S D to ride, K to ollie, I to nollie, J or L to flip, U or O to shove. Hold G for manual, Shift and G for nose manual. Rails catch on contact. Hold E for lip tricks. P for tricks, Escape to exit."
+    aria-describedby={run.lesson ? "skate-lesson" : undefined}
+    aria-label={run.lesson ? "Practice " + run.lesson.current.title : "Ride fingerboard. W A S D to ride, K to ollie, I to nollie, J or L to flip, U or O to shove. Hold G for manual, Shift and G for nose manual. Rails catch on contact. Hold E for lip tricks. P for tricks, Escape to exit."}
     onContextMenu={e => e.preventDefault()}
     onPointerDown={e => {
       if (motion.current || !(e.buttons & 3)) return;

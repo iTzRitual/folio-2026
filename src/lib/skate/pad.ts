@@ -144,6 +144,7 @@ export class SkatePad {
   }
 
   get deviceIndex() { return this.index; }
+  get cancelHeld() { return !!(this.buttons & keys.east); }
 
   readRaw(pad: PadState, now: number, destination: PadSample) {
     if (!supported(pad) || pad.index !== this.index) return false;

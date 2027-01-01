@@ -25,6 +25,7 @@ import "./check-skate-obstacles";
 import "./check-skate-collisions";
 import "./check-skate-replay";
 import "./check-skate-sampling";
+import { checkSkateLesson } from "./check-skate-lesson";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
 import { SkateGame } from "@/lib/skate/game";
@@ -36,7 +37,10 @@ const saved = new Map<string, string>();
 Object.assign(globalThis, { localStorage: {
   getItem(key: string) { return saved.get(key); },
   setItem(key: string, value: string) { saved.set(key, value); },
+  removeItem(key: string) { saved.delete(key); },
 } });
+
+checkSkateLesson();
 
 for (const portrait of [false, true]) {
   const session = new SkateSession(testPark(portrait), undefined);

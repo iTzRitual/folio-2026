@@ -7,6 +7,7 @@ import action from "@/components/Workstation/action.module.css";
 import { Guide, QuickTricks } from "./Guide";
 import { Stroke } from "./ComboPreview";
 import { RideKey, RideKeys } from "./RideKeys";
+import { Lesson } from "./Lesson";
 import { FlickPad } from "./FlickPad";
 import type { PointerTrail } from "./PointerTrail";
 import styles from "./skate.module.css";
@@ -160,38 +161,40 @@ export function SkateHud({ run, trail }: { run: SkateSession; trail: PointerTrai
       }
     };
   }, [host, run]);
-  const { score, paused, leaving, started, focused } = run;
-  const touch = guideDevice(run.usingPad, run.usingKeyboard, useInputMode() === "coarse") === "touch";
+  const { score, paused, leaving, started, focused, lesson } = run;
+  const device = guideDevice(run.usingPad, run.usingKeyboard, useInputMode() === "coarse");
+  const touch = device === "touch";
   const riding = started && !paused && !leaving;
   useLayoutEffect(() => {
     if (!riding) return;
     const active = document.activeElement;
     if (active === document.body || active === (host ?? dialog.current)) play.current?.focus({ preventScroll: true });
-  }, [host, riding]);
+  }, [host, riding, lesson]);
   const content = <>
     {riding && <FlickPad ref={play} run={run} trail={trail} />}
-    <div className={styles.announcer} role="status">
+    {!lesson && <div className={styles.announcer} role="status">
       Session {format.format(score.total)} · Best combo {format.format(score.best.score)}
       {paused && score.best.line && <> · {score.best.line}</>}
       {!paused && score.count > 0 && <> · {score.tricks.slice(-3).join(" + ")} · ×{score.multiplier}</>}
       {!paused && score.status === "bail" && " · Bail"}
       {!paused && score.status === "record" && " · New best"}
       {run.message && " · " + run.message}
-    </div>
+    </div>}
     {!paused && !leaving && <nav className={styles.controls} aria-label="Fingerboard controls"
       data-touch={touch || undefined} onClick={event => {
         if (event.detail) run.selectDevice("pointer");
         if (!run.paused && !run.leaving) play.current?.focus({ preventScroll: true });
       }}>
+      {lesson && <Lesson run={run} lesson={lesson} device={device} />}
       <ExitActions run={run} touch={touch} />
-      {riding && <>
+      {riding && !lesson && <>
         <Camera run={run} touch={touch} />
         <RunActions run={run} touch={touch} />
         {!touch && <div className={styles.steering}><RideKeys run={run} /></div>}
         <QuickTricks run={run} />
       </>}
     </nav>}
-    {riding && <>
+    {riding && !lesson && <>
       {run.game.balancing && <BalanceGauge run={run} />}
       {!focused && <svg ref={node => run.attachPointer(node)} className={styles.pointer} viewBox="0 0 20 20" aria-hidden="true">
         <path d="M5 2 17 10 5 18l3-8Z" />

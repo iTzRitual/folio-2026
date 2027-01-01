@@ -137,7 +137,7 @@ export function createScoreboard() {
 
   function update(run: SkateSession, dt: number) {
     stamp = Math.max(0, stamp - dt / SKATE.presentation.stampDuration);
-    replay.update(run.game.input.trace);
+    replay.update(run.controls.trace);
     if (revision === run.snapshot()) return;
     const { score: current } = run;
     const receipt = current.status === "record" || current.status === "banked" || current.status === "bail";
@@ -146,8 +146,10 @@ export function createScoreboard() {
     previous = current.status;
     revision = run.snapshot();
     ctx.clearRect(0, 0, width, strip * 2);
-    score(run);
-    combo(current);
+    if (!run.lesson) {
+      score(run);
+      combo(current);
+    }
     texture.needsUpdate = true;
   }
 
