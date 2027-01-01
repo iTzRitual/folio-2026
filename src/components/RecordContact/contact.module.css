@@ -231,7 +231,7 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    border-image: var(--cap) 96 fill / calc(var(--pitch) * .3) stretch;
+    border-image: var(--cap) 0 96 fill / 0 calc(var(--pitch) * .3) stretch;
   }
   & > :is(button, a) > span::after {
     opacity: 0;
