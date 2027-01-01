@@ -10,7 +10,7 @@ import { featuredRail, railModes } from "@/config/studyRail";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useSweptColor } from "@/context/ThemeContext";
-import { useWorkVariant } from "@/context/WorkPreviewContext";
+import { projectLink, useProjectPost, useWorkVariant } from "@/context/WorkPreviewContext";
 import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
 import { useFontsReady } from "@/hooks/useFontsReady";
 import { caseStudyStage } from "@/lib/caseStudyStage";
@@ -87,6 +87,7 @@ export function VerticalRail(props: FeaturedProjectsProps) {
   const { projectIndex, device } = useFolioStudy() ?? {};
   const ribbon = device?.ribbon;
   const [stack] = useState(createStack);
+  const post = useProjectPost();
   const { motion, film } = stack;
   const ink = useMemo(() => verticalInk(stack.path, em / height), [stack, em, height]);
   const strips = useRef<Group>(null);
@@ -143,6 +144,7 @@ export function VerticalRail(props: FeaturedProjectsProps) {
       const show = end > topEdge - extra && start < floor + extra;
       stack.setVisibility(i, show && enabled, end > topEdge - extra - step && start < floor + extra + step);
       node.children[i].visible = title + (captions?.height ?? 0) + extra > topEdge && start < floor + extra;
+      if (post?.index === i) node.children[i].children[stack.items[i].length].visible = !post.active();
       const link = bar?.children[i] as HTMLAnchorElement | undefined;
       if (link && enabled && moved) {
         const mirror = mirrors.current?.children[i] as HTMLElement | undefined;
@@ -150,7 +152,7 @@ export function VerticalRail(props: FeaturedProjectsProps) {
       }
     }
     if (enabled && bar && (!captions || mirrors.current)) lastFold.current = topEdge;
-    film.render(featuredRail.mode, motion, dt, reduced, featuredRail.treatment);
+    film.render(featuredRail.mode, motion, dt, reduced, featuredRail.treatment, false, post?.play);
     for (let i = 0; i < stack.items.length; i++) {
       if (!node.children[i].visible) continue;
       for (let j = 0; j < stack.items[i].length; j++) {
@@ -182,12 +184,13 @@ export function VerticalRail(props: FeaturedProjectsProps) {
             </group>
           ))}
         </group>
+        {post && <post.Surface group={strips} mesh={post.index} vertical />}
         <PortfolioHtml center>
           <div ref={links} data-project-controls="" data-vertical-rail="" role="group" aria-label={DETAILS_SECTION_HEADINGS.projects}
             data-folded="" className="relative pointer-events-none font-karla font-light text-transparent"
             style={{ width: 0, height: 0, fontSize: em * projectProjection, letterSpacing: tracking + "em" }}>
             {reel.map(({ project }, index) => (
-              <a key={project.slug} data-featured-project={project.slug} href={project.link} target="_blank" rel="noopener noreferrer"
+              <a key={project.slug} data-featured-project={project.slug} {...projectLink(post, index, project.link)}
                 data-reading-section="projects" data-project-index={index}
                 aria-describedby={captions ? "project-caption-" + project.slug : undefined}
                 aria-keyshortcuts="ArrowUp ArrowDown" onKeyDown={stepProject}

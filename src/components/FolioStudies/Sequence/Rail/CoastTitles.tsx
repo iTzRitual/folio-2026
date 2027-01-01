@@ -8,7 +8,7 @@ import { RAIL } from "@/config/studyRail";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useSweptColor } from "@/context/ThemeContext";
-import { useWorkVariant } from "@/context/WorkPreviewContext";
+import { projectLink, useProjectPost, useWorkVariant } from "@/context/WorkPreviewContext";
 import { useFontsReady } from "@/hooks/useFontsReady";
 import { caseStudyStage } from "@/lib/caseStudyStage";
 import { curlAngle, curlDropOpacity } from "@/lib/detailsCurl";
@@ -63,6 +63,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
   const arrows = useRef<Array<Mesh | null>>([]);
   const point = useRef(new Vector3());
   const preview = useWorkVariant();
+  const post = useProjectPost();
   const color = useSweptColor(preview === "D" ? "hover" : "textPrimary", group, useCallback((hex: string) => {
     group.current?.traverse(child => {
       if ("material" in child) (child.material as MeshBasicMaterial).color?.set(hex);
@@ -99,10 +100,12 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
       const width = captions ? Math.max((captions.rows[i].inset + captions.rows[i].width) / height, widths[i] + emSize) : widths[i];
       spine.caption(ranges[i], offsets[i].value, width, emSize, size.width * .5 / pixels, touch, i === active);
       const [at, , scale, alpha] = ranges[i].box;
+      const lifted = post?.index === i && post.active();
+      if (post) node.children[i].visible = !lifted;
       if (captions && copy.current && mirrors.current) {
         const mirror = mirrors.current.children[i] as HTMLElement;
         const show = alpha > 0 && spine.visible(offsets[i].value);
-        copy.current.children[i].visible = show;
+        copy.current.children[i].visible = show && !lifted;
         if (mirror.hidden === show) mirror.hidden = !show;
         if (show) {
           const span = captions.rows[i].width / height;
@@ -122,7 +125,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
         const material = arrow.material as MeshBasicMaterial;
         const target = enabled && (coast.inspecting === i || touch) ? 1 : 0;
         material.opacity = MathUtils.damp(material.opacity, target, RAIL.coast.reveal, dt);
-        arrow.visible = material.opacity > .01;
+        arrow.visible = !lifted && material.opacity > .01;
       }
       if (!enabled) continue;
       const end = ranges[i].at(widths[i]);
@@ -177,7 +180,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
           data-project-controls="" className="relative pointer-events-none font-karla font-light text-transparent"
           style={{ width: size.width, height: 0, fontSize: em * projectProjection, letterSpacing: tracking + "em", lineHeight: 1.65 }}>
           {reel.map(({ project }, i) => (
-            <a key={project.slug} data-featured-project={project.slug} href={project.link} target="_blank" rel="noopener noreferrer"
+            <a key={project.slug} data-featured-project={project.slug} {...projectLink(post, i, project.link)}
               data-reading-section="projects" data-project-index={i}
               aria-describedby={captions ? "project-caption-" + project.slug : undefined}
               aria-keyshortcuts="ArrowLeft ArrowRight"

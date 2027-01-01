@@ -131,7 +131,7 @@ export function railFilm(vertical?: VerticalPlayback) {
     }
   }
 
-  function render(mode: RailMode, motion: Pick<Transport, "speed" | "bend" | "focusX" | "focusY" | "position" | "active">, dt: number, reduced: boolean, finish: number, compact = false) {
+  function render(mode: RailMode, motion: Pick<Transport, "speed" | "bend" | "focusX" | "focusY" | "position" | "active">, dt: number, reduced: boolean, finish: number, compact = false, play?: (i: number) => boolean) {
     if (style !== mode) resize(mode);
     common.uFinish.value = finish;
     if (mode === "invert") common.uMix.value = inversion.update(motion.speed, dt, reduced);
@@ -178,7 +178,7 @@ export function railFilm(vertical?: VerticalPlayback) {
             player = clip(i, poster, 0, 0, sample.motion?.src);
             loops.set(i, player);
           }
-          player?.hold(!hot);
+          player?.hold(!hot || play?.(i) === false);
           if (player && hot) {
             uniforms.uLoop.value = player.sample(Math.min(dt, RAIL.motion.maxDt));
             if (framing && sample.motion) {

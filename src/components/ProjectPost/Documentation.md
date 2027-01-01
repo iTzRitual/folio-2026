@@ -1,0 +1,11 @@
+# Writing a project story
+
+Edit [folio2026.tsx](../../data/stories/folio2026.tsx) to change the article in all three previews. The gallery supplies the title, credit and film. Keep the slug identical to the project slug.
+
+- Use `intro` for a short opening.
+- Each entry in `chapters` gets a heading and a unique `id`. Its `children` can contain any JSX. Move, add or delete entries to change the reading order. Preview C builds its chapter links from this array.
+- For a still, put its source, dimensions and alt text in a `Shot`. Use `<Picture shot={image} />` inside a figure. Put two figures inside `<div data-pair="">` for a responsive pair. Use `data-inset=""` on a figure for a narrower image.
+- `<Sequence src={path} poster={image} caption={caption} />` adds a silent clip with playback controls.
+- A chapter's optional `image` and `portrait` supply the contents thumbnails. The chapter body can use different media.
+
+Open [the gallery](/lab/case?variant=A) and use 1, 2 or 3 to compare the transitions. Only Folio 2026 opens the reader. Each preview also accepts a direct link such as `/lab/case/folio-2026?variant=C`. Escape and browser history return to the same project when opened from the gallery.

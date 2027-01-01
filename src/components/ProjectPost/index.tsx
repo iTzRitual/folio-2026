@@ -1,0 +1,54 @@
+"use client";
+
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ProjectPostContext, type ProjectPost } from "@/context/WorkPreviewContext";
+import { projectsData } from "@/data/content";
+import { HERO_SAFE_WIDTH_CSS } from "@/lib/heroSafeZone";
+import { Article } from "./Article";
+import { createFlight } from "./flight";
+import { navigation } from "./navigation";
+import { FlightContext, Surface } from "./Surface";
+import type { PostVariant, Story } from "./types";
+import styles from "./post.module.css";
+
+type Props = { variant: PostVariant; story: Story; base: string; children: ReactNode };
+
+export function ProjectReader({ variant, story, base, children }: Props) {
+  const [flight] = useState(createFlight);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const route = useRef<ReturnType<typeof navigation> | null>(null);
+  const slug = story.slug;
+  useLayoutEffect(() => {
+    const current = navigation(dialog.current!, flight, slug, variant, base);
+    route.current = current;
+    return () => {
+      current.dispose();
+      route.current = null;
+    };
+  }, [flight, slug, variant, base]);
+  const post = useMemo<ProjectPost>(() => {
+    const href = base + "/" + slug + "?variant=" + variant;
+    const index = projectsData.findIndex(project => project.slug === slug);
+    const covered = () => flight.live && flight.wash === 1;
+    return {
+      index, covered,
+      play: i => !covered() || (i === index && !flight.paused && flight.inView),
+      active: () => flight.live,
+      enter: keyboard => route.current?.enter(keyboard),
+      href,
+      Surface,
+    };
+  }, [flight, base, variant, slug]);
+  useLayoutEffect(() => {
+    const link = document.querySelector<HTMLAnchorElement>('[data-featured-project="' + slug + '"]');
+    if (link) link.setAttribute("href", post.href);
+  }, [slug, post.href]);
+  const back = useCallback(() => route.current?.back(), []);
+  return <FlightContext.Provider value={flight}>
+    <ProjectPostContext.Provider value={post}>{children}</ProjectPostContext.Provider>
+    <dialog ref={dialog} data-post="" data-variant={variant} aria-labelledby="post-heading" data-lenis-prevent=""
+      className={styles.page} style={{ "--page-width": HERO_SAFE_WIDTH_CSS } as CSSProperties}>
+      <Article variant={variant} story={story} back={back} />
+    </dialog>
+  </FlightContext.Provider>;
+}

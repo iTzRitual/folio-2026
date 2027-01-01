@@ -57,7 +57,7 @@ const LENIS_OPTIONS = {
 
 export default function Home() {
     const path = usePathname();
-    if (path === "/" || path === "/debug" || path.startsWith("/projects/") || path === "/lab/work" || path.startsWith("/lab/work/")) {
+    if (path === "/" || path === "/debug" || path.startsWith("/projects/") || path === "/lab/work" || path.startsWith("/lab/work/") || path === "/lab/case" || path.startsWith("/lab/case/")) {
         return <SpaceOpening withProjects><Portfolio Scene={StudioScene} /></SpaceOpening>;
     }
     return <Portfolio />;

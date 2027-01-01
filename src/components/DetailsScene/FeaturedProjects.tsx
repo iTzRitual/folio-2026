@@ -5,7 +5,7 @@ import { lazy, Suspense, useEffect, useRef } from "react";
 import { useLenis } from "lenis/react";
 import { MathUtils, type Group } from "three";
 import { CONFIG, FONTS } from "@/config/constants";
-import { useWorkPreview } from "@/context/WorkPreviewContext";
+import { useProjectPost, useWorkPreview } from "@/context/WorkPreviewContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
@@ -15,6 +15,7 @@ import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { curlUniforms } from "@/lib/detailsCurl";
 import { cvLead } from "@/lib/cvPreview";
+import { readingTarget } from "@/lib/readingPosition";
 import { projectScroll } from "@/lib/projectScroll";
 import { galleryExposure, projectProjection } from "@/lib/projectGallery";
 import { scrollTimeline } from "@/lib/scrollLoop";
@@ -34,6 +35,7 @@ export function FeaturedProjects(props: FeaturedProjectsProps) {
   const lenis = useLenis();
   const visited = useRef(false);
   const preview = !!useWorkPreview();
+  const post = useProjectPost();
   const { Projects, projectAnchor, device } = useFolioStudy() ?? {};
   const previousTravel = useRef(layout.projectStage.travel);
 
@@ -56,12 +58,13 @@ export function FeaturedProjects(props: FeaturedProjectsProps) {
       visited.current = true;
       if (window.scrollY > 0) return;
       const lead = direction === "cv" ? cvLead(layout.projectStage, size.height) : 0;
-      const target = scrollTimeline(size.height, 0, false).transition + layout.sections.projects.headingY - lead;
+      const target = post ? readingTarget({ ...size, layout }, "projects", 0, post.index)
+        : scrollTimeline(size.height, 0, false).transition + layout.sections.projects.headingY - lead;
       if (lenis) lenis.scrollTo(target, { immediate: true });
       else window.scrollTo(0, target);
     });
     return () => cancelAnimationFrame(frame);
-  }, [projectAnchor, preview, direction, layout, lenis, ready, reduced, size.height]);
+  }, [projectAnchor, preview, direction, layout, lenis, ready, reduced, size, post]);
 
   if (Projects && !direction && (!layout.projectStage.compact || layout.projectStage.rail)) {
     return <Suspense fallback={null}><Projects {...props} /></Suspense>;

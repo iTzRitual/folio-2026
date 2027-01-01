@@ -1,0 +1,164 @@
+import { POST_MOTION as timing } from "@/config/projectPost";
+import type { PostVariant } from "./types";
+
+export type Flight = ReturnType<typeof createFlight>;
+
+export const clamp = (x: number) => Math.min(1, Math.max(0, x));
+
+export function ramp(x: number, [start, end]: readonly [number, number]) {
+  const t = clamp((x - start) / (end - start));
+  return t * t * (3 - 2 * t);
+}
+
+function ease(x: number, period: readonly [number, number]) {
+  const t = clamp((x - period[0]) / (period[1] - period[0]));
+  const a = t * t;
+  const b = (1 - t) ** 3;
+  return a / (a + b);
+}
+
+function letters(node: HTMLElement | null) {
+  if (!node || node.hidden) return;
+  const text = Array.from(node.childNodes).find(item => item.nodeType === Node.TEXT_NODE) ?? node.firstChild;
+  if (!text) return;
+  const range = document.createRange();
+  range.selectNodeContents(text);
+  const rect = range.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const transform = getComputedStyle(node).transform;
+  const matrix = new DOMMatrix(transform === "none" ? undefined : transform);
+  return {
+    x: rect.x,
+    y: rect.y + rect.height * .5 - matrix.b * rect.width / (2 * Math.max(.01, matrix.a)),
+    angle: Math.atan2(matrix.b, matrix.a),
+    size: parseFloat(getComputedStyle(node).fontSize) * Math.abs(matrix.d),
+    width: rect.width,
+  };
+}
+
+function lift(source: HTMLElement | null, dest: HTMLElement, deep: boolean) {
+  const original = letters(source);
+  const style = dest.style;
+  style.transform = "";
+  const rect = dest.getBoundingClientRect();
+  const scaleY = (original?.size ?? 0) / parseFloat(getComputedStyle(dest).fontSize);
+  const scaleX = (original?.width ?? 0) / Math.max(1, rect.width);
+  const match = !deep && original && original.y > 0 && original.y < innerHeight;
+  const dx = match ? original.x - rect.x : 0;
+  const dy = match ? original.y - (rect.top + rect.height / 2) : 0;
+  return (t: number) => {
+    const back = 1 - t;
+    const stride = 1 - ramp(t, [0, .42]);
+    const height = 1 - ramp(t, [.14, .8]);
+    const zoom = 1 - ramp(t, [.4, .94]);
+    style.opacity = String(match ? 1 : t);
+    style.transform = t === 1 || !match ? "" :
+      "translate3d(" + dx * stride + "px," + dy * height + "px,0) rotate(" + original.angle * back +
+      "rad) scale(" + (1 + zoom * (scaleX - 1)) + "," + (1 + zoom * (scaleY - 1)) + ")";
+  };
+}
+
+export function createFlight() {
+  let draw: (phase: number) => void = () => {};
+  let tick = 0;
+  let from = 0;
+  let start = 0;
+  let duration = 0;
+  let complete = () => {};
+  const frame = {
+    available: false,
+    inView: false,
+    paused: false,
+    togglePreview() {
+      frame.paused = !frame.paused;
+      return frame.paused;
+    },
+    live: false,
+    variant: "A" as PostVariant,
+    sheet: null as HTMLElement | null,
+    origin: null as DOMRect | null,
+    background: "#1d1d1d",
+    progress: 0,
+    bend: 0,
+    wash: 0,
+    opacity: 1,
+    phase: 0,
+    target: 0,
+    cancel() {
+      cancelAnimationFrame(tick);
+      tick = 0;
+      frame.live = false;
+      frame.paused = false;
+      frame.sheet = null;
+      frame.origin = null;
+      frame.phase = 0;
+    },
+    prepare(dialog: HTMLDialogElement, slug: string, variant: PostVariant, reduced: boolean, returning: boolean) {
+      const timingSet = timing[variant];
+      const element = (selector: string) => dialog.querySelector<HTMLElement>(selector)!;
+      const link = document.querySelector<HTMLElement>('[data-featured-project="' + slug + '"]');
+      const caption = document.querySelector<HTMLElement>('[data-project-caption="' + slug + '"]');
+      const shot = element("[data-post-screen]");
+      const rect = shot.getBoundingClientRect();
+      const deep = returning && rect.bottom < innerHeight * .15;
+      frame.origin = null;
+      if (deep) {
+        const middle = innerHeight / 2;
+        const seen = Array.from(dialog.querySelectorAll("article figure img,article video")).map(x => x.getBoundingClientRect())
+          .filter(box => box.top < innerHeight && box.bottom > 0);
+        const area = (box: DOMRect) => box.width * (Math.min(box.bottom, innerHeight) - Math.max(box.top, 0));
+        frame.origin = seen.sort((a, b) => area(b) - area(a))[0] ?? new DOMRect(innerWidth * .2, middle - innerHeight * .2, innerWidth * .6, innerHeight * .4);
+      }
+      frame.sheet = shot;
+      frame.live = frame.available && !reduced && !!link;
+      frame.variant = variant;
+      frame.background = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+      dialog.toggleAttribute("data-live", frame.live);
+      const compact = innerHeight >= innerWidth * .92 || innerWidth <= 820;
+      const title = lift(link, element("[data-post-title]"), deep);
+      const subtitle = lift(caption, element("[data-post-credit]"), deep);
+      const shots = Array.from(dialog.querySelectorAll<HTMLElement>("[data-post-still]"));
+      draw = phase => {
+        if (!frame.live) {
+          dialog.style.opacity = String(phase);
+          return;
+        }
+        frame.progress = ease(phase, timingSet.sheet);
+        frame.wash = ramp(phase, timing.paper);
+        const cover = compact && variant !== "B" ? ramp(phase, [.12,.26]) * (1 - ramp(phase, [.39,.63])) : 0;
+        frame.opacity = deep ? 1 - ramp(phase, [.34, 1]) : 1 - cover * .89;
+        frame.bend = Math.sin(Math.PI * frame.progress) * timingSet.bow;
+        const ink = deep ? ramp(phase, [.29, 1]) : ease(phase, timing.ink);
+        dialog.style.setProperty("--ink", String(ink));
+        dialog.style.setProperty("--settle", 1.65 * (1 - ink) + "rem");
+        title(ramp(phase, timingSet.headline));
+        subtitle(ramp(phase, timingSet.credit));
+        shots.forEach((still, i) => {
+          const stagger = .26 + Math.min(i, 4) * .065;
+          const amount = ease(phase, [stagger, stagger + .48]);
+          still.style.opacity = String(amount);
+          still.style.transform = "translate3d(" + (1 - amount) * -60 + "%," + (1 - amount) * 16 +
+            "%,0) rotateY(" + (1 - amount) * -52 + "deg)";
+        });
+      };
+    },
+    run(target: 0 | 1, done: () => void, instant = false) {
+      cancelAnimationFrame(tick);
+      frame.target = target;
+      complete = done;
+      const mode = timing[frame.variant];
+      duration = instant ? 0 : (frame.live ? target ? mode.enter : mode.exit : timing.reduced) * Math.abs(target - frame.phase);
+      start = performance.now();
+      from = frame.phase;
+      advance(start);
+    },
+  };
+  function advance(time: number) {
+    const t = duration ? clamp((time - start) / duration) : 1;
+    frame.phase = from + (frame.target - from) * t;
+    draw(frame.phase);
+    if (t < 1) tick = requestAnimationFrame(advance);
+    else complete();
+  }
+  return frame;
+}

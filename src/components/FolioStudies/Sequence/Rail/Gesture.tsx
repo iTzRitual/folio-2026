@@ -6,6 +6,7 @@ import { foldStep } from "./fold";
 import { arcStep } from "./arcStep";
 import { CONFIG } from "@/config/constants";
 import { curvedRail, RAIL } from "@/config/studyRail";
+import { useProjectPost } from "@/context/WorkPreviewContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { caseStudyStage } from "@/lib/caseStudyStage";
 import { curlUniforms } from "@/lib/detailsCurl";
@@ -26,6 +27,7 @@ type Props = Pick<ProjectionState, "gate"> & {
 export function Gesture({ grid, motion, gate, spine, coast }: Props) {
   const { pxTo3DWidth: unit, size } = useHeroLayout();
   const group = useRef<Group>(null);
+  const post = useProjectPost();
   const surface = useRef<HTMLDivElement>(null);
   const center = useRef(new Vector3());
   const width = grid.step * projectProjection;
@@ -146,6 +148,7 @@ export function Gesture({ grid, motion, gate, spine, coast }: Props) {
             if (!moved && dir !== null && (!coast || near && motion.active + dir === down.project)) {
               if (dir && grid.mode === "finite" && coast) coast.step(dir, motion.active);
               else if (dir) motion.step(dir);
+              else if (coast && post?.index === motion.active) post.enter(false);
               else if (coast) window.open(reel[motion.active].project.link, "_blank", "noopener,noreferrer");
             }
             e.currentTarget.style.cursor = (coast ? dir === 0 : !!dir) ? "pointer" : "grab";

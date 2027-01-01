@@ -7,6 +7,7 @@ import type { FeaturedProjectsProps } from "@/components/ProjectDirections/types
 import { CONFIG, FONTS } from "@/config/constants";
 import { coastRail, curvedRail, featuredRail, RAIL, type RailMode } from "@/config/studyRail";
 import { useFolioStudy } from "@/context/FolioStudyContext";
+import { useProjectPost } from "@/context/WorkPreviewContext";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { DETAILS_SECTION_HEADINGS } from "@/data/detailsContent";
@@ -46,6 +47,7 @@ export function Rail(props: FeaturedProjectsProps & {
   const motion = floating ? coast.transport : fixed;
   const running = useRef(motion);
   const [film] = useState(railFilm);
+  const post = useProjectPost();
   const { step, travel } = layout.projectStage;
   const lenis = useLenis();
   const projectIndex = useFolioStudy()?.projectIndex;
@@ -65,7 +67,7 @@ export function Rail(props: FeaturedProjectsProps & {
     if (!floating) return motion.update(scroll, dt, reduced);
     const remaining = mode === "finite" && lenis?.isScrolling === "smooth" ? lenis.targetScroll - lenis.animatedScroll : 0;
     const destination = remaining ? railExposure(distance + remaining, step, travel, mode) : scroll;
-    const active = coast.advance(scroll, dt, reduced, distance, stopped, destination);
+    const active = post?.active() ? motion.active : coast.advance(scroll, dt, reduced, distance, stopped, destination);
     if (projectIndex && size.width === innerWidth && size.height === innerHeight) {
       projectIndex.publish(distance >= -1 && distance <= travel + 1 ? active : -1);
     }
@@ -93,7 +95,7 @@ export function Rail(props: FeaturedProjectsProps & {
       return;
     }
     node.visible = true;
-    film.render(mode, motion, dt, reduced, treatment, grid.compact || inputMode === "coarse");
+    film.render(mode, motion, dt, reduced, treatment, grid.compact || inputMode === "coarse", post?.play);
     const cutoff = mode === "fold" ? 2.5 : curvedRail(mode) ? 2.1 : .55 + viewport.width / (2 * grid.step * unit);
     for (let i = 0; i < node.children.length; i++) {
       const { uOffset, uPoster } = film.items[i].uniforms;
@@ -118,6 +120,7 @@ export function Rail(props: FeaturedProjectsProps & {
             </mesh>
           ))}
         </group>
+        {post && <post.Surface group={pictures} mesh={film.items.findIndex(item => item.i === post.index)} />}
         <Gesture gate={gate} grid={grid} motion={motion} spine={floating ? film.spine : undefined}
           coast={floating ? coast : undefined} />
         {floating ? <CoastTitles gate={gate} grid={grid} film={film} coast={coast} /> :

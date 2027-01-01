@@ -17,6 +17,7 @@ import { PortfolioEffectPipeline } from "./PortfolioEffectPipeline";
 import type { LoopView } from "../Workstation/LoopView";
 import type { WorkstationRedraw } from "../Workstation/WorkstationRedraw";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
+import { useProjectPost } from "@/context/WorkPreviewContext";
 import { inFront } from "../Collection/catalogue";
 
 function affordableTaps(width: number, height: number) {
@@ -40,6 +41,7 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
   const layout = useHeroLayout();
   const { inputMode, qualityTier } = useSceneCapabilities();
   const { progressRef, revealProgressRef, loopProgressRef, loopVariant } = useHeroTransition();
+  const post = useProjectPost();
   const study = useFolioStudy();
   const desktopStudy = study && !mobileComposition(size.width, size.height, study.device).compact ? study : undefined;
   const loopShader = desktopStudy?.loopShader;
@@ -83,7 +85,7 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
   useFrame((_, delta) => {
     const pipeline = pipelineRef.current;
     if (!pipeline) return;
-    if (inFront.has(gl)) {
+    if (inFront.has(gl) || post?.covered()) {
       redraw?.invalidate();
       return;
     }
