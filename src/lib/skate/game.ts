@@ -510,7 +510,8 @@ export class SkateGame {
     b.vy -= ride.gravity * dt;
     b.speed = Math.hypot(b.vx, b.vy, b.vz);
     const aim = this.aimCoping(flight);
-    const step = dt / SKATE_GRIND.lipAim.alignTime;
+    const settle = SKATE_GRIND.lipAim.alignTime;
+    const step = dt / (aim ? Math.min(settle, aim.remaining + dt) : settle);
     flight.rimWeight = clamp(flight.rimWeight + (aim ? step : -step), 0, 1);
     const west = flight.face;
     if (west?.kind === "quarter" && west.left === park.bounds.left && b.x < west.left

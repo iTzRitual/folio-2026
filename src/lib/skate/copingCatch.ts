@@ -33,7 +33,7 @@ export function approachCoping(lines: readonly GrindLine[], b: SkateBoard, align
     if (height > b.y + SKATE_GRIND.copingContact || b.y - height > lipAim.reach + b.vy ** 2 / (2 * ride.gravity)) continue;
     const remaining = landingTime(b, height);
     const { gap, xGap, zGap } = project(line, b.x + b.vx * remaining, b.z + b.vz * remaining);
-    if (!aligning && remaining < lipAim.alignTime) continue;
+    if (!aligning && remaining < lipAim.minLead) continue;
     if (gap > nearest || gap > lipAim.correction * (remaining + tick) + lipAim.gap) continue;
     nearest = gap;
     target = { line, remaining, gap, xGap, zGap };

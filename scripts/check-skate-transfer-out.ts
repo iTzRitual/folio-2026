@@ -3,6 +3,7 @@ import { SKATE } from "@/config/skate";
 import { KLODZKO } from "@/config/skateKlodzko";
 import { ALAMOSA_DECK } from "@/config/skatePipe";
 import { lineFrame, makeGrindLines } from "@/lib/skate/edges";
+import { landingTime } from "@/lib/skate/flightPose";
 import { SkateGame } from "@/lib/skate/game";
 import { BalanceDrag } from "@/lib/skate/gesture";
 import { rideKeys } from "@/lib/skate/keyboard";
@@ -44,7 +45,7 @@ const far = bowl("Far", 6.8, 0, Math.PI / 2);
 
 type Action = "Space" | "RB" | "coast" | "release" | "kickflip" | "RMB" | "KeyG" | "RT";
 
-function run(line: typeof tall, action: Action, variant?: "early" | "cancel" | "late" | "KeyA" | "KeyD") {
+function run(line: typeof tall, action: Action, variant?: "approach" | "early" | "cancel" | "late" | "KeyA" | "KeyD") {
   const { x, z, yaw, lip } = line;
   const label = [line.name, action, variant].filter(Boolean).join(" ");
   const events: string[] = [];
@@ -102,7 +103,7 @@ function run(line: typeof tall, action: Action, variant?: "early" | "cancel" | "
   if (action === "Space") input.set(rideKeys.Space, false);
 
   const steer = variant === "KeyA" || variant === "KeyD" ? variant : undefined;
-  if (catchInput && variant !== "late" && variant !== "early") {
+  if (catchInput && variant !== "late" && variant !== "early" && variant !== "approach") {
     advance(10, "air");
     hold(true);
     if (steer) input.set(rideKeys[steer], true);
@@ -115,6 +116,11 @@ function run(line: typeof tall, action: Action, variant?: "early" | "cancel" | "
   until(() => b.vy < 0, "descent");
   assert.equal(b.mode, "air", label);
   assert(b.y > lip + H(.1), label + " clearance");
+  if (variant === "approach") {
+    until(() => landingTime(b, lip) <= .055, "approach");
+    assert(b.y > lip, label + " above coping");
+    hold(true);
+  }
   if (variant === "late") {
     until(() => b.y < lip + H(.08), "lip");
     assert.equal(b.mode, "air", label);
@@ -171,6 +177,7 @@ for (const line of [tall, extension, turn, west, deep, north, near, far]) {
   run(line, "RMB", "early");
   for (const control of ["RMB", "KeyG", "RT"] as const) {
     run(line, control);
+    run(line, control, "approach");
     run(line, control, "cancel");
     run(line, control, "late");
   }
