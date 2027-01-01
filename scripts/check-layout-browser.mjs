@@ -107,6 +107,7 @@ export async function checkLayoutBrowser(devtools, sessionId, base) {
     }
   }
   await checkProjectCaptions({ send, evaluate, wait }, base);
+  await checkCenteredStory({ send, evaluate, wait }, base);
   await send("Emulation.clearDeviceMetricsOverride");
   return `PASS: ${scenarios} mounted production-scene viewport/Bio/input scenarios retain font-ready DOM projections, row pitches, horizontal clearance, scroll extents and a reachable final Bio line.`;
 }
@@ -155,4 +156,47 @@ async function checkProjectCaptions({ send, evaluate, wait }, base) {
   assert.equal(moved.slug, second.slug);
   assert.ok(moved.title.left < second.title.left, "the second title moves with the slide");
   console.log("PASS: Active and neighboring descriptions follow their titles with clear space between projects.");
+}
+
+async function checkCenteredStory({ send, evaluate, wait }, base) {
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const mobile = width === 390;
+    await send("Page.navigate", { url: "about:blank" });
+    await send("Emulation.setDeviceMetricsOverride", { width, height, mobile, deviceScaleFactor: 1 });
+    await send("Emulation.setTouchEmulationEnabled", { enabled: mobile });
+    await send("Page.navigate", { url: new URL("/lab/case/folio-2026?variant=D", base).href });
+    await wait(`document.querySelector('dialog[data-post][open][data-variant="D"][data-state="reading"]') &&
+      document.querySelector('.js-only-app h2[data-reading-section="experience"]') &&
+      document.querySelector('.js-only-app h2[data-reading-section="projects"]') &&
+      document.querySelector('.js-only-app h3 a[data-reading-section="experience"]') &&
+      document.fonts.status === 'loaded'`, "centered Folio article");
+    const page = await evaluate(`(() => {
+      const dialog = document.querySelector('dialog[data-post]');
+      const type = selector => {
+        const { fontSize, fontFamily, fontWeight, letterSpacing } = getComputedStyle(document.querySelector(selector));
+        return { size: parseFloat(fontSize), fontFamily, fontWeight, letterSpacing };
+      };
+      const screen = dialog.querySelector('[data-post-screen]').getBoundingClientRect();
+      return {
+        title: type('article h1 [data-post-title]'),
+        experience: type('.js-only-app h2[data-reading-section="experience"]'),
+        projects: type('.js-only-app h2[data-reading-section="projects"]'),
+        chapter: type('[data-post] article section h2'),
+        employer: type('.js-only-app h3 a[data-reading-section="experience"]'),
+        body: type('[data-post] article section p'),
+        caption: type('[data-post] article figcaption'),
+        overflow: dialog.scrollWidth - dialog.clientWidth,
+        center: screen.left + screen.width / 2, width: screen.width
+      };
+    })()`);
+    assert.deepEqual(page.title, page.experience);
+    assert.deepEqual(page.title, page.projects);
+    assert.deepEqual(page.chapter, page.employer);
+    assert.ok(page.title.size > page.chapter.size && page.chapter.size > page.body.size && page.body.size > page.caption.size);
+    assert.equal(page.overflow, 0);
+    assert.ok(Math.abs(page.center - width / 2) <= 1);
+    assert.ok(page.width > 0 && (mobile || page.width < width * .7));
+    console.log(`PASS: Folio title matches Experience and Featured Projects at ${width} × ${height}.`);
+  }
+  await send("Emulation.setTouchEmulationEnabled", { enabled: false });
 }
