@@ -1,4 +1,5 @@
 import { coursesData, experienceData, thesisAppendix } from "@/data/content";
+import { DETAILS_SECTION_KEYS } from "@/data/detailsContent";
 import { measureExperience } from "../experienceLayout";
 import { measureQualifications } from "../qualificationsLayout";
 import { appendixBounds } from "../appendixMotion";
@@ -12,6 +13,9 @@ export const skillRects = keyStrip.keys.map(key => {
 });
 
 export const inset = 31;
+export const sidebarItem = (index: number) => ({
+  x: 24, y: 92 + 62 * index + 39 * Math.max(0, index - DETAILS_SECTION_KEYS.length + 1), width: 262, height: 58,
+});
 export const measure = 736 - 2 * inset;
 type Article = "experience" | "achievements" | "education" | "courses";
 

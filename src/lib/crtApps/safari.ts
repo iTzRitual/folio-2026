@@ -1,4 +1,5 @@
 import { projectLabel } from "./projectPager";
+import { sidebarItem } from "./editionLayout";
 import { paintEdition } from "./editionPaint";
 import type { SafariEdition } from "./edition";
 import { stackTitle, stackSubtitle, stackBack } from "./tiles";
@@ -45,9 +46,9 @@ const articles: Record<DetailsSectionKey, Article> = {
 
 const navigation: AppItem[] = DETAILS_SECTION_KEYS.map((section, index) => ({
   id: "section-" + section, label: DETAILS_SECTION_HEADINGS[section], section,
-  x: 24, y: 211 + 52 * index, width: 262, height: 50,
+  ...sidebarItem(index),
 }));
-navigation.push({ id: "tools", label: "My toolbox", x: 24, y: 577, width: 262, height: 50 });
+navigation.push({ id: "tools", label: "My toolbox", ...sidebarItem(DETAILS_SECTION_KEYS.length) });
 const rowRect = (section: DetailsSectionKey, index: number) => ({
   x: 312, y: 152 + index * articles[section].height, width: 702, height: articles[section].height,
 });
@@ -80,7 +81,7 @@ export function readerText(section: DetailsSectionKey, tools = false, edition?: 
   if (tools) return [stackTitle, stackSubtitle];
   if (edition && section === "skills") return [skillsData[edition.skill].line];
   if (edition && section === "projects") {
-    return [heroContent.title, ...heroContent.professions, projectLabel(edition.project)];
+    return [projectLabel(edition.project)];
   }
   return articles[section].rows.map(row => [row.title, row.date, row.caption].filter(Boolean).join(" · "));
 }
@@ -121,9 +122,9 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, pain
     ctx.beginPath();
     ctx.moveTo(0, -.35);
     ctx.lineTo(0, .35);
-    ctx.moveTo(-.29, .06);
-    ctx.lineTo(0, .35);
-    ctx.lineTo(.29, .06);
+    ctx.moveTo(-.29, -.06);
+    ctx.lineTo(0, -.35);
+    ctx.lineTo(.29, -.06);
     ctx.stroke();
     ctx.restore();
   };
@@ -267,13 +268,10 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, pain
     } else if (view.preview && !tools) drawSafariPreview(ctx, view, picture);
     return ctx.restore();
   }
-  const [first, last] = heroContent.title.split(" ");
-  write(first, 39, 130, 39, true);
-  write(last, 39, 169, 39, true);
   for (const item of navigation) {
     const selected = item.id === selectedItem;
     if (selected || active(item.id)) box(item, selected ? highlight : appearance(ctx).hover, 13);
-    write(item.label, 42, item.y + 26, 25, false, selected ? buttonText : ink);
+    write(item.label, 42, item.y + item.height / 2, 25, false, selected ? buttonText : ink);
   }
   if (tools) {
     paintTools(ctx, active, view.image);

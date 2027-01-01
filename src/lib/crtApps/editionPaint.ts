@@ -1,10 +1,10 @@
-import { bioData, bioImage, heroContent, skillsData, thesisAppendix } from "@/data/content";
+import { bioData, bioImage, skillsData, thesisAppendix } from "@/data/content";
 import { CONFIG, THEMES } from "@/config/constants";
 import { keyStrip } from "../toolkitLayout";
 import { paintPager } from "./projectPager";
 import { pagerTop } from "./editionRail";
 import { revealLine } from "./editionMotion";
-import { article, inset, pad } from "./editionLayout";
+import { article, inset, pad, sidebarItem } from "./editionLayout";
 import { menuRect, pageFrame, type SafariEdition } from "./edition";
 import { DETAILS_SECTION_HEADINGS, DETAILS_SECTION_KEYS } from "@/data/detailsContent";
 import { appearance } from "../crtAppearance";
@@ -95,16 +95,19 @@ export function paintEdition(ctx: Context, view: PreviewSource & { phone?: boole
   } else {
     ctx.fillStyle = light ? "#e4e3e3" : "#19191c";
     ctx.fillRect(0, 68, 304, 576);
-    text(heroContent.title, 34, 104, 32, 800, ink, 252);
-    heroContent.professions.forEach((role, i) => text(role, 35, 145 + i * 27, 22, 400, muted));
+    const toolbox = sidebarItem(DETAILS_SECTION_KEYS.length);
+    ctx.fillStyle = appearance(ctx).divider;
+    ctx.fillRect(toolbox.x + 12, toolbox.y - 22, toolbox.width - 24, 1);
     const labels = [...DETAILS_SECTION_KEYS.map(k => DETAILS_SECTION_HEADINGS[k]), "My toolbox"];
     const labelAt = (i: number, color: string) => {
       const amount = hot(DETAILS_SECTION_KEYS[i] ? "section-" + DETAILS_SECTION_KEYS[i] : "tools");
-      text(labels[i], 39 + 5 * amount, 237 + 52 * i, 25, 500, color, 226);
+      const r = sidebarItem(i);
+      text(labels[i], r.x + 15 + 5 * amount, r.y + r.height / 2, 25, 500, color, r.width - 36);
     };
     labels.forEach((_, i) => labelAt(i, ink));
     ctx.save();
-    rect(24, 212 + state.cursor * 52, 261, 49, 13, selected);
+    const cursor = sidebarItem(state.cursor);
+    rect(cursor.x, cursor.y, cursor.width, cursor.height, 13, selected);
     ctx.clip();
     for (let i = Math.floor(state.cursor); i <= Math.ceil(state.cursor); i++) labelAt(i, buttonText);
     ctx.restore();
@@ -117,13 +120,7 @@ export function paintEdition(ctx: Context, view: PreviewSource & { phone?: boole
   ctx.clip();
   if (motion.page === "tools") return ctx.restore();
   content = true;
-  const isWork = section === "projects";
-  if (phone && isWork) {
-    text(heroContent.title, 15, 52, 54, 800, ink, 432);
-    heroContent.professions.forEach((role, i) => text(role, 720, 36 + i * 29, 26, 400, muted, 270, "right"));
-  } else {
-    text(DETAILS_SECTION_HEADINGS[section], 36, 54, 41, 300);
-  }
+  text(DETAILS_SECTION_HEADINGS[section], 36, 54, 41, 300);
   switch (section) {
     case "projects": {
       state.gallery.draw(ctx, view, palette.hover, palette.textBody, motion.reveal(234), state.video);
