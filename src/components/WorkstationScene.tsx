@@ -12,6 +12,7 @@ import { RecordCollection } from "./Collection/RecordCollection";
 import { SpeakerControls } from "./Workstation/SpeakerControls";
 import { DeskFocus } from "./Workstation/DeskFocus";
 import { MonitorKeyboard } from "./Workstation/MonitorKeyboard";
+import { isCanvasApp } from "@/lib/crtApps/state";
 import { SceneHints } from "./Workstation/Discovery/SceneHints";
 import { discovered } from "@/lib/sceneHints";
 import { PhoneReveal } from "./Mobile/PhoneReveal";
@@ -31,6 +32,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { createWorkstationScrollbarController } from "@/lib/workstationScrollbar";
 import {
   WorkstationDesktop,
+  windowDockId,
   type DesktopPresentation,
   type DesktopReturn,
   type WindowAppId,
@@ -168,11 +170,12 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const { theme, setTheme } = useTheme();
   const { page: pageGroupRef, surface: surfaceGroupRef } = loopView;
   const windowGroupRef = useRef<THREE.Group>(null);
-  const vscodeWindowGroupRef = useRef<THREE.Group>(null);
+  const appWindowGroupRef = useRef<THREE.Group>(null);
+  const appLayer = useRef<WindowAppId | null>(null);
   const wallpaperSettled = useRef(false);
   const wallpaperMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
   const chromeMaterialRef = useRef<THREE.ShaderMaterial | null>(null);
-  const vscodeMaterialRef = useRef<THREE.ShaderMaterial | null>(null);
+  const appMaterialRef = useRef<THREE.ShaderMaterial | null>(null);
   const dockMesh = useRef<THREE.Mesh>(null);
   const dockMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
   const toolbarMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
@@ -250,7 +253,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     }),
     [],
   );
-  const vscodeGenieUniforms = useMemo<GenieUniforms>(
+  const appGenieUniforms = useMemo<GenieUniforms>(
     () => ({
       progress: { value: 0 },
       opacity: { value: 1 },
@@ -267,9 +270,9 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     () => createWindowChromeMaterial(genieUniforms),
     [genieUniforms],
   );
-  const vscodeWindowMaterial = useMemo(
-    () => createWindowChromeMaterial(vscodeGenieUniforms),
-    [vscodeGenieUniforms],
+  const appWindowMaterial = useMemo(
+    () => createWindowChromeMaterial(appGenieUniforms),
+    [appGenieUniforms],
   );
 
   const planeWidth = Math.max(
@@ -302,11 +305,10 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     return monitorCovered() || (desktopFocus && (!lens.active || !lens.focused || lens.zoom < 1));
   }, [desktopFocus, monitorCovered]);
   useLayoutEffect(() => gaming.bind(() => {
-    const { safari, vscode } = desktopController.runtimes;
     return !!surfaceGroupRef.current?.visible && capture.ready && monitorHasSignal(monitorState) &&
       !monitorLocked() && (!portrait || framing.current.active) && !isCaseStudyActive() &&
       !returnBridgeRef.current && scrollbarController.pointerId === null &&
-      !desktopController.pendingApp && !safari.animation && !vscode.animation &&
+      !desktopController.pendingApp && !desktopController.animating &&
       !gl.domElement.closest("[inert]");
   }, desktopFocus), [capture, desktopController, desktopFocus, gaming, gl, monitorLocked, monitorState, portrait, scrollbarController, surfaceGroupRef]);
   const desktopGeometry = useMemo(
@@ -380,14 +382,14 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   }, [windowChromeMaterial]);
 
   useEffect(() => {
-    vscodeMaterialRef.current = vscodeWindowMaterial;
+    appMaterialRef.current = appWindowMaterial;
     return () => {
-      if (vscodeMaterialRef.current === vscodeWindowMaterial) {
-        vscodeMaterialRef.current = null;
+      if (appMaterialRef.current === appWindowMaterial) {
+        appMaterialRef.current = null;
       }
-      vscodeWindowMaterial.dispose();
+      appWindowMaterial.dispose();
     };
-  }, [vscodeWindowMaterial]);
+  }, [appWindowMaterial]);
 
   useEffect(() => {
     pageAberrationMaterialRef.current = pageAberrationMaterial;
@@ -438,7 +440,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     desktop.safariControlsScale,
     size.height,
     size.width,
-    vscodeGenieUniforms,
+    appGenieUniforms,
     scrollbarController,
   ]);
 
@@ -573,7 +575,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     const pointer = new THREE.Vector2();
     const contentUv = new THREE.Vector2();
     const intersections: THREE.Intersection[] = [];
-    const editorPoint = (event: Pick<MouseEvent, "clientX" | "clientY">) => {
+    const screenPoint = (event: Pick<MouseEvent, "clientX" | "clientY">) => {
       if (!surfaceGroupRef.current?.visible || monitorLocked() || !monitorHasSignal(monitorState) || gl.domElement.closest("[inert]")) return;
       const renderer = capture.desktop?.vscode;
       const interactionMesh = interactionMeshRef.current;
@@ -583,8 +585,8 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
         !interactionMesh ||
         !capture.ready ||
         returnBridgeRef.current !== null ||
-        desktopController.activeApp !== "vscode" ||
-        desktopController.runtimes.vscode.state !== "open"
+        !desktopController.activeApp ||
+        desktopController.runtimes[desktopController.activeApp].state !== "open"
       ) {
         return;
       }
@@ -615,19 +617,24 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       return { renderer, x, y, scale };
     };
     const onWheel = (event: WheelEvent) => {
-      const point = editorPoint(event);
+      const point = screenPoint(event);
       if (!point) return;
       const { renderer, x, y } = point;
-      if (!handleVSCodeWheel(renderer, x, y, event.deltaX, event.deltaY)) return;
+      const app = desktopController.activeApp;
+      if (isCanvasApp(app)) {
+        const distance = event.deltaY * (event.deltaMode === 1 ? 18 : event.deltaMode === 2 ? size.height : 1);
+        if (!capture.desktop?.apps.wheel(app, x, y, distance)) return;
+      } else if (app !== "vscode" || !handleVSCodeWheel(renderer, x, y, event.deltaX, event.deltaY)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
     };
-    let pan: (NonNullable<ReturnType<typeof editorPoint>> & { lastY: number }) | undefined;
+    let pan: (NonNullable<ReturnType<typeof screenPoint>> & { lastY: number }) | undefined;
     const touchStart = (event: TouchEvent) => {
       pan = undefined;
       if (!portrait || event.touches.length !== 1) return;
       const touch = event.touches[0];
-      const point = editorPoint(touch);
+      if (desktopController.activeApp !== "vscode") return;
+      const point = screenPoint(touch);
       if (!point || point.y < point.renderer.layout.chromeHeight) return;
       pan = { ...point, lastY: touch.clientY };
     };
@@ -659,16 +666,16 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       window.removeEventListener("touchend", touchEnd, true);
       window.removeEventListener("touchcancel", touchEnd, true);
     };
-  }, [camera, capture, monitorLocked, desktopController, gl, mapContentUv, monitorState, portrait, surfaceGroupRef]);
+  }, [camera, capture, monitorLocked, desktopController, gl, mapContentUv, monitorState, portrait, surfaceGroupRef, size.height]);
 
   const getWindowGroup = (appId: WindowAppId) =>
-    appId === "safari" ? windowGroupRef.current : vscodeWindowGroupRef.current;
+    appId === "safari" ? windowGroupRef.current : appWindowGroupRef.current;
 
   const getWindowGenie = (appId: WindowAppId) =>
-    appId === "safari" ? genieUniforms : vscodeGenieUniforms;
+    appId === "safari" ? genieUniforms : appGenieUniforms;
 
   const getWindowDockIndex = (appId: WindowAppId) =>
-    Math.max(0, capture.desktop?.dock.layout.apps.findIndex(app => app.id === appId) ?? 0);
+    Math.max(0, capture.desktop?.dock.layout.apps.findIndex(app => app.id === windowDockId(appId)) ?? 0);
 
   const startSourceLoad = () => {
     if (sourceLoadStartedRef.current) return;
@@ -695,9 +702,10 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     canPresent: (appId) => Boolean(
       capture.desktop?.layout && capture.desktop?.dock && getWindowGroup(appId),
     ),
-    isVisible: (appId) => getWindowGroup(appId)?.visible === true,
+    isVisible: (appId) => (appId === "safari" || appLayer.current === appId) && getWindowGroup(appId)?.visible === true,
     prepareAnimation: (appId) => {
-      const layout = appId === "vscode" ? capture.desktop?.editorLayout : capture.desktop?.layout;
+      const layout = isCanvasApp(appId) ? capture.desktop?.apps.layout :
+        appId === "vscode" ? capture.desktop?.editorLayout : capture.desktop?.layout;
       const dock = capture.desktop?.dock;
       if (!layout || !dock) return;
       configureGenieGeometry(
@@ -710,6 +718,10 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       );
     },
     present: (appId, amount, visible, reducedMotion) => {
+      if (appId !== "safari") {
+        if (!visible && appLayer.current !== appId) return;
+        appLayer.current = visible ? appId : null;
+      }
       setGeniePresentation(getWindowGenie(appId), amount, reducedMotion);
       const group = getWindowGroup(appId);
       if (group) group.visible = visible;
@@ -724,7 +736,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     if (layout && dock) {
       updateDockRenderer(dock, desktop.dockMagnification, null, false, 1);
       desktopPresentation.prepareAnimation("safari");
-      desktopPresentation.prepareAnimation("vscode");
+      if (logicalBridge.sourceApp) desktopPresentation.prepareAnimation(logicalBridge.sourceApp);
     }
     return logicalBridge;
   };
@@ -743,7 +755,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     if (dockRenderer) {
       setDockAppRunning(
         dockRenderer,
-        appId,
+        windowDockId(appId),
         1 + desktop.dockMagnification,
       );
     }
@@ -761,7 +773,10 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const commands: Partial<Record<string, (delta: number) => void>> = {
     gaming: delta => { if (delta <= CONFIG.monitor.TAP_SLOP) gaming.launch(); },
     clips: () => playClips(true),
-    safari: () => switchToApp("safari"),
+    finder: () => switchToApp("finder"),
+    safari: () => switchToApp("reader"),
+    mail: () => switchToApp("mail"),
+    music: () => switchToApp("music"),
     vscode: () => switchToApp("vscode"),
   };
 
@@ -775,7 +790,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     }
     if (action === "Toggle Theme") setTheme(theme === "Light" ? "Dark" : "Light");
     if (action === "Game results") gaming.toggleOutcome(!gaming.resultsEnabled);
-    if (action === "Close Folio-2026") closeWindow("safari");
+    if (action === "Close Folio-2026") closeWindow(desktopController.activeApp === "reader" ? "reader" : "safari");
   };
 
   const placeSurface = (surface: THREE.Group, transform: { scale: number; y: number }, reveal: number) => {
@@ -826,10 +841,10 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       framing.current.zoom = 1;
     } else if (!gaming.session && portrait && (switchedLayout || previousReveal === null || returnedToPage)) {
       if (monitorState.lineInput === "B") playClips(false);
-      closeWindow("vscode");
+      if (desktopController.secondary) closeWindow(desktopController.secondary);
       closeWindow("safari");
     } else if (!gaming.session && switchedLayout && !portrait && (scrollReveal <= breakpoint || !desktopController.activeApp)) {
-      desktopController.commitReturn("vscode", prefersReducedMotion, desktopPresentation);
+      desktopController.commitReturn(desktopController.secondary, prefersReducedMotion, desktopPresentation);
     }
 
     if (!gaming.session && !phoneReveal && !bridge) {
@@ -1051,6 +1066,14 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       updateToolbarRenderer(toolbarRenderer, pointerX, pointerY, gaming.status,
         activeFocus?.kind === "menu" || activeFocus?.kind === "safari" ? activeFocus : undefined, gaming.resultsEnabled);
     }
+    const layer = appLayer.current;
+    if (appMaterialRef.current && layer) {
+      const shown = desktopController.runtimes[layer].state === "open" && !toolbarRenderer?.menuType;
+      const activeMap = isCanvasApp(layer)
+        ? capture.desktop.apps.render(layer, shown ? pointerX : null, shown ? pointerY : null, activeFocus)
+        : capture.desktop.vscode.texture;
+      appMaterialRef.current.uniforms.u_texture.value = activeMap;
+    }
     const vscodeRenderer = capture.desktop?.vscode;
     if (vscodeRenderer) {
       updateVSCodeHover(
@@ -1195,7 +1218,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     );
     if (capture.ready) return;
     if (
-      !chromeMaterialRef.current || !vscodeMaterialRef.current ||
+      !chromeMaterialRef.current || !appMaterialRef.current ||
       !dockMaterialRef.current || !toolbarMaterialRef.current
     ) return;
     const textures = capture.createDesktop(desktop, { width: planeWidth, height: planeHeight }, sourceManifestRef.current);
@@ -1214,7 +1237,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       transform,
     } = textures;
     chromeMaterialRef.current.uniforms.u_texture.value = chromeTexture;
-    vscodeMaterialRef.current.uniforms.u_texture.value = vscodeRenderer.texture;
+    appMaterialRef.current.uniforms.u_texture.value = vscodeRenderer.texture;
     dockMaterialRef.current.map = dockRenderer.texture;
     dockMaterialRef.current.needsUpdate = true;
     toolbarMaterialRef.current.map = toolbarRenderer.texture;
@@ -1228,7 +1251,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       getWindowDockIndex("safari"),
     );
     configureGenieGeometry(
-      vscodeGenieUniforms,
+      appGenieUniforms,
       textures.editorLayout,
       dockRenderer,
       planeWidth,
@@ -1264,7 +1287,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
         revealProgressRef.current < CONFIG.workstation.GENIE_MINIMIZE_AT || loopProgressRef.current ||
         isCaseStudyActive() || returnBridgeRef.current || !wallpaperSettled.current ||
         desktopController.activeApp || desktopController.pendingApp ||
-        windowGroupRef.current?.visible || vscodeWindowGroupRef.current?.visible ||
+        windowGroupRef.current?.visible || appWindowGroupRef.current?.visible ||
         !monitorState.power || monitorState.syncExternal || monitorState.inputMode !== "LINE" ||
         monitorState.lineInput !== "A") return;
     redraw.prepare(surface, textures.dock.texture, textures.toolbar.texture, monitorState, textures.dock.heightRatio);
@@ -1392,6 +1415,24 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     if (desktopController.runtimes.safari.animation) return;
 
     const activeApp = desktopController.activeApp;
+    if (isCanvasApp(activeApp)) {
+      event.stopPropagation();
+      if (desktopController.runtimes[activeApp].state !== "open" || !capture.desktop) return;
+      const surface = capture.desktop.apps;
+      const id = surface.hit(pointerX, pointerY);
+      if (id === "close") closeWindow(activeApp);
+      else if (id === "minimize") animateWindowTo(activeApp, 1);
+      else if (id) {
+        const element = desktopHost.current?.querySelector<HTMLElement>('[data-crt-item="' + id + '"]');
+        if ((id === "subject" || id === "body") && (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
+          element.focus({ preventScroll: true });
+          const index = surface.indexAt(id, pointerX, pointerY);
+          element.setSelectionRange(index, index);
+          capture.apps.updateField(id, element.value, index, index);
+        } else element?.click();
+      }
+      return;
+    }
     const browserLayout = activeApp === "vscode" ? capture.desktop?.editorLayout : capture.desktop?.layout;
     const activeGroup = activeApp ? getWindowGroup(activeApp) : null;
     const windowIsVisible = activeGroup?.visible === true;
@@ -1499,6 +1540,10 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       <MonitorKeyboard framing={framing} portrait={portrait} panelHost={panelHost} monitor={monitorState}
         desktop={desktopController} capture={capture} sources={sourceManifestRef} playClips={playClips}
         host={desktopHost} focusRef={keyboardFocus} commands={commands} runAction={runAction}
+        openSection={(section, keyboard) => {
+          focusMonitor(false);
+          journey?.openSection?.(section, keyboard);
+        }}
         minimize={app => animateWindowTo(app, 1)} close={closeWindow} onSignal={syncPlayStationSignal}
         controlsScale={desktop.safariControlsScale} />
       <group ref={pageGroupRef}>
@@ -1562,14 +1607,14 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
             <primitive object={pageAberrationMaterial} attach="material" />
           </mesh>
         </group>
-        <group ref={vscodeWindowGroupRef} visible={false}>
+        <group ref={appWindowGroupRef} visible={false}>
           <mesh
             geometry={desktopGeometry}
             renderOrder={portrait ? 14 : 11}
             frustumCulled={false}
             raycast={() => null}
           >
-            <primitive object={vscodeWindowMaterial} attach="material" />
+            <primitive object={appWindowMaterial} attach="material" />
           </mesh>
         </group>
         {portrait && <MonitorLogin framing={framing} geometry={desktopGeometry} />}

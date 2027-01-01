@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
-import { WorkstationDesktop, type DesktopPresentation, type DesktopReturn, type WindowAppId } from "@/lib/workstationDesktop";
+import { WorkstationDesktop, windowRecord, type DesktopPresentation, type DesktopReturn, type WindowAppId } from "@/lib/workstationDesktop";
 
 export default function DesktopFixture() {
   const controller = useMemo(() => new WorkstationDesktop(), []);
@@ -10,7 +10,7 @@ export default function DesktopFixture() {
   const safari = useRef<HTMLDivElement>(null);
   const vscode = useRef<HTMLDivElement>(null);
   const bridge = useRef<DesktopReturn | null>(null);
-  const visible = useRef({ safari: true, vscode: false });
+  const visible = useRef(windowRecord(app => app === "safari"));
   const reducedMotion = usePrefersReducedMotion();
   const presentation = useMemo<DesktopPresentation>(() => ({
     canPresent: app => Boolean(app === "safari" ? safari.current : vscode.current),
@@ -19,7 +19,7 @@ export default function DesktopFixture() {
     present: (app, amount, shown) => {
       const element = app === "safari" ? safari.current : vscode.current;
       visible.current[app] = shown;
-      if (!element) return;
+      if (!element || (app !== "safari" && app !== "vscode")) return;
       element.hidden = !shown;
       element.style.transform = `translateY(${amount * 250}px) scale(${1 - amount * 0.9})`;
     },

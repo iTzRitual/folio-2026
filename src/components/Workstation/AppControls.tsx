@@ -1,0 +1,127 @@
+import { useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from "react";
+import { CRT_APPS } from "@/config/crtApps";
+import type { DetailsSectionKey } from "@/data/detailsContent";
+import type { DesktopFocus } from "@/lib/desktopFocus";
+import { draftUrl, type AppItem, type AppSession, type CanvasApp, type Field } from "@/lib/crtApps/state";
+import { musicPicks } from "@/lib/crtApps/music";
+import { readerItems, readerText } from "@/lib/crtApps/safari";
+
+type Props = {
+  app: CanvasApp;
+  session: AppSession;
+  focusRef: RefObject<DesktopFocus | null>;
+  openSection: (section: DetailsSectionKey, keyboard: boolean) => void;
+};
+
+function MailFields({ session, focusRef }: Pick<Props, "session" | "focusRef">) {
+  const { mail } = session;
+  const [error, setError] = useState(mail.error);
+  const fields = useRef<HTMLFormElement>(null);
+  const update = (field: Field, target: HTMLInputElement | HTMLTextAreaElement) => {
+    session.updateField(field, target.value, target.selectionStart ?? 0, target.selectionEnd ?? 0);
+    setError(mail.error);
+  };
+  const entry = (field: Field) => {
+    const sync = (event: FormEvent<HTMLInputElement | HTMLTextAreaElement>) => update(field, event.currentTarget);
+    return {
+      required: true,
+      name: field,
+      "data-crt-item": field,
+      "aria-invalid": error === field || undefined,
+      "aria-label": field === "body" ? "Message" : "Subject",
+      defaultValue: mail[field],
+      onInput: sync,
+      onSelect: sync,
+      onFocus: (event: FormEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        focusRef.current = { kind: "app", id: field };
+        sync(event);
+      },
+    };
+  };
+  return <form ref={fields} aria-label={"New message to " + mail.to} noValidate
+    onKeyDown={event => {
+      if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+      if (event.metaKey || event.ctrlKey) {
+        event.preventDefault();
+        event.currentTarget.requestSubmit();
+      } else if (event.target instanceof HTMLInputElement) {
+        event.preventDefault();
+        event.currentTarget.querySelector("textarea")?.focus({ preventScroll: true });
+      }
+    }}
+    onSubmit={event => {
+      event.preventDefault();
+      const invalid = session.validate();
+      setError(invalid);
+      if (invalid) {
+        fields.current?.querySelector<HTMLElement>('[name="' + invalid + '"]')?.focus({ preventScroll: true });
+        return;
+      }
+      const url = draftUrl(mail.subject, mail.body);
+      if (url) window.location.href = url;
+    }}>
+    <input type="text" maxLength={CRT_APPS.mail.subjectLength} {...entry("subject")} />
+    <textarea wrap="off" maxLength={CRT_APPS.mail.bodyLength} {...entry("body")} />
+    <button type="submit" data-crt-item="send" onFocus={() => { focusRef.current = { kind: "app", id: "send" }; }}>
+      Open draft in your mail app
+    </button>
+    <div role="alert">{error === "subject" ? "Enter a subject." : error === "body" ? "Enter a message." : ""}</div>
+  </form>;
+}
+
+export function AppControls({ app, session, focusRef, openSection }: Props) {
+  const group = useRef<HTMLDivElement>(null);
+  const pending = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!pending.current) return;
+    group.current?.querySelector<HTMLElement>('[data-crt-item="' + pending.current + '"]')?.focus({ preventScroll: true });
+    pending.current = null;
+  });
+  if (app === "mail") return <MailFields session={session} focusRef={focusRef} />;
+  if (app === "music") return <>
+    <h3>Top 5 Artists</h3>
+    <ol>{musicPicks.artists.map(artist => <li key={artist.name}>{artist.name}</li>)}</ol>
+    <h3>Top 5 Songs</h3>
+    <ol>{musicPicks.songs.map(song => <li key={song.title}>{song.title} by {song.artist}</li>)}</ol>
+    <h3>My Song of the Month</h3>
+    <p>{musicPicks.month.title} by {musicPicks.month.artist}</p>
+  </>;
+  const items: readonly AppItem[] = app === "finder" ? session.files : readerItems(session.section);
+  return <div ref={group} onKeyDown={event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (app === "reader" && ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(event.key)) {
+      event.preventDefault();
+      session.turn(event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1);
+      const id = "section-" + session.section;
+      group.current?.querySelector<HTMLElement>('[data-crt-item="' + id + '"]')?.focus({ preventScroll: true });
+    } else if (app === "finder" && event.key === "Backspace") {
+      event.preventDefault();
+      group.current?.querySelector<HTMLElement>('[data-crt-item="back"]')?.click();
+    }
+  }}>
+    {items.map(item => {
+      const props = {
+        "data-crt-item": item.id,
+        onFocus: () => { focusRef.current = { kind: "app", id: item.id }; },
+      };
+      if (item.href) return <a key={item.id} {...props} href={item.href} target="_blank" rel="noopener noreferrer">{item.label}</a>;
+      const pressed = item.section && item.id.startsWith("section-") ? item.section === session.section
+        : item.folder && item.id !== "back" ? session.folder === item.folder : undefined;
+      return <button key={item.id} {...props} type="button" aria-pressed={pressed} onClick={event => {
+        const keyboard = event.currentTarget.matches(":focus-visible");
+        if (item.id === "read") openSection(session.section, keyboard);
+        if (item.folder && item.folder !== session.folder) {
+          if (keyboard && (item.id.startsWith("file-") || item.id === "back")) pending.current = "file-" + item.folder.split(":")[0] + "-0";
+          session.openFolder(item.folder);
+        }
+        if (item.section && item.section !== session.section) {
+          if (keyboard) pending.current = "section-" + item.section;
+          session.read(item.section);
+        }
+      }}>{item.label}</button>;
+    })}
+    {app === "reader" && <div aria-live="polite">
+      {readerText(session.section).map(text => <p key={text}>{text}</p>)}
+    </div>}
+  </div>;
+}

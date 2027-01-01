@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import "./check-crt-apps";
 import { CONFIG } from "@/config/constants";
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Vector3 } from "three";
 import { actionProjection } from "@/components/Workstation/actionProjection";
@@ -6,7 +7,7 @@ import { workstationReveal } from "@/lib/phoneReveal";
 import { createHintHistory, createScanClock } from "@/lib/sceneHints";
 import { SCENE_HINTS, sceneTargets } from "@/config/sceneHints";
 import { makeSurface, maskColors, newMasks } from "@/components/Workstation/Discovery/surface";
-import { WorkstationDesktop, type DesktopPresentation, type WindowAppId } from "@/lib/workstationDesktop";
+import { WorkstationDesktop, windowRecord, type DesktopPresentation, type WindowAppId } from "@/lib/workstationDesktop";
 
 {
   const room = new Group();
@@ -37,10 +38,14 @@ import { WorkstationDesktop, type DesktopPresentation, type WindowAppId } from "
   material.dispose();
 }
 
+function visibleWindow(visible: WindowAppId | null) {
+  return windowRecord(app => app === visible);
+}
+
 function fixture() {
   const desktop = new WorkstationDesktop();
-  const visible = { safari: true, vscode: false };
-  const amounts = { safari: 0, vscode: 0 };
+  const visible = visibleWindow("safari");
+  const amounts = windowRecord(() => 0);
   const prepared: WindowAppId[] = [];
   let available = true;
   const presentation: DesktopPresentation = {
@@ -55,6 +60,32 @@ function fixture() {
   return { desktop, visible, amounts, prepared, presentation, advance, unavailable: () => { available = false; } };
 }
 
+for (const reduced of [true, false]) {
+  const { desktop, presentation, visible, advance } = fixture();
+  for (const app of ["finder", "music", "mail", "vscode", "reader", "music", "finder", "mail"] as const) {
+    desktop.switchTo(app, reduced, presentation);
+    advance(2, 60, reduced);
+    assert.deepEqual(visible, visibleWindow(app));
+    assert.equal(desktop.secondary, app);
+    const original = desktop.snapshot(presentation);
+    const bridge = desktop.beginReturn(reduced, presentation);
+    assert.equal(bridge?.sourceApp, app);
+    desktop.restore(original, reduced, presentation);
+    assert.deepEqual(desktop.snapshot(presentation), original);
+    desktop.animateTo(app, 1, reduced, presentation);
+    assert.equal(desktop.animating, true);
+    advance(2, 60, reduced);
+    assert.deepEqual(visible, visibleWindow(null));
+    desktop.switchTo(app, reduced, presentation);
+    advance(2, 60, reduced);
+    assert.deepEqual(visible, visibleWindow(app));
+    assert.equal(desktop.animating, false);
+  }
+  desktop.syncSafariReveal(0, reduced, presentation);
+  assert.deepEqual(visible, visibleWindow("safari"));
+  assert.equal(desktop.runtimes.mail.state, "minimized");
+}
+
 for (const fps of [30, 60, 120]) {
   const f = fixture();
   f.desktop.switchTo("vscode", false, f.presentation);
@@ -64,12 +95,12 @@ for (const fps of [30, 60, 120]) {
   f.advance(2, fps);
   assert.equal(f.desktop.activeApp, "vscode");
   assert.equal(f.desktop.pendingApp, null);
-  assert.deepEqual(f.visible, { safari: false, vscode: true });
+  assert.deepEqual(f.visible, visibleWindow("vscode"));
   assert.equal(f.desktop.runtimes.safari.state, "minimized");
   f.desktop.switchTo("safari", false, f.presentation);
   f.advance(2, fps);
   assert.equal(f.desktop.activeApp, "safari");
-  assert.deepEqual(f.visible, { safari: true, vscode: false });
+  assert.deepEqual(f.visible, visibleWindow("safari"));
   assert.equal(f.amounts.safari, 0);
   assert.equal(f.amounts.vscode, 1);
 }
@@ -135,7 +166,7 @@ for (const reduced of [false, true]) {
   f.desktop.commitReturn(bridge.sourceApp, reduced, f.presentation);
   assert.equal(f.desktop.activeApp, "safari");
   assert.equal(f.desktop.pendingApp, null);
-  assert.deepEqual(f.visible, { safari: true, vscode: false });
+  assert.deepEqual(f.visible, visibleWindow("safari"));
   assert.equal(f.desktop.runtimes.vscode.state, "minimized");
   f.advance(2, 60, reduced);
   assert.equal(f.desktop.activeApp, "safari");
@@ -206,7 +237,7 @@ for (const fps of [30, 60, 120]) {
   for (const f of [held, moving]) {
     assert.deepEqual(f.prepared, ["safari"]);
     assert.equal(f.desktop.activeApp, null);
-    assert.deepEqual(f.visible, { safari: false, vscode: false });
+    assert.deepEqual(f.visible, visibleWindow(null));
     f.reveal(restore + 0.001);
     assert.equal(f.desktop.runtimes.safari.state, "minimized");
     f.reveal(restore);
@@ -214,7 +245,7 @@ for (const fps of [30, 60, 120]) {
     f.advance(restoreDuration, fps);
     assert.equal(f.desktop.activeApp, "safari");
     assert.equal(f.amounts.safari, 0);
-    assert.deepEqual(f.visible, { safari: true, vscode: false });
+    assert.deepEqual(f.visible, visibleWindow("safari"));
   }
 }
 
@@ -262,7 +293,7 @@ for (const destination of [bridge, 0.02, 0]) {
   unavailable();
   desktop.commitReturn("vscode", true, presentation);
   reveal(1, true);
-  assert.deepEqual(visible, { safari: false, vscode: false });
+  assert.deepEqual(visible, visibleWindow(null));
   assert.equal(desktop.activeApp, null);
   assert.deepEqual(prepared, []);
   reveal(0, true);
@@ -290,12 +321,12 @@ for (const destination of [bridge, 0.02, 0]) {
   reveal(1);
   advance();
   assert.equal(desktop.activeApp, "vscode");
-  assert.deepEqual(visible, { safari: false, vscode: true });
+  assert.deepEqual(visible, visibleWindow("vscode"));
   desktop.close("vscode", presentation);
   reveal(restore);
-  assert.deepEqual(visible, { safari: false, vscode: false });
+  assert.deepEqual(visible, visibleWindow(null));
   reveal(0);
-  assert.deepEqual(visible, { safari: true, vscode: false });
+  assert.deepEqual(visible, visibleWindow("safari"));
 
   reveal(1);
   advance();
@@ -304,11 +335,11 @@ for (const destination of [bridge, 0.02, 0]) {
   assert.ok(returning && returning.sourceApp === "vscode");
   desktop.restore(returning.snapshot, false, presentation);
   reveal(1);
-  assert.deepEqual(visible, { safari: false, vscode: true });
+  assert.deepEqual(visible, visibleWindow("vscode"));
   reveal(0);
-  assert.deepEqual(visible, { safari: true, vscode: false });
+  assert.deepEqual(visible, visibleWindow("safari"));
   reveal(bridge, true);
-  assert.deepEqual(visible, { safari: false, vscode: false });
+  assert.deepEqual(visible, visibleWindow(null));
   assert.equal(desktop.runtimes.safari.animation, null);
   reveal(0, true);
   assert.equal(desktop.beginReturn(false, presentation), null);

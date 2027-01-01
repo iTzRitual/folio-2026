@@ -1,3 +1,4 @@
+import type { DetailsSectionKey } from "@/data/detailsContent";
 import { createContext, type ReactNode, type RefObject } from "react";
 import type { BufferGeometry, Mesh, PerspectiveCamera, Texture } from "three";
 import type { getCRTReferenceFrame } from "@/lib/crtScreen";
@@ -9,6 +10,7 @@ import type { DebugSettings } from "@/config/debugSettings";
 
 export type Journey = {
   frame: (camera: PerspectiveCamera, crt: ReturnType<typeof getCRTReferenceFrame>, settings: DebugSettings, width: number, portrait: boolean, delta: number) => void;
+  openSection?: (section: DetailsSectionKey, keyboard: boolean) => void;
   visit?: (stage: "bio" | "desk" | "cv" | "home", immediate?: boolean) => void;
   deskLock?: RefObject<RootScrollLockLease | null>;
   contact?: {

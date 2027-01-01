@@ -23,6 +23,8 @@ import {
   type PageUvBounds,
   type ToolbarRenderer,
 } from "@/lib/virtualDesktop";
+import { AppRenderer } from "@/lib/crtApps/renderer";
+import { AppSession } from "@/lib/crtApps/state";
 import { HEADER_LAYER } from "../Effects/HeaderExclusionEffect";
 import { THEME_SWEEP_LAYER } from "../ThemeSweep";
 
@@ -31,6 +33,7 @@ type DesktopTextures = {
   dock: DockRenderer;
   toolbar: ToolbarRenderer;
   vscode: VSCodeRenderer;
+  apps: AppRenderer;
   mask: THREE.CanvasTexture;
   layout: ReturnType<typeof getBrowserLayout>;
   editorLayout: ReturnType<typeof getBrowserLayout>;
@@ -39,6 +42,7 @@ type DesktopTextures = {
 };
 
 export class PortfolioCapture {
+  readonly apps = new AppSession();
   private pageTarget: THREE.WebGLRenderTarget | null = null;
   private textures: DesktopTextures | null = null;
   private savedSession: VSCodeSessionSnapshot | null = null;
@@ -155,7 +159,8 @@ export class PortfolioCapture {
       const contentWidth = plane.width * layout.width / width;
       const contentCenterY = plane.height * (0.5 - (layout.y + layout.chromeHeight + layout.contentHeight / 2) / height);
       const scale = restHeight * this.camera.aspect / contentWidth;
-      this.textures = { chrome, dock, toolbar, vscode, mask, layout, editorLayout, bounds, transform: { scale, y: -contentCenterY * scale } };
+      const apps = new AppRenderer(dock.screen, dock.layout.safeTop, this.apps);
+      this.textures = { chrome, dock, toolbar, vscode, apps, mask, layout, editorLayout, bounds, transform: { scale, y: -contentCenterY * scale } };
       pending.length = 0;
       return this.textures;
     } finally {
@@ -166,6 +171,7 @@ export class PortfolioCapture {
   reset() {
     if (this.textures) {
       const { chrome, dock, toolbar, vscode, mask } = this.textures;
+      this.textures.apps.dispose();
       this.savedSession = captureVSCodeSession(vscode);
       this.textures = null;
       for (const texture of [chrome, dock.texture, toolbar.texture, vscode.texture, mask]) texture.dispose();

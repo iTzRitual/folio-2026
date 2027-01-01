@@ -21,7 +21,7 @@ export const DOCK_APPS: DockApp[] = [
   { id: "codex", label: "Codex", icon: "codex", isRunning: false },
   { id: "gaming", label: "Gaming", icon: "gaming", isRunning: false },
   { id: "notes", label: "Notes — About me", icon: "notes", isRunning: false },
-  { id: "music", label: "Music", icon: "music", isRunning: false },
+  { id: "music", label: "Apple Music", icon: "music", isRunning: false },
   { id: "mail", label: "Mail — Contact", icon: "mail", isRunning: false },
 ];
 
@@ -362,6 +362,29 @@ function drawDockTooltip(
   context.restore();
 }
 
+const iconImages = new Map<string, HTMLImageElement>();
+
+function loadDockArtwork(renderer: DockRenderer, activeScale: number) {
+  if (typeof Image === "undefined") return;
+  const pending: HTMLImageElement[] = [];
+  const refresh = () => redrawDockRenderer(renderer, activeScale);
+  for (const name of ["finder", "music", "mail"]) {
+    let image = iconImages.get(name);
+    if (!image) {
+      image = new Image();
+      image.decoding = "async";
+      image.src = "/media/workstation/" + name + "-icon.png";
+      iconImages.set(name, image);
+    }
+    if (image.complete) continue;
+    pending.push(image);
+    image.addEventListener("load", refresh, { once: true });
+  }
+  if (pending.length) renderer.texture.addEventListener("dispose", () => {
+    for (const image of pending) image.removeEventListener("load", refresh);
+  });
+}
+
 function drawDockAppIcon(
   context: CanvasRenderingContext2D,
   app: DockApp,
@@ -375,6 +398,16 @@ function drawDockAppIcon(
   context.beginPath();
   context.roundRect(item.x, item.y, item.width, item.height, radius);
   context.clip();
+
+  const artwork = iconImages.get(app.icon);
+  if (artwork?.complete && artwork.naturalWidth) {
+    const inset = app.icon === "finder" ? 25 : 0;
+    context.imageSmoothingQuality = "high";
+    context.drawImage(artwork, inset, inset, artwork.naturalWidth - 2 * inset, artwork.naturalHeight - 2 * inset,
+      item.x, item.y, item.width, item.height);
+    context.restore();
+    return;
+  }
 
   if (app.icon === "finder") {
     const gradient = context.createLinearGradient(item.x, item.y, item.x, item.y + item.height);
@@ -1017,6 +1050,7 @@ export function createDockRenderer({
     hoveredIndex: null,
   };
 
+  if (!tuning.compact) loadDockArtwork(renderer, 1 + tuning.dockMagnification);
   drawDock(context, layout, renderer.scales, renderer.x, renderer.width, null, 1);
   return renderer;
 }

@@ -48,9 +48,10 @@ export function ContactLinks({ contact, phoneLock, visit }: {
   </>;
 }
 
-export function RecordContact({ children, stop, lenisRef, showCamera, loopEnabled, ready }: {
+export function RecordContact({ children, openSection, stop, lenisRef, showCamera, loopEnabled, ready }: {
   children: ReactNode;
   stop: DeskStop;
+  openSection: NonNullable<Journey["openSection"]>;
   lenisRef: RefObject<LenisRef | null>;
   showCamera: boolean;
   ready: boolean;
@@ -80,7 +81,7 @@ export function RecordContact({ children, stop, lenisRef, showCamera, loopEnable
       moveScene(lenis, stops, stage, MIN_SECONDS + TRAVEL_SECONDS);
     } else moveScene(lenis, stops, stage);
   }, [reduced, lenisRef]);
-  const value = useMemo(() => ({ ...journey, visit, deskLock }), [journey, visit]);
+  const value = useMemo(() => ({ ...journey, visit, deskLock, openSection }), [journey, visit, openSection]);
   const onScroll = useCallback<DeskStop["nativeScroll"]>(lenis => {
     stop.nativeScroll(lenis);
     const scene = room.current;

@@ -98,7 +98,7 @@ function Portfolio({ Scene = DynamicScene }: { Scene?: typeof DynamicScene }) {
         const desk = createDeskStop();
         return Scene === StudioScene ? withHeroArrival(desk) : desk;
     }, [Scene]);
-    const { lenisRef, overflowViewports } = usePageScrollRuntime({
+    const { lenisRef, overflowViewports, openSection } = usePageScrollRuntime({
         enabled: !rendererFailed,
         loopEnabled,
         onLoopFrame: stop.afterScroll,
@@ -185,7 +185,7 @@ function Portfolio({ Scene = DynamicScene }: { Scene?: typeof DynamicScene }) {
                     overflowViewports={overflowViewports}
                 />
             )}
-            <RecordContact loopEnabled={loopEnabled} stop={stop} lenisRef={lenisRef} ready={removeLoader} showCamera={isDebug && removeLoader}>
+            <RecordContact openSection={openSection} loopEnabled={loopEnabled} stop={stop} lenisRef={lenisRef} ready={removeLoader} showCamera={isDebug && removeLoader}>
                 {page}
             </RecordContact>
         </>

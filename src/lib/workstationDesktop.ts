@@ -1,6 +1,19 @@
 import { CONFIG } from "@/config/constants";
 
-export type WindowAppId = "safari" | "vscode";
+export const WINDOW_APPS = ["safari", "vscode", "finder", "music", "mail", "reader"] as const;
+export type WindowAppId = typeof WINDOW_APPS[number];
+
+export function windowDockId(app: WindowAppId) {
+  return app === "reader" ? "safari" : app;
+}
+
+export function isWindowApp(id: string): id is WindowAppId {
+  return WINDOW_APPS.some(app => app === id);
+}
+
+export function windowRecord<T>(value: (app: WindowAppId) => T): Record<WindowAppId, T> {
+  return Object.fromEntries(WINDOW_APPS.map(id => [id, value(id)])) as Record<WindowAppId, T>;
+}
 
 type WindowAnimation = {
   from: number;
@@ -41,17 +54,15 @@ export type DesktopReturn = {
   readonly safariStartAmount: number;
 };
 
-const APPS = ["safari", "vscode"] as const;
 const cloneRuntime = (runtime: RuntimeView): WindowRuntime => ({
   ...runtime,
   animation: runtime.animation ? { ...runtime.animation } : null,
 });
 
 export class WorkstationDesktop {
-  private windows: Record<WindowAppId, WindowRuntime> = {
-    safari: { state: "open", amount: 0, animation: null },
-    vscode: { state: "closed", amount: 0, animation: null },
-  };
+  private windows = windowRecord<WindowRuntime>(app => ({
+    state: app === "safari" ? "open" : "closed", amount: 0, animation: null,
+  }));
   private active: WindowAppId | null = "safari";
   private pending: WindowAppId | null = null;
   private userControlled = false;
@@ -68,14 +79,21 @@ export class WorkstationDesktop {
     return this.pending;
   }
 
+  get animating() {
+    return !!this.active && this.windows[this.active].animation !== null;
+  }
+
+  get secondary() {
+    return this.active !== "safari" ? this.active : null;
+  }
+
   syncSafariReveal(reveal: number, reducedMotion: boolean, presentation: DesktopPresentation) {
     const { BROWSER_REVEAL_START, GENIE_MINIMIZE_AT, GENIE_RESTORE_AT, RETURN_BRIDGE_REVEAL_BREAKPOINT } = CONFIG.workstation;
     const safari = this.windows.safari;
     const returningToPage = !this.userControlled && reveal <= RETURN_BRIDGE_REVEAL_BREAKPOINT;
     if (returningToPage || reveal < BROWSER_REVEAL_START) {
       if (this.userControlled || safari.state !== "open") {
-        const source = this.windows.vscode.state === "closed" ? null : "vscode";
-        this.commitReturn(source, reducedMotion, presentation);
+        this.commitReturn(this.secondary, reducedMotion, presentation);
       }
       return;
     }
@@ -169,7 +187,7 @@ export class WorkstationDesktop {
   }
 
   update(delta: number, reducedMotion: boolean, presentation: DesktopPresentation) {
-    for (const app of APPS) {
+    for (const app of WINDOW_APPS) {
       const runtime = this.windows[app];
       const animation = runtime.animation;
       if (!animation) continue;
@@ -195,8 +213,8 @@ export class WorkstationDesktop {
 
   snapshot(presentation: DesktopPresentation): DesktopSnapshot {
     return {
-      windows: { safari: cloneRuntime(this.windows.safari), vscode: cloneRuntime(this.windows.vscode) },
-      visible: { safari: presentation.isVisible("safari"), vscode: presentation.isVisible("vscode") },
+      windows: windowRecord(app => cloneRuntime(this.windows[app])),
+      visible: windowRecord(app => presentation.isVisible(app)),
       activeApp: this.active,
       pendingApp: this.pending,
       userControlled: this.userControlled,
@@ -206,11 +224,9 @@ export class WorkstationDesktop {
   beginReturn(reducedMotion: boolean, presentation: DesktopPresentation): DesktopReturn | null {
     if (!this.userControlled) return null;
     const safari = this.windows.safari;
-    const vscode = this.windows.vscode;
-    const vscodeVisible = presentation.isVisible("vscode") && vscode.state !== "closed" && vscode.state !== "minimized";
-    const active = vscodeVisible ? "vscode" : this.active;
+    const active = this.active;
     if (active === "safari" && safari.state === "open" && presentation.isVisible("safari")) return null;
-    const sourceApp = active === "vscode" ? active : null;
+    const sourceApp = this.secondary && presentation.isVisible(this.secondary) ? this.secondary : null;
     const result: DesktopReturn = {
       snapshot: this.snapshot(presentation),
       sourceApp,
@@ -227,11 +243,11 @@ export class WorkstationDesktop {
   }
 
   restore(snapshot: DesktopSnapshot, reducedMotion: boolean, presentation: DesktopPresentation) {
-    this.windows = { safari: cloneRuntime(snapshot.windows.safari), vscode: cloneRuntime(snapshot.windows.vscode) };
+    this.windows = windowRecord(app => cloneRuntime(snapshot.windows[app]));
     this.active = snapshot.activeApp;
     this.pending = snapshot.pendingApp;
     this.userControlled = snapshot.userControlled;
-    for (const app of APPS) presentation.present(app, this.windows[app].amount, snapshot.visible[app], reducedMotion);
+    for (const app of WINDOW_APPS) presentation.present(app, this.windows[app].amount, snapshot.visible[app], reducedMotion);
   }
 
   commitReturn(sourceApp: DesktopReturn["sourceApp"], reducedMotion: boolean, presentation: DesktopPresentation) {

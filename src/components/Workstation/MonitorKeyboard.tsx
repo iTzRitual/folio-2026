@@ -7,7 +7,10 @@ import { MONITOR_DEFAULTS, type MonitorState } from "@/lib/monitorState";
 import { rootScrollLock } from "@/lib/rootScrollLock";
 import type { SourceManifest } from "@/lib/sourceManifest";
 import { revealSourceFile, scrollSourceFile, type VSCodeRenderer } from "@/lib/vscodeRenderer";
-import type { WindowAppId, WorkstationDesktop } from "@/lib/workstationDesktop";
+import { isWindowApp, windowDockId, type WindowAppId, type WorkstationDesktop } from "@/lib/workstationDesktop";
+import type { DetailsSectionKey } from "@/data/detailsContent";
+import { appNames, isCanvasApp } from "@/lib/crtApps/state";
+import { AppControls } from "./AppControls";
 import type { PortfolioCapture } from "./PortfolioCapture";
 import { PanelKeyboard, usePanelFocus } from "./PanelKeyboard";
 import { DesktopMenu } from "./DesktopMenu";
@@ -34,6 +37,7 @@ type Props = {
   minimize: (app: WindowAppId) => void;
   close: (app: WindowAppId) => void;
   onSignal: () => void;
+  openSection: (section: DetailsSectionKey, keyboard: boolean) => void;
 };
 
 type View = {
@@ -44,6 +48,7 @@ type View = {
   monitor: MonitorState;
   results: boolean;
   app: WindowAppId | null;
+  version: number;
   editor?: VSCodeRenderer;
   path?: string | null;
   sources: SourceManifest | null;
@@ -110,7 +115,7 @@ function showingClips(monitor: MonitorState) {
   return monitor.inputMode === "LINE" && monitor.lineInput === "B";
 }
 
-function DesktopKeyboard({ view, framing, monitor: signal, focusRef, commands, controlsScale, runAction, playClips, minimize, close, portrait, source }: Props & {
+function DesktopKeyboard({ view, framing, monitor: signal, focusRef, commands, capture, openSection, controlsScale, runAction, playClips, minimize, close, portrait, source }: Props & {
   view: View;
   source: RefObject<HTMLButtonElement | null>;
 }) {
@@ -126,7 +131,7 @@ function DesktopKeyboard({ view, framing, monitor: signal, focusRef, commands, c
 
   const open = (id: string) => {
     if (!available(id)) return;
-    if (id === app) {
+    if (app && id === windowDockId(app)) {
       windowButtons.current?.querySelector("button")?.focus({ preventScroll: true });
       return;
     }
@@ -134,7 +139,7 @@ function DesktopKeyboard({ view, framing, monitor: signal, focusRef, commands, c
       source.current?.focus({ preventScroll: true });
       pending.current = { id: "dock:clips", from: document.activeElement };
     }
-    if (id === "safari" || id === "vscode") pending.current = { id, from: document.activeElement };
+    if (isWindowApp(id)) pending.current = { id: id === "safari" ? "reader" : id, from: document.activeElement };
     commands[id]?.(0);
   };
   const returnToDock = (id: string) => {
@@ -144,7 +149,7 @@ function DesktopKeyboard({ view, framing, monitor: signal, focusRef, commands, c
   };
   const release = (action: (app: WindowAppId) => void) => {
     if (!app) return;
-    returnToDock(app);
+    returnToDock(windowDockId(app));
     action(app);
   };
 
@@ -169,6 +174,7 @@ function DesktopKeyboard({ view, framing, monitor: signal, focusRef, commands, c
     const cancel = (event: PointerEvent) => {
       if (event.type === "pointermove" && !event.movementX && !event.movementY) return;
       const active = document.activeElement;
+      if ((active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) && screen.current?.contains(active)) return;
       if (active instanceof HTMLElement && screen.current?.contains(active)) active.blur();
       pending.current = null;
     };
@@ -193,7 +199,8 @@ function DesktopKeyboard({ view, framing, monitor: signal, focusRef, commands, c
     if (app === "safari") {
       const { x, y, radius, pitch } = windowControls(textures.layout, controlsScale);
       focusRef.current = { kind: "safari", control, x: x + (control === "close" ? 0 : pitch), y, radius };
-    } else focusRef.current = { kind: "vscode", control };
+    } else if (isCanvasApp(app)) focusRef.current = { kind: "app", id: control };
+    else focusRef.current = { kind: "vscode", control };
   };
 
   return <div ref={screen} role="group" aria-label="CRT desktop" data-crt-desktop="" data-lenis-prevent=""
@@ -207,10 +214,11 @@ function DesktopKeyboard({ view, framing, monitor: signal, focusRef, commands, c
           onClick={() => open(id)}>{label}</button>;
       })}
     </div>
-    {!clips && monitor.power && app && <div ref={windowButtons} role="group" aria-label={app === "safari" ? "Safari window" : "Visual Studio Code window"}>
+    {!clips && monitor.power && app && <div ref={windowButtons} role="group" aria-label={appNames[app] + " window"} data-crt-window={app}>
       {!portrait && <button type="button" onFocus={() => mark("close")} onClick={() => release(close)}>Close window</button>}
       <button type="button" onFocus={() => mark("minimize")} onClick={() => release(minimize)}>Minimize</button>
       {app === "vscode" && <CodeReader view={view} focusRef={focusRef} />}
+      {isCanvasApp(app) && <AppControls key={app} app={app} session={capture.apps} focusRef={focusRef} openSection={openSection} />}
     </div>}
     {!covered && <div role="group" aria-label="Menu bar">
       <DesktopMenu name="actions" toolbar={textures.toolbar} focusRef={focusRef} results={view.results}
@@ -246,10 +254,10 @@ export function MonitorKeyboard(props: Props) {
     const editor = app === "vscode" ? textures.vscode : undefined;
     if (previous && previous.focused === lens.focused && previous.host === host.current && previous.panelHost === panelHost.current &&
         previous.textures === textures && previous.results === gaming.resultsEnabled &&
-        previous.app === app && previous.path === editor?.selectedPath &&
+        previous.app === app && previous.version === capture.apps.version && previous.path === editor?.selectedPath &&
         previous.sources === sources.current && fields.every(key => previous.monitor[key] === monitor[key])) return;
     last.current = {
-      focused: lens.focused, host: host.current, panelHost: panelHost.current, textures, monitor: { ...monitor }, app, editor, path: editor?.selectedPath,
+      version: capture.apps.version, focused: lens.focused, host: host.current, panelHost: panelHost.current, textures, monitor: { ...monitor }, app, editor, path: editor?.selectedPath,
       sources: sources.current, results: gaming.resultsEnabled,
     };
     setView(last.current);

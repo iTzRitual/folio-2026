@@ -1,0 +1,200 @@
+import { CanvasTexture, LinearFilter, SRGBColorSpace } from "three";
+import { CRT_APPS as C } from "@/config/crtApps";
+import { focusFrame, focusWindowControl, type DesktopFocus } from "../desktopFocus";
+import { getFontFamily } from "../textMetrics";
+import { drawFinder } from "./finder";
+import { drawMail, mailIndexAt, mailScrollForCaret, type MailView } from "./mail";
+import { drawMusic } from "./music";
+import { drawReader, readerItems } from "./safari";
+import { appControlHit, appLayout, contains, mailItems, type AppItem, type AppSession, type CanvasApp, type Field } from "./state";
+
+export class AppRenderer {
+  readonly layout: ReturnType<typeof appLayout>;
+  private ctx: CanvasRenderingContext2D | null = null;
+  private map: CanvasTexture | null = null;
+  private readonly images = new Map<string, HTMLImageElement>();
+  private app: CanvasApp | null = null;
+  private hover: string | null = null;
+  private focus: string | null = null;
+  private targets: readonly AppItem[] = [];
+  private dirty = true;
+  private version = -1;
+  private edit = -1;
+  private blink = 0;
+  private scrollLimit = 0;
+
+  constructor(private screen: { width: number; height: number }, safeTop: number, private session: AppSession) {
+    this.layout = appLayout(screen.width, screen.height, safeTop);
+  }
+
+  private image = (src: string): HTMLImageElement | null => {
+    let image = this.images.get(src);
+    if (!image) {
+      image = new Image();
+      image.decoding = "async";
+      image.onload = () => { this.dirty = true; };
+      this.images.set(src, image);
+      image.src = src;
+    }
+    return image.complete && image.naturalWidth ? image : null;
+  };
+
+  private prepare(app: CanvasApp) {
+    if (!this.map) {
+      const canvas = document.createElement("canvas");
+      canvas.width = this.screen.width;
+      canvas.height = this.screen.height;
+      this.ctx = canvas.getContext("2d");
+      if (!this.ctx) return;
+      this.map = new CanvasTexture(canvas);
+      this.map.colorSpace = SRGBColorSpace;
+      this.map.magFilter = this.map.minFilter = LinearFilter;
+      this.map.generateMipmaps = false;
+    }
+    if (this.app !== app || this.version !== this.session.version) {
+      this.version = this.session.version;
+      this.app = app;
+      this.targets = app === "finder" ? this.session.files : app === "reader" ? readerItems(this.session.section)
+        : app === "mail" ? mailItems : [];
+      this.dirty = true;
+    }
+  }
+
+  private at(x: number, y: number) {
+    const control = appControlHit(x, y);
+    if (control) return control;
+    for (const target of this.targets) {
+      if (contains(target, x, y)) return target.id;
+    }
+    return null;
+  }
+
+  hit(x: number, y: number) {
+    const r = this.layout;
+    if (!contains(r, x, y)) return null;
+    return this.at((x - r.x) / r.scale, (y - r.y) / r.scale);
+  }
+
+  indexAt(field: Field, x: number, y: number) {
+    const r = this.layout;
+    return this.ctx ? mailIndexAt(this.ctx, this.session.mail, field, (x - r.x) / r.scale, (y - r.y) / r.scale) : 0;
+  }
+
+  wheel(app: CanvasApp, x: number, y: number, delta: number) {
+    if (!contains(this.layout, x, y) || !delta) return false;
+    if (app === "reader") {
+      this.session.scrollReader(delta, performance.now());
+      return true;
+    }
+    if (app !== "mail" || this.hit(x, y) !== "body") return false;
+    const mail = this.session.mail;
+    const next = Math.max(0, Math.min(this.scrollLimit, mail.scroll + delta));
+    if (mail.scroll !== next) {
+      mail.scroll = next;
+      this.dirty = true;
+    }
+    return true;
+  }
+
+  render(app: CanvasApp, x: number | null, y: number | null, keyboard: DesktopFocus | null) {
+    this.prepare(app);
+    const ctx = this.ctx;
+    if (!ctx || !this.map) return null;
+    const focus = keyboard?.kind === "app" ? keyboard.id : null;
+    const hover = x === null || y === null ? null : this.hit(x, y);
+    const mail = this.session.mail;
+    if (app === "mail") {
+      const field = (value: string | null): MailView["focus"] =>
+        value === "subject" || value === "body" || value === "send" ? value : null;
+      mail.focus = field(focus);
+      mail.hover = field(hover);
+      const time = performance.now();
+      if (this.edit !== this.session.edit || focus !== this.focus) {
+        this.dirty = true;
+        this.edit = this.session.edit;
+        this.blink = time;
+        mail.scroll = mailScrollForCaret(ctx, mail);
+      }
+      const caret = (mail.focus === "subject" || mail.focus === "body") && mail.start === mail.end &&
+        Math.floor((time - this.blink) / C.mail.blinkMs) % 2 === 0;
+      if (mail.caret !== caret) this.dirty = true;
+      mail.caret = caret;
+    }
+    if (!this.dirty && this.hover === hover && this.focus === focus) return this.map;
+    this.dirty = false;
+    this.hover = hover;
+    this.focus = focus;
+    const { layout, session, image } = this;
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.save();
+    ctx.translate(layout.x, layout.y);
+    ctx.scale(layout.scale, layout.scale);
+    ctx.beginPath();
+    ctx.roundRect(0, 0, C.width, C.height, C.radius);
+    ctx.shadowColor = "#0006";
+    ctx.shadowBlur = layout.scale * 20;
+    ctx.shadowOffsetY = layout.scale * 7;
+    ctx.fillStyle = "#efefef";
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = ctx.shadowOffsetY = 0;
+    ctx.clip();
+    ctx.save();
+    switch (app) {
+      case "finder": drawFinder(ctx, { folder: session.folder, hover, focus, image }); break;
+      case "music": drawMusic(ctx, { image }); break;
+      case "reader": drawReader(ctx, { section: session.section, hover, focus, image, font: getFontFamily() }); break;
+      case "mail": {
+        const { maxScroll, scroll } = drawMail(ctx, mail);
+        this.scrollLimit = maxScroll;
+        mail.scroll = scroll;
+        break;
+      }
+    }
+    ctx.restore();
+    const t = C.traffic;
+    for (const [i, color] of ["#ff5f57", "#febc2e", "#d4d4d7"].entries()) {
+      const cx = t.x + i * t.pitch;
+      ctx.fillStyle = color;
+      ctx.strokeStyle = "#0002";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(cx, t.y, t.radius, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.stroke();
+      const id = i === 0 ? "close" : i === 1 ? "minimize" : null;
+      if (id && (hover === id || focus === id)) {
+        ctx.save();
+        ctx.translate(cx, t.y);
+        ctx.strokeStyle = "#231b18";
+        ctx.lineWidth = 2;
+        if (!i) ctx.rotate(Math.PI / 4);
+        ctx.beginPath();
+        ctx.moveTo(-5, 0);
+        ctx.lineTo(5, 0);
+        if (!i) {
+          ctx.moveTo(0, -5);
+          ctx.lineTo(0, 5);
+        }
+        ctx.stroke();
+        ctx.restore();
+        if (focus === id) focusWindowControl(ctx, cx, t.y, t.radius);
+      }
+    }
+    if (focus && app === "reader") {
+      const item = this.targets.find(target => target.id === focus);
+      if (item) focusFrame(ctx, item.x, item.y, item.width, item.height, 14, 3);
+    }
+    ctx.restore();
+    this.map.needsUpdate = true;
+    return this.map;
+  }
+
+  dispose() {
+    this.map?.dispose();
+    this.map = null;
+    this.ctx = null;
+    for (const image of this.images.values()) image.onload = null;
+    this.images.clear();
+  }
+}

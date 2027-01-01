@@ -8,12 +8,13 @@
   overflow: clip;
   pointer-events: none;
 }
-.desktop :is(button, select, [tabindex]) {
+.desktop :is(button, select, input, textarea, a, [tabindex]) {
   position: absolute;
   inset: 0;
   width: 1px;
   height: 1px;
   padding: 0;
+  font-size: 16px;
   overflow: clip;
 }
 

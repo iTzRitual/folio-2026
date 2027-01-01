@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type Lenis from "lenis";
 import type { LenisRef } from "lenis/react";
 import { gsap } from "gsap";
@@ -8,7 +8,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { previewPacing, projectDirection } from "@/lib/projectGallery";
 import { readingPosition, readingTarget, type ReadingPage } from "@/lib/readingPosition";
 import { focusEasing, focusTravel } from "@/lib/pageScrollMotion";
-import { DETAILS_SECTION_KEYS } from "@/data/detailsContent";
+import { DETAILS_SECTION_KEYS, type DetailsSectionKey } from "@/data/detailsContent";
 import { calculateDetailsLayout, calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
 import { scrollTimeline } from "@/lib/scrollLoop";
 import { useFolioStudy } from "@/context/FolioStudyContext";
@@ -159,36 +159,52 @@ export function usePageScrollRuntime({
     ScrollTrigger.refresh();
   }, [overflowViewports]);
 
+  const moveTo = useCallback((section: DetailsSectionKey | undefined, offset: number, index?: number, returnFocus = false) => {
+    const current = page.current;
+    if (!enabled || !removeLoader || !current || rootScrollLock.active) return;
+    const y = section ? readingTarget(current, section, offset, index) : 0;
+    const lenis = lenisRef.current?.lenis;
+    const focus = () => {
+      if (!returnFocus || !section) return;
+      requestAnimationFrame(() => {
+        if (rootScrollLock.active || Math.abs(window.scrollY - y) > 2) return;
+        document.querySelector<HTMLElement>('h2[data-reading-section="' + section + '"]')?.focus({ preventScroll: true });
+      });
+    };
+    if (!lenis?.limit) {
+      window.scrollTo({ top: y, behavior: "instant" });
+      focus();
+      return;
+    }
+    const distance = y - lenis.scroll;
+    lenis.scrollTo(lenis.animatedScroll + distance, {
+      programmatic: false,
+      immediate: prefersReducedMotion || Math.abs(distance) < 1,
+      duration: focusTravel(distance, current.height),
+      easing: focusEasing,
+      onComplete: focus,
+    });
+  }, [enabled, removeLoader, prefersReducedMotion]);
+
+  const openSection = useCallback((section: DetailsSectionKey, keyboard: boolean) => {
+    moveTo(section, 0, undefined, keyboard);
+  }, [moveTo]);
+
   useEffect(() => {
     if (!enabled || !removeLoader) return;
     const reveal = (event: FocusEvent) => {
       const target = event.target;
-      const current = page.current;
-      if (!(target instanceof HTMLElement) || !current || rootScrollLock.active ||
-        (!target.matches(":focus-visible") && !target.matches("h2"))) return;
+      if (!(target instanceof HTMLElement) || (!target.matches(":focus-visible") && !target.matches("h2"))) return;
       const anchor = target.closest<HTMLElement>("[data-reading-section]");
       if (!anchor) return;
       const { readingSection, readingOffset, projectIndex } = anchor.dataset;
       const section = DETAILS_SECTION_KEYS.find(key => key === readingSection);
       if (!section && readingSection !== "hero") return;
-      const y = section ? readingTarget(current, section, Number(readingOffset ?? 0),
-        projectIndex === undefined ? undefined : Number(projectIndex)) : 0;
-      const lenis = lenisRef.current?.lenis;
-      if (!lenis?.limit) {
-        window.scrollTo({ top: y, behavior: "instant" });
-        return;
-      }
-      const distance = y - lenis.scroll;
-      lenis.scrollTo(lenis.animatedScroll + distance, {
-        programmatic: false,
-        immediate: prefersReducedMotion || Math.abs(distance) < 1,
-        duration: focusTravel(distance, current.height),
-        easing: focusEasing,
-      });
+      moveTo(section, Number(readingOffset ?? 0), projectIndex === undefined ? undefined : Number(projectIndex));
     };
     document.addEventListener("focusin", reveal);
     return () => document.removeEventListener("focusin", reveal);
-  }, [enabled, removeLoader, prefersReducedMotion]);
+  }, [enabled, removeLoader, moveTo]);
 
   useEffect(() => {
     if (!enabled || !loopEnabled || !removeLoader || prefersReducedMotion) return;
@@ -317,5 +333,5 @@ export function usePageScrollRuntime({
     };
   }, [enabled, removeLoader]);
 
-  return { lenisRef, overflowViewports };
+  return { lenisRef, overflowViewports, openSection };
 }
