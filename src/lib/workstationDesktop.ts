@@ -92,6 +92,16 @@ export class WorkstationDesktop {
     return this.active !== "safari" ? this.active : null;
   }
 
+  readerReturnPhase(phone: boolean) {
+    if (this.pending) return !phone && this.pending === "safari" ? "minimizing" : "cancelled";
+    if (phone) {
+      if (!this.active) return "ready";
+      return this.active === "reader" && this.windows.reader.animation?.to === 1 ? "minimizing" : "cancelled";
+    }
+    if (this.active !== "safari" || this.windows.safari.animation?.to === 1) return "cancelled";
+    return this.openApp === "safari" ? "ready" : "restoring";
+  }
+
   syncSafariReveal(reveal: number, reducedMotion: boolean, presentation: DesktopPresentation) {
     const { BROWSER_REVEAL_START, GENIE_MINIMIZE_AT, GENIE_RESTORE_AT, RETURN_BRIDGE_REVEAL_BREAKPOINT } = CONFIG.workstation;
     const safari = this.windows.safari;

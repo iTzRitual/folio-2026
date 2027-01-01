@@ -7,7 +7,7 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { previewPacing, projectDirection } from "@/lib/projectGallery";
 import { readingPosition, readingTarget, type ReadingPage } from "@/lib/readingPosition";
-import { focusEasing, focusTravel } from "@/lib/pageScrollMotion";
+import { focusEasing, focusTravel, sectionEasing, sectionTravel } from "@/lib/pageScrollMotion";
 import { DETAILS_SECTION_KEYS, type DetailsSectionKey } from "@/data/detailsContent";
 import { calculateDetailsLayout, calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
 import { scrollTimeline } from "@/lib/scrollLoop";
@@ -162,13 +162,13 @@ export function usePageScrollRuntime({
     ScrollTrigger.refresh();
   }, [overflowViewports]);
 
-  const moveTo = useCallback((section: DetailsSectionKey | undefined, offset: number, index?: number, returnFocus = false) => {
+  const moveTo = useCallback((section: DetailsSectionKey | undefined, offset: number, index?: number, reader?: { keyboard: boolean }) => {
     const current = page.current;
     if (!enabled || !removeLoader || !current || rootScrollLock.active) return;
     const y = section ? readingTarget(current, section, offset, index) : 0;
     const lenis = lenisRef.current?.lenis;
     const focus = () => {
-      if (!returnFocus || !section) return;
+      if (!reader?.keyboard || !section) return;
       requestAnimationFrame(() => {
         if (rootScrollLock.active || Math.abs(window.scrollY - y) > 2) return;
         document.querySelector<HTMLElement>('h2[data-reading-section="' + section + '"]')?.focus({ preventScroll: true });
@@ -183,14 +183,14 @@ export function usePageScrollRuntime({
     lenis.scrollTo(lenis.animatedScroll + distance, {
       programmatic: false,
       immediate: prefersReducedMotion || Math.abs(distance) < 1,
-      duration: focusTravel(distance, current.height),
-      easing: focusEasing,
+      duration: reader ? sectionTravel(distance, current.height) : focusTravel(distance, current.height),
+      easing: reader ? sectionEasing : focusEasing,
       onComplete: focus,
     });
   }, [enabled, removeLoader, prefersReducedMotion]);
 
   const openSection = useCallback((section: DetailsSectionKey, keyboard: boolean) => {
-    moveTo(section, 0, undefined, keyboard);
+    moveTo(section, 0, undefined, { keyboard });
   }, [moveTo]);
 
   useEffect(() => {

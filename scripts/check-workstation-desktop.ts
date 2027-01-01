@@ -240,6 +240,26 @@ const {
 } = CONFIG.workstation;
 assert.ok(bridge < restore && restore < minimize && minimize < 1);
 
+for (const phone of [false, true]) {
+  const { desktop, presentation, advance, visible } = fixture();
+  desktop.switchTo("reader", false, presentation);
+  advance();
+  const phase = () => desktop.readerReturnPhase(phone);
+  assert.equal(phase(), "cancelled");
+  if (phone) desktop.animateTo("reader", 1, false, presentation);
+  else desktop.switchTo("safari", false, presentation);
+  advance(duration / 2);
+  assert.equal(phase(), "minimizing");
+  advance(duration / 2);
+  assert.equal(phase(), phone ? "ready" : "restoring");
+  advance(restoreDuration);
+  assert.equal(phase(), "ready");
+  assert.equal(visible.safari, !phone);
+  assert.equal(visible.reader, false);
+  desktop.switchTo("finder", false, presentation);
+  assert.equal(phase(), "cancelled");
+}
+
 function revealFixture() {
   const f = fixture();
   const reveal = (progress: number, reduced = false) =>

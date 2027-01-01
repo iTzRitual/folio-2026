@@ -5,6 +5,7 @@ import { useGLTF } from "@react-three/drei";
 import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type ReactNode } from "react";
 import * as THREE from "three";
 import { CONFIG } from "@/config/constants";
+import type { DetailsSectionKey } from "@/data/detailsContent";
 import { MonitorLogin } from "./Mobile/MonitorLogin";
 import { MonitorFocus } from "./Mobile/MonitorFocus";
 import { Wayfinding } from "./Wayfinding";
@@ -226,6 +227,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const panelHost = useRef<HTMLDivElement>(null);
   const keyboardFocus = useRef<DesktopFocus | null>(null);
   const returnBridgeRef = useRef<DesktopReturn | null>(null);
+  const readerReturn = useRef<{ section: DetailsSectionKey; keyboard: boolean } | null>(null);
   const previousRevealRef = useRef<number | null>(null);
   const sourceLoadStartedRef = useRef(false);
   const sourceRefreshPendingRef = useRef(false);
@@ -894,8 +896,24 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   };
 
   useFrame((_, delta) => {
-    if (gaming.session || returnBridgeRef.current || isCaseStudyActive()) return;
+    if (gaming.session || returnBridgeRef.current || isCaseStudyActive()) {
+      readerReturn.current = null;
+      return;
+    }
     desktopController.update(delta, prefersReducedMotion, desktopPresentation);
+    const request = readerReturn.current;
+    if (!request) return;
+    const phase = desktopController.readerReturnPhase(phoneReveal);
+    if (!framing.current.active || phase === "cancelled") {
+      readerReturn.current = null;
+      return;
+    }
+    if (phase === "minimizing") return;
+    if (framing.current.focused) focusMonitor(false);
+    if (phase === "ready") {
+      readerReturn.current = null;
+      journey?.openSection?.(request.section, request.keyboard);
+    }
   });
 
   useFrame(({ events }, delta) => {
@@ -1696,8 +1714,14 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
         desktop={desktopController} capture={capture} sources={sourceManifestRef} playClips={playClips}
         host={desktopHost} focusRef={keyboardFocus} commands={commands} runAction={runAction}
         openSection={(section, keyboard) => {
-          focusMonitor(false);
-          journey?.openSection?.(section, keyboard);
+          if (prefersReducedMotion || !desktopPresentation.canPresent("safari")) {
+            focusMonitor(false);
+            journey?.openSection?.(section, keyboard);
+            return;
+          }
+          readerReturn.current = { section, keyboard };
+          if (phoneReveal) animateWindowTo("reader", 1);
+          else switchToApp("safari");
         }}
         minimize={app => animateWindowTo(app, 1)} close={closeWindow} onSignal={syncPlayStationSignal}
         controlsScale={desktop.safariControlsScale} />

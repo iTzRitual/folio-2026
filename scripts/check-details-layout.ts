@@ -14,7 +14,7 @@ import { MATCH } from "@/config/studySequence";
 import assert from "node:assert/strict";
 import { Euler, Mesh, ShaderLib, Vector3, type WebGLProgramParametersWithUniforms } from "three";
 import { CONFIG } from "@/config/constants";
-import { focusEasing, focusTravel, pageScrollEasing } from "@/lib/pageScrollMotion";
+import { focusEasing, focusTravel, pageScrollEasing, sectionEasing, sectionTravel } from "@/lib/pageScrollMotion";
 import { COMPOSITION } from "@/config/studyComposition";
 import { closeProfile, frameIndex, frameStudies, profileIndex, profileStudies } from "@/config/studyFrames";
 import { PROJECTION } from "@/config/studyProjection";
@@ -723,6 +723,14 @@ assert.equal(focusEasing(1), 1);
 assert.equal(focusTravel(400, 900), focusTravel(-400, 900));
 assert.ok(focusTravel(50, 900) < focusTravel(900, 900));
 assert.equal(focusTravel(7000, 900), CONFIG.scrollTimeline.FOCUS.MAX_SECONDS);
+assert.equal(sectionEasing(0), 0);
+assert.equal(sectionEasing(1), 1);
+assert.equal(sectionTravel(-1800, 900), sectionTravel(-1200, 600));
+assert.ok(sectionTravel(-900, 900) > focusTravel(-900, 900));
+assert.ok(sectionTravel(-900, 900) < sectionTravel(-4500, 900));
+for (let frame = 1; frame <= 60; frame++) {
+    assert.ok(sectionEasing(frame / 60) > sectionEasing((frame - 1) / 60));
+}
 for (const hz of [20, 30, 60, 120]) {
     const finite = createCoast(featuredStops, true);
     const bounded = finite.transport;
