@@ -147,7 +147,7 @@
   }
 }
 @media (hover: hover) and (pointer: fine) {
-  .profile:hover, .printedEmail:hover { box-shadow: inset 0 -2px #ff502c }
+  .printedEmail:hover { box-shadow: inset 0 -2px #ff502c }
 }
 @media (prefers-reduced-motion: no-preference) {
   .copy path, .label span {
