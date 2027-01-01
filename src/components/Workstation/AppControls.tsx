@@ -5,6 +5,7 @@ import type { DesktopFocus } from "@/lib/desktopFocus";
 import { draftUrl, type AppSession, type CanvasApp, type Field } from "@/lib/crtApps/state";
 import { musicPicks } from "@/lib/crtApps/music";
 import { useFilePreview } from "./useFilePreview";
+import { tiles, stackBack } from "@/lib/crtApps/tiles";
 import { readerText } from "@/lib/crtApps/safari";
 
 type Props = {
@@ -15,6 +16,27 @@ type Props = {
   launch: (id: string) => void;
   openSection: (section: DetailsSectionKey, keyboard: boolean) => void;
 };
+
+function StackControls({ session, focusRef }: Pick<Props, "session" | "focusRef">) {
+  const [selected, select] = useState(0);
+  return <div role="toolbar" aria-label="Tech stack" onKeyDown={event => {
+    const direction = ["ArrowLeft", "ArrowUp"].includes(event.key) ? -1 :
+      ["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : 0;
+    if (!direction && event.key !== "Home" && event.key !== "End") return;
+    event.preventDefault();
+    event.stopPropagation();
+    const next = event.key === "Home" ? 0 : event.key === "End" ? tiles.length - 1 :
+      (selected + direction + tiles.length) % tiles.length;
+    event.currentTarget.querySelectorAll("button")[next].focus({ preventScroll: true });
+  }}>
+    {tiles.map(({ label }, i) => <button key={label} type="button" tabIndex={i === selected ? 0 : -1}
+      data-crt-item={"tile-" + i} onClick={() => session.tools?.bounce(i)}
+      onFocus={() => {
+        select(i);
+        focusRef.current = { kind: "app", id: "tile-" + i };
+      }}>{label}</button>)}
+  </div>;
+}
 
 function MailFields({ session, focusRef }: Pick<Props, "session" | "focusRef">) {
   const { mail } = session;
@@ -96,8 +118,13 @@ export function AppControls({ app, phone, session, focusRef, openSection, launch
     }
     if (app === "reader" && ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(event.key)) {
       event.preventDefault();
+      const wasTools = !!session.tools;
       session.turn(event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1);
-      const id = session.tools ? "tools" : "section-" + session.section;
+      const id = session.tools ? (phone ? stackBack.id : "tools") : "section-" + session.section;
+      if (phone && wasTools !== !!session.tools) {
+        pending.current = id;
+        return;
+      }
       group.current?.querySelector<HTMLElement>('[data-crt-item="' + id + '"]')?.focus({ preventScroll: true });
     } else if (app === "finder" && event.key === "Backspace") {
       event.preventDefault();
@@ -129,7 +156,6 @@ export function AppControls({ app, phone, session, focusRef, openSection, launch
       if (item.href) return <a key={item.id} {...props} href={item.href} target="_blank" rel="noopener noreferrer">{item.label}</a>;
       const pressed = item.id === "artists" || item.id === "songs" ? item.id === session.chart
         : item.id === "tools" ? Boolean(session.tools)
-        : item.id === "archive" ? session.tools === "archive"
         : item.section && item.id.startsWith("section-") ? !session.tools && item.section === session.section
         : item.folder && item.id !== "back" ? session.folder === item.folder : undefined;
       return <button key={item.id} {...props} type="button" aria-pressed={pressed} onClick={event => {
@@ -163,8 +189,10 @@ export function AppControls({ app, phone, session, focusRef, openSection, launch
           if (keyboard) pending.current = phone ? "file-portfolio-0" : "sidebar-portfolio";
           session.openFolder("portfolio");
         } else if (item.app) launch(item.app);
-        if (item.id === "tools") session.showTools("today");
-        if (item.id === "archive") session.showTools(session.tools === "today" ? "archive" : "today");
+        if (item.id === "tools") {
+          if (phone && keyboard) pending.current = stackBack.id;
+          session.showTools();
+        }
         if (item.id === "read") openSection(session.section, keyboard);
         if (item.folder && item.folder !== session.folder) {
           if (keyboard && (item.id.startsWith("file-") || item.id === "back")) pending.current = "file-" + item.folder.split(":")[0] + "-0";
@@ -176,8 +204,9 @@ export function AppControls({ app, phone, session, focusRef, openSection, launch
         }
       }}>{item.label}</button>;
     })}
+    {app === "reader" && session.tools && <StackControls session={session} focusRef={focusRef} />}
     {app === "reader" && <div aria-live="polite">
-      {readerText(session.section, session.tools).map(text => <p key={text}>{text}</p>)}
+      {readerText(session.section, !!session.tools).map(text => <p key={text}>{text}</p>)}
     </div>}
   </div>;
 }

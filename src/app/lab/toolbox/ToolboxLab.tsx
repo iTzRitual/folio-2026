@@ -58,7 +58,7 @@ function SafariFrame({ dark, hover = null, focus = null, paint = blank, children
       if (disposed) return;
       ctx.setTransform(2, 0, 0, 2, 0, 0);
       setAppearance(ctx, dark);
-      drawReader(ctx, { section: "skills", tools: "today", hover, focus, font: getFontFamily(), image }, paint);
+      drawReader(ctx, { section: "skills", tools: true, hover, focus, font: getFontFamily(), image }, paint);
       ["#ff5f57", "#febc2e", "#28c840"].forEach((color, i) => {
         ctx.fillStyle = color;
         ctx.beginPath();

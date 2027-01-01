@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { pile } from "@/app/lab/toolbox/gravity";
-import { tiles } from "@/app/lab/toolbox/tiles";
+import { pile } from "@/lib/crtApps/stackPhysics";
+import { tiles, unit } from "@/lib/crtApps/tiles";
+import { stackPoint } from "@/lib/crtApps/toolbox";
+
+for (const [x, y, phone] of [[672, 356, false], [520, 390, true]] as const) {
+  const center = stackPoint(x, y, phone);
+  assert.ok(Math.abs(center.x * unit - 368) < .001);
+  assert.ok(Math.abs(center.y * unit - 288) < .001);
+  const delta = stackPoint(x + 24, y + 24, phone);
+  assert.ok(Math.abs((delta.x - center.x) - (delta.y - center.y)) < .001);
+}
 
 const biggest = Math.max(...tiles.map(tile => tile.size));
 assert.deepEqual(tiles.filter(tile => tile.size === biggest).map(tile => tile.label).sort(), ["Claude", "Codex", "Gemini"]);

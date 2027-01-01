@@ -8,6 +8,7 @@ import { drawFinder } from "./finder";
 import { drawMail, mailIndexAt, mailScrollForCaret, type MailView } from "./mail";
 import { drawMusic } from "./music";
 import { drawPreview } from "./finder/preview";
+import { stackPoint } from "./toolbox";
 import { drawReader } from "./safari";
 import { appControlHit, appLayout, contains, type AppItem, type AppSession, type CanvasApp, type Field } from "./state";
 
@@ -34,12 +35,14 @@ export class AppRenderer {
       : appLayout(screen.width, screen.height, safeTop);
   }
 
+  private invalidate = () => { this.dirty = true; };
+
   private image = (src: string): HTMLImageElement | null => {
     let image = this.images.get(src);
     if (!image) {
       image = new Image();
       image.decoding = "async";
-      image.onload = () => { this.dirty = true; };
+      image.onload = this.invalidate;
       this.images.set(src, image);
       image.src = src;
     }
@@ -72,7 +75,12 @@ export class AppRenderer {
     for (const target of this.targets) {
       if (contains(target, x, y)) return target.id;
     }
-    return null;
+    return this.app === "reader" ? this.session.tools?.hit(x, y, this.phone) ?? null : null;
+  }
+
+  tilePoint(x: number, y: number) {
+    const r = this.layout;
+    return stackPoint((x - r.x) / r.scale, (y - r.y) / r.scale, this.phone);
   }
 
   hit(x: number, y: number) {
@@ -106,12 +114,13 @@ export class AppRenderer {
     return true;
   }
 
-  render(app: CanvasApp, x: number | null, y: number | null, keyboard: DesktopFocus | null, dark = false) {
+  render(app: CanvasApp, x: number | null, y: number | null, keyboard: DesktopFocus | null, dark = false, touch = false) {
     this.prepare(app);
     const ctx = this.ctx;
     if (!ctx || !this.map) return null;
     if (setAppearance(ctx, dark)) this.dirty = true;
     const focus = keyboard?.kind === "app" ? keyboard.id : null;
+    if (app === "reader" && this.session.tools?.frame(performance.now(), this.image, this.invalidate)) this.dirty = true;
     const hover = x === null || y === null ? null : this.hit(x, y);
     const mail = this.session.mail;
     if (app === "mail") {
@@ -175,7 +184,12 @@ export class AppRenderer {
         });
         break;
       case "music": drawMusic(ctx, { image, hover, focus }, this.phone ? session.chart : undefined); break;
-      case "reader": drawReader(ctx, { phone: this.phone, tools: session.tools, section: session.section, preview: this.progress, hover, focus, image, font: getFontFamily() }); break;
+      case "reader":
+        drawReader(ctx, {
+          phone: this.phone, tools: !!session.tools, section: session.section,
+          preview: this.progress, hover, focus, image, font: getFontFamily(),
+        }, () => session.tools?.draw(ctx, this.phone, image, touch ? null : hover, focus));
+        break;
       case "mail": {
         const { maxScroll, scroll } = drawMail(ctx, mail, this.phone);
         this.scrollLimit = maxScroll;

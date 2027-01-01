@@ -13,6 +13,7 @@ import { SpeakerControls } from "./Workstation/SpeakerControls";
 import { DeskFocus } from "./Workstation/DeskFocus";
 import { MonitorKeyboard } from "./Workstation/MonitorKeyboard";
 import { desktopGameAt, drawGameStrip, gameCanvas, shortcutLayout } from "@/lib/desktopGames";
+import type { Toolbox } from "@/lib/crtApps/toolbox";
 import { isCanvasApp } from "@/lib/crtApps/state";
 import { SceneHints } from "./Workstation/Discovery/SceneHints";
 import { discovered } from "@/lib/sceneHints";
@@ -145,6 +146,11 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   } : settings.desktop, [portrait, phoneApps, settings.desktop]);
   const waitingForMonitor = useRef(false);
   const blockedPress = useRef(false);
+  const tilePress = useRef<{
+    tools: Toolbox; pointer: number; index: number; x: number; y: number;
+    origin: { x: number; y: number }; moved: boolean;
+  } | null>(null);
+  const tileClick = useRef(false);
   const previousPortrait = useRef(portrait);
   const [panelOpen, setPanel] = useState(false);
   const framing = useRef({
@@ -631,6 +637,33 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       const scale = renderer.canvas.width / (bounds.width * mobileMonitorWidth(bounds.width / bounds.height, true));
       return { renderer, x, y, scale };
     };
+    const endTile = (event?: PointerEvent) => {
+      const press = tilePress.current;
+      if (!press || (event && press.pointer !== event.pointerId)) return;
+      tilePress.current = null;
+      if (press.moved) press.tools.release();
+      else if (event?.type === "pointerup" && capture.apps.tools === press.tools && desktopController.openApp === "reader") {
+        press.tools.bounce(press.index, event.pointerType === "touch");
+      }
+    };
+    const cancelTile = () => endTile();
+    const moveTile = (event: PointerEvent) => {
+      const press = tilePress.current;
+      if (!press || press.pointer !== event.pointerId) return;
+      if (capture.apps.tools !== press.tools || desktopController.openApp !== "reader") return cancelTile();
+      const point = screenPoint(event);
+      if (!point || !capture.desktop) return;
+      if (!press.moved) {
+        if (Math.hypot(event.clientX - press.x, event.clientY - press.y) <= 4) return;
+        press.moved = true;
+        press.tools.grab(press.index, press.origin);
+      }
+      press.tools.move(capture.desktop.apps.tilePoint(point.x, point.y));
+    };
+    window.addEventListener("pointermove", moveTile, true);
+    window.addEventListener("pointerup", endTile, true);
+    window.addEventListener("pointercancel", endTile, true);
+    window.addEventListener("blur", cancelTile);
     const onWheel = (event: WheelEvent) => {
       const point = screenPoint(event);
       if (!point) return;
@@ -659,6 +692,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       const next = event.touches[0].clientY;
       if (!event.cancelable) return;
       event.preventDefault();
+      if (tilePress.current) return;
       const { renderer, x, y, scale, lastY } = pan;
       pan.lastY = next;
       const app = desktopController.activeApp;
@@ -680,6 +714,11 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       window.addEventListener("touchcancel", touchEnd, true);
     }
     return () => {
+      cancelTile();
+      window.removeEventListener("pointermove", moveTile, true);
+      window.removeEventListener("pointerup", endTile, true);
+      window.removeEventListener("pointercancel", endTile, true);
+      window.removeEventListener("blur", cancelTile);
       window.removeEventListener("wheel", onWheel, { capture: true });
       window.removeEventListener("touchstart", touchStart, true);
       window.removeEventListener("touchmove", touchMove, true);
@@ -1111,7 +1150,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     if (appMaterialRef.current && layer) {
       const shown = desktopController.runtimes[layer].state === "open" && !toolbarRenderer?.menuType;
       const activeMap = isCanvasApp(layer)
-        ? capture.desktop.apps.render(layer, shown ? pointerX : null, shown ? pointerY : null, activeFocus, theme === "Dark")
+        ? capture.desktop.apps.render(layer, shown ? pointerX : null, shown ? pointerY : null, activeFocus, theme === "Dark", inputMode === "coarse")
         : capture.desktop.vscode.texture;
       appMaterialRef.current.uniforms.u_texture.value = activeMap;
     }
@@ -1355,7 +1394,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       return;
     }
 
-    if (scrollbarController.consumeClick(event.nativeEvent.detail)) {
+    if (tileClick.current || scrollbarController.consumeClick(event.nativeEvent.detail)) {
       event.stopPropagation();
       return;
     }
@@ -1552,8 +1591,27 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   };
 
   const handlePagePointerDown = (event: ThreeEvent<PointerEvent>) => {
+    tileClick.current = false;
     blockedPress.current = monitorLocked();
     if (!surfaceGroupRef.current?.visible || blockedPress.current || !monitorHasSignal(monitorState) || gl.domElement.closest("[inert]")) return;
+    const tools = capture.apps.tools;
+    if (tools && desktopController.openApp === "reader" && capture.desktop && !returnBridgeRef.current &&
+        !capture.desktop.toolbar.menuType && !tilePress.current && event.button === 0 && event.isPrimary) {
+      const uv = mapContentUv(event.uv, interactionUvRef.current);
+      if (!uv) return;
+      const { apps, dock } = capture.desktop;
+      const x = uv.x * dock.screen.width;
+      const y = (1 - uv.y) * dock.screen.height;
+      const id = apps.hit(x, y);
+      if (!id?.startsWith("tile-")) return;
+      event.stopPropagation();
+      tileClick.current = true;
+      tilePress.current = {
+        tools, pointer: event.pointerId, index: Number(id.slice(5)), x: event.clientX, y: event.clientY,
+        origin: apps.tilePoint(x, y), moved: false,
+      };
+      return;
+    }
     if (
       returnBridgeRef.current !== null ||
       desktopController.activeApp !== "vscode" ||

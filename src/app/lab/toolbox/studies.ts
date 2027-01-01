@@ -1,15 +1,10 @@
-import { assistants } from "@/lib/crtApps/toolbox";
+import { icons } from "@/lib/crtApps/tiles";
 import { projectsData, thesisAppendix } from "@/data/content";
 
 export const variants = ["A", "B", "C"] as const;
 export type Variant = typeof variants[number];
 
-export const icons = {
-  ...assistants,
-  "VS Code": "/media/workstation/vscode-icon.png",
-  Figma: "/media/workstation/tools/Figma.png",
-  Blender: "/media/workstation/tools/Blender.png",
-};
+export { icons };
 export type Tool = keyof typeof icons;
 export const tools = Object.keys(icons) as Tool[];
 

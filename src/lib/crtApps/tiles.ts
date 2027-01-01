@@ -1,4 +1,11 @@
-import { icons } from "./studies";
+export const icons = {
+  Codex: "/media/workstation/tools/ChatGPT.png",
+  Claude: "/media/workstation/tools/Claude.png",
+  Gemini: "/media/workstation/tools/Gemini.png",
+  "VS Code": "/media/workstation/vscode-icon.png",
+  Figma: "/media/workstation/tools/Figma.png",
+  Blender: "/media/workstation/tools/Blender.png",
+};
 
 function tile(label: string, mark: string, size: number, background = "#fff", scale = 74) {
   const src = mark.startsWith("/") ? mark : "/media/workstation/tools/stack/" + mark;
@@ -50,3 +57,11 @@ export const tiles = [
   tile("Codex", icons.Codex, 91, "#fafafa", 121),
   tile("Gemini", icons.Gemini, 91, "#fff", 77),
 ];
+
+export const stackTitle = "Tech stack";
+export const stackSubtitle = "But does it even matter anymore?";
+export const stackBack = { id: "tools-back", label: "Back to sections", x: 20, y: 6, width: 136, height: 120 };
+
+export const field = (compact: boolean) => compact ? { width: 564, height: 768 } : { width: 736, height: 576 };
+
+export const unit = 72;

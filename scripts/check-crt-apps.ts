@@ -112,15 +112,14 @@ for (const section of DETAILS_SECTION_KEYS) {
 }
 assert.equal(session.mail.body, "A + B\n\nCzy możemy?");
 session.turn(1);
-assert.equal(session.tools, "today");
-for (const mode of ["today", "archive"] as const) {
-  session.showTools(mode);
-  for (const phone of [true, false]) {
-    const items = session.items("reader", phone);
-    checkTargets(items, phone ? 780 : CRT_APPS.height);
-    assert.equal(items.filter(item => item.href).length, 3);
-    assert.ok(items.some(item => item.id === "archive") && !items.some(item => item.id === "read"));
-  }
+assert.ok(session.tools);
+assert.deepEqual(readerText(session.section, true), ["Tech stack", "But does it even matter anymore?"]);
+for (const phone of [true, false]) {
+  const items = session.items("reader", phone);
+  checkTargets(items, phone ? 780 : CRT_APPS.height);
+  assert.ok(!items.some(item => item.href || item.id === "archive" || item.id === "read"));
+  if (phone) assert.equal(items.find(item => item.id === "tools-back")?.section, "bio");
+  else assert.equal(items.filter(item => item.id.startsWith("section-")).length, DETAILS_SECTION_KEYS.length);
 }
 session.turn(-1);
 assert.equal(session.section, "bio");

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { animatePile, field } from "./gravity";
-import { tiles } from "./tiles";
+import { animatePile } from "./gravity";
+import { field, tiles, stackTitle, stackSubtitle } from "@/lib/crtApps/tiles";
 import styles from "./stack.module.css";
 
 let artwork: Promise<PromiseSettledResult<void>[]> | undefined;
@@ -45,8 +45,8 @@ export default function Stack({ dark, compact }: { dark: boolean; compact: boole
 
   return <section className={styles.stack} data-dark={dark} aria-label="Tech stack">
     <div className={styles.heading}>
-      <h1>Tech stack</h1>
-      <p>But does it even matter anymore?</p>
+      <h1>{stackTitle}</h1>
+      <p>{stackSubtitle}</p>
     </div>
     <div ref={box} className={styles.field}>
       {tiles.map(({ label: name, src, background, scale, size }, i) => <button

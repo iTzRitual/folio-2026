@@ -1,90 +1,195 @@
-import { appearance } from "@/lib/crtAppearance";
-import type { AppItem } from "./items";
+import { CRT_APPS } from "@/config/crtApps";
+import { appearance } from "../crtAppearance";
+import { dockLabelMetrics, drawDockLabel } from "../dockLabel";
+import { field, stackSubtitle, stackTitle, tiles, unit } from "./tiles";
+import type { pile } from "./stackPhysics";
 
-export type Toolbox = "today" | "archive" | null;
+const { width, height } = field(false);
+const phoneScale = 780 / height;
+const desktop = { x: CRT_APPS.width - width, y: CRT_APPS.height - height, scale: 1 };
+const mobile = { x: (CRT_APPS.width - width * phoneScale) / 2, y: 0, scale: phoneScale };
+const artwork = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
+type Simulation = ReturnType<typeof pile>;
 
-export const assistants = {
-  Codex: "/media/workstation/tools/ChatGPT.png",
-  Claude: "/media/workstation/tools/Claude.png",
-  Gemini: "/media/workstation/tools/Gemini.png",
-};
-
-const bookmarks = {
-  today: [
-    { label: "Codex", caption: "Code, tests and a second pair of eyes.", href: "https://openai.com/codex/", icon: assistants.Codex },
-    { label: "Claude", caption: "Talking through the bits I’m stuck on.", href: "https://claude.ai/", icon: assistants.Claude },
-    { label: "Gemini", caption: "One more angle before I commit.", href: "https://gemini.google.com/", icon: assistants.Gemini },
-  ],
-  archive: [
-    { label: "Google", caption: "Paste the exact error. In quotes.", href: "https://www.google.com/", color: "#2467c9", glyph: "G" },
-    { label: "Stack Overflow", caption: "Closed as a duplicate of tab 12.", href: "https://stackoverflow.com/", color: "#c5550b", glyph: "≋" },
-    { label: "MDN", caption: "The answer was here the whole time.", href: "https://developer.mozilla.org/", color: "#17171a", glyph: "m_" },
-  ],
-};
-
-export function toolRows(mode: NonNullable<Toolbox>, phone: boolean) {
-  return bookmarks[mode].map((entry, i) => ({
-    id: "bookmark-" + i, ...entry,
-    x: phone ? 397 : 312, y: (phone ? 225 : 183) + i * (phone ? 169 : 128),
-    width: phone ? 617 : 699, height: phone ? 164 : 122,
-  }));
-}
-
-export function toolboxSwitch(mode: Toolbox, phone: boolean): AppItem {
-  return {
-    id: "archive", label: mode === "archive" ? "Back to today" : "Restore 47 tabs",
-    ...(phone ? { x: 496, y: 16, width: 388, height: 100 } : { x: 808, y: 10, width: 215, height: 48 }),
-  };
-}
-
-export function drawToolbox(ctx: CanvasRenderingContext2D, mode: NonNullable<Toolbox>, phone: boolean, active: (id: string) => boolean, image: (src: string) => HTMLImageElement | null) {
-  const palette = appearance(ctx);
-  const old = mode === "archive";
-  const family = old ? 'Menlo, monospace' : 'system-ui, sans-serif';
-  const text = (value: string, x: number, y: number, size: number, weight: number, color: string, width: number) => {
-    ctx.fillStyle = color;
-    ctx.font = weight + " " + size + "px " + family;
-    ctx.fillText(value, x, y, width);
-  };
-  const button = toolboxSwitch(mode, phone);
-  ctx.save();
-  ctx.fillStyle = active(button.id) ? "#006ad4" : palette.elevated;
+function sprite(i: number, image: HTMLImageElement) {
+  const cached = artwork.get(image);
+  if (cached) return cached;
+  const { background, size, scale } = tiles[i];
+  const canvas = document.createElement("canvas");
+  const side = size + 24;
+  canvas.width = canvas.height = side * 2;
+  const ctx = canvas.getContext("2d")!;
+  ctx.scale(2, 2);
+  ctx.translate(side / 2, side / 2);
   ctx.beginPath();
-  ctx.roundRect(button.x, button.y, button.width, button.height, button.height / 2);
+  ctx.roundRect(-size / 2, -size / 2, size, size, size * .23);
+  ctx.shadowColor = "#0005";
+  ctx.shadowOffsetY = 6;
+  ctx.shadowBlur = 9;
+  ctx.fillStyle = background;
   ctx.fill();
-  ctx.textAlign = "center";
-  text(button.label, button.x + button.width / 2, button.y + button.height / 2, phone ? 38 : 22, 500, active(button.id) ? "#fff" : palette.ink, button.width - 22);
-  ctx.textAlign = "left";
-  const left = phone ? 412 : 327;
-  text(old ? "Before AI" : "Daily drivers", left, phone ? 173 : 117, phone ? 48 : 38, 600, palette.ink, 550);
-  if (!phone) text(old ? "47 tabs restored. 44 of them are the same question." : "Three tabs I keep pinned.", left, 158, 21, 400, palette.secondary, 673);
-  for (const row of toolRows(mode, phone)) {
-    const { x, y, width, height, id, label, caption } = row;
-    ctx.fillStyle = active(id) ? palette.elevated : palette.divider;
-    ctx.beginPath();
-    ctx.roundRect(x, y, width, active(id) ? height : 1, active(id) ? 16 : 0);
-    ctx.fill();
-    const size = phone ? 88 : 72;
-    const cy = y + height / 2;
-    if ("icon" in row) {
-      const logo = image(row.icon);
-      const side = label === "Gemini" ? size : size * 1.2;
-      if (logo) ctx.drawImage(logo, x + 16 + (size - side) / 2, cy - side / 2, side, side);
-    } else {
-      ctx.fillStyle = row.color;
-      ctx.beginPath();
-      ctx.roundRect(x + 16, cy - size / 2, size, size, old ? 5 : size * .23);
-      ctx.fill();
-      ctx.strokeStyle = "#ffffff38";
-      ctx.stroke();
-      ctx.textAlign = "center";
-      text(row.glyph, x + 16 + size / 2, cy, size * .55, 700, "#fff", size * .78);
-      ctx.textAlign = "left";
+  ctx.shadowColor = "transparent";
+  ctx.clip();
+  const w = size * scale / 100;
+  const h = w * image.naturalHeight / image.naturalWidth;
+  ctx.drawImage(image, -w / 2, -h / 2, w, h);
+  const sheen = ctx.createLinearGradient(-size / 4, -size / 2, size / 4, size / 2);
+  sheen.addColorStop(0, "#ffffff19");
+  sheen.addColorStop(.55, "#ffffff00");
+  ctx.fillStyle = sheen;
+  ctx.fill();
+  ctx.strokeStyle = "#8882";
+  ctx.stroke();
+  artwork.set(image, canvas);
+  return canvas;
+}
+
+export function stackPoint(x: number, y: number, phone: boolean) {
+  const r = phone ? mobile : desktop;
+  return { x: (x - r.x) / r.scale / unit, y: (y - r.y) / r.scale / unit };
+}
+
+export class Toolbox {
+  private sim?: Simulation;
+  private status: "new" | "loading" | "active" | "resting" | "failed" = "new";
+  private last = 0;
+  private elapsed = 0;
+  private dragging = false;
+  private tap = -1;
+  private until = 0;
+
+  frame(now: number, image: (src: string) => HTMLImageElement | null, invalidate: () => void) {
+    if (this.status === "new") {
+      this.status = "loading";
+      for (const tile of tiles) image(tile.src);
+      import("./stackPhysics").then(({ pile }) => {
+        this.sim = pile(false);
+        this.status = "active";
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          for (let i = 0; i < 960 && this.sim.moving(); i++) this.sim.advance();
+        }
+      }).catch(() => {
+        this.status = "failed";
+        invalidate();
+      });
+      return true;
     }
-    const tx = x + size + 38;
-    text(label, tx, cy - (phone ? 25 : 16), phone ? 41 : 28, 600, palette.ink, width - size - 115);
-    text(caption, tx, cy + (phone ? 28 : 20), phone ? 31 : 24, 400, palette.secondary, width - size - 70);
-    text("↗", x + width - 49, cy - 19, phone ? 35 : 25, 500, palette.accent, 38);
+    const sim = this.sim;
+    if (!sim) return false;
+    const redraw = this.tap >= 0 && now >= this.until;
+    if (redraw) this.tap = -1;
+    if (this.status === "resting") {
+      this.last = 0;
+      return redraw;
+    }
+    this.elapsed += this.last ? Math.min((now - this.last) / 1000, .05) : sim.step;
+    this.last = now;
+    while (this.elapsed >= sim.step) {
+      sim.advance();
+      this.elapsed -= sim.step;
+    }
+    if (!sim.moving()) this.status = "resting";
+    return true;
   }
-  ctx.restore();
+
+  hit(x: number, y: number, phone: boolean) {
+    const point = stackPoint(x, y, phone);
+    const bodies = this.sim?.bodies;
+    if (!bodies || point.x < 0 || point.y < 0) return null;
+    for (let i = bodies.length - 1; i >= 0; i--) {
+      if (bodies[i].getFixtureList()!.testPoint(point)) return "tile-" + i;
+    }
+    return null;
+  }
+
+  bounce(index: number, touch = false) {
+    if (!this.sim) return;
+    this.status = "active";
+    this.sim.bounce(index);
+    if (touch) {
+      this.tap = index;
+      this.until = performance.now() + 1100;
+    }
+  }
+
+  grab(index: number, point: { x: number; y: number }) {
+    this.status = "active";
+    this.dragging = true;
+    this.tap = -1;
+    this.sim?.grab(index, point.x, point.y);
+  }
+
+  move(point: { x: number; y: number }) {
+    this.status = "active";
+    this.sim?.move(point.x, point.y);
+  }
+
+  release() {
+    this.status = "active";
+    this.dragging = false;
+    this.sim?.release();
+  }
+
+  draw(ctx: CanvasRenderingContext2D, phone: boolean, image: (src: string) => HTMLImageElement | null, hover: string | null, focus: string | null) {
+    const r = phone ? mobile : desktop;
+    const colors = appearance(ctx);
+    ctx.save();
+    ctx.translate(r.x, r.y);
+    ctx.scale(r.scale, r.scale);
+    ctx.beginPath();
+    ctx.rect(0, 0, width, height);
+    ctx.clip();
+    const bodies = this.sim?.bodies;
+    const selected = focus?.startsWith("tile-") ? focus : hover;
+    const index = this.dragging ? -1 : this.tap >= 0 ? this.tap : selected?.startsWith("tile-") ? Number(selected.slice(5)) : -1;
+    bodies?.forEach((body, i) => {
+      const tile = tiles[i];
+      const img = image(tile.src);
+      if (!img) return;
+      const { x, y } = body.getPosition();
+      ctx.save();
+      ctx.translate(x * unit, y * unit);
+      ctx.rotate(body.getAngle());
+      const icon = sprite(i, img);
+      const side = icon.width / 2;
+      ctx.drawImage(icon, -side / 2, -side / 2, side, side);
+      if (focus === "tile-" + i) {
+        const s = tile.size + 3;
+        ctx.beginPath();
+        ctx.roundRect(-s / 2, -s / 2, s, s, s * .23);
+        ctx.strokeStyle = "#53aeff";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+    const fade = ctx.createLinearGradient(0, 0, 0, 171);
+    fade.addColorStop(0, colors.paper + "db");
+    fade.addColorStop(.6, colors.paper + "a6");
+    fade.addColorStop(1, colors.paper + "00");
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, width, 171);
+    ctx.textAlign = phone ? "center" : "left";
+    const left = phone ? width / 2 : 22;
+    ctx.font = "680 36px system-ui, sans-serif";
+    ctx.fillStyle = colors.ink;
+    ctx.fillText(stackTitle, left, 48);
+    ctx.font = (phone ? 25 : 22) + "px system-ui, sans-serif";
+    ctx.fillStyle = colors.muted;
+    ctx.fillText(stackSubtitle, left, 89);
+    if (this.status === "failed") {
+      ctx.fillText("Couldn’t load the stack. Reopen My toolbox to retry.", left, 150);
+    }
+    const body = bodies?.[index];
+    if (body) {
+      const { x, y } = body.getPosition();
+      const a = body.getAngle();
+      const top = y * unit - tiles[index].size * (.4 * (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a))) + .1);
+      const metrics = dockLabelMetrics(phone ? 25 : 19);
+      drawDockLabel(ctx, tiles[index].label, x * unit, width, {
+        ...metrics, tooltipY: Math.max(2, top - metrics.height - metrics.arrowHeight - 9),
+      });
+    }
+    ctx.restore();
+  }
 }

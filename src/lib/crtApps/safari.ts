@@ -1,4 +1,4 @@
-import { drawToolbox, toolboxSwitch, toolRows, type Toolbox } from "./toolbox";
+import { stackTitle, stackSubtitle, stackBack } from "./tiles";
 import { appearance } from "@/lib/crtAppearance";
 import {
   achievementsData, bioData, contactMessages, coursesData, educationData, experienceData, heroContent, projectsData, skillsData,
@@ -12,7 +12,7 @@ type Story = { title: string; caption: string; image?: string; href?: string; da
 type Article = { rows: Story[]; height: number };
 type ReaderView = PreviewSource & {
   phone?: boolean;
-  tools?: Toolbox;
+  tools?: boolean;
   hover: string | null;
   focus: string | null;
 };
@@ -58,8 +58,8 @@ function phoneRow(section: DetailsSectionKey, index: number) {
   return { x: 402, y: 125 + index * height, width: 601, height };
 }
 
-export function readerItems(section: DetailsSectionKey, phone = false, tools: Toolbox = null): AppItem[] {
-  if (tools) return [...(phone ? phoneMenu : navigation), toolboxSwitch(tools, phone), ...toolRows(tools, phone)];
+export function readerItems(section: DetailsSectionKey, phone = false, tools = false): AppItem[] {
+  if (tools) return phone ? [{ ...stackBack, section }] : navigation;
   const index = DETAILS_SECTION_KEYS.indexOf(section);
   const items: AppItem[] = [];
   if (!phone && index > 0) items.push({ id: "previous", label: "Previous section", section: DETAILS_SECTION_KEYS[index - 1], x: 116, y: 10, width: 46, height: 48 });
@@ -73,15 +73,17 @@ export function readerItems(section: DetailsSectionKey, phone = false, tools: To
   return items;
 }
 
-export function readerText(section: DetailsSectionKey, tools: Toolbox = null) {
-  if (tools) return toolRows(tools, false).map(row => row.label + " · " + row.caption);
+export function readerText(section: DetailsSectionKey, tools = false) {
+  if (tools) return [stackTitle, stackSubtitle];
   return articles[section].rows.map(row => [row.title, row.date, row.caption].filter(Boolean).join(" · "));
 }
 
 const system = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 
 
-export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, paintTools = drawToolbox) {
+export type PaintTools = (ctx: CanvasRenderingContext2D, active: (id: string) => boolean, image: PreviewSource["image"]) => void;
+
+export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, paintTools: PaintTools) {
   const { section, font, tools } = view;
   const selectedItem = tools ? "tools" : "section-" + section;
   const { ink, muted, selected: highlight, buttonText } = appearance(ctx);
@@ -140,21 +142,27 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, pain
   if (view.phone) {
     ctx.fillRect(0, 0, 1040, 780);
     ctx.textAlign = "left";
-    write("Folio 2026", 48, 66, 45, true, ink, system);
-    if (!tools) {
-      box(phoneOpen, "#0075ea", 50);
-      write("Open section ↗", 573, 66, 38, false, "white", system);
+    if (tools) {
+      paintTools(ctx, active, view.image);
+      ctx.fillStyle = active(stackBack.id) ? highlight : appearance(ctx).elevated;
+      ctx.beginPath();
+      ctx.arc(88, 66, 42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = active(stackBack.id) ? buttonText : ink;
+      ctx.lineWidth = 7;
+      ctx.lineJoin = ctx.lineCap = "round";
+      ctx.stroke(new Path2D("M96 47 L78 66 L96 85"));
+      return ctx.restore();
     }
+    write("Folio 2026", 48, 66, 45, true, ink, system);
+    box(phoneOpen, "#0075ea", 50);
+    write("Open section ↗", 573, 66, 38, false, "white", system);
     for (const item of phoneMenu) {
       const current = item.id === selectedItem;
       if (current) box(item, highlight, 21);
       ctx.font = "500 36px " + system;
       ctx.fillStyle = current ? buttonText : ink;
       ctx.fillText(item.label, 42, item.y + item.height / 2, item.width - 36);
-    }
-    if (tools) {
-      paintTools(ctx, tools, true, active, view.image);
-      return ctx.restore();
     }
     articles[section].rows.forEach((row, i) => {
       const r = phoneRow(section, i);
@@ -219,7 +227,7 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, pain
     write(item.label, 42, item.y + 26, 25, false, selected ? buttonText : ink);
   }
   if (tools) {
-    paintTools(ctx, tools, false, active, view.image);
+    paintTools(ctx, active, view.image);
     return ctx.restore();
   }
   write(DETAILS_SECTION_HEADINGS[section], 327, 118, 38);

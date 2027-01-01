@@ -1,6 +1,6 @@
 import { appearance } from "@/lib/crtAppearance";
 import type { AppItem } from "@/lib/crtApps/items";
-import type { drawToolbox } from "@/lib/crtApps/toolbox";
+import type { PaintTools } from "@/lib/crtApps/safari";
 import { favorites, files, historyApps, icons, languages, sessions, tools, type Tool, type Variant } from "./studies";
 
 export function study(variant: Variant, selection: number) {
@@ -32,7 +32,7 @@ export function study(variant: Variant, selection: number) {
     return selection ^ (1 << (index - 2));
   }
 
-  const paint: typeof drawToolbox = (ctx, mode, phone, active, image) => {
+  const paint: PaintTools = (ctx, active, image) => {
     const p = appearance(ctx);
     const text = (value: string, x: number, y: number, size: number, weight = 400, color = p.ink, align: CanvasTextAlign = "left", max = 680) => {
       ctx.font = weight + " " + size + "px system-ui, sans-serif";
