@@ -1,12 +1,10 @@
 import { projectsData, skillsData, thesisAppendix } from "@/data/content";
 import { AppendixMotion } from "../appendixMotion";
 import { DETAILS_SECTION_KEYS, type DetailsSectionKey } from "@/data/detailsContent";
-import { appendix, article, skillRects } from "./editionLayout";
+import { appendix } from "./editionLayout";
 import { Passage } from "./editionMotion";
-import { projectPages } from "./projectPager";
-import { Gallery, galleryArea } from "./editionRail";
+import { Gallery } from "./editionRail";
 import type { Toolbox } from "./toolbox";
-import type { AppItem, Box } from "./items";
 
 export const pageFrame = (phone: boolean) => phone
   ? { x: 78, y: 112, scale: 1.2 }
@@ -18,6 +16,7 @@ export const menuRect = (index: number) => ({
 });
 export class SafariEdition {
   menu = false;
+  touch = false;
   outgoingTools?: Toolbox;
   video?: HTMLVideoElement;
   private videoSource?: string;
@@ -67,43 +66,8 @@ export class SafariEdition {
   private last = 0;
   private reduced?: MediaQueryList;
 
-  items(section: DetailsSectionKey, phone: boolean, original: AppItem[]) {
-    const { x, y, scale } = pageFrame(phone);
-    const place = (r: Box) => ({ x: x + r.x * scale, y: y + r.y * scale, width: r.width * scale, height: r.height * scale });
-    const rows = original.filter(item => item.id.startsWith("row-"));
-    const items = original.filter(item => !item.id.startsWith("row-") && (!phone || item.id === "read"));
-    if (phone) {
-      items.unshift(menuButton);
-      if (this.menu) {
-        const nav = original.filter(item => item.section || item.id === "tools");
-        return [...items, ...nav.map((item, i) => ({ ...item, ...menuRect(i) }))];
-      }
-    }
-    const add = (i: number, rect: Box) => {
-      const row = rows.find(item => item.id === "row-" + i);
-      if (row) items.push({ ...row, ...place(rect) });
-    };
-    switch (section) {
-      case "projects":
-        add(this.project, galleryArea);
-        for (const page of projectPages(this.project, phone)) items.push({ ...page, ...place(page) });
-        break;
-      case "skills":
-        skillsData.forEach(({ focus }, i) => items.push({ id: "key-" + i, label: focus, ...place(skillRects[i]) }));
-        break;
-      case "experience":
-      case "education":
-      case "achievements":
-      case "courses":
-        for (const { id, box } of article(section).targets) {
-          if (id === appendix.id) items.push({ ...appendix, ...place(box) });
-          else add(Number(id.slice(4)), box);
-        }
-    }
-    return items;
-  }
-
-  update(section: DetailsSectionKey, phone: boolean, tools: boolean, active: string | null, touch: boolean, now = performance.now()) {
+  update(section: DetailsSectionKey, phone: boolean, tools: boolean, active: string | null, now = performance.now()) {
+    const { touch } = this;
     this.reduced ??= matchMedia("(prefers-reduced-motion: reduce)");
     const dt = Math.min(now - this.last, 50);
     this.last = now;

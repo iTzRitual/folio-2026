@@ -59,16 +59,11 @@ export class AppSession {
   files = finderItems(this.folder);
   preview: Preview | null = null;
 
-  readonly edition: SafariEdition | null;
-
-  constructor(search = typeof location === "undefined" ? "" : location.search) {
-    const params = new URLSearchParams(search);
-    this.edition = params.get("safari") === "folio" ? new SafariEdition() : null;
-  }
+  readonly edition = new SafariEdition();
 
   inspectSkill(id: string | null) {
     const study = this.edition;
-    if (!study || study.menu || this.tools || this.section !== "skills" || !id?.startsWith("key-")) return false;
+    if (study.menu || this.tools || this.section !== "skills" || !id?.startsWith("key-")) return false;
     const index = Number(id.slice(4));
     if (!skillsData[index]) return false;
     if (study.skill !== index) {
@@ -80,7 +75,6 @@ export class AppSession {
 
   readerAction(id: string) {
     const study = this.edition;
-    if (!study) return false;
     if (id === "index") study.menu = !study.menu;
     else if (id === "project-next" || id === "project-prev") study.gallery.step(id === "project-next" ? 1 : -1);
     else if (id.startsWith("project-page-")) study.gallery.select(Number(id.slice("project-page-".length)));
@@ -93,10 +87,7 @@ export class AppSession {
   chart: "artists" | "songs" = "songs";
 
   items(app: CanvasApp, phone = false): readonly AppItem[] {
-    if (app === "reader") {
-      const items = readerItems(this.section, phone, !!this.tools);
-      return this.edition && !this.tools ? this.edition.items(this.section, phone, items) : items;
-    }
+    if (app === "reader") return readerItems(this.section, this.edition, phone, !!this.tools);
     if (phone) {
       switch (app) {
         case "finder": return this.preview?.buttons(true) ?? finderItems(this.folder, true);
@@ -156,15 +147,15 @@ export class AppSession {
 
   showTools() {
     if (this.tools) return;
-    if (this.edition) this.edition.menu = false;
+    this.edition.menu = false;
     this.tools = new Toolbox();
     this.version++;
   }
 
   read(section: DetailsSectionKey) {
-    if (section === this.section && !this.tools && !this.edition?.menu) return;
-    if (this.edition) this.edition.menu = false;
-    if (this.tools && this.edition) this.edition.outgoingTools = this.tools;
+    if (section === this.section && !this.tools && !this.edition.menu) return;
+    this.edition.menu = false;
+    if (this.tools) this.edition.outgoingTools = this.tools;
     this.tools = null;
     this.section = section;
     this.version++;

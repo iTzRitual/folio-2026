@@ -1,4 +1,4 @@
-import { pageId } from "./projectPager";
+import { pageId, pagerSize } from "./projectPager";
 import { pageFrame } from "./edition";
 import { article } from "./editionLayout";
 import { galleryArea, pagerTop } from "./editionRail";
@@ -38,7 +38,7 @@ export class AppRenderer {
     this.layout = phone
       ? { x: 0, y: 0, ...screen, scale: screen.width / C.width, chromeHeight: screen.height * .15, contentHeight: screen.height * .85 }
       : appLayout(screen.width, screen.height, safeTop);
-    if (session.section === "projects") session.edition?.gallery.preload(this.image);
+    if (session.section === "projects") session.edition.gallery.preload(this.image);
   }
 
   private invalidate = () => { this.dirty = true; };
@@ -55,7 +55,7 @@ export class AppRenderer {
     return image.complete && image.naturalWidth ? image : null;
   };
 
-  private prepare(app: CanvasApp) {
+  private prepare(app: CanvasApp, touch: boolean) {
     if (!this.map) {
       const canvas = document.createElement("canvas");
       canvas.width = this.screen.width;
@@ -67,7 +67,8 @@ export class AppRenderer {
       this.map.magFilter = this.map.minFilter = LinearFilter;
       this.map.generateMipmaps = false;
     }
-    if (this.app !== app || this.version !== this.session.version) {
+    if (this.app !== app || this.version !== this.session.version || this.session.edition.touch !== touch) {
+      this.session.edition.touch = touch;
       this.version = this.session.version;
       this.app = app;
       this.targets = this.session.items(app, this.phone);
@@ -143,13 +144,13 @@ export class AppRenderer {
   }
 
   render(app: CanvasApp, x: number | null, y: number | null, keyboard: DesktopFocus | null, dark = false, touch = false) {
-    this.prepare(app);
+    this.prepare(app, touch);
     const ctx = this.ctx;
     if (!ctx || !this.map) return null;
     if (setAppearance(ctx, dark)) this.dirty = true;
     const focus = keyboard?.kind === "app" ? keyboard.id : null;
     if (app === "reader" && this.session.tools?.frame(performance.now(), this.image, this.invalidate)) this.dirty = true;
-    if (app === "reader" && this.session.edition && this.session.section === "projects") {
+    if (app === "reader" && this.session.section === "projects") {
       const { edition, tools } = this.session;
       const r = this.layout;
       const frame = pageFrame(this.phone);
@@ -157,10 +158,10 @@ export class AppRenderer {
       else edition.gallery.inspect(((x - r.x) / r.scale - frame.x) / frame.scale, ((y - r.y) / r.scale - frame.y) / frame.scale);
     }
     const hover = x === null || y === null ? null : this.hit(x, y);
-    if (app === "reader" && this.session.edition) {
+    if (app === "reader") {
       const active = focus ?? (touch ? null : hover);
       this.session.inspectSkill(active);
-      if (this.session.edition.update(this.session.section, this.phone, !!this.session.tools, active, touch)) this.dirty = true;
+      if (this.session.edition.update(this.session.section, this.phone, !!this.session.tools, active)) this.dirty = true;
     }
     const mail = this.session.mail;
     if (app === "mail") {
@@ -228,7 +229,7 @@ export class AppRenderer {
         drawReader(ctx, {
           phone: this.phone, edition: session.edition, tools: !!session.tools, section: session.section,
           preview: this.progress, hover, focus, image, font: getFontFamily(),
-        }, () => (session.tools ?? session.edition?.outgoingTools)?.draw(ctx, this.phone, image, touch ? null : hover, focus));
+        }, () => (session.tools ?? session.edition.outgoingTools)?.draw(ctx, this.phone, image, touch ? null : hover, focus));
         break;
       case "mail": {
         const { maxScroll, scroll } = drawMail(ctx, mail, this.phone);
@@ -292,8 +293,10 @@ export class AppRenderer {
         const frame = pageFrame(this.phone);
         if (r) focusFrame(ctx, frame.x + r.x - 7, frame.y + r.y - 7, r.width + 14, r.height + 14, 11, 3);
       } else if (edition && item?.id.startsWith("project-")) {
-        const h = this.phone ? 76 : 53;
-        focusFrame(ctx, item.x, item.y + (item.height - h) / 2, item.width, h, 5, 3);
+        const size = pagerSize(this.phone, touch);
+        const scale = pageFrame(this.phone).scale;
+        const w = (size.width + 6) * scale, h = (size.height + 6) * scale;
+        focusFrame(ctx, item.x + (item.width - w) / 2, item.y + (item.height - h) / 2, w, h, 4, 2);
       } else if (item) focusFrame(ctx, item.x, item.y, item.width, item.height, focus === "read" ? item.height / 2 : 14, 3);
     }
     ctx.restore();
@@ -302,7 +305,7 @@ export class AppRenderer {
   }
 
   dispose() {
-    this.session.edition?.stop();
+    this.session.edition.stop();
     this.map?.dispose();
     this.map = null;
     this.ctx = null;

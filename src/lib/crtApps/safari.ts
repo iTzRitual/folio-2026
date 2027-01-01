@@ -1,47 +1,47 @@
-import { projectLabel } from "./projectPager";
-import { sidebarItem } from "./editionLayout";
+import { pagerSize, projectLabel, projectPages } from "./projectPager";
+import { appendix, article, sidebarItem, skillRects } from "./editionLayout";
 import { paintEdition } from "./editionPaint";
-import type { SafariEdition } from "./edition";
+import { menuButton, menuRect, pageFrame, type SafariEdition } from "./edition";
+import { galleryArea } from "./editionRail";
 import { stackTitle, stackSubtitle, stackBack } from "./tiles";
 import { appearance } from "@/lib/crtAppearance";
 import {
-  achievementsData, bioData, contactMessages, coursesData, educationData, experienceData, heroContent, projectsData, skillsData,
+  achievementsData, bioData, coursesData, educationData, experienceData, heroContent, projectsData, skillsData,
 } from "@/data/content";
 import { DETAILS_SECTION_HEADINGS, DETAILS_SECTION_KEYS, type DetailsSectionKey } from "@/data/detailsContent";
 import { documents } from "./finder/files";
 import { drawSafariPreview, sectionButton as open, type PreviewSource } from "./safariPreview";
 import type { AppItem, Box } from "./items";
 
-type Story = { title: string; caption: string; image?: string; href?: string; date?: string };
-type Article = { rows: Story[]; height: number };
+type Story = { title: string; caption: string; href?: string; date?: string };
 type ReaderView = PreviewSource & {
-  edition?: SafariEdition | null;
+  edition: SafariEdition;
   phone?: boolean;
   tools?: boolean;
   hover: string | null;
   focus: string | null;
 };
 
-const articles: Record<DetailsSectionKey, Article> = {
-  experience: { height: 118, rows: experienceData.map(item => ({
-    title: item.company, image: item.logo, date: item.duration, href: "href" in item ? item.href : undefined,
+const articles: Record<DetailsSectionKey, Story[]> = {
+  experience: experienceData.map(item => ({
+    title: item.company, date: item.duration, href: "href" in item ? item.href : undefined,
     caption: "story" in item ? item.story.map(part => part.lead + " " + part.focus).join(" ") : item.position,
-  })) },
-  projects: { height: 92, rows: projectsData.map(item => ({
-    title: item.title, caption: item.credit, image: item.preview, href: item.slug === "folio-2026" ? "/projects/folio-2026" : item.link,
-  })) },
-  achievements: { height: 278, rows: achievementsData.map(item => ({
+  })),
+  projects: projectsData.map(item => ({
+    title: item.title, caption: item.credit, href: item.slug === "folio-2026" ? "/projects/folio-2026" : item.link,
+  })),
+  achievements: achievementsData.map(item => ({
     title: item.project, caption: item.name + "\n" + item.rank + " · " + item.year + "\n\n" + item.description, href: item.link,
-  })) },
-  skills: { height: 66, rows: skillsData.map(item => ({ title: item.label, caption: item.focus })) },
-  education: { height: 218, rows: educationData.map(item => ({
-    title: item.field, date: item.year, image: "/theses/" + item.id + ".webp", href: "/theses/" + item.file + ".pdf",
+  })),
+  skills: skillsData.map(item => ({ title: item.label, caption: item.focus })),
+  education: educationData.map(item => ({
+    title: item.field, date: item.year, href: "/theses/" + item.file + ".pdf",
     caption: item.specialization + "\n" + item.institution + "\n\n" + item.title,
-  })) },
-  courses: { height: 66, rows: coursesData.map(item => ({
+  })),
+  courses: coursesData.map(item => ({
     title: "short" in item ? item.short : item.title, date: item.date, caption: item.issuer, href: item.href ?? undefined,
-  })) },
-  bio: { height: 480, rows: [{ title: heroContent.title, caption: bioData.join("\n\n"), image: contactMessages.portrait }] },
+  })),
+  bio: [{ title: heroContent.title, caption: bioData.join("\n\n") }],
 };
 
 const navigation: AppItem[] = DETAILS_SECTION_KEYS.map((section, index) => ({
@@ -49,41 +49,55 @@ const navigation: AppItem[] = DETAILS_SECTION_KEYS.map((section, index) => ({
   ...sidebarItem(index),
 }));
 navigation.push({ id: "tools", label: "My toolbox", ...sidebarItem(DETAILS_SECTION_KEYS.length) });
-const rowRect = (section: DetailsSectionKey, index: number) => ({
-  x: 312, y: 152 + index * articles[section].height, width: 702, height: articles[section].height,
-});
-
-const phoneMenu = navigation.map((item, index) => ({
-  ...item, x: 24, y: 125 + 78 * index, width: 354, height: 78,
-}));
 const phoneOpen = { ...open, x: 544, y: 16, width: 340, height: 100 };
-function phoneRow(section: DetailsSectionKey, index: number) {
-  const height = Math.min(284, Math.floor(616 / articles[section].rows.length));
-  return { x: 402, y: 125 + index * height, width: 601, height };
-}
 
-export function readerItems(section: DetailsSectionKey, phone = false, tools = false): AppItem[] {
+export function readerItems(section: DetailsSectionKey, edition: SafariEdition, phone = false, tools = false): AppItem[] {
   if (tools) return phone ? [{ ...stackBack, section }] : navigation;
-  const index = DETAILS_SECTION_KEYS.indexOf(section);
   const items: AppItem[] = [];
-  if (!phone && index > 0) items.push({ id: "previous", label: "Previous section", section: DETAILS_SECTION_KEYS[index - 1], x: 116, y: 10, width: 46, height: 48 });
-  if (!phone && index < DETAILS_SECTION_KEYS.length - 1) items.push({ id: "next", label: "Next section", section: DETAILS_SECTION_KEYS[index + 1], x: 164, y: 10, width: 46, height: 48 });
-  items.push(...(phone ? phoneMenu : navigation), { ...(phone ? phoneOpen : open), label: "Scroll to section · " + DETAILS_SECTION_HEADINGS[section] });
-  articles[section].rows.forEach(({ href, title }, i) => {
-    if (!href) return;
-    const target = section === "education" ? { file: documents[i + 1] } : { href };
-    items.push({ id: "row-" + i, label: title, ...target, ...(phone ? phoneRow : rowRect)(section, i) });
-  });
+  if (phone) items.push(menuButton);
+  else {
+    const index = DETAILS_SECTION_KEYS.indexOf(section);
+    if (index > 0) items.push({ id: "previous", label: "Previous section", section: DETAILS_SECTION_KEYS[index - 1], x: 116, y: 10, width: 46, height: 48 });
+    if (index < DETAILS_SECTION_KEYS.length - 1) items.push({ id: "next", label: "Next section", section: DETAILS_SECTION_KEYS[index + 1], x: 164, y: 10, width: 46, height: 48 });
+    items.push(...navigation);
+  }
+  items.push({ ...(phone ? phoneOpen : open), label: "Scroll to section · " + DETAILS_SECTION_HEADINGS[section] });
+  if (phone && edition.menu) {
+    return [...items, ...navigation.map((item, i) => ({ ...item, ...menuRect(i) }))];
+  }
+  const { x, y, scale } = pageFrame(phone);
+  const place = (r: Box) => ({ x: x + r.x * scale, y: y + r.y * scale, width: r.width * scale, height: r.height * scale });
+  const add = (i: number, rect: Box) => {
+    const row = articles[section][i];
+    if (!row?.href) return;
+    const target = section === "education" ? { file: documents[i + 1] } : { href: row.href };
+    items.push({ id: "row-" + i, label: row.title, ...target, ...place(rect) });
+  };
+  switch (section) {
+    case "projects":
+      add(edition.project, galleryArea);
+      for (const page of projectPages(edition.project, pagerSize(phone, edition.touch))) items.push({ ...page, ...place(page) });
+      break;
+    case "skills":
+      skillsData.forEach(({ focus }, i) => items.push({ id: "key-" + i, label: focus, ...place(skillRects[i]) }));
+      break;
+    case "experience":
+    case "education":
+    case "achievements":
+    case "courses":
+      for (const { id, box } of article(section).targets) {
+        if (id === appendix.id) items.push({ ...appendix, ...place(box) });
+        else add(Number(id.slice(4)), box);
+      }
+  }
   return items;
 }
 
-export function readerText(section: DetailsSectionKey, tools = false, edition?: SafariEdition | null) {
+export function readerText(section: DetailsSectionKey, edition: SafariEdition, tools = false) {
   if (tools) return [stackTitle, stackSubtitle];
-  if (edition && section === "skills") return [skillsData[edition.skill].line];
-  if (edition && section === "projects") {
-    return [projectLabel(edition.project)];
-  }
-  return articles[section].rows.map(row => [row.title, row.date, row.caption].filter(Boolean).join(" · "));
+  if (section === "skills") return [skillsData[edition.skill].line];
+  if (section === "projects") return [projectLabel(edition.project)];
+  return articles[section].map(row => [row.title, row.date, row.caption].filter(Boolean).join(" · "));
 }
 
 const system = 'system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -92,9 +106,8 @@ const system = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 export type PaintTools = (ctx: CanvasRenderingContext2D, active: (id: string) => boolean, image: PreviewSource["image"]) => void;
 
 export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, paintTools: PaintTools) {
-  const { section, font, tools } = view;
-  const selectedItem = tools ? "tools" : "section-" + section;
-  const { ink, muted, selected: highlight, buttonText } = appearance(ctx);
+  const { section, tools } = view;
+  const { ink, selected: highlight, buttonText } = appearance(ctx);
   const active = (id: string) => view.hover === id || view.focus === id;
   const box = ({ x, y, width, height }: Box, color: string, radius = 14) => {
     ctx.fillStyle = color;
@@ -127,32 +140,6 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, pain
     ctx.lineTo(.29, -.06);
     ctx.stroke();
     ctx.restore();
-  };
-  const write = (value: string, x: number, y: number, size: number, bold = false, color = ink, face = font) => {
-    ctx.font = (bold ? "800 " : "300 ") + size + "px " + face;
-    ctx.fillStyle = color;
-    ctx.fillText(value, x, y);
-  };
-  const paragraph = (content: string, x: number, y: number, width: number, size: number, step: number) => {
-    ctx.font = "300 " + size + "px " + font;
-    ctx.fillStyle = muted;
-    for (const text of content.split("\n")) {
-      if (!text) {
-        y += step * .65;
-        continue;
-      }
-      let line = "";
-      for (const word of text.split(" ")) {
-        const more = line ? line + " " + word : word;
-        if (line && ctx.measureText(more).width > width) {
-          ctx.fillText(line, x, y);
-          y += step;
-          line = word;
-        } else line = more;
-      }
-      ctx.fillText(line, x, y);
-      y += step;
-    }
   };
   const picture = (src: string | undefined, x: number, y: number, width: number, height: number, radius: number) => {
     if (!src) return;
@@ -188,42 +175,9 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, pain
       ctx.stroke(new Path2D("M96 47 L78 66 L96 85"));
       return ctx.restore();
     }
-    if (!view.edition) write("Folio 2026", 48, 66, 45, true, ink, system);
     sectionAction(phoneOpen);
-    if (view.edition) {
-      paintEdition(ctx, view, view.edition);
-      return ctx.restore();
-    }
-    for (const item of phoneMenu) {
-      const current = item.id === selectedItem;
-      if (current) box(item, highlight, 21);
-      ctx.font = "500 36px " + system;
-      ctx.fillStyle = current ? buttonText : ink;
-      ctx.fillText(item.label, 42, item.y + item.height / 2, item.width - 36);
-    }
-    articles[section].rows.forEach((row, i) => {
-      const r = phoneRow(section, i);
-      const y = r.y + r.height / 2;
-      if (row.href && active("row-" + i)) box(r, appearance(ctx).elevated);
-      if (i) box({ ...r, height: 2 }, appearance(ctx).divider);
-      const cover = row.image && section !== "projects";
-      if (cover) picture(row.image, 412, y - 45, 90, 90, 15);
-      if (section === "projects") picture(row.image, 412, y - 39, 139, 78, 10);
-      const x = section === "projects" ? 570 : cover ? 524 : 415;
-      const subtitle = row.date || (section === "courses" || section === "skills" ? row.caption : "");
-      ctx.font = "600 38px " + system;
-      ctx.fillStyle = ink;
-      ctx.fillText(row.title, x, y - (subtitle ? 22 : 0), (row.href ? 945 : 993) - x);
-      if (subtitle) {
-        ctx.fillStyle = muted;
-        ctx.font = "400 31px " + system;
-        ctx.fillText(subtitle, x, y + 22, 966 - x);
-      }
-      if (row.href) write("↗", 954, y, 35, false, ink, system);
-      if (section === "bio" || section === "achievements") paragraph(row.caption.split("\n")[0], 415, y + 90, 564, 36, 44);
-    });
-    ctx.restore();
-    return;
+    paintEdition(ctx, view, view.edition);
+    return ctx.restore();
   }
   const bar = ctx.createLinearGradient(0, 0, 0, 68);
   bar.addColorStop(0, appearance(ctx).chrome);
@@ -249,82 +203,23 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, pain
     ctx.stroke();
   }
   ctx.textAlign = "center";
-  write(tools ? "Folio 2026  /  My toolbox" : "Folio 2026  /  " + DETAILS_SECTION_HEADINGS[section], 510, 34, 20, false, ink, system);
+  ctx.fillStyle = ink;
+  ctx.font = "300 20px " + system;
+  ctx.fillText("Folio 2026  /  " + (tools ? "My toolbox" : DETAILS_SECTION_HEADINGS[section]), 510, 34);
   if (!tools) sectionAction(open);
   ctx.textAlign = "left";
-  if (view.edition) {
-    paintEdition(ctx, view, view.edition);
-    const motion = view.edition.passage;
-    if (motion.page === "tools") {
-      const shown = motion.reveal(268);
-      if (shown > 0) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(304, 68, 736, 576 * shown);
-        ctx.clip();
-        paintTools(ctx, active, view.image);
-        ctx.restore();
-      }
-    } else if (view.preview && !tools) drawSafariPreview(ctx, view, picture);
-    return ctx.restore();
-  }
-  for (const item of navigation) {
-    const selected = item.id === selectedItem;
-    if (selected || active(item.id)) box(item, selected ? highlight : appearance(ctx).hover, 13);
-    write(item.label, 42, item.y + item.height / 2, 25, false, selected ? buttonText : ink);
-  }
-  if (tools) {
-    paintTools(ctx, active, view.image);
-    return ctx.restore();
-  }
-  write(DETAILS_SECTION_HEADINGS[section], 327, 118, 38);
-  articles[section].rows.forEach((row, i) => {
-    const r = rowRect(section, i);
-    const y = r.y;
-    if (row.href && active("row-" + i)) box(r, appearance(ctx).elevated);
-    if (row.href) write("↗", 965, y + (section === "projects" ? 45 : 26), 24, false, ink, system);
-    if (row.date) {
-      ctx.textAlign = "right";
-      write(row.date, row.href ? 941 : 982, y + 26, 21, false, muted);
-      ctx.textAlign = "left";
+  paintEdition(ctx, view, view.edition);
+  const motion = view.edition.passage;
+  if (motion.page === "tools") {
+    const shown = motion.reveal(268);
+    if (shown > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(304, 68, 736, 576 * shown);
+      ctx.clip();
+      paintTools(ctx, active, view.image);
+      ctx.restore();
     }
-    switch (section) {
-      case "projects":
-        picture(row.image, 328, y + 7, 138, 77, 9);
-        write(row.title, 488, y + 30, 26, true);
-        write(row.caption, 488, y + 60, 22, false, muted);
-        break;
-      case "experience":
-        picture(row.image, 328, y + 13, 61, 61, 12);
-        write(row.title, 406, y + 26, 25, true);
-        paragraph(row.caption, 406, y + 56, 575, 21, 24);
-        break;
-      case "education":
-        picture(row.image, 328, y + 14, 111, 157, 5);
-        write(row.title, 461, y + 26, 26, true);
-        paragraph(row.caption, 461, y + 58, 518, 21, 25);
-        break;
-      case "bio":
-        picture(row.image, 327, y + 10, 78, 78, 39);
-        write(row.title, 423, y + 50, 29, true);
-        paragraph(row.caption, 327, y + 129, 663, 24, 31);
-        break;
-      case "achievements":
-        write(row.title, 327, y + 45, 54, true);
-        paragraph(row.caption, 327, y + 107, 600, 28, 36);
-        break;
-      case "skills":
-        write(row.title, 327, y + 34, 26, true);
-        write(row.caption, 470, y + 34, 25, false, muted);
-        break;
-      case "courses":
-        write(row.title, 327, y + 23, 24, true);
-        write(row.caption, 327, y + 48, 21, false, muted);
-        break;
-    }
-  });
-  if (view.preview) {
-    drawSafariPreview(ctx, view, picture);
-  }
+  } else if (view.preview && !tools) drawSafariPreview(ctx, view, picture);
   ctx.restore();
 }

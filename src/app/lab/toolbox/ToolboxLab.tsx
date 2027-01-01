@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { CRT_APPS } from "@/config/crtApps";
+import { SafariEdition } from "@/lib/crtApps/edition";
+import { DETAILS_SECTION_KEYS } from "@/data/detailsContent";
 import { drawReader } from "@/lib/crtApps/safari";
 import { setAppearance } from "@/lib/crtAppearance";
 import { getFontFamily } from "@/lib/textMetrics";
@@ -40,6 +42,12 @@ function SafariFrame({ dark, hover = null, focus = null, paint = blank, children
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const images = useRef(new Map<string, HTMLImageElement>());
+  const [edition] = useState(() => {
+    const state = new SafariEdition();
+    state.cursor = DETAILS_SECTION_KEYS.length;
+    state.passage.update("tools", 0, true);
+    return state;
+  });
   useEffect(() => {
     const ctx = ref.current?.getContext("2d");
     if (!ctx) return;
@@ -58,7 +66,7 @@ function SafariFrame({ dark, hover = null, focus = null, paint = blank, children
       if (disposed) return;
       ctx.setTransform(2, 0, 0, 2, 0, 0);
       setAppearance(ctx, dark);
-      drawReader(ctx, { section: "skills", tools: true, hover, focus, font: getFontFamily(), image }, paint);
+      drawReader(ctx, { edition, section: "skills", tools: true, hover, focus, font: getFontFamily(), image }, paint);
       ["#ff5f57", "#febc2e", "#28c840"].forEach((color, i) => {
         ctx.fillStyle = color;
         ctx.beginPath();
@@ -69,7 +77,7 @@ function SafariFrame({ dark, hover = null, focus = null, paint = blank, children
     render();
     document.fonts.ready.then(render);
     return () => { disposed = true; };
-  }, [paint, hover, focus, dark]);
+  }, [edition, paint, hover, focus, dark]);
 
   return <div className={styles.frame}>
     <div className={styles.window}>

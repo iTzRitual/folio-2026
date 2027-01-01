@@ -5,9 +5,9 @@ import { CRT_APPS } from "@/config/crtApps";
 import { contactSheet, educationData, projectsData, skillsData, thesisAppendix } from "@/data/content";
 import { DETAILS_SECTION_KEYS } from "@/data/detailsContent";
 import { musicItems, musicPicks } from "@/lib/crtApps/music/index";
-import { readerItems, readerText } from "@/lib/crtApps/safari";
+import { readerText } from "@/lib/crtApps/safari";
 import { previewFrame, sectionButton } from "@/lib/crtApps/safariPreview";
-import { pageId } from "@/lib/crtApps/projectPager";
+import { pageId, pagerSize, projectPages } from "@/lib/crtApps/projectPager";
 import { galleryArea, galleryGrid, projectCover } from "@/lib/crtApps/editionRail";
 import { createSpine } from "@/lib/rail/spine";
 import { createCoast } from "@/lib/rail/coast";
@@ -47,8 +47,20 @@ for (const phone of [true, false]) {
 }
 
 const session = new AppSession();
-assert.equal(session.edition, null);
-const { gallery } = new AppSession("?safari=folio").edition!;
+const { gallery } = session.edition;
+for (const [phone, touch] of [[false, false], [false, true], [true, true]]) {
+  const size = pagerSize(phone, touch);
+  const pages = projectPages(2, size);
+  assert.equal(pages.length, projectsData.length + 2);
+  assert.equal(pages[3].x + pages[3].width / 2, galleryArea.width / 2);
+  for (const [i, page] of pages.entries()) {
+    assert.ok(page.width >= 44 && page.width > size.width && page.height > size.height);
+    if (i) assert.ok(pages[i - 1].x + pages[i - 1].width <= page.x);
+    assert.equal(projectPages(0, size).find(p => p.id === page.id)?.x, i ? page.x : undefined);
+  }
+}
+assert.ok(session.items("reader").some(item => item.id === pageId(0)));
+assert.ok(session.items("reader", true).some(item => item.id === "index"));
 const preload: string[] = [];
 gallery.preload(src => { preload.push(src); return null; });
 assert.deepEqual(preload, projectsData.slice(0, 2).map(projectCover));
@@ -99,8 +111,8 @@ gallery.step(-1);
 gallery.update(16, true);
 assert.equal(gallery.motion.position, 0);
 
-for (const variant of ["A", "B", "C"]) {
-  const { passage } = new AppSession("?safari=folio&take=" + variant).edition!;
+{
+  const { passage } = session.edition;
 
   passage.update("projects", 0, false);
   passage.update("experience", 1, false);
@@ -123,7 +135,7 @@ for (const variant of ["A", "B", "C"]) {
 }
 
 for (const phone of [false, true]) {
-  const studio = new AppSession("?safari=folio");
+  const studio = new AppSession();
   const targets = () => studio.items("reader", phone);
   for (const section of DETAILS_SECTION_KEYS) {
     if (phone) {
@@ -132,12 +144,12 @@ for (const phone of [false, true]) {
       assert.ok(targets().some(item => item.section === section));
     }
     studio.read(section);
-    assert.equal(studio.edition?.menu, false);
+    assert.equal(studio.edition.menu, false);
     checkTargets(targets(), phone ? 780 : CRT_APPS.height);
     if (section === "projects") {
       for (const [i, project] of projectsData.entries()) {
         assert.ok(existsSync("public" + projectCover(project)));
-        assert.ok(readerText(section, false, studio.edition!).join(" ").includes(project.contribution));
+        assert.ok(readerText(section, studio.edition).join(" ").includes(project.contribution));
         assert.equal(targets().some(item => item.id === "project-prev"), i > 0);
         assert.equal(targets().some(item => item.id === "project-next"), i < projectsData.length - 1);
         assert.deepEqual(targets().filter(item => item.id.startsWith("project-page-")).map(item => item.id),
@@ -151,7 +163,7 @@ for (const phone of [false, true]) {
       assert.ok(targets().some(item => item.id === "row-" + (projectsData.length - 2)));
       for (const index of [0, projectsData.length - 1, 1, 0]) {
         studio.readerAction(pageId(index));
-        assert.equal(studio.edition?.project, index);
+        assert.equal(studio.edition.project, index);
         checkTargets(targets(), phone ? 780 : CRT_APPS.height);
       }
     }
@@ -159,7 +171,7 @@ for (const phone of [false, true]) {
       assert.deepEqual(targets().filter(item => item.id.startsWith("key-")).map(item => item.label), skillsData.map(skill => skill.focus));
       assert.equal(new Set(targets().filter(item => item.id.startsWith("key-")).map(item => item.y)).size, 1);
       studio.readerAction("key-3");
-      assert.equal(studio.edition?.skill, 3);
+      assert.equal(studio.edition.skill, 3);
       for (let i = skillsData.length - 1; i >= 0; i--) {
         studio.inspectSkill("key-" + i);
         const version = studio.version;
@@ -167,8 +179,8 @@ for (const phone of [false, true]) {
         studio.inspectSkill(null);
         studio.inspectSkill("read");
         assert.equal(studio.version, version);
-        assert.equal(studio.edition?.skill, i);
-        assert.deepEqual(readerText(section, false, studio.edition!), [skillsData[i].line]);
+        assert.equal(studio.edition.skill, i);
+        assert.deepEqual(readerText(section, studio.edition), [skillsData[i].line]);
       }
     }
     if (section === "education") {
@@ -242,9 +254,9 @@ session.scrollReader(-128, 230);
 assert.equal(session.section, "experience");
 for (const section of DETAILS_SECTION_KEYS) {
   session.read(section);
-  const items = readerItems(section);
+  const items = session.items("reader");
   for (const phone of [false, true]) {
-    const link = readerItems(section, phone).find(item => item.id === "read");
+    const link = session.items("reader", phone).find(item => item.id === "read");
     assert.ok(link?.label.startsWith("Scroll to section"));
   }
   const frame = previewFrame(section, 1);
@@ -254,12 +266,12 @@ for (const section of DETAILS_SECTION_KEYS) {
   checkTargets(session.items("reader", true), 780);
   if (section === "education") assert.equal(items.filter(item => item.file?.kind === "PDF document").length, educationData.length);
   assert.equal(items.filter(item => item.id.startsWith("section-")).length, DETAILS_SECTION_KEYS.length);
-  assert.ok(readerText(section).every(line => line && !line.includes("undefined")));
+  assert.ok(readerText(section, session.edition).every(line => line && !line.includes("undefined")));
 }
 assert.equal(session.mail.body, "A + B\n\nCzy możemy?");
 session.turn(1);
 assert.ok(session.tools);
-assert.deepEqual(readerText(session.section, true), ["Tech stack", "But does it even matter anymore?"]);
+assert.deepEqual(readerText(session.section, session.edition, true), ["Tech stack", "But does it even matter anymore?"]);
 for (const phone of [true, false]) {
   const items = session.items("reader", phone);
   checkTargets(items, phone ? 780 : CRT_APPS.height);

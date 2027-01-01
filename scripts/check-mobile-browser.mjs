@@ -320,9 +320,9 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   assert.ok(await evaluate("!!document.querySelector('.workstation-html-overlay-hidden')"), "The first swipe settles on the phone");
   await swipeDown();
   await wait("!document.querySelector('.workstation-html-overlay-hidden') && document.body.style.overflow !== 'hidden'");
-  await send("Page.navigate", { url: new URL("?safari=folio", base).href });
+  await send("Page.navigate", { url: base });
   const studio = `document.querySelector('[data-passage="studio"]:not([hidden])')`;
-  await wait(`location.search === '?safari=folio' && ${status} && document.body.style.overflow !== "hidden" && !!${studio}`);
+  await wait(`!location.search && ${status} && document.body.style.overflow !== "hidden" && !!${studio}`);
   await evaluate(`${studio}.click()`);
   await wait(`!!${login} && !document.documentElement.classList.contains('lenis-scrolling')`);
   await tap(login);

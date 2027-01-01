@@ -118,7 +118,7 @@ export function AppControls({ app, phone, session, focusRef, openSection, launch
       else session.changePreview(direction < 0 ? "prev-page" : "next-page");
       return;
     }
-    if (app === "reader" && session.edition && !session.tools && !session.edition.menu && session.section === "projects" &&
+    if (app === "reader" && !session.tools && !session.edition.menu && session.section === "projects" &&
         ["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) {
       event.preventDefault();
       const last = projectsData.length - 1;
@@ -132,7 +132,7 @@ export function AppControls({ app, phone, session, focusRef, openSection, launch
       event.preventDefault();
       const wasTools = !!session.tools;
       session.turn(event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1);
-      if (phone && session.edition && !session.tools && !session.edition.menu) {
+      if (phone && !session.tools && !session.edition.menu) {
         pending.current = "index";
         return;
       }
@@ -171,16 +171,16 @@ export function AppControls({ app, phone, session, focusRef, openSection, launch
       };
       if (item.href) return <a key={item.id} {...props} href={item.href} target="_blank" rel="noopener noreferrer">{item.label}</a>;
       const pressed = item.id === "artists" || item.id === "songs" ? item.id === session.chart
-        : item.id.startsWith("key-") ? item.id === "key-" + session.edition?.skill
-        : item.id === "index" ? session.edition?.menu
+        : item.id.startsWith("key-") ? item.id === "key-" + session.edition.skill
+        : item.id === "index" ? session.edition.menu
         : item.id === "tools" ? Boolean(session.tools)
         : item.section && item.id.startsWith("section-") ? !session.tools && item.section === session.section
         : item.folder && item.id !== "back" ? session.folder === item.folder : undefined;
-      const current = session.edition && item.id === pageId(session.edition.project) ? "page" : undefined;
+      const current = item.id === pageId(session.edition.project) ? "page" : undefined;
       return <button key={item.id} {...props} type="button" aria-pressed={pressed} aria-current={current} onClick={event => {
         const keyboard = event.currentTarget.matches(":focus-visible");
         if (app === "reader" && session.readerAction(item.id)) {
-          if (keyboard && session.edition && (item.id === "project-next" || item.id === "project-prev")) {
+          if (keyboard && (item.id === "project-next" || item.id === "project-prev")) {
             pending.current = pageId(session.edition.project);
           }
           return;
@@ -223,15 +223,15 @@ export function AppControls({ app, phone, session, focusRef, openSection, launch
           if (keyboard && (item.id.startsWith("file-") || item.id === "back")) pending.current = "file-" + item.folder.split(":")[0] + "-0";
           session.openFolder(item.folder);
         }
-        if (item.section && (session.tools || session.edition?.menu || item.section !== session.section)) {
-          if (keyboard) pending.current = phone && session.edition ? "index" : "section-" + item.section;
+        if (item.section && (session.tools || session.edition.menu || item.section !== session.section)) {
+          if (keyboard) pending.current = phone ? "index" : "section-" + item.section;
           session.read(item.section);
         }
       }}>{item.label}</button>;
     })}
     {app === "reader" && session.tools && <StackControls session={session} focusRef={focusRef} />}
     {app === "reader" && <div aria-live="polite">
-      {readerText(session.section, !!session.tools, session.edition).map(text => <p key={text}>{text}</p>)}
+      {readerText(session.section, session.edition, !!session.tools).map(text => <p key={text}>{text}</p>)}
     </div>}
   </div>;
 }

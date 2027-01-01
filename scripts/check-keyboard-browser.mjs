@@ -153,7 +153,7 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
       await press("Enter", icon("finder"));
       await press("ArrowRight", icon("safari"));
       await press("Enter", close("reader"));
-      await press("Tab", item("section-experience"));
+      await press("Tab", item("index"));
       await press("Tab", close("reader"), true);
       await press("Enter", icon("safari"));
       await press("End", icon("mail"));

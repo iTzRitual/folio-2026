@@ -644,7 +644,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     };
     const endPress = (event?: PointerEvent) => {
       const edition = capture.apps.edition;
-      if (edition && galleryPress.current && (!event || galleryPress.current.pointer === event.pointerId)) {
+      if (galleryPress.current && (!event || galleryPress.current.pointer === event.pointerId)) {
         galleryPress.current = null;
         const cancel = event?.type !== "pointerup" || desktopController.openApp !== "reader" ||
           capture.apps.section !== "projects" || !!capture.apps.tools || edition.menu;
@@ -662,7 +662,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     const movePress = (event: PointerEvent) => {
       const gallery = galleryPress.current;
       const edition = capture.apps.edition;
-      if (gallery && edition && gallery.pointer === event.pointerId) {
+      if (gallery && gallery.pointer === event.pointerId) {
         if (desktopController.openApp !== "reader" || capture.apps.section !== "projects" || capture.apps.tools || edition.menu) return cancelPress();
         if (!edition.gallery.motion.dragging) {
           const dx = Math.abs(event.clientX - gallery.x);
@@ -807,7 +807,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     present: (appId, amount, visible, reducedMotion) => {
       if (appId !== "safari") {
         if (!visible && appLayer.current !== appId) return;
-        if (!visible && appId === "reader") capture.apps.edition?.stop();
+        if (!visible && appId === "reader") capture.apps.edition.stop();
         appLayer.current = visible ? appId : null;
       }
       setGeniePresentation(getWindowGenie(appId), amount, reducedMotion);
@@ -1041,13 +1041,11 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     lens.zoom = (!handheld && !desktopFocus) || prefersReducedMotion || returning || reveal < start
       ? Number(zoomed)
       : THREE.MathUtils.clamp(lens.zoom + (zoomed ? step : -step), 0, 1);
-    if (capture.apps.edition) {
-      if (reveal < start) skippedFolio.current = false;
-      if (passage?.motion.covered && atDesk) skippedFolio.current = true;
-      if (skippedFolio.current && lens.active && (!portrait || lens.focused) && !gaming.session && desktopPresentation.canPresent("reader")) {
-        skippedFolio.current = false;
-        if (!lens.openCode && !desktopController.activeApp && !desktopController.pendingApp) switchToApp("reader");
-      }
+    if (reveal < start) skippedFolio.current = false;
+    if (passage?.motion.covered && atDesk) skippedFolio.current = true;
+    if (skippedFolio.current && lens.active && (!portrait || lens.focused) && !gaming.session && desktopPresentation.canPresent("reader")) {
+      skippedFolio.current = false;
+      if (!lens.openCode && !desktopController.activeApp && !desktopController.pendingApp) switchToApp("reader");
     }
     if (lens.openCode && !monitorLocked()) {
       lens.openCode = false;
@@ -1649,7 +1647,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     if (!surfaceGroupRef.current?.visible || blockedPress.current || !monitorHasSignal(monitorState) || gl.domElement.closest("[inert]")) return;
     const tools = capture.apps.tools;
     const edition = capture.apps.edition;
-    const gallery = edition && !edition.menu && !tools && capture.apps.section === "projects";
+    const gallery = !edition.menu && !tools && capture.apps.section === "projects";
     if ((tools || gallery) && desktopController.openApp === "reader" && capture.desktop && !returnBridgeRef.current &&
         !capture.desktop.toolbar.menuType && !tilePress.current && event.button === 0 && event.isPrimary) {
       const uv = mapContentUv(event.uv, interactionUvRef.current);
