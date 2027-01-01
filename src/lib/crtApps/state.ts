@@ -71,6 +71,7 @@ export class AppSession {
     if (!study) return false;
     if (id === "index") study.menu = !study.menu;
     else if (id === "project-next" || id === "project-prev") study.gallery.step(id === "project-next" ? 1 : -1);
+    else if (id.startsWith("project-page-")) study.gallery.select(Number(id.slice("project-page-".length)));
     else if (id.startsWith("key-")) study.skill = Number(id.slice(4));
     else return false;
     this.version++;

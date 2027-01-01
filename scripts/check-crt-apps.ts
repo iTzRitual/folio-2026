@@ -6,6 +6,8 @@ import { contactSheet, educationData, projectsData, skillsData, thesisAppendix }
 import { DETAILS_SECTION_KEYS } from "@/data/detailsContent";
 import { musicItems, musicPicks } from "@/lib/crtApps/music/index";
 import { readerItems, readerText } from "@/lib/crtApps/safari";
+import { pageId } from "@/lib/crtApps/projectPager";
+import { projectCover } from "@/lib/crtApps/editionRail";
 import { appControlHit, appLayout, AppSession, draftUrl, mailItems, type AppItem } from "@/lib/crtApps/state";
 
 function checkTargets(items: readonly AppItem[], heightLimit: number = CRT_APPS.height) {
@@ -87,6 +89,12 @@ for (const phone of [false, true]) {
     checkTargets(targets(), phone ? 780 : CRT_APPS.height);
     if (section === "projects") {
       for (const [i, project] of projectsData.entries()) {
+        assert.ok(existsSync("public" + projectCover(project)));
+        assert.ok(readerText(section, false, studio.edition!).join(" ").includes(project.contribution));
+        assert.equal(targets().some(item => item.id === "project-prev"), i > 0);
+        assert.equal(targets().some(item => item.id === "project-next"), i < projectsData.length - 1);
+        assert.deepEqual(targets().filter(item => item.id.startsWith("project-page-")).map(item => item.id),
+          projectsData.map((_, j) => pageId(j)));
         const card = targets().find(item => item.id === "row-" + i);
         assert.equal(card?.href, project.slug === "folio-2026" ? "/projects/folio-2026" : project.link);
         studio.readerAction("project-next");
@@ -94,6 +102,11 @@ for (const phone of [false, true]) {
       assert.ok(targets().some(item => item.id === "row-" + (projectsData.length - 1)));
       studio.readerAction("project-prev");
       assert.ok(targets().some(item => item.id === "row-" + (projectsData.length - 2)));
+      for (const index of [0, projectsData.length - 1, 1, 0]) {
+        studio.readerAction(pageId(index));
+        assert.equal(studio.edition?.project, index);
+        checkTargets(targets(), phone ? 780 : CRT_APPS.height);
+      }
     }
     if (section === "skills") {
       assert.deepEqual(targets().filter(item => item.id.startsWith("key-")).map(item => item.label), skillsData.map(skill => skill.focus));

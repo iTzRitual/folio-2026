@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { CRT_APPS } from "@/config/crtApps";
+import { projectsData } from "@/data/content";
+import { pageId } from "@/lib/crtApps/projectPager";
 import type { DetailsSectionKey } from "@/data/detailsContent";
 import type { DesktopFocus } from "@/lib/desktopFocus";
 import { draftUrl, type AppSession, type CanvasApp, type Field } from "@/lib/crtApps/state";
@@ -116,15 +118,18 @@ export function AppControls({ app, phone, session, focusRef, openSection, launch
       else session.changePreview(direction < 0 ? "prev-page" : "next-page");
       return;
     }
+    if (app === "reader" && session.edition && !session.tools && !session.edition.menu && session.section === "projects" &&
+        ["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) {
+      event.preventDefault();
+      const last = projectsData.length - 1;
+      const next = event.key === "Home" ? 0 : event.key === "End" ? last :
+        session.edition.project + (event.key === "ArrowRight" ? 1 : -1);
+      pending.current = pageId(Math.max(0, Math.min(last, next)));
+      session.readerAction(pending.current);
+      return;
+    }
     if (app === "reader" && ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(event.key)) {
       event.preventDefault();
-      if (session.edition && !session.tools && !session.edition.menu && session.section === "projects" &&
-          (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
-        const id = event.key === "ArrowRight" ? "project-next" : "project-prev";
-        session.readerAction(id);
-        pending.current = id;
-        return;
-      }
       const wasTools = !!session.tools;
       session.turn(event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1);
       if (phone && session.edition && !session.tools && !session.edition.menu) {
@@ -171,9 +176,15 @@ export function AppControls({ app, phone, session, focusRef, openSection, launch
         : item.id === "tools" ? Boolean(session.tools)
         : item.section && item.id.startsWith("section-") ? !session.tools && item.section === session.section
         : item.folder && item.id !== "back" ? session.folder === item.folder : undefined;
-      return <button key={item.id} {...props} type="button" aria-pressed={pressed} onClick={event => {
+      const current = session.edition && item.id === pageId(session.edition.project) ? "page" : undefined;
+      return <button key={item.id} {...props} type="button" aria-pressed={pressed} aria-current={current} onClick={event => {
         const keyboard = event.currentTarget.matches(":focus-visible");
-        if (app === "reader" && session.readerAction(item.id)) return;
+        if (app === "reader" && session.readerAction(item.id)) {
+          if (keyboard && session.edition && (item.id === "project-next" || item.id === "project-prev")) {
+            pending.current = pageId(session.edition.project);
+          }
+          return;
+        }
         if (item.id === "artists" || item.id === "songs") {
           session.chart = item.id;
           session.version++;

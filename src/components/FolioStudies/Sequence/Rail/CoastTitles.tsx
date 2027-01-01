@@ -18,6 +18,7 @@ import type { ProjectionState } from "../../Projection/types";
 import type { Coast } from "@/lib/rail/coast";
 import { coastInk } from "./coastGlass";
 import { reel } from "./materials";
+import { arrowOutline, captionSpan } from "@/lib/rail/lettering";
 import { typeRange } from "@/lib/rail/spine";
 import { CaptionMirrors, ProjectCaption, useProjectCaptions } from "./ProjectCaption";
 import type { RailFilm } from "./railFilm";
@@ -45,9 +46,9 @@ export function stepProject(event: KeyboardEvent<HTMLAnchorElement>) {
 export function linkArrow(width: number, em: number) {
   const shape = new Shape();
   const x = width + .67 * em;
-  shape.moveTo(x - em * .29, -em * .23);
-  for (const [a, b] of [[.183, .243], [-.175, .243], [-.175, .318], [.315, .318],
-    [.315, -.172], [.24, -.172], [.24, .187], [-.233, -.287]]) {
+  const [first, ...rest] = arrowOutline;
+  shape.moveTo(x + first[0] * em, first[1] * em);
+  for (const [a, b] of rest) {
     shape.lineTo(x + a * em, b * em);
   }
   shape.closePath();
@@ -97,7 +98,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
     if (bar.dataset.position !== String(active + 1)) bar.dataset.position = String(active + 1);
     for (let i = 0; i < offsets.length; i++) {
       const item = bar.children[i] as HTMLAnchorElement;
-      const width = captions ? Math.max((captions.rows[i].inset + captions.rows[i].width) / height, widths[i] + emSize) : widths[i];
+      const width = captionSpan(widths[i], emSize, height, captions?.rows[i]);
       spine.caption(ranges[i], offsets[i].value, width, emSize, size.width * .5 / pixels, touch, i === active);
       const [at, , scale, alpha] = ranges[i].box;
       const lifted = post?.index === i && post.active();

@@ -1,3 +1,4 @@
+import { pageId } from "./projectPager";
 import { pageFrame } from "./edition";
 import { appearance, setAppearance } from "@/lib/crtAppearance";
 import { CanvasTexture, LinearFilter, SRGBColorSpace } from "three";
@@ -81,8 +82,8 @@ export class AppRenderer {
         if (!edition.passage.interactive) return null;
         if (!this.session.tools && this.session.section === "projects" && py < 465) {
           const index = edition.gallery.hit(px, py);
-          if (index === null || index === -1) return null;
-          return index === edition.project ? "row-" + index : index < edition.project ? "project-prev" : "project-next";
+          if (index === null) return null;
+          return index === edition.project ? "row-" + index : pageId(index);
         }
       }
     }
@@ -135,6 +136,13 @@ export class AppRenderer {
     if (setAppearance(ctx, dark)) this.dirty = true;
     const focus = keyboard?.kind === "app" ? keyboard.id : null;
     if (app === "reader" && this.session.tools?.frame(performance.now(), this.image, this.invalidate)) this.dirty = true;
+    if (app === "reader" && this.session.edition && this.session.section === "projects") {
+      const { edition, tools } = this.session;
+      const r = this.layout;
+      const frame = pageFrame(this.phone);
+      if (tools || edition.menu || touch || focus || x === null || y === null) edition.gallery.inspect(-1, -1);
+      else edition.gallery.inspect(((x - r.x) / r.scale - frame.x) / frame.scale, ((y - r.y) / r.scale - frame.y) / frame.scale);
+    }
     const hover = x === null || y === null ? null : this.hit(x, y);
     if (app === "reader" && this.session.edition?.update(this.session.section, this.phone, !!this.session.tools,
       focus ?? (touch ? null : hover), touch)) this.dirty = true;
@@ -256,7 +264,14 @@ export class AppRenderer {
     }
     if (focus && (this.phone || app === "reader")) {
       const item = this.targets.find(target => target.id === focus);
-      if (item) focusFrame(ctx, item.x, item.y, item.width, item.height, 14, 3);
+      const edition = app === "reader" && this.session.edition;
+      if (edition && this.session.section === "projects" && item?.id.startsWith("row-")) {
+        const box = edition.gallery.bounds(edition.project);
+        const frame = pageFrame(this.phone);
+        const left = Math.max(0, box.x);
+        const right = Math.min(736, box.x + box.width);
+        if (right > left) focusFrame(ctx, frame.x + left * frame.scale, item.y, (right - left) * frame.scale, item.height, 14, 3);
+      } else if (item) focusFrame(ctx, item.x, item.y, item.width, item.height, 14, 3);
     }
     ctx.restore();
     this.map.needsUpdate = true;

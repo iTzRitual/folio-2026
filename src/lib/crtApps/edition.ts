@@ -2,6 +2,7 @@ import { projectsData, skillsData } from "@/data/content";
 import { DETAILS_SECTION_KEYS, type DetailsSectionKey } from "@/data/detailsContent";
 import { appendix, article, skillRects } from "./editionLayout";
 import { Passage } from "./editionMotion";
+import { projectPages } from "./projectPager";
 import { Gallery } from "./editionRail";
 import type { Toolbox } from "./toolbox";
 import type { AppItem, Box } from "./items";
@@ -18,10 +19,8 @@ export class SafariEdition {
   menu = false;
   outgoingTools?: Toolbox;
   video?: HTMLVideoElement;
-  private videoProject = -1;
+  private videoSource?: string;
   private videoFrame = 0;
-  private videoTime = 0;
-  private stillSince = 0;
 
   stop() {
     if (!this.video) return;
@@ -29,26 +28,23 @@ export class SafariEdition {
     this.video.removeAttribute("src");
     this.video.load();
     this.video = undefined;
-    this.videoProject = -1;
+    this.videoSource = undefined;
   }
 
-  private preview(now: number, index: number) {
-    if (this.videoProject !== index) {
+  private preview(src?: string) {
+    if (this.videoSource !== src) {
       this.stop();
-      if (index < 0) return true;
+      if (!src) return true;
       const video = document.createElement("video");
       this.video = video;
-      this.videoProject = index;
+      this.videoSource = src;
       this.videoFrame = -1;
-      this.videoTime = now;
-      video.muted = video.playsInline = true;
-      video.src = projectsData[index].loop;
+      video.loop = video.muted = video.playsInline = true;
+      video.src = src;
       void video.play().catch(() => {});
     }
     const video = this.video;
-    if (!video) return false;
-    if (now - this.videoTime > 4800 && !video.paused) video.pause();
-    if (video.readyState < 2) return false;
+    if (!video || video.readyState < 2) return false;
     const frame = Math.floor(video.currentTime * 24);
     if (frame === this.videoFrame) return false;
     this.videoFrame = frame;
@@ -64,6 +60,7 @@ export class SafariEdition {
   key = 0;
   depth = skillsData.map((_, i) => Number(!i));
   cursor = 1;
+  active = "";
   highlight = "";
   emphasis = 0;
   private last = 0;
@@ -87,9 +84,8 @@ export class SafariEdition {
     };
     switch (section) {
       case "projects":
-        items.push({ id: "project-prev", label: "Previous project", ...place({ x: 254, y: 465, width: 110, height: 85 }) });
-        add(this.project, { x: 108, y: 96, width: 520, height: 366 });
-        items.push({ id: "project-next", label: "Next project", ...place({ x: 372, y: 465, width: 110, height: 85 }) });
+        add(this.project, { x: 0, y: 98, width: 736, height: 366 });
+        for (const page of projectPages(this.project, phone)) items.push({ ...page, ...place(page) });
         break;
       case "skills":
         skillsData.forEach(({ focus }, i) => items.push({ id: "key-" + i, label: focus, ...place(skillRects[i]) }));
@@ -115,13 +111,13 @@ export class SafariEdition {
     const fullScreenChange = phone && (tools || this.passage.page === "tools");
     let dirty = this.passage.update(name, now, instant || fullScreenChange);
     if (this.passage.page !== "tools") this.outgoingTools = undefined;
-    if (name === "projects" && this.gallery.update(dt, instant)) dirty = true;
+    this.active = active ?? "";
+    const projectFocus = active?.startsWith("row-") ? Number(active.slice(4)) : -1;
+    if (name === "projects" && this.gallery.update(dt, instant, touch, projectFocus)) dirty = true;
     const atRest = name === "projects" && this.passage.interactive && !this.gallery.motion.dragging &&
       Math.abs(this.gallery.motion.position - this.project) < .02;
-    if (!atRest || !this.stillSince) this.stillSince = now;
-    const play = touch ? now - this.stillSince > 450 : active === "row-" + this.project;
-    const movie = atRest && play && !instant && !document.hidden;
-    if (this.preview(now, movie ? this.project : -1)) dirty = true;
+    const movie = atRest && !instant && !document.hidden;
+    if (this.preview(movie ? projectsData[this.project].loop : undefined)) dirty = true;
     const approach = (value: number, target: number, duration: number) => {
       if (value === target) return value;
       dirty = true;

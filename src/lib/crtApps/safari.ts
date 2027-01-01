@@ -1,3 +1,4 @@
+import { projectLabel } from "./projectPager";
 import { paintEdition } from "./editionPaint";
 import type { SafariEdition } from "./edition";
 import { stackTitle, stackSubtitle, stackBack } from "./tiles";
@@ -80,8 +81,7 @@ export function readerText(section: DetailsSectionKey, tools = false, edition?: 
   if (tools) return [stackTitle, stackSubtitle];
   if (edition && section === "skills") return [skillsData[edition.skill].line];
   if (edition && section === "projects") {
-    const project = projectsData[edition.project];
-    return [heroContent.title, ...heroContent.professions, project.title + " · " + project.credit];
+    return [heroContent.title, ...heroContent.professions, projectLabel(edition.project)];
   }
   return articles[section].rows.map(row => [row.title, row.date, row.caption].filter(Boolean).join(" · "));
 }

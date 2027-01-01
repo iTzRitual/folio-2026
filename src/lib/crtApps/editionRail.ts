@@ -3,6 +3,7 @@ import { projectsData } from "@/data/content";
 import { projectProjection } from "../projectGallery";
 import { createSpine } from "../rail/spine";
 import { createCoast } from "../rail/coast";
+import { Captions } from "./editionCaptions";
 import { inset } from "./editionLayout";
 import type { Box } from "./items";
 import type { PreviewSource } from "./safariPreview";
@@ -14,9 +15,14 @@ const height = 265;
 const middle = 244;
 const grid = { mode: "finite", compact: false, height: height / projectProjection, width: (width - 2 * inset) / projectProjection, captions: true } as const;
 const projectPitch = height * (aspect + gap);
+export const projectCover = (project: typeof projectsData[number]) =>
+  project.slug === "magscan" ? "/media/projects/magscan/cover.webp" : project.preview;
 
 export class Gallery {
   private path = createSpine();
+  private captions = new Captions();
+  private over = -1;
+  private frame?: CanvasRenderingContext2D | null;
   private coast = createCoast(projectsData.length, true);
   motion = this.coast.transport;
   get target() { return this.coast.destination; }
@@ -26,15 +32,28 @@ export class Gallery {
 
   step(dir: number) { return this.coast.step(dir, this.target); }
 
+  select(index: number) {
+    if (!projectsData[index] || index === this.target) return;
+    this.step(index - this.target);
+  }
+
+  inspect(x: number, y: number) {
+    this.over = this.hit(x, y) ?? -1;
+    if (this.over < 0) this.motion.aim(0, 0);
+    else this.motion.aim((x - width * this.path.focus) / (height * aspect), 2 * (middle - y) / height);
+  }
+
   constructor() {
     this.motion.align(0, 0);
     this.path.refresh(grid, width, this.motion, 1);
   }
 
-  update(dt: number, reduced: boolean) {
-    const { position, bend } = this.motion;
+  update(dt: number, reduced: boolean, touch = false, focus = -1) {
+    const { position, bend, focusX, focusY } = this.motion;
     this.coast.advance(0, dt / 1000, reduced);
-    return Math.abs(position - this.motion.position) > .00001 || bend !== this.motion.bend;
+    const arrows = this.captions.update(focus >= 0 ? focus : this.over, dt / 1000, reduced, touch);
+    return arrows || Math.abs(position - this.motion.position) > .00001 || bend !== this.motion.bend ||
+      Math.abs(focusX - this.motion.focusX) + Math.abs(focusY - this.motion.focusY) > .0001;
   }
 
   private at(t: number) {
@@ -53,12 +72,34 @@ export class Gallery {
     return { x: left.x, y: 98, width: right.x - left.x, height: 372 };
   }
 
+  private sample(video: HTMLVideoElement) {
+    if (this.frame === undefined) {
+      const buffer = document.createElement("canvas");
+      buffer.width = Math.ceil(height * aspect * 2);
+      buffer.height = Math.ceil(buffer.width * video.videoHeight / video.videoWidth);
+      this.frame = buffer.getContext("2d", { alpha: false });
+    }
+    if (!this.frame) return null;
+    const { canvas } = this.frame;
+    this.frame.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  }
+
   hit(x: number, y: number) {
-    if (y < 98 || y > 470) return null;
-    return projectsData.findIndex((_, i) => {
+    if (y < 98 || y >= 465 || x < 0 || x >= width) return null;
+    const localX = (x - width / 2) / height;
+    const localY = (middle - y) / height;
+    const dir = this.path.pick(localX, localY, this.motion.position);
+    if (dir !== null) return this.motion.active + dir;
+    const item = projectsData.findIndex((_, i) => {
       const r = this.bounds(i);
-      return x >= r.x && x <= r.x + r.width;
+      if (x < r.x || x >= r.x + r.width) return false;
+      const t = i - this.motion.position + half * (2 * (x - r.x) / r.width - 1);
+      const p = this.at(t);
+      const bottom = p.y + p.h / 2;
+      return y >= bottom - 6 && y < bottom + 83;
     });
+    return item < 0 ? null : item;
   }
 
   draw(ctx: CanvasRenderingContext2D, view: PreviewSource, ink: string, muted: string, progress: number, video?: HTMLVideoElement) {
@@ -72,10 +113,10 @@ export class Gallery {
       const offset = i - position;
       const bounds = this.bounds(i);
       if (bounds.width <= 1 || bounds.x >= width || bounds.x + bounds.width < 0) return;
-      const still = view.image(project.slug === "folio-2026" ? "/media/projects/folio-2026/story/skull.webp" : project.preview);
-      const movie = i === this.target && video && video.readyState >= 2 ? video : null;
+      const still = view.image(projectCover(project));
+      const movie = i === this.target && video && video.readyState >= 2 ? this.sample(video) : null;
       const source = movie ?? still;
-      const steps = Math.max(12, Math.ceil(count * Math.min(1, bounds.width / projectPitch)));
+      const steps = Math.max(20, Math.ceil(count * 2 * Math.min(1, bounds.width / projectPitch)));
       const points = Array.from({ length: steps + 1 }, (_, j) => this.at(offset - half + 2 * half * j / steps));
       ctx.save();
       ctx.beginPath();
@@ -92,44 +133,33 @@ export class Gallery {
       ctx.closePath();
       ctx.clip();
       if (source) {
-        const w = movie ? movie.videoWidth : source.width;
-        const h = movie ? movie.videoHeight : source.height;
+        const { width: w, height: h } = source;
         const sw = Math.min(w, h * aspect);
         const sh = sw / aspect;
-        const rows = Math.abs(this.motion.bend) > .015 ? 6 : 1;
+        const rows = Math.abs(this.motion.bend) > .015 ? 6 : 2;
         for (let j = 0; j < steps; j++) {
           const a = points[j], b = points[j + 1];
+          const dx = b.x - a.x;
+          if (dx <= .001 || b.x + Math.abs(b.bow) < 0 || a.x - Math.abs(a.bow) > width) continue;
+          const dy = (a.h + b.h) / (2 * rows);
+          const dw = dx + Math.min(.7, dx);
+          const dh = dy + 1;
           for (let k = 0; k < rows; k++) {
             const v = k / rows;
             const bow = Math.sin(Math.PI * v) * a.bow;
             const next = Math.sin(Math.PI * (k + 1) / rows) * a.bow;
-            const y = a.y + (v - .5) * a.h;
-            const slope = (next - bow) * rows / a.h;
+            const tilt = (b.y - a.y + (v + .5 / rows - .5) * (b.h - a.h)) / dx;
+            const y = a.y + (v - .5) * a.h - (b.h - a.h) / (4 * rows);
             ctx.save();
-            const tilt = (b.y - a.y + (v - .5) * (b.h - a.h)) / Math.max(.001, b.x - a.x);
-            ctx.transform(1, tilt, slope, 1, a.x + bow, y);
-            ctx.drawImage(source, (w - sw) / 2 + sw * j / steps, (h - sh) / 2 + sh * v, sw / steps, sh / rows,
-              0, 0, b.x - a.x + .8, a.h / rows + 1);
+            ctx.transform(1, tilt, (next - bow) / dy, 1, a.x + bow, y);
+            ctx.drawImage(source, (w - sw) / 2 + sw * j / steps, (h - sh) / 2 + sh * v,
+              sw / steps * dw / dx, sh / rows * dh / dy, 0, 0, dw, dh);
             ctx.restore();
           }
         }
       }
       ctx.restore();
-      if (bounds.width <= 80) return;
-      const p = this.at(this.path.origin(offset));
-      const scale = this.path.inkScale(this.path.origin(offset), 1);
-      const alpha = Math.min(1, Math.max(0, (bounds.width - 80) / 125));
-      ctx.save();
-      ctx.globalAlpha *= alpha;
-      ctx.textAlign = "left";
-      ctx.fillStyle = ink;
-      ctx.font = "400 " + 29 * scale + "px " + view.font;
-      ctx.letterSpacing = "-.8px";
-      ctx.fillText(project.title + " ↗", p.x, p.y + .5 * p.h + 36 * scale, bounds.width - 12);
-      ctx.fillStyle = muted;
-      ctx.font = "300 " + 24 * scale + "px " + view.font;
-      ctx.fillText(project.credit, p.x, p.y + .5 * p.h + 70 * scale, bounds.width - 14);
-      ctx.restore();
+      this.captions.draw(ctx, view.font, this.path, i, offset, width, height, middle, ink, muted);
     });
     ctx.restore();
   }

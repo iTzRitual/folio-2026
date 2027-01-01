@@ -1,6 +1,7 @@
-import { bioData, bioImage, heroContent, projectsData, skillsData, thesisAppendix } from "@/data/content";
+import { bioData, bioImage, heroContent, skillsData, thesisAppendix } from "@/data/content";
 import { THEMES } from "@/config/constants";
 import { keyStrip } from "../toolkitLayout";
+import { paintPager } from "./projectPager";
 import { revealLine } from "./editionMotion";
 import { article, inset, pad } from "./editionLayout";
 import { menuRect, pageFrame, type SafariEdition } from "./edition";
@@ -11,10 +12,9 @@ import type { PreviewSource } from "./safariPreview";
 
 type Context = CanvasRenderingContext2D;
 const pads = new WeakMap<SafariEdition, HTMLCanvasElement>();
-const number = (i: number) => String(i + 1).padStart(2, "0");
 
 export function paintEdition(ctx: Context, view: PreviewSource & { phone?: boolean; tools?: boolean }, state: SafariEdition) {
-  const { ink, muted, secondary, line, hover, paper, selected, buttonText } = appearance(ctx);
+  const { ink, muted, line, hover, paper, selected, buttonText } = appearance(ctx);
   const { phone, image } = view;
   const motion = state.passage;
   const section = motion.page === "tools" || motion.page === "index" ? view.section : motion.page;
@@ -116,47 +116,16 @@ export function paintEdition(ctx: Context, view: PreviewSource & { phone?: boole
   if (motion.page === "tools") return ctx.restore();
   content = true;
   const isWork = section === "projects";
-  const current = state.project;
   if (phone && isWork) {
     text(heroContent.title, 15, 52, 54, 800, ink, 432);
     heroContent.professions.forEach((role, i) => text(role, 720, 36 + i * 29, 26, 400, muted, 270, "right"));
   } else {
     text(DETAILS_SECTION_HEADINGS[section], 36, 54, 41, 300);
-    if (isWork) text(number(current) + " / " + number(projectsData.length - 1), 698, 55, 24, 400, muted, 110, "right");
   }
   switch (section) {
     case "projects": {
       state.gallery.draw(ctx, view, ink, muted, motion.reveal(234), state.video);
-      expose(469, 77, () => {
-        for (const dir of [-1, 1]) {
-          const enabled = !!projectsData[current + dir];
-          const over = hot(dir < 0 ? "project-prev" : "project-next");
-          ctx.save();
-          ctx.translate(368 + 59 * dir, 507);
-          if (enabled && over) {
-            ctx.globalAlpha = over;
-            rect(-46, -29, 92, 58, 12, selected);
-            ctx.globalAlpha = 1;
-          }
-          ctx.strokeStyle = !enabled ? secondary : over > .5 ? buttonText : ink;
-          if (!enabled) ctx.globalAlpha = .35;
-          ctx.lineWidth = 3.2;
-          ctx.lineJoin = "miter";
-          ctx.lineCap = "square";
-          ctx.beginPath();
-          for (const side of [-1, 1]) {
-            ctx.moveTo(20 * side, -14);
-            ctx.lineTo(27 * side, -14);
-            ctx.lineTo(27 * side, 14);
-            ctx.lineTo(20 * side, 14);
-          }
-          ctx.moveTo(-4 * dir, -8);
-          ctx.lineTo(4 * dir, 0);
-          ctx.lineTo(-4 * dir, 8);
-          ctx.stroke();
-          ctx.restore();
-        }
-      });
+      expose(465, 85, () => paintPager(ctx, state.project, !!phone, state.active));
       break;
     }
     case "experience":
