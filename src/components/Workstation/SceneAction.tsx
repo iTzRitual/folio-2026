@@ -101,7 +101,7 @@ export function SceneTooltip() {
     const point = (event: PointerEvent) => {
       if (!hover.matches || event.pointerType === "touch") return clear();
       const target = action(event);
-      if (!target) return clear();
+      if (!target || target.matches("[data-passage]:focus-visible") && target.dataset.state !== "charge") return clear();
       x = event.clientX;
       y = event.clientY;
       show(target);
@@ -136,6 +136,7 @@ export function SceneTooltip() {
     document.addEventListener("focusin", event => {
       const target = action(event);
       if (!target?.matches(":focus-visible")) return;
+      if (target.hasAttribute("data-passage")) return clear();
       const anchor = target.querySelector("[data-focus-anchor]");
       const rect = (anchor ?? target).getBoundingClientRect();
       pinned = Boolean(anchor);

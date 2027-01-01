@@ -8,12 +8,12 @@
   border: 0;
   border-radius: 50%;
   cursor: pointer;
-  outline-offset: 6px;
+  outline: none;
   color: var(--text-primary, currentColor);
 }
 
-.target:focus-visible:not([data-state="open"]) {
-  outline: 1px solid currentColor;
+.target:focus-visible {
+  outline: none;
 }
 
 .target svg,
@@ -71,11 +71,6 @@
   clip-path: inset(0 calc(100% * (1 - var(--charge, 0))) 0 0);
 }
 
-.target[data-transition]:focus-visible .cue {
-  text-decoration: underline;
-  text-underline-offset: .26em;
-}
-
 .target svg {
   top: 50%;
   width: var(--rim);
@@ -109,21 +104,17 @@
   opacity: 1;
 }
 
-.target[data-transition]:focus-visible {
-  outline: 2px solid currentColor;
-}
-
-.target[data-transition]:focus-visible::after {
+.target[data-transition]:focus-visible:not([data-state="open"], [data-state="charge"])::after {
   content: "[ " attr(aria-label) " ]";
   position: absolute;
-  top: calc(100% + 12px);
+  top: calc(100% + 8px);
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
   font: bold 13px/1.5 Arial, sans-serif;
   text-transform: uppercase;
-  color: #fff;
-  background: #101113;
+  color: var(--bg);
+  background: var(--text-primary);
   padding: 2px 6px;
 }
 
@@ -131,9 +122,9 @@
   visibility: hidden;
 }
 
-.target:focus-visible .key {
-  text-decoration: underline;
-  text-underline-offset: .26em;
+.target[data-stacked]:focus-visible::after {
+  top: auto;
+  bottom: calc(100% + 8px);
 }
 
 @media (hover: hover) and (pointer: fine) {
