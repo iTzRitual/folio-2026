@@ -56,10 +56,7 @@ export class SafariEdition {
   }
 
   readonly gallery = new Gallery();
-  readonly passage: Passage;
-  constructor(variant: string | null) {
-    this.passage = new Passage(variant);
-  }
+  readonly passage = new Passage();
 
   get project() { return this.gallery.target; }
 

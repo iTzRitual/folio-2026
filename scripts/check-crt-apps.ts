@@ -52,13 +52,19 @@ assert.equal(gallery.motion.position, 0);
 
 for (const variant of ["A", "B", "C"]) {
   const { passage } = new AppSession("?safari=folio&take=" + variant).edition!;
-  assert.equal(passage.variant, variant);
+
   passage.update("projects", 0, false);
   passage.update("experience", 1, false);
   passage.update("experience", 87, false);
+  assert.ok(passage.phase(-1) > passage.phase(4));
+  assert.ok(passage.phase(4) < 2);
   assert.equal(passage.interactive, false);
   assert.equal(passage.page, "projects");
   passage.update("education", 102, false);
+  passage.update("education", 294, false);
+  assert.equal(passage.page, "education");
+  assert.ok(passage.phase(-1) > 0 && passage.phase(-1) < 1);
+  assert.equal(passage.phase(4), 0);
   passage.update("education", 1200, false);
   assert.equal(passage.page, "education");
   assert.equal(passage.reveal(240), 1);

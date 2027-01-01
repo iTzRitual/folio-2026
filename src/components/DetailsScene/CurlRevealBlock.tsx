@@ -10,7 +10,7 @@ import {
     type ReactNode,
     type RefObject,
 } from "react";
-import gsap from "gsap";
+import { wipePhase, wipeScale } from "@/lib/revealWipe";
 import { useFrame } from "@react-three/fiber";
 import { Vector2, Vector3, type Mesh, type MeshBasicMaterial } from "three";
 import { curlDropOpacity, curlRiseOpacity } from "@/lib/detailsCurl";
@@ -50,10 +50,6 @@ interface CurlRevealBlockProps {
     segments?: number;
     renderOrder?: number;
 }
-
-const ease = gsap.parseEase("power4.inOut");
-const cover = gsap.parseEase("power2.inOut");
-const clear = gsap.parseEase("power2.in");
 
 const ReflowContext = createContext(false);
 
@@ -138,9 +134,7 @@ function LineWipe({
         }
 
         state.elapsed += dt;
-        const phase = prefersReducedMotion ? 2 : state.elapsed < write
-            ? state.elapsed / write
-            : 1 + (state.elapsed - write) / erase;
+        const phase = prefersReducedMotion ? 2 : wipePhase(state.elapsed, write, erase);
         if (!state.revealed && phase >= 1) {
             state.revealed = true;
             onHalfway();
@@ -152,8 +146,7 @@ function LineWipe({
         }
 
         const fromLeft = (direction === "leftToRight") === (phase < 1);
-        const curve = brisk ? (phase < 1 ? cover : clear) : ease;
-        const scale = curve(phase < 1 ? phase : 2 - phase);
+        const scale = wipeScale(phase, brisk);
         mesh.scale.x = Math.max(scale, .0001);
         mesh.position.x = leftEdge + width * (fromLeft ? scale / 2 : 1 - scale / 2);
         mesh.visible = true;

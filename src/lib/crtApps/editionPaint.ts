@@ -1,7 +1,7 @@
 import { bioData, bioImage, heroContent, projectsData, skillsData, thesisAppendix } from "@/data/content";
 import { THEMES } from "@/config/constants";
 import { keyStrip } from "../toolkitLayout";
-import { drawEmblem } from "./editionMotion";
+import { revealLine } from "./editionMotion";
 import { article, inset, pad } from "./editionLayout";
 import { menuRect, pageFrame, type SafariEdition } from "./edition";
 import { DETAILS_SECTION_HEADINGS, DETAILS_SECTION_KEYS } from "@/data/detailsContent";
@@ -24,21 +24,23 @@ export function paintEdition(ctx: Context, view: PreviewSource & { phone?: boole
     if (t <= 0) return;
     if (t === 1) return draw();
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(-20, y, 780, h);
-    ctx.clip();
-    ctx.translate(0, (motion.leaving ? -1 : 1) * (1 - t) * h);
+    ctx.globalAlpha *= t;
     draw();
     ctx.restore();
   };
   const light = paper === "#efeeee";
+  const palette = light ? THEMES.Light : THEMES.Dark;
   const hot = (id: string) => state.highlight === id ? state.emphasis : 0;
   const text = (value: string, x: number, y: number, size: number, weight = 400, color = ink, max = 740, align: CanvasTextAlign = "left") => {
     ctx.font = weight + " " + size + "px " + view.font;
     ctx.letterSpacing = (size > 35 ? -size * .045 : -size * .022) + "px";
     ctx.fillStyle = color;
     ctx.textAlign = align;
-    expose(y - .65 * size, size * 1.36, () => ctx.fillText(value, x, y, max));
+    const phase = !content ? 2 : motion.phase(y < 90 ? -1 : (y - 90) / 80);
+    if (phase === 2) return ctx.fillText(value, x, y, max);
+    const width = Math.min(ctx.measureText(value).width, max);
+    revealLine(ctx, phase, align === "right" ? x - width : x, y, width, size, palette.textHint,
+      () => ctx.fillText(value, x, y, max));
   };
   const rect = (x: number, y: number, w: number, h: number, radius: number, fill: string) => {
     ctx.beginPath();
@@ -111,7 +113,6 @@ export function paintEdition(ctx: Context, view: PreviewSource & { phone?: boole
   ctx.beginPath();
   ctx.rect(0, 0, 736, 576);
   ctx.clip();
-  drawEmblem(ctx, motion, image, light);
   if (motion.page === "tools") return ctx.restore();
   content = true;
   const isWork = section === "projects";
@@ -163,7 +164,6 @@ export function paintEdition(ctx: Context, view: PreviewSource & { phone?: boole
     case "education":
     case "courses": {
       const { body, top, targets } = article(section);
-      const palette = light ? THEMES.Light : THEMES.Dark;
       const links = "links" in body ? body.links : [];
       for (const mark of body.marks) {
         const y = top + mark.y;
@@ -183,10 +183,10 @@ export function paintEdition(ctx: Context, view: PreviewSource & { phone?: boole
         ctx.letterSpacing = run.tracking * size + "px";
         ctx.textAlign = run.right ? "right" : "left";
         ctx.fillStyle = palette[run.role];
-        expose(y - size * .65, size * 1.36, () => {
+        const w = ctx.measureText(run.text).width;
+        revealLine(ctx, motion.phase(run.order), run.right ? x - w : x, y, w + (link ? size : 0), size, palette.textHint, () => {
           ctx.fillText(run.text, x, y);
           if (link || employer) {
-            const w = ctx.measureText(run.text).width;
             if (link) ctx.fillText("↗", x + w + size * .13, y - amount * 2);
             if (amount) ctx.fillRect(x, y + size * .53, w * amount, 1.4);
           }

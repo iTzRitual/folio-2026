@@ -63,7 +63,7 @@ export class AppSession {
 
   constructor(search = typeof location === "undefined" ? "" : location.search) {
     const params = new URLSearchParams(search);
-    this.edition = params.get("safari") === "folio" ? new SafariEdition(params.get("take")) : null;
+    this.edition = params.get("safari") === "folio" ? new SafariEdition() : null;
   }
 
   readerAction(id: string) {

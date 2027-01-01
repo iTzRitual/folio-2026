@@ -14,7 +14,6 @@ import { DeskFocus } from "./Workstation/DeskFocus";
 import { MonitorKeyboard } from "./Workstation/MonitorKeyboard";
 import { desktopGameAt, drawGameStrip, gameCanvas, shortcutLayout } from "@/lib/desktopGames";
 import { pageFrame } from "@/lib/crtApps/edition";
-import { SafariSkull } from "./Workstation/SafariSkull";
 import type { Toolbox } from "@/lib/crtApps/toolbox";
 import { isCanvasApp } from "@/lib/crtApps/state";
 import { SceneHints } from "./Workstation/Discovery/SceneHints";
@@ -1704,9 +1703,6 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
         controlsScale={desktop.safariControlsScale} />
       <group ref={pageGroupRef}>
         <HiddenOverlayRoot value={hiddenOverlayRoot}>
-          {capture.apps.edition?.passage.variant === "C" && (
-            <Suspense fallback={null}><SafariSkull passage={capture.apps.edition.passage} /></Suspense>
-          )}
           <Suspense fallback={null}>{children}</Suspense>
         </HiddenOverlayRoot>
       </group>
