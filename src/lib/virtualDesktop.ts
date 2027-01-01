@@ -1,3 +1,4 @@
+import { dockLabelMetrics, drawDockLabel } from "./dockLabel";
 import { games, paintGame } from "./desktopGames";
 import * as THREE from "three";
 import { mobileComposition } from "./mobileComposition";
@@ -299,8 +300,8 @@ export function getDockHoveredIndex(
 
 function dockTooltipMetrics(layout: ReturnType<typeof getDockLayout>, activeScale: number) {
   const fontSize = Math.max(12, layout.itemSize * 0.45);
-  const height = fontSize + 2 * (fontSize * 0.32);
-  const arrowHeight = fontSize * 0.35;
+  const metrics = dockLabelMetrics(fontSize);
+  const { height, arrowHeight } = metrics;
   const tooltipY =
     layout.y +
     layout.height -
@@ -309,7 +310,7 @@ function dockTooltipMetrics(layout: ReturnType<typeof getDockLayout>, activeScal
     layout.itemSize * 0.24 -
     arrowHeight -
     height;
-  return { fontSize, height, arrowHeight, tooltipY, stroke: Math.max(1, height * 0.045) };
+  return { ...metrics, tooltipY };
 }
 
 function drawDockTooltip(
@@ -323,42 +324,8 @@ function drawDockTooltip(
 ) {
   const item = getDockItemBounds(layout, scales, x, index);
   const label = layout.apps[index].label + (disabled ? " · Soon" : "");
-  const { fontSize, height, arrowHeight, tooltipY, stroke } = dockTooltipMetrics(layout, activeScale);
-  const paddingX = fontSize * 0.55;
-  const arrowWidth = fontSize * 0.58;
-
-  context.save();
-  context.font = `400 ${fontSize}px Arial`;
-  const width = context.measureText(label).width + paddingX * 2;
-  const centerX = item.x + item.width / 2;
-  const tooltipX = THREE.MathUtils.clamp(
-    centerX - width / 2,
-    2,
-    context.canvas.width - width - 2,
-  );
-  const radius = height * 0.2;
-
-  context.fillStyle = "#2d2d2f";
-  context.strokeStyle = "#080808";
-  context.lineWidth = stroke;
-  context.beginPath();
-  context.moveTo(centerX - arrowWidth / 2, tooltipY + height - radius / 3);
-  context.lineTo(centerX, tooltipY + height + arrowHeight);
-  context.lineTo(centerX + arrowWidth / 2, tooltipY + height - radius / 3);
-  context.closePath();
-  context.fill();
-  context.stroke();
-
-  context.beginPath();
-  context.roundRect(tooltipX, tooltipY, width, height, radius);
-  context.fill();
-  context.stroke();
-
-  context.fillStyle = "#f5f5f7";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText(label, tooltipX + width / 2, tooltipY + height / 2 + fontSize * 0.03);
-  context.restore();
+  const metrics = dockTooltipMetrics(layout, activeScale);
+  drawDockLabel(context, label, item.x + item.width / 2, context.canvas.width, metrics);
 }
 
 const iconImages = new Map<string, HTMLImageElement>();

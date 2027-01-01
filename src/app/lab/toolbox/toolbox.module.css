@@ -31,7 +31,7 @@
   background: #fff;
   color: #141414;
 }
-.lab p {
+.lab > p {
   text-align: center;
   font-size: 18px;
   font-weight: 800;
@@ -118,6 +118,6 @@
 .row b img { width: 26px; }
 .compact output { display: block; color: var(--accent); margin: 14px 5px 0; min-height: 40px; }
 @media (max-width: 760px) {
-  .lab p { font-size: 15px; }
+  .lab > p { font-size: 15px; }
   .lab nav button { padding-inline: 9px; }
 }

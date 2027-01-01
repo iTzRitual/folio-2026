@@ -18,7 +18,7 @@ const instructions = {
   A: "Select an app or a language.",
   B: "Switch the defaults or change a single file.",
   C: "Choose a project to see its history.",
-  D: "Drag to throw. Tap to bounce.",
+
 };
 const blank = () => {};
 
@@ -122,6 +122,6 @@ export function ToolboxLab() {
     </nav>
     {variant === "D" ? (compact ? stack : <SafariFrame dark={dark}>{stack}</SafariFrame>)
       : <Preview key={variant} variant={variant} dark={dark} compact={compact} />}
-    <p>{instructions[variant]}</p>
+    {variant !== "D" && <p>{instructions[variant]}</p>}
   </main>;
 }
