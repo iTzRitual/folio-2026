@@ -8,6 +8,7 @@ import { Article } from "./Article";
 import { createFlight } from "./flight";
 import { navigation } from "./navigation";
 import { FlightContext, Surface } from "./Surface";
+import { applyColumnType } from "./typography";
 import type { PostVariant, Story } from "./types";
 import styles from "./post.module.css";
 
@@ -32,6 +33,9 @@ export function ProjectReader({ variant, story, base, children }: Props) {
     const covered = () => flight.live && flight.wash === 1;
     return {
       index, covered,
+      setLayout: variant === "D" ? layout => {
+        if (dialog.current) applyColumnType(dialog.current, layout);
+      } : undefined,
       play: i => !covered() || (i === index && !flight.paused && flight.inView),
       active: () => flight.live,
       enter: keyboard => route.current?.enter(keyboard),

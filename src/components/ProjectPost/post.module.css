@@ -447,48 +447,79 @@
   .chapters footer { font-size: 8vw; }
 }
 
-.page[data-variant="D"] .opening {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "screen" "title" "intro";
-  gap: clamp(24px, 3.65dvh, 38px);
-  padding-block-start: 1dvh;
-}
-
-.page[data-variant="D"] .intro {
-  justify-self: start;
-  max-width: none;
-}
-
-@media (min-width: 821px) {
-  .page[data-variant="D"] {
-    --measure: min(81vw, clamp(650px, 85dvh, 760px));
-    --meta: clamp(15px, 1.15vw, 17px);
-    --body: clamp(20px, 1.55vw, 22px);
-    --rhythm: clamp(56px, 8dvh, 86px);
-    --gap: clamp(12px, 1.1vw, 18px);
-    line-height: 1.48;
-    letter-spacing: -.024em;
-  }
-
-  .page[data-variant="D"] .heading h1 { font-size: clamp(64px, 9.2dvh, 84px); }
-  .page[data-variant="D"] .heading p { font-size: clamp(26px, 3.4dvh, 32px); }
-  .page[data-variant="D"] .screen { aspect-ratio: 16 / 9; }
-  .page[data-variant="D"] :is(.screen, .prose img, .prose video) { border-radius: 15px; }
-  .page[data-variant="D"] .chapters section { display: block; }
-  .page[data-variant="D"] .chapters h2 {
-    margin-bottom: .57em;
-    font-size: clamp(36px, 4.55dvh, 43px);
-  }
-  .page[data-variant="D"] .prose > * { max-width: none; }
-  .page[data-variant="D"] .prose > :is(figure, [data-full]),
-  .page[data-variant="D"] .prose > :is(figure, [data-full]) + * { margin-block-start: 1.55em; }
-  .page[data-variant="D"] .chapters footer { font-size: clamp(34px, 4.1dvh, 42px); }
-}
-
 @media (max-width: 820px) and (orientation: landscape) {
   .page { --measure: 90vw; }
   .page[data-variant] .heading h1 { font-size: 10vw; }
   .page[data-variant] .heading p { font-size: 4.3vw; }
+}
+
+.page[data-variant="D"] {
+  --body: var(--column-body, 1rem);
+  --meta: var(--column-meta, .9rem);
+  --rhythm: var(--column-section-gap, 4em);
+  font-family: var(--font-karla);
+  line-height: var(--column-leading);
+  letter-spacing: var(--column-tracking);
+}
+
+.page[data-variant="D"] .opening {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "screen" "title" "intro";
+  gap: var(--column-block-gap);
+  padding-block-start: 1dvh;
+}
+
+.page[data-variant="D"] .heading h1 {
+  font-size: var(--column-section, 2em);
+  font-weight: 300;
+  letter-spacing: var(--column-tracking);
+  line-height: 1;
+}
+
+.page[data-variant="D"] .heading p {
+  margin-block-start: var(--column-credit-gap);
+  font-size: var(--column-credit);
+  line-height: var(--column-credit-leading);
+  letter-spacing: var(--column-tracking);
+  color: var(--text-secondary);
+}
+
+.page[data-variant="D"] .bar {
+  column-gap: 1em;
+  letter-spacing: var(--column-meta-tracking);
+}
+
+.page[data-variant="D"] .chapters h2 {
+  font-size: var(--column-heading);
+  line-height: var(--column-credit-leading);
+  letter-spacing: var(--column-heading-tracking);
+  margin-block-end: .6em;
+}
+
+.page[data-variant="D"] .prose figcaption {
+  font-size: var(--column-caption);
+  line-height: var(--column-caption-leading);
+  letter-spacing: var(--column-caption-tracking);
+}
+
+.page[data-variant="D"] .chapters footer {
+  font-size: var(--column-credit);
+  letter-spacing: var(--column-tracking);
+}
+
+.page[data-variant="D"] .chapters section { display: block; }
+.page[data-variant="D"] .intro { justify-self: start; padding: 0; }
+.page[data-variant="D"] :is(.intro, .prose > *) { max-width: none; }
+.page[data-variant="D"] .prose > * + * { margin-block-start: var(--column-block-gap); }
+
+@media (min-width: 821px) {
+  .page[data-variant="D"] {
+    --measure: min(81vw, max(var(--column-measure, 0px), clamp(650px, 85dvh, 760px)));
+    --gap: clamp(12px, 1.1vw, 18px);
+  }
+
+  .page[data-variant="D"] .screen { aspect-ratio: 16 / 9; }
+  .page[data-variant="D"] :is(.screen, .prose img, .prose video) { border-radius: 15px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

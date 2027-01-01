@@ -9,3 +9,5 @@ Edit [folio2026.tsx](../../data/stories/folio2026.tsx) to change the article in 
 - A chapter's optional `image` and `portrait` supply the contents thumbnails. The chapter body can use different media.
 
 Open [the gallery](/lab/case?variant=A) and use 1, 2, 3 or 4 to compare the transitions. Only Folio 2026 opens the reader. Each preview also accepts a direct link such as `/lab/case/folio-2026?variant=C`. Escape and browser history return to the same project when opened from the gallery.
+
+[Preview D](/lab/case?variant=D) keeps the film and copy in one centered column. The project title remains the article’s `h1` and uses the type scale of Featured Projects. Chapter headings follow the lead employer name in Experience, the paragraphs follow About me, and the space between chapters follows the main section spacing. The reader takes those sizes from the current page layout, including its phone and tablet adjustments.

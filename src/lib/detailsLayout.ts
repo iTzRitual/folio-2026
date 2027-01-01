@@ -29,6 +29,7 @@ export interface DetailsSectionOffsets {
 }
 
 export interface DetailsLayout {
+    sectionGap: number;
     headingFontSize: number;
     bodyFontSize: number;
     bodyLineHeight: number;
@@ -271,7 +272,7 @@ function mobileDetailsLayout(width: number, height: number, bio: BioVariant, rea
     });
     sections.bio = bounds;
     return {
-        headingFontSize: heading, bodyFontSize: body, bodyLineHeight: pitch,
+        sectionGap: gap, headingFontSize: heading, bodyFontSize: body, bodyLineHeight: pitch,
         projectLineHeight: reel.pitch, bodyTopOffset: lead, bodyColumnOffset: offset,
         bodyMaxWidth: measure, sideOutset: 0, tools, ...biography,
         projectStage: {
@@ -534,6 +535,7 @@ export function calculateDetailsLayout({
 
     return {
         preface,
+        sectionGap,
         headingFontSize,
         bodyFontSize,
         bodyLineHeight,

@@ -88,8 +88,11 @@ export function measureBio({ width, height, top, start, usableHeight, title, bod
     let headingX: number;
     let photoWidth: number;
     let photoTop: number;
+    const gap = font * (phone ? (room < P.SHORT ? 1 : P.GAP)
+        : short ? S.GAP : tall ? T.TALL_GAP : desktop ? D.GAP : T.GAP);
+    const leading = phone ? (room > P.TALL ? P.LEADING : P.TIGHT_LEADING)
+        : short ? S.LEADING : tall ? T.LEADING : D.LEADING;
     if (phone) {
-        const gap = font * (room < P.SHORT ? 1 : P.GAP);
         photoWidth = Math.min(width * P.WIDTH_RATIO, font * P.MAX_EM);
         headingX = photoWidth + gap;
         const [intro, ...rest] = variant === "narrative" ? [...bioOpening, ...copy.slice(1)] : copy;
@@ -97,18 +100,15 @@ export function measureBio({ width, height, top, start, usableHeight, title, bod
         const photoHeight = photoWidth * B.ASPECT;
         photoTop = Math.max(0, (y - photoHeight) / 2);
         y = Math.max(y, photoTop + photoHeight);
-        const leading = room > P.TALL ? P.LEADING : P.TIGHT_LEADING;
         for (const [i, text] of rest.entries()) {
             const last = i === rest.length - 1;
             paragraph(text, 0, width, last ? gap * P.END_GAP : gap, last ? P.END_LEADING : leading);
         }
     } else {
-        const gap = font * (short ? S.GAP : tall ? T.TALL_GAP : desktop ? D.GAP : T.GAP);
         const gutter = clamp(width * (short ? S.GUTTER : B.GUTTER), font * B.MIN_GUTTER, font * B.MAX_GUTTER);
         const x = short ? width * S.COLUMN : desktop ? clamp(column, width * D.COLUMN_MIN, width * D.COLUMN_MAX)
             : width * (tall ? T.TALL_COLUMN : T.COLUMN);
         const measure = Math.min(font * (short ? S.MEASURE : B.MEASURE), width - x);
-        const leading = short ? S.LEADING : tall ? T.LEADING : D.LEADING;
         for (const [i, text] of copy.entries()) {
             paragraph(text, x, measure, i === copy.length - 1 ? gap * B.END_GAP : gap, leading);
         }
@@ -122,7 +122,7 @@ export function measureBio({ width, height, top, start, usableHeight, title, bod
     const headingY = start + extra;
     const bottomY = headingY + y;
     return {
-        bio: { lines, headingX, headingInset: extra, headingSize, font },
+        bio: { lines, headingX, headingInset: extra, headingSize, font, gap, leading },
         bioImageWidth: photoWidth,
         bioImageHeight: photoWidth * B.ASPECT,
         bioImageY: headingY + photoTop,

@@ -1,3 +1,6 @@
+import Lenis from "lenis";
+import { CONFIG } from "@/config/constants";
+import { pageScrollEasing } from "@/lib/pageScrollMotion";
 import { acquireRootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
 import type { Flight } from "./flight";
 import type { PostVariant } from "./types";
@@ -8,8 +11,38 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
   const title = document.title;
   let lock: RootScrollLockLease | undefined;
   let keyboard = false;
+  let reader: Lenis | undefined;
+
+  function interruptWheel() {
+    if (reader?.isScrolling !== "smooth") return;
+    reader.stop();
+    reader.start();
+  }
+
+  function stopReading() {
+    dialog.removeEventListener("keydown", interruptWheel);
+    dialog.removeEventListener("pointerdown", interruptWheel);
+    reader?.destroy();
+    reader = undefined;
+  }
+
+  function read() {
+    dialog.dataset.state = "reading";
+    if (variant !== "D" || reader || reduced()) return;
+    reader = new Lenis({
+      wrapper: dialog,
+      content: dialog.querySelector("article")!,
+      autoRaf: true,
+      duration: CONFIG.scrollTimeline.LENIS_DURATION,
+      easing: pageScrollEasing,
+      lerp: 0,
+    });
+    dialog.addEventListener("keydown", interruptWheel);
+    dialog.addEventListener("pointerdown", interruptWheel);
+  }
 
   function finish() {
+    stopReading();
     frame.cancel();
     dialog.querySelector("[data-post-screen] button")?.setAttribute("aria-label", "Pause preview");
     dialog.close();
@@ -32,11 +65,12 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
     }
     dialog.dataset.state = "opening";
     document.title = dialog.querySelector("[data-post-title]")?.textContent + " · Natan Mokrzycki";
-    frame.run(1, () => { dialog.dataset.state = "reading"; }, instant);
+    frame.run(1, read, instant);
   }
 
   function hide() {
     if (!dialog.open || dialog.dataset.state === "closing") return;
+    stopReading();
     dialog.querySelectorAll("video").forEach(film => film.pause());
     if (frame.phase === 1 && frame.live) frame.prepare(dialog, slug, variant, reduced(), true);
     dialog.dataset.state = "closing";

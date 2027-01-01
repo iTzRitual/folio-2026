@@ -2,6 +2,7 @@
 
 import { createContext, useContext, type ComponentType, type MouseEvent, type RefObject } from "react";
 import type { Group } from "three";
+import type { DetailsLayout } from "@/lib/detailsLayout";
 
 export type WorkVariant = "A" | "B" | "C" | "D" | "E";
 export const WorkPreviewContext = createContext<WorkVariant | null>(null);
@@ -15,6 +16,7 @@ export type ProjectSurfaceProps = {
 };
 
 export type ProjectPost = {
+  setLayout?: (layout: DetailsLayout) => void;
   index: number;
   active: () => boolean;
   covered: () => boolean;

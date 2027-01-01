@@ -12,6 +12,7 @@ import { DETAILS_SECTION_KEYS, type DetailsSectionKey } from "@/data/detailsCont
 import { calculateDetailsLayout, calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
 import { scrollTimeline } from "@/lib/scrollLoop";
 import { useFolioStudy } from "@/context/FolioStudyContext";
+import { useProjectPost } from "@/context/WorkPreviewContext";
 import {
   acquireRootScrollLock,
   rootScrollLock,
@@ -44,6 +45,7 @@ export function usePageScrollRuntime({
   prefersReducedMotion,
 }: PageScrollRuntimeOptions) {
   const study = useFolioStudy();
+  const setPostLayout = useProjectPost()?.setLayout;
   const projectStops = study?.projectStops;
   const projectCaptions = projectStops === "all";
   const device = study?.device;
@@ -77,6 +79,7 @@ export function usePageScrollRuntime({
         fontsReady,
       };
       const layout = calculateDetailsLayout(input);
+      setPostLayout?.(layout);
       const next = layout.overflow / input.viewportHeight;
       if (fontsReady) {
         const previous = page.current;
@@ -141,7 +144,7 @@ export function usePageScrollRuntime({
       window.removeEventListener("scroll", remember);
       window.removeEventListener("resize", onResize, true);
     };
-  }, [enabled, bioVariant, fontsReady, portrait, preface, projectStops, projectCaptions, device, projectIndex]);
+  }, [enabled, bioVariant, fontsReady, portrait, preface, projectStops, projectCaptions, device, projectIndex, setPostLayout]);
 
   useLayoutEffect(() => {
     const y = restore.current;
