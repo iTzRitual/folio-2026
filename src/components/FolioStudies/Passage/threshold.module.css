@@ -107,7 +107,8 @@
 .target[data-transition]:focus-visible:not([data-state="open"], [data-state="charge"])::after {
   content: "[ " attr(aria-label) " ]";
   position: absolute;
-  top: calc(100% + 8px);
+  top: var(--shortcut-top, calc(100% + 8px));
+  bottom: var(--shortcut-bottom, auto);
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
@@ -122,9 +123,9 @@
   visibility: hidden;
 }
 
-.target[data-stacked]:focus-visible::after {
-  top: auto;
-  bottom: calc(100% + 8px);
+.target[data-stacked] {
+  --shortcut-top: auto;
+  --shortcut-bottom: calc(100% + 8px);
 }
 
 @media (hover: hover) and (pointer: fine) {
