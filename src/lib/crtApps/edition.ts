@@ -73,8 +73,7 @@ export class SafariEdition {
     this.last = now;
     const instant = this.reduced.matches;
     const name = tools ? "tools" : phone && this.menu ? "index" : section;
-    const fullScreenChange = phone && (tools || this.passage.page === "tools");
-    let dirty = this.passage.update(name, now, instant || fullScreenChange);
+    let dirty = this.passage.update(name, now, instant);
     if (this.passage.page !== "tools") this.outgoingTools = undefined;
     this.active = active ?? "";
     const projectFocus = active?.startsWith("row-") ? Number(active.slice(4)) : -1;

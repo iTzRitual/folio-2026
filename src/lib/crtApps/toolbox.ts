@@ -1,4 +1,6 @@
+import { THEMES } from "@/config/constants";
 import { CRT_APPS } from "@/config/crtApps";
+import { revealText, type Passage } from "./editionMotion";
 import { appearance } from "../crtAppearance";
 import { dockLabelMetrics, drawDockLabel } from "../dockLabel";
 import { field, stackSubtitle, stackTitle, tiles, unit } from "./tiles";
@@ -130,7 +132,8 @@ export class Toolbox {
     this.sim?.release();
   }
 
-  draw(ctx: CanvasRenderingContext2D, phone: boolean, image: (src: string) => HTMLImageElement | null, hover: string | null, focus: string | null) {
+  draw(ctx: CanvasRenderingContext2D, phone: boolean, image: (src: string) => HTMLImageElement | null,
+    hover: string | null, focus: string | null, motion: Passage) {
     const r = phone ? mobile : desktop;
     const colors = appearance(ctx);
     ctx.save();
@@ -142,7 +145,9 @@ export class Toolbox {
     const bodies = this.sim?.bodies;
     const selected = focus?.startsWith("tile-") ? focus : hover;
     const index = this.dragging ? -1 : this.tap >= 0 ? this.tap : selected?.startsWith("tile-") ? Number(selected.slice(5)) : -1;
-    bodies?.forEach((body, i) => {
+    ctx.save();
+    ctx.globalAlpha *= motion.reveal(height / 2);
+    if (ctx.globalAlpha > 0) bodies?.forEach((body, i) => {
       const tile = tiles[i];
       const img = image(tile.src);
       if (!img) return;
@@ -163,6 +168,7 @@ export class Toolbox {
       }
       ctx.restore();
     });
+    ctx.restore();
     const fade = ctx.createLinearGradient(0, 0, 0, 171);
     fade.addColorStop(0, colors.paper + "db");
     fade.addColorStop(.6, colors.paper + "a6");
@@ -171,17 +177,19 @@ export class Toolbox {
     ctx.fillRect(0, 0, width, 171);
     ctx.textAlign = phone ? "center" : "left";
     const left = phone ? width / 2 : 22;
+    const tint = (colors.paper === "#efeeee" ? THEMES.Light : THEMES.Dark).textHint;
+    const caption = phone ? 25 : 22;
     ctx.font = "680 36px system-ui, sans-serif";
     ctx.fillStyle = colors.ink;
-    ctx.fillText(stackTitle, left, 48);
-    ctx.font = (phone ? 25 : 22) + "px system-ui, sans-serif";
+    revealText(ctx, motion.phase(-1), stackTitle, left, 48, 36, tint);
+    ctx.font = caption + "px system-ui, sans-serif";
     ctx.fillStyle = colors.muted;
-    ctx.fillText(stackSubtitle, left, 89);
+    revealText(ctx, motion.phase(0), stackSubtitle, left, 89, caption, tint);
     if (this.status === "failed") {
       ctx.fillText("Couldn’t load the stack. Reopen My toolbox to retry.", left, 150);
     }
     const body = bodies?.[index];
-    if (body) {
+    if (body && motion.interactive) {
       const { x, y } = body.getPosition();
       const a = body.getAngle();
       const top = y * unit - tiles[index].size * (.4 * (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a))) + .1);

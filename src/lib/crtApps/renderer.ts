@@ -229,7 +229,9 @@ export class AppRenderer {
         drawReader(ctx, {
           phone: this.phone, edition: session.edition, tools: !!session.tools, section: session.section,
           preview: this.progress, hover, focus, image, font: getFontFamily(),
-        }, () => (session.tools ?? session.edition.outgoingTools)?.draw(ctx, this.phone, image, touch ? null : hover, focus));
+        }, () => (session.tools ?? session.edition.outgoingTools)?.draw(
+          ctx, this.phone, image, touch ? null : hover, focus, session.edition.passage,
+        ));
         break;
       case "mail": {
         const { maxScroll, scroll } = drawMail(ctx, mail, this.phone);

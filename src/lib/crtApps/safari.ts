@@ -163,7 +163,7 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, pain
   if (view.phone) {
     ctx.fillRect(0, 0, 1040, 780);
     ctx.textAlign = "left";
-    if (tools) {
+    if (view.edition.passage.page === "tools") {
       paintTools(ctx, active, view.image);
       ctx.fillStyle = active(stackBack.id) ? highlight : appearance(ctx).elevated;
       ctx.beginPath();
@@ -209,17 +209,8 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, pain
   if (!tools) sectionAction(open);
   ctx.textAlign = "left";
   paintEdition(ctx, view, view.edition);
-  const motion = view.edition.passage;
-  if (motion.page === "tools") {
-    const shown = motion.reveal(268);
-    if (shown > 0) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(304, 68, 736, 576 * shown);
-      ctx.clip();
-      paintTools(ctx, active, view.image);
-      ctx.restore();
-    }
+  if (view.edition.passage.page === "tools") {
+    paintTools(ctx, active, view.image);
   } else if (view.preview && !tools) drawSafariPreview(ctx, view, picture);
   ctx.restore();
 }

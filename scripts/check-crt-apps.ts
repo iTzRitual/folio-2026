@@ -132,6 +132,20 @@ assert.equal(gallery.motion.position, 0);
   passage.update("tools", 1210, true);
   assert.equal(passage.page, "tools");
   assert.equal(passage.interactive, true);
+  passage.update("index", 1300, false);
+  passage.update("tools", 1350, false);
+  passage.update("tools", 1450, false);
+  assert.equal(passage.page, "tools");
+  assert.ok(passage.phase(-1) > passage.phase(0));
+  assert.equal(passage.interactive, false);
+  passage.update("tools", 2200, false);
+  assert.equal(passage.phase(0), 2);
+  passage.update("skills", 2210, false);
+  passage.update("skills", 2300, false);
+  assert.equal(passage.page, "tools");
+  assert.ok(passage.phase(-1) > passage.phase(0));
+  passage.update("skills", 2600, false);
+  assert.equal(passage.page, "skills");
 }
 
 for (const phone of [false, true]) {

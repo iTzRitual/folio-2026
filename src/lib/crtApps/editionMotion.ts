@@ -58,6 +58,15 @@ export class Passage {
   }
 }
 
+export function revealText(ctx: CanvasRenderingContext2D, phase: number, value: string, x: number, y: number,
+  size: number, tint: string, max?: number) {
+  if (phase <= 0) return;
+  if (phase >= 2) return ctx.fillText(value, x, y, max);
+  const width = Math.min(ctx.measureText(value).width, max ?? Infinity);
+  const left = ctx.textAlign === "center" ? x - width / 2 : ctx.textAlign === "right" ? x - width : x;
+  revealLine(ctx, phase, left, y, width, size, tint, () => ctx.fillText(value, x, y, max));
+}
+
 export function revealLine(ctx: CanvasRenderingContext2D, phase: number, x: number, y: number,
   width: number, height: number, tint: string, draw: () => void) {
   if (phase <= 0) return;

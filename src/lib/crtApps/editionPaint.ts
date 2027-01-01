@@ -3,7 +3,7 @@ import { CONFIG, THEMES } from "@/config/constants";
 import { keyStrip } from "../toolkitLayout";
 import { pagerHeight, pagerSize, paintPager } from "./projectPager";
 import { pagerTop } from "./editionRail";
-import { revealLine } from "./editionMotion";
+import { revealLine, revealText } from "./editionMotion";
 import { article, inset, pad, sidebarItem } from "./editionLayout";
 import { menuRect, pageFrame, type SafariEdition } from "./edition";
 import { DETAILS_SECTION_HEADINGS, DETAILS_SECTION_KEYS } from "@/data/detailsContent";
@@ -39,10 +39,7 @@ export function paintEdition(ctx: Context, view: PreviewSource & { phone?: boole
     ctx.fillStyle = color;
     ctx.textAlign = align;
     const phase = !content ? 2 : motion.phase(y < 90 ? -1 : (y - 90) / 80);
-    if (phase === 2) return ctx.fillText(value, x, y, max);
-    const width = Math.min(ctx.measureText(value).width, max);
-    revealLine(ctx, phase, align === "right" ? x - width : x, y, width, size, palette.textHint,
-      () => ctx.fillText(value, x, y, max));
+    revealText(ctx, phase, value, x, y, size, palette.textHint, max);
   };
   const rect = (x: number, y: number, w: number, h: number, radius: number, fill: string) => {
     ctx.beginPath();
