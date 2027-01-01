@@ -1,6 +1,6 @@
 # Writing a project story
 
-Edit [folio2026.tsx](../../data/stories/folio2026.tsx) to change the article in all four previews. The gallery supplies the title, credit and film. Keep the slug identical to the project slug.
+Edit [folio2026.tsx](./stories/folio2026.tsx) to change the article in all four previews. The gallery supplies the title, credit and film. Keep the slug identical to the project slug.
 
 - Use `intro` for a short opening.
 - Each entry in `chapters` gets a heading and a unique `id`. Its `children` can contain any JSX. Move, add or delete entries to change the reading order. Preview C builds its chapter links from this array.

@@ -1,5 +1,5 @@
-import type { Story } from "@/components/ProjectPost/types";
-import { Picture, Sequence } from "@/components/ProjectPost/Frame";
+import type { Story } from "../types";
+import { Picture, Sequence } from "../Frame";
 import { projectsData } from "@/data/content";
 
 const project = projectsData.find(item => item.slug === "folio-2026")!;

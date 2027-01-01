@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { folio2026 } from "@/data/stories/folio2026";
+import { folio2026 } from "@/components/ProjectPost/stories/folio2026";
 import { Demo } from "../Demo";
 
 export const metadata = {
