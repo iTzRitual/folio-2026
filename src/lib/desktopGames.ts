@@ -5,10 +5,16 @@ export const games = [
   { id: "skate", label: "Fingerboard", icon: "skate", isRunning: false },
 ] as const;
 
-export const gameStrip = { left: .84, top: .077, width: .126, height: .308 };
-export function desktopGameAt(x: number, y: number) {
-  const u = (x - gameStrip.left) / gameStrip.width;
-  const v = (y - gameStrip.top) / gameStrip.height;
+const gameStrip = { left: .84, top: .077, width: .126, height: .308 };
+const phoneStrip = { left: .75, top: .067, width: .21, height: gameStrip.height * .21 / gameStrip.width };
+
+export function shortcutLayout(phone: boolean) {
+  return phone ? phoneStrip : gameStrip;
+}
+
+export function desktopGameAt(x: number, y: number, layout = gameStrip) {
+  const u = (x - layout.left) / layout.width;
+  const v = (y - layout.top) / layout.height;
   if (u < .04 || u >= .96 || v < 0 || v >= 1) return;
   return games[Math.floor(v * games.length)];
 }

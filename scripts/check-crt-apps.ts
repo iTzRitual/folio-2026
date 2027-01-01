@@ -1,3 +1,4 @@
+import { desktopGameAt, shortcutLayout } from "@/lib/desktopGames";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { CRT_APPS } from "@/config/crtApps";
@@ -26,6 +27,15 @@ const { x, y, pitch } = CRT_APPS.traffic;
 assert.equal(appControlHit(x, y), "close");
 assert.equal(appControlHit(x + pitch, y), "minimize");
 assert.equal(appControlHit(x + 2 * pitch, y), null);
+
+for (const phone of [true, false]) {
+  const layout = shortcutLayout(phone);
+  const x = layout.left + layout.width / 2;
+  assert.equal(desktopGameAt(x, layout.top + layout.height * .2, layout)?.id, "gaming");
+  assert.equal(desktopGameAt(x, layout.top + layout.height * .7, layout)?.id, "skate");
+  assert.equal(desktopGameAt(x, layout.top + layout.height * 1.1, layout), undefined);
+  assert.equal(desktopGameAt(.5, layout.top + layout.height * .2, layout), undefined);
+}
 
 const session = new AppSession();
 checkTargets(mailItems);

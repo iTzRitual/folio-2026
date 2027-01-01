@@ -12,7 +12,7 @@ import { RecordCollection } from "./Collection/RecordCollection";
 import { SpeakerControls } from "./Workstation/SpeakerControls";
 import { DeskFocus } from "./Workstation/DeskFocus";
 import { MonitorKeyboard } from "./Workstation/MonitorKeyboard";
-import { desktopGameAt, drawGameStrip, gameCanvas, gameStrip } from "@/lib/desktopGames";
+import { desktopGameAt, drawGameStrip, gameCanvas, shortcutLayout } from "@/lib/desktopGames";
 import { isCanvasApp } from "@/lib/crtApps/state";
 import { SceneHints } from "./Workstation/Discovery/SceneHints";
 import { discovered } from "@/lib/sceneHints";
@@ -176,6 +176,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const windowGroupRef = useRef<THREE.Group>(null);
   const appWindowGroupRef = useRef<THREE.Group>(null);
   const appLayer = useRef<WindowAppId | null>(null);
+  const gameStrip = shortcutLayout(phoneApps);
   const shortcuts = useMemo(() => {
     const ctx = gameCanvas();
     drawGameStrip(ctx);
@@ -1098,7 +1099,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     }
     const game = activeFocus?.kind === "game" ? activeFocus.id :
       !desktopController.activeApp && !toolbarRenderer?.menuType && pageUv && !activeFocus
-        ? desktopGameAt(pageUv.x, 1 - pageUv.y)?.id : undefined;
+        ? desktopGameAt(pageUv.x, 1 - pageUv.y, gameStrip)?.id : undefined;
     if (shortcuts.highlight !== game) {
       shortcuts.highlight = game;
       drawGameStrip(shortcuts.ctx, game);
@@ -1456,7 +1457,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     }
 
     if (!desktopController.activeApp && !desktopController.pendingApp) {
-      const shortcut = desktopGameAt(pageUv.x, 1 - pageUv.y);
+      const shortcut = desktopGameAt(pageUv.x, 1 - pageUv.y, gameStrip);
       if (shortcut) {
         event.stopPropagation();
         commands[shortcut.id]?.(event.delta);
