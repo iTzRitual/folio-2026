@@ -59,7 +59,6 @@ export class SafariEdition {
   get project() { return this.gallery.target; }
 
   skill = 0;
-  key = 0;
   depth = skillsData.map((_, i) => Number(!i));
   cursor = 1;
   active = "";
@@ -131,9 +130,7 @@ export class SafariEdition {
     };
     const current = tools ? DETAILS_SECTION_KEYS.length : DETAILS_SECTION_KEYS.indexOf(section);
     this.cursor = approach(this.cursor, current, 61);
-    const key = active?.startsWith("key-") ? Number(active.slice(4)) : this.skill;
-    this.key = key;
-    for (let i = 0; i < this.depth.length; i++) this.depth[i] = approach(this.depth[i], Number(i === key), 45);
+    for (let i = 0; i < this.depth.length; i++) this.depth[i] = approach(this.depth[i], Number(i === this.skill), 45);
     if (active && this.highlight !== active) {
       this.highlight = active;
       this.emphasis = 0;

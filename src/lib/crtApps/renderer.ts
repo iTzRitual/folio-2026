@@ -149,8 +149,11 @@ export class AppRenderer {
       else edition.gallery.inspect(((x - r.x) / r.scale - frame.x) / frame.scale, ((y - r.y) / r.scale - frame.y) / frame.scale);
     }
     const hover = x === null || y === null ? null : this.hit(x, y);
-    if (app === "reader" && this.session.edition?.update(this.session.section, this.phone, !!this.session.tools,
-      focus ?? (touch ? null : hover), touch)) this.dirty = true;
+    if (app === "reader" && this.session.edition) {
+      const active = focus ?? (touch ? null : hover);
+      this.session.inspectSkill(active);
+      if (this.session.edition.update(this.session.section, this.phone, !!this.session.tools, active, touch)) this.dirty = true;
+    }
     const mail = this.session.mail;
     if (app === "mail") {
       const field = (value: string | null): MailView["focus"] =>

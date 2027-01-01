@@ -230,11 +230,11 @@ export function paintEdition(ctx: Context, view: PreviewSource & { phone?: boole
           pads.set(state, board);
         }
         const paint = board.getContext("2d");
-        if (paint) paintProfile(paint, art, state.depth, state.key, state.depth[state.key], light, 1, keyStrip);
+        if (paint) paintProfile(paint, art, state.depth, state.skill, state.depth[state.skill], light, 1, keyStrip);
         expose(pad.y, pad.height, () => ctx.drawImage(board, pad.x, pad.y, pad.width, pad.height));
       }
-      const skill = skillsData[state.key];
-      const dy = (1 - state.depth[state.key]) * 12;
+      const skill = skillsData[state.skill];
+      const dy = (1 - state.depth[state.skill]) * 12;
       text(skill.focus, 34, 304 + dy, 37, 400);
       paragraph(skill.line, 34, 366 + dy, 29, 668);
       break;

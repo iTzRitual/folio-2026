@@ -137,6 +137,16 @@ for (const phone of [false, true]) {
       assert.equal(new Set(targets().filter(item => item.id.startsWith("key-")).map(item => item.y)).size, 1);
       studio.readerAction("key-3");
       assert.equal(studio.edition?.skill, 3);
+      for (let i = skillsData.length - 1; i >= 0; i--) {
+        studio.inspectSkill("key-" + i);
+        const version = studio.version;
+        studio.inspectSkill("key-" + i);
+        studio.inspectSkill(null);
+        studio.inspectSkill("read");
+        assert.equal(studio.version, version);
+        assert.equal(studio.edition?.skill, i);
+        assert.deepEqual(readerText(section, false, studio.edition!), [skillsData[i].line]);
+      }
     }
     if (section === "education") {
       assert.equal(targets().filter(item => item.file?.kind === "PDF document").length, educationData.length);

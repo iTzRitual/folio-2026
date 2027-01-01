@@ -2,7 +2,7 @@ import { SafariEdition } from "./edition";
 import { Toolbox } from "./toolbox";
 import type { AppItem, Box } from "./items";
 import { CRT_APPS as C } from "@/config/crtApps";
-import { contactSheet } from "@/data/content";
+import { contactSheet, skillsData } from "@/data/content";
 import { DETAILS_SECTION_KEYS, type DetailsSectionKey } from "@/data/detailsContent";
 import type { WindowAppId } from "../workstationDesktop";
 import { finderHome, type DocumentFile } from "./finder/files";
@@ -66,13 +66,25 @@ export class AppSession {
     this.edition = params.get("safari") === "folio" ? new SafariEdition() : null;
   }
 
+  inspectSkill(id: string | null) {
+    const study = this.edition;
+    if (!study || study.menu || this.tools || this.section !== "skills" || !id?.startsWith("key-")) return false;
+    const index = Number(id.slice(4));
+    if (!skillsData[index]) return false;
+    if (study.skill !== index) {
+      study.skill = index;
+      this.version++;
+    }
+    return true;
+  }
+
   readerAction(id: string) {
     const study = this.edition;
     if (!study) return false;
     if (id === "index") study.menu = !study.menu;
     else if (id === "project-next" || id === "project-prev") study.gallery.step(id === "project-next" ? 1 : -1);
     else if (id.startsWith("project-page-")) study.gallery.select(Number(id.slice("project-page-".length)));
-    else if (id.startsWith("key-")) study.skill = Number(id.slice(4));
+    else if (id.startsWith("key-")) return this.inspectSkill(id);
     else return false;
     this.version++;
     return true;
