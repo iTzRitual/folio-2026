@@ -385,7 +385,7 @@ function loadDockArtwork(renderer: DockRenderer, activeScale: number) {
   });
 }
 
-function drawDockAppIcon(
+export function drawDockAppIcon(
   context: CanvasRenderingContext2D,
   app: DockApp,
   item: { x: number; y: number; width: number; height: number },

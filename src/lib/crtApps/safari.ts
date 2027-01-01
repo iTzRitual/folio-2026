@@ -2,16 +2,15 @@ import {
   achievementsData, bioData, contactMessages, coursesData, educationData, experienceData, heroContent, projectsData, skillsData,
 } from "@/data/content";
 import { DETAILS_SECTION_HEADINGS, DETAILS_SECTION_KEYS, type DetailsSectionKey } from "@/data/detailsContent";
-import type { AppItem, Box } from "./state";
+import { documents } from "./finder/files";
+import { drawSafariPreview, type PreviewSource } from "./safariPreview";
+import type { AppItem, Box } from "./items";
 
 type Story = { title: string; caption: string; image?: string; href?: string; date?: string };
 type Article = { rows: Story[]; height: number };
-type ReaderView = {
-  section: DetailsSectionKey;
+type ReaderView = PreviewSource & {
   hover: string | null;
   focus: string | null;
-  image: (src: string) => HTMLImageElement | null;
-  font: string;
 };
 
 const articles: Record<DetailsSectionKey, Article> = {
@@ -20,7 +19,7 @@ const articles: Record<DetailsSectionKey, Article> = {
     caption: "story" in item ? item.story.map(part => part.lead + " " + part.focus).join(" ") : item.position,
   })) },
   projects: { height: 92, rows: projectsData.map(item => ({
-    title: item.title, caption: item.credit, image: item.preview, href: item.link,
+    title: item.title, caption: item.credit, image: item.preview, href: item.slug === "folio-2026" ? "/projects/folio-2026" : item.link,
   })) },
   achievements: { height: 278, rows: achievementsData.map(item => ({
     title: item.project, caption: item.name + "\n" + item.rank + " · " + item.year + "\n\n" + item.description, href: item.link,
@@ -52,7 +51,9 @@ export function readerItems(section: DetailsSectionKey): AppItem[] {
   if (index < DETAILS_SECTION_KEYS.length - 1) items.push({ id: "next", label: "Next section", section: DETAILS_SECTION_KEYS[index + 1], x: 164, y: 10, width: 46, height: 48 });
   items.push(...navigation, { ...open, label: "Open " + DETAILS_SECTION_HEADINGS[section] + " in portfolio" });
   articles[section].rows.forEach(({ href, title }, i) => {
-    if (href) items.push({ id: "row-" + i, label: title, href, ...rowRect(section, i) });
+    if (!href) return;
+    const target = section === "education" ? { file: documents[i + 1] } : { href };
+    items.push({ id: "row-" + i, label: title, ...target, ...rowRect(section, i) });
   });
   return items;
 }
@@ -201,5 +202,8 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView) {
         break;
     }
   });
+  if (view.preview) {
+    drawSafariPreview(ctx, view, open, rowRect(section, 0).x, picture);
+  }
   ctx.restore();
 }

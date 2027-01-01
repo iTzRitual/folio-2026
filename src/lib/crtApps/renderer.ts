@@ -2,11 +2,13 @@ import { CanvasTexture, LinearFilter, SRGBColorSpace } from "three";
 import { CRT_APPS as C } from "@/config/crtApps";
 import { focusFrame, focusWindowControl, type DesktopFocus } from "../desktopFocus";
 import { getFontFamily } from "../textMetrics";
+import { DOCK_APPS, drawDockAppIcon } from "../virtualDesktop";
 import { drawFinder } from "./finder";
 import { drawMail, mailIndexAt, mailScrollForCaret, type MailView } from "./mail";
 import { drawMusic } from "./music";
-import { drawReader, readerItems } from "./safari";
-import { appControlHit, appLayout, contains, mailItems, type AppItem, type AppSession, type CanvasApp, type Field } from "./state";
+import { drawPreview } from "./finder/preview";
+import { drawReader } from "./safari";
+import { appControlHit, appLayout, contains, type AppItem, type AppSession, type CanvasApp, type Field } from "./state";
 
 export class AppRenderer {
   readonly layout: ReturnType<typeof appLayout>;
@@ -20,6 +22,8 @@ export class AppRenderer {
   private dirty = true;
   private version = -1;
   private edit = -1;
+  private progress = 0;
+  private lastFrame = 0;
   private blink = 0;
   private scrollLimit = 0;
 
@@ -54,8 +58,7 @@ export class AppRenderer {
     if (this.app !== app || this.version !== this.session.version) {
       this.version = this.session.version;
       this.app = app;
-      this.targets = app === "finder" ? this.session.files : app === "reader" ? readerItems(this.session.section)
-        : app === "mail" ? mailItems : [];
+      this.targets = this.session.items(app);
       this.dirty = true;
     }
   }
@@ -82,6 +85,10 @@ export class AppRenderer {
 
   wheel(app: CanvasApp, x: number, y: number, delta: number) {
     if (!contains(this.layout, x, y) || !delta) return false;
+    if (app === "finder" && this.session.preview) {
+      this.session.scrollPreview(delta);
+      return true;
+    }
     if (app === "reader") {
       this.session.scrollReader(delta, performance.now());
       return true;
@@ -120,6 +127,15 @@ export class AppRenderer {
       if (mail.caret !== caret) this.dirty = true;
       mail.caret = caret;
     }
+    const preview = app === "reader" && (hover === "read" || focus === "read");
+    if (this.progress !== Number(preview)) {
+      const now = performance.now();
+      const elapsed = Math.min(now - this.lastFrame, 48);
+      const step = matchMedia("(prefers-reduced-motion: reduce)").matches || app !== "reader" ? 1 : elapsed / C.reader.previewMs;
+      this.progress = Math.max(0, Math.min(1, this.progress + (preview ? step : -step)));
+      this.lastFrame = now;
+      this.dirty = true;
+    }
     if (!this.dirty && this.hover === hover && this.focus === focus) return this.map;
     this.dirty = false;
     this.hover = hover;
@@ -141,9 +157,21 @@ export class AppRenderer {
     ctx.clip();
     ctx.save();
     switch (app) {
-      case "finder": drawFinder(ctx, { folder: session.folder, hover, focus, image }); break;
-      case "music": drawMusic(ctx, { image }); break;
-      case "reader": drawReader(ctx, { section: session.section, hover, focus, image, font: getFontFamily() }); break;
+      case "finder":
+        if (session.preview) {
+          drawPreview(ctx, session.preview, image, hover, focus);
+          break;
+        }
+        drawFinder(ctx, {
+          folder: session.folder, hover, focus, image,
+          appIcon: (id, rect) => {
+            const app = DOCK_APPS.find(a => a.id === id);
+            if (app) drawDockAppIcon(ctx, app, rect);
+          },
+        });
+        break;
+      case "music": drawMusic(ctx, { image, hover, focus, selected: session.song }); break;
+      case "reader": drawReader(ctx, { section: session.section, preview: this.progress, hover, focus, image, font: getFontFamily() }); break;
       case "mail": {
         const { maxScroll, scroll } = drawMail(ctx, mail);
         this.scrollLimit = maxScroll;

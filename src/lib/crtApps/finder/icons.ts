@@ -1,4 +1,5 @@
 const symbols = {
+  applications: "M9 2l10 18M15 2 5 20M2 14h20",
   portfolio: "M1.5 10.8 10.7 3q1.3-1.1 2.6 0l9.2 7.8M4.6 8.3v11q0 1.6 1.6 1.6h3.3v-6.5h5v6.5h3.3q1.6 0 1.6-1.6v-11",
   projects: "M4 6.5h16q2 0 2 2V19q0 2-2 2H4q-2 0-2-2V8.5q0-2 2-2ZM8 6.5v-2Q8 3 9.5 3h5Q16 3 16 4.5v2M2 12.5h20M9.6 12.5v2.2h4.8v-2.2",
   documents: "M6.5 2h7.1L20 8.4V20q0 2-2 2H6.5q-2 0-2-2V4q0-2 2-2ZM13 2v5q0 2 2 2h5M8.5 13h7.4M8.5 17h5.3",
@@ -53,7 +54,7 @@ function iconHighlight(ctx: CanvasRenderingContext2D, color: string | null,
   ctx.fill();
 }
 
-export function drawFolder(ctx: CanvasRenderingContext2D, name: "projects" | "documents" | "pictures",
+export function drawFolder(ctx: CanvasRenderingContext2D, name: SymbolName | undefined,
   x: number, y: number, width: number, highlight: string | null) {
   iconHighlight(ctx, highlight, x, y, width, width * 0.8);
   ctx.save();
@@ -80,8 +81,8 @@ export function drawFolder(ctx: CanvasRenderingContext2D, name: "projects" | "do
   ctx.lineWidth = 1.2;
   ctx.strokeStyle = "#127fcd48";
   ctx.stroke(front);
-  drawSymbol(ctx, name, 80, 80, 55, "#ffffff66");
-  drawSymbol(ctx, name, 80, 78.5, 55, "#17639cbb");
+  if (name) drawSymbol(ctx, name, 80, 80, 55, "#ffffff66");
+  if (name) drawSymbol(ctx, name, 80, 78.5, 55, "#17639cbb");
   ctx.restore();
 }
 

@@ -2,14 +2,16 @@ import { useLayoutEffect, useRef, useState, type FormEvent, type RefObject } fro
 import { CRT_APPS } from "@/config/crtApps";
 import type { DetailsSectionKey } from "@/data/detailsContent";
 import type { DesktopFocus } from "@/lib/desktopFocus";
-import { draftUrl, type AppItem, type AppSession, type CanvasApp, type Field } from "@/lib/crtApps/state";
+import { draftUrl, type AppSession, type CanvasApp, type Field } from "@/lib/crtApps/state";
 import { musicPicks } from "@/lib/crtApps/music";
-import { readerItems, readerText } from "@/lib/crtApps/safari";
+import { useFilePreview } from "./useFilePreview";
+import { readerText } from "@/lib/crtApps/safari";
 
 type Props = {
   app: CanvasApp;
   session: AppSession;
   focusRef: RefObject<DesktopFocus | null>;
+  launch: (id: string) => void;
   openSection: (section: DetailsSectionKey, keyboard: boolean) => void;
 };
 
@@ -69,7 +71,8 @@ function MailFields({ session, focusRef }: Pick<Props, "session" | "focusRef">) 
   </form>;
 }
 
-export function AppControls({ app, session, focusRef, openSection }: Props) {
+export function AppControls({ app, session, focusRef, openSection, launch }: Props) {
+  useFilePreview(app, session);
   const group = useRef<HTMLDivElement>(null);
   const pending = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -78,17 +81,18 @@ export function AppControls({ app, session, focusRef, openSection }: Props) {
     pending.current = null;
   });
   if (app === "mail") return <MailFields session={session} focusRef={focusRef} />;
-  if (app === "music") return <>
-    <h3>Top 5 Artists</h3>
-    <ol>{musicPicks.artists.map(artist => <li key={artist.name}>{artist.name}</li>)}</ol>
-    <h3>Top 5 Songs</h3>
-    <ol>{musicPicks.songs.map(song => <li key={song.title}>{song.title} by {song.artist}</li>)}</ol>
-    <h3>My Song of the Month</h3>
-    <p>{musicPicks.month.title} by {musicPicks.month.artist}</p>
-  </>;
-  const items: readonly AppItem[] = app === "finder" ? session.files : readerItems(session.section);
+  const items = session.items(app);
+  const preview = app === "finder" ? session.preview : null;
+  const file = preview?.file;
   return <div ref={group} onKeyDown={event => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (preview && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown"].includes(event.key)) {
+      event.preventDefault();
+      const direction = ["ArrowUp", "ArrowLeft", "PageUp"].includes(event.key) ? -1 : 1;
+      if (preview.limit && ["ArrowUp", "ArrowDown"].includes(event.key)) session.scrollPreview(direction * 85);
+      else session.changePreview(direction < 0 ? "prev-page" : "next-page");
+      return;
+    }
     if (app === "reader" && ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(event.key)) {
       event.preventDefault();
       session.turn(event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1);
@@ -99,16 +103,64 @@ export function AppControls({ app, session, focusRef, openSection }: Props) {
       group.current?.querySelector<HTMLElement>('[data-crt-item="back"]')?.click();
     }
   }}>
+    {app === "music" && <>
+      <h3>Top 5 Artists</h3>
+      <ol>{musicPicks.artists.map(artist => <li key={artist.name}>{artist.name}</li>)}</ol>
+      <h3>Top 5 Songs</h3>
+      <ol>{musicPicks.songs.map(song => <li key={song.title}>{song.title} by {song.artist}</li>)}</ol>
+      <h3>My Song of the Month</h3>
+      <p>{musicPicks.month.title} by {musicPicks.month.artist}</p>
+    </>}
+    {file && <div aria-live="polite">
+      <h3>{file.label}</h3>
+      {file.kind === "Markdown" && <>
+        <h4>{file.project.title}</h4>
+        <p>{file.project.role} · {file.project.year} · {file.project.stack}</p>
+        <p>{file.project.lede}</p>
+        {file.project.body.map(line => <p key={line}>{line}</p>)}
+      </>}
+      {file.kind === "PDF document" && <p>{preview?.failed ? "Preview unavailable" :
+        preview?.bitmap ? "Page " + preview.page + " of " + preview.count : "Loading"}</p>}
+    </div>}
     {items.map(item => {
       const props = {
         "data-crt-item": item.id,
         onFocus: () => { focusRef.current = { kind: "app", id: item.id }; },
       };
       if (item.href) return <a key={item.id} {...props} href={item.href} target="_blank" rel="noopener noreferrer">{item.label}</a>;
-      const pressed = item.section && item.id.startsWith("section-") ? item.section === session.section
+      const pressed = app === "music" ? item.id === "song-" + session.song
+        : item.section && item.id.startsWith("section-") ? item.section === session.section
         : item.folder && item.id !== "back" ? session.folder === item.folder : undefined;
       return <button key={item.id} {...props} type="button" aria-pressed={pressed} onClick={event => {
         const keyboard = event.currentTarget.matches(":focus-visible");
+        if (preview) {
+          if (keyboard) pending.current = item.id === "back" ? preview.origin : item.id;
+          session.changePreview(item.id);
+          if (keyboard && item.id !== "back" && !preview.controls.some(control => control.id === item.id)) {
+            pending.current = "zoom";
+          }
+          return;
+        }
+        if (item.file) {
+          if (app === "reader") {
+            session.openFolder("documents");
+            const entry = session.files.find(entry => entry.file === item.file);
+            session.view(item.file, entry?.id ?? "sidebar-documents");
+            launch("finder");
+            return;
+          }
+          if (keyboard) pending.current = "back";
+          session.view(item.file, item.id);
+          return;
+        }
+        if (item.app === "finder") {
+          if (keyboard) pending.current = "sidebar-portfolio";
+          session.openFolder("portfolio");
+        } else if (item.app) launch(item.app);
+        if (app === "music") {
+          session.selectSong(Number(item.id.slice(5)));
+          if (keyboard && session.song !== null) pending.current = "youtube";
+        }
         if (item.id === "read") openSection(session.section, keyboard);
         if (item.folder && item.folder !== session.folder) {
           if (keyboard && (item.id.startsWith("file-") || item.id === "back")) pending.current = "file-" + item.folder.split(":")[0] + "-0";

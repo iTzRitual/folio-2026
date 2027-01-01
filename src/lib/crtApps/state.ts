@@ -1,14 +1,18 @@
+import type { AppItem, Box } from "./items";
 import { CRT_APPS as C } from "@/config/crtApps";
 import { contactSheet } from "@/data/content";
 import { DETAILS_SECTION_KEYS, type DetailsSectionKey } from "@/data/detailsContent";
 import type { WindowAppId } from "../workstationDesktop";
-import { finderHome, finderItems } from "./finder/index";
+import { finderHome, type DocumentFile } from "./finder/files";
+import { Preview } from "./finder/preview";
+import { musicItems } from "./music/index";
+import { readerItems } from "./safari";
+import { finderItems } from "./finder/index";
 import { mailRects, type MailView } from "./mail/index";
 
 export type CanvasApp = Exclude<WindowAppId, "safari" | "vscode">;
 export type Field = "subject" | "body";
-export type Box = { x: number; y: number; width: number; height: number };
-export type AppItem = Box & { id: string; label: string; folder?: string; section?: DetailsSectionKey; href?: string };
+export type { AppItem, Box } from "./items";
 
 export const appNames: Record<WindowAppId, string> = {
   safari: "Safari", reader: "Safari", finder: "Finder", mail: "Mail", music: "Apple Music", vscode: "Visual Studio Code",
@@ -51,6 +55,47 @@ export function draftUrl(subject: string, body: string) {
 export class AppSession {
   folder = finderHome;
   files = finderItems(this.folder);
+  preview: Preview | null = null;
+  song: number | null = null;
+
+  items(app: CanvasApp): readonly AppItem[] {
+    switch (app) {
+      case "finder": return this.preview?.controls ?? this.files;
+      case "music": return musicItems(this.song);
+      case "reader": return readerItems(this.section);
+      case "mail": return mailItems;
+    }
+  }
+
+  selectSong(index: number) {
+    this.song = this.song === index ? null : index;
+    this.version++;
+  }
+
+  view(file: DocumentFile, origin: string) {
+    this.preview = new Preview(file, origin);
+    this.version++;
+  }
+
+  changePreview(action: string) {
+    const view = this.preview;
+    if (!view) return;
+    if (action === "back") this.preview = null;
+    else if (action === "zoom") view.zoom = !view.zoom;
+    else {
+      const page = view.page + (action === "prev-page" ? -1 : 1);
+      if (page < 1 || page > view.count) return;
+      view.page = page;
+      view.bitmap = null;
+      view.failed = false;
+    }
+    view.offset = view.limit = 0;
+    this.version++;
+  }
+
+  scrollPreview(delta: number) {
+    if (this.preview?.move(delta)) this.version++;
+  }
   section: DetailsSectionKey = "projects";
   mail: MailView = {
     to: contactSheet.email, subject: "", body: "", focus: null, hover: null,

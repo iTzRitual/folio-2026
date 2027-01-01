@@ -222,7 +222,7 @@ function DesktopKeyboard({ view, desktop, framing, monitor: signal, focusRef, co
       {!portrait && <button type="button" onFocus={() => mark("close")} onClick={() => release(close)}>Close window</button>}
       <button type="button" onFocus={() => mark("minimize")} onClick={() => release(minimize)}>Minimize</button>
       {app === "vscode" && <CodeReader view={view} focusRef={focusRef} />}
-      {isCanvasApp(app) && <AppControls key={app} app={app} session={capture.apps} focusRef={focusRef} openSection={openSection} />}
+      {isCanvasApp(app) && <AppControls launch={open} key={app} app={app} session={capture.apps} focusRef={focusRef} openSection={openSection} />}
     </div>}
     {!covered && <div role="group" aria-label="Menu bar">
       <DesktopMenu name="actions" toolbar={textures.toolbar} focusRef={focusRef} results={view.results}

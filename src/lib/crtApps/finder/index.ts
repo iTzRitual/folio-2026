@@ -1,67 +1,13 @@
-import { contactMessages, contactSheet, educationData, projectsData } from "@/data/content";
 import { drawFile, drawFolder, drawSymbol } from "./icons";
+import { favorites, finderHome, folders, locations } from "./files";
+import type { AppItem, Box } from "../items";
 
 export type FinderView = {
   folder: string;
   hover: string | null;
   focus: string | null;
   image: (src: string) => CanvasImageSource | null;
-};
-
-type Rect = { x: number; y: number; width: number; height: number };
-type FinderItem = Rect & { id: string; label: string; folder?: string; href?: string };
-type FileEntry = { label: string; href: string; preview: string; kind: string };
-
-export const finderHome: string = "portfolio";
-
-const locations = {
-  portfolio: "Portfolio",
-  projects: "Projects",
-  documents: "Documents",
-  pictures: "Pictures",
-};
-type Location = keyof typeof locations;
-type Entry = FileEntry | { folder: Exclude<Location, "portfolio"> };
-
-const favorites = Object.keys(locations) as Location[];
-
-function linkKind(href: string) {
-  if (href.startsWith("https://github.com/")) return "GitHub link";
-  if (href.startsWith("https://youtu.be/") || href.startsWith("https://www.youtube.com/")) return "YouTube link";
-  return "Web link";
-}
-
-const projects = projectsData.map(project => ({
-  label: project.title,
-  href: project.link,
-  preview: project.preview,
-  kind: linkKind(project.link),
-}));
-const cv = {
-  label: "Natan’s CV.pdf",
-  href: contactSheet.pdf,
-  preview: contactSheet.pages[0],
-  kind: "PDF document",
-};
-const documents = [cv, ...educationData.map(thesis => ({
-  label: `${thesis.field}.pdf`,
-  href: `/theses/${thesis.file}.pdf`,
-  preview: `/theses/${thesis.id}.webp`,
-  kind: "PDF document",
-}))];
-const pictures = [
-  { label: "Natan.jpg", href: contactMessages.portrait, kind: "JPEG image" },
-  { label: "Portrait.webp", href: "/media/workstation/artwork-portrait.webp", kind: "WebP image" },
-  { label: "Ronaldo.webp", href: "/media/workstation/artwork-ronaldo.webp", kind: "WebP image" },
-].map(file => ({ ...file, preview: file.href }));
-const contents: Record<Location, Entry[]> = {
-  portfolio: [
-    { folder: "projects" }, { folder: "documents" }, { folder: "pictures" },
-    projects[0], cv, pictures[0],
-  ],
-  projects,
-  documents,
-  pictures,
+  appIcon: (id: string, rect: Box) => void;
 };
 
 const sidebarWidth = 236;
@@ -72,16 +18,16 @@ const secondary = "#636369";
 const accent = "#0075ea";
 
 function layout(folder: string) {
-  const location = favorites.find(key => folder === key || folder === key + ":list") ?? "portfolio";
+  const location = folder.split(":")[0];
   const list = folder === location + ":list";
-  const destination = (key: Location) => list ? key + ":list" : key;
-  const entries = contents[location];
+  const destination = (key: string) => list ? key + ":list" : key;
+  const { title, entries, parent } = folders.get(location)!;
   const sidebar = favorites.map((key, index) => ({
     id: "sidebar-" + key, label: locations[key], folder: destination(key),
     x: 12, y: 111 + index * 54, width: sidebarWidth - 24, height: 52,
   }));
   const back = location === finderHome ? null : {
-    id: "back", label: "Back to Portfolio", folder: destination("portfolio"),
+    id: "back", label: "Back to " + folders.get(parent)!.title, folder: destination(parent),
     x: sidebarWidth + 16, y: 9, width: 50, height: 50,
   };
   const views = [
@@ -90,8 +36,8 @@ function layout(folder: string) {
   ];
   const files = entries.map((entry, index) => {
     const target = "folder" in entry
-      ? { label: locations[entry.folder], folder: destination(entry.folder) }
-      : { label: entry.label, href: entry.href };
+      ? { label: folders.get(entry.folder)!.title, folder: destination(entry.folder) }
+      : "app" in entry ? entry : { label: entry.label, file: entry };
     const rect = list
       ? { x: sidebarWidth + 12, y: 123 + index * 77, width: 1040 - sidebarWidth - 24, height: 75 }
       : {
@@ -101,15 +47,15 @@ function layout(folder: string) {
       };
     return { id: `file-${location}-${index}`, ...target, ...rect };
   });
-  return { location, list, sidebar, back, views, files };
+  return { location, parent, title, entries, list, sidebar, back, views, files };
 }
 
-export function finderItems(folder: string): FinderItem[] {
+export function finderItems(folder: string): AppItem[] {
   const { sidebar, back, views, files } = layout(folder);
   return [...sidebar, ...(back ? [back] : []), ...views, ...files];
 }
 
-function box(ctx: CanvasRenderingContext2D, rect: Rect, radius: number, fill: string) {
+function box(ctx: CanvasRenderingContext2D, rect: Box, radius: number, fill: string) {
   ctx.beginPath();
   ctx.roundRect(rect.x, rect.y, rect.width, rect.height, radius);
   ctx.fillStyle = fill;
@@ -124,7 +70,7 @@ function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
   ctx.fillText(text, x, y);
 }
 
-function highlight(ctx: CanvasRenderingContext2D, view: FinderView, item: FinderItem,
+function highlight(ctx: CanvasRenderingContext2D, view: FinderView, item: AppItem,
   radius: number, selected = false) {
   const hover = view.hover === item.id;
   const focus = view.focus === item.id;
@@ -138,7 +84,7 @@ function highlight(ctx: CanvasRenderingContext2D, view: FinderView, item: Finder
   }
 }
 
-function toolbarGroup(ctx: CanvasRenderingContext2D, rect: Rect) {
+function toolbarGroup(ctx: CanvasRenderingContext2D, rect: Box) {
   ctx.save();
   ctx.shadowColor = "#1f233522";
   ctx.shadowOffsetY = 2;
@@ -157,7 +103,7 @@ function navigation(ctx: CanvasRenderingContext2D, view: FinderView, page: Retur
   label(ctx, "Favorites", 30, 88, 20, 600, secondary);
   sidebar.forEach((item, index) => {
     const key = favorites[index];
-    const selected = key === location;
+    const selected = key === location || (key === "projects" && page.parent === key);
     highlight(ctx, view, item, 14, selected);
     drawSymbol(ctx, key, 44, item.y + 26, 28, accent);
     label(ctx, item.label, 70, item.y + 26, 23, selected ? 600 : 450);
@@ -168,7 +114,7 @@ function navigation(ctx: CanvasRenderingContext2D, view: FinderView, page: Retur
     highlight(ctx, view, back, 25);
     drawSymbol(ctx, "back", back.x + 25, 34, 26, ink);
   }
-  label(ctx, locations[location], back ? back.x + 66 : sidebarWidth + 28, 34, 27, 650);
+  label(ctx, page.title, back ? back.x + 66 : sidebarWidth + 28, 34, 27, 650);
   toolbarGroup(ctx, { ...views[0], width: views[0].width * 2 });
   views.forEach((item, index) => {
     const button = { ...item, x: item.x + 3, y: item.y + 3, width: item.width - 6, height: item.height - 6 };
@@ -177,7 +123,7 @@ function navigation(ctx: CanvasRenderingContext2D, view: FinderView, page: Retur
   });
 }
 
-function iconLabel(ctx: CanvasRenderingContext2D, item: FinderItem, y: number, focused: boolean) {
+function iconLabel(ctx: CanvasRenderingContext2D, item: AppItem, y: number, focused: boolean) {
   ctx.font = `500 23px ${font}`;
   const lines = [item.label];
   if (ctx.measureText(item.label).width > item.width - 20) {
@@ -220,7 +166,7 @@ export function drawFinder(ctx: CanvasRenderingContext2D, view: FinderView): voi
     ctx.fillRect(sidebarWidth + 16, 116, 1040 - sidebarWidth - 32, 1);
   }
   files.forEach((item, index) => {
-    const entry = contents[location][index];
+    const entry = page.entries[index];
     const alias = location === finderHome && !("folder" in entry);
     if (list) {
       if (index % 2) box(ctx, item, 12, "#f5f5f7");
@@ -230,14 +176,19 @@ export function drawFinder(ctx: CanvasRenderingContext2D, view: FinderView): voi
     const x = item.x + (list ? 49 : item.width / 2);
     const y = item.y + (list ? item.height / 2 : (item.height - 66) / 2);
     if ("folder" in entry) {
-      drawFolder(ctx, entry.folder, x, y, list ? 56 : 168, plate);
+      drawFolder(ctx, favorites.find(k => k === entry.folder), x, y, list ? 56 : 168, plate);
+    } else if ("app" in entry) {
+      const size = list ? 52 : 124;
+      const rect = { x: x - size / 2, y: y - size / 2, width: size, height: size };
+      if (plate) box(ctx, { x: rect.x - 10, y: rect.y - 10, width: size + 20, height: size + 20 }, 22, plate);
+      view.appIcon(entry.app, rect);
     } else {
-      drawFile(ctx, view.image(entry.preview), entry.kind, alias, x, y,
+      drawFile(ctx, "preview" in entry ? view.image(entry.preview) : null, entry.kind, alias, x, y,
         list ? 58 : 212, list ? 56 : item.height - 98, plate);
     }
     if (list) {
       label(ctx, item.label, item.x + 96, y, 23, 500);
-      label(ctx, "folder" in entry ? "Folder" : entry.kind, 782, y, 22, 400, secondary);
+      label(ctx, "folder" in entry ? "Folder" : "app" in entry ? "Application" : entry.kind, 782, y, 22, 400, secondary);
     } else {
       iconLabel(ctx, item, item.y + item.height - 47, view.focus === item.id);
     }

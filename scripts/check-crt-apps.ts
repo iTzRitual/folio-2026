@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { CRT_APPS } from "@/config/crtApps";
 import { contactSheet, educationData, projectsData } from "@/data/content";
 import { DETAILS_SECTION_KEYS } from "@/data/detailsContent";
-import { musicPicks } from "@/lib/crtApps/music/index";
+import { musicItems, musicPicks } from "@/lib/crtApps/music/index";
 import { readerItems, readerText } from "@/lib/crtApps/safari";
 import { appControlHit, appLayout, AppSession, draftUrl, mailItems, type AppItem } from "@/lib/crtApps/state";
 
@@ -12,7 +12,7 @@ function checkTargets(items: readonly AppItem[]) {
   for (const { id, x, y, width, height, href } of items) {
     assert.ok(x >= 0 && y >= 0 && width > 0 && height > 0, id);
     assert.ok(x + width <= CRT_APPS.width && y + height <= CRT_APPS.height, id);
-    if (href?.startsWith("/")) assert.ok(existsSync("public" + href), href);
+    if (href?.startsWith("/") && !projectsData.some(project => href === "/projects/" + project.slug)) assert.ok(existsSync("public" + href), href);
   }
 }
 
@@ -42,15 +42,44 @@ assert.equal(url.pathname, contactSheet.email);
 assert.deepEqual([...url.searchParams], [["subject", "Cześć & 👋 bcc: test"], ["body", "A + B\r\n\r\nCzy możemy?"]]);
 
 for (const mode of ["", ":list"]) {
-  for (const folder of ["portfolio", "projects", "documents", "pictures"]) {
+  for (const folder of ["portfolio", "projects", "documents", "pictures", "applications"]) {
     session.openFolder(folder + mode);
     checkTargets(session.files);
-    const files = session.files.filter(item => item.href).map(item => item.href);
-    if (folder === "projects") assert.deepEqual(files, projectsData.map(item => item.link));
-    if (folder === "documents") assert.deepEqual(files, [contactSheet.pdf, ...educationData.map(item => "/theses/" + item.file + ".pdf")]);
+    const files = session.files.filter(item => item.id.startsWith("file-"));
+    if (folder === "portfolio") assert.ok(files.every(entry => entry.label !== "MagScan"));
+    if (folder === "applications") assert.deepEqual(files.map(item => item.app), ["music", "finder", "gaming", "mail", "safari", "vscode"]);
+    if (folder === "projects") assert.deepEqual(files.map(item => item.folder), projectsData.map(item => item.slug + mode));
+    if (folder === "documents") assert.deepEqual(files.map(entry => entry.file?.kind === "PDF document" && entry.file.src),
+      [contactSheet.pdf, ...educationData.map(item => "/theses/" + item.file + ".pdf")]);
+    if (folder === "pictures") assert.ok(files.every(item => item.file?.kind === "Image"));
     if (folder !== "portfolio") assert.ok(session.files.some(item => item.id === "back" && item.folder === "portfolio" + mode));
   }
+  for (const project of projectsData) {
+    session.openFolder(project.slug + mode);
+    checkTargets(session.files);
+    assert.ok(session.files.some(item => item.id === "back" && item.folder === "projects" + mode));
+    assert.ok(session.files.some(item => item.file?.kind === "Markdown" && item.file.project.slug === project.slug));
+    assert.ok(session.files.some(item => item.file?.kind === "Image"));
+    for (const { file, id } of session.files) {
+      if (!file) continue;
+      if (file.kind === "Image") assert.ok(existsSync("public" + file.src));
+      session.view(file, id);
+      assert.equal(session.items("finder")[0].id, "back");
+      session.changePreview("back");
+      assert.equal(session.folder, project.slug + mode);
+    }
+  }
 }
+session.openFolder("documents");
+const pdf = session.files.find(item => item.file?.kind === "PDF document")!;
+session.view(pdf.file!, pdf.id);
+session.preview!.count = 3;
+session.changePreview("prev-page");
+assert.equal(session.preview!.page, 1);
+session.changePreview("next-page");
+assert.equal(session.items("finder").find(item => item.id === "external")?.href, contactSheet.pdf + "#page=2");
+session.changePreview("back");
+assert.equal(session.preview, null);
 session.read("experience");
 session.turn(-1);
 assert.equal(session.section, "experience");
@@ -63,6 +92,7 @@ for (const section of DETAILS_SECTION_KEYS) {
   session.read(section);
   const items = readerItems(section);
   checkTargets(items);
+  if (section === "education") assert.equal(items.filter(item => item.file?.kind === "PDF document").length, educationData.length);
   assert.equal(items.filter(item => item.id.startsWith("section-")).length, DETAILS_SECTION_KEYS.length);
   assert.ok(readerText(section).every(line => line && !line.includes("undefined")));
 }
@@ -71,5 +101,15 @@ assert.equal(musicPicks.artists.length, 5);
 assert.equal(musicPicks.songs.length, 5);
 for (const item of [...musicPicks.artists, ...musicPicks.songs, musicPicks.month]) {
   assert.ok(existsSync("public" + item.cover), item.cover);
+}
+checkTargets(musicItems(null));
+for (let index = 0; index <= musicPicks.songs.length; index++) {
+  session.selectSong(index);
+  const items = session.items("music");
+  checkTargets(items);
+  assert.deepEqual(items.filter(item => item.href).map(item => new URL(item.href!).host),
+    ["www.youtube.com", "open.spotify.com", "music.apple.com"]);
+  session.selectSong(index);
+  assert.equal(session.song, null);
 }
 console.log("PASS: CRT windows fit above the Dock, Finder and Safari open portfolio content, Mail preserves drafts and Music has artwork.");
