@@ -9,6 +9,7 @@ import type { AppItem, Box } from "./items";
 type Story = { title: string; caption: string; image?: string; href?: string; date?: string };
 type Article = { rows: Story[]; height: number };
 type ReaderView = PreviewSource & {
+  phone?: boolean;
   hover: string | null;
   focus: string | null;
 };
@@ -44,16 +45,25 @@ const rowRect = (section: DetailsSectionKey, index: number) => ({
   x: 312, y: 152 + index * articles[section].height, width: 702, height: articles[section].height,
 });
 
-export function readerItems(section: DetailsSectionKey): AppItem[] {
+const phoneMenu = navigation.map((item, index) => ({
+  ...item, x: 24, y: 125 + 88 * index, width: 354, height: 88,
+}));
+const phoneOpen = { ...open, x: 544, y: 16, width: 340, height: 100 };
+function phoneRow(section: DetailsSectionKey, index: number) {
+  const height = Math.min(284, Math.floor(616 / articles[section].rows.length));
+  return { x: 402, y: 125 + index * height, width: 601, height };
+}
+
+export function readerItems(section: DetailsSectionKey, phone = false): AppItem[] {
   const index = DETAILS_SECTION_KEYS.indexOf(section);
   const items: AppItem[] = [];
-  if (index > 0) items.push({ id: "previous", label: "Previous section", section: DETAILS_SECTION_KEYS[index - 1], x: 116, y: 10, width: 46, height: 48 });
-  if (index < DETAILS_SECTION_KEYS.length - 1) items.push({ id: "next", label: "Next section", section: DETAILS_SECTION_KEYS[index + 1], x: 164, y: 10, width: 46, height: 48 });
-  items.push(...navigation, { ...open, label: "Open " + DETAILS_SECTION_HEADINGS[section] + " in portfolio" });
+  if (!phone && index > 0) items.push({ id: "previous", label: "Previous section", section: DETAILS_SECTION_KEYS[index - 1], x: 116, y: 10, width: 46, height: 48 });
+  if (!phone && index < DETAILS_SECTION_KEYS.length - 1) items.push({ id: "next", label: "Next section", section: DETAILS_SECTION_KEYS[index + 1], x: 164, y: 10, width: 46, height: 48 });
+  items.push(...(phone ? phoneMenu : navigation), { ...(phone ? phoneOpen : open), label: "Open " + DETAILS_SECTION_HEADINGS[section] + " in portfolio" });
   articles[section].rows.forEach(({ href, title }, i) => {
     if (!href) return;
     const target = section === "education" ? { file: documents[i + 1] } : { href };
-    items.push({ id: "row-" + i, label: title, ...target, ...rowRect(section, i) });
+    items.push({ id: "row-" + i, label: title, ...target, ...(phone ? phoneRow : rowRect)(section, i) });
   });
   return items;
 }
@@ -120,6 +130,43 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView) {
   ctx.fillStyle = "#efeeee";
   ctx.fillRect(0, 0, 1040, 644);
   ctx.textBaseline = "middle";
+  if (view.phone) {
+    ctx.fillRect(0, 0, 1040, 780);
+    ctx.textAlign = "left";
+    write("Folio 2026", 48, 66, 45, true, ink, system);
+    box(phoneOpen, "#0075ea", 50);
+    write("Open section ↗", 573, 66, 38, false, "white", system);
+    for (const item of phoneMenu) {
+      const current = item.section === section;
+      if (current) box(item, ink, 21);
+      ctx.font = "500 36px " + system;
+      ctx.fillStyle = current ? "white" : ink;
+      ctx.fillText(item.label, 42, item.y + 44, item.width - 36);
+    }
+    articles[section].rows.forEach((row, i) => {
+      const r = phoneRow(section, i);
+      const y = r.y + r.height / 2;
+      if (row.href && active("row-" + i)) box(r, "#fff");
+      if (i) box({ ...r, height: 2 }, "#0002");
+      const cover = row.image && section !== "projects";
+      if (cover) picture(row.image, 412, y - 45, 90, 90, 15);
+      if (section === "projects") picture(row.image, 412, y - 39, 139, 78, 10);
+      const x = section === "projects" ? 570 : cover ? 524 : 415;
+      const subtitle = row.date || (section === "courses" || section === "skills" ? row.caption : "");
+      ctx.font = "600 38px " + system;
+      ctx.fillStyle = ink;
+      ctx.fillText(row.title, x, y - (subtitle ? 22 : 0), (row.href ? 945 : 993) - x);
+      if (subtitle) {
+        ctx.fillStyle = muted;
+        ctx.font = "400 31px " + system;
+        ctx.fillText(subtitle, x, y + 22, 966 - x);
+      }
+      if (row.href) write("↗", 954, y, 35, false, ink, system);
+      if (section === "bio" || section === "achievements") paragraph(row.caption.split("\n")[0], 415, y + 90, 564, 36, 44);
+    });
+    ctx.restore();
+    return;
+  }
   const bar = ctx.createLinearGradient(0, 0, 0, 68);
   bar.addColorStop(0, "#fafafa");
   bar.addColorStop(1, "#dedfe2");

@@ -17,14 +17,20 @@ export const mailRects = {
   send: { x: 840, y: 11, width: 180, height: 46 },
 } as const;
 
+export const phoneMailRects = {
+  subject: { x: 0, y: 174, width: 1040, height: 114 },
+  body: { x: 0, y: 288, width: 1040, height: 396 },
+  send: { x: 575, y: 16, width: 310, height: 100 },
+} as const;
+
 type Field = "subject" | "body";
 type Line = { start: number; end: number };
-type BodyLayout = { text: string; lines: Line[]; maxScroll: number };
+type BodyLayout = { lineHeight: number; text: string; lines: Line[]; maxScroll: number };
 
 const width = mailRects.body.width;
 const inset = 32;
 const lineHeight = 33;
-const bodyTop = mailRects.body.y + lineHeight / 2;
+const phoneOffset = phoneMailRects.body.y - mailRects.body.y;
 const footerTop = mailRects.body.y + mailRects.body.height;
 const subjectCenter = mailRects.subject.y + mailRects.subject.height / 2;
 const font = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
@@ -39,8 +45,8 @@ function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }
 
-function setType(ctx: CanvasRenderingContext2D) {
-  ctx.font = inputFont;
+function setType(ctx: CanvasRenderingContext2D, phone: boolean) {
+  ctx.font = phone ? `400 40px ${font}` : inputFont;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
   ctx.direction = "ltr";
@@ -56,9 +62,10 @@ function boundaries(text: string) {
   return offsets;
 }
 
-function bodyLayout(ctx: CanvasRenderingContext2D, text: string): BodyLayout {
+function bodyLayout(ctx: CanvasRenderingContext2D, text: string, phone: boolean): BodyLayout {
+  const lineHeight = phone ? 54 : 33;
   const cached = layouts.get(ctx);
-  if (cached?.text === text) return cached;
+  if (cached?.text === text && cached.lineHeight === lineHeight) return cached;
 
   const lines: Line[] = [];
   const offsets = boundaries(text);
@@ -94,7 +101,7 @@ function bodyLayout(ctx: CanvasRenderingContext2D, text: string): BodyLayout {
   }
   wrap(offsets.length - 1);
   const maxScroll = Math.max(0, (lines.length + 1) * lineHeight - mailRects.body.height);
-  const layout = { text, lines, maxScroll };
+  const layout = { text, lines, maxScroll, lineHeight };
   layouts.set(ctx, layout);
   return layout;
 }
@@ -103,10 +110,10 @@ function caretRow(lines: Line[], index: number) {
   return Math.max(0, lines.findLastIndex((line) => line.start <= index));
 }
 
-export function mailScrollForCaret(ctx: CanvasRenderingContext2D, view: MailView): number {
+export function mailScrollForCaret(ctx: CanvasRenderingContext2D, view: MailView, phone = false): number {
   ctx.save();
-  setType(ctx);
-  const { lines, maxScroll } = bodyLayout(ctx, view.body);
+  setType(ctx, phone);
+  const { lines, maxScroll, lineHeight } = bodyLayout(ctx, view.body, phone);
   ctx.restore();
   const scroll = clamp(view.scroll, 0, maxScroll);
   if (view.focus !== "body") return scroll;
@@ -129,12 +136,15 @@ export function mailIndexAt(
   field: Field,
   x: number,
   y: number,
+  phone = false,
 ): number {
+  if (phone) y -= phoneOffset;
   ctx.save();
-  setType(ctx);
+  setType(ctx, phone);
   let line = { start: 0, end: view[field].length };
   if (field === "body") {
-    const { lines, maxScroll } = bodyLayout(ctx, view.body);
+    const { lines, maxScroll, lineHeight } = bodyLayout(ctx, view.body, phone);
+    const bodyTop = mailRects.body.y + lineHeight / 2;
     const row = Math.floor((y - bodyTop + clamp(view.scroll, 0, maxScroll)) / lineHeight);
     if (row >= lines.length) {
       ctx.restore();
@@ -277,6 +287,8 @@ function fadeEdge(ctx: CanvasRenderingContext2D, x: number, y: number, dx: numbe
 }
 
 function drawFields(ctx: CanvasRenderingContext2D, view: MailView, layout: BodyLayout, scroll: number) {
+  const { lineHeight } = layout;
+  const bodyTop = mailRects.body.y + lineHeight / 2;
   const { left, x, clippedRight } = subjectPosition(ctx, view);
   ctx.save();
   const clip = new Path2D();
@@ -340,18 +352,47 @@ function drawFooter(ctx: CanvasRenderingContext2D, view: MailView) {
   }
 }
 
-export function drawMail(ctx: CanvasRenderingContext2D, view: MailView): { scroll: number; maxScroll: number } {
+export function drawMail(ctx: CanvasRenderingContext2D, view: MailView, phone = false): { scroll: number; maxScroll: number } {
   ctx.save();
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
   ctx.shadowColor = "transparent";
   ctx.filter = "none";
   ctx.setLineDash([]);
-  setType(ctx);
-  const layout = bodyLayout(ctx, view.body);
+  setType(ctx, phone);
+  const layout = bodyLayout(ctx, view.body, phone);
   const scroll = clamp(view.scroll, 0, layout.maxScroll);
   ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, width, 644);
+  ctx.fillRect(0, 0, width, phone ? 780 : 644);
+  if (phone) {
+    ctx.font = `600 43px ${font}`;
+    ctx.fillStyle = ink;
+    ctx.fillText("New Message", 48, 80);
+    ctx.fillStyle = blue;
+    const { x, y, width: w, height } = phoneMailRects.send;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, height, 50);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.font = `550 39px ${font}`;
+    ctx.fillText("Open Draft ↗", x + 32, 80);
+    ctx.font = `400 35px ${font}`;
+    ctx.fillStyle = secondary;
+    ctx.fillText("To:  " + view.to, 36, 153);
+    ctx.fillStyle = "#dcdde0";
+    ctx.fillRect(32, 178, 976, 2);
+    ctx.fillRect(32, 286, 976, 2);
+    setType(ctx, true);
+    ctx.fillStyle = view.error === "subject" ? red : secondary;
+    ctx.fillText("Subject:", inset, subjectCenter + phoneOffset + 8);
+    ctx.translate(0, phoneOffset);
+    drawFields(ctx, view, layout, scroll);
+    ctx.fillStyle = view.error ? red : secondary;
+    ctx.font = `400 34px ${font}`;
+    ctx.fillText(view.error ? "Enter a " + (view.error === "subject" ? "subject." : "message.") : "Opens a draft in your mail app.", 36, 646);
+    ctx.restore();
+    return { scroll, maxScroll: layout.maxScroll };
+  }
   drawToolbar(ctx, view);
   drawHeaders(ctx, view);
   drawFields(ctx, view, layout, scroll);

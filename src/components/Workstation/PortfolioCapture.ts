@@ -159,7 +159,7 @@ export class PortfolioCapture {
       const contentWidth = plane.width * layout.width / width;
       const contentCenterY = plane.height * (0.5 - (layout.y + layout.chromeHeight + layout.contentHeight / 2) / height);
       const scale = restHeight * this.camera.aspect / contentWidth;
-      const apps = new AppRenderer(dock.screen, dock.layout.safeTop, this.apps);
+      const apps = new AppRenderer(dock.screen, dock.layout.safeTop, this.apps, tuning.phoneApps);
       this.textures = { chrome, dock, toolbar, vscode, apps, mask, layout, editorLayout, bounds, transform: { scale, y: -contentCenterY * scale } };
       pending.length = 0;
       return this.textures;

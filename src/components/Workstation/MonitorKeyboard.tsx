@@ -124,7 +124,8 @@ function DesktopKeyboard({ view, desktop, framing, monitor: signal, focusRef, co
   const screen = useRef<HTMLDivElement>(null);
   const windowButtons = useRef<HTMLDivElement>(null);
   const pending = useRef<{ id: string; from: Element | null } | null>(null);
-  const covered = clips || !monitor.power || (portrait && app === "vscode");
+  const phone = textures.apps.phone;
+  const covered = clips || !monitor.power || (portrait && app === "vscode") || (phone && isCanvasApp(app));
   const available = (id: string) => Boolean(commands[id]);
 
   useLayoutEffect(() => () => { focusRef.current = null; }, [focusRef]);
@@ -219,10 +220,10 @@ function DesktopKeyboard({ view, desktop, framing, monitor: signal, focusRef, co
       })}
     </div>
     {!clips && monitor.power && app && <div ref={windowButtons} role="group" aria-label={appNames[app] + " window"} data-crt-window={app}>
-      {!portrait && <button type="button" onFocus={() => mark("close")} onClick={() => release(close)}>Close window</button>}
+      {(!portrait || (!phone && isCanvasApp(app))) && <button type="button" onFocus={() => mark("close")} onClick={() => release(close)}>Close window</button>}
       <button type="button" onFocus={() => mark("minimize")} onClick={() => release(minimize)}>Minimize</button>
       {app === "vscode" && <CodeReader view={view} focusRef={focusRef} />}
-      {isCanvasApp(app) && <AppControls launch={open} key={app} app={app} session={capture.apps} focusRef={focusRef} openSection={openSection} />}
+      {isCanvasApp(app) && <AppControls phone={phone} launch={open} key={app} app={app} session={capture.apps} focusRef={focusRef} openSection={openSection} />}
     </div>}
     {!covered && <div role="group" aria-label="Menu bar">
       <DesktopMenu name="actions" toolbar={textures.toolbar} focusRef={focusRef} results={view.results}

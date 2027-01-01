@@ -132,13 +132,15 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const settings = useDebugSettings();
   const portrait = portraitDesk(size.width, size.height);
   const { scrollBlur: scroll } = settings;
+  const phoneApps = portrait && Math.min(size.width, size.height) < CONFIG.mobile.STUDIO.COLUMN_WIDTH;
   const desktop = useMemo(() => portrait ? {
     ...settings.desktop,
     compact: true,
+    phoneApps,
     safariChromeScale: CONFIG.mobile.DESK.CHROME_SCALE,
     dockScale: CONFIG.mobile.DESK.DOCK_SCALE,
     dockMagnification: 0,
-  } : settings.desktop, [portrait, settings.desktop]);
+  } : settings.desktop, [portrait, phoneApps, settings.desktop]);
   const waitingForMonitor = useRef(false);
   const blockedPress = useRef(false);
   const previousPortrait = useRef(portrait);
@@ -631,11 +633,12 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     let pan: (NonNullable<ReturnType<typeof screenPoint>> & { lastY: number }) | undefined;
     const touchStart = (event: TouchEvent) => {
       pan = undefined;
-      if (!portrait || event.touches.length !== 1) return;
+      if (event.touches.length !== 1 || !framing.current.focused) return;
       const touch = event.touches[0];
-      if (desktopController.activeApp !== "vscode") return;
+      const app = desktopController.activeApp;
+      if (!isCanvasApp(app) && !(portrait && app === "vscode")) return;
       const point = screenPoint(touch);
-      if (!point || point.y < point.renderer.layout.chromeHeight) return;
+      if (!point || (app === "vscode" && point.y < point.renderer.layout.chromeHeight)) return;
       pan = { ...point, lastY: touch.clientY };
     };
     const touchMove = (event: TouchEvent) => {
@@ -645,7 +648,11 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       event.preventDefault();
       const { renderer, x, y, scale, lastY } = pan;
       pan.lastY = next;
-      handleVSCodeWheel(renderer, x, y, 0, (lastY - next) * scale);
+      const app = desktopController.activeApp;
+      if (isCanvasApp(app)) {
+        const surface = capture.desktop.apps;
+        surface.wheel(app, x, y, (lastY - next) * scale / surface.layout.scale);
+      } else if (app === "vscode") handleVSCodeWheel(renderer, x, y, 0, (lastY - next) * scale);
     };
     const touchEnd = () => { pan = undefined; };
 
@@ -653,8 +660,8 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       capture: true,
       passive: false,
     });
-    window.addEventListener("touchstart", touchStart, { capture: true, passive: true });
-    if (portrait) {
+    if (portrait || navigator.maxTouchPoints > 0) {
+      window.addEventListener("touchstart", touchStart, { capture: true, passive: true });
       window.addEventListener("touchmove", touchMove, { capture: true, passive: false });
       window.addEventListener("touchend", touchEnd, true);
       window.addEventListener("touchcancel", touchEnd, true);
@@ -1116,7 +1123,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       updateDockRenderer(
         dockRenderer,
         desktop.dockMagnification,
-        !activeFocus && pointerInsideDock ? pointerX : null,
+        !activeFocus && inputMode === "fine" && pointerInsideDock ? pointerX : null,
         inputMode === "fine",
         prefersReducedMotion && (activeFocus?.kind === "dock" || dockRenderer.focus) ? 1 : delta,
         activeFocus?.kind === "dock" ? activeFocus : undefined,
@@ -1343,7 +1350,8 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       return;
     }
 
-    if (toolbarRenderer) {
+    const fullApp = phoneApps && isCanvasApp(desktopController.activeApp);
+    if (toolbarRenderer && !fullApp) {
       const toolbarHit = getToolbarHit(
         toolbarRenderer.layout,
         toolbarRenderer.menuType,
@@ -1385,7 +1393,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       }
     }
 
-    if (dockRenderer) {
+    if (dockRenderer && !fullApp) {
       const dockIndex = getDockHoveredIndex(
         dockRenderer.layout,
         dockRenderer.scales,
@@ -1398,7 +1406,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
         dockRenderer.x,
         dockIndex,
       );
-      const dockItemHit = portrait
+      const dockItemHit = portrait || inputMode === "coarse"
         ? pointerX >= dockRenderer.layout.x && pointerX <= dockRenderer.layout.x + dockRenderer.layout.width &&
           pointerY >= dockRenderer.layout.y
         : pointerX >= dockItem.x && pointerX <= dockItem.x + dockItem.width &&

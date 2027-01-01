@@ -4,6 +4,7 @@ import type { AppItem, Box } from "../items";
 
 export type FinderView = {
   folder: string;
+  phone?: boolean;
   hover: string | null;
   focus: string | null;
   image: (src: string) => CanvasImageSource | null;
@@ -17,9 +18,9 @@ const ink = "#1c1c1e";
 const secondary = "#636369";
 const accent = "#0075ea";
 
-function layout(folder: string) {
+function layout(folder: string, phone = false) {
   const location = folder.split(":")[0];
-  const list = folder === location + ":list";
+  const list = !phone && folder === location + ":list";
   const destination = (key: string) => list ? key + ":list" : key;
   const { title, entries, parent } = folders.get(location)!;
   const sidebar = favorites.map((key, index) => ({
@@ -47,11 +48,18 @@ function layout(folder: string) {
       };
     return { id: `file-${location}-${index}`, ...target, ...rect };
   });
+  if (phone) {
+    if (back) Object.assign(back, { x: 30, y: 10, width: 134, height: 110 });
+    files.forEach((file, i) => Object.assign(file, {
+      x: 27 + (i % 3) * 329, y: 128 + Math.floor(i / 3) * 303, width: 329, height: 303,
+    }));
+  }
   return { location, parent, title, entries, list, sidebar, back, views, files };
 }
 
-export function finderItems(folder: string): AppItem[] {
-  const { sidebar, back, views, files } = layout(folder);
+export function finderItems(folder: string, phone = false): AppItem[] {
+  const { sidebar, back, views, files } = layout(folder, phone);
+  if (phone) return back ? [back, ...files] : files;
   return [...sidebar, ...(back ? [back] : []), ...views, ...files];
 }
 
@@ -139,7 +147,7 @@ function iconLabel(ctx: CanvasRenderingContext2D, item: AppItem, y: number, focu
 }
 
 export function drawFinder(ctx: CanvasRenderingContext2D, view: FinderView): void {
-  const page = layout(view.folder);
+  const page = layout(view.folder, view.phone);
   const { location, list, files } = page;
   ctx.save();
   ctx.globalAlpha = 1;
@@ -157,8 +165,11 @@ export function drawFinder(ctx: CanvasRenderingContext2D, view: FinderView): voi
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, 1040, 644);
-  navigation(ctx, view, page);
+  ctx.fillRect(0, 0, 1040, view.phone ? 780 : 644);
+  if (view.phone) {
+    if (page.back) drawSymbol(ctx, "back", 97, 66, 50, accent);
+    label(ctx, page.title, 520, 66, 43, 620, ink, "center");
+  } else navigation(ctx, view, page);
   if (list) {
     label(ctx, "Name", sidebarWidth + 32, 96, 21, 550, secondary);
     label(ctx, "Kind", 782, 96, 21, 550, secondary);
@@ -184,15 +195,24 @@ export function drawFinder(ctx: CanvasRenderingContext2D, view: FinderView): voi
       view.appIcon(entry.app, rect);
     } else {
       drawFile(ctx, "preview" in entry ? view.image(entry.preview) : null, entry.kind, alias, x, y,
-        list ? 58 : 212, list ? 56 : item.height - 98, plate);
+        list ? 58 : 212, list ? 56 : view.phone ? 164 : item.height - 98, plate);
     }
-    if (list) {
+    if (view.phone) {
+      ctx.textAlign = "center";
+      ctx.font = "500 35px " + font;
+      ctx.fillStyle = ink;
+      const name = item.label.replace(/\.(webp|jpg)$/i, "");
+      const split = ctx.measureText(name).width > 308 ? name.lastIndexOf(" ") : -1;
+      const lines = split > 0 ? [name.slice(0, split), name.slice(split + 1)] : [name];
+      lines.forEach((line, i) => ctx.fillText(line, x, item.y + 237 + i * 40, 308));
+    } else if (list) {
       label(ctx, item.label, item.x + 96, y, 23, 500);
       label(ctx, "folder" in entry ? "Folder" : "app" in entry ? "Application" : entry.kind, 782, y, 22, 400, secondary);
     } else {
       iconLabel(ctx, item, item.y + item.height - 47, view.focus === item.id);
     }
   });
+  if (view.phone) return ctx.restore();
   ctx.fillStyle = "#e3e3e5";
   ctx.fillRect(sidebarWidth, 595, 1040 - sidebarWidth, 1);
   label(ctx, `${files.length} items`, bodyCenter, 619, 21, 450, secondary, "center");

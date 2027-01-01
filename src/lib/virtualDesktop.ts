@@ -5,7 +5,7 @@ import type { DebugSettings } from "@/config/debugSettings";
 import { buildCustomAberrationProgram } from "@/lib/customAberrationShader";
 import { focusFrame, focusWindowControl, windowControls, type DockFocus, type ToolbarFocus } from "./desktopFocus";
 
-export type DesktopTuning = DebugSettings["desktop"] & { compact?: boolean };
+export type DesktopTuning = DebugSettings["desktop"] & { compact?: boolean; phoneApps?: boolean };
 
 type DockApp = {
   id: string;
@@ -27,7 +27,7 @@ export const DOCK_APPS: DockApp[] = [
 
 const mobileApps: DockApp[] = [
   { id: "clips", label: "PlayStation clips", icon: "play", isRunning: false },
-  ...DOCK_APPS.filter(app => app.id === "vscode" || app.id === "gaming"),
+  ...DOCK_APPS.filter(app => app.id !== "codex" && app.id !== "notes"),
 ];
 export const SAFARI_DOCK_INDEX = DOCK_APPS.findIndex((app) => app.id === "safari");
 export const VSCODE_DOCK_INDEX = DOCK_APPS.findIndex((app) => app.id === "vscode");
@@ -97,10 +97,8 @@ function getDockLayout(
     Math.min(textureWidth, textureHeight) *
     CONFIG.workstation.BROWSER_SAFE_MARGIN_MULT;
   const screenUnit = Math.min(textureWidth, textureHeight);
-  const height =
-    Math.min(textureWidth, textureHeight) *
-    CONFIG.workstation.DOCK_HEIGHT_MULT *
-    tuning.dockScale;
+  const preferredHeight = screenUnit * CONFIG.workstation.DOCK_HEIGHT_MULT * tuning.dockScale;
+  const height = tuning.compact ? Math.min(preferredHeight, (textureWidth - 2 * screenMargin) / apps.length) : preferredHeight;
   const horizontalPadding = height * 0.16;
   const itemGap = tuning.compact ? horizontalPadding * 2 : height * CONFIG.workstation.DOCK_ITEM_GAP_MULT;
   const itemSize = height - horizontalPadding * 2;
@@ -1050,7 +1048,7 @@ export function createDockRenderer({
     hoveredIndex: null,
   };
 
-  if (!tuning.compact) loadDockArtwork(renderer, 1 + tuning.dockMagnification);
+  loadDockArtwork(renderer, 1 + tuning.dockMagnification);
   drawDock(context, layout, renderer.scales, renderer.x, renderer.width, null, 1);
   return renderer;
 }
@@ -1387,7 +1385,7 @@ export function createToolbarRenderer({
   sourceHeight,
   compact = false,
 }: {
-  compact?: boolean;
+  compact?: boolean; phoneApps?: boolean;
   sourceWidth: number;
   sourceHeight: number;
 }) {

@@ -9,6 +9,7 @@ import { readerText } from "@/lib/crtApps/safari";
 
 type Props = {
   app: CanvasApp;
+  phone: boolean;
   session: AppSession;
   focusRef: RefObject<DesktopFocus | null>;
   launch: (id: string) => void;
@@ -71,7 +72,7 @@ function MailFields({ session, focusRef }: Pick<Props, "session" | "focusRef">) 
   </form>;
 }
 
-export function AppControls({ app, session, focusRef, openSection, launch }: Props) {
+export function AppControls({ app, phone, session, focusRef, openSection, launch }: Props) {
   useFilePreview(app, session);
   const group = useRef<HTMLDivElement>(null);
   const pending = useRef<string | null>(null);
@@ -81,7 +82,7 @@ export function AppControls({ app, session, focusRef, openSection, launch }: Pro
     pending.current = null;
   });
   if (app === "mail") return <MailFields session={session} focusRef={focusRef} />;
-  const items = session.items(app);
+  const items = session.items(app, phone);
   const preview = app === "finder" ? session.preview : null;
   const file = preview?.file;
   return <div ref={group} onKeyDown={event => {
@@ -126,10 +127,16 @@ export function AppControls({ app, session, focusRef, openSection, launch }: Pro
         onFocus: () => { focusRef.current = { kind: "app", id: item.id }; },
       };
       if (item.href) return <a key={item.id} {...props} href={item.href} target="_blank" rel="noopener noreferrer">{item.label}</a>;
-      const pressed = item.section && item.id.startsWith("section-") ? item.section === session.section
+      const pressed = item.id === "artists" || item.id === "songs" ? item.id === session.chart
+        : item.section && item.id.startsWith("section-") ? item.section === session.section
         : item.folder && item.id !== "back" ? session.folder === item.folder : undefined;
       return <button key={item.id} {...props} type="button" aria-pressed={pressed} onClick={event => {
         const keyboard = event.currentTarget.matches(":focus-visible");
+        if (item.id === "artists" || item.id === "songs") {
+          session.chart = item.id;
+          session.version++;
+          return;
+        }
         if (preview) {
           if (keyboard) pending.current = item.id === "back" ? preview.origin : item.id;
           session.changePreview(item.id);
@@ -151,7 +158,7 @@ export function AppControls({ app, session, focusRef, openSection, launch }: Pro
           return;
         }
         if (item.app === "finder") {
-          if (keyboard) pending.current = "sidebar-portfolio";
+          if (keyboard) pending.current = phone ? "file-portfolio-0" : "sidebar-portfolio";
           session.openFolder("portfolio");
         } else if (item.app) launch(item.app);
         if (item.id === "read") openSection(session.section, keyboard);

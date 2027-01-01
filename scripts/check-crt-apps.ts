@@ -7,12 +7,12 @@ import { musicItems, musicPicks } from "@/lib/crtApps/music/index";
 import { readerItems, readerText } from "@/lib/crtApps/safari";
 import { appControlHit, appLayout, AppSession, draftUrl, mailItems, type AppItem } from "@/lib/crtApps/state";
 
-function checkTargets(items: readonly AppItem[]) {
+function checkTargets(items: readonly AppItem[], heightLimit: number = CRT_APPS.height) {
   assert.equal(new Set(items.map(item => item.id)).size, items.length);
   for (const { id, x, y, width, height, href } of items) {
     assert.ok(x >= 0 && y >= 0 && width > 0 && height > 0, id);
-    assert.ok(x + width <= CRT_APPS.width && y + height <= CRT_APPS.height, id);
-    if (href?.startsWith("/") && !projectsData.some(project => href === "/projects/" + project.slug)) assert.ok(existsSync("public" + href), href);
+    assert.ok(x + width <= CRT_APPS.width && y + height <= heightLimit, id);
+    if (href?.startsWith("/") && !projectsData.some(project => href === "/projects/" + project.slug)) assert.ok(existsSync("public" + href.split("#")[0]), href);
   }
 }
 
@@ -45,6 +45,7 @@ for (const mode of ["", ":list"]) {
   for (const folder of ["portfolio", "projects", "documents", "pictures", "applications"]) {
     session.openFolder(folder + mode);
     checkTargets(session.files);
+    checkTargets(session.items("finder", true), 780);
     const files = session.files.filter(item => item.id.startsWith("file-"));
     if (folder === "portfolio") assert.ok(files.every(entry => entry.label !== "MagScan"));
     if (folder === "applications") assert.deepEqual(files.map(item => item.app), ["music", "finder", "gaming", "mail", "safari", "vscode"]);
@@ -57,6 +58,7 @@ for (const mode of ["", ":list"]) {
   for (const project of projectsData) {
     session.openFolder(project.slug + mode);
     checkTargets(session.files);
+    checkTargets(session.items("finder", true), 780);
     assert.ok(session.files.some(item => item.id === "back" && item.folder === "projects" + mode));
     assert.ok(session.files.some(item => item.file?.kind === "Markdown" && item.file.project.slug === project.slug));
     assert.ok(session.files.some(item => item.file?.kind === "Image"));
@@ -77,6 +79,7 @@ session.preview!.count = 3;
 session.changePreview("prev-page");
 assert.equal(session.preview!.page, 1);
 session.changePreview("next-page");
+checkTargets(session.items("finder", true), 780);
 assert.equal(session.items("finder").find(item => item.id === "external")?.href, contactSheet.pdf + "#page=2");
 session.changePreview("back");
 assert.equal(session.preview, null);
@@ -92,6 +95,7 @@ for (const section of DETAILS_SECTION_KEYS) {
   session.read(section);
   const items = readerItems(section);
   checkTargets(items);
+  checkTargets(session.items("reader", true), 780);
   if (section === "education") assert.equal(items.filter(item => item.file?.kind === "PDF document").length, educationData.length);
   assert.equal(items.filter(item => item.id.startsWith("section-")).length, DETAILS_SECTION_KEYS.length);
   assert.ok(readerText(section).every(line => line && !line.includes("undefined")));
@@ -103,6 +107,13 @@ for (const item of [...musicPicks.artists, ...musicPicks.songs]) {
   assert.ok(existsSync("public" + item.cover), item.cover);
 }
 checkTargets(musicItems);
+checkTargets(session.items("mail", true), 780);
+const songs = session.items("music", true);
+checkTargets(songs, 780);
+assert.deepEqual(songs.slice(2).map(item => item.href), musicItems.map(item => item.href));
+session.chart = "artists";
+assert.deepEqual(session.items("music", true).map(item => item.id), ["songs", "artists"]);
+session.chart = "songs";
 assert.equal(session.items("music").length, 15);
 for (const [index, song] of musicPicks.songs.entries()) {
   const links = musicItems.filter(item => item.id.startsWith("song-" + index + "-"));

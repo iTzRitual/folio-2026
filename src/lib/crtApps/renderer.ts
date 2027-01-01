@@ -27,8 +27,10 @@ export class AppRenderer {
   private blink = 0;
   private scrollLimit = 0;
 
-  constructor(private screen: { width: number; height: number }, safeTop: number, private session: AppSession) {
-    this.layout = appLayout(screen.width, screen.height, safeTop);
+  constructor(private screen: { width: number; height: number }, safeTop: number, private session: AppSession, readonly phone = false) {
+    this.layout = phone
+      ? { x: 0, y: 0, ...screen, scale: screen.width / C.width, chromeHeight: screen.height * .15, contentHeight: screen.height * .85 }
+      : appLayout(screen.width, screen.height, safeTop);
   }
 
   private image = (src: string): HTMLImageElement | null => {
@@ -58,13 +60,13 @@ export class AppRenderer {
     if (this.app !== app || this.version !== this.session.version) {
       this.version = this.session.version;
       this.app = app;
-      this.targets = this.session.items(app);
+      this.targets = this.session.items(app, this.phone);
       this.dirty = true;
     }
   }
 
   private at(x: number, y: number) {
-    const control = appControlHit(x, y);
+    const control = this.phone ? (x > 902 && y < 126 ? "minimize" : null) : appControlHit(x, y);
     if (control) return control;
     for (const target of this.targets) {
       if (contains(target, x, y)) return target.id;
@@ -80,7 +82,7 @@ export class AppRenderer {
 
   indexAt(field: Field, x: number, y: number) {
     const r = this.layout;
-    return this.ctx ? mailIndexAt(this.ctx, this.session.mail, field, (x - r.x) / r.scale, (y - r.y) / r.scale) : 0;
+    return this.ctx ? mailIndexAt(this.ctx, this.session.mail, field, (x - r.x) / r.scale, (y - r.y) / r.scale, this.phone) : 0;
   }
 
   wheel(app: CanvasApp, x: number, y: number, delta: number) {
@@ -120,14 +122,14 @@ export class AppRenderer {
         this.dirty = true;
         this.edit = this.session.edit;
         this.blink = time;
-        mail.scroll = mailScrollForCaret(ctx, mail);
+        mail.scroll = mailScrollForCaret(ctx, mail, this.phone);
       }
       const caret = (mail.focus === "subject" || mail.focus === "body") && mail.start === mail.end &&
         Math.floor((time - this.blink) / C.mail.blinkMs) % 2 === 0;
       if (mail.caret !== caret) this.dirty = true;
       mail.caret = caret;
     }
-    const preview = app === "reader" && (hover === "read" || focus === "read");
+    const preview = !this.phone && app === "reader" && (hover === "read" || focus === "read");
     if (this.progress !== Number(preview)) {
       const now = performance.now();
       const elapsed = Math.min(now - this.lastFrame, 48);
@@ -146,7 +148,7 @@ export class AppRenderer {
     ctx.translate(layout.x, layout.y);
     ctx.scale(layout.scale, layout.scale);
     ctx.beginPath();
-    ctx.roundRect(0, 0, C.width, C.height, C.radius);
+    ctx.roundRect(0, 0, C.width, this.phone ? 780 : C.height, this.phone ? 0 : C.radius);
     ctx.shadowColor = "#0006";
     ctx.shadowBlur = layout.scale * 20;
     ctx.shadowOffsetY = layout.scale * 7;
@@ -159,29 +161,40 @@ export class AppRenderer {
     switch (app) {
       case "finder":
         if (session.preview) {
-          drawPreview(ctx, session.preview, image, hover, focus);
+          drawPreview(ctx, session.preview, image, hover, focus, this.phone);
           break;
         }
         drawFinder(ctx, {
-          folder: session.folder, hover, focus, image,
+          folder: session.folder, hover, focus, image, phone: this.phone,
           appIcon: (id, rect) => {
             const app = DOCK_APPS.find(a => a.id === id);
             if (app) drawDockAppIcon(ctx, app, rect);
           },
         });
         break;
-      case "music": drawMusic(ctx, { image, hover, focus }); break;
-      case "reader": drawReader(ctx, { section: session.section, preview: this.progress, hover, focus, image, font: getFontFamily() }); break;
+      case "music": drawMusic(ctx, { image, hover, focus }, this.phone ? session.chart : undefined); break;
+      case "reader": drawReader(ctx, { phone: this.phone, section: session.section, preview: this.progress, hover, focus, image, font: getFontFamily() }); break;
       case "mail": {
-        const { maxScroll, scroll } = drawMail(ctx, mail);
+        const { maxScroll, scroll } = drawMail(ctx, mail, this.phone);
         this.scrollLimit = maxScroll;
         mail.scroll = scroll;
         break;
       }
     }
     ctx.restore();
+    if (this.phone) {
+      ctx.fillStyle = focus === "minimize" ? "#007aff" : "#e9e9ee";
+      ctx.beginPath();
+      ctx.arc(952, 66, 42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = focus === "minimize" ? "#fff" : "#222226";
+      ctx.lineWidth = 7;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.stroke(new Path2D("M933 60 L952 78 L971 60"));
+    }
     const t = C.traffic;
-    for (const [i, color] of ["#ff5f57", "#febc2e", "#d4d4d7"].entries()) {
+    for (const [i, color] of (this.phone ? [] : ["#ff5f57", "#febc2e", "#d4d4d7"]).entries()) {
       const cx = t.x + i * t.pitch;
       ctx.fillStyle = color;
       ctx.strokeStyle = "#0002";
@@ -209,7 +222,7 @@ export class AppRenderer {
         if (focus === id) focusWindowControl(ctx, cx, t.y, t.radius);
       }
     }
-    if (focus && app === "reader") {
+    if (focus && (this.phone || app === "reader")) {
       const item = this.targets.find(target => target.id === focus);
       if (item) focusFrame(ctx, item.x, item.y, item.width, item.height, 14, 3);
     }

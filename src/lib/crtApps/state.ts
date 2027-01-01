@@ -5,10 +5,10 @@ import { DETAILS_SECTION_KEYS, type DetailsSectionKey } from "@/data/detailsCont
 import type { WindowAppId } from "../workstationDesktop";
 import { finderHome, type DocumentFile } from "./finder/files";
 import { Preview } from "./finder/preview";
-import { musicItems } from "./music/index";
+import { musicItems, phoneMusicItems } from "./music/index";
 import { readerItems } from "./safari";
 import { finderItems } from "./finder/index";
-import { mailRects, type MailView } from "./mail/index";
+import { mailRects, phoneMailRects, type MailView } from "./mail/index";
 
 export type CanvasApp = Exclude<WindowAppId, "safari" | "vscode">;
 export type Field = "subject" | "body";
@@ -57,7 +57,17 @@ export class AppSession {
   files = finderItems(this.folder);
   preview: Preview | null = null;
 
-  items(app: CanvasApp): readonly AppItem[] {
+  chart: "artists" | "songs" = "songs";
+
+  items(app: CanvasApp, phone = false): readonly AppItem[] {
+    if (phone) {
+      switch (app) {
+        case "finder": return this.preview?.buttons(true) ?? finderItems(this.folder, true);
+        case "music": return phoneMusicItems(this.chart);
+        case "reader": return readerItems(this.section, true);
+        case "mail": return mailItems.map(item => ({ ...item, ...phoneMailRects[item.id] }));
+      }
+    }
     switch (app) {
       case "finder": return this.preview?.controls ?? this.files;
       case "music": return musicItems;

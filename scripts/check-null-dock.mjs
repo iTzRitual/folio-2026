@@ -159,7 +159,7 @@ function observeDock() {
         return terminal.parentElement.hasAttribute("data-tv") ? profile.rasterPoint(...action)
           : { x: rect.x + action[0] * rect.width, y: rect.y + (1 - action[1]) * rect.height };
       }
-      const index = icons.size === 3 ? { clips: 0, vscode: 1, gaming: 2 } : { safari: 1, vscode: 2, gaming: 4 };
+      const index = icons.size === 7 ? { clips: 0, safari: 2, vscode: 3, gaming: 4 } : { safari: 1, vscode: 2, gaming: 4 };
       const uv = name === "go" ? go : name === "menu" ? menu : [...icons.values()][index[name]];
       return uv ? profile.rasterPoint(...uv) : null;
     },
