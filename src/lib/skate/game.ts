@@ -52,6 +52,7 @@ type Flight = {
   heading: number;
   speed: number;
   overRail?: Rail;
+  fromRail?: GrindLine;
   time: number;
   styled: boolean;
   nose: boolean;
@@ -367,6 +368,7 @@ export class SkateGame {
     b.rim = undefined;
     this.flight = {
       kind, face, slope, pitch, rise, nose, transition, departure, transfer, rimWeight: 0,
+      fromRail: this.rail?.line,
       carryManual: b.mode === "manual" && kind !== "pop" && !this.manualLock,
       quarterAir: (face?.kind === "quarter" || !!transition) && Math.abs(pitch) > .65 && b.vy > 0,
       x: b.x, z: b.z, heading: b.heading, speed: b.speed, time: 0, styled: false,
@@ -536,8 +538,9 @@ export class SkateGame {
       if (this.flip.complete || ((touching || coping) && this.flip.catchable)) this.catchFlip(flight, this.flip);
       else if (touching) return this.bail();
     }
-    const rail = !this.jump && !this.flip && (coping ?? this.targetRail());
+    const rail = !this.jump && (!this.flip || this.flip.catchable) && (coping ?? this.targetRail());
     if (!touching && !rail) return;
+    if (this.flip) this.catchFlip(flight, this.flip);
     const stationary = this.stationary(flight);
     if (flight.kind === "pop" && !flight.styled) this.scorePop(flight, stationary);
     if (flight.quarterAir && (flight.kind === "pop" || flight.styled))
@@ -701,8 +704,12 @@ export class SkateGame {
   private targetRail() {
     const b = this.board;
     if (this.lockout || !this.park.supported(b.x, b.z, b.y) || underMonitor(this.park, b)) return;
-    const rail = catchGrind(this.lines, b, this.input, this.transfer === "wall", this.crosswise, this.stance);
-    if (this.flight?.quarterAir && rail?.line.kind === "coping") return;
+    const spin = this.flip?.move.spin;
+    const rail = catchGrind(this.lines, b, this.input, this.transfer === "wall",
+      spin === undefined ? this.crosswise : spin !== 0, this.stance + (spin ?? 0) * Math.PI);
+    if (!rail) return;
+    if (this.input.held("manual") && (this.flight?.carryManual || this.flight?.fromRail === rail.line)) return;
+    if (rail.line.kind === "coping" && (this.flight?.quarterAir || this.flip)) return;
     return rail;
   }
 
