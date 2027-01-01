@@ -148,6 +148,11 @@ export function catchGrind(lines: readonly GrindLine[], b: SkateBoard, input: Sk
       const across = -Math.cos(b.heading) * frame.dz - Math.sin(b.heading) * frame.dx;
       const hit = deckContact(line, b, { position, gap: contactGap, along: facing, across, radius }, stance, street, crosswise);
       if (!hit) continue;
+      if (sideways && !hit.slide && !intent && !aim && contactGap * transverse > 0) {
+        const front = (hit.weight > 0) === (Math.cos(stance) > 0);
+        const axleGap = (front ? BOARD_SHAPE.front : -BOARD_SHAPE.rear) * Math.abs(across * Math.cos(b.pitch));
+        if (offset > -normal * dt || Math.abs(contactGap) > axleGap + Number.EPSILON) continue;
+      }
       weight ||= hit.weight;
       slide = hit.slide;
     }

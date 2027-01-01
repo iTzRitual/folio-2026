@@ -35,7 +35,7 @@ function approach(offset: number, reverse = false, distance = .082) {
 for (const reverse of [false, true]) {
   for (const [offset, spin, name] of [
     [0, 0, "50-50 Grind"], [.012, 6, "Nosegrind"], [-.012, 6, "5-0 Grind"],
-    [0, 15, "Boardslide"], [.028, 15, "Noseslide"], [-.024, 15, "Tailslide"],
+    [0, 15, "Boardslide"], [.0256, 15, "Noseslide"], [.028, 15, "Noseslide"], [-.024, 15, "Tailslide"],
   ] as const) {
     const { game, board, input, step, land, tricks } = approach(offset, reverse);
     input.set("up", true);

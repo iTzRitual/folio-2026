@@ -14,7 +14,7 @@ const input = new SkateInput();
 const radians = Math.PI / 180;
 
 function land(line: GrindLine, direction: number, turn: number, travel: number, speed: number,
-  gap: number, height: number, vy: number, inset = line.length / 2) {
+  gap: number, height: number, vy: number, inset = line.length / 2, stance = 0, pitch = 0) {
   const b = spawnBoard(park);
   const heading = (direction > 0 ? 0 : Math.PI) + turn * radians;
   const vx = direction * speed * Math.cos(travel * radians), vz = speed * Math.sin(travel * radians);
@@ -22,14 +22,15 @@ function land(line: GrindLine, direction: number, turn: number, travel: number, 
   const elapsed = height < 0 && vy < 0 ? height / vy : 0;
   Object.assign(b, {
     mode: "air", x: x + vx * elapsed, z: line.cross + gap + vz * elapsed, y: line.heightAt(x) + height,
-    vx, vy, vz, speed, heading, yaw: heading,
+    vx, vy, vz, speed, heading, yaw: heading + stance, pitch,
   });
-  const grind = catchGrind([line], b, input, false);
-  return grind && engageGrind(grind, b, park).name;
+  const grind = catchGrind([line], b, input, false, false, stance);
+  return grind && engageGrind(grind, b, park, false, stance).name;
 }
 
 const results = {
   behindRearWheel: { correct: 0, total: 0, missed: 0, boardslide: 0 },
+  pastFrontWheel: { correct: 0, total: 0, missed: 0, boardslide: 0 },
   tips: { correct: 0, total: 0, missed: 0, boardslide: 0 },
   trucks: { correct: 0, total: 0, missed: 0, boardslide: 0 },
   center: { correct: 0, total: 0, missed: 0, boardslide: 0 },
@@ -41,12 +42,13 @@ for (const line of [rail, pad]) for (const direction of [-1, 1]) {
     for (const speed of [.22, ride.cruise, ride.turbo]) for (const [height, vy] of [[.001, -.25], [-.001, -.36], [-.0045, -.72]]) {
       for (const [group, along, expected] of [
         ["behindRearWheel", -.0205, "Tailslide"],
+        ["pastFrontWheel", BOARD_SHAPE.front + BOARD_SHAPE.radius + BOARD_SHAPE.unit, "Noseslide"],
         ["tips", -.028, "Tailslide"], ["tips", .028, "Noseslide"],
         ["trucks", BOARD_SHAPE.rear, "5-0 Grind"], ["trucks", BOARD_SHAPE.front, "Nosegrind"],
         ["center", 0, Math.abs(turn) >= 70 ? "Boardslide" : "50-50 Grind"],
         ["clear", -.052, undefined], ["clear", .052, undefined],
       ] as const) {
-        if (group === "behindRearWheel" && Math.abs(turn) !== 90) continue;
+        if ((group === "behindRearWheel" || group === "pastFrontWheel") && Math.abs(turn) !== 90) continue;
         const gap = direction * along * Math.sin(turn * radians);
         const actual = land(line, direction, turn, travel, speed, gap, height, vy);
         const result = results[group];
@@ -63,6 +65,20 @@ for (const line of [rail, pad]) for (const direction of [-1, 1]) {
 }
 console.table(results);
 assert(!failure, failure);
+
+for (const stance of [0, Math.PI]) {
+  const truck = stance ? -BOARD_SHAPE.rear : BOARD_SHAPE.front;
+  for (const pitch of [-.24, 0, .24]) for (const line of [rail, pad]) {
+    for (const direction of [-1, 1]) for (const turn of [-90, -80, 80, 90]) {
+      const touch = (along: number) => land(line, direction, turn, 30, ride.cruise,
+        direction * along * Math.cos(pitch) * Math.sin(turn * radians), -.001, -.36, line.length / 2, stance, pitch);
+      assert.equal(touch(0), "Boardslide");
+      assert.equal(touch(truck), "Nosegrind");
+      assert.equal(touch(truck + BOARD_SHAPE.radius + BOARD_SHAPE.unit), "Noseslide");
+      assert.equal(touch(BOARD_SHAPE.tip.x), "Noseslide");
+    }
+  }
+}
 
 for (const direction of [-1, 1]) {
   const edge = (turn: number, gap: number, inset: number) =>
