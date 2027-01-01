@@ -191,6 +191,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const chromeMaterialRef = useRef<THREE.ShaderMaterial | null>(null);
   const appMaterialRef = useRef<THREE.ShaderMaterial | null>(null);
   const dockMesh = useRef<THREE.Mesh>(null);
+  const toolbarMesh = useRef<THREE.Mesh>(null);
   const dockMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
   const toolbarMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
   const interactionMeshRef = useRef<THREE.Mesh>(null);
@@ -1097,6 +1098,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       updateToolbarRenderer(toolbarRenderer, pointerX, pointerY, gaming.status,
         activeFocus?.kind === "menu" || activeFocus?.kind === "safari" ? activeFocus : undefined, gaming.resultsEnabled, theme === "Dark");
     }
+    if (toolbarMesh.current) toolbarMesh.current.renderOrder = toolbarRenderer?.menuType ? 15 : 13;
     const game = activeFocus?.kind === "game" ? activeFocus.id :
       !desktopController.activeApp && !toolbarRenderer?.menuType && pageUv && !activeFocus
         ? desktopGameAt(pageUv.x, 1 - pageUv.y, gameStrip)?.id : undefined;
@@ -1692,6 +1694,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
           />
         </mesh>
         <mesh
+          ref={toolbarMesh}
           geometry={desktopGeometry}
           renderOrder={13}
           frustumCulled={false}
