@@ -17,6 +17,8 @@ const half = .5 * aspect / (aspect + gap);
 const width = 736;
 const height = 265;
 const middle = 244;
+export const galleryArea = { x: 0, y: 98, width, height: 367 };
+export const pagerTop = galleryArea.y + galleryArea.height;
 const grid = { mode: "finite", compact: false, height: height / projectProjection, width: (width - 2 * inset) / projectProjection, captions: true } as const;
 const projectPitch = height * (aspect + gap);
 export const projectCover = (project: typeof projectsData[number]) =>
@@ -25,11 +27,12 @@ export const projectCover = (project: typeof projectsData[number]) =>
 export class Gallery {
   private path = createSpine();
   private captions = new Captions();
-  private over = -1;
+  private pointer = { x: -1, y: -1, index: -1 };
   private frame?: CanvasRenderingContext2D | null;
   private coast = createCoast(projectsData.length, true);
   motion = this.coast.transport;
   get target() { return this.coast.destination; }
+  get pointing() { return this.pointer.index >= 0; }
   get stride() {
     return Math.max(.5 * projectPitch, this.bounds(this.motion.active).width / (2 * half));
   }
@@ -42,9 +45,14 @@ export class Gallery {
   }
 
   inspect(x: number, y: number) {
-    this.over = this.hit(x, y) ?? -1;
-    if (this.over < 0) this.motion.aim(0, 0);
-    else this.motion.aim((x - width * this.path.focus) / (height * aspect), 2 * (middle - y) / height);
+    const target = this.locate(x, y);
+    const p = this.pointer;
+    this.coast.inspect(x - p.x, y - p.y, target?.index ?? null, target?.label);
+    p.index = target?.index ?? -1;
+    p.x = x;
+    p.y = y;
+    if (!target || target.label) this.motion.aim(0, 0);
+    else this.motion.aim((x - width * this.path.focus) / projectPitch, 2 * (middle - y) / height);
   }
 
   constructor() {
@@ -55,7 +63,7 @@ export class Gallery {
   update(dt: number, reduced: boolean, touch = false, focus = -1) {
     const { position, bend, focusX, focusY } = this.motion;
     this.coast.advance(0, dt / 1000, reduced);
-    const arrows = this.captions.update(focus >= 0 ? focus : this.over, dt / 1000, reduced, touch);
+    const arrows = this.captions.update(this.pointing ? this.coast.inspecting : focus, dt / 1000, reduced, touch);
     return arrows || Math.abs(position - this.motion.position) > .00001 || bend !== this.motion.bend ||
       Math.abs(focusX - this.motion.focusX) + Math.abs(focusY - this.motion.focusY) > .0001;
   }
@@ -73,7 +81,7 @@ export class Gallery {
   bounds(index: number): Box {
     const offset = index - this.motion.position;
     const left = this.at(offset - half), right = this.at(offset + half);
-    return { x: left.x, y: 98, width: right.x - left.x, height: 372 };
+    return { ...galleryArea, x: left.x, width: right.x - left.x };
   }
 
   private sample(video: HTMLVideoElement) {
@@ -90,11 +98,15 @@ export class Gallery {
   }
 
   hit(x: number, y: number) {
-    if (y < 98 || y >= 465 || x < 0 || x >= width) return null;
+    return this.locate(x, y)?.index ?? null;
+  }
+
+  private locate(x: number, y: number) {
+    if (y < galleryArea.y || y >= pagerTop || x < 0 || x >= width) return null;
     const localX = (x - width / 2) / height;
     const localY = (middle - y) / height;
     const dir = this.path.pick(localX, localY, this.motion.position);
-    if (dir !== null) return this.motion.active + dir;
+    if (dir !== null) return { index: this.motion.active + dir, label: false };
     const item = projectsData.findIndex((_, i) => {
       const r = this.bounds(i);
       if (x < r.x || x >= r.x + r.width) return false;
@@ -103,7 +115,7 @@ export class Gallery {
       const bottom = p.y + p.h / 2;
       return y >= bottom - 6 && y < bottom + 83;
     });
-    return item < 0 ? null : item;
+    return item < 0 ? null : { index: item, label: true };
   }
 
   draw(ctx: CanvasRenderingContext2D, view: GallerySource, ink: string, muted: string, progress: number, video?: HTMLVideoElement) {
@@ -163,7 +175,7 @@ export class Gallery {
         }
       }
       ctx.restore();
-      this.captions.draw(ctx, view.font, this.path, i, offset, width, height, middle, ink, muted);
+      this.captions.draw(ctx, view.font, this.path, i, offset, width, height, middle, ink, muted, this.motion.active);
     });
     ctx.restore();
   }

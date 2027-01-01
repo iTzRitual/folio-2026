@@ -42,8 +42,10 @@ function lettering() {
 export class Captions {
   private ranges = projectsData.map(typeRange);
   private opacity = projectsData.map(() => 0);
+  private touch = false;
 
   update(active: number, dt: number, reduced: boolean, touch: boolean) {
+    this.touch = touch;
     let dirty = false;
     for (let i = 0; i < this.opacity.length; i++) {
       const target = Number(touch || active === i);
@@ -57,12 +59,12 @@ export class Captions {
   }
 
   draw(ctx: CanvasRenderingContext2D, font: string, path: Spine, index: number, offset: number,
-    width: number, height: number, middle: number, ink: string, muted: string) {
+    width: number, height: number, middle: number, ink: string, muted: string, active: number) {
     const { heading, row, copy } = lettering()[index];
     const range = this.ranges[index];
     const em = title / height;
     const span = captionSpan(heading.width / height, em, height, row);
-    path.caption(range, offset, span, em, width * .5 / height);
+    path.caption(range, offset, span, em, width * .5 / height, this.touch, active === index);
     const scale = range.box[2];
     if (scale <= 0 || !range.box[3]) return;
 

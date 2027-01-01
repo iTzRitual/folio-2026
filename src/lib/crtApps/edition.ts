@@ -4,7 +4,7 @@ import { DETAILS_SECTION_KEYS, type DetailsSectionKey } from "@/data/detailsCont
 import { appendix, article, skillRects } from "./editionLayout";
 import { Passage } from "./editionMotion";
 import { projectPages } from "./projectPager";
-import { Gallery } from "./editionRail";
+import { Gallery, galleryArea } from "./editionRail";
 import type { Toolbox } from "./toolbox";
 import type { AppItem, Box } from "./items";
 
@@ -85,7 +85,7 @@ export class SafariEdition {
     };
     switch (section) {
       case "projects":
-        add(this.project, { x: 0, y: 98, width: 736, height: 366 });
+        add(this.project, galleryArea);
         for (const page of projectPages(this.project, phone)) items.push({ ...page, ...place(page) });
         break;
       case "skills":

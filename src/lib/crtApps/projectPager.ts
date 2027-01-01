@@ -1,4 +1,5 @@
 import { projectsData } from "@/data/content";
+import { galleryArea, pagerTop } from "./editionRail";
 import type { AppItem } from "./items";
 
 const last = projectsData.length - 1;
@@ -10,7 +11,7 @@ export function projectPages(selected: number, phone: boolean): AppItem[] {
   const pages = [];
   for (let i = -1; i <= last + 1; i++) {
     if ((i < 0 && selected === 0) || (i > last && selected === last)) continue;
-    const rect = { x: 368 + (i - last / 2 - .5) * pitch + 1, y: 465, width: pitch - 2, height: 85 };
+    const rect = { x: galleryArea.width / 2 + (i - last / 2 - .5) * pitch + 1, y: pagerTop, width: pitch - 2, height: 85 };
     if (i < 0) pages.push({ ...rect, id: "project-prev", label: "Previous project" });
     else if (i > last) pages.push({ ...rect, id: "project-next", label: "Next project" });
     else pages.push({ ...rect, id: pageId(i), label: `Project ${i + 1} of ${last + 1}, ${projectsData[i].title}` });

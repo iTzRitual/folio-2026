@@ -1,6 +1,7 @@
 import { pageId } from "./projectPager";
 import { pageFrame } from "./edition";
 import { article } from "./editionLayout";
+import { galleryArea, pagerTop } from "./editionRail";
 import { appearance, setAppearance } from "@/lib/crtAppearance";
 import { CanvasTexture, LinearFilter, SRGBColorSpace } from "three";
 import { CRT_APPS as C } from "@/config/crtApps";
@@ -91,7 +92,7 @@ export class AppRenderer {
           const box = article("education").expanded;
           if (box && contains(box, px, py)) return "appendix";
         }
-        if (!this.session.tools && this.session.section === "projects" && py < 465) {
+        if (!this.session.tools && this.session.section === "projects" && py < pagerTop) {
           const index = edition.gallery.hit(px, py);
           if (index === null) return null;
           return index === edition.project ? "row-" + index : pageId(index);
@@ -283,13 +284,16 @@ export class AppRenderer {
         const box = edition.gallery.bounds(edition.project);
         const frame = pageFrame(this.phone);
         const left = Math.max(0, box.x);
-        const right = Math.min(736, box.x + box.width);
+        const right = Math.min(galleryArea.width, box.x + box.width);
         if (right > left) focusFrame(ctx, frame.x + left * frame.scale, item.y, (right - left) * frame.scale, item.height, 14, 3);
       } else if (edition && edition.appendix.active && focus === "appendix") {
         const r = article("education").expanded;
         const frame = pageFrame(this.phone);
-        if (r) focusFrame(ctx, frame.x + r.x, frame.y + r.y, r.width, r.height, 10, 3);
-      } else if (item) focusFrame(ctx, item.x, item.y, item.width, item.height, 14, 3);
+        if (r) focusFrame(ctx, frame.x + r.x - 7, frame.y + r.y - 7, r.width + 14, r.height + 14, 11, 3);
+      } else if (edition && item?.id.startsWith("project-")) {
+        const h = this.phone ? 76 : 53;
+        focusFrame(ctx, item.x, item.y + (item.height - h) / 2, item.width, h, 5, 3);
+      } else if (item) focusFrame(ctx, item.x, item.y, item.width, item.height, focus === "read" ? item.height / 2 : 14, 3);
     }
     ctx.restore();
     this.map.needsUpdate = true;

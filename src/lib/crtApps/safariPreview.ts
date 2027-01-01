@@ -3,7 +3,7 @@ import { CRT_APPS } from "@/config/crtApps";
 import { featuredRail, RAIL, railModes } from "@/config/studyRail";
 import { bioImage, headerContent, heroContent, skillsData, thesisAppendix } from "@/data/content";
 import { appearance } from "../crtAppearance";
-import { Gallery, type GallerySource } from "./editionRail";
+import { Gallery, galleryArea, type GallerySource } from "./editionRail";
 import { DETAILS_SECTION_HEADINGS, type DetailsSectionKey } from "@/data/detailsContent";
 import { calculateDetailsLayout, type DetailsLayout } from "../detailsLayout";
 import { paintProfile, profileMaps } from "../skillKeys";
@@ -78,8 +78,8 @@ function drawPage(ctx: CanvasRenderingContext2D, view: PreviewSource, page: Deta
   if (section === "projects") {
     const top = heading * RAIL.layout.head;
     gallery ??= new Gallery();
-    const scale = Math.min(viewportWidth / 736, (viewportHeight - stage.topInset - top - em) / 367);
-    ctx.translate((width - 736 * scale) / 2, top - 98 * scale);
+    const scale = Math.min(viewportWidth / galleryArea.width, (viewportHeight - stage.topInset - top - em) / galleryArea.height);
+    ctx.translate((width - galleryArea.width * scale) / 2, top - galleryArea.y * scale);
     ctx.scale(scale, scale);
     gallery.draw(ctx, view, palette.textPrimary, palette.textBody, 1);
     return;

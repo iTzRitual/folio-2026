@@ -2,6 +2,7 @@ import { bioData, bioImage, heroContent, skillsData, thesisAppendix } from "@/da
 import { CONFIG, THEMES } from "@/config/constants";
 import { keyStrip } from "../toolkitLayout";
 import { paintPager } from "./projectPager";
+import { pagerTop } from "./editionRail";
 import { revealLine } from "./editionMotion";
 import { article, inset, pad } from "./editionLayout";
 import { menuRect, pageFrame, type SafariEdition } from "./edition";
@@ -125,8 +126,8 @@ export function paintEdition(ctx: Context, view: PreviewSource & { phone?: boole
   }
   switch (section) {
     case "projects": {
-      state.gallery.draw(ctx, view, ink, muted, motion.reveal(234), state.video);
-      expose(465, 85, () => paintPager(ctx, state.project, !!phone, state.active));
+      state.gallery.draw(ctx, view, palette.hover, palette.textBody, motion.reveal(234), state.video);
+      expose(pagerTop, 85, () => paintPager(ctx, state.project, !!phone, state.gallery.pointing ? "" : state.active));
       break;
     }
     case "experience":
