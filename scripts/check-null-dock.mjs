@@ -662,6 +662,9 @@ export async function checkNullDock(devtools, sessionId, base, out) {
   const contact = async () => {
     await click({ x: 80, y: 450 });
     await wheel({ x: 80, y: 450 }, -170);
+    await wait("document.querySelector('[data-scene-item=screen]')?.getClientRects().length", "desk after leaving the CRT");
+    assert.ok(await evaluate("Math.abs(scrollY - dockQA.desk) <= 1"), "The first wheel gesture stops at the desk");
+    await wheel({ x: 80, y: 450 }, -170);
     await wait("scrollY < dockQA.desk - 40", "native wheel after exit");
     await key("End");
     const paper = `document.querySelector('main[aria-label="CV and contact"]')`;

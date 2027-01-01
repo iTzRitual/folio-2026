@@ -138,7 +138,7 @@ class Gaming {
     if (rootScrollLock.y === run.y) window.scrollTo({ top: run.y, behavior: "instant" });
   }
 
-  launch = () => {
+  launch = (focus = document.activeElement) => {
     if (this.session || !this.nodes || rootScrollLock.active || !this.canLaunch()) return;
     const { host, dialog } = this.nodes;
     this.returnTo = undefined;
@@ -150,7 +150,7 @@ class Gaming {
     const y = window.scrollY;
     try {
       const run: Session = {
-        canvas, onTV: this.onTV, boot: createBoot(canvas, !this.onTV), focus: document.activeElement, y,
+        canvas, onTV: this.onTV, boot: createBoot(canvas, !this.onTV), focus, y,
         offset: (y - scrollTimeline(innerHeight, this.overflow, false).desk) / innerHeight,
         progress: 0, ready: false, outcome: null,
         reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -281,7 +281,7 @@ class Gaming {
 
   private finish(next?: "idle" | "error") {
     const run = this.session;
-    this.restoreLauncher = next === "error" && run?.focus instanceof HTMLElement && run.focus.closest("[data-crt-desktop]")
+    this.restoreLauncher = next === "error" && run?.focus instanceof HTMLElement && run.focus !== document.body
       ? run.focus : undefined;
     this.session = null;
     window.clearTimeout(this.timeout);

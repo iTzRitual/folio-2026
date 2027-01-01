@@ -149,6 +149,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   } : settings.desktop, [portrait, phoneApps, settings.desktop]);
   const waitingForMonitor = useRef(false);
   const blockedPress = useRef(false);
+  const pressFocus = useRef<Element | null>(null);
   const tilePress = useRef<{
     tools: Toolbox; pointer: number; index: number; x: number; y: number;
     origin: { x: number; y: number }; moved: boolean;
@@ -877,8 +878,8 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     syncPlayStationSignal();
   }, [monitorState, syncPlayStationSignal]);
 
-  const commands: Partial<Record<string, (delta: number) => void>> = {
-    gaming: delta => { if (delta <= CONFIG.monitor.TAP_SLOP) gaming.launch(); },
+  const commands: Partial<Record<string, (delta: number, origin?: Element | null) => void>> = {
+    gaming: (delta, origin) => { if (delta <= CONFIG.monitor.TAP_SLOP) gaming.launch(origin); },
     skate: delta => {
       if (delta > CONFIG.monitor.TAP_SLOP || !framing.current.ride) return;
       if (desktopController.activeApp) animateWindowTo(desktopController.activeApp, 1);
@@ -1534,7 +1535,8 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
         if (menuType === "actions") runAction(getToolbarMenuItems(menuType, toolbarRenderer.layout.apps)[toolbarHit.index]);
         if (menuType === "go") {
           const appId = toolbarRenderer.layout.apps[toolbarHit.index]?.id;
-          if (appId) commands[appId]?.(event.delta);
+          if (appId) commands[appId]?.(event.delta, pressFocus.current);
+          pressFocus.current = null;
         }
 
         drawToolbar(toolbarRenderer);
@@ -1581,7 +1583,8 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       const shortcut = desktopGameAt(pageUv.x, 1 - pageUv.y, gameStrip);
       if (shortcut) {
         event.stopPropagation();
-        commands[shortcut.id]?.(event.delta);
+        commands[shortcut.id]?.(event.delta, pressFocus.current);
+        pressFocus.current = null;
         return;
       }
     }
@@ -1674,6 +1677,9 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     consumedPress.current = false;
     blockedPress.current = monitorLocked();
     if (!surfaceGroupRef.current?.visible || blockedPress.current || !monitorHasSignal(monitorState) || gl.domElement.closest("[inert]")) return;
+    if (!capture.desktop?.toolbar.menuType || document.activeElement !== document.body) {
+      pressFocus.current = document.activeElement;
+    }
     const tools = capture.apps.tools;
     const edition = capture.apps.edition;
     const gallery = !edition.menu && !tools && capture.apps.section === "projects";
