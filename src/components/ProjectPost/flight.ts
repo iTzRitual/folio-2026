@@ -125,7 +125,7 @@ export function createFlight() {
         }
         frame.progress = ease(phase, timingSet.sheet);
         frame.wash = ramp(phase, timing.paper);
-        const cover = compact && variant !== "B" ? ramp(phase, [.12,.26]) * (1 - ramp(phase, [.39,.63])) : 0;
+        const cover = compact && variant !== "B" && variant !== "D" ? ramp(phase, [.12,.26]) * (1 - ramp(phase, [.39,.63])) : 0;
         frame.opacity = deep ? 1 - ramp(phase, [.34, 1]) : 1 - cover * .89;
         frame.bend = Math.sin(Math.PI * frame.progress) * timingSet.bow;
         const ink = deep ? ramp(phase, [.29, 1]) : ease(phase, timing.ink);

@@ -12,6 +12,7 @@ const modes = [
   { id: "A", title: "Z podpisu" },
   { id: "B", title: "Z kadru" },
   { id: "C", title: "Z taśmy" },
+  { id: "D", title: "Wpis" },
 ] as const;
 
 function read(): PostVariant {

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type PostVariant = "A" | "B" | "C";
+export type PostVariant = "A" | "B" | "C" | "D";
 
 export type Shot = {
   src: string;
