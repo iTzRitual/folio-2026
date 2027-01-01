@@ -19,56 +19,64 @@ export function desktopGameAt(x: number, y: number, layout = gameStrip) {
   return games[Math.floor(v * games.length)];
 }
 
+let board: HTMLImageElement | undefined;
+
+export function loadGameArtwork(redraw: () => void) {
+  if (!board) {
+    board = new Image();
+    board.decoding = "async";
+    board.src = "/media/workstation/fingerboard.webp";
+  }
+  if (board.complete && board.naturalWidth) redraw();
+  else board.addEventListener("load", redraw, { once: true });
+  return () => board?.removeEventListener("load", redraw);
+}
+
 export function paintGame(ctx: CanvasRenderingContext2D, skate: boolean) {
-  const box = (x: number, y: number, w: number, h: number, radius: number, color: string | CanvasGradient) => {
-    ctx.fillStyle = color;
+  const panel = (inset: number, top: string, middle: string, bottom: string) => {
+    const s = 50 - inset;
+    const gradient = ctx.createLinearGradient(0, -s, 0, s);
+    gradient.addColorStop(0, top);
+    gradient.addColorStop(.52, middle);
+    gradient.addColorStop(1, bottom);
+    ctx.fillStyle = gradient;
     ctx.beginPath();
-    ctx.roundRect(x, y, w, h, radius);
+    ctx.roundRect(-s, -s, s * 2, s * 2, 24 - inset);
     ctx.fill();
-  };
-  const glaze = (a: string, b: string, c: string) => {
-    const g = ctx.createLinearGradient(0, -50, 0, 50);
-    g.addColorStop(0, a);
-    g.addColorStop(.52, b);
-    g.addColorStop(1, c);
-    return g;
   };
   ctx.save();
   ctx.shadowColor = "#080d1788";
   ctx.shadowBlur = 7;
   ctx.shadowOffsetY = 4;
-  box(-50,-50,100,100,24,glaze("#ffffff","#9195a7","#f2f4ff"));
+  panel(0, "#ffffff", "#98a0ac", "#cdd2db");
   ctx.shadowColor = "transparent";
-  box(-49,-49,98,98,23,skate ? glaze("#f6ff90","#ddfa41","#97cb10") : glaze("#343455","#0b0b20","#311762"));
-  ctx.clip();
   if (skate) {
-    ctx.rotate(.66);
-    ctx.shadowColor = "#32570099";
-    ctx.shadowOffsetY = 5;
-    box(-14,-49,28,98,14,"#945d3d");
-    ctx.shadowColor = "transparent";
-    box(-14,-50,28,98,14,glaze("#4b5161","#191e2f","#363946"));
-    for (const y of [-30,30]) {
-      for (const x of [-18,10]) box(x,y-6,8,12,3,glaze("#fff","#fbf8eb","#cac6b6"));
-      box(-14,y-2,28,4,2,"#c9d2dd");
-      box(-5,y-7,10,14,3,"#939cae");
-      box(-4,y-4,8,8,4,"#edeff3");
+    panel(1, "#ffe893", "#ffae25", "#f26416");
+    ctx.clip();
+    if (board?.naturalWidth) {
+      ctx.shadowOffsetY = 4;
+      ctx.shadowBlur = 8;
+      ctx.shadowColor = "#471300b3";
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(board, -41, -41, 82, 82);
     }
-    for (const y of [-8,1]) box(-14,y,28,4,0,"#e7ff58");
   } else {
-    ctx.rotate(-.43);
-    ctx.shadowColor = "#ac5bff";
-    ctx.shadowBlur = 14;
-    ctx.lineWidth = 9;
-    ctx.strokeStyle = glaze("#fff","#d0c4ff","#a784ff");
+    panel(3, "#4a4b50", "#1a1b1f", "#08090b");
+    ctx.lineWidth = 6;
+    ctx.lineCap = ctx.lineJoin = "round";
+    ctx.strokeStyle = "#fff";
     ctx.beginPath();
-    ctx.ellipse(0,0,23,31,0,0,Math.PI*2);
+    ctx.moveTo(-26, -28);
+    ctx.lineTo(-14, -17);
+    ctx.lineTo(-26, -6);
     ctx.stroke();
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(-26,23);
-    ctx.lineTo(26,-23);
-    ctx.stroke();
+    ctx.fillStyle = "#82f6af";
+    ctx.fillRect(-6, -9, 20, 6);
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 30px Menlo, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText("NULL", 0, 29, 73);
   }
   ctx.restore();
 }

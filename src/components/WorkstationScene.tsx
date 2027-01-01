@@ -13,7 +13,7 @@ import { RecordCollection } from "./Collection/RecordCollection";
 import { SpeakerControls } from "./Workstation/SpeakerControls";
 import { DeskFocus } from "./Workstation/DeskFocus";
 import { MonitorKeyboard } from "./Workstation/MonitorKeyboard";
-import { desktopGameAt, drawGameStrip, gameCanvas, shortcutLayout } from "@/lib/desktopGames";
+import { desktopGameAt, drawGameStrip, gameCanvas, loadGameArtwork, shortcutLayout } from "@/lib/desktopGames";
 import { pageFrame } from "@/lib/crtApps/edition";
 import type { Toolbox } from "@/lib/crtApps/toolbox";
 import { isCanvasApp } from "@/lib/crtApps/state";
@@ -196,7 +196,16 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     return { ctx, texture, highlight: undefined as string | undefined };
   }, []);
   const gameMaterial = useRef<THREE.MeshBasicMaterial>(null);
-  useEffect(() => () => shortcuts.texture.dispose(), [shortcuts]);
+  useEffect(() => {
+    const unsubscribe = loadGameArtwork(() => {
+      drawGameStrip(shortcuts.ctx, shortcuts.highlight);
+      shortcuts.texture.needsUpdate = true;
+    });
+    return () => {
+      unsubscribe();
+      shortcuts.texture.dispose();
+    };
+  }, [shortcuts]);
   const wallpaperSettled = useRef(false);
   const wallpaperMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
   const chromeMaterialRef = useRef<THREE.ShaderMaterial | null>(null);
