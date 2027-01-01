@@ -368,7 +368,7 @@ export function Guide({ run }: { run: SkateSession }) {
     (button?.closest(page === 2 ? "tr" : "td") ?? button)?.scrollIntoView({ block: "nearest" });
   }, [current, page, managing, pinned]);
   return <section className={styles.guide} aria-label="Trick list" data-device={device}
-    onClick={event => { if (event.detail) run.selectDevice("pointer"); }}>
+    onPointerDownCapture={() => { if (run.usingPad) run.selectDevice("pointer"); }}>
     <header>
       <h2>Trick list</h2>
       <span>{run.book.landed.size} / {run.book.size} landed</span>
@@ -405,17 +405,11 @@ export function Guide({ run }: { run: SkateSession }) {
     <footer>
       <button type="button" onClick={run.togglePause} aria-label={controller ? "Resume A / ×" : device === "touch" ? "Resume" : "Resume P"}
         aria-keyshortcuts="P">Resume {device !== "touch" && <RideKey pad={controller}>{controller ? "A / ×" : "P"}</RideKey>}</button>
-      {run.lesson ? <>
-        <button type="button" onClick={run.replayLesson}>Replay</button>
-        <button type="button" onClick={run.skipLesson}>Skip</button>
-      </> : <>
-        <button type="button" onClick={() => run.startLesson()}>Tutorial</button>
-        <button type="button" aria-label="Start over" onClick={() => {
-          run.game.clearCheckpoint();
-          run.game.reset();
-          run.togglePause();
-        }}>Start over</button>
-      </>}
+      <button type="button" aria-label="Start over" onClick={() => {
+        run.game.clearCheckpoint();
+        run.game.reset();
+        run.togglePause();
+      }}>Start over</button>
       <button type="button" onClick={run.leave} aria-label={controller ? "Exit B / ○" : device === "touch" ? "Exit" : "Exit Esc"}
         aria-keyshortcuts="Escape">Exit {device !== "touch" && <RideKey pad={controller}>{controller ? "B / ○" : "Esc"}</RideKey>}</button>
     </footer>

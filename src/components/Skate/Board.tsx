@@ -98,9 +98,8 @@ export function Board({ run, reduced, feed }: { run: SkateSession; reduced: bool
     } else if (b.wallRide) body.position.z += clearance;
     else if (b.mode === "bail" || t < 1) body.position.y += clearance;
     else {
-      const pose = run.lesson?.pose ?? b.support;
-      body.rotation.set(pose.roll, pose.yaw, pose.pitch, "YZX");
-      body.position.copy(pose);
+      body.rotation.set(b.support.roll, b.support.yaw, b.support.pitch, "YZX");
+      body.position.copy(b.support);
       body.position.y += fall;
     }
 
