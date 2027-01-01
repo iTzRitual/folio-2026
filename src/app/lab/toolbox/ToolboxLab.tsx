@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import dynamic from "next/dynamic";
+import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { CRT_APPS } from "@/config/crtApps";
 import { drawReader } from "@/lib/crtApps/safari";
@@ -11,6 +12,16 @@ import { study } from "./paint";
 import { historyApps, sessions, tools, variants, type Variant } from "./studies";
 import styles from "./toolbox.module.css";
 
+const Stack = dynamic(() => import("./Stack"), { ssr: false });
+const choices = [...variants, "D"] as const;
+const instructions = {
+  A: "Select an app or a language.",
+  B: "Switch the defaults or change a single file.",
+  C: "Choose a project to see its history.",
+  D: "Drag to throw. Tap to bounce.",
+};
+const blank = () => {};
+
 const { width, height, traffic } = CRT_APPS;
 
 const small = () => window.matchMedia("(max-width: 760px)");
@@ -20,16 +31,15 @@ function subscribe(callback: () => void) {
   return () => media.removeEventListener("change", callback);
 }
 
-function Preview({ variant, dark }: { variant: Variant; dark: boolean }) {
+function SafariFrame({ dark, hover = null, focus = null, paint = blank, children }: {
+  dark: boolean;
+  hover?: string | null;
+  focus?: string | null;
+  paint?: ReturnType<typeof study>["paint"];
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const [selection, select] = useState(variant === "A" ? tools.length : 0);
-  const [hover, setHover] = useState<string | null>(null);
-  const [focus, setFocus] = useState<string | null>(null);
   const images = useRef(new Map<string, HTMLImageElement>());
-  const compact = useSyncExternalStore(subscribe, () => small().matches, () => false);
-  const layout = useMemo(() => study(variant, selection), [variant, selection]);
-  const { targets, change, paint, caption, pressed } = layout;
-
   useEffect(() => {
     const ctx = ref.current?.getContext("2d");
     if (!ctx) return;
@@ -59,15 +69,28 @@ function Preview({ variant, dark }: { variant: Variant; dark: boolean }) {
     render();
     document.fonts.ready.then(render);
     return () => { disposed = true; };
-  }, [paint, hover, focus, dark, compact]);
+  }, [paint, hover, focus, dark]);
+
+  return <div className={styles.frame}>
+    <div className={styles.window}>
+      <canvas ref={ref} width={width * 2} height={height * 2} aria-hidden />
+      {children}
+    </div>
+  </div>;
+}
+
+function Preview({ variant, dark, compact }: { variant: Variant; dark: boolean; compact: boolean }) {
+  const [selection, select] = useState(variant === "A" ? tools.length : 0);
+  const [hover, setHover] = useState<string | null>(null);
+  const [focus, setFocus] = useState<string | null>(null);
+  const layout = useMemo(() => study(variant, selection), [variant, selection]);
+  const { targets, change, paint, caption, pressed } = layout;
 
   if (compact) return <div className={styles.compact} data-dark={dark}>
     <Compact variant={variant} selection={selection} select={select} layout={layout} />
   </div>;
 
-  return <div className={styles.frame}>
-    <div className={styles.window}>
-      <canvas ref={ref} width={width * 2} height={height * 2} aria-hidden />
+  return <SafariFrame {...{ dark, hover, focus, paint }}>
       {targets.map(({ id, x, y, width: w, height: h, label }, index) =>
         <button key={id} type="button" aria-label={label}
           aria-pressed={pressed(index)}
@@ -82,21 +105,23 @@ function Preview({ variant, dark }: { variant: Variant; dark: boolean }) {
         {variant === "A" && caption}
         {variant === "C" && [sessions[selection].stack, ...sessions[selection].history.map((line, i) => historyApps[i] + " " + line)].join(". ")}
       </span>
-    </div>
-  </div>;
+  </SafariFrame>;
 }
 
 export function ToolboxLab() {
   const query = useSearchParams();
-  const variant = variants.find(id => id === query.get("v")) ?? "A";
+  const variant = choices.find(id => id === query.get("v")) ?? "D";
+  const compact = useSyncExternalStore(subscribe, () => small().matches, () => false);
   const [dark, setDark] = useState(true);
+  const stack = <Stack dark={dark} compact={compact} />;
   return <main className={styles.lab}>
     <nav aria-label="Toolbox prototypes">
-      {variants.map(id => <button key={id} aria-pressed={variant === id}
+      {choices.map(id => <button key={id} aria-pressed={variant === id}
         onClick={() => window.history.replaceState(null, "", "?v=" + id)}>[ {id} ]</button>)}
       <button onClick={() => setDark(!dark)}>[ {dark ? "Light" : "Dark"} ]</button>
     </nav>
-    <Preview key={variant} variant={variant} dark={dark} />
-    <p>{variant === "A" ? "Select an app or a language." : variant === "B" ? "Switch the defaults or change a single file." : "Choose a project to see its history."}</p>
+    {variant === "D" ? (compact ? stack : <SafariFrame dark={dark}>{stack}</SafariFrame>)
+      : <Preview key={variant} variant={variant} dark={dark} compact={compact} />}
+    <p>{instructions[variant]}</p>
   </main>;
 }

@@ -1,0 +1,81 @@
+.stack {
+  position: absolute;
+  inset: 10.559% 0 0 29.23077%;
+  container-type: inline-size;
+  background: #efeeee;
+  color: #1d1d1f;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: system-ui, sans-serif;
+  isolation: isolate;
+}
+.stack[data-dark=true] { background: #202023; color: #f5f5f7; }
+.heading {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  top: 4cqw;
+  left: 3cqw;
+  right: 4cqw;
+  gap: 2cqw;
+}
+.heading h1 { font-weight: 680; font-size: 4.9cqw; line-height: 1.15; letter-spacing: -.025em; }
+.heading output { font-size: 3cqw; opacity: .73; margin-left: auto; font-weight: 500; }
+.heading button {
+  position: relative;
+  z-index: 1;
+  background: #0001;
+  display: grid;
+  place-items: center;
+  width: 6.4cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transition: background-color .15s;
+}
+.stack[data-dark=true] .heading button { background: #ffffff14; }
+.stack .heading button:hover { background: #76768a55; }
+.heading svg { width: 54%; height: auto; }
+.field { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.stack .field button {
+  position: absolute;
+  visibility: hidden;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  aspect-ratio: 1;
+  border-radius: 23%;
+  overflow: hidden;
+  box-shadow: 0 .4cqw .65cqw #0004, 0 1px 2px #0004;
+}
+.field button img { max-width: none; pointer-events: none; }
+.field button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 1px #fffa, inset 0 -2px 3px #0002, inset 0 0 0 1px #8882;
+  background: linear-gradient(160deg, #ffffff14, transparent 55%);
+}
+.stack .field button:active { cursor: grabbing; }
+.stack .field button:focus-visible { outline: 3px solid #53aeff; outline-offset: 1px; }
+@media (max-width: 760px) {
+  .stack {
+    position: relative;
+    inset: auto;
+    width: min(96vw, 525px, 60svh);
+    aspect-ratio: 564/768;
+    border-radius: 22px;
+    box-shadow: 0 12px 40px #0005;
+    overflow: hidden;
+  }
+  .heading { left: 5cqw; }
+  .heading h1 { font-size: 6.7cqw; }
+  .heading output { font-size: 3.8cqw; }
+  .heading button { width: 44px; }
+}
