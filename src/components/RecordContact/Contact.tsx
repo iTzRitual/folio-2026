@@ -81,7 +81,13 @@ export function RecordContact({ children, openSection, stop, lenisRef, showCamer
       moveScene(lenis, stops, stage, MIN_SECONDS + TRAVEL_SECONDS);
     } else moveScene(lenis, stops, stage);
   }, [reduced, lenisRef]);
-  const value = useMemo(() => ({ ...journey, visit, deskLock, openSection }), [journey, visit, openSection]);
+  const value = useMemo<Journey>(() => ({
+    ...journey, visit, deskLock,
+    openSection(section, keyboard) {
+      stop.resetGesture();
+      openSection(section, keyboard);
+    },
+  }), [journey, visit, openSection, stop]);
   const onScroll = useCallback<DeskStop["nativeScroll"]>(lenis => {
     stop.nativeScroll(lenis);
     const scene = room.current;

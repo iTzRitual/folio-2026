@@ -320,9 +320,21 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   assert.ok(await evaluate("!!document.querySelector('.workstation-html-overlay-hidden')"), "The first swipe settles on the phone");
   await swipeDown();
   await wait("!document.querySelector('.workstation-html-overlay-hidden') && document.body.style.overflow !== 'hidden'");
+  await send("Page.navigate", { url: new URL("?safari=folio", base).href });
+  const studio = `document.querySelector('[data-passage="studio"]:not([hidden])')`;
+  await wait(`location.search === '?safari=folio' && ${status} && document.body.style.overflow !== "hidden" && !!${studio}`);
+  await evaluate(`${studio}.click()`);
+  await wait(`!!${login} && !document.documentElement.classList.contains('lenis-scrolling')`);
+  await tap(login);
+  await wait(`!!document.querySelector('[data-crt-window="reader"] [data-crt-item="read"]')`);
+  await new Promise(resolve => setTimeout(resolve, 1350));
+  await touch({ x: 254, y: 301 });
+  await wait(`${links}[0]?.dataset.active === 'true' && !document.documentElement.classList.contains('lenis-scrolling')`);
+  const project = await evaluate(`${links}[0].getBoundingClientRect().toJSON()`);
+  assert.ok(project.top > 0 && project.bottom <= 844 && project.height > 0, "A Safari tap must scroll past the phone to Featured Projects");
   await send("Emulation.setEmulatedMedia", { features: [{name:"prefers-reduced-motion",value:"reduce"}] });
   await send("Page.navigate", { url: new URL(path, base).href });
   await wait(`${status} && !!${study}`);
   assert.equal(await evaluate(studyLink), repository);
-  return `PASS: mobile WebGL, eight viewports, theme, vinyl collection, CV download, pagination, email copy, phone handoff, chat draft and mailto review, ${projects.length} vertical project previews, touch entry, history, CRT login, editor launch, touch scroll, logout, reverse scroll and reduced-motion direct entry.`;
+  return `PASS: mobile WebGL, eight viewports, theme, vinyl collection, CV download, pagination, email copy, phone handoff, chat draft and mailto review, ${projects.length} vertical project previews, touch entry, history, CRT login, editor launch, touch scroll, logout, reverse scroll, Safari return to Featured Projects and reduced-motion direct entry.`;
 }
