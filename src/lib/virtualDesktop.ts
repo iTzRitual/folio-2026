@@ -12,7 +12,7 @@ export type DesktopTuning = DebugSettings["desktop"] & { compact?: boolean; phon
 type DockApp = {
   id: string;
   label: string;
-  icon: "finder" | "safari" | "vscode" | "skate" | "gaming" | "notes" | "music" | "mail" | "play";
+  icon: "finder" | "safari" | "vscode" | "skate" | "gaming" | "music" | "mail" | "play";
   isRunning: boolean;
 };
 
@@ -20,14 +20,13 @@ export const DOCK_APPS: DockApp[] = [
   { id: "finder", label: "Finder", icon: "finder", isRunning: true },
   { id: "safari", label: "Safari — Folio-2026", icon: "safari", isRunning: true },
   { id: "vscode", label: "Visual Studio Code", icon: "vscode", isRunning: false },
-  { id: "notes", label: "Notes — About me", icon: "notes", isRunning: false },
   { id: "music", label: "Apple Music", icon: "music", isRunning: false },
   { id: "mail", label: "Mail — Contact", icon: "mail", isRunning: false },
 ];
 
 const mobileApps: DockApp[] = [
   { id: "clips", label: "PlayStation clips", icon: "play", isRunning: false },
-  ...DOCK_APPS.filter(app => app.id !== "notes"),
+  ...DOCK_APPS,
 ];
 export const desktopMenuApps: DockApp[] = [...DOCK_APPS, ...games];
 const phoneMenuApps: DockApp[] = [...mobileApps, ...games];
@@ -467,22 +466,6 @@ export function drawDockAppIcon(
     context.translate(centerX, centerY);
     context.scale(item.width / 100, item.height / 100);
     paintGame(context, app.icon === "skate");
-  }
-
-  if (app.icon === "notes") {
-    context.fillStyle = "#fcfcfb";
-    context.fillRect(item.x, item.y, item.width, item.height);
-    context.fillStyle = "#f6c744";
-    context.fillRect(item.x, item.y, item.width, item.height * 0.24);
-    context.strokeStyle = "#c8cdd2";
-    context.lineWidth = item.width * 0.03;
-    for (let index = 0; index < 4; index += 1) {
-      const y = item.y + item.height * (0.43 + index * 0.13);
-      context.beginPath();
-      context.moveTo(item.x + item.width * 0.18, y);
-      context.lineTo(item.x + item.width * 0.82, y);
-      context.stroke();
-    }
   }
 
   if (app.icon === "music") {

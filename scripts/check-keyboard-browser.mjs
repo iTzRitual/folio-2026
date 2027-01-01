@@ -133,7 +133,7 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     for (const selector of order.slice(1, 5)) await press("Tab", selector);
     await press("Enter", screen);
     await press("Enter", '[aria-label="Back to desk"]');
-    const apps = mobile ? ["clips", "finder", "safari", "vscode", "music", "mail"] : ["finder", "safari", "vscode", "notes", "music", "mail"];
+    const apps = mobile ? ["clips", "finder", "safari", "vscode", "music", "mail"] : ["finder", "safari", "vscode", "music", "mail"];
     for (const id of apps) await press("Tab", icon(id));
     for (const id of ["gaming", "skate"]) await press("Tab", '[data-desktop-game="' + id + '"]');
     await press("Tab", '[data-desktop-game="gaming"]', true);
