@@ -10,6 +10,7 @@ import {
     type ReactNode,
 } from "react";
 import { caseStudies as projectsData } from "@/data/content";
+import { useProjectPost } from "@/context/WorkPreviewContext";
 import { caseStudyStage } from "@/lib/caseStudyStage";
 
 interface CaseStudyActions {
@@ -28,11 +29,11 @@ const pathOf = (index: number) => `/projects/${projectsData[index].slug}`;
 // Read straight off location rather than through usePathname: the site rewrites
 // the URL under the router to keep the canvas alive, so the router's own idea
 // of the path is not the one the address bar shows.
-function indexFromPath(pathname: string) {
+function indexFromPath(pathname: string, readerIndex?: number) {
     const match = /^\/projects\/([^/]+)/.exec(pathname);
     if (!match) return null;
     const index = projectsData.findIndex(({ slug }) => slug === match[1]);
-    return index === -1 ? null : index;
+    return index === -1 || index === readerIndex ? null : index;
 }
 
 export function CaseStudyProvider({
@@ -40,10 +41,11 @@ export function CaseStudyProvider({
 }: {
     children: ReactNode;
 }) {
+    const readerIndex = useProjectPost()?.index;
     // A study can be the page that was loaded, not only one that was clicked
     // into, so the first state has to come from the URL.
     const [openIndex, setOpenIndex] = useState<number | null>(() => {
-        const index = indexFromPath(window.location.pathname);
+        const index = indexFromPath(window.location.pathname, readerIndex);
         caseStudyStage.open = index !== null;
         caseStudyStage.instant = index !== null;
         return index;
@@ -62,7 +64,7 @@ export function CaseStudyProvider({
     // reopen it. Listening only while open is what made forward do nothing.
     useEffect(() => {
         const onPopState = () => {
-            const index = indexFromPath(window.location.pathname);
+            const index = indexFromPath(window.location.pathname, readerIndex);
             if (index !== null) directEntryRef.current = null;
             ownsEntry.current = false;
             caseStudyStage.open = index !== null;
@@ -72,7 +74,7 @@ export function CaseStudyProvider({
 
         window.addEventListener("popstate", onPopState);
         return () => window.removeEventListener("popstate", onPopState);
-    }, []);
+    }, [readerIndex]);
 
     // Split from the state for the same reason the project hover is: the links
     // only ever open a study, and each one re-renders an <Html> twin's React

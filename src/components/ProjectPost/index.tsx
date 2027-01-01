@@ -6,7 +6,7 @@ import { projectsData } from "@/data/content";
 import { HERO_SAFE_WIDTH_CSS } from "@/lib/heroSafeZone";
 import { Article } from "./Article";
 import { createFlight } from "./flight";
-import { navigation } from "./navigation";
+import { navigation, postHref } from "./navigation";
 import { FlightContext, Surface } from "./Surface";
 import { applyColumnType } from "./typography";
 import type { PostVariant, Story } from "./types";
@@ -28,7 +28,7 @@ export function ProjectReader({ variant, story, base, children }: Props) {
     };
   }, [flight, slug, variant, base]);
   const post = useMemo<ProjectPost>(() => {
-    const href = base + "/" + slug + "?variant=" + variant;
+    const href = postHref(base, slug, variant);
     const index = projectsData.findIndex(project => project.slug === slug);
     const covered = () => flight.live && flight.wash === 1;
     return {

@@ -5,12 +5,17 @@ import { acquireRootScrollLock, type RootScrollLockLease } from "@/lib/rootScrol
 import type { Flight } from "./flight";
 import type { PostVariant } from "./types";
 
+export function postHref(base: string, slug: string, variant: PostVariant) {
+  return base + "/" + slug + (base === "/projects" ? "" : "?variant=" + variant);
+}
+
 export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: string, variant: PostVariant, base: string) {
   const match = () => location.pathname.replace(/\/$/, "") === base + "/" + slug;
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const title = document.title;
   let lock: RootScrollLockLease | undefined;
   let keyboard = false;
+  let enteredFromRail = false;
   let reader: Lenis | undefined;
 
   function interruptWheel() {
@@ -79,9 +84,10 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
 
   function back() {
     if (!dialog.open || dialog.dataset.state === "closing") return;
-    if (history.state?.fromRail === slug) history.back();
+    if (enteredFromRail && history.state?.fromRail === slug) history.back();
     else {
-      history.replaceState(null, "", base + location.search);
+      if (base === "/projects") history.replaceState({ returnToProject: slug }, "", "/#projects");
+      else history.replaceState(null, "", base + location.search);
       hide();
     }
   }
@@ -104,7 +110,8 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
     enter(focus: boolean) {
       if (dialog.open) return;
       keyboard = focus;
-      history.pushState({ fromRail: slug }, "", base + "/" + slug + "?variant=" + variant);
+      enteredFromRail = true;
+      history.pushState({ fromRail: slug }, "", postHref(base, slug, variant));
       show();
     },
     back,

@@ -145,6 +145,7 @@ async function checkProjectCaptions({ send, evaluate, wait }, base) {
     return rows;
   };
   assert.equal(await evaluate("document.querySelector('[data-work-variants]') === null"), true);
+  assert.equal(await evaluate(`document.querySelector('[data-featured-project="folio-2026"]').getAttribute("href")`), "/projects/folio-2026");
   const [first, second] = await check();
   await evaluate(`document.querySelector('${link}').focus({ preventScroll: true })`);
   for (const type of ["keyDown", "keyUp"]) {
@@ -164,7 +165,7 @@ async function checkCenteredStory({ send, evaluate, wait }, base) {
     await send("Page.navigate", { url: "about:blank" });
     await send("Emulation.setDeviceMetricsOverride", { width, height, mobile, deviceScaleFactor: 1 });
     await send("Emulation.setTouchEmulationEnabled", { enabled: mobile });
-    await send("Page.navigate", { url: new URL("/lab/case/folio-2026?variant=D", base).href });
+    await send("Page.navigate", { url: new URL("/projects/folio-2026", base).href });
     await wait(`document.querySelector('dialog[data-post][open][data-variant="D"][data-state="reading"]') &&
       document.querySelector('.js-only-app h2[data-reading-section="experience"]') &&
       document.querySelector('.js-only-app h2[data-reading-section="projects"]') &&

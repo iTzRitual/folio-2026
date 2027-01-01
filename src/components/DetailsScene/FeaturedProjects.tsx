@@ -52,13 +52,15 @@ export function FeaturedProjects(props: FeaturedProjectsProps) {
   }, [projectAnchor, ready, layout, lenis, size.height, device]);
 
   useEffect(() => {
-    if ((!direction && !projectAnchor) || visited.current || (!preview && location.hash !== "#projects")) return;
+    const landing = post && (location.pathname === post.href ||
+      (location.hash === "#projects" && history.state?.returnToProject === projectsData[post.index].slug));
+    if ((!direction && !projectAnchor) || visited.current || (!preview && !landing && location.hash !== "#projects")) return;
     if (!ready || (!lenis && !reduced)) return;
     const frame = requestAnimationFrame(() => {
       visited.current = true;
       if (window.scrollY > 0) return;
       const lead = direction === "cv" ? cvLead(layout.projectStage, size.height) : 0;
-      const target = post ? readingTarget({ ...size, layout }, "projects", 0, post.index)
+      const target = post && (preview || landing) ? readingTarget({ ...size, layout }, "projects", 0, post.index)
         : scrollTimeline(size.height, 0, false).transition + layout.sections.projects.headingY - lead;
       if (lenis) lenis.scrollTo(target, { immediate: true });
       else window.scrollTo(0, target);
