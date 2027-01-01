@@ -19,17 +19,23 @@ export function desktopGameAt(x: number, y: number, layout = gameStrip) {
   return games[Math.floor(v * games.length)];
 }
 
-let board: HTMLImageElement | undefined;
+function artwork(file: string) {
+  const image = new Image();
+  image.decoding = "async";
+  image.src = "/media/workstation/" + file;
+  return image;
+}
+
+let icons: { board: HTMLImageElement; terminal: HTMLImageElement } | undefined;
 
 export function loadGameArtwork(redraw: () => void) {
-  if (!board) {
-    board = new Image();
-    board.decoding = "async";
-    board.src = "/media/workstation/fingerboard.webp";
+  icons ??= { board: artwork("fingerboard.webp"), terminal: artwork("iterm.png") };
+  const images = Object.values(icons);
+  for (const image of images) {
+    if (!image.complete) image.addEventListener("load", redraw, { once: true });
   }
-  if (board.complete && board.naturalWidth) redraw();
-  else board.addEventListener("load", redraw, { once: true });
-  return () => board?.removeEventListener("load", redraw);
+  if (images.some(image => image.naturalWidth)) redraw();
+  return () => images.forEach(image => image.removeEventListener("load", redraw));
 }
 
 export function paintGame(ctx: CanvasRenderingContext2D, skate: boolean) {
@@ -48,35 +54,28 @@ export function paintGame(ctx: CanvasRenderingContext2D, skate: boolean) {
   ctx.shadowColor = "#080d1788";
   ctx.shadowBlur = 7;
   ctx.shadowOffsetY = 4;
-  panel(0, "#ffffff", "#98a0ac", "#cdd2db");
+  if (skate) panel(0, "#ffffff", "#98a0ac", "#cdd2db");
+  else panel(0, "#a8d1de", "#545f61", "#343434");
   ctx.shadowColor = "transparent";
+  ctx.imageSmoothingQuality = "high";
   if (skate) {
     panel(1, "#ffe893", "#ffae25", "#f26416");
     ctx.clip();
-    if (board?.naturalWidth) {
+    if (icons?.board.naturalWidth) {
       ctx.shadowOffsetY = 4;
       ctx.shadowBlur = 8;
       ctx.shadowColor = "#471300b3";
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(board, -41, -41, 82, 82);
+      ctx.drawImage(icons.board, -41, -41, 82, 82);
     }
   } else {
-    panel(3, "#4a4b50", "#1a1b1f", "#08090b");
-    ctx.lineWidth = 6;
-    ctx.lineCap = ctx.lineJoin = "round";
-    ctx.strokeStyle = "#fff";
-    ctx.beginPath();
-    ctx.moveTo(-26, -28);
-    ctx.lineTo(-14, -17);
-    ctx.lineTo(-26, -6);
-    ctx.stroke();
-    ctx.fillStyle = "#82f6af";
-    ctx.fillRect(-6, -9, 20, 6);
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 30px Menlo, monospace";
+    ctx.clip();
+    if (icons?.terminal.naturalWidth) ctx.drawImage(icons.terminal, 19, 12, 447, 446, -50, -50, 100, 100);
+    else panel(4, "#030404", "#050607", "#030404");
+    ctx.fillStyle = "#00ce00";
+    ctx.font = "bold 29px Menlo, monospace";
     ctx.textAlign = "center";
-    ctx.textBaseline = "alphabetic";
-    ctx.fillText("NULL", 0, 29, 73);
+    ctx.textBaseline = "middle";
+    ctx.fillText("NULL", 0, 6, 68);
   }
   ctx.restore();
 }
