@@ -2,7 +2,7 @@ import { desktopGameAt, shortcutLayout } from "@/lib/desktopGames";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { CRT_APPS } from "@/config/crtApps";
-import { contactSheet, educationData, projectsData } from "@/data/content";
+import { contactSheet, educationData, projectsData, skillsData, thesisAppendix } from "@/data/content";
 import { DETAILS_SECTION_KEYS } from "@/data/detailsContent";
 import { musicItems, musicPicks } from "@/lib/crtApps/music/index";
 import { readerItems, readerText } from "@/lib/crtApps/safari";
@@ -38,6 +38,40 @@ for (const phone of [true, false]) {
 }
 
 const session = new AppSession();
+assert.equal(session.edition, null);
+for (const phone of [false, true]) {
+  const studio = new AppSession("?safari=folio");
+  const targets = () => studio.items("reader", phone);
+  for (const section of DETAILS_SECTION_KEYS) {
+    if (phone) {
+      studio.readerAction("index");
+      checkTargets(targets(), 780);
+      assert.ok(targets().some(item => item.section === section));
+    }
+    studio.read(section);
+    assert.equal(studio.edition?.menu, false);
+    checkTargets(targets(), phone ? 780 : CRT_APPS.height);
+    if (section === "projects") {
+      for (const [i, project] of projectsData.entries()) {
+        const card = targets().find(item => item.id === "row-" + i);
+        assert.equal(card?.href, project.slug === "folio-2026" ? "/projects/folio-2026" : project.link);
+        studio.readerAction("project-next");
+      }
+      assert.ok(targets().some(item => item.id === "row-0"));
+      studio.readerAction("project-prev");
+      assert.ok(targets().some(item => item.id === "row-" + (projectsData.length - 1)));
+    }
+    if (section === "skills") {
+      assert.deepEqual(targets().filter(item => item.id.startsWith("key-")).map(item => item.label), skillsData.map(skill => skill.focus));
+      studio.readerAction("key-3");
+      assert.equal(studio.edition?.skill, 3);
+    }
+    if (section === "education") {
+      assert.equal(targets().filter(item => item.file?.kind === "PDF document").length, educationData.length);
+      assert.equal(targets().find(item => item.id === "appendix")?.href, thesisAppendix.href);
+    }
+  }
+}
 checkTargets(mailItems);
 assert.equal(session.validate(), "subject");
 session.updateField("subject", "Cześć & 👋", 0, 0);

@@ -13,6 +13,7 @@ import { SpeakerControls } from "./Workstation/SpeakerControls";
 import { DeskFocus } from "./Workstation/DeskFocus";
 import { MonitorKeyboard } from "./Workstation/MonitorKeyboard";
 import { desktopGameAt, drawGameStrip, gameCanvas, shortcutLayout } from "@/lib/desktopGames";
+import { pageFrame, projectPitch } from "@/lib/crtApps/edition";
 import type { Toolbox } from "@/lib/crtApps/toolbox";
 import { isCanvasApp } from "@/lib/crtApps/state";
 import { SceneHints } from "./Workstation/Discovery/SceneHints";
@@ -150,7 +151,8 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     tools: Toolbox; pointer: number; index: number; x: number; y: number;
     origin: { x: number; y: number }; moved: boolean;
   } | null>(null);
-  const tileClick = useRef(false);
+  const galleryPress = useRef<{ pointer: number; x: number; y: number; origin: number } | null>(null);
+  const consumedPress = useRef(false);
   const previousPortrait = useRef(portrait);
   const [panelOpen, setPanel] = useState(false);
   const framing = useRef({
@@ -181,6 +183,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const { page: pageGroupRef, surface: surfaceGroupRef } = loopView;
   const windowGroupRef = useRef<THREE.Group>(null);
   const appWindowGroupRef = useRef<THREE.Group>(null);
+  const skippedFolio = useRef(false);
   const appLayer = useRef<WindowAppId | null>(null);
   const gameStrip = shortcutLayout(phoneApps);
   const shortcuts = useMemo(() => {
@@ -637,7 +640,17 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       const scale = renderer.canvas.width / (bounds.width * mobileMonitorWidth(bounds.width / bounds.height, true));
       return { renderer, x, y, scale };
     };
-    const endTile = (event?: PointerEvent) => {
+    const endPress = (event?: PointerEvent) => {
+      const edition = capture.apps.edition;
+      if (edition && galleryPress.current && (!event || galleryPress.current.pointer === event.pointerId)) {
+        galleryPress.current = null;
+        const drag = edition.drag;
+        edition.drag = null;
+        if (event?.type === "pointerup" && drag !== null && Math.abs(drag) > .16 &&
+            desktopController.openApp === "reader" && capture.apps.section === "projects" && !capture.apps.tools && !edition.menu) {
+          capture.apps.readerAction(drag > 0 ? "project-next" : "project-prev");
+        }
+      }
       const press = tilePress.current;
       if (!press || (event && press.pointer !== event.pointerId)) return;
       tilePress.current = null;
@@ -646,11 +659,29 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
         press.tools.bounce(press.index, event.pointerType === "touch");
       }
     };
-    const cancelTile = () => endTile();
-    const moveTile = (event: PointerEvent) => {
+    const cancelPress = () => endPress();
+    const movePress = (event: PointerEvent) => {
+      const gallery = galleryPress.current;
+      const edition = capture.apps.edition;
+      if (gallery && edition && gallery.pointer === event.pointerId) {
+        if (desktopController.openApp !== "reader" || capture.apps.section !== "projects" || capture.apps.tools || edition.menu) return cancelPress();
+        if (edition.drag === null) {
+          const dx = Math.abs(event.clientX - gallery.x);
+          const dy = Math.abs(event.clientY - gallery.y);
+          if (Math.max(dx, dy) < 6) return;
+          if (dy > dx) return cancelPress();
+        }
+        const point = screenPoint(event);
+        const apps = capture.desktop?.apps;
+        if (!point || !apps) return;
+        consumedPress.current = true;
+        const stride = apps.layout.scale * pageFrame(apps.phone).scale * projectPitch;
+        edition.drag = THREE.MathUtils.clamp((gallery.origin - point.x) / stride, -1, 1);
+        return;
+      }
       const press = tilePress.current;
       if (!press || press.pointer !== event.pointerId) return;
-      if (capture.apps.tools !== press.tools || desktopController.openApp !== "reader") return cancelTile();
+      if (capture.apps.tools !== press.tools || desktopController.openApp !== "reader") return cancelPress();
       const point = screenPoint(event);
       if (!point || !capture.desktop) return;
       if (!press.moved) {
@@ -660,10 +691,10 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       }
       press.tools.move(capture.desktop.apps.tilePoint(point.x, point.y));
     };
-    window.addEventListener("pointermove", moveTile, true);
-    window.addEventListener("pointerup", endTile, true);
-    window.addEventListener("pointercancel", endTile, true);
-    window.addEventListener("blur", cancelTile);
+    window.addEventListener("pointermove", movePress, true);
+    window.addEventListener("pointerup", endPress, true);
+    window.addEventListener("pointercancel", endPress, true);
+    window.addEventListener("blur", cancelPress);
     const onWheel = (event: WheelEvent) => {
       const point = screenPoint(event);
       if (!point) return;
@@ -692,7 +723,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       const next = event.touches[0].clientY;
       if (!event.cancelable) return;
       event.preventDefault();
-      if (tilePress.current) return;
+      if (tilePress.current || galleryPress.current) return;
       const { renderer, x, y, scale, lastY } = pan;
       pan.lastY = next;
       const app = desktopController.activeApp;
@@ -714,11 +745,11 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       window.addEventListener("touchcancel", touchEnd, true);
     }
     return () => {
-      cancelTile();
-      window.removeEventListener("pointermove", moveTile, true);
-      window.removeEventListener("pointerup", endTile, true);
-      window.removeEventListener("pointercancel", endTile, true);
-      window.removeEventListener("blur", cancelTile);
+      cancelPress();
+      window.removeEventListener("pointermove", movePress, true);
+      window.removeEventListener("pointerup", endPress, true);
+      window.removeEventListener("pointercancel", endPress, true);
+      window.removeEventListener("blur", cancelPress);
       window.removeEventListener("wheel", onWheel, { capture: true });
       window.removeEventListener("touchstart", touchStart, true);
       window.removeEventListener("touchmove", touchMove, true);
@@ -779,6 +810,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     present: (appId, amount, visible, reducedMotion) => {
       if (appId !== "safari") {
         if (!visible && appLayer.current !== appId) return;
+        if (!visible && appId === "reader") capture.apps.edition?.stop();
         appLayer.current = visible ? appId : null;
       }
       setGeniePresentation(getWindowGenie(appId), amount, reducedMotion);
@@ -996,6 +1028,14 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     lens.zoom = (!handheld && !desktopFocus) || prefersReducedMotion || returning || reveal < start
       ? Number(zoomed)
       : THREE.MathUtils.clamp(lens.zoom + (zoomed ? step : -step), 0, 1);
+    if (capture.apps.edition) {
+      if (reveal < start) skippedFolio.current = false;
+      if (passage?.motion.covered && atDesk) skippedFolio.current = true;
+      if (skippedFolio.current && lens.active && (!portrait || lens.focused) && !gaming.session && desktopPresentation.canPresent("reader")) {
+        skippedFolio.current = false;
+        if (!lens.openCode && !desktopController.activeApp && !desktopController.pendingApp) switchToApp("reader");
+      }
+    }
     if (lens.openCode && !monitorLocked()) {
       lens.openCode = false;
       monitorState.syncExternal = false;
@@ -1394,7 +1434,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       return;
     }
 
-    if (tileClick.current || scrollbarController.consumeClick(event.nativeEvent.detail)) {
+    if (consumedPress.current || scrollbarController.consumeClick(event.nativeEvent.detail)) {
       event.stopPropagation();
       return;
     }
@@ -1591,11 +1631,13 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   };
 
   const handlePagePointerDown = (event: ThreeEvent<PointerEvent>) => {
-    tileClick.current = false;
+    consumedPress.current = false;
     blockedPress.current = monitorLocked();
     if (!surfaceGroupRef.current?.visible || blockedPress.current || !monitorHasSignal(monitorState) || gl.domElement.closest("[inert]")) return;
     const tools = capture.apps.tools;
-    if (tools && desktopController.openApp === "reader" && capture.desktop && !returnBridgeRef.current &&
+    const edition = capture.apps.edition;
+    const gallery = edition && !edition.menu && !tools && capture.apps.section === "projects";
+    if ((tools || gallery) && desktopController.openApp === "reader" && capture.desktop && !returnBridgeRef.current &&
         !capture.desktop.toolbar.menuType && !tilePress.current && event.button === 0 && event.isPrimary) {
       const uv = mapContentUv(event.uv, interactionUvRef.current);
       if (!uv) return;
@@ -1603,9 +1645,13 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       const x = uv.x * dock.screen.width;
       const y = (1 - uv.y) * dock.screen.height;
       const id = apps.hit(x, y);
-      if (!id?.startsWith("tile-")) return;
+      if (gallery && id?.startsWith("row-")) {
+        galleryPress.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, origin: x };
+        return;
+      }
+      if (!tools || !id?.startsWith("tile-")) return;
       event.stopPropagation();
-      tileClick.current = true;
+      consumedPress.current = true;
       tilePress.current = {
         tools, pointer: event.pointerId, index: Number(id.slice(5)), x: event.clientX, y: event.clientY,
         origin: apps.tilePoint(x, y), moved: false,

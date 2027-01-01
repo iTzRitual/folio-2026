@@ -122,6 +122,8 @@ export class AppRenderer {
     const focus = keyboard?.kind === "app" ? keyboard.id : null;
     if (app === "reader" && this.session.tools?.frame(performance.now(), this.image, this.invalidate)) this.dirty = true;
     const hover = x === null || y === null ? null : this.hit(x, y);
+    if (app === "reader" && this.session.edition?.update(this.session.section, this.phone, !!this.session.tools,
+      focus ?? (touch ? null : hover), touch)) this.dirty = true;
     const mail = this.session.mail;
     if (app === "mail") {
       const field = (value: string | null): MailView["focus"] =>
@@ -186,7 +188,7 @@ export class AppRenderer {
       case "music": drawMusic(ctx, { image, hover, focus }, this.phone ? session.chart : undefined); break;
       case "reader":
         drawReader(ctx, {
-          phone: this.phone, tools: !!session.tools, section: session.section,
+          phone: this.phone, edition: session.edition, tools: !!session.tools, section: session.section,
           preview: this.progress, hover, focus, image, font: getFontFamily(),
         }, () => session.tools?.draw(ctx, this.phone, image, touch ? null : hover, focus));
         break;
@@ -248,6 +250,7 @@ export class AppRenderer {
   }
 
   dispose() {
+    this.session.edition?.stop();
     this.map?.dispose();
     this.map = null;
     this.ctx = null;

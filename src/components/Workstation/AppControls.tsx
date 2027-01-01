@@ -118,8 +118,19 @@ export function AppControls({ app, phone, session, focusRef, openSection, launch
     }
     if (app === "reader" && ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(event.key)) {
       event.preventDefault();
+      if (session.edition && !session.tools && !session.edition.menu && session.section === "projects" &&
+          (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
+        const id = event.key === "ArrowRight" ? "project-next" : "project-prev";
+        session.readerAction(id);
+        pending.current = id;
+        return;
+      }
       const wasTools = !!session.tools;
       session.turn(event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1);
+      if (phone && session.edition && !session.tools && !session.edition.menu) {
+        pending.current = "index";
+        return;
+      }
       const id = session.tools ? (phone ? stackBack.id : "tools") : "section-" + session.section;
       if (phone && wasTools !== !!session.tools) {
         pending.current = id;
@@ -155,11 +166,14 @@ export function AppControls({ app, phone, session, focusRef, openSection, launch
       };
       if (item.href) return <a key={item.id} {...props} href={item.href} target="_blank" rel="noopener noreferrer">{item.label}</a>;
       const pressed = item.id === "artists" || item.id === "songs" ? item.id === session.chart
+        : item.id.startsWith("key-") ? item.id === "key-" + session.edition?.skill
+        : item.id === "index" ? session.edition?.menu
         : item.id === "tools" ? Boolean(session.tools)
         : item.section && item.id.startsWith("section-") ? !session.tools && item.section === session.section
         : item.folder && item.id !== "back" ? session.folder === item.folder : undefined;
       return <button key={item.id} {...props} type="button" aria-pressed={pressed} onClick={event => {
         const keyboard = event.currentTarget.matches(":focus-visible");
+        if (app === "reader" && session.readerAction(item.id)) return;
         if (item.id === "artists" || item.id === "songs") {
           session.chart = item.id;
           session.version++;
@@ -198,15 +212,15 @@ export function AppControls({ app, phone, session, focusRef, openSection, launch
           if (keyboard && (item.id.startsWith("file-") || item.id === "back")) pending.current = "file-" + item.folder.split(":")[0] + "-0";
           session.openFolder(item.folder);
         }
-        if (item.section && (session.tools || item.section !== session.section)) {
-          if (keyboard) pending.current = "section-" + item.section;
+        if (item.section && (session.tools || session.edition?.menu || item.section !== session.section)) {
+          if (keyboard) pending.current = phone && session.edition ? "index" : "section-" + item.section;
           session.read(item.section);
         }
       }}>{item.label}</button>;
     })}
     {app === "reader" && session.tools && <StackControls session={session} focusRef={focusRef} />}
     {app === "reader" && <div aria-live="polite">
-      {readerText(session.section, !!session.tools).map(text => <p key={text}>{text}</p>)}
+      {readerText(session.section, !!session.tools, session.edition).map(text => <p key={text}>{text}</p>)}
     </div>}
   </div>;
 }

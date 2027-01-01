@@ -1,3 +1,4 @@
+import { SafariEdition } from "./edition";
 import { Toolbox } from "./toolbox";
 import type { AppItem, Box } from "./items";
 import { CRT_APPS as C } from "@/config/crtApps";
@@ -58,21 +59,40 @@ export class AppSession {
   files = finderItems(this.folder);
   preview: Preview | null = null;
 
+  readonly edition: SafariEdition | null;
+
+  constructor(search = typeof location === "undefined" ? "" : location.search) {
+    this.edition = new URLSearchParams(search).get("safari") === "folio" ? new SafariEdition() : null;
+  }
+
+  readerAction(id: string) {
+    const study = this.edition;
+    if (!study) return false;
+    if (id === "index") study.menu = !study.menu;
+    else if (id === "project-next" || id === "project-prev") study.project += id === "project-next" ? 1 : -1;
+    else if (id.startsWith("key-")) study.skill = Number(id.slice(4));
+    else return false;
+    this.version++;
+    return true;
+  }
+
   chart: "artists" | "songs" = "songs";
 
   items(app: CanvasApp, phone = false): readonly AppItem[] {
+    if (app === "reader") {
+      const items = readerItems(this.section, phone, !!this.tools);
+      return this.edition && !this.tools ? this.edition.items(this.section, phone, items) : items;
+    }
     if (phone) {
       switch (app) {
         case "finder": return this.preview?.buttons(true) ?? finderItems(this.folder, true);
         case "music": return phoneMusicItems(this.chart);
-        case "reader": return readerItems(this.section, true, !!this.tools);
         case "mail": return mailItems.map(item => ({ ...item, ...phoneMailRects[item.id] }));
       }
     }
     switch (app) {
       case "finder": return this.preview?.controls ?? this.files;
       case "music": return musicItems;
-      case "reader": return readerItems(this.section, false, !!this.tools);
       case "mail": return mailItems;
     }
   }
@@ -122,12 +142,14 @@ export class AppSession {
 
   showTools() {
     if (this.tools) return;
+    if (this.edition) this.edition.menu = false;
     this.tools = new Toolbox();
     this.version++;
   }
 
   read(section: DetailsSectionKey) {
-    if (section === this.section && !this.tools) return;
+    if (section === this.section && !this.tools && !this.edition?.menu) return;
+    if (this.edition) this.edition.menu = false;
     this.tools = null;
     this.section = section;
     this.version++;

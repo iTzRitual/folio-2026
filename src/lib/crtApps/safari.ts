@@ -1,3 +1,5 @@
+import { paintEdition } from "./editionPaint";
+import { projectIndex, type SafariEdition } from "./edition";
 import { stackTitle, stackSubtitle, stackBack } from "./tiles";
 import { appearance } from "@/lib/crtAppearance";
 import {
@@ -11,6 +13,7 @@ import type { AppItem, Box } from "./items";
 type Story = { title: string; caption: string; image?: string; href?: string; date?: string };
 type Article = { rows: Story[]; height: number };
 type ReaderView = PreviewSource & {
+  edition?: SafariEdition | null;
   phone?: boolean;
   tools?: boolean;
   hover: string | null;
@@ -73,8 +76,13 @@ export function readerItems(section: DetailsSectionKey, phone = false, tools = f
   return items;
 }
 
-export function readerText(section: DetailsSectionKey, tools = false) {
+export function readerText(section: DetailsSectionKey, tools = false, edition?: SafariEdition | null) {
   if (tools) return [stackTitle, stackSubtitle];
+  if (edition && section === "skills") return [skillsData[edition.skill].line];
+  if (edition && section === "projects") {
+    const project = projectsData[projectIndex(edition.project)];
+    return [heroContent.title, ...heroContent.professions, project.title + " · " + project.credit];
+  }
   return articles[section].rows.map(row => [row.title, row.date, row.caption].filter(Boolean).join(" · "));
 }
 
@@ -154,9 +162,13 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, pain
       ctx.stroke(new Path2D("M96 47 L78 66 L96 85"));
       return ctx.restore();
     }
-    write("Folio 2026", 48, 66, 45, true, ink, system);
+    if (!view.edition) write("Folio 2026", 48, 66, 45, true, ink, system);
     box(phoneOpen, "#0075ea", 50);
     write("Open section ↗", 573, 66, 38, false, "white", system);
+    if (view.edition) {
+      paintEdition(ctx, view, view.edition);
+      return ctx.restore();
+    }
     for (const item of phoneMenu) {
       const current = item.id === selectedItem;
       if (current) box(item, highlight, 21);
@@ -218,6 +230,12 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView, pain
     write("Open section ↗", 916, 34, 21, false, active("read") ? "#fff" : ink, system);
   }
   ctx.textAlign = "left";
+  if (view.edition) {
+    paintEdition(ctx, view, view.edition);
+    if (tools) paintTools(ctx, active, view.image);
+    else if (view.preview) drawSafariPreview(ctx, view, open, 312, picture);
+    return ctx.restore();
+  }
   const [first, last] = heroContent.title.split(" ");
   write(first, 39, 130, 39, true);
   write(last, 39, 169, 39, true);
