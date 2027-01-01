@@ -1,3 +1,4 @@
+import { drawToolbox, toolboxSwitch, toolRows, type Toolbox } from "./toolbox";
 import { appearance } from "@/lib/crtAppearance";
 import {
   achievementsData, bioData, contactMessages, coursesData, educationData, experienceData, heroContent, projectsData, skillsData,
@@ -11,6 +12,7 @@ type Story = { title: string; caption: string; image?: string; href?: string; da
 type Article = { rows: Story[]; height: number };
 type ReaderView = PreviewSource & {
   phone?: boolean;
+  tools?: Toolbox;
   hover: string | null;
   focus: string | null;
 };
@@ -37,17 +39,18 @@ const articles: Record<DetailsSectionKey, Article> = {
   bio: { height: 480, rows: [{ title: heroContent.title, caption: bioData.join("\n\n"), image: contactMessages.portrait }] },
 };
 
-const navigation = DETAILS_SECTION_KEYS.map((section, index) => ({
+const navigation: AppItem[] = DETAILS_SECTION_KEYS.map((section, index) => ({
   id: "section-" + section, label: DETAILS_SECTION_HEADINGS[section], section,
-  x: 24, y: 223 + 55 * index, width: 262, height: 52,
+  x: 24, y: 211 + 52 * index, width: 262, height: 50,
 }));
+navigation.push({ id: "tools", label: "My toolbox", x: 24, y: 577, width: 262, height: 50 });
 const open = { id: "read", x: 815, y: 10, width: 203, height: 48 };
 const rowRect = (section: DetailsSectionKey, index: number) => ({
   x: 312, y: 152 + index * articles[section].height, width: 702, height: articles[section].height,
 });
 
 const phoneMenu = navigation.map((item, index) => ({
-  ...item, x: 24, y: 125 + 88 * index, width: 354, height: 88,
+  ...item, x: 24, y: 125 + 78 * index, width: 354, height: 78,
 }));
 const phoneOpen = { ...open, x: 544, y: 16, width: 340, height: 100 };
 function phoneRow(section: DetailsSectionKey, index: number) {
@@ -55,7 +58,8 @@ function phoneRow(section: DetailsSectionKey, index: number) {
   return { x: 402, y: 125 + index * height, width: 601, height };
 }
 
-export function readerItems(section: DetailsSectionKey, phone = false): AppItem[] {
+export function readerItems(section: DetailsSectionKey, phone = false, tools: Toolbox = null): AppItem[] {
+  if (tools) return [...(phone ? phoneMenu : navigation), toolboxSwitch(tools, phone), ...toolRows(tools, phone)];
   const index = DETAILS_SECTION_KEYS.indexOf(section);
   const items: AppItem[] = [];
   if (!phone && index > 0) items.push({ id: "previous", label: "Previous section", section: DETAILS_SECTION_KEYS[index - 1], x: 116, y: 10, width: 46, height: 48 });
@@ -69,7 +73,8 @@ export function readerItems(section: DetailsSectionKey, phone = false): AppItem[
   return items;
 }
 
-export function readerText(section: DetailsSectionKey) {
+export function readerText(section: DetailsSectionKey, tools: Toolbox = null) {
+  if (tools) return toolRows(tools, false).map(row => row.label + " · " + row.caption);
   return articles[section].rows.map(row => [row.title, row.date, row.caption].filter(Boolean).join(" · "));
 }
 
@@ -77,7 +82,8 @@ const system = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 
 
 export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView) {
-  const { section, font } = view;
+  const { section, font, tools } = view;
+  const selectedItem = tools ? "tools" : "section-" + section;
   const { ink, muted, selected: highlight, buttonText } = appearance(ctx);
   const active = (id: string) => view.hover === id || view.focus === id;
   const box = ({ x, y, width, height }: Box, color: string, radius = 14) => {
@@ -135,14 +141,20 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView) {
     ctx.fillRect(0, 0, 1040, 780);
     ctx.textAlign = "left";
     write("Folio 2026", 48, 66, 45, true, ink, system);
-    box(phoneOpen, "#0075ea", 50);
-    write("Open section ↗", 573, 66, 38, false, "white", system);
+    if (!tools) {
+      box(phoneOpen, "#0075ea", 50);
+      write("Open section ↗", 573, 66, 38, false, "white", system);
+    }
     for (const item of phoneMenu) {
-      const current = item.section === section;
+      const current = item.id === selectedItem;
       if (current) box(item, highlight, 21);
       ctx.font = "500 36px " + system;
       ctx.fillStyle = current ? buttonText : ink;
-      ctx.fillText(item.label, 42, item.y + 44, item.width - 36);
+      ctx.fillText(item.label, 42, item.y + item.height / 2, item.width - 36);
+    }
+    if (tools) {
+      drawToolbox(ctx, tools, true, active);
+      return ctx.restore();
     }
     articles[section].rows.forEach((row, i) => {
       const r = phoneRow(section, i);
@@ -176,7 +188,7 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView) {
   ctx.fillStyle = appearance(ctx).divider;
   ctx.fillRect(0, 67, 1040, 1);
   box({ x: 244, y: 12, width: 532, height: 44 }, appearance(ctx).elevated, 22);
-  for (const [i, id] of ["previous", "next"].entries()) {
+  for (const [i, id] of (tools ? [] : ["previous", "next"]).entries()) {
     const x = 139 + i * 48;
     const dir = i ? 1 : -1;
     const index = DETAILS_SECTION_KEYS.indexOf(section) + dir;
@@ -192,17 +204,23 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView) {
     ctx.stroke();
   }
   ctx.textAlign = "center";
-  write("Folio 2026  /  " + DETAILS_SECTION_HEADINGS[section], 510, 34, 20, false, ink, system);
-  box(open, active("read") ? "#0075ea" : appearance(ctx).elevated, 24);
-  write("Open section ↗", 916, 34, 21, false, active("read") ? "#fff" : ink, system);
+  write(tools ? "Folio 2026  /  My toolbox" : "Folio 2026  /  " + DETAILS_SECTION_HEADINGS[section], 510, 34, 20, false, ink, system);
+  if (!tools) {
+    box(open, active("read") ? "#0075ea" : appearance(ctx).elevated, 24);
+    write("Open section ↗", 916, 34, 21, false, active("read") ? "#fff" : ink, system);
+  }
   ctx.textAlign = "left";
   const [first, last] = heroContent.title.split(" ");
   write(first, 39, 130, 39, true);
   write(last, 39, 169, 39, true);
   for (const item of navigation) {
-    const selected = section === item.section;
+    const selected = item.id === selectedItem;
     if (selected || active(item.id)) box(item, selected ? highlight : appearance(ctx).hover, 13);
     write(item.label, 42, item.y + 26, 25, false, selected ? buttonText : ink);
+  }
+  if (tools) {
+    drawToolbox(ctx, tools, false, active);
+    return ctx.restore();
   }
   write(DETAILS_SECTION_HEADINGS[section], 327, 118, 38);
   articles[section].rows.forEach((row, i) => {

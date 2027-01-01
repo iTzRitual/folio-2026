@@ -97,7 +97,7 @@ export function AppControls({ app, phone, session, focusRef, openSection, launch
     if (app === "reader" && ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(event.key)) {
       event.preventDefault();
       session.turn(event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1);
-      const id = "section-" + session.section;
+      const id = session.tools ? "tools" : "section-" + session.section;
       group.current?.querySelector<HTMLElement>('[data-crt-item="' + id + '"]')?.focus({ preventScroll: true });
     } else if (app === "finder" && event.key === "Backspace") {
       event.preventDefault();
@@ -128,7 +128,9 @@ export function AppControls({ app, phone, session, focusRef, openSection, launch
       };
       if (item.href) return <a key={item.id} {...props} href={item.href} target="_blank" rel="noopener noreferrer">{item.label}</a>;
       const pressed = item.id === "artists" || item.id === "songs" ? item.id === session.chart
-        : item.section && item.id.startsWith("section-") ? item.section === session.section
+        : item.id === "tools" ? Boolean(session.tools)
+        : item.id === "archive" ? session.tools === "archive"
+        : item.section && item.id.startsWith("section-") ? !session.tools && item.section === session.section
         : item.folder && item.id !== "back" ? session.folder === item.folder : undefined;
       return <button key={item.id} {...props} type="button" aria-pressed={pressed} onClick={event => {
         const keyboard = event.currentTarget.matches(":focus-visible");
@@ -161,19 +163,21 @@ export function AppControls({ app, phone, session, focusRef, openSection, launch
           if (keyboard) pending.current = phone ? "file-portfolio-0" : "sidebar-portfolio";
           session.openFolder("portfolio");
         } else if (item.app) launch(item.app);
+        if (item.id === "tools") session.showTools("today");
+        if (item.id === "archive") session.showTools(session.tools === "today" ? "archive" : "today");
         if (item.id === "read") openSection(session.section, keyboard);
         if (item.folder && item.folder !== session.folder) {
           if (keyboard && (item.id.startsWith("file-") || item.id === "back")) pending.current = "file-" + item.folder.split(":")[0] + "-0";
           session.openFolder(item.folder);
         }
-        if (item.section && item.section !== session.section) {
+        if (item.section && (session.tools || item.section !== session.section)) {
           if (keyboard) pending.current = "section-" + item.section;
           session.read(item.section);
         }
       }}>{item.label}</button>;
     })}
     {app === "reader" && <div aria-live="polite">
-      {readerText(session.section).map(text => <p key={text}>{text}</p>)}
+      {readerText(session.section, session.tools).map(text => <p key={text}>{text}</p>)}
     </div>}
   </div>;
 }

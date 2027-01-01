@@ -175,7 +175,7 @@ export class AppRenderer {
         });
         break;
       case "music": drawMusic(ctx, { image, hover, focus }, this.phone ? session.chart : undefined); break;
-      case "reader": drawReader(ctx, { phone: this.phone, section: session.section, preview: this.progress, hover, focus, image, font: getFontFamily() }); break;
+      case "reader": drawReader(ctx, { phone: this.phone, tools: session.tools, section: session.section, preview: this.progress, hover, focus, image, font: getFontFamily() }); break;
       case "mail": {
         const { maxScroll, scroll } = drawMail(ctx, mail, this.phone);
         this.scrollLimit = maxScroll;

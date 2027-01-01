@@ -1,3 +1,4 @@
+import type { Toolbox } from "./toolbox";
 import type { AppItem, Box } from "./items";
 import { CRT_APPS as C } from "@/config/crtApps";
 import { contactSheet } from "@/data/content";
@@ -64,14 +65,14 @@ export class AppSession {
       switch (app) {
         case "finder": return this.preview?.buttons(true) ?? finderItems(this.folder, true);
         case "music": return phoneMusicItems(this.chart);
-        case "reader": return readerItems(this.section, true);
+        case "reader": return readerItems(this.section, true, this.tools);
         case "mail": return mailItems.map(item => ({ ...item, ...phoneMailRects[item.id] }));
       }
     }
     switch (app) {
       case "finder": return this.preview?.controls ?? this.files;
       case "music": return musicItems;
-      case "reader": return readerItems(this.section);
+      case "reader": return readerItems(this.section, false, this.tools);
       case "mail": return mailItems;
     }
   }
@@ -100,6 +101,7 @@ export class AppSession {
   scrollPreview(delta: number) {
     if (this.preview?.move(delta)) this.version++;
   }
+  tools: Toolbox = null;
   section: DetailsSectionKey = "projects";
   mail: MailView = {
     to: contactSheet.email, subject: "", body: "", focus: null, hover: null,
@@ -118,14 +120,23 @@ export class AppSession {
     this.version++;
   }
 
+  showTools(mode: NonNullable<Toolbox>) {
+    if (this.tools === mode) return;
+    this.tools = mode;
+    this.version++;
+  }
+
   read(section: DetailsSectionKey) {
-    if (section === this.section) return;
+    if (section === this.section && !this.tools) return;
+    this.tools = null;
     this.section = section;
     this.version++;
   }
 
   turn(step: number) {
-    const next = DETAILS_SECTION_KEYS[DETAILS_SECTION_KEYS.indexOf(this.section) + step];
+    const index = (this.tools ? DETAILS_SECTION_KEYS.length : DETAILS_SECTION_KEYS.indexOf(this.section)) + step;
+    if (index === DETAILS_SECTION_KEYS.length) return this.showTools("today");
+    const next = DETAILS_SECTION_KEYS[index];
     if (next) this.read(next);
   }
 
