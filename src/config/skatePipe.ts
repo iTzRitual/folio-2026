@@ -19,6 +19,7 @@ export const SKATE_PIPE = {
     segments: 48, bevel: .018, shade: .29, contact: .2,
   },
   bank: { width: 3.05, reach: 6.37, steps: 40, junction: .5 },
+  intent: { steer: .18, holdTurn: .108, holdReverse: .058, alignment: .79, carveAlignment: .91, speed: .19 },
   ride: {
     climb: .77, cone: .24, carve: .42, steerRate: 1.8,
     gravity: .76, drag: .055, push: 1.72, speed: .85, load: .21, full: .4, coast: .6,

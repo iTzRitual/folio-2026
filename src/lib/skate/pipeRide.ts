@@ -102,7 +102,7 @@ export class PipeRide {
   private deckExit = false;
   private skim?: ReturnType<typeof wallPoint>;
 
-  static enter(b: SkateBoard, park: Park, stance: number) {
+  static enter(b: SkateBoard, park: Park, stance: number, turn = 0) {
     if (!park.terrain || b.mode !== "ride" || b.sliding || b.braking) return null;
     const x = pipeFrame.x(b.x, b.z);
     if (x < laneMin || x > laneMax) return null;
@@ -114,7 +114,7 @@ export class PipeRide {
     const heading = b.heading + pipeFrame.yaw;
     const tangent = -direction * Math.sin(heading);
     if (across < 0 || across > radius * Math.sin(tuning.climb) ||
-      tangent < Math.cos(tuning.cone) ||
+      tangent < Math.cos(tuning.cone) || direction * turn * Math.cos(heading) < 0 ||
       Math.abs(Math.hypot(across, centerY - b.ground) - radius) > SKATE_COLLISION.skin ||
       b.ground >= centerY || Math.abs(b.y - b.ground) > SKATE_COLLISION.step) return null;
     const angle = Math.asin(across / radius);

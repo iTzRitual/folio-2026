@@ -87,6 +87,8 @@ export class SkateGame {
   private flip: BoardFlip | null = null;
   private stance = 0;
   private switchRequest: "pending" | "coasting" | null = null;
+  private turnMemory = 0;
+  private reverseTime = 0;
   private crosswise = false;
   private bank = 0;
   private slideAngle = 0;
@@ -169,6 +171,7 @@ export class SkateGame {
     this.stall = null;
     this.pending = this.flip = this.rail = this.flight = this.transfer = this.jump = null;
     this.switchRequest = null;
+    this.turnMemory = this.reverseTime = 0;
     this.skid = this.slideImpact = this.transferTime = 0;
     this.lockout = this.holdTicks = this.buffer = this.bailTime = 0;
     this.stance = this.bank = this.slideAngle = 0;
@@ -200,6 +203,10 @@ export class SkateGame {
     if (input.pressed("reset")) return this.retry();
     if (b.mode === "fall") return this.fall();
     if (b.mode === "bail") return this.recover();
+    const { steer, holdTurn } = SKATE_PIPE.intent;
+    this.turnMemory = Math.abs(input.x) >= steer ? Math.sign(input.x) * holdTurn
+      : Math.sign(this.turnMemory) * Math.max(0, Math.abs(this.turnMemory) - dt);
+    if (b.mode !== "ride" || b.vy >= 0) this.reverseTime = 0;
     if (this.loop) return this.rideLoop(this.loop);
     const compressed = b.crouch;
     const crouching = input.held("crouch") && !b.wallRide && !b.sliding && this.canPop();
@@ -404,7 +411,7 @@ export class SkateGame {
       this.flight!.pipe = loop;
     } else {
       b.y = b.ground = this.park.groundHeight(b.x, b.z);
-      if (result === "exit") this.swapEnds();
+      if (result === "exit") this.followMomentum();
       if (b.vy < 0 && result === "carve") landing(b, contact(this.park, b));
       this.pose();
       if (this.contacts.resolve(this.park, b)) this.bail();
@@ -415,7 +422,7 @@ export class SkateGame {
     const { board: b, park, input } = this;
     const { ground, vy: rise, vx: dx, vz: dz, x, z } = b;
     const release = this.trucks.roll(b, input, park, extension);
-    this.loop = input.x ? null : PipeRide.enter(b, park, this.stance);
+    this.loop = input.x ? null : PipeRide.enter(b, park, this.stance, this.turnMemory);
     if (this.loop) {
       this.trucks.resetDrive();
       this.pending = this.transfer = this.switchRequest = null;
@@ -634,11 +641,25 @@ export class SkateGame {
 
   private followMomentum(reverse = false) {
     const { board: b, input } = this;
+    const held = this.reverseTime;
+    this.reverseTime = 0;
     if (this.switchRequest || (input.z > 0 && !reverse) || b.speed < ride.switchSpeed || b.sliding) return;
     const ramp = contact(this.park, b);
     const { vx, vz } = tangentVelocity(ramp, b);
     const forward = vx * Math.cos(b.heading) - vz * Math.sin(b.heading);
-    if ((reverse ? -forward : forward) > -.55 * b.speed) return;
+    const backward = reverse ? forward : -forward;
+    if (backward < .55 * b.speed) return;
+    if (ramp?.field && !reverse) {
+      const intent = SKATE_PIPE.intent;
+      const speed = Math.hypot(vx, vz);
+      if (input.brake || speed < ride.switchSpeed) return;
+      if (this.turnMemory && (speed < intent.speed || backward < intent.carveAlignment * speed)) return;
+      if (this.turnMemory || speed < intent.speed || backward < intent.alignment * speed) {
+        this.reverseTime = held + dt;
+        if (this.reverseTime < intent.holdReverse) return;
+        this.reverseTime = 0;
+      }
+    }
     this.swapEnds();
     b.braking = false;
   }

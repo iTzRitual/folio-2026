@@ -1,3 +1,4 @@
+import "./check-skate-intent";
 import assert from "node:assert/strict";
 import { Euler, Quaternion, Vector3 } from "three";
 import { SKATE } from "@/config/skate";
