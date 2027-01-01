@@ -110,7 +110,7 @@ function observeDock() {
     icons.set(x, raster({ width: this.canvas.width, height }, x + w / 2, y + h / 2));
   });
   hook(pen, "fillText", function (text, x, y) {
-    if ((text === "NM  /  LINE 01" || text.startsWith?.(">_ TERMINAL")) && this.canvas.hasAttribute("data-boot")) {
+    if ((text === "NM  /  LINE 01" || text === "natan — iTerm2") && this.canvas.hasAttribute("data-boot")) {
       if (this.canvas !== terminal) {
         terminal = this.canvas;
         actions.clear();
@@ -120,7 +120,10 @@ function observeDock() {
       if (text === "NM  /  LINE 01") boot.line ??= performance.now();
       else boot.terminal++;
     }
+    if (text === "./null" && this.canvas === terminal) boot.typed ??= performance.now();
     if (text === "PID 0000  /  NULL_" && this.canvas === terminal) boot.pid ??= performance.now();
+    if (text === "[ COPY 01 ]" && this.canvas === terminal) boot.firstCopy ??= performance.now();
+    if (text === "[ COPY 07 ]" && this.canvas === terminal) boot.lastCopy ??= performance.now();
     if (text === "NULL_" && this.canvas === terminal && this.canvas.hasAttribute("data-boot")) boot.title ??= performance.now();
     if (text === "Go" && y < this.canvas.height * .05) {
       toolbar = this.canvas;
@@ -450,9 +453,11 @@ export async function checkNullDock(devtools, sessionId, base, out) {
       await phase("opening", 5000);
       await wait("!!dockQA.boot?.pid", "Terminal overlay");
       await shot(name + "-terminal");
+      await wait("!!dockQA.boot?.firstCopy", "Terminal copies");
+      await shot(name + "-copies");
       await wait("!!dockQA.boot?.title", "NULL_ boot");
       await shot(name + "-boot");
-      await wait("performance.now() > dockQA.boot.line + 665", "host connection");
+      await wait("performance.now() > dockQA.boot.line + 380", "host connection");
       item.openingCamera = await qa("camera()");
       await shot(name + "-linked");
     }
@@ -488,7 +493,8 @@ export async function checkNullDock(devtools, sessionId, base, out) {
     assertPlaying(item.playing, item.sample);
     assert.equal(item.playing.y, item.before.y);
     assert.deepEqual(item.boot.size, [960, 720]);
-    assert.ok(item.boot.terminal && item.boot.pid < item.boot.line && item.boot.line < item.boot.title, "Terminal precedes NULL_ boot");
+    const { terminal, typed, pid, firstCopy, lastCopy, line, title } = item.boot;
+    assert.ok(terminal && typed < pid && pid < firstCopy && firstCopy < lastCopy && lastCopy < line && line < title, "NULL_ types, replicates and takes over the CRT in order");
     for (const points of [item.openingCamera, item.camera, item.closingCamera].filter(Boolean)) {
       assert.ok(deviation(item.before.camera, points) < .5, "Use TV framing changed during Gaming");
       assert.ok(points[3].y - points[4].y > 5 && points[5].y - points[4].y > 5, "Top edge retains its curvature");

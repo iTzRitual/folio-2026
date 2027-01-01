@@ -150,7 +150,7 @@ class Gaming {
     const y = window.scrollY;
     try {
       const run: Session = {
-        canvas, onTV: this.onTV, boot: createBoot(canvas), focus: document.activeElement, y,
+        canvas, onTV: this.onTV, boot: createBoot(canvas, !this.onTV), focus: document.activeElement, y,
         offset: (y - scrollTimeline(innerHeight, this.overflow, false).desk) / innerHeight,
         progress: 0, ready: false, outcome: null,
         reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,

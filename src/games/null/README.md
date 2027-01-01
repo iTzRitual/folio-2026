@@ -1,6 +1,6 @@
 # NULL_
 
-Play the deckbuilder at [/null](http://localhost:3000/null) after `npm run dev`. To play in the portfolio, scroll to the workstation, choose **Use TV**, then select **Gaming** in the Dock. The terminal and game stay on the curved screen at the current TV framing. On a phone, use **Log in to CRT** first. Sessions opened from the portrait launcher keep their full touch layout. Both launchers use the same local run and settings on the same origin. Returning to the desktop leaves a brief optional status message.
+Play the deckbuilder at [/null](http://localhost:3000/null) after `npm run dev`. To play in the portfolio, scroll to the workstation, choose **Use TV**, then open **NULL_** on the desktop. The terminal and game stay on the curved screen at the current TV framing. On a phone, use **Log in to CRT** first. Sessions opened from the portrait launcher keep their full touch layout. Both launchers use the same local run and settings on the same origin. Returning to the desktop leaves a brief optional status message.
 
 ## First run
 
