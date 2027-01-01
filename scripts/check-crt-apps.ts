@@ -99,17 +99,15 @@ for (const section of DETAILS_SECTION_KEYS) {
 assert.equal(session.mail.body, "A + B\n\nCzy możemy?");
 assert.equal(musicPicks.artists.length, 5);
 assert.equal(musicPicks.songs.length, 5);
-for (const item of [...musicPicks.artists, ...musicPicks.songs, musicPicks.month]) {
+for (const item of [...musicPicks.artists, ...musicPicks.songs]) {
   assert.ok(existsSync("public" + item.cover), item.cover);
 }
-checkTargets(musicItems(null));
-for (let index = 0; index <= musicPicks.songs.length; index++) {
-  session.selectSong(index);
-  const items = session.items("music");
-  checkTargets(items);
-  assert.deepEqual(items.filter(item => item.href).map(item => new URL(item.href!).host),
-    ["www.youtube.com", "open.spotify.com", "music.apple.com"]);
-  session.selectSong(index);
-  assert.equal(session.song, null);
+checkTargets(musicItems);
+assert.equal(session.items("music").length, 15);
+for (const [index, song] of musicPicks.songs.entries()) {
+  const links = musicItems.filter(item => item.id.startsWith("song-" + index + "-"));
+  assert.deepEqual(links.map(item => item.href), [song.youtube, song.spotify, song.apple]);
+  assert.deepEqual(links.map(item => new URL(item.href).host), ["www.youtube.com", "open.spotify.com", "music.apple.com"]);
+  assert.ok(links.every(link => link.y === links[0].y && link.label.includes(song.title)));
 }
 console.log("PASS: CRT windows fit above the Dock, Finder and Safari open portfolio content, Mail preserves drafts and Music has artwork.");

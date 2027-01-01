@@ -108,8 +108,6 @@ export function AppControls({ app, session, focusRef, openSection, launch }: Pro
       <ol>{musicPicks.artists.map(artist => <li key={artist.name}>{artist.name}</li>)}</ol>
       <h3>Top 5 Songs</h3>
       <ol>{musicPicks.songs.map(song => <li key={song.title}>{song.title} by {song.artist}</li>)}</ol>
-      <h3>My Song of the Month</h3>
-      <p>{musicPicks.month.title} by {musicPicks.month.artist}</p>
     </>}
     {file && <div aria-live="polite">
       <h3>{file.label}</h3>
@@ -128,8 +126,7 @@ export function AppControls({ app, session, focusRef, openSection, launch }: Pro
         onFocus: () => { focusRef.current = { kind: "app", id: item.id }; },
       };
       if (item.href) return <a key={item.id} {...props} href={item.href} target="_blank" rel="noopener noreferrer">{item.label}</a>;
-      const pressed = app === "music" ? item.id === "song-" + session.song
-        : item.section && item.id.startsWith("section-") ? item.section === session.section
+      const pressed = item.section && item.id.startsWith("section-") ? item.section === session.section
         : item.folder && item.id !== "back" ? session.folder === item.folder : undefined;
       return <button key={item.id} {...props} type="button" aria-pressed={pressed} onClick={event => {
         const keyboard = event.currentTarget.matches(":focus-visible");
@@ -157,10 +154,6 @@ export function AppControls({ app, session, focusRef, openSection, launch }: Pro
           if (keyboard) pending.current = "sidebar-portfolio";
           session.openFolder("portfolio");
         } else if (item.app) launch(item.app);
-        if (app === "music") {
-          session.selectSong(Number(item.id.slice(5)));
-          if (keyboard && session.song !== null) pending.current = "youtube";
-        }
         if (item.id === "read") openSection(session.section, keyboard);
         if (item.folder && item.folder !== session.folder) {
           if (keyboard && (item.id.startsWith("file-") || item.id === "back")) pending.current = "file-" + item.folder.split(":")[0] + "-0";

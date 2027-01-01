@@ -56,20 +56,14 @@ export class AppSession {
   folder = finderHome;
   files = finderItems(this.folder);
   preview: Preview | null = null;
-  song: number | null = null;
 
   items(app: CanvasApp): readonly AppItem[] {
     switch (app) {
       case "finder": return this.preview?.controls ?? this.files;
-      case "music": return musicItems(this.song);
+      case "music": return musicItems;
       case "reader": return readerItems(this.section);
       case "mail": return mailItems;
     }
-  }
-
-  selectSong(index: number) {
-    this.song = this.song === index ? null : index;
-    this.version++;
   }
 
   view(file: DocumentFile, origin: string) {

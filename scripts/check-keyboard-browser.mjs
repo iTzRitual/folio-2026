@@ -183,10 +183,10 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
       await press("ArrowLeft", icon("music"));
       await press("Enter", close("music"));
       assert.equal(await evaluate("document.querySelectorAll('[data-crt-window=music] li').length"), 10);
-      await evaluate(`document.querySelector('${item("song-5")}').focus({ preventScroll: true })`);
-      await press("Enter", item("youtube"));
-      await press("Tab", item("spotify"));
-      await press("Tab", item("apple"));
+      await press("Tab", '[data-crt-window="music"] > button:nth-child(2)');
+      for (let song = 0; song < 5; song++) {
+        for (const service of ["youtube", "spotify", "apple"]) await press("Tab", item("song-" + song + "-" + service));
+      }
       await evaluate(`document.querySelector('${close("music")}').focus({ preventScroll: true })`);
       await press("Enter", icon("music"));
       await press("ArrowRight", icon("mail"));

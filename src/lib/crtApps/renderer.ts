@@ -170,7 +170,7 @@ export class AppRenderer {
           },
         });
         break;
-      case "music": drawMusic(ctx, { image, hover, focus, selected: session.song }); break;
+      case "music": drawMusic(ctx, { image, hover, focus }); break;
       case "reader": drawReader(ctx, { section: session.section, preview: this.progress, hover, focus, image, font: getFontFamily() }); break;
       case "mail": {
         const { maxScroll, scroll } = drawMail(ctx, mail);
