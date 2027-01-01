@@ -1019,6 +1019,7 @@ export function createDockRenderer({
 }
 
 export type ToolbarRenderer = {
+  dark?: boolean;
   canvas: HTMLCanvasElement;
   context: CanvasRenderingContext2D;
   texture: THREE.CanvasTexture;
@@ -1182,8 +1183,8 @@ function drawToolbarMenu(
   context.shadowColor = "rgba(0, 0, 0, 0.5)";
   context.shadowBlur = layout.height * 0.22;
   context.shadowOffsetY = layout.height * 0.1;
-  context.fillStyle = "rgba(65, 67, 62, 0.96)";
-  context.strokeStyle = "rgba(0, 0, 0, 0.9)";
+  context.fillStyle = renderer.dark ? "#333336f7" : "#f4f4f6f7";
+  context.strokeStyle = renderer.dark ? "#000b" : "#0003";
   context.lineWidth = Math.max(1, layout.height * 0.035);
   context.beginPath();
   context.roundRect(
@@ -1205,7 +1206,7 @@ function drawToolbarMenu(
     const itemY = menu.y + layout.menuPadding + index * layout.menuItemHeight;
 
     if (renderer.hoveredMenuItem === index) {
-      context.fillStyle = renderer.focus?.kind === "menu" ? "#1458b0" : "rgba(255, 255, 255, 0.14)";
+      context.fillStyle = "#0768d7";
       context.beginPath();
       context.roundRect(
         menu.x + layout.height * 0.12,
@@ -1217,7 +1218,7 @@ function drawToolbarMenu(
       context.fill();
     }
 
-    context.fillStyle = "#f4f4f6";
+    context.fillStyle = renderer.dark || renderer.hoveredMenuItem === index ? "#f4f4f6" : "#18181b";
     const iconSize = layout.menuItemHeight * 0.58;
     const labelX =
       menu.x + layout.height * 0.46 + (menuType === "go" ? iconSize + layout.height * 0.26 : 0);
@@ -1247,13 +1248,13 @@ function drawToolbarMenu(
 export function drawToolbar(renderer: ToolbarRenderer) {
   const { canvas, context, layout } = renderer;
   context.clearRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = "#3d4038";
+  context.fillStyle = renderer.dark ? "#28282b" : "#e8e8ec";
   context.fillRect(0, 0, canvas.width, layout.height);
   context.fillStyle = "rgba(255, 255, 255, 0.11)";
   context.fillRect(0, layout.height - Math.max(1, layout.height * 0.045), canvas.width, 1);
 
   context.textBaseline = "middle";
-  context.fillStyle = "#f4f4f5";
+  context.fillStyle = renderer.dark ? "#f4f4f5" : "#1d1d1f";
   context.font = `300 ${layout.fontSize}px Arial`;
   context.textAlign = "left";
   context.fillText("NM", layout.leftPadding, layout.height / 2 + layout.fontSize * 0.03);
@@ -1272,14 +1273,14 @@ export function drawToolbar(renderer: ToolbarRenderer) {
     dateX - context.measureText(renderer.timestamp).width - layout.itemGap - batteryWidth;
   const batteryY = (layout.height - batteryHeight) / 2;
   const batteryRadius = batteryHeight * 0.22;
-  context.fillStyle = "rgba(34, 37, 34, 0.92)";
+  context.fillStyle = renderer.dark ? "#222522eb" : "#dddde0";
   context.beginPath();
   context.roundRect(batteryX, batteryY, batteryWidth, batteryHeight, batteryRadius);
   context.fill();
-  context.strokeStyle = "rgba(236, 239, 238, 0.72)";
+  context.strokeStyle = renderer.dark ? "#ecefeeb8" : "#383838b8";
   context.lineWidth = Math.max(1, layout.height * 0.045);
   context.stroke();
-  context.fillStyle = "#f4f4f5";
+  context.fillStyle = renderer.dark ? "#f4f4f5" : "#1d1d1f";
   context.fillRect(
     batteryX + batteryWidth,
     (layout.height - batteryHeight * 0.4) / 2,
@@ -1320,6 +1321,7 @@ export function updateToolbarRenderer(
   status?: string,
   focus?: ToolbarFocus,
   showGameResult = true,
+  dark = true,
 ) {
   const timestamp = status ?? formatToolbarTimestamp(new Date());
   if (focus?.kind === "menu") renderer.menuType = focus.item === null ? null : focus.name;
@@ -1331,13 +1333,14 @@ export function updateToolbarRenderer(
   const hoveredMenuItem = focus?.kind === "menu" ? focus.item : hit?.type === "menu-item" ? hit.index : null;
 
   if (
-    renderer.timestamp === timestamp &&
+    renderer.dark === dark && renderer.timestamp === timestamp &&
     renderer.hoveredMenuItem === hoveredMenuItem &&
     renderer.focus === focus && renderer.showGameResult === showGameResult
   ) {
     return;
   }
 
+  renderer.dark = dark;
   renderer.timestamp = timestamp;
   renderer.focus = focus;
   renderer.showGameResult = showGameResult;

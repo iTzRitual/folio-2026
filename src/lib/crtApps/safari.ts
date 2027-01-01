@@ -1,3 +1,4 @@
+import { appearance } from "@/lib/crtAppearance";
 import {
   achievementsData, bioData, contactMessages, coursesData, educationData, experienceData, heroContent, projectsData, skillsData,
 } from "@/data/content";
@@ -73,11 +74,11 @@ export function readerText(section: DetailsSectionKey) {
 }
 
 const system = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-const ink = "#161617";
-const muted = "#45454b";
+
 
 export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView) {
   const { section, font } = view;
+  const { ink, muted, selected: highlight, buttonText } = appearance(ctx);
   const active = (id: string) => view.hover === id || view.focus === id;
   const box = ({ x, y, width, height }: Box, color: string, radius = 14) => {
     ctx.fillStyle = color;
@@ -127,7 +128,7 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView) {
     ctx.restore();
   };
   ctx.save();
-  ctx.fillStyle = "#efeeee";
+  ctx.fillStyle = appearance(ctx).paper;
   ctx.fillRect(0, 0, 1040, 644);
   ctx.textBaseline = "middle";
   if (view.phone) {
@@ -138,16 +139,16 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView) {
     write("Open section ↗", 573, 66, 38, false, "white", system);
     for (const item of phoneMenu) {
       const current = item.section === section;
-      if (current) box(item, ink, 21);
+      if (current) box(item, highlight, 21);
       ctx.font = "500 36px " + system;
-      ctx.fillStyle = current ? "white" : ink;
+      ctx.fillStyle = current ? buttonText : ink;
       ctx.fillText(item.label, 42, item.y + 44, item.width - 36);
     }
     articles[section].rows.forEach((row, i) => {
       const r = phoneRow(section, i);
       const y = r.y + r.height / 2;
-      if (row.href && active("row-" + i)) box(r, "#fff");
-      if (i) box({ ...r, height: 2 }, "#0002");
+      if (row.href && active("row-" + i)) box(r, appearance(ctx).elevated);
+      if (i) box({ ...r, height: 2 }, appearance(ctx).divider);
       const cover = row.image && section !== "projects";
       if (cover) picture(row.image, 412, y - 45, 90, 90, 15);
       if (section === "projects") picture(row.image, 412, y - 39, 139, 78, 10);
@@ -168,19 +169,19 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView) {
     return;
   }
   const bar = ctx.createLinearGradient(0, 0, 0, 68);
-  bar.addColorStop(0, "#fafafa");
-  bar.addColorStop(1, "#dedfe2");
+  bar.addColorStop(0, appearance(ctx).chrome);
+  bar.addColorStop(1, appearance(ctx).chromeEnd);
   ctx.fillStyle = bar;
   ctx.fillRect(0, 0, 1040, 68);
-  ctx.fillStyle = "#0002";
+  ctx.fillStyle = appearance(ctx).divider;
   ctx.fillRect(0, 67, 1040, 1);
-  box({ x: 244, y: 12, width: 532, height: 44 }, "#ffffffce", 22);
+  box({ x: 244, y: 12, width: 532, height: 44 }, appearance(ctx).elevated, 22);
   for (const [i, id] of ["previous", "next"].entries()) {
     const x = 139 + i * 48;
     const dir = i ? 1 : -1;
     const index = DETAILS_SECTION_KEYS.indexOf(section) + dir;
-    if (active(id)) box({ x: x - 22, y: 12, width: 44, height: 44 }, "#0001", 22);
-    ctx.strokeStyle = DETAILS_SECTION_KEYS[index] ? ink : "#0003";
+    if (active(id)) box({ x: x - 22, y: 12, width: 44, height: 44 }, appearance(ctx).hover, 22);
+    ctx.strokeStyle = DETAILS_SECTION_KEYS[index] ? ink : appearance(ctx).divider;
     ctx.lineWidth = 3;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -192,7 +193,7 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView) {
   }
   ctx.textAlign = "center";
   write("Folio 2026  /  " + DETAILS_SECTION_HEADINGS[section], 510, 34, 20, false, ink, system);
-  box(open, active("read") ? "#0075ea" : "#ffffffd8", 24);
+  box(open, active("read") ? "#0075ea" : appearance(ctx).elevated, 24);
   write("Open section ↗", 916, 34, 21, false, active("read") ? "#fff" : ink, system);
   ctx.textAlign = "left";
   const [first, last] = heroContent.title.split(" ");
@@ -200,14 +201,14 @@ export function drawReader(ctx: CanvasRenderingContext2D, view: ReaderView) {
   write(last, 39, 169, 39, true);
   for (const item of navigation) {
     const selected = section === item.section;
-    if (selected || active(item.id)) box(item, selected ? ink : "#0001", 13);
-    write(item.label, 42, item.y + 26, 25, false, selected ? "white" : ink);
+    if (selected || active(item.id)) box(item, selected ? highlight : appearance(ctx).hover, 13);
+    write(item.label, 42, item.y + 26, 25, false, selected ? buttonText : ink);
   }
   write(DETAILS_SECTION_HEADINGS[section], 327, 118, 38);
   articles[section].rows.forEach((row, i) => {
     const r = rowRect(section, i);
     const y = r.y;
-    if (row.href && active("row-" + i)) box(r, "#fff");
+    if (row.href && active("row-" + i)) box(r, appearance(ctx).elevated);
     if (row.href) write("↗", 965, y + (section === "projects" ? 45 : 26), 24, false, ink, system);
     if (row.date) {
       ctx.textAlign = "right";

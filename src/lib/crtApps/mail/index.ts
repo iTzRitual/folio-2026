@@ -1,3 +1,4 @@
+import { appearance } from "@/lib/crtAppearance";
 export type MailView = {
   to: string;
   subject: string;
@@ -35,10 +36,6 @@ const footerTop = mailRects.body.y + mailRects.body.height;
 const subjectCenter = mailRects.subject.y + mailRects.subject.height / 2;
 const font = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 const inputFont = `400 24px ${font}`;
-const ink = "#1d1d1f";
-const secondary = "#696970";
-const blue = "#007aff";
-const red = "#c42922";
 const layouts = new WeakMap<CanvasRenderingContext2D, BodyLayout>();
 
 function clamp(value: number, min: number, max: number) {
@@ -171,13 +168,13 @@ export function mailIndexAt(
 
 function drawToolbar(ctx: CanvasRenderingContext2D, view: MailView) {
   const bar = ctx.createLinearGradient(0, 0, 0, 68);
-  bar.addColorStop(0, "#ffffff");
-  bar.addColorStop(1, "#f8f9fa");
+  bar.addColorStop(0, appearance(ctx).chrome);
+  bar.addColorStop(1, appearance(ctx).elevated);
   ctx.fillStyle = bar;
   ctx.fillRect(0, 0, width, 68);
-  ctx.fillStyle = "#e1e2e5";
+  ctx.fillStyle = appearance(ctx).line;
   ctx.fillRect(0, 68, width, 1);
-  ctx.fillStyle = ink;
+  ctx.fillStyle = appearance(ctx).ink;
   ctx.font = `600 26px ${font}`;
   ctx.textAlign = "center";
   ctx.fillText("New Message", width / 2, 43);
@@ -217,7 +214,7 @@ function drawToolbar(ctx: CanvasRenderingContext2D, view: MailView) {
 
 function drawHeaders(ctx: CanvasRenderingContext2D, view: MailView) {
   ctx.font = inputFont;
-  ctx.fillStyle = secondary;
+  ctx.fillStyle = appearance(ctx).secondary;
   ctx.fillText("To:", inset, 107);
   const x = inset + ctx.measureText("To:").width + 14;
   const name = "Natan Mokrzycki";
@@ -225,17 +222,17 @@ function drawHeaders(ctx: CanvasRenderingContext2D, view: MailView) {
   const nameWidth = ctx.measureText(name).width;
   const tag = new Path2D();
   tag.roundRect(x, 81, nameWidth + 22, 36, 7);
-  ctx.fillStyle = "#deeeff";
+  ctx.fillStyle = appearance(ctx).focus;
   ctx.fill(tag);
-  ctx.fillStyle = "#075da8";
+  ctx.fillStyle = appearance(ctx).accent;
   ctx.fillText(name, x + 11, 107);
   ctx.font = `400 23px ${font}`;
-  ctx.fillStyle = secondary;
+  ctx.fillStyle = appearance(ctx).secondary;
   ctx.fillText(view.to, x + nameWidth + 36, 107);
   ctx.font = inputFont;
-  ctx.fillStyle = view.error === "subject" ? red : secondary;
+  ctx.fillStyle = view.error === "subject" ? appearance(ctx).red : appearance(ctx).secondary;
   ctx.fillText("Subject:", inset, subjectCenter + 8);
-  ctx.fillStyle = "#dcdde0";
+  ctx.fillStyle = appearance(ctx).line;
   ctx.fillRect(inset, mailRects.subject.y, width - 2 * inset, 1.5);
   ctx.fillRect(inset, mailRects.body.y, width - 2 * inset, 1.5);
 }
@@ -258,29 +255,29 @@ function drawLine(
     if ((from < line.end || includesBreak) && to > line.start) {
       const left = at(from);
       const right = to > line.end ? width - inset : at(to);
-      ctx.fillStyle = "#b5d7ff";
+      ctx.fillStyle = appearance(ctx).selection;
       ctx.fillRect(left, center - lineHeight / 2, right - left, lineHeight);
     }
   }
   if (view[field]) {
-    ctx.fillStyle = ink;
+    ctx.fillStyle = appearance(ctx).ink;
     ctx.fillText(text, x, center + 8);
   } else {
-    ctx.fillStyle = view.error === field ? red : view.hover === field ? secondary : "#85858d";
+    ctx.fillStyle = view.error === field ? appearance(ctx).red : view.hover === field ? appearance(ctx).secondary : appearance(ctx).muted;
     ctx.fillText(field === "subject" ? "Required" : "Write your message…", x + 2, center + 8);
   }
   if (hasCaret && view.focus === field && view.caret && view.start === view.end) {
     const caret = new Path2D();
     caret.roundRect(at(view.end) - 1.5, center - 15, 3, 30, 1.5);
-    ctx.fillStyle = blue;
+    ctx.fillStyle = appearance(ctx).accent;
     ctx.fill(caret);
   }
 }
 
 function fadeEdge(ctx: CanvasRenderingContext2D, x: number, y: number, dx: number, dy: number) {
   const fade = ctx.createLinearGradient(x, y, x + dx, y + dy);
-  fade.addColorStop(0, "#fff");
-  fade.addColorStop(0.25, "#fff");
+  fade.addColorStop(0, appearance(ctx).surface);
+  fade.addColorStop(0.25, appearance(ctx).surface);
   fade.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = fade;
   ctx.fillRect(x, y, dx || width, dy || lineHeight);
@@ -327,9 +324,9 @@ function drawFields(ctx: CanvasRenderingContext2D, view: MailView, layout: BodyL
 }
 
 function drawFooter(ctx: CanvasRenderingContext2D, view: MailView) {
-  ctx.fillStyle = "#f6f7f8";
+  ctx.fillStyle = appearance(ctx).strip;
   ctx.fillRect(0, footerTop, width, 56);
-  ctx.fillStyle = "#dddfe2";
+  ctx.fillStyle = appearance(ctx).line;
   ctx.fillRect(0, footerTop, width, 1);
   const envelope = new Path2D();
   envelope.roundRect(inset, 608, 26, 18, 4);
@@ -337,14 +334,14 @@ function drawFooter(ctx: CanvasRenderingContext2D, view: MailView) {
   envelope.lineTo(inset + 13, 619);
   envelope.lineTo(inset + 25, 610);
   ctx.lineWidth = 2;
-  ctx.strokeStyle = secondary;
+  ctx.strokeStyle = appearance(ctx).secondary;
   ctx.stroke(envelope);
   ctx.font = `400 21px ${font}`;
-  ctx.fillStyle = secondary;
+  ctx.fillStyle = appearance(ctx).secondary;
   ctx.fillText("Opens a draft in your mail app.", inset + 39, 624);
   ctx.textAlign = "right";
   if (view.error) {
-    ctx.fillStyle = red;
+    ctx.fillStyle = appearance(ctx).red;
     ctx.font = `500 21px ${font}`;
     ctx.fillText(view.error === "subject" ? "Enter a subject." : "Enter a message.", width - inset, 624);
   } else if (!view.subject.trim() || !view.body.trim()) {
@@ -362,13 +359,13 @@ export function drawMail(ctx: CanvasRenderingContext2D, view: MailView, phone = 
   setType(ctx, phone);
   const layout = bodyLayout(ctx, view.body, phone);
   const scroll = clamp(view.scroll, 0, layout.maxScroll);
-  ctx.fillStyle = "#fff";
+  ctx.fillStyle = appearance(ctx).surface;
   ctx.fillRect(0, 0, width, phone ? 780 : 644);
   if (phone) {
     ctx.font = `600 43px ${font}`;
-    ctx.fillStyle = ink;
+    ctx.fillStyle = appearance(ctx).ink;
     ctx.fillText("New Message", 48, 80);
-    ctx.fillStyle = blue;
+    ctx.fillStyle = "#0071df";
     const { x, y, width: w, height } = phoneMailRects.send;
     ctx.beginPath();
     ctx.roundRect(x, y, w, height, 50);
@@ -377,17 +374,17 @@ export function drawMail(ctx: CanvasRenderingContext2D, view: MailView, phone = 
     ctx.font = `550 39px ${font}`;
     ctx.fillText("Open Draft ↗", x + 32, 80);
     ctx.font = `400 35px ${font}`;
-    ctx.fillStyle = secondary;
+    ctx.fillStyle = appearance(ctx).secondary;
     ctx.fillText("To:  " + view.to, 36, 153);
-    ctx.fillStyle = "#dcdde0";
+    ctx.fillStyle = appearance(ctx).line;
     ctx.fillRect(32, 178, 976, 2);
     ctx.fillRect(32, 286, 976, 2);
     setType(ctx, true);
-    ctx.fillStyle = view.error === "subject" ? red : secondary;
+    ctx.fillStyle = view.error === "subject" ? appearance(ctx).red : appearance(ctx).secondary;
     ctx.fillText("Subject:", inset, subjectCenter + phoneOffset + 8);
     ctx.translate(0, phoneOffset);
     drawFields(ctx, view, layout, scroll);
-    ctx.fillStyle = view.error ? red : secondary;
+    ctx.fillStyle = view.error ? appearance(ctx).red : appearance(ctx).secondary;
     ctx.font = `400 34px ${font}`;
     ctx.fillText(view.error ? "Enter a " + (view.error === "subject" ? "subject." : "message.") : "Opens a draft in your mail app.", 36, 646);
     ctx.restore();

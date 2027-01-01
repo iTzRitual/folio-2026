@@ -56,6 +56,7 @@ type EditorMetrics = {
 };
 
 export type VSCodeRenderer = {
+  dark?: boolean;
   focus?: EditorTarget;
   canvas: HTMLCanvasElement;
   context: CanvasRenderingContext2D;
@@ -260,6 +261,24 @@ function fitText(
   return `${text.slice(0, low)}…`;
 }
 
+const lightTokens: Record<string, string> = {
+  "#161616": "#eeeeef", "#181818": "#f3f3f3", "#1e1e1e": "#ffffff", "#252526": "#f7f7f7",
+  "#2a2a2a": "#cccccc", "#2a2d2e": "#e8e8e8", "#2b2b2b": "#dddddd", "#303030": "#d8d8d8",
+  "#37373d": "#cce8ff", "#4ec9b0": "#267f99", "#519aba": "#1364a0", "#65bfff": "#005aa1",
+  "#6a9955": "#008000", "#75beff": "#0359ad", "#858585": "#6b6b6b", "#9d9d9d": "#555555",
+  "#9da2a6": "#484848", "#a5a5a5": "#4c4c4c", "#a6a6a6": "#444444", "#a7a7a7": "#505050",
+  "#b5cea8": "#098658", "#bbbbbb": "#555555", "#c4c4c4": "#454545", "#c586c0": "#af00db",
+  "#cccccc": "#333333", "#ce9178": "#a31515", "#d4d4d4": "#171717", "#d7ba7d": "#975500",
+  "#d7d7d7": "#333333", "#dcdcaa": "#795e26", "#ddd": "#333333", "#e8d44d": "#8f6700",
+  "#efefef": "#151515", "#ffffff": "#111111",
+};
+
+const lightEditors = new WeakSet<CanvasRenderingContext2D>();
+
+function editorColor(context: CanvasRenderingContext2D, color: string) {
+  return lightEditors.has(context) ? lightTokens[color] ?? color : color;
+}
+
 function fileColor(name: string) {
   const extension = name.split(".").pop()?.toLowerCase();
 
@@ -296,9 +315,9 @@ function drawTrafficLights(renderer: VSCodeRenderer) {
 
 function drawChrome(renderer: VSCodeRenderer) {
   const { context, layout } = renderer;
-  context.fillStyle = "#181818";
+  context.fillStyle = editorColor(context, "#181818");
   context.fillRect(layout.x, layout.y, layout.width, layout.chromeHeight);
-  context.fillStyle = "#2a2a2a";
+  context.fillStyle = editorColor(context, "#2a2a2a");
   context.fillRect(
     layout.x,
     layout.y + layout.chromeHeight - Math.max(1, layout.chromeHeight * 0.018),
@@ -309,7 +328,7 @@ function drawChrome(renderer: VSCodeRenderer) {
 
   const fontSize = layout.chromeHeight * 0.27;
   context.font = `500 ${fontSize}px Arial`;
-  context.fillStyle = "#a6a6a6";
+  context.fillStyle = editorColor(context, "#a6a6a6");
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillText(
@@ -326,7 +345,7 @@ function drawChevron(
   size: number,
   expanded: boolean,
 ) {
-  context.strokeStyle = "#a7a7a7";
+  context.strokeStyle = editorColor(context, "#a7a7a7");
   context.lineWidth = Math.max(1, size * 0.14);
   context.lineCap = "round";
   context.lineJoin = "round";
@@ -351,7 +370,7 @@ function drawFolder(
   y: number,
   size: number,
 ) {
-  context.strokeStyle = "#c4c4c4";
+  context.strokeStyle = editorColor(context, "#c4c4c4");
   context.lineWidth = Math.max(1, size * 0.09);
   context.beginPath();
   context.roundRect(x, y - size * 0.32, size * 0.9, size * 0.64, size * 0.1);
@@ -368,7 +387,7 @@ function drawFileBadge(
   const extension = node.name.includes(".")
     ? node.name.split(".").pop()?.slice(0, 2).toUpperCase()
     : "•";
-  context.fillStyle = fileColor(node.name);
+  context.fillStyle = editorColor(context, fileColor(node.name));
   context.font = `700 ${size * 0.58}px Arial`;
   context.textAlign = "center";
   context.textBaseline = "middle";
@@ -517,14 +536,14 @@ function clampTreeScroll(renderer: VSCodeRenderer, metrics: EditorMetrics) {
 function drawSidebar(renderer: VSCodeRenderer, metrics: EditorMetrics) {
   const { context } = renderer;
   const sidebarRight = metrics.sidebarX + metrics.sidebarWidth;
-  context.fillStyle = "#181818";
+  context.fillStyle = editorColor(context, "#181818");
   context.fillRect(
     metrics.sidebarX,
     metrics.contentTop,
     metrics.sidebarWidth,
     metrics.contentBottom - metrics.contentTop,
   );
-  context.fillStyle = "#2b2b2b";
+  context.fillStyle = editorColor(context, "#2b2b2b");
   context.fillRect(sidebarRight - 1, metrics.contentTop, 1, metrics.contentBottom - metrics.contentTop);
 
   const labelX = metrics.sidebarX + metrics.treePadding;
@@ -532,10 +551,10 @@ function drawSidebar(renderer: VSCodeRenderer, metrics: EditorMetrics) {
     const labelY = metrics.contentTop + metrics.panelHeaderHeight * 0.32;
     context.textAlign = "left";
     context.textBaseline = "middle";
-    context.fillStyle = "#bbbbbb";
+    context.fillStyle = editorColor(context, "#bbbbbb");
     context.font = `500 ${metrics.treeFontSize * 0.82}px Arial`;
     context.fillText("FILES", labelX, labelY);
-    context.fillStyle = "#d7d7d7";
+    context.fillStyle = editorColor(context, "#d7d7d7");
     context.font = `700 ${metrics.treeFontSize * 0.9}px Arial`;
     context.fillText("FOLIO-2026", labelX, labelY + metrics.treeFontSize * 1.55);
   }
@@ -571,7 +590,7 @@ function drawSidebar(renderer: VSCodeRenderer, metrics: EditorMetrics) {
     const hovered = row.node.path === renderer.hoveredPath;
 
     if (selected || hovered) {
-      context.fillStyle = selected ? "#37373d" : "#2a2d2e";
+      context.fillStyle = editorColor(context, selected ? "#37373d" : "#2a2d2e");
       context.fillRect(
         metrics.sidebarX,
         y,
@@ -604,7 +623,7 @@ function drawSidebar(renderer: VSCodeRenderer, metrics: EditorMetrics) {
 
     const labelX = iconX + iconSize * (renderer.layout.compact ? 2.65 : 2.15);
     const maxLabelWidth = sidebarRight - labelX - metrics.treePadding;
-    context.fillStyle = selected ? "#ffffff" : "#cccccc";
+    context.fillStyle = editorColor(context, selected ? "#ffffff" : "#cccccc");
     context.font = `400 ${metrics.treeFontSize}px Arial`;
     context.textAlign = "left";
     context.textBaseline = "middle";
@@ -622,7 +641,7 @@ function drawSidebar(renderer: VSCodeRenderer, metrics: EditorMetrics) {
   if (treeScrollbar) drawScrollbar(renderer, treeScrollbar);
 
   if (renderer.loadState !== "ready") {
-    context.fillStyle = "#9d9d9d";
+    context.fillStyle = editorColor(context, "#9d9d9d");
     context.font = `400 ${metrics.treeFontSize}px Arial`;
     context.textAlign = "left";
     context.fillText(
@@ -662,19 +681,19 @@ function drawCodeLine(
 
   for (const match of expandedLine.matchAll(tokenPattern)) {
     const plain = expandedLine.slice(cursor, match.index);
-    context.fillStyle = "#d4d4d4";
+    context.fillStyle = editorColor(context, "#d4d4d4");
     context.fillText(plain, drawX, y);
     drawX += context.measureText(plain).width;
 
     const token = match[0];
-    context.fillStyle = tokenColor(token);
+    context.fillStyle = editorColor(context, tokenColor(token));
     context.fillText(token, drawX, y);
     drawX += context.measureText(token).width;
     cursor = (match.index ?? 0) + token.length;
   }
 
   const tail = expandedLine.slice(cursor);
-  context.fillStyle = "#d4d4d4";
+  context.fillStyle = editorColor(context, "#d4d4d4");
   context.fillText(tail, drawX, y);
 }
 
@@ -702,16 +721,16 @@ function clampEditorScroll(
 
 function drawEditor(renderer: VSCodeRenderer, metrics: EditorMetrics) {
   const { context } = renderer;
-  context.fillStyle = "#1e1e1e";
+  context.fillStyle = editorColor(context, "#1e1e1e");
   context.fillRect(
     metrics.editorX,
     metrics.contentTop,
     metrics.editorWidth,
     metrics.contentBottom - metrics.contentTop,
   );
-  context.fillStyle = "#181818";
+  context.fillStyle = editorColor(context, "#181818");
   context.fillRect(metrics.editorX, metrics.contentTop, metrics.editorWidth, metrics.tabHeight);
-  context.fillStyle = "#2b2b2b";
+  context.fillStyle = editorColor(context, "#2b2b2b");
   context.fillRect(
     metrics.editorX,
     metrics.contentTop + metrics.tabHeight - 1,
@@ -724,7 +743,7 @@ function drawEditor(renderer: VSCodeRenderer, metrics: EditorMetrics) {
     : null;
 
   if (!selected?.file) {
-    context.fillStyle = "#252526";
+    context.fillStyle = editorColor(context, "#252526");
     context.font = `600 ${metrics.codeFontSize * 1.2}px Arial`;
     context.textAlign = "center";
     context.textBaseline = "middle";
@@ -740,11 +759,11 @@ function drawEditor(renderer: VSCodeRenderer, metrics: EditorMetrics) {
     metrics.editorWidth * 0.34,
     Math.max(metrics.tabHeight * 3.4, selected.name.length * metrics.codeFontSize * 0.72),
   );
-  context.fillStyle = "#1e1e1e";
+  context.fillStyle = editorColor(context, "#1e1e1e");
   context.fillRect(metrics.editorX, metrics.contentTop, tabWidth, metrics.tabHeight);
-  context.fillStyle = "#007acc";
+  context.fillStyle = editorColor(context, "#007acc");
   context.fillRect(metrics.editorX, metrics.contentTop, tabWidth, Math.max(2, metrics.tabHeight * 0.045));
-  context.fillStyle = fileColor(selected.name);
+  context.fillStyle = editorColor(context, fileColor(selected.name));
   context.beginPath();
   context.arc(
     metrics.editorX + metrics.codePadding,
@@ -754,7 +773,7 @@ function drawEditor(renderer: VSCodeRenderer, metrics: EditorMetrics) {
     Math.PI * 2,
   );
   context.fill();
-  context.fillStyle = "#d7d7d7";
+  context.fillStyle = editorColor(context, "#d7d7d7");
   context.font = `400 ${metrics.codeFontSize}px Arial`;
   context.textAlign = "left";
   context.textBaseline = "middle";
@@ -768,14 +787,14 @@ function drawEditor(renderer: VSCodeRenderer, metrics: EditorMetrics) {
     metrics.contentTop + metrics.tabHeight / 2,
   );
 
-  context.fillStyle = "#1e1e1e";
+  context.fillStyle = editorColor(context, "#1e1e1e");
   context.fillRect(
     metrics.editorX,
     metrics.contentTop + metrics.tabHeight,
     metrics.editorWidth,
     metrics.breadcrumbHeight,
   );
-  context.fillStyle = "#a5a5a5";
+  context.fillStyle = editorColor(context, "#a5a5a5");
   context.font = `400 ${metrics.codeFontSize * 0.9}px Arial`;
   context.fillText(
     selected.path.split("/").join("  ›  "),
@@ -829,7 +848,7 @@ function drawSource(renderer: VSCodeRenderer, metrics: EditorMetrics, file: Sour
     metrics.codeBottom - metrics.codeTop,
   );
   context.clip();
-  context.fillStyle = "#1e1e1e";
+  context.fillStyle = editorColor(context, "#1e1e1e");
   context.fillRect(
     metrics.editorX,
     metrics.codeTop,
@@ -859,7 +878,7 @@ function drawSource(renderer: VSCodeRenderer, metrics: EditorMetrics, file: Sour
       (lineIndex - firstLine) * metrics.codeLineHeight -
       lineOffset +
       metrics.codeLineHeight / 2;
-    context.fillStyle = "#858585";
+    context.fillStyle = editorColor(context, "#858585");
     context.textAlign = "right";
     context.fillText(
       rows?.numbers[lineIndex] ?? String(lineIndex + 1),
@@ -889,32 +908,32 @@ function drawMobileEditor(renderer: VSCodeRenderer, metrics: EditorMetrics) {
   const { x, y, width, height, chromeHeight } = layout;
   const font = metrics.codeFontSize;
   const cy = y + chromeHeight / 2;
-  context.fillStyle = "#1e1e1e";
+  context.fillStyle = editorColor(context, "#1e1e1e");
   context.fillRect(x, y, width, height);
   if (showFiles) drawSidebar(renderer, metrics);
   else if (file) drawSource(renderer, metrics, file);
   else {
     context.font = `500 ${font}px Arial`;
     context.textAlign = "center";
-    context.fillStyle = "#ddd";
+    context.fillStyle = editorColor(context, "#ddd");
     context.fillText(renderer.loadState === "error" ? "Project unavailable" : "Loading files…", x + width / 2, y + height / 2);
   }
 
-  context.fillStyle = "#161616";
+  context.fillStyle = editorColor(context, "#161616");
   context.fillRect(x, y, width, chromeHeight);
-  context.fillStyle = "#007acc";
+  context.fillStyle = editorColor(context, "#007acc");
   context.fillRect(x, metrics.contentTop - font * .16, width, font * .16);
-  context.fillStyle = "#65bfff";
+  context.fillStyle = editorColor(context, "#65bfff");
   context.font = `600 ${font * 1.08}px Arial`;
   context.textAlign = "left";
   context.textBaseline = "middle";
   context.fillText(showFiles ? "‹ Code" : "Files", x + font * 1.05, cy);
-  context.fillStyle = "#efefef";
+  context.fillStyle = editorColor(context, "#efefef");
   context.textAlign = "center";
   const name = showFiles ? "FOLIO-2026" : file?.path.split("/").pop() ?? "Visual Studio Code";
   context.fillText(fitText(context, name, width * .54), x + width / 2, cy);
   const closeX = x + width - chromeHeight * .64;
-  context.strokeStyle = "#efefef";
+  context.strokeStyle = editorColor(context, "#efefef");
   context.lineWidth = font * .16;
   context.lineCap = "round";
   context.beginPath();
@@ -928,6 +947,8 @@ function drawMobileEditor(renderer: VSCodeRenderer, metrics: EditorMetrics) {
 
 export function drawVSCodeRenderer(renderer: VSCodeRenderer) {
   const { context, canvas, layout } = renderer;
+  if (renderer.dark === false) lightEditors.add(context);
+  else lightEditors.delete(context);
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.save();
   context.beginPath();
@@ -955,7 +976,7 @@ export function drawVSCodeRenderer(renderer: VSCodeRenderer) {
       metrics.contentBottom - metrics.contentTop - stroke * 2, stroke * 2, stroke);
   }
   context.restore();
-  context.strokeStyle = "#303030";
+  context.strokeStyle = editorColor(context, "#303030");
   context.lineWidth = Math.max(1, layout.chromeHeight * 0.024);
   context.beginPath();
   context.roundRect(

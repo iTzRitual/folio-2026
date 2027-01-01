@@ -39,6 +39,7 @@ import {
   type WindowAppId,
 } from "@/lib/workstationDesktop";
 import {
+  drawVSCodeRenderer,
   handleVSCodeClick,
   handleVSCodeWheel,
   restoreVSCodeSession,
@@ -1093,7 +1094,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     const toolbarRenderer = capture.desktop?.toolbar;
     if (toolbarRenderer) {
       updateToolbarRenderer(toolbarRenderer, pointerX, pointerY, gaming.status,
-        activeFocus?.kind === "menu" || activeFocus?.kind === "safari" ? activeFocus : undefined, gaming.resultsEnabled);
+        activeFocus?.kind === "menu" || activeFocus?.kind === "safari" ? activeFocus : undefined, gaming.resultsEnabled, theme === "Dark");
     }
     const game = activeFocus?.kind === "game" ? activeFocus.id :
       !desktopController.activeApp && !toolbarRenderer?.menuType && pageUv && !activeFocus
@@ -1107,12 +1108,16 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     if (appMaterialRef.current && layer) {
       const shown = desktopController.runtimes[layer].state === "open" && !toolbarRenderer?.menuType;
       const activeMap = isCanvasApp(layer)
-        ? capture.desktop.apps.render(layer, shown ? pointerX : null, shown ? pointerY : null, activeFocus)
+        ? capture.desktop.apps.render(layer, shown ? pointerX : null, shown ? pointerY : null, activeFocus, theme === "Dark")
         : capture.desktop.vscode.texture;
       appMaterialRef.current.uniforms.u_texture.value = activeMap;
     }
     const vscodeRenderer = capture.desktop?.vscode;
     if (vscodeRenderer) {
+      if (layer === "vscode" && vscodeRenderer.dark !== (theme === "Dark")) {
+        vscodeRenderer.dark = theme === "Dark";
+        drawVSCodeRenderer(vscodeRenderer);
+      }
       updateVSCodeHover(
         vscodeRenderer,
         desktopController.activeApp === "vscode" && !activeFocus ? pointerX : null,

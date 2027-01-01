@@ -1,3 +1,4 @@
+import { appearance } from "@/lib/crtAppearance";
 import type { AppItem } from "../items";
 import type { DocumentFile } from "./files";
 import { drawSymbol } from "./icons";
@@ -55,8 +56,8 @@ export function drawPreview(ctx: CanvasRenderingContext2D, preview: Preview, ima
   hover: string | null, focus: string | null, phone = false) {
   const { file, bitmap, page, count, zoom } = preview;
   const dark = file.kind === "Image";
-  const ink = "#222225";
-  ctx.fillStyle = "#f6f6f8";
+  const { ink, elevated, surface } = appearance(ctx);
+  ctx.fillStyle = appearance(ctx).strip;
   ctx.fillRect(0, 0, 1040, 644);
   ctx.textBaseline = "middle";
   const text = (value: string, x: number, y: number, size: number, weight = 450, color = ink, max = 980) => {
@@ -72,12 +73,12 @@ export function drawPreview(ctx: CanvasRenderingContext2D, preview: Preview, ima
   if (phone && file.kind !== "PDF document") text(file.label, 423, center, 39, 600, ink, 510);
   for (const item of preview.buttons(phone)) {
     const { id, x, y, width, height } = item;
-    ctx.fillStyle = hover === id ? "#dddde3" : "#fff";
+    ctx.fillStyle = hover === id ? appearance(ctx).selection : elevated;
     ctx.beginPath();
     ctx.roundRect(x, y, width, height, 25);
     ctx.fill();
     ctx.lineWidth = focus === id ? 3 : 1;
-    ctx.strokeStyle = focus === id ? "#087bee" : "#0002";
+    ctx.strokeStyle = focus === id ? "#087bee" : appearance(ctx).divider;
     ctx.stroke();
     if (id === "back" || id.endsWith("-page")) {
       ctx.save();
@@ -87,14 +88,14 @@ export function drawPreview(ctx: CanvasRenderingContext2D, preview: Preview, ima
       ctx.restore();
     } else {
       const label = phone && id === "external" && file.kind !== "PDF document" ? "Open ↗" : item.label;
-      text(label, x + width / 2, center, phone ? 35 : 21, 540, id === "external" ? "#0065c9" : ink, width - 12);
+      text(label, x + width / 2, center, phone ? 35 : 21, 540, id === "external" ? appearance(ctx).accent : ink, width - 12);
     }
   }
   ctx.beginPath();
   if (phone) ctx.translate(0, 62);
   ctx.rect(0, 68, 1040, phone ? 650 : 576);
   ctx.clip();
-  ctx.fillStyle = dark ? "#1e1e20" : file.kind === "Markdown" ? "#fff" : "#d7d7dc";
+  ctx.fillStyle = dark ? "#1e1e20" : file.kind === "Markdown" ? surface : appearance(ctx).line;
   ctx.fill();
   if (file.kind === "Markdown") {
     const { title, role, year, lede, body, stack } = file.project;
@@ -102,7 +103,7 @@ export function drawPreview(ctx: CanvasRenderingContext2D, preview: Preview, ima
     ctx.translate(0, -preview.offset);
     ctx.textAlign = "left";
     text(title, 54, 128, 40, 660);
-    text(role + "  ·  " + year + "  ·  " + stack, 54, 179, phone ? 30 : 22, 500, "#62626b", 928);
+    text(role + "  ·  " + year + "  ·  " + stack, 54, 179, phone ? 30 : 22, 500, appearance(ctx).muted, 928);
     let y = 235;
     for (const paragraph of [lede, ...body]) {
       const weight = paragraph === lede ? 600 : 400;

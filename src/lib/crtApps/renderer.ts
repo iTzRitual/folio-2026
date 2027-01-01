@@ -1,3 +1,4 @@
+import { appearance, setAppearance } from "@/lib/crtAppearance";
 import { CanvasTexture, LinearFilter, SRGBColorSpace } from "three";
 import { CRT_APPS as C } from "@/config/crtApps";
 import { focusFrame, focusWindowControl, type DesktopFocus } from "../desktopFocus";
@@ -105,10 +106,11 @@ export class AppRenderer {
     return true;
   }
 
-  render(app: CanvasApp, x: number | null, y: number | null, keyboard: DesktopFocus | null) {
+  render(app: CanvasApp, x: number | null, y: number | null, keyboard: DesktopFocus | null, dark = false) {
     this.prepare(app);
     const ctx = this.ctx;
     if (!ctx || !this.map) return null;
+    if (setAppearance(ctx, dark)) this.dirty = true;
     const focus = keyboard?.kind === "app" ? keyboard.id : null;
     const hover = x === null || y === null ? null : this.hit(x, y);
     const mail = this.session.mail;
@@ -152,7 +154,7 @@ export class AppRenderer {
     ctx.shadowColor = "#0006";
     ctx.shadowBlur = layout.scale * 20;
     ctx.shadowOffsetY = layout.scale * 7;
-    ctx.fillStyle = "#efefef";
+    ctx.fillStyle = appearance(ctx).sidebar;
     ctx.fill();
     ctx.shadowColor = "transparent";
     ctx.shadowBlur = ctx.shadowOffsetY = 0;
@@ -183,11 +185,11 @@ export class AppRenderer {
     }
     ctx.restore();
     if (this.phone) {
-      ctx.fillStyle = focus === "minimize" ? "#007aff" : "#e9e9ee";
+      ctx.fillStyle = focus === "minimize" ? "#007aff" : appearance(ctx).elevated;
       ctx.beginPath();
       ctx.arc(952, 66, 42, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = focus === "minimize" ? "#fff" : "#222226";
+      ctx.strokeStyle = focus === "minimize" ? "#fff" : appearance(ctx).ink;
       ctx.lineWidth = 7;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
@@ -197,7 +199,7 @@ export class AppRenderer {
     for (const [i, color] of (this.phone ? [] : ["#ff5f57", "#febc2e", "#d4d4d7"]).entries()) {
       const cx = t.x + i * t.pitch;
       ctx.fillStyle = color;
-      ctx.strokeStyle = "#0002";
+      ctx.strokeStyle = appearance(ctx).divider;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(cx, t.y, t.radius, 0, 2 * Math.PI);

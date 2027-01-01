@@ -1,3 +1,4 @@
+import { appearance } from "@/lib/crtAppearance";
 import { focusFrame } from "../../desktopFocus";
 
 export type MusicView = {
@@ -51,8 +52,6 @@ export const musicPicks = {
 };
 
 const font = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-const ink = "#1d1d1f";
-const secondary = "#69696f";
 const charts = {
   artists: { x: 32, width: 300, radius: 36 },
   songs: { x: 374, width: 640, radius: 9 },
@@ -70,7 +69,7 @@ export const musicItems = musicPicks.songs.flatMap((track, row) => providers.map
   x: columnX + index * buttonSize, y: rowY(row) - 44, width: buttonSize, height: 88,
 })));
 
-function type(ctx: CanvasRenderingContext2D, size: number, weight: number, color = ink) {
+function type(ctx: CanvasRenderingContext2D, size: number, weight: number, color = appearance(ctx).ink) {
   ctx.font = `${weight} ${size}px ${font}`;
   ctx.fillStyle = color;
   ctx.letterSpacing = size >= 30 ? "-0.6px" : "0px";
@@ -89,7 +88,7 @@ function drawProviderIcon(ctx: CanvasRenderingContext2D, id: string, icon: Canva
     ctx.beginPath();
     ctx.arc(0, 0, 15, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = ink;
+    ctx.strokeStyle = appearance(ctx).ink;
     ctx.lineWidth = 2.5;
     ctx.stroke(new Path2D("M-10 -5 Q0 -8 10 -3 M-9 0 Q0 -3 8 2 M-8 5 Q0 3 6 7"));
   } else if (icon) {
@@ -117,7 +116,7 @@ function drawLinks(ctx: CanvasRenderingContext2D, view: MusicView, icon: CanvasI
     ctx.translate(x + width / 2, y + height / 2);
     ctx.beginPath();
     ctx.arc(0, 0, phone ? 49 : 30, 0, Math.PI * 2);
-    ctx.fillStyle = active ? "#dfdfe5" : "#f4f4f6";
+    ctx.fillStyle = active ? appearance(ctx).selection : appearance(ctx).strip;
     ctx.fill();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -143,19 +142,19 @@ function row(
   if (image) {
     ctx.drawImage(image, x, y - 36, 72, 72);
   } else {
-    ctx.fillStyle = "#efeff1";
+    ctx.fillStyle = appearance(ctx).sidebar;
     ctx.fill(shape);
   }
-  ctx.strokeStyle = "rgba(0,0,0,0.12)";
+  ctx.strokeStyle = appearance(ctx).divider;
   ctx.lineWidth = 2;
   ctx.stroke(shape);
   ctx.restore();
 
   if (index > 0) {
-    ctx.fillStyle = "#e3e3e6";
+    ctx.fillStyle = appearance(ctx).line;
     ctx.fillRect(x + 84, y - 49, width - 84, 1);
   }
-  type(ctx, 23, 600, "#545458");
+  type(ctx, 23, 600, appearance(ctx).muted);
   ctx.textAlign = "center";
   ctx.fillText(String(index + 1), x + 92, y + 8);
   ctx.textAlign = "left";
@@ -163,14 +162,14 @@ function row(
 }
 
 function drawChart(ctx: CanvasRenderingContext2D, view: MusicView, chart: Chart) {
-  ctx.fillStyle = "#fff";
+  ctx.fillStyle = appearance(ctx).surface;
   ctx.fillRect(0, 0, 1040, 780);
   for (const tab of tabs) {
-    ctx.fillStyle = tab.id === chart ? "#1d1d1f" : "#f1f1f4";
+    ctx.fillStyle = tab.id === chart ? appearance(ctx).selected : appearance(ctx).strip;
     ctx.beginPath();
     ctx.roundRect(tab.x + 6, 26, tab.width - 12, 84, 42);
     ctx.fill();
-    type(ctx, 40, 600, tab.id === chart ? "#fff" : ink);
+    type(ctx, 40, 600, tab.id === chart ? appearance(ctx).buttonText : appearance(ctx).ink);
     ctx.textAlign = "center";
     ctx.fillText(tab.label, tab.x + tab.width / 2, 82);
   }
@@ -184,17 +183,17 @@ function drawChart(ctx: CanvasRenderingContext2D, view: MusicView, chart: Chart)
     ctx.clip();
     if (cover) ctx.drawImage(cover, 44, y - 48, 96, 96);
     ctx.restore();
-    type(ctx, 34, 550, secondary);
+    type(ctx, 34, 550, appearance(ctx).secondary);
     ctx.fillText(String(index + 1), 162, y + 12);
     type(ctx, 40, 620);
     if ("name" in entry) ctx.fillText(entry.name, 214, y + 14);
     else {
       const [title, guest] = entry.title.split(" (");
       ctx.fillText(title, 214, y - 3, 400);
-      type(ctx, 35, 450, secondary);
+      type(ctx, 35, 450, appearance(ctx).secondary);
       ctx.fillText(entry.artist + (guest ? " (" + guest : ""), 214, y + 39, 400);
     }
-    ctx.fillStyle = "#e3e3e6";
+    ctx.fillStyle = appearance(ctx).line;
     if (index < 4) ctx.fillRect(158, y + 61, 836, 2);
   });
   if (chart === "songs") drawLinks(ctx, view, view.image("/media/workstation/music-icon.png"), true);
@@ -203,7 +202,7 @@ function drawChart(ctx: CanvasRenderingContext2D, view: MusicView, chart: Chart)
 export function drawMusic(ctx: CanvasRenderingContext2D, view: MusicView, chart?: Chart): void {
   if (chart) return drawChart(ctx, view, chart);
   ctx.save();
-  ctx.fillStyle = "#fff";
+  ctx.fillStyle = appearance(ctx).surface;
   ctx.fillRect(0, 0, 1040, 644);
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
@@ -239,7 +238,7 @@ export function drawMusic(ctx: CanvasRenderingContext2D, view: MusicView, chart?
     } else {
       ctx.fillText(title, x, y - 6, width);
     }
-    type(ctx, 22, 450, secondary);
+    type(ctx, 22, 450, appearance(ctx).secondary);
     ctx.fillText(artist, x, y + (split > 0 ? 33 : 22), width);
   });
   drawLinks(ctx, view, icon);
