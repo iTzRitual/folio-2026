@@ -117,6 +117,24 @@ for (const fps of [30, 60, 120]) {
   assert.equal(f.amounts.vscode, 1);
 }
 
+for (const app of ["finder", "music", "mail", "vscode", "reader"] as const) {
+  const f = fixture();
+  f.desktop.reset("safari", f.presentation);
+  for (let cycle = 0; cycle < 2; cycle++) {
+    f.desktop.switchTo(app, false, f.presentation);
+    assert.equal(f.desktop.runtimes[app].animation?.from, 1);
+    f.advance(.22);
+    assert.ok(f.visible[app] && f.amounts[app] > 0 && f.amounts[app] < 1);
+    f.advance();
+    f.desktop.close(app, f.presentation);
+    f.advance(.22);
+    assert.ok(f.visible[app] && f.amounts[app] > 0 && f.amounts[app] < 1);
+    f.advance();
+    assert.equal(f.desktop.runtimes[app].state, "closed");
+    assert.equal(f.visible[app], false);
+  }
+}
+
 for (const closed of ["safari", "vscode"] as const) {
   const f = fixture();
   f.desktop.switchTo("vscode", false, f.presentation);
@@ -190,6 +208,7 @@ for (const reduced of [false, true]) {
 {
   const f = fixture();
   f.desktop.close("safari", f.presentation);
+  f.advance();
   const bridge = f.desktop.beginReturn(false, f.presentation);
   assert.ok(bridge);
   assert.equal(bridge.sourceApp, null);
@@ -335,6 +354,7 @@ for (const destination of [bridge, 0.02, 0]) {
   assert.equal(desktop.activeApp, "vscode");
   assert.deepEqual(visible, visibleWindow("vscode"));
   desktop.close("vscode", presentation);
+  advance();
   reveal(restore);
   assert.deepEqual(visible, visibleWindow(null));
   reveal(0);

@@ -16,6 +16,7 @@ export function windowRecord<T>(value: (app: WindowAppId) => T): Record<WindowAp
 }
 
 type WindowAnimation = {
+  closing?: boolean;
   from: number;
   to: number;
   elapsed: number;
@@ -61,7 +62,7 @@ const cloneRuntime = (runtime: RuntimeView): WindowRuntime => ({
 
 export class WorkstationDesktop {
   private windows = windowRecord<WindowRuntime>(app => ({
-    state: app === "safari" ? "open" : "closed", amount: 0, animation: null,
+    state: app === "safari" ? "open" : "closed", amount: app === "safari" ? 0 : 1, animation: null,
   }));
   private active: WindowAppId | null = "safari";
   private pending: WindowAppId | null = null;
@@ -124,7 +125,7 @@ export class WorkstationDesktop {
     if (!presentation.canPresent(app)) return;
     const runtime = this.windows[app];
     this.active = app;
-    if (runtime.state === "minimized" || (runtime.amount > 0 && runtime.animation?.to === 1)) {
+    if (runtime.amount > 0) {
       this.animateTo(app, 0, reducedMotion, presentation);
       return;
     }
@@ -182,12 +183,23 @@ export class WorkstationDesktop {
     this.show(app, reducedMotion, presentation);
   }
 
-  close(app: WindowAppId, presentation: DesktopPresentation) {
+  close(app: WindowAppId, presentation: DesktopPresentation, reducedMotion = false) {
+    if (this.active !== app || !presentation.isVisible(app)) {
+      this.reset(app, presentation);
+      return;
+    }
+    this.pending = null;
+    this.animateTo(app, 1, reducedMotion, presentation);
+    const animation = this.windows[app].animation;
+    if (animation) animation.closing = true;
+  }
+
+  reset(app: WindowAppId, presentation: DesktopPresentation) {
     this.userControlled = true;
     if (this.active === app || this.pending === app) this.pending = null;
-    this.windows[app] = { state: "closed", amount: 0, animation: null };
+    this.windows[app] = { state: "closed", amount: 1, animation: null };
     if (this.active === app) this.active = null;
-    presentation.present(app, 0, false, false);
+    presentation.present(app, 1, false, false);
   }
 
   update(delta: number, reducedMotion: boolean, presentation: DesktopPresentation) {
@@ -206,7 +218,7 @@ export class WorkstationDesktop {
         this.active = app;
         continue;
       }
-      runtime.state = "minimized";
+      runtime.state = animation.closing ? "closed" : "minimized";
       presentation.present(app, runtime.amount, false, reducedMotion);
       if (this.active === app) this.active = null;
       const pending = this.pending;

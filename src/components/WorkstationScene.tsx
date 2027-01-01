@@ -788,7 +788,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   };
 
   const closeWindow = (appId: WindowAppId) =>
-    desktopController.close(appId, desktopPresentation);
+    desktopController.close(appId, desktopPresentation, prefersReducedMotion);
 
   const runAction = (action: string) => {
     if (action === "Go to Top") {
@@ -848,8 +848,8 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       framing.current.zoom = 1;
     } else if (!gaming.session && portrait && (switchedLayout || previousReveal === null || returnedToPage)) {
       if (monitorState.lineInput === "B") playClips(false);
-      if (desktopController.secondary) closeWindow(desktopController.secondary);
-      closeWindow("safari");
+      if (desktopController.secondary) desktopController.reset(desktopController.secondary, desktopPresentation);
+      desktopController.reset("safari", desktopPresentation);
     } else if (!gaming.session && switchedLayout && !portrait && (scrollReveal <= breakpoint || !desktopController.activeApp)) {
       desktopController.commitReturn(desktopController.secondary, prefersReducedMotion, desktopPresentation);
     }
@@ -949,11 +949,15 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       toolbar.hoveredMenuItem = null;
       drawToolbar(toolbar);
     }
+    if (portrait && !lens.focused && !gaming.session && desktopController.secondary && !desktopController.pendingApp &&
+        desktopController.runtimes[desktopController.secondary].animation?.to !== 1) {
+      animateWindowTo(desktopController.secondary, 1);
+    }
     const unlocked = portrait ? THREE.MathUtils.smoothstep(lens.zoom, .58, 1) : 1;
     if (dockMaterialRef.current) dockMaterialRef.current.opacity = unlocked;
     if (toolbarMaterialRef.current) toolbarMaterialRef.current.opacity = unlocked;
     if (!gaming.session && portrait && !lens.focused && lens.zoom < .58) {
-      if (desktopController.activeApp === "vscode") closeWindow("vscode");
+      if (desktopController.secondary) desktopController.reset(desktopController.secondary, desktopPresentation);
       if (monitorState.lineInput === "B") playClips(false);
       const toolbar = capture.desktop?.toolbar;
       if (toolbar?.menuType) {
