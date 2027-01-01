@@ -67,6 +67,18 @@ for (const reduced of [true, false]) {
     advance(2, 60, reduced);
     assert.deepEqual(visible, visibleWindow(app));
     assert.equal(desktop.secondary, app);
+    assert.equal(desktop.openApp, app);
+    desktop.animateTo(app, 1, reduced, presentation);
+    assert.equal(desktop.openApp, null);
+    desktop.switchTo(app, reduced, presentation);
+    assert.equal(desktop.openApp, app);
+    assert.equal(desktop.animating, false);
+    desktop.animateTo(app, 1, reduced, presentation);
+    advance(1 / 60, 60, reduced);
+    desktop.switchTo(app, reduced, presentation);
+    assert.equal(desktop.openApp, null);
+    advance(2, 60, reduced);
+    assert.equal(desktop.openApp, app);
     const original = desktop.snapshot(presentation);
     const bridge = desktop.beginReturn(reduced, presentation);
     assert.equal(bridge?.sourceApp, app);

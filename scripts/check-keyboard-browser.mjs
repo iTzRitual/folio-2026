@@ -181,6 +181,14 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
       await press("Tab", '[data-crt-window="mail"] > button:nth-child(2)', true);
       await press("Enter", icon("mail"));
       await press("Enter", close("mail"));
+      await evaluate(`new Promise(resolve => {
+        const minimize = document.querySelector('[data-crt-window=mail] > button:nth-child(2)');
+        minimize.focus({ preventScroll: true });
+        minimize.click();
+        document.activeElement.click();
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)));
+      })`);
+      await focus(close("mail"));
       assert.equal(await evaluate("document.querySelector('[data-crt-item=body]').value"), "My draft");
       await press("Enter", icon("mail"));
     }

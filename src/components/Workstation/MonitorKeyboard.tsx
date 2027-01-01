@@ -115,7 +115,7 @@ function showingClips(monitor: MonitorState) {
   return monitor.inputMode === "LINE" && monitor.lineInput === "B";
 }
 
-function DesktopKeyboard({ view, framing, monitor: signal, focusRef, commands, capture, openSection, controlsScale, runAction, playClips, minimize, close, portrait, source }: Props & {
+function DesktopKeyboard({ view, desktop, framing, monitor: signal, focusRef, commands, capture, openSection, controlsScale, runAction, playClips, minimize, close, portrait, source }: Props & {
   view: View;
   source: RefObject<HTMLButtonElement | null>;
 }) {
@@ -129,17 +129,24 @@ function DesktopKeyboard({ view, framing, monitor: signal, focusRef, commands, c
 
   useLayoutEffect(() => () => { focusRef.current = null; }, [focusRef]);
 
+  const focusWindow = (id: string) => {
+    if (id !== app || desktop.openApp !== app) return false;
+    const button = windowButtons.current?.querySelector("button");
+    button?.focus({ preventScroll: true });
+    return document.activeElement === button;
+  };
   const open = (id: string) => {
     if (!available(id)) return;
-    if (app && id === windowDockId(app)) {
-      windowButtons.current?.querySelector("button")?.focus({ preventScroll: true });
+    if (isWindowApp(id)) {
+      const target = id === "safari" ? "reader" : id;
+      if (desktop.openApp !== target) commands[id]?.(0);
+      pending.current = focusWindow(target) ? null : { id: target, from: document.activeElement };
       return;
     }
     if (id === "clips") {
       source.current?.focus({ preventScroll: true });
       pending.current = { id: "dock:clips", from: document.activeElement };
     }
-    if (isWindowApp(id)) pending.current = { id: id === "safari" ? "reader" : id, from: document.activeElement };
     commands[id]?.(0);
   };
   const returnToDock = (id: string) => {
@@ -163,10 +170,7 @@ function DesktopKeyboard({ view, framing, monitor: signal, focusRef, commands, c
     if (requested.id.startsWith("dock:") && !covered && !showingClips(signal)) {
       pending.current = null;
       returnToDock(requested.id.slice(5));
-    } else if (requested.id === app) {
-      pending.current = null;
-      windowButtons.current?.querySelector("button")?.focus({ preventScroll: true });
-    }
+    } else if (focusWindow(requested.id)) pending.current = null;
   });
 
   useLayoutEffect(() => {
@@ -249,8 +253,7 @@ export function MonitorKeyboard(props: Props) {
       }
       return;
     }
-    const active = desktop.activeApp;
-    const app = active && desktop.runtimes[active].state === "open" ? active : null;
+    const app = desktop.openApp;
     const editor = app === "vscode" ? textures.vscode : undefined;
     if (previous && previous.focused === lens.focused && previous.host === host.current && previous.panelHost === panelHost.current &&
         previous.textures === textures && previous.results === gaming.resultsEnabled &&

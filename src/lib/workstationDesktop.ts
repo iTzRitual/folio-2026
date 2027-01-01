@@ -75,6 +75,10 @@ export class WorkstationDesktop {
     return this.active;
   }
 
+  get openApp() {
+    return this.active && this.windows[this.active].state === "open" ? this.active : null;
+  }
+
   get pendingApp() {
     return this.pending;
   }
@@ -120,7 +124,7 @@ export class WorkstationDesktop {
     if (!presentation.canPresent(app)) return;
     const runtime = this.windows[app];
     this.active = app;
-    if (runtime.state === "minimized" || runtime.animation?.to === 1) {
+    if (runtime.state === "minimized" || (runtime.amount > 0 && runtime.animation?.to === 1)) {
       this.animateTo(app, 0, reducedMotion, presentation);
       return;
     }
@@ -162,7 +166,7 @@ export class WorkstationDesktop {
     if (this.active === app) {
       if (this.windows[app].animation?.to === 1) {
         this.pending = null;
-        this.animateTo(app, 0, reducedMotion, presentation);
+        this.show(app, reducedMotion, presentation);
       }
       return;
     }
