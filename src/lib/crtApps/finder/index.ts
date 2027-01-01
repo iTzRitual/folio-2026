@@ -35,23 +35,25 @@ function layout(folder: string, phone = false) {
     { id: "icons", label: "Icon view", folder: location, x: 900, y: 9, width: 58, height: 50 },
     { id: "list", label: "List view", folder: location + ":list", x: 958, y: 9, width: 58, height: 50 },
   ];
+  const grid = entries.length > 6 ? 4 : 3;
+  const pitch = Math.floor((1040 - sidebarWidth - 14) / grid);
   const files = entries.map((entry, index) => {
     const target = "folder" in entry
       ? { label: folders.get(entry.folder)!.title, folder: destination(entry.folder) }
       : "app" in entry ? entry : { label: entry.label, file: entry };
     const rect = list
-      ? { x: sidebarWidth + 12, y: 123 + index * 77, width: 1040 - sidebarWidth - 24, height: 75 }
+      ? { x: sidebarWidth + 12, y: 123 + index * 67, width: 1040 - sidebarWidth - 24, height: 65 }
       : {
-        x: bodyCenter - 260 + (index % 3) * 260 - 125,
-        y: entries.length <= 3 ? 136 : 88 + Math.floor(index / 3) * 250,
-        width: 250, height: entries.length <= 3 ? 346 : 236,
+        x: bodyCenter + (index % grid - grid / 2) * pitch + 4,
+        y: entries.length <= 3 ? 136 : 88 + Math.floor(index / grid) * 250,
+        width: pitch - 8, height: entries.length <= 3 ? 346 : 236,
       };
     return { id: `file-${location}-${index}`, ...target, ...rect };
   });
   if (phone) {
     if (back) Object.assign(back, { x: 30, y: 10, width: 134, height: 110 });
     files.forEach((file, i) => Object.assign(file, {
-      x: 27 + (i % 3) * 329, y: 128 + Math.floor(i / 3) * 303, width: 329, height: 303,
+      x: 27 + (i % grid) * Math.floor(986 / grid), y: 128 + Math.floor(i / grid) * 303, width: Math.floor(986 / grid), height: 303,
     }));
   }
   return { location, parent, title, entries, list, sidebar, back, views, files };
@@ -202,9 +204,9 @@ export function drawFinder(ctx: CanvasRenderingContext2D, view: FinderView): voi
       ctx.font = "500 35px " + font;
       ctx.fillStyle = ink;
       const name = item.label.replace(/\.(webp|jpg)$/i, "");
-      const split = ctx.measureText(name).width > 308 ? name.lastIndexOf(" ") : -1;
+      const split = ctx.measureText(name).width > item.width - 18 ? name.lastIndexOf(" ") : -1;
       const lines = split > 0 ? [name.slice(0, split), name.slice(split + 1)] : [name];
-      lines.forEach((line, i) => ctx.fillText(line, x, item.y + 237 + i * 40, 308));
+      lines.forEach((line, i) => ctx.fillText(line, x, item.y + 237 + i * 40, item.width - 18));
     } else if (list) {
       label(ctx, item.label, item.x + 96, y, 23, 500);
       label(ctx, "folder" in entry ? "Folder" : "app" in entry ? "Application" : entry.kind, 782, y, 22, 400, secondary);

@@ -1,3 +1,4 @@
+import { games, paintGame } from "./desktopGames";
 import * as THREE from "three";
 import { mobileComposition } from "./mobileComposition";
 import { CONFIG } from "@/config/constants";
@@ -10,7 +11,7 @@ export type DesktopTuning = DebugSettings["desktop"] & { compact?: boolean; phon
 type DockApp = {
   id: string;
   label: string;
-  icon: "finder" | "safari" | "vscode" | "codex" | "gaming" | "notes" | "music" | "mail" | "play";
+  icon: "finder" | "safari" | "vscode" | "skate" | "gaming" | "notes" | "music" | "mail" | "play";
   isRunning: boolean;
 };
 
@@ -18,8 +19,6 @@ export const DOCK_APPS: DockApp[] = [
   { id: "finder", label: "Finder", icon: "finder", isRunning: true },
   { id: "safari", label: "Safari — Folio-2026", icon: "safari", isRunning: true },
   { id: "vscode", label: "Visual Studio Code", icon: "vscode", isRunning: false },
-  { id: "codex", label: "Codex", icon: "codex", isRunning: false },
-  { id: "gaming", label: "Gaming", icon: "gaming", isRunning: false },
   { id: "notes", label: "Notes — About me", icon: "notes", isRunning: false },
   { id: "music", label: "Apple Music", icon: "music", isRunning: false },
   { id: "mail", label: "Mail — Contact", icon: "mail", isRunning: false },
@@ -27,8 +26,10 @@ export const DOCK_APPS: DockApp[] = [
 
 const mobileApps: DockApp[] = [
   { id: "clips", label: "PlayStation clips", icon: "play", isRunning: false },
-  ...DOCK_APPS.filter(app => app.id !== "codex" && app.id !== "notes"),
+  ...DOCK_APPS.filter(app => app.id !== "notes"),
 ];
+export const desktopMenuApps: DockApp[] = [...DOCK_APPS, ...games];
+const phoneMenuApps: DockApp[] = [...mobileApps, ...games];
 export const SAFARI_DOCK_INDEX = DOCK_APPS.findIndex((app) => app.id === "safari");
 export const VSCODE_DOCK_INDEX = DOCK_APPS.findIndex((app) => app.id === "vscode");
 export const WORKSTATION_WALLPAPER_SRC = "/media/workstation/wallpaper.jpeg";
@@ -366,7 +367,7 @@ function loadDockArtwork(renderer: DockRenderer, activeScale: number) {
   if (typeof Image === "undefined") return;
   const pending: HTMLImageElement[] = [];
   const refresh = () => redrawDockRenderer(renderer, activeScale);
-  for (const name of ["finder", "music", "mail"]) {
+  for (const name of ["finder", "music", "mail", "vscode", "safari"]) {
     let image = iconImages.get(name);
     if (!image) {
       image = new Image();
@@ -399,7 +400,7 @@ export function drawDockAppIcon(
 
   const artwork = iconImages.get(app.icon);
   if (artwork?.complete && artwork.naturalWidth) {
-    const inset = app.icon === "finder" ? 25 : 0;
+    const inset = ["finder", "vscode", "safari"].includes(app.icon) ? artwork.naturalWidth * .098 : 0;
     context.imageSmoothingQuality = "high";
     context.drawImage(artwork, inset, inset, artwork.naturalWidth - 2 * inset, artwork.naturalHeight - 2 * inset,
       item.x, item.y, item.width, item.height);
@@ -480,27 +481,6 @@ export function drawDockAppIcon(
     context.fill();
   }
 
-  if (app.icon === "codex") {
-    const gradient = context.createLinearGradient(item.x, item.y, item.x + item.width, item.y + item.height);
-    gradient.addColorStop(0, "#261c67");
-    gradient.addColorStop(1, "#6255cd");
-    context.fillStyle = gradient;
-    context.fillRect(item.x, item.y, item.width, item.height);
-    context.strokeStyle = "#f7f6ff";
-    context.lineWidth = item.width * 0.09;
-    for (let index = 0; index < 6; index += 1) {
-      context.beginPath();
-      context.arc(
-        centerX + Math.cos((Math.PI * 2 * index) / 6) * item.width * 0.15,
-        centerY + Math.sin((Math.PI * 2 * index) / 6) * item.height * 0.15,
-        item.width * 0.19,
-        ((Math.PI * 2 * index) / 6) + Math.PI * 0.15,
-        ((Math.PI * 2 * index) / 6) + Math.PI * 0.85,
-      );
-      context.stroke();
-    }
-  }
-
   if (app.icon === "play") {
     const gradient = context.createLinearGradient(item.x, item.y, item.x, item.y + item.height);
     gradient.addColorStop(0, "#ff9069");
@@ -516,25 +496,10 @@ export function drawDockAppIcon(
     context.fill();
   }
 
-  if (app.icon === "gaming") {
-    const gradient = context.createLinearGradient(item.x, item.y, item.x, item.y + item.height);
-    gradient.addColorStop(0, "#f9fbff");
-    gradient.addColorStop(1, "#e4eaf1");
-    context.fillStyle = gradient;
-    context.fillRect(item.x, item.y, item.width, item.height);
-    const circles = [
-      [0.38, 0.37, "#4fc6fc"],
-      [0.62, 0.37, "#ffd24e"],
-      [0.38, 0.62, "#f15baf"],
-      [0.62, 0.62, "#7567e5"],
-    ] as const;
-    context.globalAlpha = 0.86;
-    for (const [x, y, color] of circles) {
-      context.fillStyle = color;
-      context.beginPath();
-      context.arc(item.x + item.width * x, item.y + item.height * y, item.width * 0.22, 0, Math.PI * 2);
-      context.fill();
-    }
+  if (app.icon === "gaming" || app.icon === "skate") {
+    context.translate(centerX, centerY);
+    context.scale(item.width / 100, item.height / 100);
+    paintGame(context, app.icon === "skate");
   }
 
   if (app.icon === "notes") {
@@ -1114,7 +1079,7 @@ function getToolbarLayout(
   return {
     height,
     fontSize,
-    apps: compact ? mobileApps : DOCK_APPS,
+    apps: compact ? phoneMenuApps : desktopMenuApps,
     leftPadding,
     itemGap,
     appX,
@@ -1135,7 +1100,7 @@ const desktopActions = [...sharedActions, "Close Folio-2026"];
 
 export function getToolbarMenuItems(menuType: "actions" | "go", apps: DockApp[]) {
   if (menuType === "go") return apps.map(app => app.label);
-  return apps === mobileApps ? sharedActions : desktopActions;
+  return apps === phoneMenuApps ? sharedActions : desktopActions;
 }
 
 function getToolbarMenuBounds(

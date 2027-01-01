@@ -127,7 +127,7 @@ function observeDock() {
       go = raster(toolbar, x + this.measureText(text).width / 2, y);
       menu = null;
     }
-    if (text === "Gaming" && this.canvas === toolbar) menu = raster(toolbar, x + this.measureText(text).width / 2, y);
+    if (text === "NULL_" && this.canvas === toolbar) menu = raster(toolbar, x + this.measureText(text).width / 2, y);
     if (this.canvas === terminal && ["Return to desktop", "New run", "Settings", "Continue", "[Esc] Menu"].includes(text)) {
       const pt = new DOMPoint(x + (this.textAlign === "left" ? this.measureText(text).width / 2 : 0), y).matrixTransform(this.getTransform());
       actions.set(text, raster(this.canvas, pt.x, pt.y));
@@ -159,7 +159,8 @@ function observeDock() {
         return terminal.parentElement.hasAttribute("data-tv") ? profile.rasterPoint(...action)
           : { x: rect.x + action[0] * rect.width, y: rect.y + (1 - action[1]) * rect.height };
       }
-      const index = icons.size === 7 ? { clips: 0, safari: 2, vscode: 3, gaming: 4 } : { safari: 1, vscode: 2, gaming: 4 };
+      if (name === "gaming") return profile.rasterPoint(.903, .861);
+      const index = document.querySelector("[data-dock-app=clips]") ? { clips: 0, safari: 2, vscode: 3 } : { safari: 1, vscode: 2 };
       const uv = name === "go" ? go : name === "menu" ? menu : [...icons.values()][index[name]];
       return uv ? profile.rasterPoint(...uv) : null;
     },
@@ -176,7 +177,7 @@ function observeDock() {
         onTV: !!canvas?.parentElement.hasAttribute("data-tv"),
         deskAction: !!document.querySelector('[aria-label="Back to desk"]')?.getClientRects().length,
         screen: canvas?.dataset.screen, busy: canvas?.dataset.busy, sameCanvas: !!canvas && canvas === terminal,
-        focus: focus === canvas ? "game" : focus?.matches("[data-dock-app=gaming]") ? "launcher" : focus?.tagName,
+        focus: focus === canvas ? "game" : focus?.matches("[data-desktop-game=gaming]") ? "launcher" : focus?.tagName,
         inert: !!main()?.closest("[inert]"), locked: document.documentElement.style.overflow === "hidden", bodyLocked: document.body.style.overflow === "hidden",
         y: scrollY, desk: this.desk, viewport: [innerWidth, innerHeight], line, icons: icons.size,
         ...stats, contexts: connected.length, audio: audio.size, liveGameTextures: uploaded.size,
@@ -560,7 +561,7 @@ export async function checkNullDock(devtools, sessionId, base, out) {
     for (let n = 0; n < 32 && !await evaluate(target); n++) await key("Tab", reverse ? 8 : 0);
     assert.ok(await evaluate(`(${target}) && document.activeElement.matches(':focus-visible')`), target);
   };
-  const focusLauncher = (reverse = false) => tabTo("document.activeElement.matches('[data-dock-app=gaming]')", reverse);
+  const focusLauncher = (reverse = false) => tabTo("document.activeElement.matches('[data-desktop-game=gaming]')", reverse);
   const keyboard = async () => {
     await focusLauncher();
     await shot("keyboard-launcher");
@@ -945,7 +946,7 @@ export async function checkNullDock(devtools, sessionId, base, out) {
     await shot("phone-dock");
     await check("escape-pending-import", pendingImport);
     report.phone = { before: await scene() };
-    report.phone.gaming = { x: 250, y: 490 };
+    report.phone.gaming = await point("gaming");
     await touch(report.phone.gaming);
     await phase("opening", 5000);
     await wait("!!dockQA.boot?.pid", "phone Terminal");
@@ -1011,5 +1012,5 @@ export async function checkNullDock(devtools, sessionId, base, out) {
     await save();
   }
   assert.equal(report.failures.length, 0, `See ${path.join(out, "report.json")}`);
-  return `PASS: Gaming Dock checks saved in ${out}`;
+  return `PASS: Desktop game checks saved in ${out}`;
 }

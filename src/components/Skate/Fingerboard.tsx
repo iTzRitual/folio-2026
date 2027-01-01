@@ -1,6 +1,6 @@
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Group } from "three";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { discovered } from "@/lib/sceneHints";
@@ -15,8 +15,13 @@ import { actionProjection } from "../Workstation/actionProjection";
 import { loadSession } from "./loadSession";
 
 const origin = (): [number, number] => [0, 0];
-export type SkateFraming = RefObject<{ active: boolean; zoom: number; focused: boolean }>;
+export type SkateFraming = RefObject<{ active: boolean; zoom: number; focused: boolean; ride?: (keyboard: boolean) => void }>;
 type Session = Awaited<ReturnType<typeof loadSession>>["Session"];
+
+function registerGame(lens: SkateFraming["current"], launch: (keyboard: boolean) => void) {
+  lens.ride = launch;
+  return () => { delete lens.ride; };
+}
 
 export function Fingerboard({ framing, portrait, supportY, lockRef }: {
   framing: SkateFraming; portrait: boolean; supportY: number;
@@ -84,6 +89,8 @@ export function Fingerboard({ framing, portrait, supportY, lockRef }: {
       setFailed(true);
     }
   }
+
+  useLayoutEffect(() => registerGame(framing.current, launch));
 
   useFrame(({ camera, size }) => {
     const lens = framing.current;

@@ -48,7 +48,7 @@ for (const mode of ["", ":list"]) {
     checkTargets(session.items("finder", true), 780);
     const files = session.files.filter(item => item.id.startsWith("file-"));
     if (folder === "portfolio") assert.ok(files.every(entry => entry.label !== "MagScan"));
-    if (folder === "applications") assert.deepEqual(files.map(item => item.app), ["music", "finder", "gaming", "mail", "safari", "vscode"]);
+    if (folder === "applications") assert.deepEqual(files.map(item => item.app), ["music", "finder", "skate", "mail", "gaming", "safari", "vscode"]);
     if (folder === "projects") assert.deepEqual(files.map(item => item.folder), projectsData.map(item => item.slug + mode));
     if (folder === "documents") assert.deepEqual(files.map(entry => entry.file?.kind === "PDF document" && entry.file.src),
       [contactSheet.pdf, ...educationData.map(item => "/theses/" + item.file + ".pdf")]);

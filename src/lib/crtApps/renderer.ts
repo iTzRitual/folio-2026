@@ -2,7 +2,7 @@ import { CanvasTexture, LinearFilter, SRGBColorSpace } from "three";
 import { CRT_APPS as C } from "@/config/crtApps";
 import { focusFrame, focusWindowControl, type DesktopFocus } from "../desktopFocus";
 import { getFontFamily } from "../textMetrics";
-import { DOCK_APPS, drawDockAppIcon } from "../virtualDesktop";
+import { desktopMenuApps, drawDockAppIcon } from "../virtualDesktop";
 import { drawFinder } from "./finder";
 import { drawMail, mailIndexAt, mailScrollForCaret, type MailView } from "./mail";
 import { drawMusic } from "./music";
@@ -167,7 +167,7 @@ export class AppRenderer {
         drawFinder(ctx, {
           folder: session.folder, hover, focus, image, phone: this.phone,
           appIcon: (id, rect) => {
-            const app = DOCK_APPS.find(a => a.id === id);
+            const app = desktopMenuApps.find(a => a.id === id);
             if (app) drawDockAppIcon(ctx, app, rect);
           },
         });

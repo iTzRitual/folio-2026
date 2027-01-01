@@ -43,8 +43,9 @@ const pictures = [
 const applications = [
   { app: "music", label: "Apple Music" },
   { app: "finder", label: "Finder" },
-  { app: "gaming", label: "Gaming" },
+  { app: "skate", label: "Fingerboard" },
   { app: "mail", label: "Mail" },
+  { app: "gaming", label: "NULL_" },
   { app: "safari", label: "Safari" },
   { app: "vscode", label: "Visual Studio Code" },
 ];

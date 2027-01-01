@@ -12,6 +12,7 @@ import { RecordCollection } from "./Collection/RecordCollection";
 import { SpeakerControls } from "./Workstation/SpeakerControls";
 import { DeskFocus } from "./Workstation/DeskFocus";
 import { MonitorKeyboard } from "./Workstation/MonitorKeyboard";
+import { desktopGameAt, drawGameStrip, gameCanvas, gameStrip } from "@/lib/desktopGames";
 import { isCanvasApp } from "@/lib/crtApps/state";
 import { SceneHints } from "./Workstation/Discovery/SceneHints";
 import { discovered } from "@/lib/sceneHints";
@@ -146,7 +147,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const previousPortrait = useRef(portrait);
   const [panelOpen, setPanel] = useState(false);
   const framing = useRef({
-    active: false, focused: false, zoom: 0, time: 0, openCode: false, controls: false,
+    active: false, focused: false, zoom: 0, time: 0, ride: undefined as ((keyboard: boolean) => void) | undefined, openCode: false, controls: false,
     height: Number(CONFIG.workstation.TV_FOCUS.SCREEN_HEIGHT), panel: 0,
   });
   const setPanelOpen = useCallback((open: boolean) => {
@@ -174,6 +175,15 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const windowGroupRef = useRef<THREE.Group>(null);
   const appWindowGroupRef = useRef<THREE.Group>(null);
   const appLayer = useRef<WindowAppId | null>(null);
+  const shortcuts = useMemo(() => {
+    const ctx = gameCanvas();
+    drawGameStrip(ctx);
+    const texture = new THREE.CanvasTexture(ctx.canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return { ctx, texture, highlight: undefined as string | undefined };
+  }, []);
+  const gameMaterial = useRef<THREE.MeshBasicMaterial>(null);
+  useEffect(() => () => shortcuts.texture.dispose(), [shortcuts]);
   const wallpaperSettled = useRef(false);
   const wallpaperMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
   const chromeMaterialRef = useRef<THREE.ShaderMaterial | null>(null);
@@ -779,6 +789,13 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
 
   const commands: Partial<Record<string, (delta: number) => void>> = {
     gaming: delta => { if (delta <= CONFIG.monitor.TAP_SLOP) gaming.launch(); },
+    skate: delta => {
+      if (delta > CONFIG.monitor.TAP_SLOP || !framing.current.ride) return;
+      if (desktopController.activeApp) animateWindowTo(desktopController.activeApp, 1);
+      const keyboard = keyboardFocus.current !== null;
+      focusMonitor(false);
+      framing.current.ride(keyboard);
+    },
     clips: () => playClips(true),
     finder: () => switchToApp("finder"),
     safari: () => switchToApp("reader"),
@@ -956,6 +973,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     const unlocked = portrait ? THREE.MathUtils.smoothstep(lens.zoom, .58, 1) : 1;
     if (dockMaterialRef.current) dockMaterialRef.current.opacity = unlocked;
     if (toolbarMaterialRef.current) toolbarMaterialRef.current.opacity = unlocked;
+    if (gameMaterial.current) gameMaterial.current.opacity = unlocked;
     if (!gaming.session && portrait && !lens.focused && lens.zoom < .58) {
       if (desktopController.secondary) desktopController.reset(desktopController.secondary, desktopPresentation);
       if (monitorState.lineInput === "B") playClips(false);
@@ -1076,6 +1094,14 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     if (toolbarRenderer) {
       updateToolbarRenderer(toolbarRenderer, pointerX, pointerY, gaming.status,
         activeFocus?.kind === "menu" || activeFocus?.kind === "safari" ? activeFocus : undefined, gaming.resultsEnabled);
+    }
+    const game = activeFocus?.kind === "game" ? activeFocus.id :
+      !desktopController.activeApp && !toolbarRenderer?.menuType && pageUv && !activeFocus
+        ? desktopGameAt(pageUv.x, 1 - pageUv.y)?.id : undefined;
+    if (shortcuts.highlight !== game) {
+      shortcuts.highlight = game;
+      drawGameStrip(shortcuts.ctx, game);
+      shortcuts.texture.needsUpdate = true;
     }
     const layer = appLayer.current;
     if (appMaterialRef.current && layer) {
@@ -1301,7 +1327,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
         windowGroupRef.current?.visible || appWindowGroupRef.current?.visible ||
         !monitorState.power || monitorState.syncExternal || monitorState.inputMode !== "LINE" ||
         monitorState.lineInput !== "A") return;
-    redraw.prepare(surface, textures.dock.texture, textures.toolbar.texture, monitorState, textures.dock.heightRatio);
+    redraw.prepare(surface, textures.dock.texture, textures.toolbar.texture, monitorState, textures.dock.heightRatio, shortcuts.texture.version);
   }, .7);
 
   const handlePageClick = (event: ThreeEvent<MouseEvent>) => {
@@ -1424,6 +1450,14 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       }
     }
 
+    if (!desktopController.activeApp && !desktopController.pendingApp) {
+      const shortcut = desktopGameAt(pageUv.x, 1 - pageUv.y);
+      if (shortcut) {
+        event.stopPropagation();
+        commands[shortcut.id]?.(event.delta);
+        return;
+      }
+    }
     if (desktopController.runtimes.safari.animation) return;
 
     const activeApp = desktopController.activeApp;
@@ -1600,6 +1634,11 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
             depthWrite={false}
             toneMapped={false}
           />
+        </mesh>
+        <mesh geometry={desktopGeometry} renderOrder={9.5} frustumCulled={false} raycast={() => null}
+          scale={[gameStrip.width, gameStrip.height, 1]}
+          position={[(gameStrip.left + gameStrip.width / 2 - .5) * planeWidth, (.5 - gameStrip.top - gameStrip.height / 2) * planeHeight, 0]}>
+          <meshBasicMaterial ref={gameMaterial} map={shortcuts.texture} transparent depthTest={false} depthWrite={false} toneMapped={false} />
         </mesh>
         <group ref={windowGroupRef}>
           <mesh

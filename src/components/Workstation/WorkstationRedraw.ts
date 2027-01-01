@@ -25,7 +25,7 @@ export class WorkstationRedraw {
   private limitedAt = -Infinity;
   private region: ReturnType<typeof redrawRegion> | undefined;
 
-  prepare(surface: Group, dock: Texture, toolbar: Texture, monitor: MonitorState, dockHeightRatio = 1) {
+  prepare(surface: Group, dock: Texture, toolbar: Texture, monitor: MonitorState, dockHeightRatio = 1, desktopVersion = 0) {
     this.surface = surface;
     this.index = 0;
     this.changed = false;
@@ -33,6 +33,7 @@ export class WorkstationRedraw {
     this.track(dock.id);
     this.track(toolbar.id);
     this.track(toolbar.version);
+    this.track(desktopVersion);
     for (const key of controls) this.track(monitor[key]);
     this.dockStrip = this.changed ? 1 : dockHeightRatio;
     this.track(dock.version);

@@ -1,3 +1,4 @@
+import { games } from "@/lib/desktopGames";
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
@@ -214,7 +215,6 @@ function DesktopKeyboard({ view, desktop, framing, monitor: signal, focusRef, co
       {textures.dock.layout.apps.map(({ id, label }, index) => {
         const disabled = !available(id);
         return <button type="button" key={id} data-dock-app={id} aria-label={label} aria-disabled={disabled || undefined}
-          aria-description={id === "gaming" ? "Launch NULL_" : undefined}
           onFocus={() => { focusRef.current = { kind: "dock", index, disabled }; }}
           onClick={() => open(id)}>{label}</button>;
       })}
@@ -224,6 +224,11 @@ function DesktopKeyboard({ view, desktop, framing, monitor: signal, focusRef, co
       <button type="button" onFocus={() => mark("minimize")} onClick={() => release(minimize)}>Minimize</button>
       {app === "vscode" && <CodeReader view={view} focusRef={focusRef} />}
       {isCanvasApp(app) && <AppControls phone={phone} launch={open} key={app} app={app} session={capture.apps} focusRef={focusRef} openSection={openSection} />}
+    </div>}
+    {!covered && !app && <div role="group" aria-label="Desktop games" onKeyDown={moveDock}>
+      {games.map(({ id, label }) => <button key={id} type="button" data-desktop-game={id}
+        onFocus={() => { focusRef.current = { kind: "game", id }; }}
+        onClick={() => open(id)}>{label}</button>)}
     </div>}
     {!covered && <div role="group" aria-label="Menu bar">
       <DesktopMenu name="actions" toolbar={textures.toolbar} focusRef={focusRef} results={view.results}

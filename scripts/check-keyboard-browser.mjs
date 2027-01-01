@@ -133,8 +133,11 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     for (const selector of order.slice(1, 5)) await press("Tab", selector);
     await press("Enter", screen);
     await press("Enter", '[aria-label="Back to desk"]');
-    const apps = mobile ? ["clips", "finder", "safari", "vscode", "gaming", "music", "mail"] : ["finder", "safari", "vscode", "codex", "gaming", "notes", "music", "mail"];
+    const apps = mobile ? ["clips", "finder", "safari", "vscode", "music", "mail"] : ["finder", "safari", "vscode", "notes", "music", "mail"];
     for (const id of apps) await press("Tab", icon(id));
+    for (const id of ["gaming", "skate"]) await press("Tab", '[data-desktop-game="' + id + '"]');
+    await press("Tab", '[data-desktop-game="gaming"]', true);
+    await press("Tab", icon(apps.at(-1)), true);
     await press("Home", icon(apps[0]));
     if (await evaluate("document.activeElement.ariaDisabled === 'true'")) await press("Enter", icon(apps[0]));
     const item = id => `[data-crt-item="${id}"]`;

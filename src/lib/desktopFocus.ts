@@ -6,7 +6,7 @@ export type DockFocus = { kind: "dock"; index: number; disabled: boolean };
 export type MenuName = "actions" | "go";
 export type MenuFocus = { kind: "menu"; name: MenuName; item: number | null };
 export type ToolbarFocus = MenuFocus | { kind: "safari"; control: WindowControl; x: number; y: number; radius: number };
-export type DesktopFocus = DockFocus | ToolbarFocus | { kind: "app"; id: string } | { kind: "vscode"; control: EditorTarget };
+export type DesktopFocus = { kind: "game"; id: string } | DockFocus | ToolbarFocus | { kind: "app"; id: string } | { kind: "vscode"; control: EditorTarget };
 
 export function focusFrame(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number, stroke: number) {
   ctx.save();
