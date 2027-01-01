@@ -6,6 +6,8 @@ import "./check-skate-sightline";
 import "./check-skate-manual";
 import "./check-skate-transfer-out";
 import "./check-skate-lip-pose";
+import "./check-skate-grind-edges";
+import "./check-skate-grind-edges-runs";
 import assert from "node:assert/strict";
 import { SKATE } from "@/config/skate";
 import { SKATE_BOWL } from "@/config/skateBowl";

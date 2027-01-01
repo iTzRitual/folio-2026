@@ -1,8 +1,10 @@
-import { addBowl } from "./bowl";
-import { pipeBank } from "./pipeBank";
+import { SKATE_PARK } from "@/config/skatePark";
 import { SKATE_BOWL } from "@/config/skateBowl";
 import { FRONT_BOWL } from "@/config/skatePipe";
 import { KLODZKO as site } from "@/config/skateKlodzko";
+import { addBowl } from "./bowl";
+import { edgeClearance, klodzkoEdges } from "./klodzkoEdges";
+import { pipeBank } from "./pipeBank";
 import { atDepth, clip, east, gallery, galleryStrips, H, join, megaLip, mini, nitroStrip, onBowlReturn, outline, pipe, radialBump, returnWall, streetlights, stripBox, west, westRim, X, Z } from "./klodzkoPlan";
 import { profileHeight, profileSegment } from "./course";
 import type { Bend, Course, Edge, PlanPoint, Point, Profile, Rail, Ramp } from "./course";
@@ -103,6 +105,7 @@ function fence(name: string, z: number, p: Profile, posts: number, base: number,
 
 export function createKlodzko(): Course {
   const ramps: Ramp[] = [], edges: Edge[] = [];
+  const ledges = klodzkoEdges();
   function add(drop: number, finish: Ramp["finish"], axis: Ramp["axis"], profile: Profile, min: number, max: number,
     options: { rim?: Ramp["rim"]; bend?: Bend; local?: boolean; quarter?: boolean; base?: number } = {}) {
     const { rim, bend } = options;
@@ -173,19 +176,27 @@ export function createKlodzko(): Course {
     },
   };
   contour("Pocket Coping", pocket, 1, west.sweep(0, hip.run, null, hip.copingEnd, depth).rows(H(hip.run)), "coping");
-  add(0, "bank", "x", returnWall, 0, depth, westSweep(exit, null));
+  const returning = add(0, "bank", "x", returnWall, 0, depth, westSweep(exit, null));
+  ledges.side("Pocket Entry", pocket, 1, pocket.profile.filter(([u, h], i, p) =>
+    !i || h - p[i - 1][1] <= (u - p[i - 1][0]) * Math.hypot(1, hip.entry)));
+  ledges.add("Pocket Lip", pocket, 1, [west.last(hip.run, hip.copingEnd), west.last(hip.run, hip.pad[0] - edgeClearance / unit)]);
+  const beforePad = ([u]: Point) => u <= H(hip.run) - edgeClearance;
+  ledges.side("Pocket Cut", pocket, -1, pocket.profile.filter(beforePad));
+  ledges.side("Pocket Cut", returning, 1, returning.profile.filter(beforePad));
   add(0, "bank", "x", arc(hip.inset, hip.run - hip.inset, hip.height), 0, depth, westSweep(mouth, exit, hip.inset));
   const crestPath = west.sweep(0, hip.run, null, null, depth).rows(H(hip.run));
   const stations = new Set([...westRim, ...crestPath].map(([, z]) => (z - origin.z) / unit));
   const lip = Array.from(stations).sort((a, b) => a - b).filter((z, i, zs) => !i || z - zs[i - 1] > 1e-6);
-  add(0, "deck", "z", lip.map(z => [z, hip.height]), 0, hip.toe, {
+  const pocketDeck = add(0, "deck", "z", lip.map(z => [z, hip.height]), 0, hip.toe, {
     bend: clip(v => atDepth(westRim, v), v => X(west.at(hip.run, (v - origin.z) / unit)), "z"),
   });
+  ledges.end("Pocket Deck", pocketDeck, 1, SKATE_PARK.desk.left + SKATE_PARK.desk.sideBevel + edgeClearance);
   const padEnd = hip.run + hip.padDepth;
   const returnPad = add(4, "deck", "x", flat(hip.run, padEnd, hip.height + hip.padRise), 0, depth,
     { ...westSweep(...hip.pad, hip.run, padEnd), rim: "block" });
   contour("Corner Ledge", returnPad, -1, returnPad.bend!.rows(H(hip.run)), "edge");
   contour("Corner Ledge", returnPad, 1, returnPad.bend!.rows(H(padEnd)), "edge");
+  for (const inside of [1, -1] as const) ledges.side("Corner Return", returnPad, inside);
 
   const endCurve = arc(0, end.run, end.height);
   const hipEnd = add(1, "bank", "x", endCurve, 0, join, { bend: east.sweep(0, end.run, null, null, join), local: true });
@@ -200,7 +211,11 @@ export function createKlodzko(): Course {
   first.halfpipe = second.halfpipe = bed.halfpipe = true;
   coping("West Vert", first);
   coping("East Vert", second);
-  add(1, "deck", "x", flat(pipe.west, halfpipe.left, halfpipe.height), pipeBack, mouthZ);
+  const apron = add(1, "deck", "x", flat(pipe.west, halfpipe.left, halfpipe.height), pipeBack, mouthZ);
+  ledges.end("Vert Deck", apron, 1, site.bounds.back + edgeClearance);
+  ledges.side("Vert Return", apron, -1);
+  ledges.side("Vert Cut", first, -1, first.profile.filter(([x, h], i, p) =>
+    i && p[i - 1][1] - h <= x - p[i - 1][0]));
   const short = arc(mini.toe, end.run, end.height);
   const wing = shoulderProfile(eastCurve, short);
   const shoulder = add(1, "bank", "x", wing.profile, mouthZ, mega.foot, { bend: wing.bend });
@@ -213,7 +228,8 @@ export function createKlodzko(): Course {
   const support = mega.left - site.gallery.web;
   add(1, "deck", "z", flat(pipeBack, mouthZ, halfpipe.height), pipe.east, support);
   add(1, "deck", "z", flat(rearWall, mouthZ, site.gallery.height - site.gallery.thickness), support, mega.left);
-  add(1, "deck", "z", taper, pipe.east, mega.left);
+  const spine = add(1, "deck", "z", taper, pipe.east, mega.left);
+  ledges.side("Vert Shoulder", spine, 1);
   const ribbon = add(1, "bank", "x", short, mega.foot, mini.cz, { quarter: true });
   add(1, "bank", "x", endCurve, mini.cz, 0, { bend: mini.turn, local: true });
   const corner: PlanPoint[] = [
@@ -222,9 +238,10 @@ export function createKlodzko(): Course {
   ];
   contour("Corner Coping", tall, -1, corner, "coping");
   const eastLip = corner.map(([, z]): Point => [(z - origin.z) / unit, end.height]);
-  add(1, "deck", "z", eastLip, end.toe, deckEnd, {
+  const cornerDeck = add(1, "deck", "z", eastLip, end.toe, deckEnd, {
     bend: clip(v => atDepth(corner, v), () => X(deckEnd), "z"),
   });
+  ledges.end("Channel Ledge", cornerDeck, -1, undefined, site.bounds.right - edgeClearance);
   const lipZ = (megaLip - origin.z) / unit;
   const upper = site.gallery;
   const copingHeight = upper.height + upper.rise;
@@ -236,7 +253,10 @@ export function createKlodzko(): Course {
     return [mega.foot - run * cos(angle), end.height + mega.rise * (1 - sin(angle))];
   });
   bigWall.unshift([lipZ, copingHeight]);
-  add(1, "bank", "z", bigWall, mega.left, mega.right, { quarter: true }).mega = true;
+  const megaRamp = add(1, "bank", "z", bigWall, mega.left, mega.right, { quarter: true });
+  megaRamp.mega = true;
+  ledges.end("Mega Lip", megaRamp, 1, undefined, site.bounds.right - edgeClearance);
+  ledges.side("Mega Shoulder", spine, -1, spine.profile.filter(([z]) => z >= spine.back + edgeClearance));
   add(1, "deck", "z", flat(rearWall, lipZ, copingHeight), mega.left, mega.right);
   const raised = { base: gallery.bottom };
   const entryZ = lipZ + upper.run;
@@ -254,6 +274,9 @@ export function createKlodzko(): Course {
     const kicker = add(2, "bank", "x", curve, z - width / 2, z + width / 2, { base: gallery.top });
     kicker.kind = "kicker";
     kicker.target = target;
+    for (const inside of [1, -1] as const) {
+      if (inside === 1 || kicker.front < gallery.front) ledges.side("Kicker Edge", kicker, inside, kicker.profile, gallery.top);
+    }
   }
   const [vertStart, vertEnd] = end.vert;
   const split = Math.round((tallCurve.length - 1) * end.split);
@@ -270,28 +293,36 @@ export function createKlodzko(): Course {
   const vert = add(1, "bank", "x", extensionCurve, vertStart, vertEnd, { quarter: true });
   coping("Extension Coping", vert);
   const vertLip = end.toe + end.vertRun;
-  add(1, "deck", "x", flat(vertLip, vertLip + end.platform, end.vertHeight), vertStart, vertEnd);
+  const platform = add(1, "deck", "x", flat(vertLip, vertLip + end.platform, end.vertHeight), vertStart, vertEnd);
+  ledges.end("Extension Ledge", platform, -1);
   add(1, "deck", "z", [[vertStart, end.channel.height], [vertEnd, end.bank.height]], vertLip + end.platform, deckEnd);
 
   add(2, "bank", "x", samples(32, t => [dome.radius * t, dome.height * (1 - cos(PI * t)) / 2]),
     0, depth, { bend: radialBump(), local: true });
-  add(2, "bank", "x", samples(48, t => [roller.left + (roller.right - roller.left) * t,
+  const rollOver = add(2, "bank", "x", samples(48, t => [roller.left + (roller.right - roller.left) * t,
     roller.height * (1 - cos(2 * PI * t)) / 2]), 0, roller.z);
   const middle = (pyramid.left + pyramid.right) / 2;
-  add(2, "bank", "x", [
+  const aFrame = add(2, "bank", "x", [
     [pyramid.left + pyramid.shoulder, 0], [middle, pyramid.height], [pyramid.right - pyramid.shoulder, 0],
   ], 0, pyramid.z);
+  ledges.side("Roller Edge", rollOver, 1);
+  ledges.side("A-Frame Edge", aFrame, 1);
   for (const pad of [roller, pyramid]) {
     const block = add(4, "deck", "x", flat(pad.left, pad.right, pad.height), pad.z, pad.z + pad.width, { rim: "block" });
     edge("Manual Pad", block, -1);
-    if (pad === roller) edge("Roller Ledge", block, 1);
+    if (pad === roller) {
+      edge("Roller Ledge", block, 1);
+      for (const inside of [1, -1] as const) ledges.end("Pad Return", block, inside);
+    }
   }
 
   const { left, start, end: stop, right, foot, crest, height } = plaza;
   const flank = (x: number) => Z(foot) + H(crest - foot) * ((x - X(left)) / H(start - left));
   const bank = (v: number) => X(left) + H(start - left) * ((v - Z(foot)) / H(crest - foot));
   const entry: Profile = [[left, 0], [start, height]];
-  add(3, "deck", "x", entry, foot, stairs.back, { bend: clip(flank, () => Z(stairs.back), "x") });
+  const stairBank = add(3, "deck", "x", entry, foot, stairs.back, { bend: clip(flank, () => Z(stairs.back), "x") });
+  ledges.side("Entry Hip", stairBank, 1);
+  ledges.side("Stair Bank", stairBank, -1);
   add(3, "deck", "x", entry, stairs.front, depth);
   const landing = flat(start, quarter.left, height);
   add(3, "deck", "x", landing, crest, stairs.back);
@@ -324,11 +355,13 @@ export function createKlodzko(): Course {
   const exitFace = plazaJoint(innerRight, quarter.right, [...lower, ...roll], [...exitSlope, ...rounded], true);
   coping("Plaza Coping", { ...quarterFace, left: X(quarter.left), right: X(quarter.right) });
   const top = add(3, "deck", "x", flat(quarter.left, quarter.right, quarter.top), quarter.lip, quarter.lip + quarter.width);
+  ledges.side("Plaza Ledge", top, -1);
   const exitWing = add(3, "bank", "z", [[foot, 0], [crest, exitHeight]],
     quarter.right, right, { bend: clip(() => X(quarter.right), v => X(right) - H(right - quarter.right) *
       ((v - Z(foot)) / H(crest - foot)), "z") });
   const cornerRamp = add(3, "deck", "x", [[quarter.right, exitHeight], [right, 0]], foot, quarter.lip + quarter.width,
     { bend: clip(u => Z(foot) + H(crest - foot) * ((X(right) - u) / H(right - quarter.right)), () => Z(quarter.lip + quarter.width), "x") });
+  ledges.side("Exit Hip", cornerRamp, 1);
   const wheelPatch = { left: exitFace.left, right: X(right), back: Z(foot), front: top.front, seam: exitFace.right, crest: Z(crest) };
   for (const ramp of [exitFace, exitWing, top, cornerRamp]) ramp.wheelPatch = wheelPatch;
 
@@ -336,6 +369,9 @@ export function createKlodzko(): Course {
     const x = start - (stairs.count - 1 - i) * stairs.tread;
     add(3, "tread", "x", flat(x, x + stairs.tread, height * (i + 1) / stairs.count),
       stairs.back, stairs.front, { rim: "step" });
+  }
+  for (const step of ramps) {
+    if (step.rim === "step") ledges.end("Stair Nosing", step, 1, step.back + edgeClearance, step.front - edgeClearance);
   }
   const hub = add(4, "deck", "x", [[hubba.left, hubba.height], [hubba.right, hubba.height + height]],
     stairs.front, stairs.front + hubba.width, { rim: "hubba" });
@@ -345,22 +381,34 @@ export function createKlodzko(): Course {
   edge("Bank Ledge", bankLedge, 1);
   const rear = add(4, "deck", "x", flat(block.left, block.right, block.height), block.z, depth, { rim: "block" });
   edge("High Ledge", rear, 1);
-  edge("High Ledge", rear, -1);
+  if (FRONT_BOWL) {
+    edge("High Ledge", rear, -1);
+    for (const inside of [1, -1] as const) ledges.end("High Return", rear, inside);
+  }
 
   const farLip = addBowl(ramps, edges, eastBank);
+  const bar = fence("A-Frame Rail", 1.61, [[middle, .82], [pyramid.right - pyramid.shoulder, .4], [23.07, .4]], 4, 0);
   const rails = [
     fence("Flat Rail", 5.29, flat(9.36, 13.52, .38), 5, 0),
     fence("Pad Rail", pyramid.z + .06, flat(pyramid.left, pyramid.right, .83), 6, pyramid.height, 1, .085),
-    fence("A-Frame Rail", 1.61, [[middle, .82], [pyramid.right - pyramid.shoulder, .4], [23.07, .4]], 4, 0),
+    bar,
     fence("Down Rail", 11.39, [[21.16, .95], [stop, .95], [right, .41]], 6, 0),
   ];
+  ledges.add("A-Frame Ridge", aFrame, 1, [[bar.x1, aFrame.back], [bar.x1, bar.z1 - bar.width! / 2 - edgeClearance]]);
+  let returnEnd = returning.bend!.rows(H(hip.run)).at(-1)!;
   if (FRONT_BOWL && farLip !== undefined) {
-    ramps.push(pipeBank());
+    const bank = ramps.find(r => r.bowl && r.transition && r.profile.every(([, y]) => y === 0))!;
+    returnEnd = bank.bend!.rows(bank.profile[0][0]).at(-1)!;
+    ledges.side("Forecourt Hip", bank, -1, [bank.profile[0], bank.profile.at(-1)!]);
+    const roof = pipeBank();
+    ramps.push(roof);
+    ledges.tunnel(roof, H(SKATE_BOWL.deck));
     const { width, rise, clearance } = SKATE_BOWL.forecourt.rail;
     rails.push(fence("Plaza Rail", depth, flat(block.right + clearance, (farLip - X(0)) / unit - clearance, height + rise), 0, height, 1, width));
   }
+  ledges.add("Return Lip", returning, 1, [west.last(hip.run, hip.pad[1] + edgeClearance / unit), returnEnd]);
   return {
-    ramps, rails, edges, boosts: [nitroStrip, ...galleryStrips], supported: outline, wallRide: () => false,
+    ramps, rails, edges: [...edges, ...ledges.edges], boosts: [nitroStrip, ...galleryStrips], supported: outline, wallRide: () => false,
     bounds: { ...site.bounds, front: Z(SKATE_BOWL.front) },
     ceiling: { ...site.bounds, left: X(site.alcove.wall), back: site.alcove.back,
       front: site.bounds.front + site.alcove.overrun, height: site.alcove.ceiling },

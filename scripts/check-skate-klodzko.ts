@@ -4,6 +4,8 @@ import "./check-skate-halfpipe";
 import "./check-skate-vert";
 import "./check-skate-transfer-out";
 import "./check-skate-lip-pose";
+import "./check-skate-grind-edges";
+import "./check-skate-grind-edges-runs";
 import "./check-skate-alamosa";
 import "./check-skate-alamosa-entry";
 import "./check-skate-alamosa-loop";
@@ -473,7 +475,7 @@ for (const [x, z] of rim) {
 assert(lipSpeeds[0] > lipSpeeds.at(-1)! * 1.7);
 
 assert.equal(lines.filter(line => line.ramp?.bowl).length, park.edges!.filter(edge => edge.ramp.bowl).length);
-assert.equal(lines.filter(line => !line.ramp?.bowl).length, 22);
+assert.equal(lines.filter(line => !line.ramp?.bowl).length, 52);
 for (const line of lines) for (const sign of [-1, 1]) {
   const at = sign < 0 ? line.end - .003 : line.start + .003;
   const { dx, dz, cross } = lineFrame(line, at);

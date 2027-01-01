@@ -71,6 +71,7 @@ export type Rail = {
 export type Edge = {
   name: string;
   kind: "edge" | "coping";
+  airOnly?: true;
   axis: "x" | "z";
   cross: number;
   trace?: Profile;

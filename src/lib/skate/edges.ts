@@ -9,6 +9,7 @@ const halfWidth = SKATE.ride.wallClearance + margin;
 type Line = {
   name: string;
   kind: "rail" | "coping" | "edge";
+  airOnly?: true;
   axis: "x" | "z";
   cross: number;
   trace?: Ramp["profile"];
@@ -47,27 +48,28 @@ export function lineFrame(line: GrindLine, s: number) {
 }
 
 function path(line: Line, points: Ramp["profile"]): GrindLine {
+  const { name, kind, axis, cross, airOnly, trace, inside, ramp, rail } = line;
   let length = 0;
   const distance: [number, number][] = [], position: [number, number][] = [];
+  const slopes: number[] = [];
   for (let i = 0; i < points.length; i++) {
     const [s, y] = points[i];
     if (i) {
-      const across = line.trace ? line.trace[i][1] - line.trace[i - 1][1] : 0;
-      length += Math.hypot(s - points[i - 1][0], y - points[i - 1][1], across);
+      const across = trace ? trace[i][1] - trace[i - 1][1] : 0;
+      const along = s - points[i - 1][0], rise = y - points[i - 1][1];
+      slopes.push(rise / Math.hypot(along, across));
+      length += Math.hypot(along, rise, across);
     }
     distance.push([s, length]);
     position.push([length, s]);
   }
   return {
-    ...line, start: points[0][0], end: points[points.length - 1][0], length,
+    name, kind: airOnly ? "rail" : kind, axis, cross, airOnly, trace, inside, ramp, rail,
+    start: points[0][0], end: points[points.length - 1][0], length,
     positionAt: d => interpolate(position, d),
     distanceAlong: s => interpolate(distance, s),
     heightAt: s => interpolate(points, s),
-    slopeAt(s) {
-      const i = profileSegment(points, s);
-      const [a, h] = points[i], [b, k] = points[i + 1];
-      return (k - h) / (b - a);
-    },
+    slopeAt: s => slopes[profileSegment(points, s)],
   };
 }
 
@@ -156,7 +158,8 @@ export function makeGrindLines(park: Park): GrindLine[] {
     return rail.profile ? path(source, rail.profile) : level(source, rail.x1, rail.x2, rail.y, park);
   });
   if (park.edges) {
-    for (const { profile, ...edge } of park.edges) {
+    for (const edge of park.edges) {
+      const { profile } = edge;
       const start = park.bounds.back + reach;
       if (edge.axis === "z" && edge.trace && profile[0][0] < start) {
         const trim = (points: Ramp["profile"]): Ramp["profile"] =>

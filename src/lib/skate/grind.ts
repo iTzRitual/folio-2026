@@ -93,9 +93,9 @@ export function catchGrind(lines: readonly GrindLine[], b: SkateBoard, input: Sk
   let nearest = Infinity;
   for (const line of lines) {
     if (!air && line.kind === "rail") continue;
-    const street = air && !fromWall && line.kind !== "coping" && (!line.ramp || !!line.ramp.rim || intent);
+    const street = air && !fromWall && line.kind !== "coping" && (!line.ramp || !!line.ramp.rim || line.airOnly || intent);
     const assist = intent && street;
-    if ((best || manual) && !street) continue;
+    if (manual && !street) continue;
     const along = b[line.axis];
     const overhang = along - clamp(along, line.start, line.end);
     if (overhang && (!street || line.trace || Math.abs(overhang) > maxReach)) continue;
@@ -158,7 +158,7 @@ export function catchGrind(lines: readonly GrindLine[], b: SkateBoard, input: Sk
     }
     nearest = separation;
     best = { line, speed, distance, steering: 0, weight, slide, side: 0, offset: 0, tilt: 0 };
-    if (!street) break;
+    if (!air || !nearest) break;
   }
   return best;
 }
