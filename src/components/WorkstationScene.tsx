@@ -238,6 +238,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const keyboardFocus = useRef<DesktopFocus | null>(null);
   const returnBridgeRef = useRef<DesktopReturn | null>(null);
   const readerReturn = useRef<{ section: DetailsSectionKey; keyboard: boolean } | null>(null);
+  const returningFromReader = useRef(false);
   const previousRevealRef = useRef<number | null>(null);
   const sourceLoadStartedRef = useRef(false);
   const sourceRefreshPendingRef = useRef(false);
@@ -922,14 +923,14 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     const request = readerReturn.current;
     if (!request) return;
     const phase = desktopController.readerReturnPhase(phoneReveal);
-    if (!framing.current.active || phase === "cancelled") {
+    if (!framing.current.active || !framing.current.focused || phase === "cancelled") {
       readerReturn.current = null;
       return;
     }
-    if (phase === "minimizing") return;
-    if (framing.current.focused) focusMonitor(false);
     if (phase === "ready") {
       readerReturn.current = null;
+      returningFromReader.current = true;
+      focusMonitor(false);
       journey?.openSection?.(request.section, request.keyboard);
     }
   });
@@ -1051,6 +1052,13 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     const cabinet = journey?.contact?.cabinet;
     if (cabinet?.wanted && (scrollReveal < CONFIG.workstation.TV_FOCUS.READY || returning)) cabinet.approach(false);
     lens.active = !cabinet?.wanted && !cabinet?.amount && atDesk && (handheld || desktopFocus) && capture.ready && !bridge;
+    if (returningFromReader.current && atDesk && previousReveal !== null && scrollReveal > previousReveal) {
+      lens.zoom = 1;
+      returningFromReader.current = false;
+    }
+    if (reveal < start || switchedLayout || returning || prefersReducedMotion || lens.focused || gaming.session || cabinet?.wanted) {
+      returningFromReader.current = false;
+    }
     if (!gaming.session && !lens.active && lens.focused) focusMonitor(false);
     const feed = crtScreenRef.current?.cameraFeed;
     const zoomed = feed?.focused ?? lens.focused;
@@ -1105,25 +1113,28 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       camera.updateMatrixWorld();
       view.copy(camera, false);
     }
+    const deskReveal = returningFromReader.current ? 0 : reveal;
     if (handheld) {
       if (!prefersReducedMotion && lens.zoom < 1) lens.time += Math.min(delta, .08);
-      const focus = lens.zoom * THREE.MathUtils.smoothstep(reveal, CONFIG.mobile.PHONE.LOWER_START, CONFIG.mobile.DESK.INTERACTION_START);
+      const focus = returningFromReader.current ? 1 :
+        lens.zoom * THREE.MathUtils.smoothstep(reveal, CONFIG.mobile.PHONE.LOWER_START, CONFIG.mobile.DESK.INTERACTION_START);
       frameMobileMonitor(view, cameraTarget, planeWidth, focus, prefersReducedMotion ? 0 : lens.time);
     } else {
-      const cameraProgress = workstationCameraProgress(reveal, settings.sceneFraming.maxZoomOut);
+      const cameraProgress = workstationCameraProgress(deskReveal, settings.sceneFraming.maxZoomOut);
       cameraPath.sample(cameraProgress, view.position, cameraTarget);
     }
     view.up.set(0, 1, 0);
     view.lookAt(cameraTarget);
     applyPointerCamera(pointerCamera, view, cameraTarget, settings.pointerCamera,
-      scrollReveal * (1 - returning), scrollSpeedRef.current, gaming.session ? 0 : delta,
+      deskReveal * (1 - returning), scrollSpeedRef.current, gaming.session ? 0 : delta,
       inputMode === "fine" && !portrait && !prefersReducedMotion);
     feed?.frameDesk(view, handheld ? lens.zoom : 0);
-    if (desktopFocus && lens.zoom) {
+    const monitorZoom = returningFromReader.current ? 1 : lens.zoom;
+    if (desktopFocus && monitorZoom) {
       const target = Number(lens.controls && !feed && !gaming.session);
       const travel = Math.min(delta, .08) / focus.PANEL_SECONDS;
       lens.panel = prefersReducedMotion ? target : THREE.MathUtils.clamp(target, lens.panel - travel, lens.panel + travel);
-      focusDesktopMonitor(view, planeWidth, lens.zoom * reveal, lens.height, lens.panel);
+      focusDesktopMonitor(view, planeWidth, monitorZoom * reveal, lens.height, lens.panel);
     }
     if (journey?.contact) {
       if (journey.contact.exitView && !returning && scrollReveal < .99) {
