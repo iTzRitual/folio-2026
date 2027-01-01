@@ -17,6 +17,7 @@ const { clamp, lerp, smootherstep } = MathUtils;
 const outer = radius + shellThickness(Math.PI / 2);
 const crest = centerY + radius + shellThickness(0);
 const margin = H(camera.clearance);
+const bankRate = camera.maxTurn / camera.maxTilt;
 const runway = H(camera.runway), lead = H(camera.lead) - margin * 2;
 const arch: Profile = Array.from({ length: shell.segments + 1 }, (_, i) => {
   const { across, height } = shellSection(Math.PI / 2 * i / shell.segments, 1);
@@ -38,6 +39,8 @@ export class BowlCamera {
   private pitch = 0;
   private constrained = false;
   private loopWeight = 0;
+  private climb = 0;
+  private framing = 0;
 
   constructor(park: Park) {
     this.surface = park.ramps.find(r => r.field);
@@ -56,6 +59,21 @@ export class BowlCamera {
 
   turnLimit(b: SkateBoard) {
     return this.constrained || (this.turning(b) && this.overBowl(b)) ? camera.maxTurn : follow.maxTurn;
+  }
+
+  transition(b: SkateBoard, low: number, dt: number, snap: boolean) {
+    if (!this.surface) return 0;
+    if (snap || b.mode !== "air") {
+      this.climb = 0;
+      if (b.mode === "ride" && b.vy > 0 && this.overBowl(b) && gap(pipeFrame.x(b.x, b.z)) > 0) {
+        const { carveSpeed, transition } = SKATE.ride;
+        const grade = b.vy / Math.max(Math.hypot(b.vx, b.vz), carveSpeed);
+        this.climb = MathUtils.smoothstep(grade, transition.popStart, transition.popFull) * (1 - low);
+      }
+    }
+    const step = dt * bankRate;
+    this.framing = snap ? this.climb : this.framing + clamp(this.climb - this.framing, -step, step);
+    return MathUtils.smoothstep(this.framing, 0, 1);
   }
 
   frame(b: SkateBoard, chase: SkateShot, dt: number, snap: boolean) {
@@ -225,7 +243,9 @@ export class BowlCamera {
     }
     const step = camera.maxTurn * dt;
     const start = Math.max(rest, this.tilt);
-    const change = clamp(pitch - start, -step, step);
+    const aim = b.mode === "air" && !this.loopWeight
+      ? MathUtils.damp(start, pitch, bankRate, dt) : pitch;
+    const change = clamp(aim - start, -step, step);
     this.tilt = Math.max(minimum, snap ? pitch : start + change);
     if (this.tilt > rest) {
       const angle = this.tilt;

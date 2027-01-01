@@ -37,6 +37,7 @@ export class SkateCamera {
   private profile = 0;
   private lift = 0;
   private takeoff = 0;
+  private bankDrop = 0;
   private arm = 1;
   private sway = 0;
   private initialized = false;
@@ -137,8 +138,13 @@ export class SkateCamera {
     const floor = snap ? -Infinity : this.lift - follow.height * follow.climb * dt;
     this.lift = Math.max(floor, clamp(lift, b.y - follow.airMax, b.y + follow.airMax));
     const low = MathUtils.smootherstep(b.crouch, 0, 1) * (1 - this.vert);
-    const rise = lerp(follow.height, crouch.height, low) + (b.wallRide ? .052 : this.vert * transition.lift);
-    const length = lerp(follow.distance, crouch.distance, low) + .018 * b.boost + this.vert * (transition.distance + airOffset * .79);
+    const bank = this.bowl.transition(b, low, dt, snap);
+    const framing = Math.max(this.vert, bank);
+    this.bankDrop = snap || !bank ? 0 : damp(this.bankDrop, airOffset, transition.speed, dt);
+    const drop = Math.max(this.vert * airOffset, bank * this.bankDrop);
+    const rise = lerp(follow.height, crouch.height, low) + (b.wallRide ? .052 : framing * transition.lift);
+    const length = lerp(follow.distance, crouch.distance, low) + .018 * b.boost
+      + framing * transition.distance + this.vert * airOffset * .79;
     const backX = -dx * length - dz * this.sway;
     const backZ = -dz * length + dx * this.sway + (b.wallRide ? .088 : 0);
     const roof = park.gallery && b.y < park.gallery.bottom && contains(park.gallery, b.x, b.z) ? park.gallery.bottom
@@ -157,10 +163,10 @@ export class SkateCamera {
     this.arm = snap || allowed < this.arm ? allowed : damp(this.arm, allowed, 10, dt);
     const offset = (1 - this.arm) * follow.closeLift;
     chase.position.set(b.x + backX * this.arm, Math.min(cameraY + offset, headroom), b.z + backZ * this.arm);
-    const ahead = lerp(follow.lead, crouch.lead, low) * lerp(follow.closeLead, 1, this.arm ** 3) * (1 - this.vert * .95);
-    const targetY = lerp(this.lift, b.y, follow.float) + follow.focus - this.vert * airOffset * .34;
+    const ahead = lerp(follow.lead, crouch.lead, low) * lerp(follow.closeLead, 1, this.arm ** 3) * (1 - framing * .95);
+    const targetY = lerp(this.lift, b.y, follow.float) + follow.focus - drop * .34;
     chase.target.set(b.x + dx * ahead, targetY, b.z + dz * ahead);
-    chase.fov = lerp(follow.fov, crouch.fov, low) + b.boost * follow.boostFov + this.vert * transition.fov;
+    chase.fov = lerp(follow.fov, crouch.fov, low) + b.boost * follow.boostFov + framing * transition.fov;
     if (park.terrain) this.bowl.frame(b, chase, dt, snap);
     if (b.y < park.tunnel.height) this.underpass(b, dx, dz);
   }

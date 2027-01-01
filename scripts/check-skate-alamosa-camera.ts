@@ -1,3 +1,4 @@
+import "./check-skate-camera-route";
 import assert from "node:assert/strict";
 import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from "three";
 import { CONFIG } from "@/config/constants";
