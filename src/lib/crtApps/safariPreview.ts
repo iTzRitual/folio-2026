@@ -3,16 +3,14 @@ import { CRT_APPS } from "@/config/crtApps";
 import { featuredRail, RAIL, railModes } from "@/config/studyRail";
 import { bioImage, headerContent, heroContent, skillsData, thesisAppendix } from "@/data/content";
 import { appearance } from "../crtAppearance";
-import { Gallery } from "./editionRail";
+import { Gallery, type GallerySource } from "./editionRail";
 import { DETAILS_SECTION_HEADINGS, type DetailsSectionKey } from "@/data/detailsContent";
 import { calculateDetailsLayout, type DetailsLayout } from "../detailsLayout";
 import { paintProfile, profileMaps } from "../skillKeys";
 
-export type PreviewSource = {
+export type PreviewSource = GallerySource & {
   section: DetailsSectionKey;
   preview?: number;
-  image: (src: string) => HTMLImageElement | null;
-  font: string;
 };
 
 type Picture = (src: string, x: number, y: number, width: number, height: number, radius: number) => void;

@@ -6,7 +6,11 @@ import { createCoast } from "../rail/coast";
 import { Captions } from "./editionCaptions";
 import { inset } from "./editionLayout";
 import type { Box } from "./items";
-import type { PreviewSource } from "./safariPreview";
+
+export type GallerySource = {
+  image: (src: string) => HTMLImageElement | null;
+  font: string;
+};
 
 const { aspect, gap } = railModes.finite;
 const half = .5 * aspect / (aspect + gap);
@@ -102,7 +106,7 @@ export class Gallery {
     return item < 0 ? null : item;
   }
 
-  draw(ctx: CanvasRenderingContext2D, view: PreviewSource, ink: string, muted: string, progress: number, video?: HTMLVideoElement) {
+  draw(ctx: CanvasRenderingContext2D, view: GallerySource, ink: string, muted: string, progress: number, video?: HTMLVideoElement) {
     this.path.refresh(grid, width, this.motion, progress);
     const count = RAIL.surface.segments[0];
     const radius = height * RAIL.surface.rounding;
