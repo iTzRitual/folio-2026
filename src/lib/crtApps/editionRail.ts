@@ -19,7 +19,10 @@ const height = 265;
 const middle = 244;
 export const galleryArea = { x: 0, y: 98, width, height: 367 };
 export const pagerTop = galleryArea.y + galleryArea.height;
-const grid = { mode: "finite", compact: false, height: height / projectProjection, width: (width - 2 * inset) / projectProjection, captions: true } as const;
+export const galleryGrid = {
+  mode: "finite", compact: false, fitActive: true, captions: true,
+  height: height / projectProjection, width: (width - 2 * inset) / projectProjection,
+} as const;
 const projectPitch = height * (aspect + gap);
 export const projectCover = (project: typeof projectsData[number]) =>
   project.slug === "magscan" ? "/media/projects/magscan/cover.webp" : project.preview;
@@ -57,7 +60,14 @@ export class Gallery {
 
   constructor() {
     this.motion.align(0, 0);
-    this.path.refresh(grid, width, this.motion, 1);
+    this.path.refresh(galleryGrid, width, this.motion, 1);
+  }
+
+  preload(image: GallerySource["image"]) {
+    projectsData.forEach((project, i) => {
+      const bounds = this.bounds(i);
+      if (bounds.x < width && bounds.x + bounds.width > 0) image(projectCover(project));
+    });
   }
 
   update(dt: number, reduced: boolean, touch = false, focus = -1) {
@@ -119,7 +129,7 @@ export class Gallery {
   }
 
   draw(ctx: CanvasRenderingContext2D, view: GallerySource, ink: string, muted: string, progress: number, video?: HTMLVideoElement) {
-    this.path.refresh(grid, width, this.motion, progress);
+    this.path.refresh(galleryGrid, width, this.motion, progress);
     const count = RAIL.surface.segments[0];
     const radius = height * RAIL.surface.rounding;
     const { position } = this.motion;

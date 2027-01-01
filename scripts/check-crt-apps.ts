@@ -8,7 +8,11 @@ import { musicItems, musicPicks } from "@/lib/crtApps/music/index";
 import { readerItems, readerText } from "@/lib/crtApps/safari";
 import { previewFrame, sectionButton } from "@/lib/crtApps/safariPreview";
 import { pageId } from "@/lib/crtApps/projectPager";
-import { projectCover } from "@/lib/crtApps/editionRail";
+import { galleryArea, galleryGrid, projectCover } from "@/lib/crtApps/editionRail";
+import { createSpine } from "@/lib/rail/spine";
+import { createCoast } from "@/lib/rail/coast";
+import { railModes } from "@/config/studyRail";
+import { projectProjection } from "@/lib/projectGallery";
 import { article } from "@/lib/crtApps/editionLayout";
 import { AppendixMotion } from "@/lib/appendixMotion";
 import { appControlHit, appLayout, AppSession, draftUrl, mailItems, type AppItem } from "@/lib/crtApps/state";
@@ -45,6 +49,24 @@ for (const phone of [true, false]) {
 const session = new AppSession();
 assert.equal(session.edition, null);
 const { gallery } = new AppSession("?safari=folio").edition!;
+const preload: string[] = [];
+gallery.preload(src => { preload.push(src); return null; });
+assert.deepEqual(preload, projectsData.slice(0, 2).map(projectCover));
+const path = createSpine();
+const transport = createCoast(projectsData.length, true).transport;
+const { aspect, gap } = railModes.finite;
+const halfPlate = .5 * aspect / (aspect + gap);
+for (let i = 0; i < projectsData.length; i++) {
+  transport.align(i, i);
+  path.refresh(galleryGrid, galleryArea.width, transport, 1);
+  const left = path.x(-halfPlate, 0), right = path.x(halfPlate, 0);
+  const ratio = (right - left) / path.x(0, 2);
+  assert.ok(Math.max(-left, right) * galleryGrid.height * projectProjection < galleryArea.width / 2);
+  assert.ok(path.pick(path.x(0, 0), 0, i) === 0);
+  path.refresh({ ...galleryGrid, fitActive: false }, 4.4 * galleryGrid.height * projectProjection, transport, 1);
+  const desktop = (path.x(halfPlate, 0) - path.x(-halfPlate, 0)) / path.x(0, 2);
+  assert.ok(Math.abs(ratio - desktop) < .001, `Compressed project ${i} in Safari`);
+}
 const education = article("education");
 assert.ok("links" in education.body);
 const insert = education.body.links[0].appendix;

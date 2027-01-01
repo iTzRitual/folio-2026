@@ -38,6 +38,7 @@ export class AppRenderer {
     this.layout = phone
       ? { x: 0, y: 0, ...screen, scale: screen.width / C.width, chromeHeight: screen.height * .15, contentHeight: screen.height * .85 }
       : appLayout(screen.width, screen.height, safeTop);
+    if (session.section === "projects") session.edition?.gallery.preload(this.image);
   }
 
   private invalidate = () => { this.dirty = true; };

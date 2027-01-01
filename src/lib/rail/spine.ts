@@ -87,7 +87,7 @@ export function createSpine() {
     const a = i * 4 + row;
     return lerp(values[a], values[a + 4], sample - i);
   };
-  function refresh(grid: Pick<RailLayout, "width" | "height" | "mode" | "compact"> & { captions?: RailLayout["captions"] | boolean }, width: number, motion: Transport, enter: number, straighten = 0, round = true) {
+  function refresh(grid: Pick<RailLayout, "width" | "height" | "mode" | "compact"> & { captions?: RailLayout["captions"] | boolean; fitActive?: boolean }, width: number, motion: Transport, enter: number, straighten = 0, round = true) {
     const full = width / (projectProjection * grid.height);
     const { focusX, focusY, bend, position } = motion;
     const power = Math.abs(bend);
@@ -96,17 +96,20 @@ export function createSpine() {
     inkDepth.value = grid.captions ? C.inkDepth : 0;
     mirror.value = finite ? smoothstep(position / Math.max(1, last), C.transferStart, C.transferEnd) : 0;
     const margin = (1 - grid.width * projectProjection / width) / 2;
-    const slope = grid.compact ? clamp((aspect + gap) / full, CONFIG.mobile.STUDIO.RAIL.minSlope, CONFIG.mobile.STUDIO.RAIL.slope)
-      : finite ? clamp((aspect + gap) * C.maxStretch / full, C.minSlope, C.slope) : C.slope;
+    const natural = (aspect + gap) * C.maxStretch / full;
+    const slope = grid.fitActive ? Math.min(natural, (.5 - margin) / shoulder(halfPlate))
+      : grid.compact ? clamp((aspect + gap) / full, CONFIG.mobile.STUDIO.RAIL.minSlope, CONFIG.mobile.STUDIO.RAIL.slope)
+      : finite ? clamp(natural, C.minSlope, C.slope) : C.slope;
     const shift = Math.min(0, margin + slope * shoulder(halfPlate) - C.focus);
-    const start = grid.compact ? Math.min(.5, margin + slope * shoulder(halfPlate)) : C.focus;
+    const framed = grid.compact || grid.fitActive;
+    const start = framed ? Math.min(.5, margin + slope * shoulder(halfPlate)) : C.focus;
     focus = lerp(start, 1 - start, mirror.value);
-    if (grid.compact) {
+    if (framed) {
       const room = .5 - start;
       const center = smoothstep(Math.min(position, last - position), 0, 1.5);
       focus = lerp(focus, .5, center * smoothstep(room, .05, .25));
     }
-    if (finite && !grid.compact) focus += shift * (smoothstep(last - position, 0, 1) - smoothstep(position, 0, 1));
+    if (finite && !framed) focus += shift * (smoothstep(last - position, 0, 1) - smoothstep(position, 0, 1));
     const stride = (aspect + gap) * C.levelScale;
     const flatEdge = margin + halfPlate * stride / full;
     focus = lerp(focus, lerp(flatEdge, 1 - flatEdge, mirror.value), straighten);
