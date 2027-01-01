@@ -79,7 +79,8 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
     }));
   })()`);
   assert.deepEqual(projects.map(p => p.slug), ["magscan", "galactic-reborn", "folio-2026", "sparkball", "gears-of-war-edits"]);
-  assert.deepEqual(projects.map(p => p.href), fallbackProjects.map(p => p.href));
+  const path = "/projects/folio-2026";
+  assert.deepEqual(projects.map(p => p.href), fallbackProjects.map((p, i) => projects[i].slug === "folio-2026" ? path : p.href));
   const checkLink = async (expression, point = expression) => {
     const href = await evaluate(`(${expression}).getAttribute("href")`);
     await evaluate(`window.checkedProject = null;
@@ -91,7 +92,7 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
     const y = await evaluate("scrollY");
     await tap(point);
     await wait("!!window.checkedProject");
-    assert.deepEqual(await evaluate("window.checkedProject"), [href, "_blank"]);
+    assert.deepEqual(await evaluate("window.checkedProject"), [href, href === path ? "" : "_blank"]);
     assert.equal(await evaluate("location.pathname"), "/");
     assert.ok(Math.abs((await evaluate("scrollY")) - y) < 2);
   };
@@ -106,20 +107,21 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
     await checkLink(link);
     await checkLink(link, `${link}.querySelector('[data-project-strip]:not([hidden])')`);
   }
-  const path = "/projects/controller-configurator";
-  const controllerLink = "https://github.com/iTzRitual/r3f-controller-configurator-2025";
-  const studyLink = "document.querySelector('[data-study-scroll] a').getAttribute('href')";
+  const repository = "https://github.com/iTzRitual/folio-2026";
+  const study = `document.querySelector('dialog[data-post][open][data-state="reading"]')`;
+  const studyLink = `${study}.querySelector('a').getAttribute('href')`;
+  const closed = "!document.querySelector('dialog[data-post][open]') && document.body.style.overflow !== 'hidden'";
   await evaluate(`history.pushState(null, "", "${path}");
     dispatchEvent(new PopStateEvent("popstate"))`);
-  await wait("!!document.querySelector('[data-study-scroll]')");
-  assert.equal(await evaluate(studyLink), controllerLink);
+  await wait(`!!${study}`);
+  assert.equal(await evaluate(studyLink), repository);
   await evaluate("history.back()");
-  await wait("!document.querySelector('[data-study-scroll]') && document.body.style.overflow !== 'hidden'");
+  await wait(closed);
   await evaluate("history.forward()");
-  await wait("!!document.querySelector('[data-study-scroll]')");
-  assert.equal(await evaluate(studyLink), controllerLink);
-  await tap("document.querySelector('[data-study-scroll] button')");
-  await wait("!document.querySelector('[data-study-scroll]') && document.body.style.overflow !== 'hidden'");
+  await wait(`!!${study}`);
+  assert.equal(await evaluate(studyLink), repository);
+  await tap(`${study}.querySelector('button')`);
+  await wait(closed);
   const paper = `document.querySelector('main[aria-label="CV and contact"]').parentElement`;
   const toolbar = `document.querySelector('[aria-controls="contact-messages"]').parentElement`;
   const toolbarOpacity = () => evaluate(`getComputedStyle(${toolbar}).opacity`);
@@ -320,7 +322,7 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await wait("!document.querySelector('.workstation-html-overlay-hidden') && document.body.style.overflow !== 'hidden'");
   await send("Emulation.setEmulatedMedia", { features: [{name:"prefers-reduced-motion",value:"reduce"}] });
   await send("Page.navigate", { url: new URL(path, base).href });
-  await wait(`${status} && !!document.querySelector('[data-study-scroll]')`);
-  assert.equal(await evaluate(studyLink), controllerLink);
+  await wait(`${status} && !!${study}`);
+  assert.equal(await evaluate(studyLink), repository);
   return `PASS: mobile WebGL, eight viewports, theme, vinyl collection, CV download, pagination, email copy, phone handoff, chat draft and mailto review, ${projects.length} vertical project previews, touch entry, history, CRT login, editor launch, touch scroll, logout, reverse scroll and reduced-motion direct entry.`;
 }
