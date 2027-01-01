@@ -13,7 +13,7 @@ type Props = {
   host: HTMLDialogElement;
   place: DeckView;
   compact: boolean;
-  cueing: boolean;
+  browsing: boolean;
   setCompact: (compact: boolean) => void;
   close: (keyboard: boolean) => void;
 };
@@ -45,7 +45,7 @@ function AlbumFrame({ index, part }: { index: number; part: number }) {
   </div>;
 }
 
-export function DeckPlayer({ index, player, host, place, compact, cueing, setCompact, close }: Props) {
+export function DeckPlayer({ index, player, host, place, compact, browsing, setCompact, close }: Props) {
   const album = catalogue[index];
   const [part, setPart] = useState(0);
   const path = appleAlbum(index,part);
@@ -109,7 +109,7 @@ export function DeckPlayer({ index, player, host, place, compact, cueing, setCom
 
   return <section aria-label={tracks.length ? "Local player" : "Apple Music player"}
     data-deck-player={tracks.length ? "local" : "apple"} data-place={place} data-compact={compact || undefined}
-    className={styles.player} data-lenis-prevent="" inert={cueing} data-cueing={cueing || undefined}
+    className={styles.player} data-lenis-prevent="" inert={browsing}
     onKeyDown={event => {
       if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing || event.repeat) return;
       event.stopPropagation();

@@ -40,7 +40,7 @@
   overscroll-behavior: contain;
 }
 
-.player[data-cueing] { visibility: hidden; pointer-events: none; animation: none }
+.player[inert] { visibility: hidden; pointer-events: none; animation: none }
 .parts { display: flex; padding-inline: 5px }
 .parts button { flex: 1; font-size: 13px; color: #b7bac2 }
 .parts button[aria-pressed=true] { color: #fff; text-decoration: underline; text-underline-offset: .3em }

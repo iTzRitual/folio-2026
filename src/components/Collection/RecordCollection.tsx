@@ -426,7 +426,7 @@ export function RecordCollection({ room, framing, portrait, gaming }: Props) {
       </SceneAction>, document.body)}
       {session && createPortal(<Lightbox state={session} view={current} dialog={dialog} />, document.body)}
       {album !== undefined && player && host?.current && createPortal(
-        <DeckPlayer key={album} index={album} cueing={!!session?.changing} player={player} host={host.current} place={place}
+        <DeckPlayer key={album} index={album} browsing={!!session} player={player} host={host.current} place={place}
           compact={compact} setCompact={setCompact} close={closePlayer} />, host.current)}
     </Html>
   </>;
