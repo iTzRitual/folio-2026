@@ -1498,6 +1498,7 @@ void main() {
   gl_FragColor.a *= u_windowOpacity;
 }
 `,
+    transparent: true,
     depthTest: false,
     depthWrite: false,
     toneMapped: false,
