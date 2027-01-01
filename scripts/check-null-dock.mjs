@@ -254,6 +254,10 @@ export async function checkNullDock(devtools, sessionId, base, out) {
     return r?.width && r.height ? { x:r.x + r.width / 2, y:r.y + r.height / 2 } : null;
   })()`, expression);
   const activate = async (name, mobile = false) => {
+    if (name === "gaming" && await evaluate("!!document.querySelector('[data-crt-window]')")) {
+      await activate("go", mobile);
+      return activate("menu", mobile);
+    }
     if (!mobile) {
       await move(await point(name));
       await delay(220);
@@ -307,7 +311,7 @@ export async function checkNullDock(devtools, sessionId, base, out) {
           ...state, resources: endResources, errors, camera: dockQA.camera(),
           orbitVideo: media.some(v => v.src?.endsWith("/projects/orbit/teaser.mp4")),
           documentEvents: { pointerdown: doc.pointerdown?.length ?? 0, visibilitychange: doc.visibilitychange?.length ?? 0 },
-          app: frames.some(frame => frame.editor) ? "vscode" : state.safari > ${start.safari} ? "safari" : "desktop",
+          app: document.querySelector("[data-crt-window=reader]") ? "safari" : frames.some(frame => frame.editor) ? "vscode" : state.safari > ${start.safari} ? "safari" : "desktop",
           listeners: { window: listeners(window), document: listeners(document), canvas: listeners(dockQA.main()) },
         };
       })()`,
@@ -751,9 +755,8 @@ export async function checkNullDock(devtools, sessionId, base, out) {
       }
     });
     await check("open-safari", async () => {
-      const start = await qa("stats.safari");
       await activate("safari");
-      await wait(`dockQA.ready && dockQA.stats.safari > ${start}`, "Safari window", 30_000);
+      await wait("dockQA.ready && !!document.querySelector('[data-crt-window=reader]')", "Safari window", 30_000);
       await move({ x: 720, y: 450 });
       await delay(450);
       assert.equal((await scene()).app, "safari");
@@ -785,7 +788,13 @@ export async function checkNullDock(devtools, sessionId, base, out) {
     await check("early-escape", early);
     await check("desktop-go", () => go(false));
     await check("tab-visibility", lifecycle);
-    await check("keyboard", keyboard);
+    await check("keyboard", async () => {
+      if (await evaluate("!!document.querySelector('[data-crt-window=vscode]')")) {
+        await evaluate("document.querySelector('[data-crt-window=vscode] > button').click()");
+        await wait("dockQA.ready && !!document.querySelector('[data-desktop-game=gaming]')", "Desktop shortcut visible");
+      }
+      await keyboard();
+    });
     await check("contact", contact);
     await toDesk();
     try {
