@@ -29,6 +29,7 @@ import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { DesktopFocus } from "@/lib/desktopFocus";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
+import { rootScrollLock } from "@/lib/rootScrollLock";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { useSceneMotion } from "@/context/SceneMotionContext";
@@ -692,42 +693,50 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     window.addEventListener("pointerup", endPress, true);
     window.addEventListener("pointercancel", endPress, true);
     window.addEventListener("blur", cancelPress);
-    const onWheel = (event: WheelEvent) => {
-      const point = screenPoint(event);
-      if (!point) return;
+    const blocked = (event: Event) => event.defaultPrevented || rootScrollLock.active ||
+      gaming.session || readerReturn.current || isCaseStudyActive() ||
+      (event.target instanceof Element && event.target.closest("[data-lenis-prevent]"));
+    const scrollApp = (point: ReturnType<typeof screenPoint>, dx: number, dy: number, units: number) => {
+      if (!point || !capture.desktop) return false;
       const { renderer, x, y } = point;
       const app = desktopController.activeApp;
-      if (isCanvasApp(app)) {
-        const distance = event.deltaY * (event.deltaMode === 1 ? 18 : event.deltaMode === 2 ? size.height : 1);
-        if (!capture.desktop?.apps.wheel(app, x, y, distance)) return;
-      } else if (app !== "vscode" || !handleVSCodeWheel(renderer, x, y, event.deltaX, event.deltaY)) return;
+      if (isCanvasApp(app)) return capture.desktop.apps.wheel(app, x, y, dy * units);
+      return app === "vscode" && handleVSCodeWheel(renderer, x, y, dx, dy);
+    };
+    let lastExit = -Infinity;
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || blocked(event)) return;
+      const { deltaX, deltaY, deltaMode, timeStamp } = event;
+      const units = deltaMode === 1 ? 18 : deltaMode === 2 ? size.height : 1;
+      if (!scrollApp(screenPoint(event), deltaX, deltaY, units)) {
+        const lens = framing.current;
+        if (!lens.active || !deltaY || Math.abs(deltaX) > Math.abs(deltaY)) return;
+        if (!lens.focused && !lens.zoom && timeStamp - lastExit >= CONFIG.workstation.DESK_STOP.WHEEL_IDLE_MS) return;
+        lastExit = timeStamp;
+        if (lens.focused) focusMonitor(false);
+      }
       event.preventDefault();
       event.stopImmediatePropagation();
     };
-    let pan: (NonNullable<ReturnType<typeof screenPoint>> & { lastY: number }) | undefined;
+    let pan: { point: ReturnType<typeof screenPoint>; startX: number; startY: number; lastY: number } | undefined;
     const touchStart = (event: TouchEvent) => {
       pan = undefined;
-      if (event.touches.length !== 1 || !framing.current.focused) return;
+      if (event.touches.length !== 1 || !framing.current.focused || blocked(event)) return;
       const touch = event.touches[0];
-      const app = desktopController.activeApp;
-      if (!isCanvasApp(app) && !(portrait && app === "vscode")) return;
-      const point = screenPoint(touch);
-      if (!point || (app === "vscode" && point.y < point.renderer.layout.chromeHeight)) return;
-      pan = { ...point, lastY: touch.clientY };
+      pan = { point: screenPoint(touch), startX: touch.clientX, startY: touch.clientY, lastY: touch.clientY };
     };
     const touchMove = (event: TouchEvent) => {
-      if (!pan || event.touches.length !== 1 || pan.renderer !== capture.desktop?.vscode || monitorLocked()) return;
-      const next = event.touches[0].clientY;
-      if (!event.cancelable) return;
+      if (!pan || event.touches.length !== 1 || !event.cancelable) return;
       event.preventDefault();
-      if (tilePress.current || galleryPress.current) return;
-      const { renderer, x, y, scale, lastY } = pan;
-      pan.lastY = next;
-      const app = desktopController.activeApp;
-      if (isCanvasApp(app)) {
-        const surface = capture.desktop.apps;
-        surface.wheel(app, x, y, (lastY - next) * scale / surface.layout.scale);
-      } else if (app === "vscode") handleVSCodeWheel(renderer, x, y, 0, (lastY - next) * scale);
+      if (!framing.current.focused || rootScrollLock.active || tilePress.current || galleryPress.current) return;
+      const { point, lastY, startX, startY } = pan;
+      const { clientX, clientY } = event.touches[0];
+      const dy = lastY - clientY;
+      if (!dy) return;
+      pan.lastY = clientY;
+      if (point && point.renderer === capture.desktop?.vscode && !monitorLocked() &&
+        scrollApp(point, 0, dy * point.scale, 1 / capture.desktop.apps.layout.scale)) return;
+      if (Math.abs(clientY - startY) > Math.max(CONFIG.monitor.TAP_SLOP, Math.abs(clientX - startX))) focusMonitor(false);
     };
     const touchEnd = () => { pan = undefined; };
 
@@ -753,7 +762,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       window.removeEventListener("touchend", touchEnd, true);
       window.removeEventListener("touchcancel", touchEnd, true);
     };
-  }, [camera, capture, monitorLocked, desktopController, gl, mapContentUv, monitorState, portrait, surfaceGroupRef, size.height]);
+  }, [camera, capture, monitorLocked, desktopController, focusMonitor, gaming, gl, mapContentUv, monitorState, portrait, surfaceGroupRef, size.height]);
 
   const getWindowGroup = (appId: WindowAppId) =>
     appId === "safari" ? windowGroupRef.current : appWindowGroupRef.current;

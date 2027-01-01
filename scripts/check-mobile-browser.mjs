@@ -315,6 +315,11 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
     }
     await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   };
+  await tap(login);
+  await wait(`!!${leave} && !${login}`);
+  await swipeDown();
+  await wait(`!!${login} && !${leave}`);
+  assert.equal(await evaluate("scrollY"), deskScroll, "One swipe exits the CRT without leaving the desk");
   await swipeDown();
   await wait(`scrollY < ${deskScroll} - innerHeight * .8 && !${login} && !document.documentElement.classList.contains("lenis-scrolling")`);
   assert.ok(await evaluate("!!document.querySelector('.workstation-html-overlay-hidden')"), "The first swipe settles on the phone");
