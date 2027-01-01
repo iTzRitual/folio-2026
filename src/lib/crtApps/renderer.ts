@@ -1,5 +1,6 @@
 import { pageId } from "./projectPager";
 import { pageFrame } from "./edition";
+import { article } from "./editionLayout";
 import { appearance, setAppearance } from "@/lib/crtAppearance";
 import { CanvasTexture, LinearFilter, SRGBColorSpace } from "three";
 import { CRT_APPS as C } from "@/config/crtApps";
@@ -80,6 +81,10 @@ export class AppRenderer {
       const px = (x - frame.x) / frame.scale, py = (y - frame.y) / frame.scale;
       if (px >= 0 && py >= 0) {
         if (!edition.passage.interactive) return null;
+        if (edition.appendix.active && !this.session.tools && this.session.section === "education") {
+          const box = article("education").expanded;
+          if (box && contains(box, px, py)) return "appendix";
+        }
         if (!this.session.tools && this.session.section === "projects" && py < 465) {
           const index = edition.gallery.hit(px, py);
           if (index === null) return null;
@@ -271,6 +276,10 @@ export class AppRenderer {
         const left = Math.max(0, box.x);
         const right = Math.min(736, box.x + box.width);
         if (right > left) focusFrame(ctx, frame.x + left * frame.scale, item.y, (right - left) * frame.scale, item.height, 14, 3);
+      } else if (edition && edition.appendix.active && focus === "appendix") {
+        const r = article("education").expanded;
+        const frame = pageFrame(this.phone);
+        if (r) focusFrame(ctx, frame.x + r.x, frame.y + r.y, r.width, r.height, 10, 3);
       } else if (item) focusFrame(ctx, item.x, item.y, item.width, item.height, 14, 3);
     }
     ctx.restore();

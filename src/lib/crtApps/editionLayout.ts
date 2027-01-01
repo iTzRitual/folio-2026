@@ -1,6 +1,7 @@
 import { coursesData, experienceData, thesisAppendix } from "@/data/content";
 import { measureExperience } from "../experienceLayout";
 import { measureQualifications } from "../qualificationsLayout";
+import { appendixBounds } from "../appendixMotion";
 import { keyStrip } from "../toolkitLayout";
 import type { Box } from "./items";
 
@@ -30,6 +31,7 @@ function compose(section: Article, ready: boolean) {
   }
   const top = 103 + Math.max(0, 437 - body.height) * .32;
   const targets: { id: string; box: Box }[] = [];
+  let expanded: Box | undefined;
   const add = (id: string, r: Box) => targets.push({ id, box: { ...r, x: r.x + inset, y: r.y + top } });
   if ("lower" in body) {
     for (const [i, mark] of body.marks.entries()) {
@@ -40,17 +42,22 @@ function compose(section: Article, ready: boolean) {
   } else {
     for (const [i, link] of body.links.entries()) {
       const index = section === "courses" ? coursesData.findIndex(course => course.href === link.href) : i;
-      if (link.appendix) add("appendix", link.appendix);
+      if (link.appendix) {
+        const box = link.appendix;
+        add("appendix", box);
+        const r = appendixBounds(box, true);
+        expanded = { x: inset + box.x + r.left, y: top + box.y + r.top, width: r.width, height: r.height };
+      }
       const box = link.thesis
         ? { x: 0, y: link.heading.y, width: measure, height: link.action.y + link.action.height - link.heading.y }
         : { ...link.action, width: measure - link.action.x };
       add("row-" + index, box);
     }
   }
-  return { body, top, targets };
+  return { body, top, targets, expanded };
 }
 
-export const appendix = { id: "appendix", label: thesisAppendix.project.title, href: thesisAppendix.href };
+export const appendix = { id: "appendix", label: thesisAppendix.project.title + " · " + thesisAppendix.description, href: thesisAppendix.href };
 const pages = new Map<Article, ReturnType<typeof compose>>();
 
 export function article(section: Article) {

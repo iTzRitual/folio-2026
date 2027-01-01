@@ -1,5 +1,5 @@
 import { bioData, bioImage, heroContent, skillsData, thesisAppendix } from "@/data/content";
-import { THEMES } from "@/config/constants";
+import { CONFIG, THEMES } from "@/config/constants";
 import { keyStrip } from "../toolkitLayout";
 import { paintPager } from "./projectPager";
 import { revealLine } from "./editionMotion";
@@ -12,6 +12,7 @@ import type { PreviewSource } from "./safariPreview";
 
 type Context = CanvasRenderingContext2D;
 const pads = new WeakMap<SafariEdition, HTMLCanvasElement>();
+const film = CONFIG.qualifications.APPENDIX;
 
 export function paintEdition(ctx: Context, view: PreviewSource & { phone?: boolean; tools?: boolean }, state: SafariEdition) {
   const { ink, muted, line, hover, paper, selected, buttonText } = appearance(ctx);
@@ -67,7 +68,7 @@ export function paintEdition(ctx: Context, view: PreviewSource & { phone?: boole
     const img = image(src);
     const movie = video && video.readyState >= 2 ? video : undefined;
     ctx.save();
-    rect(x, y, w, h, radius, line);
+    rect(x, y, w, h, radius, zoom < 1 ? "#fff" : line);
     ctx.clip();
     if (movie || img) {
       const ratio = movie ? movie.videoWidth / movie.videoHeight : img!.naturalWidth / img!.naturalHeight;
@@ -177,9 +178,34 @@ export function paintEdition(ctx: Context, view: PreviewSource & { phone?: boole
         });
         if (appendix) {
           const x = inset + appendix.x, y = top + appendix.y;
-          const h = appendix.width / 1.6;
-          expose(y, h, () => photo(thesisAppendix.project.preview, x, y, appendix.width, h, 6, 1 + .14 * hot("appendix")));
-          text(thesisAppendix.label + " ↗", x, y + appendix.height - appendix.size / 2, appendix.size, 400, ink, appendix.width);
+          const { width, expanded, size, labelWidth, note, noteSize } = appendix;
+          const card = state.appendix.frame(appendix);
+          expose(y, card.height, () => {
+            ctx.save();
+            ctx.fillStyle = ink;
+            ctx.textAlign = "left";
+            if (card.caption > 0) {
+              const label = y + card.labelTop;
+              ctx.globalAlpha *= card.caption;
+              ctx.font = "300 " + size + "px " + view.font;
+              ctx.letterSpacing = size * CONFIG.experience.NAME_TRACKING + "px";
+              ctx.fillText(thesisAppendix.label, x, label + size / 2);
+              ctx.fillText("↗", x + labelWidth + size * .2, label + size / 2);
+              ctx.fillRect(x, label + size * 1.06, labelWidth, 1.2);
+            }
+            if (card.noteFade > 0) {
+              const left = x + width - expanded;
+              const top = y + card.noteTop + noteSize / 2;
+              ctx.globalAlpha *= card.noteFade;
+              ctx.font = "300 " + noteSize + "px " + view.font;
+              ctx.letterSpacing = noteSize * CONFIG.experience.NAME_TRACKING + "px";
+              note.forEach((value, i) => ctx.fillText(value, left, top + i * noteSize * film.NOTE_LINE));
+              ctx.fillText("↗", x + width - noteSize, top + (note.length - 1) * noteSize * film.NOTE_LINE);
+            }
+            ctx.restore();
+            photo(thesisAppendix.project.preview, x + width - card.width, y + card.offset,
+              card.width, card.height, card.radius, 1 - 2 * film.INSET, state.video);
+          });
         }
       }
       if ("sculptures" in body) for (const sculpture of body.sculptures) {

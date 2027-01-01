@@ -8,6 +8,8 @@ import { musicItems, musicPicks } from "@/lib/crtApps/music/index";
 import { readerItems, readerText } from "@/lib/crtApps/safari";
 import { pageId } from "@/lib/crtApps/projectPager";
 import { projectCover } from "@/lib/crtApps/editionRail";
+import { article } from "@/lib/crtApps/editionLayout";
+import { AppendixMotion } from "@/lib/appendixMotion";
 import { appControlHit, appLayout, AppSession, draftUrl, mailItems, type AppItem } from "@/lib/crtApps/state";
 
 function checkTargets(items: readonly AppItem[], heightLimit: number = CRT_APPS.height) {
@@ -42,6 +44,28 @@ for (const phone of [true, false]) {
 const session = new AppSession();
 assert.equal(session.edition, null);
 const { gallery } = new AppSession("?safari=folio").edition!;
+const education = article("education");
+assert.ok("links" in education.body);
+const insert = education.body.links[0].appendix;
+assert.ok(insert && education.expanded);
+const appendix = new AppendixMotion();
+const closed = appendix.frame(insert);
+assert.equal(closed.width, insert.width);
+assert.equal(closed.caption, 1);
+appendix.update(true, .05, false);
+const opening = appendix.frame(insert);
+assert.ok(opening.width > closed.width && opening.width < insert.expanded);
+assert.equal(opening.noteFade, 0);
+appendix.update(false, .02, false);
+assert.ok(appendix.frame(insert).width < opening.width);
+for (let i = 0; i < 32; i++) appendix.update(true, 1 / 60, false);
+const opened = appendix.frame(insert);
+assert.equal(opened.width, education.expanded.width);
+assert.equal(opened.noteFade, 1);
+assert.equal(opened.caption, 0);
+assert.ok(education.expanded.y + education.expanded.height <= education.top + education.body.links[1].heading.y);
+appendix.update(false, 0, true);
+assert.deepEqual(appendix.frame(insert), closed);
 gallery.motion.begin(0, 0);
 gallery.motion.pull(-.6 * gallery.bounds(0).width, 800, gallery.stride);
 gallery.motion.end(1600);

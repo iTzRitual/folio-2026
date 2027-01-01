@@ -1,4 +1,5 @@
-import { projectsData, skillsData } from "@/data/content";
+import { projectsData, skillsData, thesisAppendix } from "@/data/content";
+import { AppendixMotion } from "../appendixMotion";
 import { DETAILS_SECTION_KEYS, type DetailsSectionKey } from "@/data/detailsContent";
 import { appendix, article, skillRects } from "./editionLayout";
 import { Passage } from "./editionMotion";
@@ -53,6 +54,7 @@ export class SafariEdition {
 
   readonly gallery = new Gallery();
   readonly passage = new Passage();
+  readonly appendix = new AppendixMotion();
 
   get project() { return this.gallery.target; }
 
@@ -116,8 +118,11 @@ export class SafariEdition {
     if (name === "projects" && this.gallery.update(dt, instant, touch, projectFocus)) dirty = true;
     const atRest = name === "projects" && this.passage.interactive && !this.gallery.motion.dragging &&
       Math.abs(this.gallery.motion.position - this.project) < .02;
-    const movie = atRest && !instant && !document.hidden;
-    if (this.preview(movie ? projectsData[this.project].loop : undefined)) dirty = true;
+    const education = name === "education" && this.passage.interactive;
+    if (this.appendix.update(education && !phone && !touch && active === appendix.id, dt / 1000, instant)) dirty = true;
+    const movie = this.passage.leaving ? this.videoSource :
+      education ? thesisAppendix.project.loop : atRest ? projectsData[this.project].loop : undefined;
+    if (this.preview(instant || document.hidden ? undefined : movie)) dirty = true;
     const approach = (value: number, target: number, duration: number) => {
       if (value === target) return value;
       dirty = true;

@@ -10,6 +10,7 @@ import { thesisAppendix } from "@/data/content";
 import { LINK_ARROW_URL, useColorTexture } from "@/hooks/useColorTexture";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { applyCurlShader } from "@/lib/detailsCurl";
+import { AppendixMotion, appendixBounds } from "@/lib/appendixMotion";
 import type { Publication } from "@/lib/qualificationsLayout";
 import { ControllerFilm } from "../ControllerFilm";
 import { PortfolioHtml } from "../PortfolioHtml";
@@ -19,10 +20,6 @@ type Layout = NonNullable<Publication["appendix"]>;
 const A = CONFIG.qualifications.APPENDIX;
 const tracking = CONFIG.experience.NAME_TRACKING;
 const { project, label, href, description } = thesisAppendix;
-
-function ease(t: number) {
-    return 1 - (1 - MathUtils.clamp(t, 0, 1)) ** 3;
-}
 
 function filmShader(shader: WebGLProgramParametersWithUniforms, radius: { value: number }) {
     applyCurlShader(shader);
@@ -41,7 +38,7 @@ function filmShader(shader: WebGLProgramParametersWithUniforms, radius: { value:
 
 export function ThesisAppendix({ layout, ready, delay }: { layout: Layout; ready: boolean; delay: number }) {
     const { pxTo3DWidth: unit, pxTo3DHeight: vertical } = useHeroLayout();
-    const { x, y, width, height, size, labelWidth, expanded, drop, note, noteSize } = layout;
+    const { x, y, width, size, labelWidth, expanded, drop, note, noteSize } = layout;
     const reduce = usePrefersReducedMotion();
     const poster = useColorTexture(project.preview);
     const arrow = useColorTexture(LINK_ARROW_URL);
@@ -58,8 +55,7 @@ export function ThesisAppendix({ layout, ready, delay }: { layout: Layout; ready
     const expand = expanded > width;
     const active = expand && intent !== null;
     const elapsed = useRef(0);
-    const motion = useRef({ target: false, from: 0, progress: 0, time: 0 });
-    const textHeight = noteSize * (note.length * A.NOTE_LINE + A.NOTE_GAP);
+    const motion = useRef(new AppendixMotion());
     const onVideo = useCallback((clip: HTMLVideoElement) => {
         const texture = new VideoTexture(clip);
         texture.colorSpace = SRGBColorSpace;
@@ -85,21 +81,11 @@ export function ThesisAppendix({ layout, ready, delay }: { layout: Layout; ready
         const dt = Math.min(delta, CONFIG.detailsReveal.MAX_FRAME_DELTA);
         elapsed.current += dt;
         const opacity = reduce ? 1 : MathUtils.clamp((elapsed.current - delay) / CONFIG.copy.DURATION, 0, 1);
-        const state = motion.current;
-        if (state.target !== active) {
-            state.target = active;
-            state.from = state.progress;
-            state.time = 0;
-        }
-        state.time += dt;
-        const t = reduce ? 1 : ease(state.time / (active ? A.ENTER : A.EXIT));
-        state.progress = MathUtils.lerp(state.from, active ? 1 : 0, t);
-        const w = MathUtils.lerp(width, expanded, state.progress);
-        const h = w / A.ASPECT;
-        const offset = drop * state.progress;
+        motion.current.update(active, dt, reduce);
+        const { width: w, height: h, offset, radius, caption, labelTop, noteFade, noteTop } = motion.current.frame(layout);
         card.current.scale.set(w * unit, h * vertical, 1);
         card.current.position.set((width - w / 2) * unit, -(offset + h / 2) * vertical, 0);
-        corner.current.value = MathUtils.lerp(A.RADIUS, A.OPEN_RADIUS, state.progress) / h;
+        corner.current.value = radius / h;
         paper.current.opacity = opacity;
         const clip = movie.current;
         const map = clip && !clip.image.error && clip.image.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA ? clip : poster;
@@ -108,13 +94,11 @@ export function ThesisAppendix({ layout, ready, delay }: { layout: Layout; ready
             paper.current.needsUpdate = true;
         }
 
-        const caption = Math.max(0, 1 - state.progress * 3);
         prompt.current.visible = caption > 0;
-        prompt.current.position.y = -(height - size - (1 - caption) * size) * vertical;
+        prompt.current.position.y = -labelTop * vertical;
         for (const ink of promptInk.current) if (ink) ink.opacity = opacity * caption;
-        const noteFade = active ? reduce ? 1 : ease((state.time - A.DELAY) / A.REVEAL) : 0;
         blurb.current.visible = noteFade > 0;
-        blurb.current.position.y = (textHeight - offset - A.RISE * (1 - noteFade)) * vertical;
+        blurb.current.position.y = -noteTop * vertical;
         for (const ink of blurbInk.current) if (ink) ink.opacity = opacity * visible * noteFade;
     });
     const color = useSweptColor("textPrimary", groupRef, hex => {
@@ -165,10 +149,7 @@ export function ThesisAppendix({ layout, ready, delay }: { layout: Layout; ready
                         aria-label={label + " · " + project.title + " · Try it live, opens in a new tab"}
                         aria-describedby="appendix-description" data-reading-section="education" data-project-appendix={project.slug}
                         data-reading-offset={y + drop + expanded / A.ASPECT}
-                        style={{
-                            left: active ? width - expanded : 0, top: active ? Math.min(0, drop - textHeight) : 0,
-                            width: active ? expanded : width, height: active ? expanded / A.ASPECT + Math.max(textHeight, drop) : height,
-                        }}
+                        style={appendixBounds(layout, active)}
                         onPointerEnter={event => {
                             if (expand && event.pointerType === "mouse" && !intent) setIntent("hover");
                         }}
