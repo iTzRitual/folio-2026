@@ -462,6 +462,7 @@ function outside(a: number, b: number) {
 }
 
 function testPhone(rig: ReturnType<typeof createPhone | typeof createLandscapePhone>, wide = false) {
+  assert.ok(rig.model.isMesh && !rig.model.children.length);
   const vertices = sample(rig.model);
   const { DISPLAY_WIDTH, DISPLAY_HEIGHT } = CONFIG.mobile.PHONE;
   const buttons = [[1, 22, 18], [-1, 27, 11], [-1, 12, 11], [-1, 44, 6]];
@@ -470,6 +471,7 @@ function testPhone(rig: ReturnType<typeof createPhone | typeof createLandscapePh
   for (const t of [0, .18, settled, .58, settled + .32, .9, 1, .58, .18, 1, settled]) {
     rig.hold(t);
     let right = Infinity, left = Infinity, gap = Infinity, overlap = 0;
+    let under = Infinity, back = Infinity, wrist = false;
     const sum = new Vector3();
     vertices(v => {
       sum.add(v);
@@ -483,17 +485,23 @@ function testPhone(rig: ReturnType<typeof createPhone | typeof createLandscapePh
         }
       }
       if (z > -.19 && Math.abs(y) < DISPLAY_HEIGHT / 2) overlap = Math.max(overlap, DISPLAY_WIDTH / 2 - Math.abs(x));
-      if (wide && z > -9.4 && Math.abs(x) < 34) {
-        if (y > 74) right = Math.min(right, d);
-        if (y < -74) left = Math.min(left, d);
-      } else if (!wide && z > -9.4 && Math.abs(y) < 65) {
+      if (wide) {
+        assert.ok(y > -74, "No second hand on the left edge");
+        if (z > -9.4 && y > 74 && Math.abs(x) < 34) right = Math.min(right, d);
+        if (y < 55 && x > 37.67 && z > -9.42) under = Math.min(under, d);
+        if (y < 50 && Math.abs(x) < 34 && z < -9.42) back = Math.min(back, d);
+        if (x > 85 && y > 95) wrist = true;
+      } else if (z > -9.4 && Math.abs(y) < 65) {
         if (x > 34) right = Math.min(right, d);
         if (x < -34) left = Math.min(left, d);
       }
     });
     assert.ok(gap > 0, `Phone collision at ${t} by ${-gap} mm`);
     assert.equal(overlap, 0, `Hand obscures the display at ${t}`);
-    assert.ok(Math.max(left, right) < 1, `Hand loses contact with the phone at ${t}`);
+    if (wide) {
+      assert.ok(wrist, "The wrist enters from the lower right");
+      assert.ok(Math.max(right, under, back) < 1, `Missing thumb, bottom or back support at ${t}: ${right}, ${under}, ${back}`);
+    } else assert.ok(Math.max(left, right) < 1, `Hand loses contact with the phone at ${t}`);
     const previous = witness.get(t);
     if (previous) assert.ok(previous.distanceTo(sum) < 1e-7, `Non-reversible phone pose at ${t}`);
     witness.set(t, sum);
@@ -522,7 +530,7 @@ async function check() {
     testSleeve(left);
     testPhone(wide, true);
     testPhone(right);
-    console.log("PASS: articulated fingertips slide and regrip the sheet, both hands clear the scene, hold contact and reverse.");
+    console.log("PASS: articulated fingertips slide and regrip the sheet, the right hand supports both phone orientations and reverses without clipping.");
   } finally {
     left.dispose();
     wide.dispose();

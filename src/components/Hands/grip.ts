@@ -1,4 +1,4 @@
-import { Group, MathUtils, Vector3, type Mesh, type Object3D } from "three";
+import { MathUtils, Vector3, type Mesh, type Object3D } from "three";
 import { CONFIG } from "@/config/constants";
 import { applyReadingPose, paperWidth } from "../RecordContact/letterPose";
 import { gripMaterial } from "./material";
@@ -93,17 +93,35 @@ export function createPhone(source: Object3D) {
   return { model, dispose, hold(amount: number) { weights[0] = amount; } };
 }
 
+function slope(value: number, start: number, end: number) {
+  const t = MathUtils.clamp((value - start) / (end - start), 0, 1);
+  return 6 * t * (1 - t) / (end - start);
+}
+
 function fitSide(point: Vector3, normal: Vector3) {
   const { DISPLAY_HEIGHT, DISPLAY_WIDTH, GRIP } = CONFIG.mobile.PHONE;
-  const reach = MathUtils.clamp(-point.x / GRIP.CURL, 0, 1);
-  const curl = reach * reach * (3 - 2 * reach);
-  const depth = GRIP.DEPTH + GRIP.RELAX * point.z;
-  const slope = 6 * reach * (1 - reach) * depth / GRIP.CURL;
-  const facing = normal.z / (1 - curl * GRIP.RELAX);
-  const stretch = point.x < 0 ? GRIP.REACH : 1;
+  const { x, y, z } = point;
+  const curl = MathUtils.smoothstep(-x, 0, GRIP.CURL);
+  const index = MathUtils.smoothstep(y, ...GRIP.INDEX);
+  const little = MathUtils.smoothstep(-y, ...GRIP.LITTLE);
+  const wrist = MathUtils.smoothstep(-y, ...GRIP.WRIST);
+  const depth = GRIP.DEPTH + GRIP.RELAX * z - GRIP.HOOK * index - GRIP.SUPPORT * little;
+  const stretch = x < 0 ? GRIP.REACH : 1;
   const side = (DISPLAY_HEIGHT - DISPLAY_WIDTH) / 2;
-  point.set(-point.y - GRIP.LIFT, side + point.x * stretch, point.z - depth * curl);
-  normal.set(-normal.y, (normal.x - slope * facing) / stretch, facing).normalize();
+  point.set(-y - GRIP.LIFT - GRIP.RISE * index * curl, side + x * stretch + GRIP.OFFSET * wrist, z - depth * curl);
+
+  const bend = -slope(-x, 0, GRIP.CURL);
+  const rise = slope(y, ...GRIP.INDEX);
+  const drop = -slope(-y, ...GRIP.LITTLE);
+  const shift = -GRIP.OFFSET * slope(-y, ...GRIP.WRIST);
+  const spread = GRIP.RISE * index * bend;
+  const lift = 1 + GRIP.RISE * curl * rise;
+  const facing = normal.z / (1 - curl * GRIP.RELAX);
+  const horizontal = normal.x + depth * bend * facing;
+  const vertical = normal.y - curl * (GRIP.HOOK * rise + GRIP.SUPPORT * drop) * facing;
+  const determinant = stretch * lift - shift * spread;
+  normal.set((shift * horizontal - stretch * vertical) / determinant,
+    (lift * horizontal - spread * vertical) / determinant, facing).normalize();
 }
 
 export function createLandscapePhone(source: Object3D) {
@@ -131,13 +149,8 @@ export function createLandscapePhone(source: Object3D) {
   }
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
-  const left = right.clone();
-  left.scale.y = -1;
-  left.raycast = right.raycast;
-  left.morphTargetInfluences = weights;
-  const model = new Group().add(right, left);
   return {
-    model,
+    model: right,
     hold(amount: number) { weights[0] = amount; },
     dispose() {
       geometry.dispose();

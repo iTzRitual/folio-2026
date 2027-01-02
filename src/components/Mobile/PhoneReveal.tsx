@@ -41,7 +41,7 @@ void main(){
   if (logoZoom > 0.) uv = (uv - .5) * logoZoom + .5;
   else uv.y += smoothstep(0.,.47,edge)*(.5-.44*max(1.,1./ratio));
   vec3 color = texture2D(page,clamp(uv,vec2(.001),vec2(.999))).rgb;
-  vec2 grip = landscape ? vec2(abs(p.y),-p.x) - vec2(76.,7.) : p - vec2(36.,-7.);
+  vec2 grip = landscape ? vec2(p.y,-p.x) - vec2(76.,23.) : p - vec2(36.,-7.);
   vec2 occlusion = grip / vec2(12.,17.);
   color *= 1.-.56*edge*exp(-dot(occlusion,occlusion));
   float reflection = smoothstep(.3,1.,vUv.y-.29*vUv.x+tilt);

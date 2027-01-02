@@ -16,7 +16,7 @@ export function usePaperHand() {
 }
 
 export function usePhoneGrip(landscape = false) {
-  return useGrip<ReturnType<typeof createPhone | typeof createLandscapePhone>>(
+  return useGrip(
     CONFIG.mobile.PHONE.MODEL_URL, landscape ? createLandscapePhone : createPhone,
   );
 }

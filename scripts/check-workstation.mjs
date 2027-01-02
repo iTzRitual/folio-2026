@@ -401,7 +401,17 @@ for (const [width, height] of [[320, 568], [390, 844], [430, 932], [768, 1024], 
   assert(projectPhone(raised).every(v => Math.abs(v.x) < 1 && Math.abs(v.y) < 1), "Phone frame fits before lowering");
   assert(projectPhone(pose(phone.HIDE_AT)).every(v => v.y < -1), "The phone leaves the frame before being hidden");
   assert.deepEqual(pose(phone.LOWER_START), raised, "Scrolling back restores the original phone pose");
-  if (wide) continue;
+  if (wide) {
+    let previous = raised;
+    for (let i = 1; i <= 100; i++) {
+      const t = THREE.MathUtils.lerp(phone.LOWER_START, phone.HIDE_AT, i / 100);
+      const current = pose(t);
+      assert(current.x >= previous.x - .02 && current.y <= previous.y + .02, "The right wrist lowers in a continuous arc");
+      assert(Math.abs(current.roll - previous.roll) < .02, "The handset stays upright while lowering");
+      previous = current;
+    }
+    continue;
+  }
   assert(phone.HIDE_AT <= CONFIG.mobile.DESK.INTERACTION_START, "The desk is clear before it responds to touch");
   const target = new THREE.Vector3();
   const screenWidth = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * CONFIG.scene.CAMERA_REST_Z * (1 + C.BROWSER_CHROME_HEIGHT_MULT) * C.PLANE_ASPECT;
