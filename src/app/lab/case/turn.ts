@@ -27,20 +27,32 @@ uniform vec3 paper;
 varying vec2 point;
 
 void main() {
-  float t = time * time * (3. - 2. * time);
-  float sweep = 4. * t * (1. - t);
   vec2 p = point;
   #ifdef ROLL
+    float rest = 1. - time;
+    float t = 1. - rest * rest * rest * (1. + 2.55 * time);
+    float sweep = 4. * t * (1. - t);
     float y = direction > 0. ? p.y : 1. - p.y;
-    float edge = t + sweep * (.5 - p.x) * (.5 - p.x) * .095;
+    float x = 2. * p.x - 1.;
+    float arc = 1. - x * x;
+    float edge = t + sweep * (.048 * arc - .018);
     float distanceToEdge = y - edge;
-    float bend = sweep * (1. - smoothstep(0., .14, abs(distanceToEdge)));
+    float bend = sweep * (1. - smoothstep(0., .16, abs(distanceToEdge)));
     float folded = distanceToEdge * (1. + bend * .55) + step(distanceToEdge, 0.);
+    float exitCurl = 0.;
+    if (distanceToEdge > 0.) {
+      float rush = smoothstep(0., .26, t) * (1. - smoothstep(.56, 1., t));
+      exitCurl = rush * smoothstep(.32, 1., y);
+      folded *= 1. + exitCurl * (.24 * x * x - .09);
+      p.x = .5 + .5 * x * (1. + exitCurl * .32);
+    }
     p.y = direction > 0. ? folded : 1. - folded;
     p.x = .5 + (p.x - .5) * (1. + bend * .044);
-    float rim = smoothstep(.918, 1., point.y) * min(1., sweep * 2.5);
-    float shade = max(smoothstep(.18, .98, bend), rim);
+    float rim = smoothstep(.84, 1., y) * min(1., sweep * 2.5);
+    float shade = max(smoothstep(.18, .98, bend), mix(rim, 1., .22 * exitCurl));
   #else
+    float t = time * time * (3. - 2. * time);
+    float sweep = 4. * t * (1. - t);
     vec2 axis = fromTop ? vec2(1. - p.y, p.x) : p;
     float edge = t + (.034 - .15 * abs(anchor - axis.y)) * sweep;
     float distanceToEdge = axis.x - edge;
@@ -124,9 +136,9 @@ function plate(gl: WebGLRenderer, { dialog, button }: Selection, mode: Kind, mes
         if (!button.hasAttribute("aria-current") || !cover?.complete) waiting += frame;
         else elapsed += frame;
       } else elapsed += frame;
-      time.value = elapsed / POST_MOTION.turn[mode];
+      time.value = elapsed / POST_MOTION.turn[mode].duration;
       if (time.value >= 1) return false;
-      if (time.value >= POST_MOTION.turn.copy) dialog.removeAttribute("data-turning");
+      if (time.value >= POST_MOTION.turn[mode].copy) dialog.removeAttribute("data-turning");
       gl.copyFramebufferToTexture(current, origin);
       const clear = gl.autoClear;
       try {
