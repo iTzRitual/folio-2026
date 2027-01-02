@@ -70,7 +70,7 @@ export function FeaturedProjects(props: FeaturedProjectsProps) {
   }, [projectAnchor, preview, direction, layout, lenis, ready, reduced, size, post]);
 
   if (Projects && !direction && (!layout.projectStage.compact || layout.projectStage.rail)) {
-    return <Suspense fallback={null}><Projects {...props} /></Suspense>;
+    return <Projects {...props} />;
   }
 
   return direction === "cv" ? (
