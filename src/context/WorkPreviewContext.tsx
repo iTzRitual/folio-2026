@@ -33,8 +33,9 @@ export type ProjectPost = {
   active: () => boolean;
   covered: () => boolean;
   play: (index: number) => boolean;
-  enter: (keyboard: boolean) => void;
+  enter: (index: number, keyboard: boolean) => void;
   href: string;
+  hrefFor: (index: number) => string | undefined;
   Surface: ComponentType<ProjectSurfaceProps>;
 };
 
@@ -42,13 +43,14 @@ export const ProjectPostContext = createContext<ProjectPost | null>(null);
 export const useProjectPost = () => useContext(ProjectPostContext);
 
 export function projectLink(post: ProjectPost | null, index: number, href: string) {
-  if (!post || post.index !== index) return { href, target: "_blank", rel: "noopener noreferrer" };
+  const storyHref = post?.hrefFor(index);
+  if (!post || !storyHref) return { href, target: "_blank", rel: "noopener noreferrer" };
   return {
-    href: post.href,
+    href: storyHref,
     onClick: (event: MouseEvent<HTMLAnchorElement>) => {
       if (event.defaultPrevented || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
-      post.enter(event.detail === 0);
+      post.enter(index, event.detail === 0);
     },
   };
 }

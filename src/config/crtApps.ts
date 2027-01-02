@@ -11,6 +11,6 @@ export const CRT_APPS = {
     hitHeight: 85,
     desktop: { pitch: 46, width: 38, height: 24 },
     touch: { pitch: 81, width: 52, height: 32 },
-    phone: { pitch: 99, width: 54, height: 34 },
+    phone: { pitch: 80, width: 54, height: 34 },
   },
 } as const;

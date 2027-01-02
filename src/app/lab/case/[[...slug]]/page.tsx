@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { folio2026 } from "@/components/ProjectPost/stories/folio2026";
+import { projectStories } from "@/components/ProjectPost/stories";
 import { Demo } from "../Demo";
 
 export const metadata = {
@@ -8,11 +8,11 @@ export const metadata = {
 };
 
 export function generateStaticParams() {
-  return [{ slug: [] }, { slug: [folio2026.slug] }];
+  return [{ slug: [] }, ...projectStories.map(story => ({ slug: [story.slug] }))];
 }
 
 export default async function Page({ params }: { params: Promise<{ slug?: string[] }> }) {
   const { slug = [] } = await params;
-  if (slug.length > 1 || slug.length && slug[0] !== folio2026.slug) notFound();
-  return <Demo story={folio2026} />;
+  if (slug.length > 1 || (slug.length && !projectStories.some(story => story.slug === slug[0]))) notFound();
+  return <Demo stories={projectStories} />;
 }

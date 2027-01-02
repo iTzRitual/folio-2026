@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import type { LenisOptions } from "lenis";
 import { ReactLenis } from "lenis/react";
 import { ProjectReader } from "@/components/ProjectPost";
-import { folio2026 } from "@/components/ProjectPost/stories/folio2026";
+import { projectStories } from "@/components/ProjectPost/stories";
 import { Loader, type LoaderHandle } from "@/components/Loader";
 import { SpaceOpening } from "@/components/FolioStudies/Space/Opening";
 import { withHeroArrival } from "@/components/FolioStudies/Space/arrival";
@@ -62,7 +62,7 @@ export default function Home() {
     if (path === "/" || path === "/debug" || path.startsWith("/projects/") || path === "/lab/work" || path.startsWith("/lab/work/") || path === "/lab/case" || path.startsWith("/lab/case/")) {
         const studio = <SpaceOpening withProjects><Portfolio Scene={StudioScene} /></SpaceOpening>;
         if (path === "/" || path.startsWith("/projects/")) {
-            return <ProjectReader variant="D" story={folio2026} base="/projects">{studio}</ProjectReader>;
+            return <ProjectReader variant="D" stories={projectStories} base="/projects">{studio}</ProjectReader>;
         }
         return studio;
     }

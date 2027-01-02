@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, Mesh, PlaneGeometry, Scene, ShaderMaterial, Vector4, type BufferGeometry } from "three";
 import type { ProjectSurfaceProps } from "@/context/WorkPreviewContext";
@@ -178,6 +178,12 @@ export function Surface({ group, mesh, vertical }: ProjectSurfaceProps) {
     flight.reader.prepare = null;
     flight.available = false;
   }, [flight]);
+
+  useLayoutEffect(() => {
+    const node = group.current?.children[mesh];
+    const film = (vertical ? node?.children[0] : node) as Strip | undefined;
+    flight.available = !!(group.current?.visible && node?.visible && film?.material.uniforms.uPoster.value);
+  }, [flight, group, mesh, vertical]);
 
   useFrame(({ gl, camera, scene, size, clock }) => {
     flight.reader.joined = false;

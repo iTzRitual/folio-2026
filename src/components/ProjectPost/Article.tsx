@@ -26,11 +26,11 @@ function teaser(slug: string): Story | undefined {
   };
 }
 
-type Props = { variant: PostVariant; story: Story; active: string; select: (slug: string) => void; back: () => void };
+type Props = { variant: PostVariant; stories: readonly Story[]; story: Story; active: string; select: (slug: string) => void; back: () => void };
 
-export function Article({ variant, story: original, active, select, back }: Props) {
+export function Article({ variant, stories, story: original, active, select, back }: Props) {
   const article = useRef<HTMLElement>(null);
-  const story = active === original.slug ? original : teaser(active) ?? original;
+  const story = stories.find(item => item.slug === active) ?? teaser(active) ?? original;
   useLayoutEffect(() => {
     const dialog = article.current!.closest("dialog")!;
     if (!dialog.open) return;

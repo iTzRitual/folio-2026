@@ -20,6 +20,8 @@ const illustrations: Record<Project["slug"], string[]> = {
   magscan: [],
   "galactic-reborn": ["flight", "chart"],
   "folio-2026": ["story/skull", "story/ribbon", "story/room", "story/phone"],
+  "vinyl-collection": ["story/shelf", "story/pressings", "story/inside", "story/turntable"],
+  fingerboard: ["story/park", "story/tricks", "story/crt", "story/builder"],
   sparkball: ["orbit", "ring"],
   "gears-of-war-edits": [],
 };

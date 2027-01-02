@@ -107,9 +107,21 @@ export const projectCaptions = {
     magscan: "Warehouse Mobile App",
     "galactic-reborn": "Litepaper",
     "folio-2026": "You’re here",
+    "vinyl-collection": "3D Record Shelf",
+    fingerboard: "Desk Skatepark",
     sparkball: "",
     "gears-of-war-edits": "",
 } as const;
+
+export const STORY_PROJECT_SLUGS = [
+    "folio-2026",
+    "vinyl-collection",
+    "fingerboard",
+] as const;
+
+export function hasProjectStory(slug: string): boolean {
+    return (STORY_PROJECT_SLUGS as readonly string[]).includes(slug);
+}
 
 export const projectsData = [
     {
@@ -169,6 +181,44 @@ export const projectsData = [
         body: [
             "Every line of the desktop interface is drawn inside a WebGL canvas. The DOM behind it exists only as a scroll spacer and as the accessible twin of the text you are reading, kept in sync to the pixel so selection, search and screen readers still work.",
             "The wager was that a site can be built out of shaders without announcing it. No entrance flourish, no parallax for its own sake — the surface only starts behaving like an object once you touch it.",
+        ],
+    },
+    {
+        name: "Vinyl Collection",
+        link: "https://github.com/iTzRitual/folio-2026",
+        preview: "/media/projects/vinyl-collection/teaser.webp",
+        loop: "/media/projects/vinyl-collection/teaser.mp4",
+        slug: "vinyl-collection",
+        title: "Vinyl Collection",
+        contribution: "Digitized my 22 vinyl records",
+        credit: "3D & Shaders",
+        caption: "I scanned my 22 records into a 3D shelf where sleeves open and wax spins on deck.",
+        role: "3D & Shader Engineering",
+        year: "2026",
+        stack: "Three.js · GLSL · WebGL · Apple Music",
+        lede: "Twenty-two records from my actual shelf, folded into cardboard geometry and shader wax.",
+        body: [
+            "Every sleeve in the studio cabinet matches a real record I own — measured to the millimetre across single jackets, hinged gatefolds, die-cut windows and multi-LP box sets. Opening a pressing streams its inner sleeves, inserts and posters on demand.",
+            "Custom GLSL shaders render radial microgrooves across nine vinyl finishes including translucent, marbled and liquid-filled pressings. Put any record on the turntable and the platter spins while Apple Music or local audio takes over.",
+        ],
+    },
+    {
+        name: "Fingerboard",
+        link: "https://github.com/iTzRitual/folio-2026",
+        preview: "/media/projects/fingerboard/teaser.webp",
+        loop: "/media/projects/fingerboard/teaser.mp4",
+        slug: "fingerboard",
+        title: "Fingerboard",
+        contribution: "Built a skatepark on my desk",
+        credit: "3D Physics & Audio",
+        caption: "I turned my desk into a playable skatepark built from my hometown concrete lines.",
+        role: "3D Physics, Game & Audio",
+        year: "2026",
+        stack: "Three.js · TypeScript · Custom Physics · Web Audio",
+        lede: "Pick up the skateboard above my monitor and my hometown skatepark unfolds across the desk.",
+        body: [
+            "Clicking my Nervous deck unfolds a concrete skatepark modelled on the real Kłodzko spot — stairs, hubbas, ledges, a bowl, halfpipe, nitro strip and an upper skylight gallery that fades out whenever it crosses the camera sightline.",
+            "A custom fixed-step physics loop resolves twenty flip tricks, grinds with sparks, coping catches and manuals with procedural Web Audio, while a second chase camera broadcasts your run and live scoreboard onto the Sony CRT.",
         ],
     },
     {

@@ -1,3 +1,4 @@
+import { hasProjectStory } from "@/data/content";
 import { appearance } from "@/lib/crtAppearance";
 import type { AppItem } from "../items";
 import type { DocumentFile } from "./files";
@@ -35,7 +36,7 @@ export class Preview {
         { id: "external", label: "Open PDF ↗", href: file.src + "#page=" + page, x: 858, y: 9, width: 160, height: 50 });
     } else if (file.kind === "Markdown") {
       const project = file.project;
-      const folio = project.slug === "folio-2026";
+      const folio = hasProjectStory(project.slug);
       items.push({ id: "external", label: folio ? "Case study ↗" : "Open project ↗",
         href: folio ? "/projects/" + project.slug : project.link, x: 803, y: 9, width: 215, height: 50 });
     } else {

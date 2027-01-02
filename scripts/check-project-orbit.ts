@@ -16,7 +16,7 @@ import { pageScrollEasing } from "@/lib/pageScrollMotion";
 assert.equal(orbitProjects.length, ORBIT_SIGNAL_DEFAULTS.count);
 assert.equal(PROJECT_ORBIT_MEDIA.columns * PROJECT_ORBIT_MEDIA.rows, orbitProjects.length);
 assert.deepEqual(projectsData.map(project => project.slug), [
-  "magscan", "galactic-reborn", "folio-2026", "sparkball", "gears-of-war-edits",
+  "magscan", "galactic-reborn", "folio-2026", "vinyl-collection", "fingerboard", "sparkball", "gears-of-war-edits",
 ]);
 assert.deepEqual(orbitProjects, projectsData);
 assert.deepEqual(PROJECT_PREVIEW_SOURCES, projectsData.map(project => project.preview));
@@ -40,7 +40,7 @@ for (const { preview, loop } of [...orbitProjects, controllerConfigurator, PROJE
   assert(statSync(`public${preview}`).size > 0);
   assert(statSync(`public${loop}`).size > 0);
 }
-console.log("PASS: all five featured projects appear once in order, and the configurator remains a separate case study.");
+console.log("PASS: all seven featured projects appear once in order, and the configurator remains a separate case study.");
 
 const intro = CONFIG.projectOrbit;
 const direction = Math.sign(intro.SPEED);

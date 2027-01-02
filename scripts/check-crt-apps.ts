@@ -2,7 +2,7 @@ import { desktopGameAt, shortcutLayout } from "@/lib/desktopGames";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { CRT_APPS } from "@/config/crtApps";
-import { contactSheet, educationData, projectsData, skillsData, thesisAppendix } from "@/data/content";
+import { contactSheet, educationData, hasProjectStory, projectsData, skillsData, thesisAppendix } from "@/data/content";
 import { DETAILS_SECTION_KEYS } from "@/data/detailsContent";
 import { musicItems, musicPicks } from "@/lib/crtApps/music/index";
 import { readerText } from "@/lib/crtApps/safari";
@@ -52,7 +52,8 @@ for (const [phone, touch] of [[false, false], [false, true], [true, true]]) {
   const size = pagerSize(phone, touch);
   const pages = projectPages(2, size);
   assert.equal(pages.length, projectsData.length + 2);
-  assert.equal(pages[3].x + pages[3].width / 2, galleryArea.width / 2);
+  const middle = pages[Math.floor(pages.length / 2)];
+  assert.equal(middle.x + middle.width / 2, galleryArea.width / 2);
   for (const [i, page] of pages.entries()) {
     assert.ok(page.width >= 44 && page.width > size.width && page.height > size.height);
     if (i) assert.ok(pages[i - 1].x + pages[i - 1].width <= page.x);
@@ -169,7 +170,7 @@ for (const phone of [false, true]) {
         assert.deepEqual(targets().filter(item => item.id.startsWith("project-page-")).map(item => item.id),
           projectsData.map((_, j) => pageId(j)));
         const card = targets().find(item => item.id === "row-" + i);
-        assert.equal(card?.href, project.slug === "folio-2026" ? "/projects/folio-2026" : project.link);
+        assert.equal(card?.href, hasProjectStory(project.slug) ? "/projects/" + project.slug : project.link);
         studio.readerAction("project-next");
       }
       assert.ok(targets().some(item => item.id === "row-" + (projectsData.length - 1)));

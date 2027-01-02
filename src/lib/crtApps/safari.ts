@@ -6,7 +6,7 @@ import { galleryArea } from "./editionRail";
 import { stackTitle, stackSubtitle, stackBack } from "./tiles";
 import { appearance } from "@/lib/crtAppearance";
 import {
-  achievementsData, bioData, coursesData, educationData, experienceData, heroContent, projectsData, skillsData,
+  achievementsData, bioData, coursesData, educationData, experienceData, hasProjectStory, heroContent, projectsData, skillsData,
 } from "@/data/content";
 import { DETAILS_SECTION_HEADINGS, DETAILS_SECTION_KEYS, type DetailsSectionKey } from "@/data/detailsContent";
 import { documents } from "./finder/files";
@@ -28,7 +28,7 @@ const articles: Record<DetailsSectionKey, Story[]> = {
     caption: "story" in item ? item.story.map(part => part.lead + " " + part.focus).join(" ") : item.position,
   })),
   projects: projectsData.map(item => ({
-    title: item.title, caption: item.credit, href: item.slug === "folio-2026" ? "/projects/folio-2026" : item.link,
+    title: item.title, caption: item.credit, href: hasProjectStory(item.slug) ? "/projects/" + item.slug : item.link,
   })),
   achievements: achievementsData.map(item => ({
     title: item.project, caption: item.name + "\n" + item.rank + " · " + item.year + "\n\n" + item.description, href: item.link,

@@ -9,6 +9,7 @@ import {
     thesisAppendix,
     courseTopics,
     experienceData,
+    hasProjectStory,
     projectsData,
     skillsData,
 } from "@/data/content";
@@ -85,8 +86,8 @@ export function NoJsDetails() {
                             )}
                             {openWork !== "B" && (
                                 <p className="mt-1 max-w-[32em] text-base font-light leading-snug">
-                                    {openWork === "D" && item.slug !== "folio-2026" ? item.contribution
-                                        : openWork === "E" || item.slug === "folio-2026" ? item.credit : item.caption}
+                                    {openWork === "D" && !hasProjectStory(item.slug) ? item.contribution
+                                        : openWork === "E" || hasProjectStory(item.slug) ? item.credit : item.caption}
                                 </p>
                             )}
                         </li>

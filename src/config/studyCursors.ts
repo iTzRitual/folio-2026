@@ -18,6 +18,8 @@ export const CURSORS = {
     magscan: { crop: [.696, .555, 1.05], grips: [.72, .29] },
     "galactic-reborn": { crop: [.293, .468, 1.26], grips: [.44, .78] },
     "folio-2026": { crop: [.454, .486, 1.94], grips: [.25, .65] },
+    "vinyl-collection": { crop: [.615, .49, 1.28], grips: [.31, .69] },
+    fingerboard: { crop: [.515, .54, 1.32], grips: [.64, .34] },
     sparkball: { crop: [.532, .505, 1.39], grips: [.66, .33] },
     "controller-configurator": { crop: [.648, .46, 1.33], grips: [.27, .73] },
     "gears-of-war-edits": { crop: [.445, .49, 1.25], grips: [.32, .68] },

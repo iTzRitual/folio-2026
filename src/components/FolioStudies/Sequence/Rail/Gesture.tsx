@@ -148,7 +148,7 @@ export function Gesture({ grid, motion, gate, spine, coast }: Props) {
             if (!moved && dir !== null && (!coast || near && motion.active + dir === down.project)) {
               if (dir && grid.mode === "finite" && coast) coast.step(dir, motion.active);
               else if (dir) motion.step(dir);
-              else if (coast && post?.index === motion.active) post.enter(false);
+              else if (coast && post?.hrefFor(motion.active)) post.enter(motion.active, false);
               else if (coast) window.open(reel[motion.active].project.link, "_blank", "noopener,noreferrer");
             }
             e.currentTarget.style.cursor = (coast ? dir === 0 : !!dir) ? "pointer" : "grab";

@@ -1292,6 +1292,8 @@ export const CONFIG = {
       magscan: "#467aff",
       "galactic-reborn": "#967dff",
       "folio-2026": "#ff4e62",
+      "vinyl-collection": "#d99b52",
+      fingerboard: "#a8c940",
       sparkball: "#ffa34c",
       "gears-of-war-edits": "#73b5ad",
       "controller-configurator": "#e8493d",

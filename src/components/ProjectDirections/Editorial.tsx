@@ -11,6 +11,8 @@ const cuts = {
     magscan: 3,
     "galactic-reborn": 8,
     "folio-2026": 5,
+    "vinyl-collection": 6,
+    fingerboard: 6,
     sparkball: 5,
     "controller-configurator": 10,
     "gears-of-war-edits": 12,

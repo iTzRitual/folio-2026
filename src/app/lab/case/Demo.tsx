@@ -77,13 +77,13 @@ function Switcher({ current, reveal }: { current: typeof modes[number] | typeof 
   </nav>;
 }
 
-export function Demo({ story }: { story: Story }) {
+export function Demo({ stories }: { stories: readonly Story[] }) {
   const query = useSyncExternalStore(subscribe, () => location.search, () => "");
   const params = new URLSearchParams(query);
   const variant = modes.find(item => item.id === params.get("variant")?.toUpperCase());
   const reader = readers.find(item => item.id === params.get("reader"));
   return <WorkPreviewContext.Provider value="D">
-    <ProjectReader variant={reader ? "D" : variant?.id ?? "D"} story={story} base="/lab/case">
+    <ProjectReader variant={reader ? "D" : variant?.id ?? "D"} stories={stories} base="/lab/case">
       <Home />
       <Switcher current={reader ?? variant ?? readers[0]} reveal={params.get("reveal") ?? ""} />
     </ProjectReader>

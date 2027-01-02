@@ -9,10 +9,21 @@ export function postHref(base: string, slug: string, variant: PostVariant) {
   return base + "/" + slug + (base === "/projects" ? "" : "?variant=" + variant);
 }
 
-export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: string, variant: PostVariant, base: string) {
-  const match = () => location.pathname.replace(/\/$/, "") === base + "/" + slug;
+export function navigation(
+  dialog: HTMLDialogElement,
+  frame: Flight,
+  slugs: readonly string[],
+  variant: PostVariant,
+  base: string,
+  activate: (slug: string) => void,
+) {
+  const match = () => {
+    const current = location.pathname.replace(/\/$/, "");
+    return slugs.find(item => current === base + "/" + item);
+  };
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const title = document.title;
+  let activeSlug = match() ?? slugs[0];
   let lock: RootScrollLockLease | undefined;
   let keyboard = false;
   let enteredFromRail = false;
@@ -67,13 +78,15 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
     frame.cancel();
     dialog.querySelector("[data-post-screen] button")?.setAttribute("aria-label", "Pause preview");
     dialog.close();
-    if (keyboard) document.querySelector<HTMLElement>('[data-featured-project="' + slug + '"]')?.focus({ preventScroll: true });
+    if (keyboard) document.querySelector<HTMLElement>('[data-featured-project="' + activeSlug + '"]')?.focus({ preventScroll: true });
     lock?.release();
     lock = undefined;
     document.title = title;
   }
 
-  function show(instant = false) {
+  function show(slug: string, instant = false) {
+    activeSlug = slug;
+    activate(slug);
     if (!dialog.open) {
       if (!instant) lock = acquireRootScrollLock(window.scrollY, { preventNativeScroll: true });
       dialog.style.removeProperty("opacity");
@@ -99,16 +112,16 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
     if (!dialog.open || dialog.dataset.state === "closing") return;
     stopReading();
     dialog.querySelectorAll("video").forEach(film => film.pause());
-    if (frame.phase === 1 && frame.live) frame.prepare(dialog, slug, variant, motion.matches, true);
+    if (frame.phase === 1 && frame.live) frame.prepare(dialog, activeSlug, variant, motion.matches, true);
     dialog.dataset.state = "closing";
     frame.run(0, finish);
   }
 
   function back() {
     if (!dialog.open || dialog.dataset.state === "closing") return;
-    if (enteredFromRail && history.state?.fromRail === slug) history.back();
+    if (enteredFromRail && history.state?.fromRail === activeSlug) history.back();
     else {
-      if (base === "/projects") history.replaceState({ returnToProject: slug }, "", "/" + location.search + "#projects");
+      if (base === "/projects") history.replaceState({ returnToProject: activeSlug }, "", "/" + location.search + "#projects");
       else history.replaceState(null, "", base + location.search);
       hide();
     }
@@ -120,17 +133,19 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
   }
 
   function route() {
-    if (match()) show();
+    const matched = match();
+    if (matched) show(matched);
     else hide();
   }
 
   dialog.addEventListener("cancel", cancel);
   motion.addEventListener("change", syncMotion);
   window.addEventListener("popstate", route);
-  if (match()) show(true);
+  const initial = match();
+  if (initial) show(initial, true);
 
   return {
-    enter(focus: boolean) {
+    enter(slug: string, focus: boolean) {
       if (dialog.open) return;
       keyboard = focus;
       enteredFromRail = true;
@@ -143,7 +158,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
         if (effect === "1" || effect === "quote") path.searchParams.set("reveal", effect);
       }
       history.pushState({ fromRail: slug }, "", path);
-      show();
+      show(slug);
     },
     back,
     dispose() {
