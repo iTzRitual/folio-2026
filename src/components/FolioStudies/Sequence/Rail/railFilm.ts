@@ -1,10 +1,10 @@
-import { MathUtils, PlaneGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, Vector4, type Texture } from "three";
+import { MathUtils, PlaneGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, Vector4, type Texture, type WebGLRenderer } from "three";
 import { CONFIG } from "@/config/constants";
 import type { ProjectPost } from "@/context/WorkPreviewContext";
 import { coastRail, curvedRail, RAIL, railModes, type RailMode } from "@/config/studyRail";
 import { curlUniforms } from "@/lib/detailsCurl";
 import { sweepUniforms } from "@/lib/themeSweep";
-import { clip } from "../../Optic/reel";
+import { clip, createPlayer, releasePlayer } from "../../Optic/reel";
 import { foldEdge } from "./fold";
 import { createInversion } from "./inversion";
 import { joinPlate, reel, type Sample } from "./materials";
@@ -77,6 +77,7 @@ export function railFilm(vertical?: VerticalPlayback) {
   }))).flat();
   const sources = new Map<string, Texture>();
   const loops = new Map<number, ReturnType<typeof clip>>();
+  const prepared = new Map<number, { index: number; video: HTMLVideoElement }>();
   let playing: ReturnType<typeof clip> | undefined;
 
   function stopVideo() {
@@ -95,20 +96,33 @@ export function railFilm(vertical?: VerticalPlayback) {
     stopVideo();
   }
 
-  function load() {
+  function load(gl?: WebGLRenderer, complete?: () => void, prepareLoops = false) {
     const loader = new TextureLoader();
     let closed = false;
     const paths = new Set(items.map(item => item.sample.still));
-    for (const path of paths) {
-      loader.load(path, image => {
-        if (closed) return image.dispose();
-        image.colorSpace = SRGBColorSpace;
-        sources.set(path, image);
-      });
-    }
+    const posters = Array.from(paths, async path => {
+      const image = await loader.loadAsync(path);
+      if (closed) return image.dispose();
+      image.colorSpace = SRGBColorSpace;
+      gl?.initTexture(image);
+      sources.set(path, image);
+    });
+    void Promise.allSettled(posters).then(() => {
+      if (closed) return;
+      if (prepareLoops) {
+        for (const [index, { project, plates }] of reel.entries()) {
+          const video = createPlayer(plates[0].motion?.src ?? project.loop);
+          video.preload = "auto";
+          prepared.set(index, { index, video });
+        }
+      }
+      complete?.();
+    });
     return () => {
       closed = true;
       stop();
+      for (const { video } of prepared.values()) releasePlayer(video);
+      prepared.clear();
       for (const source of sources.values()) source.dispose();
       sources.clear();
       geometry.dispose();
@@ -182,7 +196,7 @@ export function railFilm(vertical?: VerticalPlayback) {
           }
           player?.hold(!hot || post?.play(i) === false);
           if (player && hot) {
-            uniforms.uLoop.value = player.sample(Math.min(dt, RAIL.motion.maxDt));
+            uniforms.uLoop.value = player.sample(Math.min(dt, RAIL.motion.maxDt), prepared.get(i));
             if (framing && sample.motion) {
               const time = player.time;
               const pan = MathUtils.smoothstep(time, ...sample.motion.forward) - MathUtils.smoothstep(time, ...sample.motion.reverse);

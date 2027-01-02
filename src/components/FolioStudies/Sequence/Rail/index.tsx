@@ -1,6 +1,6 @@
 import { useFrame } from "@react-three/fiber";
 import { useLenis } from "lenis/react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { MathUtils, type Group } from "three";
 import { DetailsText } from "@/components/DetailsScene/DetailsText";
 import type { FeaturedProjectsProps } from "@/components/ProjectDirections/types";
@@ -21,6 +21,7 @@ import { coastFragment, coastVertex } from "./coastGlass";
 import { Gesture } from "./Gesture";
 import { arcFragment, arcVertex } from "./arc";
 import { railFragment, railVertex } from "./glass";
+import { useRailMedia } from "./useRailMedia";
 import { reel } from "./materials";
 import { railDefines, railFilm } from "./railFilm";
 import { createTransport, railExposure, railLayout, railUnfold } from "@/lib/rail/transport";
@@ -80,7 +81,7 @@ export function Rail(props: FeaturedProjectsProps & {
     return active;
   }, floating ? curlScrimCoverY : undefined);
 
-  useEffect(() => film.load(), [film]);
+  useRailMedia(film);
 
   useFrame((_, dt) => {
     const node = pictures.current;

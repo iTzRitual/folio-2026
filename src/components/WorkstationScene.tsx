@@ -71,7 +71,8 @@ import { useGamingController } from "./Workstation/Gaming";
 import { GamingSignal } from "./Workstation/GamingSignal";
 import type { LoopView } from "./Workstation/LoopView";
 import type { WorkstationRedraw } from "./Workstation/WorkstationRedraw";
-import { StudioPreparation, StudioRoom } from "./Workstation/StudioRoom";
+import { ScenePreparationContext } from "@/context/ScenePreparationContext";
+import { StudioRoom } from "./Workstation/StudioRoom";
 import { WorkstationEnvironment } from "./WorkstationEnvironment";
 import {
   CRTDisplay,
@@ -328,7 +329,7 @@ export function WorkstationScene({ navigation, hiddenOverlayRoot, readyRef, prev
   );
   const cameraTarget = useMemo(() => new THREE.Vector3(), []);
   const journey = useContext(SceneJourneyContext);
-  const preparation = useContext(StudioPreparation);
+  const preparation = useContext(ScenePreparationContext);
   const desktopFocus = !portrait && !!journey?.visit;
   const phoneReveal = portrait || Boolean(journey?.phone);
   const gaming = useGamingController();

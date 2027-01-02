@@ -2,7 +2,7 @@ import { SRGBColorSpace, Vector2, VideoTexture, type Texture } from "three";
 import { OPTIC } from "@/config/studyOptic";
 import { projectsData } from "@/data/content";
 
-function createPlayer(source: string) {
+export function createPlayer(source: string) {
   const video = document.createElement("video");
   video.muted = true;
   video.playsInline = true;
@@ -11,7 +11,7 @@ function createPlayer(source: string) {
   return video;
 }
 
-function releasePlayer(video: HTMLVideoElement) {
+export function releasePlayer(video: HTMLVideoElement) {
   video.pause();
   video.removeAttribute("src");
   video.load();

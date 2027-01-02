@@ -3,7 +3,7 @@
 import { Canvas, flushSync as flushScene, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { flushSync as flushCanvas } from "react-dom";
 import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type Group, type Object3D, PMREMGenerator, WebGLRenderer, type WebGLRendererParameters } from "three";
+import { type Group, PMREMGenerator, WebGLRenderer, type WebGLRendererParameters } from "three";
 import Model from "./Model";
 import { HeroText } from "./HeroText";
 import { Header } from "./Header";
@@ -32,7 +32,6 @@ import type { WorkstationPreview } from "./Workstation/prepareWorkstation";
 import { Wayfinding } from "./Wayfinding";
 import { createStudioNavigation, WorkstationScene } from "./WorkstationScene";
 import { HiddenOverlayRoot } from "./PortfolioHtml";
-import { StudioPreparation } from "./Workstation/StudioRoom";
 import { WorkstationRedraw } from "./Workstation/WorkstationRedraw";
 import { LoopView } from "./Workstation/LoopView";
 import { GamingContext, GamingLayer, useGaming } from "./Workstation/Gaming";
@@ -45,6 +44,7 @@ import { OrbitSignalContext, useOrbitSignal } from "@/context/OrbitSignalContext
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { PhoneReveal } from "./Mobile/PhoneReveal";
 import { portraitDesk } from "@/lib/mobileComposition";
+import { ScenePreparationContext } from "@/context/ScenePreparationContext";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { bioImage, educationData, experienceData, thesisAppendix } from "@/data/content";
 import { LINK_ARROW_URL } from "@/hooks/useColorTexture";
@@ -153,7 +153,7 @@ function SceneContent({
   const journey = useContext(SceneJourneyContext);
   const [navigation] = useState(createStudioNavigation);
   const workstationReady = useRef(false);
-  const preparation = useMemo(() => ({ pending: new Set<Object3D>(), fail: onFailure }), [onFailure]);
+  const preparation = useMemo(() => ({ pending: new Set<object>(), fail: onFailure }), [onFailure]);
   const hiddenOverlayRoot = useRef<HTMLElement | null>(null);
   const page = useRef<Group>(null);
   const reduced = usePrefersReducedMotion();
@@ -171,39 +171,39 @@ function SceneContent({
       >
         <SceneMotionProvider>
           <ProjectHoverProvider>
-            <CaseStudyProvider>
-              <ThemeSweep />
-              <StudioEnvironment />
+            <ScenePreparationContext value={preparation}>
+              <CaseStudyProvider>
+                <ThemeSweep />
+                <StudioEnvironment />
 
-              {journey?.contact && journey.visit && (
-                <Wayfinding room={room} framing={navigation.framing} onPortfolio={keyboard => navigation.home?.(keyboard)} />
-              )}
-              <StudioPreparation value={preparation}>
+                {journey?.contact && journey.visit && (
+                  <Wayfinding room={room} framing={navigation.framing} onPortfolio={keyboard => navigation.home?.(keyboard)} />
+                )}
                 <Suspense fallback={null}>
                   <WorkstationScene navigation={navigation} hiddenOverlayRoot={hiddenOverlayRoot} readyRef={workstationReady}
                     previewRef={workstationPreview} loopView={loopView} redraw={redraw}
                     onProgress={onWorkstationProgress} onFailure={onFailure} />
                   {reduced && mobile && <PhoneReveal still={page} scale={2} />}
                 </Suspense>
-              </StudioPreparation>
-              <group ref={pageRoot}>
-                <HiddenOverlayRoot value={hiddenOverlayRoot}>
-                  <Suspense fallback={null}>
-                    <group ref={page}>
-                      <directionalLight intensity={3} position={[0, 3, 2]} />
-                      <Model isDebug={isDebug} />
-                      <Header />
-                      <HeroText />
-                      <Details bioVariant={bioVariant} />
-                      <CurlEdgeFade />
-                      <CaseStudyScene />
-                    </group>
-                    <SceneReady onReady={onReady} />
-                  </Suspense>
-                </HiddenOverlayRoot>
-              </group>
-              <PortfolioEffects previewRef={workstationPreview} loopView={loopView} redraw={redraw} />
-            </CaseStudyProvider>
+                <group ref={pageRoot}>
+                  <HiddenOverlayRoot value={hiddenOverlayRoot}>
+                    <Suspense fallback={null}>
+                      <group ref={page}>
+                        <directionalLight intensity={3} position={[0, 3, 2]} />
+                        <Model isDebug={isDebug} />
+                        <Header />
+                        <HeroText />
+                        <Details bioVariant={bioVariant} />
+                        <CurlEdgeFade />
+                        <CaseStudyScene />
+                      </group>
+                      <SceneReady onReady={onReady} />
+                    </Suspense>
+                  </HiddenOverlayRoot>
+                </group>
+                <PortfolioEffects previewRef={workstationPreview} loopView={loopView} redraw={redraw} />
+              </CaseStudyProvider>
+            </ScenePreparationContext>
           </ProjectHoverProvider>
         </SceneMotionProvider>
       </HeroTransitionProvider>

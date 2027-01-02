@@ -1,6 +1,6 @@
 import { Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Group, type MeshBasicMaterial } from "three";
 import { DetailsText } from "@/components/DetailsScene/DetailsText";
 import { PortfolioHtml } from "@/components/PortfolioHtml";
@@ -20,6 +20,7 @@ import { measureTextWidth } from "@/lib/textMetrics";
 import { useProjectScroll } from "../../Projection/useProjectScroll";
 import { coastFragment } from "./coastGlass";
 import { linkArrow, stepProject } from "./CoastTitles";
+import { useRailMedia } from "./useRailMedia";
 import { reel } from "./materials";
 import { CaptionMirrors, ProjectCaption, useProjectCaptions } from "./ProjectCaption";
 import { railFilm } from "./railFilm";
@@ -97,7 +98,7 @@ export function VerticalRail(props: FeaturedProjectsProps) {
   const { group, gate, reduced } = useProjectScroll(props, block + travel, undefined, curlScrimCoverY);
 
   useLayoutEffect(() => { lastFold.current = null; }, [captions]);
-  useEffect(() => film.load(), [film]);
+  useRailMedia(film);
   useLayoutEffect(() => {
     const lab = process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_FOLIO_STUDIES === "1";
     const frame = lab ? window.frameElement : null;

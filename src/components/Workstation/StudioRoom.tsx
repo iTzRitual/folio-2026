@@ -3,6 +3,7 @@ import { createContext, useContext, useLayoutEffect, useMemo, useRef, type React
 import type { Camera, Group, Object3D } from "three";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
+import { ScenePreparationContext } from "@/context/ScenePreparationContext";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import type { CRTDisplayHandle } from "../CRTDisplay";
 import { crtBounce } from "./crtLight";
@@ -11,7 +12,6 @@ import { scheduleWork, warmWorkstation } from "./prepareWorkstation";
 import { finishStudio } from "./studioSurfaces";
 
 type Surfaces = ReturnType<typeof finishStudio>;
-export const StudioPreparation = createContext<{ pending: Set<Object3D>; fail(error: unknown): void } | null>(null);
 const StudioMaterials = createContext<RefObject<Surfaces | null> | null>(null);
 const StudioScreen = createContext<RefObject<CRTDisplayHandle | null> | null>(null);
 export const StudioLighting = createContext<ReturnType<typeof sunshaftUniforms> | null>(null);
@@ -22,7 +22,7 @@ export function useStudioScreen() {
 
 export function useStudioSubject(subject: Object3D | RefObject<Object3D | null>, warmup: "auto" | "manual" = "auto") {
   const surfaces = useContext(StudioMaterials);
-  const preparation = useContext(StudioPreparation);
+  const preparation = useContext(ScenePreparationContext);
   const getScene = useThree(state => state.get);
   useLayoutEffect(() => {
     const model = "current" in subject ? subject.current : subject;
