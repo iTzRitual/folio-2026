@@ -16,7 +16,6 @@ import { withHeroArrival } from "@/components/FolioStudies/Space/arrival";
 import { useInputMode } from "@/hooks/useInputMode";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { NoJsContent } from "@/components/NoJs/NoJsContent";
-import { deferStudio } from "@/lib/studioLoading";
 import { CONFIG } from "@/config/constants";
 import { useFontsReady } from "@/hooks/useFontsReady";
 import { usePageScrollRuntime } from "@/hooks/usePageScrollRuntime";
@@ -100,7 +99,6 @@ function Portfolio({ pathname, Scene = DynamicScene, onRead }: { pathname: strin
         preload(CONFIG.model.MODEL_URL, { as: "fetch", crossOrigin: "anonymous" });
         preload(CONFIG.workstation.ENVIRONMENT_URL, { as: "fetch", crossOrigin: "anonymous" });
     }
-    const [portfolioOnly] = useState(deferStudio);
     const loaderRef = useRef<LoaderHandle>(null);
     const advanceWorkstation = useCallback((value: number) => loaderRef.current?.advanceWorkstation(value), []);
     const advanceAssets = useCallback((value: number) => loaderRef.current?.advanceAssets(value), []);
@@ -171,7 +169,6 @@ function Portfolio({ pathname, Scene = DynamicScene, onRead }: { pathname: strin
                                 {!removeLoader && (
                                     <Opening
                                         ref={loaderRef}
-                                        portfolioOnly={portfolioOnly}
                                         ready={status === "ready" && fontsReady}
                                         preparePage={preparePage}
                                         onPresent={present}
@@ -182,8 +179,6 @@ function Portfolio({ pathname, Scene = DynamicScene, onRead }: { pathname: strin
                                 <div className="w-full h-full pointer-events-auto" inert={!removeLoader}>
                                     <SceneBoundary onFailure={fail}>
                                         <Scene
-                                            interactive={removeLoader}
-                                            portfolioOnly={portfolioOnly}
                                             startAnimation={presenting || removeLoader}
                                             onWorkstationProgress={advanceWorkstation}
                                             onAssetProgress={advanceAssets}

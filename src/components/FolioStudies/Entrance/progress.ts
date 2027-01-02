@@ -21,9 +21,9 @@ export function openingHandoff(end: number) {
   };
 }
 
-export function openingProgress(travelling = false, portfolioOnly = false) {
+export function openingProgress(travelling = false) {
   let assets = 0;
-  let workstation = portfolioOnly ? 1 : 0;
+  let workstation = 0;
   let shown = 0;
   function advance(value: number, next: number) {
     return Number.isFinite(next) ? Math.min(1, Math.max(value, next)) : value;

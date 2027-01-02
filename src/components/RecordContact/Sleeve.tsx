@@ -2,18 +2,18 @@
 
 import { useFrame, useLoader } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { MathUtils, Matrix4, TextureLoader, Mesh, type Group, type Object3D } from "three";
 import type { Journey } from "@/context/SceneJourneyContext";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { CONFIG } from "@/config/constants";
 import { contactSheet } from "@/data/content";
 import { WorkstationTextureLoader } from "../Workstation/WorkstationTextureLoader";
-import { deferStudio } from "@/lib/studioLoading";
 import { isDrift } from "@/lib/scrollLoop";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { driftInkMask, driftPhase, setDriftFront } from "./drift";
+import ContactPhone from "./ContactPhone";
 import { LetterHand } from "./LetterHand";
 import { createLetterPose, createReadingGrip, paperLift, paperProgress, sheetWidth, sheetHeight, paperWidth as width, paperHeight as height } from "./letterPose";
 import { createPaperSurface } from "./paper";
@@ -29,13 +29,12 @@ import { mountSlipmat } from "./slipmat";
 
 const record = CONFIG.workstation.VINYL;
 const flat = -Math.PI / 2;
-const ContactPhone = lazy(() => import("./ContactPhone"));
 const sleeveMaps = [contactSheet.pages[0], record.LABEL, record.SLIPMAT];
 
 export function preloadSleeve(withPhone: boolean) {
   useLoader.preload(WorkstationTextureLoader, sleeveMaps);
   useLoader.preload(TextureLoader, record.GROOVES);
-  if (!deferStudio()) useGLTF.preload(CONFIG.workstation.PAPER.HAND_URL);
+  useGLTF.preload(CONFIG.workstation.PAPER.HAND_URL);
   if (withPhone) useGLTF.preload(CONFIG.mobile.PHONE.MODEL_URL);
 }
 
@@ -207,14 +206,14 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   }, .6);
 
   return <>
-    {contact.messages && <Suspense fallback={null}><ContactPhone contact={contact} putDown={putDown} /></Suspense>}
+    {contact.messages && <ContactPhone contact={contact} putDown={putDown} />}
     <mesh ref={shadow} {...surface.shadow} raycast={() => null} />
     <group ref={letter}>
       <group ref={book}>
         <mesh name="ContactSheet" {...surface.mesh} />
         {motion.leaf && <primitive object={motion.leaf} />}
         <group ref={hand} visible={false}>
-          <Suspense fallback={null}><LetterHand progress={handProgress} projectHand={surface.projectHand} /></Suspense>
+          <LetterHand progress={handProgress} projectHand={surface.projectHand} />
         </group>
       </group>
     </group>

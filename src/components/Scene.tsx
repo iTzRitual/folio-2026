@@ -3,7 +3,7 @@
 import { Canvas, flushSync as flushScene, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { flushSync as flushCanvas } from "react-dom";
 import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type Group, PMREMGenerator, WebGLRenderer, type WebGLRendererParameters } from "three";
+import { type Group, type Object3D, PMREMGenerator, WebGLRenderer, type WebGLRendererParameters } from "three";
 import Model from "./Model";
 import { HeroText } from "./HeroText";
 import { Header } from "./Header";
@@ -32,8 +32,7 @@ import type { WorkstationPreview } from "./Workstation/prepareWorkstation";
 import { Wayfinding } from "./Wayfinding";
 import { createStudioNavigation, WorkstationScene } from "./WorkstationScene";
 import { HiddenOverlayRoot } from "./PortfolioHtml";
-import { useStudioLoading } from "./Workstation/useStudioLoading";
-import { deferStudio } from "@/lib/studioLoading";
+import { StudioPreparation } from "./Workstation/StudioRoom";
 import { WorkstationRedraw } from "./Workstation/WorkstationRedraw";
 import { LoopView } from "./Workstation/LoopView";
 import { GamingContext, GamingLayer, useGaming } from "./Workstation/Gaming";
@@ -47,7 +46,7 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { PhoneReveal } from "./Mobile/PhoneReveal";
 import { portraitDesk } from "@/lib/mobileComposition";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
-import { bioImage, educationData, experienceData, fallbackContent, thesisAppendix } from "@/data/content";
+import { bioImage, educationData, experienceData, thesisAppendix } from "@/data/content";
 import { LINK_ARROW_URL } from "@/hooks/useColorTexture";
 import { preloadSleeve } from "./RecordContact/Sleeve";
 import { preloadWindow } from "./WindowLandscape";
@@ -76,16 +75,14 @@ if (typeof window !== "undefined") {
   }
   useTexture.preload(thesisAppendix.project.preview);
   useEnvironment.preload({ files: CONFIG.workstation.ENVIRONMENT_URL });
-  if (!deferStudio()) preloadRoom();
+  preloadRoom();
 }
 
 function preloadRoom() {
   useGLTF.preload(W.CRT_MODEL_URL);
   if (portraitDesk(window.innerWidth, window.innerHeight)) {
     useGLTF.preload(CONFIG.mobile.DESK.HEADPHONES_URL);
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      useGLTF.preload(CONFIG.mobile.PHONE.MODEL_URL);
-    }
+    useGLTF.preload(CONFIG.mobile.PHONE.MODEL_URL);
   } else {
     useGLTF.preload(W.HEADPHONES_MODEL_URL);
     useGLTF.preload(W.CONTROLLER_MODEL_URL);
@@ -134,7 +131,6 @@ function SceneReady({ onReady }: { onReady: () => void }) {
 function SceneContent({
   isDebug,
   redraw,
-  loadStudio,
   startAnimation,
   onWorkstationProgress,
   bioVariant,
@@ -145,7 +141,6 @@ function SceneContent({
 }: {
   isDebug: boolean;
   redraw: WorkstationRedraw | null;
-  loadStudio: boolean;
   startAnimation: boolean;
   onWorkstationProgress?: (progress: number) => void;
   bioVariant: BioVariant;
@@ -158,6 +153,7 @@ function SceneContent({
   const journey = useContext(SceneJourneyContext);
   const [navigation] = useState(createStudioNavigation);
   const workstationReady = useRef(false);
+  const preparation = useMemo(() => ({ pending: new Set<Object3D>(), fail: onFailure }), [onFailure]);
   const hiddenOverlayRoot = useRef<HTMLElement | null>(null);
   const page = useRef<Group>(null);
   const reduced = usePrefersReducedMotion();
@@ -182,13 +178,14 @@ function SceneContent({
               {journey?.contact && journey.visit && (
                 <Wayfinding room={room} framing={navigation.framing} onPortfolio={keyboard => navigation.home?.(keyboard)} />
               )}
-              {loadStudio && (
+              <StudioPreparation value={preparation}>
                 <Suspense fallback={null}>
                   <WorkstationScene navigation={navigation} hiddenOverlayRoot={hiddenOverlayRoot} readyRef={workstationReady}
                     previewRef={workstationPreview} loopView={loopView} redraw={redraw}
                     onProgress={onWorkstationProgress} onFailure={onFailure} />
+                  {reduced && mobile && <PhoneReveal still={page} scale={2} />}
                 </Suspense>
-              )}
+              </StudioPreparation>
               <group ref={pageRoot}>
                 <HiddenOverlayRoot value={hiddenOverlayRoot}>
                   <Suspense fallback={null}>
@@ -205,11 +202,6 @@ function SceneContent({
                   </Suspense>
                 </HiddenOverlayRoot>
               </group>
-              {loadStudio && reduced && mobile && (
-                <Suspense fallback={null}>
-                  <PhoneReveal still={page} scale={2} />
-                </Suspense>
-              )}
               <PortfolioEffects previewRef={workstationPreview} loopView={loopView} redraw={redraw} />
             </CaseStudyProvider>
           </ProjectHoverProvider>
@@ -220,8 +212,6 @@ function SceneContent({
 }
 
 export default function Scene({
-  interactive = false,
-  portfolioOnly = false,
   startAnimation,
   onWorkstationProgress,
   onAssetProgress,
@@ -237,8 +227,6 @@ export default function Scene({
 }: {
   startAnimation: boolean;
   onWorkstationProgress?: (progress: number) => void;
-  interactive?: boolean;
-  portfolioOnly?: boolean;
   onAssetProgress?: (progress: number) => void;
   inputMode: SceneInputMode;
   detailsOverflowViewports: number;
@@ -255,14 +243,16 @@ export default function Scene({
   const sceneVisible = useContext(SceneVisibilityContext);
   const journey = useContext(SceneJourneyContext);
   const { lighting } = debugSettings;
-  const studio = useStudioLoading(interactive, portfolioOnly, onWorkstationProgress);
+  const [studioReady, setStudioReady] = useState(false);
+  const reportStudio = useCallback((fraction: number) => {
+    if (fraction === 1) setStudioReady(true);
+    onWorkstationProgress?.(fraction);
+  }, [onWorkstationProgress]);
   useEffect(() => {
-    if (!studio.preload) return;
-    preloadRoom();
     if (journey?.skyline) useLoader.preload(WorkstationTextureLoader, W.WINDOW_VIEW.url);
     else preloadWindow(lighting);
     if (journey?.contact) preloadSleeve(Boolean(journey.contact.messages));
-  }, [journey, lighting, studio.preload]);
+  }, [journey, lighting]);
 
   useEffect(() => {
     if (startAnimation || !onAssetProgress) return;
@@ -337,18 +327,13 @@ export default function Scene({
   return <GamingContext value={gaming}>
     <div
       ref={eventWrapperRef}
-      data-studio-status={studio.ready ? "ready" : studio.preload ? "loading" : "idle"}
+      data-studio-status={studioReady ? "ready" : "loading"}
       inert={active}
       data-gaming={active || undefined}
       className="absolute inset-0 w-full h-full overflow-clip"
       style={{ touchAction: inputMode === "coarse" ? "pan-y pinch-zoom" : "auto" }}
     >
       <SectionNavigation />
-      {studio.waiting && (
-        <div role="status" className="fixed bottom-[8dvh] inset-x-0 z-10 text-center font-karla pointer-events-none">
-          <span className="bg-(--bg) text-(--text-primary) px-4 py-2">{fallbackContent.studio}</span>
-        </div>
-      )}
       <Canvas
         className="bg-transparent workstation-canvas"
         key="main-canvas"
@@ -396,8 +381,7 @@ export default function Scene({
                   isDebug={isDebug}
                   redraw={redraw}
                   startAnimation={startAnimation}
-                  loadStudio={studio.requested}
-                  onWorkstationProgress={studio.progress}
+                  onWorkstationProgress={reportStudio}
                   bioVariant={bioVariant}
                   detailsOverflowViewports={detailsOverflowViewports}
                   loopVariant={loopVariant}

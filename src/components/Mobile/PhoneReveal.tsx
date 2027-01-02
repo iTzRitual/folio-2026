@@ -95,7 +95,7 @@ export function PhoneReveal({
   const device = landscape ? sideways : upright;
   const mask = useRef(0);
   const grip = usePhoneGrip(landscape);
-  useStudioSubject(device);
+  useStudioSubject(foreground);
   useLayoutEffect(() => {
     foreground.current?.traverse(object => object.layers.set(phone.LAYER));
   }, [grip]);
@@ -127,6 +127,18 @@ export function PhoneReveal({
   }, [still]);
   const { target, background, display, sheet, lens } = resources;
   const blank = useRef(true);
+  const gl = useThree(state => state.gl);
+  const size = useThree(state => state.size);
+  useLayoutEffect(() => {
+    const ratio = Math.min(1, phone.BACKGROUND_HEIGHT / size.height);
+    target.setSize(Math.round(size.width * ratio), Math.round(size.height * ratio));
+    gl.initRenderTarget(target);
+    if (sheet) {
+      sheet.setSize(size.width, size.height);
+      gl.initRenderTarget(sheet);
+    }
+    blank.current = true;
+  }, [gl, target, sheet, size.width, size.height]);
   useEffect(
     () => () => {
       target.dispose();
@@ -150,15 +162,12 @@ export function PhoneReveal({
       return;
     }
     const pose = phonePose(p, camera.aspect, camera.fov);
-    const scale = Math.min(1, phone.BACKGROUND_HEIGHT / size.height);
-    target.setSize(Math.round(size.width * scale), Math.round(size.height * scale));
     const prior = gl.getRenderTarget();
     const autoClear = gl.autoClear;
     try {
       gl.autoClear = true;
-      if (!sheet || blank.current || sheet.width !== size.width || sheet.height !== size.height) {
+      if (!sheet || blank.current) {
         if (still?.current && sheet && lens) {
-          sheet.setSize(size.width, size.height);
           lens.aspect = camera.aspect;
           lens.updateProjectionMatrix();
           gl.setRenderTarget(sheet);

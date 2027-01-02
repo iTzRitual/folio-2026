@@ -41,12 +41,12 @@ function observeLoader() {
   requestAnimationFrame(frame);
 }
 
-function holdRoomModel() {
+function holdRoomModel(file = "/qck-hard.glb") {
   const fetchResource = window.fetch;
   window.fetch = async (...args) => {
     const resource = args[0];
     const url = new URL(resource instanceof Request ? resource.url : resource, location.href);
-    if (url.pathname.endsWith("/qck-hard.glb")) {
+    if (url.pathname.endsWith(file)) {
       await new Promise(resolve => { window.releaseRoomModel = resolve; });
     }
     return fetchResource(...args);
@@ -117,7 +117,7 @@ export async function checkLoadingBrowser(devtools, sessionId, base) {
       assert.equal(await evaluate("window.loadingSample.revealShaders"), revealShaders, "Entering the room reuses the prepared bio shader");
     }
   }
-  for (const [hash, mobile, reduced] of [["", false, false], ["#studio", false, false], ["#desk", true, false], ["#cv", false, true]]) {
+  for (const [hash, mobile, reduced] of [["", false, false], ["#studio", false, false], ["#desk", true, false], ["#cv", false, true], ["#cv", true, true], ["#studio", true, false]]) {
     if (hash) {
       await send("Page.navigate", { url: "about:blank" });
       await wait("location.href === 'about:blank'");
@@ -134,7 +134,7 @@ export async function checkLoadingBrowser(devtools, sessionId, base) {
       await send("Page.reload");
       await wait(`performance.timeOrigin !== ${origin} && performance.getEntriesByType('navigation')[0]?.type === 'reload'`);
     }
-    if (mobile && !reduced) {
+    if (mobile && !reduced && hash !== "#cv") {
       await wait("window.loadingSample?.passage.includes('open')");
       await send("Emulation.setDeviceMetricsOverride", { width: height, height: width, deviceScaleFactor: 1, mobile });
     }
@@ -155,6 +155,7 @@ export async function checkLoadingBrowser(devtools, sessionId, base) {
   await send("Emulation.setTouchEmulationEnabled", { enabled: true });
   await send("Emulation.setEmulatedMedia", { features: [] });
   await send("Network.enable");
+  await send("Network.setBlockedURLs", { urls: ["*edifier-r1280dbs*"] });
   await send("Network.setCacheDisabled", { cacheDisabled: true });
   await send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: 205000, uploadThroughput: 625000 });
   await send("Page.navigate", { url: new URL("/", base).href });
@@ -166,13 +167,40 @@ export async function checkLoadingBrowser(devtools, sessionId, base) {
   await evaluate("scrollTo(0, 800)");
   await wait("scrollY > 750");
   await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
-  await send("Network.setBlockedURLs", { urls: ["*edifier-r1280dbs*"] });
   await evaluate('document.querySelector("[data-renderer-fallback=true] button").click()');
   const studio = 'document.querySelector("[data-passage=studio]:not([hidden])")';
   await wait(studio + ' && !document.querySelector("[data-loader-count]")');
-  assert.equal(await evaluate('document.querySelector("[data-studio-status]").dataset.studioStatus'), "idle");
+  assert.equal(await evaluate('document.querySelector("[data-studio-status]").dataset.studioStatus'), "ready");
   await evaluate(studio + ".click()");
   await wait(`!!document.querySelector('button[aria-label="Log in to CRT"]:not([hidden])')`);
   assert.ok(await evaluate('performance.getEntriesByType("resource").some(r => r.name.includes("edifier-r1280dbs") && !r.transferSize)'));
-  return "PASS: first and repeat visits, direct studio links, reduced motion, reading during a slow load and entering without speakers.";
+  await send("Network.setBlockedURLs", { urls: [] });
+  for (const [width, height, file] of [[390, 844, "paper.glb"], [844, 390, "phone.glb"]]) {
+    await send("Page.navigate", { url: "about:blank" });
+    await wait("location.href === 'about:blank'");
+    await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: true });
+    const delay = await send("Page.addScriptToEvaluateOnNewDocument", { source: `(${holdRoomModel})("/hands-e/${file}")` });
+    await send("Page.navigate", { url: new URL("/", base).href });
+    await wait(`typeof window.releaseRoomModel === 'function' && !!document.querySelector('[data-renderer-status="ready"]')`);
+    await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: delay.identifier });
+    await evaluate("new Promise(resolve => setTimeout(resolve, 2200))");
+    assert.ok(await evaluate(`!!document.querySelector('[data-studio-status=loading]') &&
+      !!document.querySelector('[data-loader-count]') && window.loadingSample.exit === 0 && window.loadingSample.values.at(-1) < 100`),
+    `The mobile loader waits for ${file} after the portfolio is ready`);
+    await evaluate("window.releaseRoomModel()");
+    await wait("window.loadingSample.exit > 0");
+    assert.equal(await evaluate('document.querySelector("[data-studio-status]").dataset.studioStatus'), "ready");
+    await evaluate('scrollTo(0, document.querySelector("[data-record-distance]").offsetTop - innerHeight)');
+    await wait('!!document.querySelector("[data-cv-cue]:not([hidden])")');
+    await evaluate('document.querySelector("[data-cv-cue]").click()');
+    await wait('!!document.querySelector("[data-cabinet-paper]:not([hidden])")');
+    await evaluate('document.querySelector("[data-cabinet-paper]").click()');
+    await wait(`!!document.querySelector('main[aria-label="CV and contact"]')?.parentElement.matches(':not([hidden]):not([inert])')`);
+    const late = await evaluate(`performance.getEntriesByType('resource').filter(r => r.name.includes("/glbs/") &&
+      r.responseEnd > window.loadingSample.exit).map(r => r.name)`);
+    assert.deepEqual(late, [], "The first CV visit needs no more models");
+  }
+  await send("Page.navigate", { url: "about:blank" });
+  await wait("location.href === 'about:blank'");
+  return "PASS: held mobile hand and phone models, immediate CV, first and repeat visits, direct studio links, reduced motion, reading during a slow load and entering without speakers.";
 }

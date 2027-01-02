@@ -75,6 +75,7 @@ export function warmWorkstation({ gl, camera, world, surface, subject, portfolio
     }
   };
   if (surface) collect(subject ? subjectRoots(surface, subject) : surface.children, world);
+  else if (subject) collect(subject.children, world);
   if (portfolio) {
     const { page, portrait, desktop } = portfolio;
     const pageLights: Light[] = [];

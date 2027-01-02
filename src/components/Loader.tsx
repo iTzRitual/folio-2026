@@ -12,7 +12,6 @@ export interface LoaderHandle {
 export type LoadingDestination = "section" | "scene";
 
 export interface LoaderProps {
-  portfolioOnly?: boolean;
   preparePage?: () => LoadingDestination | undefined;
   ref: Ref<LoaderHandle>;
   ready: boolean;

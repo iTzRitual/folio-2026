@@ -21,8 +21,8 @@ export interface OpeningProps {
 
 type EntranceProps = LoaderProps & { Visual: ComponentType<OpeningProps>; counter?: OpeningProps["counter"] };
 
-export function Entrance({ ref, ready, onComplete, onPresent, preparePage, Visual, counter, portfolioOnly }: EntranceProps) {
-  const meter = useMemo(() => openingProgress(counter === "travel", portfolioOnly), [counter, portfolioOnly]);
+export function Entrance({ ref, ready, onComplete, onPresent, preparePage, Visual, counter }: EntranceProps) {
+  const meter = useMemo(() => openingProgress(counter === "travel"), [counter]);
   const progress = useRef(0);
   const canDismiss = useMemo(() => openingPercentHold(), []);
   const [leaving, setLeaving] = useState<"hero" | LoadingDestination>();

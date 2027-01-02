@@ -11,6 +11,7 @@ import { scheduleWork, warmWorkstation } from "./prepareWorkstation";
 import { finishStudio } from "./studioSurfaces";
 
 type Surfaces = ReturnType<typeof finishStudio>;
+export const StudioPreparation = createContext<{ pending: Set<Object3D>; fail(error: unknown): void } | null>(null);
 const StudioMaterials = createContext<RefObject<Surfaces | null> | null>(null);
 const StudioScreen = createContext<RefObject<CRTDisplayHandle | null> | null>(null);
 export const StudioLighting = createContext<ReturnType<typeof sunshaftUniforms> | null>(null);
@@ -21,25 +22,28 @@ export function useStudioScreen() {
 
 export function useStudioSubject(subject: Object3D | RefObject<Object3D | null>, warmup: "auto" | "manual" = "auto") {
   const surfaces = useContext(StudioMaterials);
+  const preparation = useContext(StudioPreparation);
   const getScene = useThree(state => state.get);
   useLayoutEffect(() => {
     const model = "current" in subject ? subject.current : subject;
-    if (!model || !surfaces) return;
-    const release = surfaces.current?.add(model);
+    if (!model || (!surfaces && !preparation)) return;
+    const release = surfaces?.current?.add(model);
     if (warmup === "manual") return release;
+    const complete = () => { preparation?.pending.delete(model); };
+    preparation?.pending.add(model);
     let cancel = scheduleWork(() => {
-      const room = surfaces.current?.room;
-      if (!room) return;
+      const room = surfaces?.current?.room ?? null;
       const { gl, camera, scene } = getScene();
       const view = camera.clone();
       view.layers.mask = model.layers.mask;
-      cancel = warmWorkstation({ gl, camera: view, world: scene, surface: room, subject: model });
+      cancel = warmWorkstation({ gl, camera: view, world: scene, surface: room, subject: model, complete, fail: preparation?.fail });
     });
     return () => {
       cancel();
+      complete();
       release?.();
     };
-  }, [surfaces, subject, getScene, warmup]);
+  }, [surfaces, subject, getScene, warmup, preparation]);
 }
 
 type Props = {

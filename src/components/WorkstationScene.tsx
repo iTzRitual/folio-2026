@@ -71,7 +71,7 @@ import { useGamingController } from "./Workstation/Gaming";
 import { GamingSignal } from "./Workstation/GamingSignal";
 import type { LoopView } from "./Workstation/LoopView";
 import type { WorkstationRedraw } from "./Workstation/WorkstationRedraw";
-import { StudioRoom } from "./Workstation/StudioRoom";
+import { StudioPreparation, StudioRoom } from "./Workstation/StudioRoom";
 import { WorkstationEnvironment } from "./WorkstationEnvironment";
 import {
   CRTDisplay,
@@ -328,6 +328,7 @@ export function WorkstationScene({ navigation, hiddenOverlayRoot, readyRef, prev
   );
   const cameraTarget = useMemo(() => new THREE.Vector3(), []);
   const journey = useContext(SceneJourneyContext);
+  const preparation = useContext(StudioPreparation);
   const desktopFocus = !portrait && !!journey?.visit;
   const phoneReveal = portrait || Boolean(journey?.phone);
   const gaming = useGamingController();
@@ -497,7 +498,7 @@ export function WorkstationScene({ navigation, hiddenOverlayRoot, readyRef, prev
         capturePendingRef.current = true;
         invalidate();
       }
-      if (!capture.ready || !wallpaperSettled.current || !surface || !crt || !page || !bioPortrait) {
+      if (preparation?.pending.size || !capture.ready || !wallpaperSettled.current || !surface || !crt || !page || !bioPortrait) {
         cancel = scheduleWork(prepareDesktop);
         return;
       }
@@ -566,7 +567,7 @@ export function WorkstationScene({ navigation, hiddenOverlayRoot, readyRef, prev
       cancel();
       previewRef.current = null;
     };
-  }, [capture, gl, camera, scene, readyRef, previewRef, pageGroupRef, surfaceGroupRef, cameraPath, cameraTarget, settings.sceneFraming.maxZoomOut, size.height, size.width, desktop, portrait, planeWidth, onProgress, onFailure, invalidate, gaming]);
+  }, [capture, gl, camera, scene, readyRef, previewRef, pageGroupRef, surfaceGroupRef, cameraPath, cameraTarget, settings.sceneFraming.maxZoomOut, size.height, size.width, desktop, portrait, planeWidth, onProgress, onFailure, invalidate, gaming, preparation]);
 
   const syncOverlayRoot = useCallback((root: HTMLElement | null) => {
     if (hiddenOverlayRoot.current === root) return;
@@ -1793,9 +1794,7 @@ export function WorkstationScene({ navigation, hiddenOverlayRoot, readyRef, prev
             />
             <WorkstationEnvironment width={planeWidth} portrait={portrait} framing={framing} />
             {phoneReveal && !prefersReducedMotion && (
-              <Suspense fallback={null}>
-                <PhoneReveal surface={surfaceGroupRef} capture={capture} scale={planeWidth / crtFrame.screenWidth} />
-              </Suspense>
+              <PhoneReveal surface={surfaceGroupRef} capture={capture} scale={planeWidth / crtFrame.screenWidth} />
             )}
           </StudioRoom>
         </Suspense>
