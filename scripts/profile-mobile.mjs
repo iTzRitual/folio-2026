@@ -22,6 +22,7 @@ export async function profileMobile(devtools, base) {
   const folder = process.env.PROFILE_DIR ?? "plans/production-profile/mobile";
   await mkdir(folder, { recursive: true });
   const browser = await devtools.send("Browser.getVersion");
+  if (process.argv.includes("--first-trip")) return profileFirstTrip(devtools, base, folder);
   if (process.argv.includes("--motion")) {
     return profileMotion(devtools, base, folder);
   }
@@ -115,7 +116,7 @@ function summarize(frames) {
   return {
     count: values.length, p50: at(.5), p95: at(.95), p99: at(.99), max: at(1),
     over33Percent: 100 * above(33.3) / values.length, over50: above(50), over100: above(100),
-    draws: frames.reduce((sum, frame) => sum + frame.draws, 0) / frames.length,
+    draws: frames[0]?.draws === undefined ? undefined : frames.reduce((sum, frame) => sum + frame.draws, 0) / frames.length,
   };
 }
 
@@ -195,5 +196,93 @@ async function profileMotion(devtools, base, folder) {
       ({name,startTime,responseEnd,transferSize}))`);
     await writeFile(path.join(folder, "motion-" + width + ".json"), JSON.stringify(result, null, 2));
     await devtools.send("Target.closeTarget", { targetId });
+  }
+}
+
+export function firstTrip(route, duration) {
+  performance.setResourceTimingBufferSize(2000);
+  const frames = [];
+  const times = {};
+  let desk, bio, last, status, waiting = false;
+  function tick(now) {
+    const room = document.querySelector("[data-studio-status]");
+    if (room?.dataset.studioStatus === "ready") times.studio ??= now;
+    const loader = document.querySelector('[aria-label="Loading portfolio"], [data-loader-count]');
+    const skull = document.querySelector("[data-passage=studio]:not([hidden])");
+    if (times.start === undefined && !loader && skull && document.body.style.overflow !== "hidden" &&
+      document.querySelector('.js-only-app[data-renderer-status="ready"]')) {
+      times.start = now;
+      status = room?.dataset.studioStatus;
+      desk = document.querySelector("[data-record-distance]").offsetTop - innerHeight;
+      bio = desk - innerHeight * 1.75;
+      if (route === "skull") skull.click();
+    }
+    if (times.start !== undefined) {
+      const elapsed = now - times.start;
+      const y = scrollY;
+      if (last !== undefined) frames.push({ interval: now - last, time: now, y });
+      last = now;
+      if (route === "scroll") {
+        const to = elapsed <= duration ? bio * elapsed / duration
+          : bio + (desk - bio) * Math.min(1, (elapsed - duration) / 1000);
+        if (times.desk === undefined) scrollTo(0, to);
+        if (y >= bio - 1) times.bio ??= now;
+        if (y >= desk - 1) times.desk ??= now;
+      }
+      if (loader || room?.querySelector('[role=status]')?.textContent?.includes("Preparing studio")) waiting = true;
+      if (document.querySelector('button[aria-label="Log in to CRT"]:not([hidden]),button[aria-label="Back to desk"]:not([hidden])')) times.controls ??= now;
+      if (times.studio && times.controls && (route === "skull" || times.desk) &&
+        now - Math.max(times.controls, times.studio, times.desk ?? 0) >= 300) {
+        const resources = ["navigation", "resource"].flatMap(type => performance.getEntriesByType(type))
+          .map(({name,startTime,responseEnd,transferSize}) => ({name,startTime,responseEnd,transferSize}));
+        const bytes = resources.reduce((sum, r) => sum + (r.responseEnd <= times.start ? r.transferSize : 0), 0);
+        window.trip = { route, duration, times, status, waiting, frames, desk, bio, bytes, resources };
+        return;
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+async function profileFirstTrip(devtools, base, folder) {
+  const routes = process.env.PROFILE_ROUTE ? [process.env.PROFILE_ROUTE] : ["scroll", "skull"];
+  const duration = Number(process.env.PROFILE_READ_MS ?? 3200);
+  if (!Number.isFinite(duration) || duration <= 0 || routes.some(route => !["scroll", "skull"].includes(route))) throw new Error("Invalid first trip settings");
+  for (const route of routes) {
+    for (const [width, height] of [[390, 844], [844, 390]]) {
+      const { browserContextId } = await devtools.send("Target.createBrowserContext");
+      try {
+        const { targetId } = await devtools.send("Target.createTarget", { url: "about:blank", browserContextId });
+        const { sessionId } = await devtools.send("Target.attachToTarget", { targetId, flatten: true });
+        const send = (method, params) => devtools.send(method, params, sessionId);
+        const evaluate = expression => devtools.evaluate(expression, sessionId);
+        await send("Page.enable");
+        await send("Network.enable");
+        await send("Network.emulateNetworkConditions", {
+          offline: false, latency: 80, downloadThroughput: 1250000, uploadThroughput: 625000,
+        });
+        await send("Emulation.setTouchEmulationEnabled", { enabled: true });
+        await send("Emulation.setDeviceMetricsOverride", { width, height, mobile: true, deviceScaleFactor: 2 });
+        await send("Page.addScriptToEvaluateOnNewDocument", { source: `(${firstTrip})("${route}", ${duration})` });
+        await send("Page.navigate", { url: new URL("/", base).href });
+        const deadline = Date.now() + 120000;
+        while (!await evaluate("!!window.trip")) {
+          if (Date.now() > deadline) throw new Error(JSON.stringify(await evaluate(
+            "[scrollY, document.querySelector('[data-studio-status]')?.dataset, document.body.innerText.slice(0,150)]")));
+          await delay(250);
+        }
+        const trip = await evaluate("window.trip");
+        const { times, frames } = trip;
+        const moving = frames.filter(f => f.time <= (times.desk ?? times.controls));
+        const summary = summarize(moving);
+        const longest = [...moving].sort((a, b) => b.interval - a.interval).slice(0, 5);
+        const name = route + "-" + width;
+        console.log(name, times, trip.status, trip.waiting, trip.bytes, summary.p95, summary.max);
+        await writeFile(path.join(folder, name + ".json"), JSON.stringify({ ...trip, summary, longest }, null, 2));
+      } finally {
+        await devtools.send("Target.disposeBrowserContext", { browserContextId });
+      }
+    }
   }
 }
