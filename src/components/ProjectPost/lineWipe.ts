@@ -9,6 +9,17 @@ import type { Print } from "./print";
 
 export type WipeProgress = { elapsed: number; delay: number };
 
+export function wipeMaterial(fold: { value: number }, radius = new Vector2(1, 1)) {
+  const rounded = roundedCurlShader({ value: radius });
+  const material = new MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+  material.onBeforeCompile = shader => {
+    rounded(shader);
+    shader.uniforms.uCurlFoldY = fold;
+    shader.uniforms.uCurlDim = { value: 0 };
+  };
+  return material;
+}
+
 export function createLineWipe(parent: Mesh<PlaneGeometry, MeshBasicMaterial>, print: Print, unit: number,
   fold: { value: number }, progress: WipeProgress) {
   if (progress.elapsed === Infinity) return null;
@@ -18,13 +29,7 @@ export function createLineWipe(parent: Mesh<PlaneGeometry, MeshBasicMaterial>, p
   const { width, height, leftEdge } = curlBlockRect({ minX: -x, maxX: x, minY: -y, maxY: y });
   const settings = CONFIG.detailsReveal;
   const radius = Math.min(settings.BLOCK_RADIUS_PX * unit, width / 2, height / 2);
-  const rounded = roundedCurlShader({ value: new Vector2(radius / width, radius / height) });
-  const material = new MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
-  material.onBeforeCompile = shader => {
-    rounded(shader);
-    shader.uniforms.uCurlFoldY = fold;
-    shader.uniforms.uCurlDim = { value: 0 };
-  };
+  const material = wipeMaterial(fold, new Vector2(radius / width, radius / height));
   const block = new Mesh(new PlaneGeometry(width, height, 1, settings.BLOCK_SEGMENTS), material);
   block.frustumCulled = false;
   block.renderOrder = POST_MOTION.textOrder + 1;

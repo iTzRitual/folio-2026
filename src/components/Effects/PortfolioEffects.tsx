@@ -90,7 +90,7 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
       const target = gl.getRenderTarget();
       try {
         gl.setRenderTarget(pipeline.composer.inputBuffer);
-        gl.compile(post.reader.prepare, camera);
+        gl.compile(post.reader.prepare, camera, scene);
         post.reader.prepare = null;
       } finally {
         gl.setRenderTarget(target);

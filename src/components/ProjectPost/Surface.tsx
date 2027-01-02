@@ -9,6 +9,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { SWEEP_GLSL, sweepUniforms } from "@/lib/themeSweep";
 import { createReadingSheet, readingMaterial } from "./readingSheet";
+import { wipeMaterial } from "./lineWipe";
 import { CONFIG } from "@/config/constants";
 import { curlUniforms } from "@/lib/detailsCurl";
 import type { Flight } from "./flight";
@@ -90,13 +91,14 @@ function overlay(source: Strip) {
   background.frustumCulled = page.frustumCulled = false;
   scene.add(background, page);
   const quote = location.pathname.startsWith("/lab/case") || new URLSearchParams(location.search).get("reveal") === "quote";
-  const samples = (quote ? [false, true] : [false]).map(illuminate => {
-    const { material: ink } = readingMaterial(material.uniforms.uPoster.value, uniforms.uCurlFoldY, illuminate);
+  const samples = (quote ? [false, true] : [false]).map(illuminate =>
+    readingMaterial(material.uniforms.uPoster.value, uniforms.uCurlFoldY, illuminate).material);
+  samples.push(wipeMaterial(uniforms.uCurlFoldY));
+  for (const ink of samples) {
     const sample = new Mesh(page.geometry, ink);
     sample.visible = false;
     scene.add(sample);
-    return ink;
-  });
+  }
   let lastWidth = 0;
   let lastHeight = 0;
   let lastTop = 0;
