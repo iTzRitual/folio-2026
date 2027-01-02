@@ -185,7 +185,7 @@ export function Surface({ group, mesh, vertical }: ProjectSurfaceProps) {
     flight.available = false;
   }, [flight]);
 
-  useFrame(({ gl, camera, scene, size, clock }) => {
+  useFrame(({ gl, camera, scene, size }, delta) => {
     flight.syncMenu();
     flight.reader.joined = false;
     const node = group.current?.children[mesh];
@@ -231,7 +231,7 @@ export function Surface({ group, mesh, vertical }: ProjectSurfaceProps) {
     const article = plane?.print(flight.live && flight.ink > 0 ? reading : null, flight.reader.fold);
     if (!flight.live || !plane || !flight.sheet) return;
     if (article && reading) {
-      flight.background = article.sync(camera, size.width, size.height, clock.elapsedTime, sweep.runRef.current, flight);
+      flight.background = article.sync(camera, size.width, size.height, delta, sweep.runRef.current, flight);
     }
     const rect = flight.origin ?? flight.sheet.getBoundingClientRect();
     flight.inView = rect.top < size.height && rect.bottom > 0 && (flight.progress < 1 || !flight.sheet.hasAttribute("data-preview"));

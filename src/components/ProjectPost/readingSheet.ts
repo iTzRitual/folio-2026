@@ -6,7 +6,7 @@ import { applyCurlShader, curlUniforms } from "@/lib/detailsCurl";
 import { mixHex } from "@/lib/oklab";
 import { sweepCoord, sweepProgress, sweepUniforms } from "@/lib/themeSweep";
 import { createQuoteInk } from "../FolioStudies/Quote/ink";
-import { createLineWipe } from "./lineWipe";
+import { createLineWipe, type WipeProgress } from "./lineWipe";
 import type { Flight } from "./flight";
 import { printFilm, printImage, printText, type Print } from "./print";
 
@@ -46,7 +46,7 @@ function sheetGeometry(print: Print, unit: number) {
   return sheet;
 }
 
-function makeLine(print: Print, unit: number, fold: { value: number }, mode: string | undefined, row: number) {
+function makeLine(print: Print, unit: number, fold: { value: number }, mode?: string, progress?: WipeProgress) {
   const geometry = sheetGeometry(print, unit);
   const { material, ink } = readingMaterial(print.map, fold, mode === "quote");
   const mesh = new Mesh(geometry, material);
@@ -56,7 +56,7 @@ function makeLine(print: Print, unit: number, fold: { value: number }, mode: str
   ink?.span(-half, half);
   return {
     mesh, ink, height: print.height, y: print.top,
-    wipe: mode === "block" ? createLineWipe(mesh, print, unit, fold, row) : null,
+    wipe: progress ? createLineWipe(mesh, print, unit, fold, progress) : null,
     dispose() {
       this.wipe?.dispose();
       material.dispose();
@@ -71,11 +71,11 @@ export function createReadingSheet(dialog: HTMLDialogElement, fold: { value: num
   const article = dialog.querySelector("article")!;
   const reveal = dialog.dataset.reveal;
   const posters = new WeakMap<HTMLVideoElement, HTMLImageElement>();
+  const masks = new WeakMap<HTMLElement, { text: string; rows: WipeProgress[] }>();
   const blocks = new Map<HTMLElement, { lines: ReturnType<typeof makeLine>[]; start: number; end: number }>();
   let dirty = true;
   let previousWidth = 0;
   let previousHeight = 0;
-  let initialized = false;
   const invalidate = () => { dirty = true; };
   let articleHeight = 0;
   const observer = new ResizeObserver(() => {
@@ -87,6 +87,18 @@ export function createReadingSheet(dialog: HTMLDialogElement, fold: { value: num
   });
   changes.observe(article, { childList: true, characterData: true, subtree: true });
   document.fonts.addEventListener("loadingdone", invalidate);
+
+  function rowProgress(node: HTMLElement, row: number) {
+    const text = node.textContent;
+    let mask = masks.get(node);
+    if (!mask || mask.text !== text) {
+      mask = { text, rows: [] };
+      masks.set(node, mask);
+    }
+    const { HEADING_DELAY, BODY_DELAY, BODY_STAGGER_STEP } = CONFIG.detailsTimings;
+    const delay = (node.tagName === "H2" ? HEADING_DELAY : BODY_DELAY) + row * BODY_STAGGER_STEP;
+    return mask.rows[row] ??= { elapsed: 0, delay };
+  }
 
   function clear() {
     for (const [node, { lines }] of blocks) {
@@ -103,11 +115,12 @@ export function createReadingSheet(dialog: HTMLDialogElement, fold: { value: num
 
   return {
     group,
-    sync(camera: Camera, width: number, height: number, now: number, sweep: SweepRun, flight: Flight) {
+    sync(camera: Camera, width: number, height: number, delta: number, sweep: SweepRun, flight: Flight) {
       const z = CONFIG.scene.DETAILS_GROUP_Z;
       const unit = 2 * (camera.position.z - z) / (camera.projectionMatrix.elements[5] * height);
       const scroll = dialog.scrollTop;
       const reading = dialog.dataset.state === "reading";
+      const atEnd = scroll + height >= dialog.scrollHeight - 1;
       const rebuild = dirty || previousWidth !== width || previousHeight !== height;
       if (rebuild) {
         clear();
@@ -171,8 +184,10 @@ export function createReadingSheet(dialog: HTMLDialogElement, fold: { value: num
             blocks.delete(node);
             continue;
           }
+          const mode = image || title || credit ? undefined : reveal;
           for (const item of items) {
-            const line = makeLine(item, unit, fold, image || title || credit ? undefined : reveal, lines.length);
+            const progress = mode === "block" ? rowProgress(node, lines.length) : undefined;
+            const line = makeLine(item, unit, fold, mode, progress);
             line.y += scroll - flight.slide;
             line.mesh.position.set((item.left + item.width / 2 - width / 2) * unit, 0, z);
             lines.push(line);
@@ -192,18 +207,17 @@ export function createReadingSheet(dialog: HTMLDialogElement, fold: { value: num
               ? mixHex(sweep.from[role], sweep.to[role], sweepProgress(sweepUniforms.uSweepFront.value, uv))
               : sweep.to[role]);
           }
+          const position = (y + line.height / 2) / height;
           if (line.ink) {
             const [start, finish] = POST_MOTION.illuminate;
-            const position = (y + line.height / 2) / height;
             line.ink.expose(Math.min(1, Math.max(0, (start - position) / (start - finish))));
           }
-          if (line.wipe && line.wipe.update(now, y / height, sweep.to.textHint, initialized && rebuild)) {
+          if (line.wipe?.update(delta, reading && (atEnd || position <= POST_MOTION.wipeAt), sweep.to.textHint)) {
             line.wipe.dispose();
             line.wipe = null;
           }
         }
       }
-      initialized = true;
       return sweep.to.bg;
     },
     dispose() {

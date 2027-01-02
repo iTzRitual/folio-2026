@@ -7,8 +7,11 @@ import { wipePhase, wipeScale } from "@/lib/revealWipe";
 import { curlBlockRect } from "../DetailsScene/CurlRevealBlock";
 import type { Print } from "./print";
 
+export type WipeProgress = { elapsed: number; delay: number };
+
 export function createLineWipe(parent: Mesh<PlaneGeometry, MeshBasicMaterial>, print: Print, unit: number,
-  fold: { value: number }, row: number) {
+  fold: { value: number }, progress: WipeProgress) {
+  if (progress.elapsed === Infinity) return null;
   const inset = print.padding ?? 0;
   const x = (print.width / 2 - inset) * unit;
   const y = (print.height / 2 - inset) * unit;
@@ -28,15 +31,17 @@ export function createLineWipe(parent: Mesh<PlaneGeometry, MeshBasicMaterial>, p
   block.visible = false;
   parent.add(block);
   parent.material.visible = false;
-  const delay = Math.min(row * CONFIG.detailsTimings.BODY_STAGGER_STEP * STUDY_REVEAL.lead, STUDY_REVEAL.maxDelay);
-  let start = -1;
+  const delay = Math.min(progress.delay * STUDY_REVEAL.lead, STUDY_REVEAL.maxDelay);
   return {
-    update(now: number, top: number, hint: string, settled: boolean) {
-      if (start < 0 && top < POST_MOTION.wipeAt) start = now;
-      if (start < 0) return false;
-      const phase = settled ? 2 : wipePhase(now - start - delay, STUDY_REVEAL.cover, STUDY_REVEAL.uncover);
+    update(delta: number, ready: boolean, hint: string) {
+      if (!ready && progress.elapsed === 0) return false;
+      progress.elapsed += Math.min(delta, settings.MAX_FRAME_DELTA);
+      const phase = wipePhase(progress.elapsed - delay, STUDY_REVEAL.cover, STUDY_REVEAL.uncover);
       parent.material.visible = phase >= 1;
-      if (phase >= 2) return true;
+      if (phase >= 2) {
+        progress.elapsed = Infinity;
+        return true;
+      }
       material.color.set(hint);
       material.opacity = parent.material.opacity;
       const scale = wipeScale(phase, true);

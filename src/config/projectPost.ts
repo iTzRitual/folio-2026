@@ -18,6 +18,6 @@ export const POST_MOTION = {
   cornerSteps: 8,
   filmOrder: 12,
   textOrder: 14,
-  wipeAt: .935,
+  wipeAt: .86,
   illuminate: [.928, .724],
 } as const;
