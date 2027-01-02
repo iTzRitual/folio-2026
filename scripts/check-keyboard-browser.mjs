@@ -137,6 +137,7 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     await key("Enter");
     const article = 'dialog[data-post][open][data-state="reading"]';
     await wait(`document.querySelector('${article} [data-post-title]') && location.pathname === "/projects/folio-2026"`, "Folio 2026 reader");
+    assert.ok(await evaluate(`!!document.querySelector('${article}[data-reader="H"][data-reveal="block"] [data-post-index]')`), "project index and line masks are enabled by default");
     if (mobile) {
       assert.equal(await evaluate(`document.querySelector('${article} [data-printed]')`), null);
     } else {

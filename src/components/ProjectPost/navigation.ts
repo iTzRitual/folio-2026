@@ -79,8 +79,9 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
       dialog.style.removeProperty("--ink");
       dialog.style.removeProperty("--settle");
       const options = new URLSearchParams(location.search);
-      const style = options.get("reader");
-      const effect = options.get("reveal");
+      const published = base === "/projects";
+      const style = options.get("reader") ?? (published ? "H" : null);
+      const effect = options.get("reveal") ?? (published ? "1" : null);
       dialog.dataset.reader = style === "F" || style === "G" || style === "H" ? style : "E";
       if (effect === "1" || effect === "quote") dialog.dataset.reveal = effect === "quote" ? effect : "block";
       else delete dialog.dataset.reveal;
@@ -140,7 +141,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
         const style = query.get("reader");
         if (style && ["E", "F", "G", "H"].includes(style)) path.searchParams.set("reader", style);
         const effect = query.get("reveal");
-        if (effect === "1" || effect === "quote") path.searchParams.set("reveal", effect);
+        if (effect === "1" || effect === "quote" || effect === "0") path.searchParams.set("reveal", effect);
         const player = query.get("player");
         if (base === "/lab/case" && player) path.searchParams.set("player", player);
       }
