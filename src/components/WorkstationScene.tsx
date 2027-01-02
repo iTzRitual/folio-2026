@@ -2,12 +2,11 @@
 
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type ReactNode } from "react";
+import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import { CONFIG } from "@/config/constants";
 import { MonitorLogin } from "./Mobile/MonitorLogin";
 import { MonitorFocus } from "./Mobile/MonitorFocus";
-import { Wayfinding } from "./Wayfinding";
 import { RecordCollection } from "./Collection/RecordCollection";
 import { SpeakerControls } from "./Workstation/SpeakerControls";
 import { DeskFocus } from "./Workstation/DeskFocus";
@@ -74,7 +73,6 @@ import type { LoopView } from "./Workstation/LoopView";
 import type { WorkstationRedraw } from "./Workstation/WorkstationRedraw";
 import { StudioRoom } from "./Workstation/StudioRoom";
 import { WorkstationEnvironment } from "./WorkstationEnvironment";
-import { HiddenOverlayRoot } from "./PortfolioHtml";
 import {
   CRTDisplay,
   type CRTDisplayHandle,
@@ -107,8 +105,17 @@ import {
   type GenieUniforms,
 } from "@/lib/virtualDesktop";
 
-export function WorkstationScene({ children, readyRef, previewRef, loopView, redraw, onProgress, onFailure }: {
-  children: ReactNode;
+export function createStudioNavigation() {
+  const framing = { current: {
+    active: false, focused: false, zoom: 0, time: 0, ride: undefined as ((keyboard: boolean) => void) | undefined, openCode: false, controls: false,
+    height: Number(CONFIG.workstation.TV_FOCUS.SCREEN_HEIGHT), panel: 0,
+  } };
+  return { framing, home: undefined as ((keyboard: boolean) => void) | undefined };
+}
+
+export function WorkstationScene({ navigation, hiddenOverlayRoot, readyRef, previewRef, loopView, redraw, onProgress, onFailure }: {
+  navigation: ReturnType<typeof createStudioNavigation>;
+  hiddenOverlayRoot: RefObject<HTMLElement | null>;
   loopView: LoopView;
   redraw: WorkstationRedraw | null;
   readyRef: RefObject<boolean>;
@@ -157,18 +164,15 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const consumedPress = useRef(false);
   const previousPortrait = useRef(portrait);
   const [panelOpen, setPanel] = useState(false);
-  const framing = useRef({
-    active: false, focused: false, zoom: 0, time: 0, ride: undefined as ((keyboard: boolean) => void) | undefined, openCode: false, controls: false,
-    height: Number(CONFIG.workstation.TV_FOCUS.SCREEN_HEIGHT), panel: 0,
-  });
+  const { framing } = navigation;
   const setPanelOpen = useCallback((open: boolean) => {
     framing.current.controls = open;
     setPanel(open);
-  }, []);
+  }, [framing]);
   const resizeMonitor = useCallback((height: number) => {
     framing.current.height = height;
     setPanelOpen(false);
-  }, [setPanelOpen]);
+  }, [framing, setPanelOpen]);
   const focusMonitor = useCallback((focused: boolean, code = false, controls = false) => {
     if (focused && !framing.current.active) return;
     if (focused && portrait) discovered.mark("screen");
@@ -179,7 +183,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       setPanelOpen(controls);
     }
     if (focused && !controls && !monitorState.power) monitorState.power = true;
-  }, [monitorState, portrait, setPanelOpen]);
+  }, [framing, monitorState, portrait, setPanelOpen]);
   const { inputMode, qualityTier } = useSceneCapabilities();
   const { theme, setTheme } = useTheme();
   const { page: pageGroupRef, surface: surfaceGroupRef } = loopView;
@@ -231,7 +235,6 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     }
   });
   const capturePendingRef = useRef(false);
-  const hiddenOverlayRoot = useRef<HTMLElement | null>(null);
   const desktopController = useMemo(() => new WorkstationDesktop(), []);
   const desktopHost = useRef<HTMLDivElement>(null);
   const panelHost = useRef<HTMLDivElement>(null);
@@ -331,7 +334,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const pointerCamera = useMemo(createPointerCameraRuntime, []);
   const monitorCovered = useCallback(
     () => !!gaming.session || (portrait && (!framing.current.focused || framing.current.zoom < 1)),
-    [gaming, portrait],
+    [framing, gaming, portrait],
   );
   useLayoutEffect(
     () => bindPointerCameraInput(pointerCamera, gl.domElement),
@@ -340,14 +343,14 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const monitorLocked = useCallback(() => {
     const lens = framing.current;
     return monitorCovered() || (desktopFocus && (!lens.active || !lens.focused || lens.zoom < 1));
-  }, [desktopFocus, monitorCovered]);
+  }, [desktopFocus, framing, monitorCovered]);
   useLayoutEffect(() => gaming.bind(() => {
     return !!surfaceGroupRef.current?.visible && capture.ready && monitorHasSignal(monitorState) &&
       !monitorLocked() && (!portrait || framing.current.active) && !isCaseStudyActive() &&
       !returnBridgeRef.current && scrollbarController.pointerId === null &&
       !desktopController.pendingApp && !desktopController.animating &&
       !gl.domElement.closest("[inert]");
-  }, desktopFocus), [capture, desktopController, desktopFocus, gaming, gl, monitorLocked, monitorState, portrait, scrollbarController, surfaceGroupRef]);
+  }, desktopFocus), [capture, desktopController, desktopFocus, framing, gaming, gl, monitorLocked, monitorState, portrait, scrollbarController, surfaceGroupRef]);
   const desktopGeometry = useMemo(
     () => createPlaneGeometry(planeWidth, planeHeight),
     [planeWidth, planeHeight],
@@ -570,7 +573,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     hiddenOverlayRoot.current?.classList.remove("workstation-html-overlay-hidden");
     root?.classList.add("workstation-html-overlay-hidden");
     hiddenOverlayRoot.current = root;
-  }, []);
+  }, [hiddenOverlayRoot]);
 
   useLayoutEffect(() => () => syncOverlayRoot(null), [syncOverlayRoot]);
 
@@ -773,7 +776,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       window.removeEventListener("touchend", touchEnd, true);
       window.removeEventListener("touchcancel", touchEnd, true);
     };
-  }, [camera, capture, monitorLocked, desktopController, focusMonitor, gaming, gl, mapContentUv, monitorState, portrait, surfaceGroupRef, size.height]);
+  }, [camera, capture, monitorLocked, desktopController, focusMonitor, framing, gaming, gl, mapContentUv, monitorState, portrait, surfaceGroupRef, size.height]);
 
   const getWindowGroup = (appId: WindowAppId) =>
     appId === "safari" ? windowGroupRef.current : appWindowGroupRef.current;
@@ -898,6 +901,11 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     }
     openSection("hero", keyboard);
   };
+
+  useLayoutEffect(() => {
+    navigation.home = returnToPortfolio;
+    return () => { navigation.home = undefined; };
+  });
 
   const commands: Partial<Record<string, (delta: number, origin?: Element | null) => void>> = {
     gaming: (delta, origin) => { if (delta <= CONFIG.monitor.TAP_SLOP) gaming.launch(origin); },
@@ -1750,8 +1758,6 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   return (
     <group>
       {portrait && <MonitorFocus framing={framing} onFocus={focusMonitor} desktopHost={desktopHost} />}
-      {journey?.contact && journey.visit && <Wayfinding room={surfaceGroupRef} framing={framing}
-        onPortfolio={returnToPortfolio} />}
       {journey?.contact && <RecordCollection room={surfaceGroupRef} framing={framing} portrait={portrait} gaming={gaming} />}
       {journey?.contact && <SpeakerControls room={surfaceGroupRef} framing={framing} contact={journey.contact} />}
       <SceneHints room={surfaceGroupRef} portrait={portrait} />
@@ -1772,12 +1778,6 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
         openSection={openSection}
         minimize={app => animateWindowTo(app, 1)} close={closeWindow} onSignal={syncPlayStationSignal}
         controlsScale={desktop.safariControlsScale} />
-      <group ref={pageGroupRef}>
-        <HiddenOverlayRoot value={hiddenOverlayRoot}>
-          <Suspense fallback={null}>{children}</Suspense>
-        </HiddenOverlayRoot>
-      </group>
-
       <group
         ref={surfaceGroupRef}
         position={[0, 0, CONFIG.workstation.PLANE_Z]}

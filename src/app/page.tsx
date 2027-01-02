@@ -1,7 +1,9 @@
 // src/app/page.tsx
 "use client";
 
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { preload } from "react-dom";
+import { fallbackContent } from "@/data/content";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import type { LenisOptions } from "lenis";
@@ -14,6 +16,7 @@ import { withHeroArrival } from "@/components/FolioStudies/Space/arrival";
 import { useInputMode } from "@/hooks/useInputMode";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { NoJsContent } from "@/components/NoJs/NoJsContent";
+import { deferStudio } from "@/lib/studioLoading";
 import { CONFIG } from "@/config/constants";
 import { useFontsReady } from "@/hooks/useFontsReady";
 import { usePageScrollRuntime } from "@/hooks/usePageScrollRuntime";
@@ -65,8 +68,10 @@ export default function Home() {
 }
 
 const PortfolioPage = memo(function PortfolioPage({ path }: { path: string }) {
+    const [reading, setReading] = useState(false);
+    if (reading) return <NoJsContent onInteractive={() => setReading(false)} />;
     if (path === "/" || path === "/debug" || path === "/lab/work" || path.startsWith("/lab/work/") || path === "/lab/case") {
-        const studio = <SpaceOpening withProjects><Portfolio pathname={path} Scene={StudioScene} /></SpaceOpening>;
+        const studio = <SpaceOpening withProjects><Portfolio pathname={path} Scene={StudioScene} onRead={() => setReading(true)} /></SpaceOpening>;
         if (path === "/") {
             return <ProjectReader variant="D" story={folio2026} base="/projects">{studio}</ProjectReader>;
         }
@@ -75,7 +80,27 @@ const PortfolioPage = memo(function PortfolioPage({ path }: { path: string }) {
     return <Portfolio pathname={path} />;
 });
 
-function Portfolio({ pathname, Scene = DynamicScene }: { pathname: string; Scene?: typeof DynamicScene }) {
+function ReadingOption({ onRead }: { onRead: () => void }) {
+    const [available, setAvailable] = useState(false);
+    useEffect(() => {
+        if (location.pathname !== "/" || location.hash) return;
+        const timer = window.setTimeout(() => setAvailable(true), CONFIG.loader.READING_OPTION_MS);
+        return () => clearTimeout(timer);
+    }, []);
+    if (!available) return null;
+    return (
+        <button type="button" className="fixed z-50 left-1/2 -translate-x-1/2 bottom-[8dvh] px-4 py-3 bg-(--bg) text-(--text-primary) pointer-events-auto font-karla underline underline-offset-4" onClick={onRead}>
+            {fallbackContent.read}
+        </button>
+    );
+}
+
+function Portfolio({ pathname, Scene = DynamicScene, onRead }: { pathname: string; Scene?: typeof DynamicScene; onRead?: () => void }) {
+    if (pathname === "/" && typeof window !== "undefined") {
+        preload(CONFIG.model.MODEL_URL, { as: "fetch", crossOrigin: "anonymous" });
+        preload(CONFIG.workstation.ENVIRONMENT_URL, { as: "fetch", crossOrigin: "anonymous" });
+    }
+    const [portfolioOnly] = useState(deferStudio);
     const loaderRef = useRef<LoaderHandle>(null);
     const advanceWorkstation = useCallback((value: number) => loaderRef.current?.advanceWorkstation(value), []);
     const advanceAssets = useCallback((value: number) => loaderRef.current?.advanceAssets(value), []);
@@ -146,15 +171,19 @@ function Portfolio({ pathname, Scene = DynamicScene }: { pathname: string; Scene
                                 {!removeLoader && (
                                     <Opening
                                         ref={loaderRef}
+                                        portfolioOnly={portfolioOnly}
                                         ready={status === "ready" && fontsReady}
                                         preparePage={preparePage}
                                         onPresent={present}
                                         onComplete={() => finishOpening(() => setRemoveLoader(true))}
                                     />
                                 )}
+                                {!removeLoader && !presenting && onRead && <ReadingOption onRead={onRead} />}
                                 <div className="w-full h-full pointer-events-auto" inert={!removeLoader}>
                                     <SceneBoundary onFailure={fail}>
                                         <Scene
+                                            interactive={removeLoader}
+                                            portfolioOnly={portfolioOnly}
                                             startAnimation={presenting || removeLoader}
                                             onWorkstationProgress={advanceWorkstation}
                                             onAssetProgress={advanceAssets}

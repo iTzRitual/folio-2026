@@ -149,5 +149,30 @@ export async function checkLoadingBrowser(devtools, sessionId, base) {
     })()`);
     assert(Math.abs(offset) <= 1, `${hash || "Reload"} reached the requested scene without a gesture`);
   }
-  return "PASS: cold and repeat loaders reach 100, linked studio visits play the skull transition and reduced motion lands directly.";
+  await send("Page.navigate", { url: "about:blank" });
+  await wait("location.href === 'about:blank'");
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await send("Emulation.setEmulatedMedia", { features: [] });
+  await send("Network.enable");
+  await send("Network.setCacheDisabled", { cacheDisabled: true });
+  await send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: 205000, uploadThroughput: 625000 });
+  await send("Page.navigate", { url: new URL("/", base).href });
+  const read = '[...document.querySelectorAll("button")].find(b => b.textContent === "Read portfolio")';
+  await wait("!!" + read);
+  await evaluate(read + ".click()");
+  await wait('document.activeElement?.matches("[data-renderer-fallback=true]") && !document.querySelector(".js-only-app") && document.body.style.overflow !== "hidden"');
+  assert.equal(await evaluate('document.querySelectorAll("main").length'), 1);
+  await evaluate("scrollTo(0, 800)");
+  await wait("scrollY > 750");
+  await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await send("Network.setBlockedURLs", { urls: ["*edifier-r1280dbs*"] });
+  await evaluate('document.querySelector("[data-renderer-fallback=true] button").click()');
+  const studio = 'document.querySelector("[data-passage=studio]:not([hidden])")';
+  await wait(studio + ' && !document.querySelector("[data-loader-count]")');
+  assert.equal(await evaluate('document.querySelector("[data-studio-status]").dataset.studioStatus'), "idle");
+  await evaluate(studio + ".click()");
+  await wait(`!!document.querySelector('button[aria-label="Log in to CRT"]:not([hidden])')`);
+  assert.ok(await evaluate('performance.getEntriesByType("resource").some(r => r.name.includes("edifier-r1280dbs") && !r.transferSize)'));
+  return "PASS: first and repeat visits, direct studio links, reduced motion, reading during a slow load and entering without speakers.";
 }

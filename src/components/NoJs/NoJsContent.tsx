@@ -5,19 +5,20 @@ import { NoJsHero } from "@/components/NoJs/NoJsHero";
 import { NoJsDetails } from "./NoJsDetails";
 import { headerContent, fallbackContent } from "@/data/content";
 
-export function NoJsContent({ rendererFailed = false }: { rendererFailed?: boolean }) {
+export function NoJsContent({ rendererFailed = false, onInteractive }: { rendererFailed?: boolean; onInteractive?: () => void }) {
+    const visible = rendererFailed || !!onInteractive;
     const contentRef = useRef<HTMLElement>(null);
     useEffect(() => {
-        if (!rendererFailed) return;
+        if (!visible) return;
         contentRef.current?.focus({ preventScroll: true });
         window.scrollTo(0, 0);
-    }, [rendererFailed]);
+    }, [visible]);
     return (
         <main
             ref={contentRef}
             tabIndex={-1}
             aria-label={fallbackContent.label}
-            data-renderer-fallback={rendererFailed}
+            data-renderer-fallback={visible}
             className="no-js-fallback bg-(--bg) text-(--text-primary) flex-col items-center justify-center text-center w-full z-50"
         >
             <header className="flex flex-wrap justify-between gap-4 px-[3vw] py-6 font-karla font-light text-sm text-(--text-secondary)">
@@ -27,7 +28,7 @@ export function NoJsContent({ rendererFailed = false }: { rendererFailed?: boole
                     {headerContent.contact.label}
                 </a>
             </header>
-            <NoJsHero rendererFailed={rendererFailed} />
+            <NoJsHero rendererFailed={rendererFailed} onInteractive={onInteractive} />
             <NoJsDetails />
         </main>
     );

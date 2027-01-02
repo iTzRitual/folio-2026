@@ -10,6 +10,7 @@ import { WorkstationTextureLoader } from "./Workstation/WorkstationTextureLoader
 import { CONFIG } from "@/config/constants";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { Block } from "./WorkstationPrimitives";
+import { SceneBoundary } from "./SceneBoundary";
 import { EdifierSpeakers } from "./EdifierSpeakers";
 import { useSelection, useSleeveTexture } from "./RecordContact/useSelection";
 import { WorkstationAsset } from "./WorkstationAsset";
@@ -52,7 +53,9 @@ export function DeskCollectionProps({ supportY, portrait }: { supportY: number; 
         </group>
       </group>
     </group>
-    <EdifierSpeakers supportY={supportY} portrait={portrait} />
+    <SceneBoundary>
+      <EdifierSpeakers supportY={supportY} portrait={portrait} />
+    </SceneBoundary>
     {CONFIG.workstation.ENERGY_CAN_VISIBLE && <group name="MonsterEnergyCan" position={position(w.energyCanPosition)} rotation={[0, CONFIG.workstation.ENERGY_CAN_YAW, 0]}>
       <WorkstationAsset url={CONFIG.workstation.ENERGY_CAN_MODEL_URL} />
     </group>}

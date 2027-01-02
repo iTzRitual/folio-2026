@@ -604,6 +604,9 @@ export const CONFIG = {
     SHADER_POLL_MS: 16,
     SHADER_TIMEOUT_MS: 1250,
     REVEAL_CATCH_UP_SECONDS: 0.45,
+    PREPARE_AHEAD_MS: 6000,
+    PREPARE_AFTER_VIEWPORTS: 2,
+    HAND_AHEAD_VIEWPORTS: 3,
     CRT_MODEL_URL: roomModel("crt-monitor"),
     KEYBOARD_MODEL_URL: roomModel("keyboard"),
     ENERGY_CAN_VISIBLE: false,
@@ -939,6 +942,7 @@ export const CONFIG = {
     VSCODE_SOURCE_REFRESH_MS: 1000,
   },
   loader: {
+    READING_OPTION_MS: 4000,
     ESTIMATE_MS: 24000,
     ASSET_BOOST: .5,
     SCENE_BOOST: .25,

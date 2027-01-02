@@ -9,6 +9,7 @@ import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { CONFIG } from "@/config/constants";
 import { contactSheet } from "@/data/content";
 import { WorkstationTextureLoader } from "../Workstation/WorkstationTextureLoader";
+import { deferStudio } from "@/lib/studioLoading";
 import { isDrift } from "@/lib/scrollLoop";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
@@ -34,7 +35,7 @@ const sleeveMaps = [contactSheet.pages[0], record.LABEL, record.SLIPMAT];
 export function preloadSleeve(withPhone: boolean) {
   useLoader.preload(WorkstationTextureLoader, sleeveMaps);
   useLoader.preload(TextureLoader, record.GROOVES);
-  useGLTF.preload(CONFIG.workstation.PAPER.HAND_URL);
+  if (!deferStudio()) useGLTF.preload(CONFIG.workstation.PAPER.HAND_URL);
   if (withPhone) useGLTF.preload(CONFIG.mobile.PHONE.MODEL_URL);
 }
 

@@ -29,7 +29,11 @@ import type {
 } from "@/lib/responsiveScene";
 import { WorkstationTextureLoader } from "./Workstation/WorkstationTextureLoader";
 import type { WorkstationPreview } from "./Workstation/prepareWorkstation";
-import { WorkstationScene } from "./WorkstationScene";
+import { Wayfinding } from "./Wayfinding";
+import { createStudioNavigation, WorkstationScene } from "./WorkstationScene";
+import { HiddenOverlayRoot } from "./PortfolioHtml";
+import { useStudioLoading } from "./Workstation/useStudioLoading";
+import { deferStudio } from "@/lib/studioLoading";
 import { WorkstationRedraw } from "./Workstation/WorkstationRedraw";
 import { LoopView } from "./Workstation/LoopView";
 import { GamingContext, GamingLayer, useGaming } from "./Workstation/Gaming";
@@ -43,7 +47,7 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { PhoneReveal } from "./Mobile/PhoneReveal";
 import { portraitDesk } from "@/lib/mobileComposition";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
-import { bioImage } from "@/data/content";
+import { bioImage, educationData, experienceData, fallbackContent, thesisAppendix } from "@/data/content";
 import { LINK_ARROW_URL } from "@/hooks/useColorTexture";
 import { preloadSleeve } from "./RecordContact/Sleeve";
 import { preloadWindow } from "./WindowLandscape";
@@ -65,8 +69,18 @@ if (typeof window !== "undefined") {
   useGLTF.preload(CONFIG.model.MODEL_URL);
   useTexture.preload(LINK_ARROW_URL);
   useTexture.preload(bioImage.src);
-  useGLTF.preload(W.CRT_MODEL_URL);
+  for (const job of experienceData) if ("logo" in job) useTexture.preload(job.logo);
+  for (const thesis of educationData) {
+    useTexture.preload(`/theses/${thesis.id}.webp`);
+    useTexture.preload(`/theses/${thesis.id}-next.webp`);
+  }
+  useTexture.preload(thesisAppendix.project.preview);
   useEnvironment.preload({ files: CONFIG.workstation.ENVIRONMENT_URL });
+  if (!deferStudio()) preloadRoom();
+}
+
+function preloadRoom() {
+  useGLTF.preload(W.CRT_MODEL_URL);
   if (portraitDesk(window.innerWidth, window.innerHeight)) {
     useGLTF.preload(CONFIG.mobile.DESK.HEADPHONES_URL);
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -120,6 +134,7 @@ function SceneReady({ onReady }: { onReady: () => void }) {
 function SceneContent({
   isDebug,
   redraw,
+  loadStudio,
   startAnimation,
   onWorkstationProgress,
   bioVariant,
@@ -130,6 +145,7 @@ function SceneContent({
 }: {
   isDebug: boolean;
   redraw: WorkstationRedraw | null;
+  loadStudio: boolean;
   startAnimation: boolean;
   onWorkstationProgress?: (progress: number) => void;
   bioVariant: BioVariant;
@@ -139,12 +155,16 @@ function SceneContent({
   onFailure: (error: unknown) => void;
 }) {
   useStableSceneViewport();
+  const journey = useContext(SceneJourneyContext);
+  const [navigation] = useState(createStudioNavigation);
   const workstationReady = useRef(false);
+  const hiddenOverlayRoot = useRef<HTMLElement | null>(null);
   const page = useRef<Group>(null);
   const reduced = usePrefersReducedMotion();
   const mobile = useThree(state => portraitDesk(state.size.width, state.size.height));
   const workstationPreview = useRef<WorkstationPreview | null>(null);
   const loopView = useMemo(() => new LoopView(), []);
+  const { page: pageRoot, surface: room } = loopView;
 
   return (
     <HeroLayoutProvider startAnimation={startAnimation}>
@@ -159,21 +179,33 @@ function SceneContent({
               <ThemeSweep />
               <StudioEnvironment />
 
-              <Suspense fallback={null}>
-                <WorkstationScene readyRef={workstationReady} previewRef={workstationPreview} loopView={loopView} redraw={redraw} onProgress={onWorkstationProgress} onFailure={onFailure}>
-                  <group ref={page}>
-                    <directionalLight intensity={3} position={[0, 3, 2]} />
-                    <Model isDebug={isDebug} />
-                    <Header />
-                    <HeroText />
-                    <Details bioVariant={bioVariant} />
-                    <CurlEdgeFade />
-                    <CaseStudyScene />
-                  </group>
-                  <SceneReady onReady={onReady} />
-                </WorkstationScene>
-              </Suspense>
-              {reduced && mobile && (
+              {journey?.contact && journey.visit && (
+                <Wayfinding room={room} framing={navigation.framing} onPortfolio={keyboard => navigation.home?.(keyboard)} />
+              )}
+              {loadStudio && (
+                <Suspense fallback={null}>
+                  <WorkstationScene navigation={navigation} hiddenOverlayRoot={hiddenOverlayRoot} readyRef={workstationReady}
+                    previewRef={workstationPreview} loopView={loopView} redraw={redraw}
+                    onProgress={onWorkstationProgress} onFailure={onFailure} />
+                </Suspense>
+              )}
+              <group ref={pageRoot}>
+                <HiddenOverlayRoot value={hiddenOverlayRoot}>
+                  <Suspense fallback={null}>
+                    <group ref={page}>
+                      <directionalLight intensity={3} position={[0, 3, 2]} />
+                      <Model isDebug={isDebug} />
+                      <Header />
+                      <HeroText />
+                      <Details bioVariant={bioVariant} />
+                      <CurlEdgeFade />
+                      <CaseStudyScene />
+                    </group>
+                    <SceneReady onReady={onReady} />
+                  </Suspense>
+                </HiddenOverlayRoot>
+              </group>
+              {loadStudio && reduced && mobile && (
                 <Suspense fallback={null}>
                   <PhoneReveal still={page} scale={2} />
                 </Suspense>
@@ -188,6 +220,8 @@ function SceneContent({
 }
 
 export default function Scene({
+  interactive = false,
+  portfolioOnly = false,
   startAnimation,
   onWorkstationProgress,
   onAssetProgress,
@@ -203,6 +237,8 @@ export default function Scene({
 }: {
   startAnimation: boolean;
   onWorkstationProgress?: (progress: number) => void;
+  interactive?: boolean;
+  portfolioOnly?: boolean;
   onAssetProgress?: (progress: number) => void;
   inputMode: SceneInputMode;
   detailsOverflowViewports: number;
@@ -219,11 +255,14 @@ export default function Scene({
   const sceneVisible = useContext(SceneVisibilityContext);
   const journey = useContext(SceneJourneyContext);
   const { lighting } = debugSettings;
+  const studio = useStudioLoading(interactive, portfolioOnly, onWorkstationProgress);
   useEffect(() => {
+    if (!studio.requested) return;
+    preloadRoom();
     if (journey?.skyline) useLoader.preload(WorkstationTextureLoader, W.WINDOW_VIEW.url);
     else preloadWindow(lighting);
     if (journey?.contact) preloadSleeve(Boolean(journey.contact.messages));
-  }, [journey, lighting]);
+  }, [journey, lighting, studio.requested]);
 
   useEffect(() => {
     if (startAnimation || !onAssetProgress) return;
@@ -298,12 +337,18 @@ export default function Scene({
   return <GamingContext value={gaming}>
     <div
       ref={eventWrapperRef}
+      data-studio-status={studio.ready ? "ready" : studio.requested ? "loading" : "idle"}
       inert={active}
       data-gaming={active || undefined}
       className="absolute inset-0 w-full h-full overflow-clip"
       style={{ touchAction: inputMode === "coarse" ? "pan-y pinch-zoom" : "auto" }}
     >
       <SectionNavigation />
+      {studio.waiting && (
+        <div role="status" className="fixed bottom-[8dvh] inset-x-0 z-10 text-center font-karla pointer-events-none">
+          <span className="bg-(--bg) text-(--text-primary) px-4 py-2">{fallbackContent.studio}</span>
+        </div>
+      )}
       <Canvas
         className="bg-transparent workstation-canvas"
         key="main-canvas"
@@ -351,7 +396,8 @@ export default function Scene({
                   isDebug={isDebug}
                   redraw={redraw}
                   startAnimation={startAnimation}
-                  onWorkstationProgress={onWorkstationProgress}
+                  loadStudio={studio.requested}
+                  onWorkstationProgress={studio.progress}
                   bioVariant={bioVariant}
                   detailsOverflowViewports={detailsOverflowViewports}
                   loopVariant={loopVariant}

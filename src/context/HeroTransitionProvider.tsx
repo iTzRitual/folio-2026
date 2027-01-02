@@ -65,6 +65,7 @@ export function HeroTransitionProvider({
   return (
     <HeroTransitionContextProvider
       value={{
+        workstationReady,
         progressRef,
         detailsScrollRef,
         revealProgressRef,

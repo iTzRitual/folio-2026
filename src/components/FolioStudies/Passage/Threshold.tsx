@@ -32,7 +32,7 @@ export function Threshold({ frame, passage, compact, stacked }: Props) {
   const point = useRef(new Vector3());
   const pixels = useRef(new Vector2());
   const { size, viewport, pxTo3DHeight } = useHeroLayout();
-  const { revealProgressRef, loopProgressRef } = useHeroTransition();
+  const { revealProgressRef, loopProgressRef, workstationReady } = useHeroTransition();
   const lenis = useLenis();
   const { inputMode } = useSceneCapabilities();
   const layer = stacked ? CONFIG.header.HTML_Z_INDEX : 5;
@@ -98,7 +98,8 @@ export function Threshold({ frame, passage, compact, stacked }: Props) {
     entry?.begin(motion, passage.ready());
     const automatic = entry?.playing;
     const instant = (compact && !motion.automatic) || reduced || info.direct;
-    motion.step(delta, instant, enabled || !!automatic, arrived, automatic ? entry.arrive : jump);
+    const waiting = destination === "studio" && motion.phase === "joining" && !workstationReady.current && !enabled;
+    motion.step(waiting ? 0 : delta, instant, enabled || !!automatic, arrived, automatic ? entry.arrive : jump);
     if (automatic && motion.phase === "rest") entry.arrive();
     const visible = enabled && !motion.covered;
     const away = f.progress >= threshold && !rootScrollLock.active && loopProgressRef.current === 0;

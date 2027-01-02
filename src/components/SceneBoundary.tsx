@@ -4,7 +4,7 @@ import { Component, type ReactNode } from "react";
 
 export class SceneBoundary extends Component<{
   children: ReactNode;
-  onFailure: (error: unknown) => void;
+  onFailure?: (error: unknown) => void;
 }, { failed: boolean }> {
   state = { failed: false };
 
@@ -13,7 +13,7 @@ export class SceneBoundary extends Component<{
   }
 
   componentDidCatch(error: unknown) {
-    this.props.onFailure(error);
+    this.props.onFailure?.(error);
   }
 
   render() {

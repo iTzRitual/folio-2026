@@ -17,6 +17,7 @@ import { DeskCollectionProps } from "./WorkstationDeskProps";
 import { WorkstationController } from "./WorkstationController";
 import { LinenBlind } from "./Workstation/LinenBlind";
 import { SillPlant } from "./Workstation/SillPlant";
+import { SceneBoundary } from "./SceneBoundary";
 import { Block } from "./WorkstationPrimitives";
 import { WindowLandscape } from "./WindowLandscape";
 export { Block } from "./WorkstationPrimitives";
@@ -75,6 +76,13 @@ export function DesktopProxies({ supportY, worldScale, portrait }: { supportY: n
 
 export function MusicCabinet({ supportY, children }: { supportY: number; children: React.ReactNode }) {
   const { workstation: w } = useDebugSettings();
+  return <group name="MusicCabinet" position={xyz(w.cabinetPosition, supportY)}>
+    <SceneBoundary><CabinetModel /></SceneBoundary>
+    {children}
+  </group>;
+}
+
+function CabinetModel() {
   const { scene } = useGLTF(CONFIG.workstation.CABINET_MODEL_URL);
   const anisotropy = useThree(state => Math.min(8, state.gl.capabilities.getMaxAnisotropy()));
   const model = useMemo(() => {
@@ -90,10 +98,7 @@ export function MusicCabinet({ supportY, children }: { supportY: number; childre
     });
     return clone;
   }, [scene, anisotropy]);
-  return <group name="MusicCabinet" position={xyz(w.cabinetPosition, supportY)}>
-    <primitive object={model} />
-    {children}
-  </group>;
+  return <primitive object={model} />;
 }
 
 function CityView({ skyline }: { skyline: RefObject<Mesh | null> }) {

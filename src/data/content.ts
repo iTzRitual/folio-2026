@@ -1,5 +1,8 @@
 export const fallbackContent = {
     label: "Portfolio",
+    read: "Read portfolio",
+    interactive: "Open interactive portfolio",
+    studio: "Preparing studio…",
     renderer: "The interactive view couldn't load. Scroll down to explore the portfolio, or get in touch using the contact link above.",
     noJavaScriptBefore: "This website relies heavily on JavaScript. For the full interactive experience, please",
     noJavaScriptAction: "enable JavaScript",
