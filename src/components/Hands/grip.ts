@@ -1,4 +1,4 @@
-import { MathUtils, type Mesh, type Object3D } from "three";
+import { Group, MathUtils, Vector3, type Mesh, type Object3D } from "three";
 import { CONFIG } from "@/config/constants";
 import { applyReadingPose, paperWidth } from "../RecordContact/letterPose";
 import { gripMaterial } from "./material";
@@ -91,4 +91,57 @@ export function createPaper(source: Object3D) {
 export function createPhone(source: Object3D) {
   const { model, weights, dispose } = prepareGrip(source, "phone");
   return { model, dispose, hold(amount: number) { weights[0] = amount; } };
+}
+
+function fitSide(point: Vector3, normal: Vector3) {
+  const { DISPLAY_HEIGHT, DISPLAY_WIDTH, GRIP } = CONFIG.mobile.PHONE;
+  const reach = MathUtils.clamp(-point.x / GRIP.CURL, 0, 1);
+  const curl = reach * reach * (3 - 2 * reach);
+  const depth = GRIP.DEPTH + GRIP.RELAX * point.z;
+  const slope = 6 * reach * (1 - reach) * depth / GRIP.CURL;
+  const facing = normal.z / (1 - curl * GRIP.RELAX);
+  const stretch = point.x < 0 ? GRIP.REACH : 1;
+  const side = (DISPLAY_HEIGHT - DISPLAY_WIDTH) / 2;
+  point.set(-point.y - GRIP.LIFT, side + point.x * stretch, point.z - depth * curl);
+  normal.set(-normal.y, (normal.x - slope * facing) / stretch, facing).normalize();
+}
+
+export function createLandscapePhone(source: Object3D) {
+  const { model: right, weights, dispose } = prepareGrip(source, "phone");
+  const geometry = right.geometry = right.geometry.clone();
+  const { position, normal } = geometry.attributes;
+  const offset = geometry.morphAttributes.position?.[0];
+  const tilt = geometry.morphAttributes.normal?.[0];
+  if (!offset || !tilt || !geometry.morphTargetsRelative) throw new Error("Missing phone grip pose");
+  const point = new Vector3(), direction = new Vector3();
+  const next = new Vector3(), facing = new Vector3();
+  for (let i = 0; i < position.count; i++) {
+    point.fromBufferAttribute(position, i);
+    direction.fromBufferAttribute(normal, i);
+    next.fromBufferAttribute(offset, i).add(point);
+    facing.fromBufferAttribute(tilt, i).add(direction);
+    fitSide(point, direction);
+    fitSide(next, facing);
+    next.sub(point);
+    facing.sub(direction);
+    position.setXYZ(i, point.x, point.y, point.z);
+    normal.setXYZ(i, direction.x, direction.y, direction.z);
+    offset.setXYZ(i, next.x, next.y, next.z);
+    tilt.setXYZ(i, facing.x, facing.y, facing.z);
+  }
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  const left = right.clone();
+  left.scale.y = -1;
+  left.raycast = right.raycast;
+  left.morphTargetInfluences = weights;
+  const model = new Group().add(right, left);
+  return {
+    model,
+    hold(amount: number) { weights[0] = amount; },
+    dispose() {
+      geometry.dispose();
+      dispose();
+    },
+  };
 }

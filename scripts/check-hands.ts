@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { Group, MathUtils, Matrix4, Mesh, PerspectiveCamera, Texture, Vector3, type Object3D } from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { createPaper, createPhone } from "@/components/Hands/grip";
+import { createLandscapePhone, createPaper, createPhone } from "@/components/Hands/grip";
 import { createRecordJourney } from "@/components/RecordContact/camera";
 import { createFingerContact } from "@/components/RecordContact/fingerContact";
 import { createPaperSurface } from "@/components/RecordContact/paper";
@@ -461,7 +461,7 @@ function outside(a: number, b: number) {
   return Math.min(Math.max(a, b), 0) + Math.hypot(Math.max(a, 0), Math.max(b, 0));
 }
 
-function testPhone(rig: ReturnType<typeof createPhone>) {
+function testPhone(rig: ReturnType<typeof createPhone | typeof createLandscapePhone>, wide = false) {
   const vertices = sample(rig.model);
   const { DISPLAY_WIDTH, DISPLAY_HEIGHT } = CONFIG.mobile.PHONE;
   const buttons = [[1, 22, 18], [-1, 27, 11], [-1, 12, 11], [-1, 44, 6]];
@@ -483,7 +483,10 @@ function testPhone(rig: ReturnType<typeof createPhone>) {
         }
       }
       if (z > -.19 && Math.abs(y) < DISPLAY_HEIGHT / 2) overlap = Math.max(overlap, DISPLAY_WIDTH / 2 - Math.abs(x));
-      if (z > -9.4 && Math.abs(y) < 65) {
+      if (wide && z > -9.4 && Math.abs(x) < 34) {
+        if (y > 74) right = Math.min(right, d);
+        if (y < -74) left = Math.min(left, d);
+      } else if (!wide && z > -9.4 && Math.abs(y) < 65) {
         if (x > 34) right = Math.min(right, d);
         if (x < -34) left = Math.min(left, d);
       }
@@ -501,7 +504,9 @@ async function check() {
   testReadingGrip();
   testPageTurns();
   const left = createPaper(await asset(paper.HAND_URL));
-  const right = createPhone(await asset(CONFIG.mobile.PHONE.MODEL_URL));
+  const source = await asset(CONFIG.mobile.PHONE.MODEL_URL);
+  const right = createPhone(source);
+  const wide = createLandscapePhone(source);
   try {
     assert.deepEqual(left.model.morphTargetDictionary, {
       Reach: 0, Spread: 1, Press: 2, Load: 3, Draw: 4, Release: 5, Sweep: 6,
@@ -515,10 +520,12 @@ async function check() {
     testFingertips(left);
     testCuff(left);
     testSleeve(left);
+    testPhone(wide, true);
     testPhone(right);
     console.log("PASS: articulated fingertips slide and regrip the sheet, both hands clear the scene, hold contact and reverse.");
   } finally {
     left.dispose();
+    wide.dispose();
     right.dispose();
   }
 }

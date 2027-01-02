@@ -257,6 +257,7 @@ export const CONFIG = {
       MODEL_URL: "/glbs/hands-e/phone.glb",
       DISPLAY_WIDTH: 69,
       DISPLAY_HEIGHT: 149,
+      GRIP: { LIFT: 5, REACH: .6, CURL: 35, DEPTH: 18, RELAX: .45 },
       LAYER: 3,
       PULL_START: .012,
       PULL_END: .54,

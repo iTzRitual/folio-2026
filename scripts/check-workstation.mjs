@@ -381,12 +381,15 @@ assert.equal(workstationCameraProgress(0.5, C.CAMERA_MAX_ZOOM_OUT), C.CAMERA_MAX
 assert.equal(workstationReveal(.001, true), 0, "Rounding at the end of the bio does not trigger a reduced-motion reveal");
 assert.equal(workstationReveal(.2, true), 1, "Reduced motion exposes the monitor and its controls together");
 assert.equal(workstationReveal(.2, false), .2, "The hand follows normal scroll progress");
-for (const [width, height] of [[320, 568], [390, 844], [430, 932], [768, 1024], [850, 880]]) {
+for (const [width, height] of [[320, 568], [390, 844], [430, 932], [768, 1024], [850, 880], [844, 390], [568, 320]]) {
   const camera = new THREE.PerspectiveCamera(CONFIG.scene.CAMERA_FOV, width / height, 0.1, 1000);
   const phone = CONFIG.mobile.PHONE;
   const pose = progress => phonePose(progress, camera.aspect, camera.fov);
   const start = pose(0);
-  assert(start.height * camera.aspect <= phone.DISPLAY_WIDTH + 1e-6 && start.height <= phone.DISPLAY_HEIGHT,
+  const wide = width > height;
+  const w = wide ? phone.DISPLAY_HEIGHT : phone.DISPLAY_WIDTH;
+  const h = wide ? phone.DISPLAY_WIDTH : phone.DISPLAY_HEIGHT;
+  assert(start.height * camera.aspect <= w + 1e-6 && start.height <= h,
     "The phone display initially covers the entire viewport");
   const projectPhone = ({ x, y, distance, pitch, yaw, roll }) => {
     const rotation = new THREE.Euler(pitch, yaw, roll, "ZXY");
@@ -398,6 +401,7 @@ for (const [width, height] of [[320, 568], [390, 844], [430, 932], [768, 1024], 
   assert(projectPhone(raised).every(v => Math.abs(v.x) < 1 && Math.abs(v.y) < 1), "Phone frame fits before lowering");
   assert(projectPhone(pose(phone.HIDE_AT)).every(v => v.y < -1), "The phone leaves the frame before being hidden");
   assert.deepEqual(pose(phone.LOWER_START), raised, "Scrolling back restores the original phone pose");
+  if (wide) continue;
   assert(phone.HIDE_AT <= CONFIG.mobile.DESK.INTERACTION_START, "The desk is clear before it responds to touch");
   const target = new THREE.Vector3();
   const screenWidth = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * CONFIG.scene.CAMERA_REST_Z * (1 + C.BROWSER_CHROME_HEIGHT_MULT) * C.PLANE_ASPECT;

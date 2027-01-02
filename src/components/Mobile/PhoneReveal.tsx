@@ -1,6 +1,6 @@
 "use client";
 
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
@@ -41,7 +41,8 @@ void main(){
   if (logoZoom > 0.) uv = (uv - .5) * logoZoom + .5;
   else uv.y += smoothstep(0.,.47,edge)*(.5-.44*max(1.,1./ratio));
   vec3 color = texture2D(page,clamp(uv,vec2(.001),vec2(.999))).rgb;
-  vec2 occlusion = (p-vec2(36.,-7.))/vec2(12.,17.);
+  vec2 grip = landscape ? vec2(abs(p.y),-p.x) - vec2(76.,7.) : p - vec2(36.,-7.);
+  vec2 occlusion = grip / vec2(12.,17.);
   color *= 1.-.56*edge*exp(-dot(occlusion,occlusion));
   float reflection = smoothstep(.3,1.,vUv.y-.29*vUv.x+tilt);
   color += edge * (.003 + .035 * reflection) * vec3(.82,.92,1.);
@@ -49,7 +50,8 @@ void main(){
   color = mix(color,vec3(.002,.003,.006),smoothstep(.15,.83,edge)*(1.-smoothstep(-.17,.17,sensor)));
   float lens = length(p-vec2(6.7,69.65));
   color += vec3(.026,.043,.090)*edge*(1.-smoothstep(.55,1.35,lens));
-  float home = length(vec2(max(abs(p.x)-11.2,0.),p.y+72.35));
+  vec2 bar = landscape ? vec2(p.y,halfSize.x-p.x) : vec2(p.x,halfSize.y+p.y);
+  float home = length(vec2(max(abs(bar.x)-11.2,0.),bar.y-2.15));
   color = mix(color,vec3(1.-smoothstep(.1,.45,color.g)),edge*.69*(1.-smoothstep(.31,.6,home)));
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>
@@ -87,13 +89,16 @@ export function PhoneReveal({
   const { revealProgressRef } = useHeroTransition();
   const journey = useContext(SceneJourneyContext);
   const foreground = useRef<THREE.Group>(null);
-  const device = useRef<THREE.Group>(null);
+  const landscape = useThree(({ size }) => size.width > size.height && portraitDesk(size.width, size.height));
+  const upright = useRef<THREE.Group>(null);
+  const sideways = useRef<THREE.Group>(null);
+  const device = landscape ? sideways : upright;
   const mask = useRef(0);
-  const grip = usePhoneGrip();
+  const grip = usePhoneGrip(landscape);
   useStudioSubject(device);
   useLayoutEffect(() => {
     foreground.current?.traverse(object => object.layers.set(phone.LAYER));
-  }, []);
+  }, [grip]);
   const resources = useMemo(() => {
     const target = new THREE.WebGLRenderTarget(1, 1);
     target.texture.colorSpace = THREE.SRGBColorSpace;
