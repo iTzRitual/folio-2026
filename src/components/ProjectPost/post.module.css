@@ -189,7 +189,7 @@
 .page .screen button:focus-visible { outline-offset: -4px; }
 
 .screen button::after {
-  content: attr(aria-label);
+  content: "[ " attr(aria-label) " ]";
   color: var(--text-primary);
   background: var(--bg);
   padding: .18em .5em;
