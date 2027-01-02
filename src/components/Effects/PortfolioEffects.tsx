@@ -166,6 +166,10 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
           pipeline.composer.render(0);
           passage?.capture(gl);
           if (passage?.style && !reducedMotion) pipeline.preparePassage();
+          if (portraitDesk(size.width, size.height) && !reducedMotion && loopVariant) {
+            pipeline.setLoopEnabled(false);
+            pipeline.composer.render(0);
+          }
         });
       }
       pipeline.setAntialiasingMode(workstationSurfaceActive ? "workstation" : "msaa");
