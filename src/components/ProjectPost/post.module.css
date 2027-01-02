@@ -349,27 +349,6 @@
 
 .prose [data-clip] { position: relative; }
 
-.prose [data-basic] {
-  display: flex;
-  align-items: center;
-  gap: 1.25em;
-  font-size: var(--meta);
-  margin-top: .4em;
-}
-
-.prose [data-basic] button {
-  min-height: 44px;
-  min-width: 4.4em;
-  text-align: left;
-}
-
-.prose [data-basic] input {
-  flex: 1;
-  min-width: 0;
-  height: 44px;
-  accent-color: var(--text-primary);
-}
-
 .chapters footer { font-size: clamp(30px, 4.2vw, 87px); }
 
 @media (hover: hover) {

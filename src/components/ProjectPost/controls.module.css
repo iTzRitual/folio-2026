@@ -1,0 +1,147 @@
+.controls {
+  --progress: 0;
+  --pointer: -1;
+  --keys: 44px;
+  --inset: clamp(12px, 1.4vw, 22px);
+  display: flex;
+  align-items: center;
+  color: var(--text-primary);
+  font-size: clamp(14px, var(--column-caption, 1rem), 18px);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -.025em;
+  user-select: none;
+  padding-top: .5em;
+}
+
+.controls::before {
+  content: attr(data-time);
+  order: 2;
+  min-width: 3.2em;
+  text-align: right;
+  pointer-events: none;
+}
+
+.total {
+  order: 3;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.total::before { content: "/"; margin-inline: .44em; opacity: .7; }
+
+.controls .toggle {
+  display: flex;
+  align-items: center;
+  flex: 0 0 var(--keys);
+  min-height: var(--keys);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.toggle::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+}
+
+.toggle svg { width: 1.24em; margin-left: -.2em; }
+.toggle svg, .toggle::after { transition: transform .16s ease-out; }
+.toggle:active svg, .toggle:active::after { transform: scale(.96); }
+
+.track {
+  position: relative;
+  container-type: inline-size;
+  min-width: 0;
+  flex: 1;
+  min-height: var(--keys);
+  display: grid;
+  align-items: center;
+  margin-right: .9em;
+}
+
+.controls .track input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  appearance: none;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+
+.track input::-webkit-slider-thumb { appearance: none; width: 1px; }
+.track input::-moz-range-thumb { width: 1px; border: 0; }
+
+.track:has(input:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.meter { position: relative; pointer-events: none; }
+.meter::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: calc(var(--progress) * 100%);
+  transform: translate(-50%, -50%);
+  width: 2px;
+  height: 22px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.controls.overlay {
+  position: absolute;
+  inset: 0;
+  padding: 0 var(--inset) calc(var(--inset) - 8px);
+  align-items: flex-end;
+  color: white;
+  font-size: clamp(14px, var(--meta), 19px);
+}
+
+.controls.overlay::before, .overlay .total, .overlay .toggle, .overlay .track {
+  line-height: var(--keys);
+  transition: opacity .16s ease-out;
+}
+
+.controls.overlay::before { order: -1; text-align: left; min-width: 3.35em; }
+.overlay .total { order: -1; color: #fffd; margin-right: 1.1em; }
+.overlay .toggle { order: 1; flex-basis: 5.4em; justify-content: flex-end; }
+.overlay .toggle::after {
+  content: "[ " attr(aria-label) " ]";
+  display: block;
+  white-space: nowrap;
+  line-height: 1.38;
+  font-weight: 300;
+  color: var(--text-primary);
+  background: var(--bg);
+  padding: .18em .5em;
+}
+.overlay .track { margin: 0; }
+.overlay .meter {
+  height: 2px;
+  background: linear-gradient(to right, currentColor calc(var(--progress) * 100%), #fff5 0);
+  box-shadow: 0 1px 4px #0009;
+}
+.overlay .meter::after { width: 9px; height: 9px; border-radius: 50%; }
+.controls.overlay::before, .overlay .total {
+  text-shadow: 0 1px 5px #000b;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .overlay[data-playing]:not(:hover, :has(:focus-visible))::before,
+  .overlay[data-playing]:not(:hover, :has(:focus-visible)) > * { opacity: 0; }
+}
+
+@media (max-width: 559px) {
+  .overlay .total { display: none; }
+  .controls.overlay::before { margin-right: .75em; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .controls *, .controls::before, .track::before, .toggle::after { transition: none !important; }
+}

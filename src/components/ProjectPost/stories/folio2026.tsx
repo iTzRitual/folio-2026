@@ -4,6 +4,7 @@ import { projectsData } from "@/data/content";
 
 const project = projectsData.find(item => item.slug === "folio-2026")!;
 const folder = "/media/projects/folio-2026/story/";
+export const passage = { src: folder + "passage.mp4", frames: 112, fps: 30 };
 const shot = (name: string, alt: string, width = 1840, height = 1150) => ({
   src: folder + name + ".webp", alt, width, height,
 });
@@ -67,7 +68,7 @@ export const folio2026: Story = {
       image: signal,
       children: <>
         <p>I used to cut gameplay montages. My favourite part was finding a detail in one shot that could lead you into the next.</p>
-        <Sequence src={folder + "passage.mp4"} poster={glass} caption="Hold the skull and the room appears, first in the glass, then through the CRT." />
+        <Sequence {...passage} poster={glass} caption="Hold the skull and the room appears, first in the glass, then through the CRT." />
         <p>There’s a moment when the page has almost disappeared and the monitor is just a thin line of light. That’s where I wanted you to recognise the shape of the screen.</p>
       </>,
     },
