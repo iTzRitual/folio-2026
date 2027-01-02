@@ -5,7 +5,7 @@ import { CONFIG } from "@/config/constants";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { SceneJourneyContext } from "@/context/SceneJourneyContext";
-import { mobileComposition } from "@/lib/mobileComposition";
+import { mobileComposition, portraitDesk } from "@/lib/mobileComposition";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
@@ -36,6 +36,7 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
   loopView: LoopView;
   redraw: WorkstationRedraw | null;
 }) {
+  const compiled = useRef(false);
   const pipelineRef = useRef<PortfolioEffectPipeline | null>(null);
   const { gl, scene, camera, size, viewport } = useThree();
   const { headerExclusion, scrollBlur, header } = useDebugSettings();
@@ -86,6 +87,17 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
   useFrame((_, delta) => {
     const pipeline = pipelineRef.current;
     if (!pipeline) return;
+    const page = loopView.page.current;
+    if (!compiled.current && portraitDesk(size.width, size.height) && page?.getObjectByName("BioPortrait")) {
+      const target = gl.getRenderTarget();
+      try {
+        gl.setRenderTarget(pipeline.composer.inputBuffer);
+        gl.compile(page, camera, scene);
+        compiled.current = true;
+      } finally {
+        gl.setRenderTarget(target);
+      }
+    }
     if (post?.reader.prepare) {
       const target = gl.getRenderTarget();
       try {

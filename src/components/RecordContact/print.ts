@@ -1,18 +1,25 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
 
+let stock: HTMLCanvasElement | undefined;
+
 function surface(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void) {
   const page = document.createElement("canvas");
   page.width = w;
   page.height = h;
   const c = page.getContext("2d")!;
   paint(c);
-  const texture = new CanvasTexture(page);
+  return page;
+}
+
+export function paperTexture() {
+  stock ??= printPaper();
+  const texture = new CanvasTexture(stock);
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 4;
   return texture;
 }
 
-export function paperTexture() {
+function printPaper() {
   return surface(800, 1132, c => {
     const { width, height } = c.canvas;
     const grain = c.createImageData(width, height);

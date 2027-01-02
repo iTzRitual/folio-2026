@@ -257,12 +257,12 @@ export default function Scene({
   const { lighting } = debugSettings;
   const studio = useStudioLoading(interactive, portfolioOnly, onWorkstationProgress);
   useEffect(() => {
-    if (!studio.requested) return;
+    if (!studio.preload) return;
     preloadRoom();
     if (journey?.skyline) useLoader.preload(WorkstationTextureLoader, W.WINDOW_VIEW.url);
     else preloadWindow(lighting);
     if (journey?.contact) preloadSleeve(Boolean(journey.contact.messages));
-  }, [journey, lighting, studio.requested]);
+  }, [journey, lighting, studio.preload]);
 
   useEffect(() => {
     if (startAnimation || !onAssetProgress) return;
@@ -337,7 +337,7 @@ export default function Scene({
   return <GamingContext value={gaming}>
     <div
       ref={eventWrapperRef}
-      data-studio-status={studio.ready ? "ready" : studio.requested ? "loading" : "idle"}
+      data-studio-status={studio.ready ? "ready" : studio.preload ? "loading" : "idle"}
       inert={active}
       data-gaming={active || undefined}
       className="absolute inset-0 w-full h-full overflow-clip"
