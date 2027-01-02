@@ -10,7 +10,7 @@ export async function checkLayoutBrowser(devtools, sessionId, base) {
     while (Date.now() < deadline) {
       try { if (await evaluate(expression)) return; }
       catch (error) {
-        if (!error.message.includes("Execution context was destroyed") && !error.message.includes("Cannot find context")) throw error;
+        if (!/Execution context was destroyed|Cannot find context|Inspected target navigated/.test(error.message)) throw error;
       }
       await new Promise(resolve => setTimeout(resolve, 50));
     }
@@ -233,5 +233,22 @@ async function checkCenteredStory({ send, evaluate, wait }, base) {
     assert.ok(await evaluate(active(slug)));
     console.log(`PASS: The reader returns to ${slug} at ${width} × ${height}.`);
   }
+  await send("Page.navigate", { url: "about:blank" });
+  await wait("location.href === 'about:blank'", "fresh chapter visit");
+  await send("Page.navigate", { url: new URL("/projects/folio-2026#glass", base).href });
+  const ready = `!!document.querySelector('dialog[data-live][data-state="reading"] #glass[data-printed]')`;
+  await wait(ready, "linked chapter in WebGL");
+  const { y, origin, offset } = await evaluate(`(() => {
+    const heading = document.getElementById("glass");
+    const dialog = heading.closest("dialog");
+    const offset = heading.getBoundingClientRect().top - parseFloat(getComputedStyle(dialog).scrollPaddingTop);
+    dialog.scrollTop += heading.getBoundingClientRect().top;
+    return { y: dialog.scrollTop, origin: performance.timeOrigin, offset };
+  })()`);
+  assert.ok(Math.abs(offset) <= 1, "the heading sits at the start of the reading column");
+  await send("Page.reload");
+  await wait(`performance.timeOrigin !== ${origin} && ${ready}`, "restored article");
+  assert.ok(Math.abs(await evaluate("document.querySelector('dialog[data-post]').scrollTop") - y) <= 1);
+  console.log("PASS: Opening a chapter and refreshing the article preserve the reader position.");
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
 }

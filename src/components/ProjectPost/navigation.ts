@@ -3,12 +3,27 @@ import { POST_MOTION } from "@/config/projectPost";
 import { ENTRANCE } from "@/config/studyEntrance";
 import { CONFIG } from "@/config/constants";
 import { pageScrollEasing } from "@/lib/pageScrollMotion";
+import { restoredPlace, trackReading } from "@/lib/readingEntry";
 import { acquireRootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
 import type { Flight } from "./flight";
 import type { PostVariant } from "./types";
 
 export function postHref(base: string, slug: string, variant: PostVariant) {
   return base + "/" + slug + (base === "/projects" ? "" : "?variant=" + variant);
+}
+
+function restoreArticle(dialog: HTMLDialogElement) {
+  const place = restoredPlace();
+  if (place) {
+    const sameSize = place.width === innerWidth && place.height === innerHeight;
+    dialog.scrollTop = sameSize || place.progress === undefined ? place.y
+      : place.progress * (dialog.scrollHeight - dialog.clientHeight);
+    return;
+  }
+  const chapter = document.getElementById(location.hash.slice(1));
+  if (chapter?.matches("article section h2") && dialog.contains(chapter)) {
+    chapter.scrollIntoView({ block: "start", behavior: "instant" });
+  }
 }
 
 export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: string, variant: PostVariant, base: string) {
@@ -113,6 +128,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
       dialog.scrollTop = 0;
       dialog.focus({ preventScroll: true });
       if (!prepared) frame.prepare(dialog, slug, variant, motion.matches, false);
+      if (direct && base === "/projects") restoreArticle(dialog);
     }
     document.title = dialog.querySelector("[data-post-title]")?.textContent + " · Natan Mokrzycki";
     frame.run(1, read, direct && !frame.reader.arriving);
@@ -152,6 +168,11 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
     else hide();
   }
 
+  const stopTracking = trackReading(() => {
+    if (base !== "/projects" || !dialog.open || !match() || selected() !== slug) return;
+    const y = dialog.scrollTop;
+    return { width: innerWidth, height: innerHeight, y, progress: y / Math.max(1, dialog.scrollHeight - dialog.clientHeight) };
+  });
   dialog.addEventListener("cancel", cancel);
   dialog.addEventListener("pointermove", point, { passive: true });
   motion.addEventListener("change", syncMotion);
@@ -209,6 +230,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
     },
     back,
     dispose() {
+      stopTracking();
       dialog.removeEventListener("cancel", cancel);
       dialog.removeEventListener("pointermove", point);
       motion.removeEventListener("change", syncMotion);

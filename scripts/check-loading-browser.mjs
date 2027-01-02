@@ -59,7 +59,10 @@ export async function checkLoadingBrowser(devtools, sessionId, base) {
   const wait = async expression => {
     const deadline = Date.now() + 120_000;
     while (Date.now() < deadline) {
-      if (await evaluate(expression)) return;
+      try { if (await evaluate(expression)) return; }
+      catch (error) {
+        if (!/Execution context was destroyed|Cannot find context|Inspected target navigated/.test(error.message)) throw error;
+      }
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     throw new Error(`Timed out waiting for ${expression}`);
@@ -127,8 +130,9 @@ export async function checkLoadingBrowser(devtools, sessionId, base) {
     if (hash) await send("Page.navigate", { url: new URL("/" + hash, base).href });
     else {
       assert.equal(await evaluate("location.hash"), "");
+      const origin = await evaluate("performance.timeOrigin");
       await send("Page.reload");
-      await wait("performance.getEntriesByType('navigation')[0]?.type === 'reload'");
+      await wait(`performance.timeOrigin !== ${origin} && performance.getEntriesByType('navigation')[0]?.type === 'reload'`);
     }
     if (mobile && !reduced) {
       await wait("window.loadingSample?.passage.includes('open')");

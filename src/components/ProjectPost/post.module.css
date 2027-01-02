@@ -479,6 +479,7 @@
   font-size: var(--column-heading);
   line-height: var(--column-credit-leading);
   letter-spacing: var(--column-heading-tracking);
+  scroll-margin-block-start: 0;
   margin-block-end: .6em;
 }
 

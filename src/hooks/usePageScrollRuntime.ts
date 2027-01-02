@@ -6,7 +6,7 @@ import type { LenisRef } from "lenis/react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { previewPacing, projectDirection } from "@/lib/projectGallery";
-import { entrySurface, linkPosition, rememberPlace, restoredPlace, resumePosition } from "@/lib/readingEntry";
+import { entrySurface, linkPosition, restoredPlace, resumePosition, trackReading } from "@/lib/readingEntry";
 import { readingPosition, readingTarget, type ReadingPage } from "@/lib/readingPosition";
 import { focusEasing, focusTravel, sectionEasing, sectionTravel } from "@/lib/pageScrollMotion";
 import { DETAILS_SECTION_KEYS, type DetailsSectionKey } from "@/data/detailsContent";
@@ -370,21 +370,20 @@ export function usePageScrollRuntime({
   useEffect(() => {
     if (!enabled || !removeLoader) return;
     loaded.current = true;
-    const save = () => {
-      if (page.current && location.pathname === "/") rememberPlace(page.current, projectIndex?.read() ?? -1);
-    };
-    const hidden = () => { if (document.hidden) save(); };
+    const stopTracking = trackReading(() => {
+      const current = page.current;
+      if (!current || location.pathname !== "/") return;
+      const y = window.scrollY;
+      return { width: current.width, height: current.height, y, active: projectIndex?.read(), studio: entrySurface(current, y) === "studio" };
+    });
     const jump = () => {
       if (location.pathname !== "/" || !page.current) return;
       const top = linkPosition(page.current, location.hash);
       if (top !== undefined) moveTo(top, "section");
     };
-    window.addEventListener("pagehide", save);
-    document.addEventListener("visibilitychange", hidden);
     window.addEventListener("hashchange", jump);
     return () => {
-      window.removeEventListener("pagehide", save);
-      document.removeEventListener("visibilitychange", hidden);
+      stopTracking();
       window.removeEventListener("hashchange", jump);
     };
   }, [enabled, removeLoader, projectIndex, moveTo]);

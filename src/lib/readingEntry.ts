@@ -9,8 +9,9 @@ export type ReadingPlace = {
   width: number;
   height: number;
   y: number;
-  active: number;
+  active?: number;
   studio?: boolean;
+  progress?: number;
 };
 
 const placeKey = "folio:reading";
@@ -75,12 +76,21 @@ export function restoredPlace(): ReadingPlace | undefined {
   }
 }
 
-export function rememberPlace(page: ReadingPage, active: number) {
-  const y = window.scrollY;
-  const place: ReadingPlace = { url: location.href, width: page.width, height: page.height, y, active, studio: entrySurface(page, y) === "studio" };
-  try {
-    sessionStorage.setItem(placeKey, JSON.stringify(place));
-  } catch {
-    return;
-  }
+export function trackReading(snapshot: () => Omit<ReadingPlace, "url"> | undefined) {
+  const save = () => {
+    const place = snapshot();
+    if (!place) return;
+    try {
+      sessionStorage.setItem(placeKey, JSON.stringify({ ...place, url: location.href }));
+    } catch {
+      return;
+    }
+  };
+  const hidden = () => { if (document.hidden) save(); };
+  window.addEventListener("pagehide", save);
+  document.addEventListener("visibilitychange", hidden);
+  return () => {
+    window.removeEventListener("pagehide", save);
+    document.removeEventListener("visibilitychange", hidden);
+  };
 }
