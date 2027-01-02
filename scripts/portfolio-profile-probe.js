@@ -79,12 +79,19 @@
   wrap("bindVertexArray", function ([vao]) { state(this).vao = vao; });
   wrap("useProgram", function ([program]) { state(this).program = program; });
   wrap("linkProgram", function ([program]) {
-    const names = new Set();
-    for (let i = 0; i < this.getProgramParameter(program, this.ACTIVE_UNIFORMS); i++) names.add(this.getActiveUniform(program, i).name);
-    programs.set(program, { compute: names.has("delta") && names.has("restPosition"), crt: names.has("desktop") && names.has("monitorPowerSize"), model: names.has("fragmentRest") && names.has("fragmentPositions"), textureUnit: null });
+    programs.set(program, { names: new Set(), textureUnit: null });
   });
   const locations = new WeakMap();
-  wrap("getUniformLocation", function ([program, name], location) { if (location) locations.set(location, { program, name }); });
+  wrap("getUniformLocation", function ([program, name], location) {
+    if (!location) return;
+    if (name === "u_texture") locations.set(location, { program, name });
+    const data = programs.get(program);
+    const names = data.names;
+    names.add(name);
+    data.compute = names.has("delta") && names.has("restPosition");
+    data.crt = names.has("desktop") && names.has("monitorPowerSize");
+    data.model = names.has("fragmentRest") && names.has("fragmentPositions");
+  });
   wrap("uniform1i", function ([location, value]) {
     const uniform = locations.get(location);
     if (uniform?.name === "u_texture") programs.get(uniform.program).textureUnit = this.TEXTURE0 + value;

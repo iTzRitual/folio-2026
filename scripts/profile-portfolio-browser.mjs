@@ -71,12 +71,38 @@ export async function profilePortfolioBrowser(devtools, sessionId, base, artifac
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `${source}\nwindow.__folioProfile.begin('cold-start');` });
   await send("Page.navigate", { url: new URL("/", base).href });
   try {
-    await wait("document.querySelector('.js-only-app')?.dataset.rendererStatus === 'ready' && document.fonts.status === 'loaded' && !document.querySelector('.js-only-app .z-50') && getComputedStyle(document.documentElement).overflow !== 'hidden'", "actual loader completion and font-ready scene");
+    await wait("document.querySelector('.js-only-app')?.dataset.rendererStatus === 'ready' && document.fonts.status === 'loaded' && !document.querySelector('[data-loader-count], [aria-label=\"Loading portfolio\"]') && getComputedStyle(document.documentElement).overflow !== 'hidden'", "actual loader completion and font-ready scene");
     await finish();
     await delay(2500);
     report.environment = await evaluate("window.__folioProfile.environment()");
     await measure("hero-idle");
     await screenshot("profile-hero");
+    if (await evaluate("!!document.querySelector('[data-passage=studio]')")) {
+      const desk = await evaluate("document.querySelector('[data-record-distance]').offsetTop - innerHeight");
+      const bio = desk - 900 * CONFIG.workstation.REVEAL_VIEWPORTS;
+      const travel = (name, from, to, duration) => measure(name, () => evaluate(`new Promise(resolve => {
+        let start;
+        requestAnimationFrame(function tick(now) {
+          start ??= now;
+          const p = Math.min(1, (now - start) / ${duration});
+          scrollTo(0, ${from} + p * ${to - from});
+          if (p < 1) requestAnimationFrame(tick);
+          else requestAnimationFrame(() => resolve(true));
+        });
+      })`), 0);
+      assert.equal(await evaluate("document.querySelectorAll('[data-featured-project]').length"), 5);
+      await travel("reading", 0, bio, 10000);
+      await screenshot("profile-bio");
+      await travel("workstation-reveal", bio, desk, 3000);
+      await wait("!!document.querySelector('.workstation-html-overlay-hidden')", "desk arrival");
+      await screenshot("profile-workstation");
+      await measure("workstation-idle");
+      await travel("reverse-reveal", desk, bio, 3000);
+      report.finalEnvironment = await evaluate("window.__folioProfile.environment()");
+      report.status = "passed";
+      await save();
+      return `PASS: production studio profile saved in ${artifactRoot}`;
+    }
     const point = await evaluate("window.__folioProfile.modelPoint()");
     assert.ok(point && point.x > 0 && point.x < 1440 && point.y > 0 && point.y < 900, "Model has a projected native drag point");
     let dragPoint = null;
