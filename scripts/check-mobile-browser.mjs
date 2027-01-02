@@ -297,6 +297,7 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   assert.equal(await evaluate(source), false, "Signing in shows the desktop without opening an app");
   await touch({ x: 195, y: 490 });
   await wait(source);
+  await wait('!!document.querySelector("[data-crt-window=vscode]")');
   const deskScroll = await evaluate("scrollY");
   await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{x: 196, y: 460}] });
   for (const y of [439, 414, 384, 350]) {
