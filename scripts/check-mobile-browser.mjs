@@ -342,6 +342,23 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
     await frames();
     await flick(1);
     assert.ok(await evaluate(`Math.abs(scrollY - (${desk})) < 2`), "One upward flick reaches the desk");
+    await evaluate(`scrollTo(0, ${desk} - .62 * 1.75 * innerHeight)`);
+    await frames();
+    const drag = async (type, fraction) => {
+      await send("Input.dispatchTouchEvent", { type, touchPoints: [{ x: 28, y: height * fraction }] });
+      await frames();
+    };
+    await drag("touchStart", .72);
+    for (const y of [.64, .56, .48, .4, .32]) await drag("touchMove", y);
+    const peak = await evaluate(progress);
+    assert.ok(peak > .53 && peak < .8, "A slow drag crosses the middle without a stop");
+    for (const y of [.4, .48, .56, .61, .62]) await drag("touchMove", y);
+    await new Promise(resolve => setTimeout(resolve, 200));
+    const interrupted = await evaluate(progress);
+    assert.ok(interrupted < .49 && interrupted > .3, "The same gesture can reverse mid-reveal");
+    await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await new Promise(resolve => setTimeout(resolve, 950));
+    assert.ok(Math.abs((await evaluate(progress)) - interrupted) < .035, "A short release stays near the interruption");
     for (const p of [.25, .5, .75]) {
       await evaluate(`scrollTo(0, ${desk} - ${1 - p} * 1.75 * innerHeight)`);
       await frames();
