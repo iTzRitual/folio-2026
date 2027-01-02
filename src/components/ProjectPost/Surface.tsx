@@ -110,7 +110,8 @@ function overlay(source: Strip) {
         return;
       }
       const style = dialog.dataset.reader ?? "E";
-      if (lastWidth !== width || lastHeight !== height || lastTop !== flight.top || lastStyle !== style) {
+      const needsMark = style !== "E" && !flight.reader.mark;
+      if (needsMark || lastWidth !== width || lastHeight !== height || lastTop !== flight.top || lastStyle !== style) {
         lastWidth = width;
         lastHeight = height;
         lastTop = flight.top;
