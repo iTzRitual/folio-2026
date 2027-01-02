@@ -706,6 +706,7 @@
 }
 .page[data-reader="H"] .returnLabel > span:last-child { display: none; }
 .page[data-reader="H"] .close {
+  opacity: 1;
   position: absolute;
   top: .5em;
   transform: translateY(-50%);
@@ -725,8 +726,6 @@
   line-height: 1.1;
   margin-block-start: clamp(14px, 2.2dvh, 36px);
   pointer-events: auto;
-  opacity: var(--ink);
-  transform: translateY(var(--settle));
 }
 .projectIndex button {
   min-height: max(34px, 2.05em);

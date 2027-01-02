@@ -1,7 +1,7 @@
 // src/app/page.tsx
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import type { LenisOptions } from "lenis";
@@ -59,17 +59,22 @@ const LENIS_OPTIONS = {
 
 export default function Home() {
     const path = usePathname();
-    if (path === "/" || path === "/debug" || path.startsWith("/projects/") || path === "/lab/work" || path.startsWith("/lab/work/") || path === "/lab/case" || path.startsWith("/lab/case/")) {
-        const studio = <SpaceOpening withProjects><Portfolio Scene={StudioScene} /></SpaceOpening>;
-        if (path === "/" || path.startsWith("/projects/")) {
+    const surface = path.startsWith("/projects/") ? "/" : path.startsWith("/lab/case/") ? "/lab/case" : path;
+    return <PortfolioPage path={surface} />;
+}
+
+const PortfolioPage = memo(function PortfolioPage({ path }: { path: string }) {
+    if (path === "/" || path === "/debug" || path === "/lab/work" || path.startsWith("/lab/work/") || path === "/lab/case") {
+        const studio = <SpaceOpening withProjects><Portfolio pathname={path} Scene={StudioScene} /></SpaceOpening>;
+        if (path === "/") {
             return <ProjectReader variant="D" story={folio2026} base="/projects">{studio}</ProjectReader>;
         }
         return studio;
     }
-    return <Portfolio />;
-}
+    return <Portfolio pathname={path} />;
+});
 
-function Portfolio({ Scene = DynamicScene }: { Scene?: typeof DynamicScene }) {
+function Portfolio({ pathname, Scene = DynamicScene }: { pathname: string; Scene?: typeof DynamicScene }) {
     const loaderRef = useRef<LoaderHandle>(null);
     const advanceWorkstation = useCallback((value: number) => loaderRef.current?.advanceWorkstation(value), []);
     const advanceAssets = useCallback((value: number) => loaderRef.current?.advanceAssets(value), []);
@@ -78,14 +83,13 @@ function Portfolio({ Scene = DynamicScene }: { Scene?: typeof DynamicScene }) {
     const present = useCallback(() => setPresenting(true), []);
     const inputMode = useInputMode();
     const prefersReducedMotion = usePrefersReducedMotion();
-    const pathname = usePathname();
     const isDebug = pathname === "/debug";
     const preview = process.env.NODE_ENV === "development" && pathname === "/lab/loops";
     const [previewVariant, setPreviewVariant] = useState<LoopVariant>(CONFIG.scrollLoop.DEFAULT);
     const variant = preview ? previewVariant : CONFIG.scrollLoop.DEFAULT;
     const study = useFolioStudy();
     const Opening = study?.Loading ?? Loader;
-    const withContact = !!study || preview || isDebug || pathname === "/" || pathname === "/lab/messages" || pathname === "/lab/hands" || pathname.startsWith("/projects/");
+    const withContact = !!study || preview || isDebug || pathname === "/" || pathname === "/lab/messages" || pathname === "/lab/hands";
     const loopEnabled = withContact && (!prefersReducedMotion || preview);
     const fontsReady = useFontsReady();
     const themeContext = useTheme();
@@ -191,7 +195,7 @@ function Portfolio({ Scene = DynamicScene }: { Scene?: typeof DynamicScene }) {
                     overflowViewports={overflowViewports}
                 />
             )}
-            <RecordContact openSection={openSection} loopEnabled={loopEnabled} stop={stop} lenisRef={lenisRef} ready={removeLoader} showCamera={isDebug && removeLoader}>
+            <RecordContact pathname={pathname} openSection={openSection} loopEnabled={loopEnabled} stop={stop} lenisRef={lenisRef} ready={removeLoader} showCamera={isDebug && removeLoader}>
                 {page}
             </RecordContact>
         </>

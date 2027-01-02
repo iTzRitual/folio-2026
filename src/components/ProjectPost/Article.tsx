@@ -1,9 +1,23 @@
 import { useLayoutEffect, useRef } from "react";
 import { projectsData } from "@/data/content";
+import { arrowOutline } from "@/lib/rail/lettering";
 import { Opening } from "./Opening";
 import { BackMark, Masthead } from "./Masthead";
 import type { PostVariant, Story } from "./types";
 import styles from "./post.module.css";
+
+const arrow = arrowOutline.map(([x, y]) => `${x},${-y}`).join(" ");
+
+function ProjectLink({ link }: { link: NonNullable<Story["link"]> }) {
+  return <a href={link.href} target="_blank" rel="noopener noreferrer">
+    {link.label}
+    <span aria-hidden="true">
+      <svg viewBox="-0.5 -0.5 1 1" width="1em" height="1em" fill="currentColor">
+        <polygon points={arrow} />
+      </svg>
+    </span>
+  </a>;
+}
 
 function Return({ back }: { back: () => void }) {
   return <button type="button" onClick={back} className={styles.back}>
@@ -41,9 +55,7 @@ export function Article({ variant, story: original, active, select, back }: Prop
     {variant === "D" ? <Masthead back={back} active={story.slug} select={select} /> : <div className={styles.bar}>
       <Return back={back} />
       {story.role && <span>{story.role}{story.year && " · " + story.year}</span>}
-      {story.link && <a href={story.link.href} target="_blank" rel="noopener noreferrer">
-        {story.link.label} <span aria-hidden="true">↗</span>
-      </a>}
+      {story.link && <ProjectLink link={story.link} />}
     </div>}
     <article ref={article} id="reading-column" className={styles.story} aria-labelledby="post-heading">
       <Opening variant={variant} story={story} preview={story !== original} />
@@ -55,9 +67,7 @@ export function Article({ variant, story: original, active, select, back }: Prop
           </section>)}
         <footer>
           <Return back={back} />
-          {variant === "D" && story.link && <a href={story.link.href} target="_blank" rel="noopener noreferrer">
-            {story.link.label} <span aria-hidden="true">↗</span>
-          </a>}
+          {variant === "D" && story.link && <ProjectLink link={story.link} />}
         </footer>
       </div>
     </article>

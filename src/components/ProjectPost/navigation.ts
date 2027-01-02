@@ -20,9 +20,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
 
   function point(event: PointerEvent) {
     if (event.pointerType === "touch") return;
-    const pointer = frame.reader.pointer ??= { x: 0, y: 0 };
-    pointer.x = event.clientX / innerWidth;
-    pointer.y = 1 - event.clientY / innerHeight;
+    frame.pointer?.set(2 * event.clientX / innerWidth - 1, 1 - 2 * event.clientY / innerHeight);
   }
 
   function interruptWheel() {
@@ -32,8 +30,6 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
   }
 
   function stopReading() {
-    dialog.removeEventListener("pointermove", point);
-    frame.reader.pointer = null;
     dialog.removeEventListener("keydown", interruptWheel);
     dialog.removeEventListener("pointerdown", interruptWheel);
     reader?.destroy();
@@ -43,7 +39,6 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
   function read() {
     dialog.dataset.state = "reading";
     if (variant !== "D" || reader || motion.matches) return;
-    dialog.addEventListener("pointermove", point, { passive: true });
     reader = new Lenis({
       wrapper: dialog,
       content: dialog.querySelector("article")!,
@@ -57,7 +52,11 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
   }
 
   function syncMotion() {
-    if (!dialog.open || dialog.dataset.state !== "reading") return;
+    if (!dialog.open) return;
+    if (dialog.dataset.state !== "reading") {
+      if (motion.matches) frame.run(frame.target, frame.target ? read : finish, true);
+      return;
+    }
     if (motion.matches) stopReading();
     else read();
   }
@@ -125,6 +124,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
   }
 
   dialog.addEventListener("cancel", cancel);
+  dialog.addEventListener("pointermove", point, { passive: true });
   motion.addEventListener("change", syncMotion);
   window.addEventListener("popstate", route);
   if (match()) show(true);
@@ -148,6 +148,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
     back,
     dispose() {
       dialog.removeEventListener("cancel", cancel);
+      dialog.removeEventListener("pointermove", point);
       motion.removeEventListener("change", syncMotion);
       window.removeEventListener("popstate", route);
       if (dialog.open) finish();

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { Color, Mesh, PlaneGeometry, Scene, ShaderMaterial, Vector4, type BufferGeometry } from "three";
 import type { ProjectSurfaceProps } from "@/context/WorkPreviewContext";
 import { POST_MOTION } from "@/config/projectPost";
@@ -167,9 +167,15 @@ function overlay(source: Strip) {
 
 export function Surface({ group, mesh, vertical }: ProjectSurfaceProps) {
   const flight = useContext(FlightContext)!;
+  const pointer = useThree(state => state.pointer);
   const { sweep } = useTheme();
   const reduced = usePrefersReducedMotion();
   const layer = useRef<ReturnType<typeof overlay> | null>(null);
+
+  useEffect(() => {
+    flight.pointer = pointer;
+    return () => { flight.pointer = null; };
+  }, [flight, pointer]);
 
   useEffect(() => () => {
     layer.current?.dispose();
@@ -180,6 +186,7 @@ export function Surface({ group, mesh, vertical }: ProjectSurfaceProps) {
   }, [flight]);
 
   useFrame(({ gl, camera, scene, size, clock }) => {
+    flight.syncMenu();
     flight.reader.joined = false;
     const node = group.current?.children[mesh];
     const film = (vertical ? node?.children[0] : node) as Strip | undefined;

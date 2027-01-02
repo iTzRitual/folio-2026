@@ -11,6 +11,28 @@ const projectSlugs = ["magscan", "galactic-reborn", "folio-2026", "sparkball", "
 const project = i => `[data-project-index="${i}"][data-featured-project="${projectSlugs[i]}"]`;
 const skill = i => `${section("skills")} button[aria-keyshortcuts="${i}"]`;
 
+function observeSignature() {
+  const dialog = document.querySelector("dialog[data-post]");
+  const logo = document.querySelector("[data-hero-title]:not([hidden])");
+  const menu = dialog.querySelector("[data-post-index]");
+  const start = logo.getBoundingClientRect().width;
+  const samples = [];
+  const deadline = performance.now() + 8000;
+  return new Promise(resolve => {
+    function sample() {
+      if (dialog.open) {
+        const opacity = getComputedStyle(menu).opacity * getComputedStyle(menu.parentElement).opacity;
+        const width = logo.getBoundingClientRect().width;
+        samples.push({ width, opacity, ink: Number(dialog.style.getPropertyValue("--ink")) });
+      }
+      if ((dialog.open && dialog.dataset.state === "reading") || performance.now() >= deadline) {
+        resolve({ start, samples });
+      } else requestAnimationFrame(sample);
+    }
+    sample();
+  });
+}
+
 export async function checkKeyboardBrowser(devtools, sessionId, base) {
   const send = (method, params) => devtools.send(method, params, sessionId);
   const evaluate = expression => devtools.evaluate(expression, sessionId);
@@ -129,7 +151,16 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     const original = await evaluate("location.href");
     const effect = mobile ? "quote" : "1";
     await evaluate(`history.replaceState(history.state, "", "?reader=H&reveal=${effect}")`);
-    await key("Enter");
+    const [{ start, samples }] = await Promise.all([evaluate(`(${observeSignature})()`), key("Enter")]);
+    const final = samples.at(-1);
+    assert.equal(final?.opacity, 1, "project index is visible when reading starts");
+    if (mobile) {
+      assert.ok(samples.every(({ width }) => width === start), "reduced motion keeps the WebGL name still");
+    } else {
+      const overlap = samples.some(({ width, opacity, ink }) =>
+        width < start && width > final.width && opacity > 0 && opacity < 1 && ink === 0);
+      assert.ok(overlap, "the index enters during the name transition, before article text");
+    }
     const indexed = article + `[data-reader="H"][data-reveal="${mobile ? "quote" : "block"}"]`;
     const projectButton = slug => `${indexed} [data-post-index] button[data-project="${slug}"]`;
     await wait(`document.querySelector('${projectButton("folio-2026")}[aria-current="page"]')`, "active project in the index");

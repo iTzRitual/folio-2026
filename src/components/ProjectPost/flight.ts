@@ -1,3 +1,4 @@
+import type { Vector2 } from "three";
 import { POST_MOTION as timing } from "@/config/projectPost";
 import type { ReaderView } from "@/context/WorkPreviewContext";
 import type { PostVariant } from "./types";
@@ -61,16 +62,21 @@ function lift(source: HTMLElement | null, dest: HTMLElement, deep: boolean) {
 
 export function createFlight() {
   let draw: (phase: number) => void = () => {};
+  let index: HTMLElement | null = null;
+  let visibility = 1;
+  let painted = -1;
   let tick = 0;
   let from = 0;
-  let start = 0;
+  let last = 0;
+  let elapsed = 0;
   let duration = 0;
   let complete = () => {};
   const frame = {
     reader: {
-      joined: false, wash: 0, progress: 0, prepare: null, pointer: null, mark: null, fold: { value: 0 },
+      joined: false, wash: 0, progress: 0, prepare: null, mark: null, fold: { value: 0 },
       actions: new Map<string, HTMLElement>(),
     } as ReaderView,
+    pointer: null as Vector2 | null,
     top: 0,
     available: false,
     inView: false,
@@ -91,12 +97,22 @@ export function createFlight() {
     slide: 0,
     opacity: 1,
     phase: 0,
-    target: 0,
+    target: 0 as 0 | 1,
+    syncMenu() {
+      if (!index || visibility === painted) return;
+      painted = visibility;
+      index.parentElement!.style.opacity = String(visibility);
+      index.style.transform = visibility === 1 ? "" : "translateY(" + (1 - visibility) * timing.signature.lift + "px)";
+    },
     cancel() {
       cancelAnimationFrame(tick);
+      if (index) {
+        index.parentElement?.style.removeProperty("opacity");
+        index.style.removeProperty("transform");
+        index = null;
+      }
       frame.reader.joined = false;
       frame.reader.mark = null;
-      frame.reader.pointer = null;
       tick = 0;
       frame.live = false;
       frame.paused = false;
@@ -109,6 +125,11 @@ export function createFlight() {
     prepare(dialog: HTMLDialogElement, slug: string, variant: PostVariant, reduced: boolean, returning: boolean) {
       const timingSet = timing[variant];
       const element = (selector: string) => dialog.querySelector<HTMLElement>(selector)!;
+      index = variant === "D" && dialog.dataset.reader === "H" ? element("[data-post-index]") : null;
+      visibility = 1;
+      painted = -1;
+      const signature = returning ? timing.signature.exit : timing.signature.enter;
+      const paper = index && !returning ? [timing.paper[0], signature.menu[0]] as const : timing.paper;
       const link = document.querySelector<HTMLElement>('[data-featured-project="' + slug + '"]');
       const caption = document.querySelector<HTMLElement>('[data-project-caption="' + slug + '"]');
       const shot = element("[data-post-screen]");
@@ -139,7 +160,7 @@ export function createFlight() {
           return;
         }
         frame.progress = ease(phase, timingSet.sheet);
-        frame.wash = ramp(phase, timing.paper);
+        frame.wash = ramp(phase, paper);
         const cover = compact && variant !== "B" && variant !== "D" ? ramp(phase, [.12,.26]) * (1 - ramp(phase, [.39,.63])) : 0;
         frame.opacity = deep ? 1 - ramp(phase, [.34, 1]) : 1 - cover * .89;
         frame.bend = Math.sin(Math.PI * frame.progress) * timingSet.bow;
@@ -148,7 +169,11 @@ export function createFlight() {
         dialog.style.setProperty("--ink", String(frame.ink));
         dialog.style.setProperty("--settle", frame.slide + "px");
         frame.reader.wash = frame.wash;
-        frame.reader.progress = frame.progress;
+        frame.reader.progress = index ? ease(phase, signature.name) : frame.progress;
+        if (index) {
+          visibility = ramp(phase, signature.menu);
+          if (phase === 0 || phase === 1) frame.syncMenu();
+        }
         title(ramp(phase, timingSet.headline));
         subtitle(ramp(phase, timingSet.credit));
         shots.forEach((still, i) => {
@@ -166,13 +191,17 @@ export function createFlight() {
       complete = done;
       const mode = timing[frame.variant];
       duration = instant ? 0 : (frame.live ? target ? mode.enter : mode.exit : timing.reduced) * Math.abs(target - frame.phase);
-      start = performance.now();
+      last = performance.now();
+      elapsed = 0;
       from = frame.phase;
-      advance(start);
+      advance(last);
     },
   };
   function advance(time: number) {
-    const t = duration ? clamp((time - start) / duration) : 1;
+    const delta = Math.max(0, time - last);
+    last += delta;
+    elapsed += frame.live && !document.hidden ? Math.min(delta, timing.maxFrameMs) : delta;
+    const t = duration ? clamp(elapsed / duration) : 1;
     frame.phase = from + (frame.target - from) * t;
     draw(frame.phase);
     if (t < 1) tick = requestAnimationFrame(advance);

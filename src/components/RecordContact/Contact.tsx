@@ -5,7 +5,6 @@ import { activeTravel, moveScene, sceneStops, settleScroll } from "./settleScrol
 import { useLenis, type LenisRef } from "lenis/react";
 import type { DeskStop } from "./deskStop";
 import dynamic from "next/dynamic";
-import { usePathname } from "next/navigation";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { SceneJourneyContext, type Journey } from "@/context/SceneJourneyContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
@@ -48,8 +47,9 @@ export function ContactLinks({ contact, phoneLock, visit }: {
   </>;
 }
 
-export function RecordContact({ children, openSection, stop, lenisRef, showCamera, loopEnabled, ready }: {
+export function RecordContact({ children, pathname, openSection, stop, lenisRef, showCamera, loopEnabled, ready }: {
   children: ReactNode;
+  pathname: string;
   stop: DeskStop;
   openSection: NonNullable<Journey["openSection"]>;
   lenisRef: RefObject<LenisRef | null>;
@@ -61,7 +61,6 @@ export function RecordContact({ children, openSection, stop, lenisRef, showCamer
   const travel = useRef<HTMLDivElement>(null);
   const deskLock = useRef<RootScrollLockLease | null>(null);
   const phoneLock = useRef<RootScrollLockLease | null>(null);
-  const pathname = usePathname();
   const reduced = usePrefersReducedMotion();
   const previewMessages = pathname === "/lab/messages" || pathname === "/lab/hands";
   const study = useFolioStudy();

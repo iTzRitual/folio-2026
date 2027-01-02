@@ -23,7 +23,6 @@ export type ReaderView = {
   mark: DOMRect | null;
   actions: Map<string, HTMLElement>;
   prepare: Scene | null;
-  pointer: { x: number; y: number } | null;
 };
 
 export type ProjectPost = {
