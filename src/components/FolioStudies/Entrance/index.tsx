@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, type ComponentType } from "react";
 import type { LoaderProps } from "@/components/Loader";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { useProjectPost } from "@/context/WorkPreviewContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { mobileComposition } from "@/lib/mobileComposition";
 import { IS_REPEAT_VISIT } from "@/lib/visitSession";
@@ -25,21 +26,28 @@ export function Entrance({ ref, ready, onComplete, onPresent, Visual, counter }:
   const canDismiss = useMemo(() => openingPercentHold(), []);
   const [leaving, setLeaving] = useState(false);
   const device = useFolioStudy()?.device;
+  const post = useProjectPost();
   const reduced = usePrefersReducedMotion();
+  const staged = useRef(false);
   const number = useRef<HTMLSpanElement>(null);
   useImperativeHandle(ref, () => meter, [meter]);
 
   const advance = useEffectEvent((ms: number) => {
-    const printed = reduced || progress.current === 1;
-    const value = meter.step(ms, ready);
+    const printed = progress.current === 1;
+    const entry = ready ? post?.prepareEntry() : undefined;
+    if (entry && !staged.current) {
+      staged.current = true;
+      onPresent?.();
+    }
+    const value = meter.step(ms, ready && entry !== "waiting");
     progress.current = value;
     if (reduced && number.current) {
       const percent = Math.floor(value * 100);
       number.current.textContent = counter ? `${percent}%` : String(percent).padStart(3, "0");
     }
     if (value < 1) return false;
-    if (reduced || (!device && mobileComposition(innerWidth, innerHeight).compact)) {
-      if (counter && !canDismiss(printed, ms)) return false;
+    if (entry || reduced || (!device && mobileComposition(innerWidth, innerHeight).compact)) {
+      if (counter && !canDismiss(reduced || printed, ms)) return false;
       onComplete();
     } else setLeaving(true);
     return true;

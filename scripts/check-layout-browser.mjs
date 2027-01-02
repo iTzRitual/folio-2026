@@ -171,6 +171,9 @@ async function checkCenteredStory({ send, evaluate, wait }, base) {
       document.querySelector('.js-only-app h2[data-reading-section="projects"]') &&
       document.querySelector('.js-only-app h3 a[data-reading-section="experience"]') &&
       document.fonts.status === 'loaded'`, "centered Folio article");
+    assert.equal(await evaluate(`!!document.querySelector('.js-only-app[data-renderer-status="ready"]') &&
+      !document.querySelector('[aria-label="Loading portfolio"]') &&
+      !!document.querySelector('dialog[data-post][open][data-live]')`), true, "direct article entry waits for WebGL and the loader");
     const page = await evaluate(`(() => {
       const dialog = document.querySelector('dialog[data-post]');
       const type = selector => {

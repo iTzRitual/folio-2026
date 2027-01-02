@@ -39,7 +39,7 @@ function letters(node: HTMLElement | null) {
 }
 
 function lift(source: HTMLElement | null, dest: HTMLElement, deep: boolean) {
-  const original = letters(source);
+  const original = deep ? undefined : letters(source);
   const style = dest.style;
   style.transform = "";
   const rect = dest.getBoundingClientRect();
@@ -73,7 +73,7 @@ export function createFlight(project: number) {
   let complete = () => {};
   const frame = {
     reader: {
-      project, joined: false, wash: 0, progress: 0, prepare: null, mark: null, fold: { value: 0 },
+      project, joined: false, arriving: false, wash: 0, progress: 0, prepare: null, mark: null, fold: { value: 0 },
       actions: new Map<string, HTMLElement>(),
     } as ReaderView,
     pointer: null as Vector2 | null,
@@ -116,6 +116,7 @@ export function createFlight(project: number) {
         index = null;
       }
       frame.reader.joined = false;
+      frame.reader.arriving = false;
       frame.reader.mark = null;
       tick = 0;
       frame.live = false;
@@ -126,13 +127,14 @@ export function createFlight(project: number) {
       frame.ink = 1;
       frame.slide = 0;
     },
-    prepare(dialog: HTMLDialogElement, slug: string, variant: PostVariant, reduced: boolean, returning: boolean) {
+    prepare(dialog: HTMLDialogElement, slug: string, variant: PostVariant, reduced: boolean, returning: boolean, direct = false) {
       const timingSet = timing[variant];
       const element = (selector: string) => dialog.querySelector<HTMLElement>(selector)!;
       index = variant === "D" && dialog.dataset.reader === "H" ? element("[data-post-index]") : null;
       visibility = 1;
       painted = -1;
-      const signature = returning ? timing.signature.exit : timing.signature.enter;
+      const arrival = direct && !!index && frame.available && !reduced;
+      const signature = arrival ? timing.arrival : returning ? timing.signature.exit : timing.signature.enter;
       const paper = index && !returning ? [timing.paper[0], signature.menu[0]] as const : timing.paper;
       const link = document.querySelector<HTMLElement>('[data-featured-project="' + slug + '"]');
       const caption = document.querySelector<HTMLElement>('[data-project-caption="' + slug + '"]');
@@ -153,9 +155,10 @@ export function createFlight(project: number) {
       frame.variant = variant;
       frame.background = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
       dialog.toggleAttribute("data-live", frame.live);
+      frame.reader.arriving = arrival && frame.live;
       const compact = innerHeight >= innerWidth * .92 || innerWidth <= 820;
-      const title = lift(link, element("[data-post-title]"), deep);
-      const subtitle = lift(caption, element("[data-post-credit]"), deep);
+      const title = lift(link, element("[data-post-title]"), deep || arrival);
+      const subtitle = lift(caption, element("[data-post-credit]"), deep || arrival);
       const settle = timing.settleRem * parseFloat(getComputedStyle(document.documentElement).fontSize);
       const shots = Array.from(dialog.querySelectorAll<HTMLElement>("[data-post-still]"));
       draw = phase => {
@@ -163,12 +166,12 @@ export function createFlight(project: number) {
           dialog.style.opacity = String(phase);
           return;
         }
-        frame.progress = ease(phase, timingSet.sheet);
-        frame.wash = ramp(phase, paper);
+        frame.progress = arrival ? 1 : ease(phase, timingSet.sheet);
+        frame.wash = arrival ? 1 : ramp(phase, paper);
         const cover = compact && variant !== "B" && variant !== "D" ? ramp(phase, [.12,.26]) * (1 - ramp(phase, [.39,.63])) : 0;
-        frame.opacity = deep ? 1 - ramp(phase, [.34, 1]) : 1 - cover * .89;
+        frame.opacity = arrival ? ease(phase, timing.arrival.media) : deep ? 1 - ramp(phase, [.34, 1]) : 1 - cover * .89;
         frame.bend = Math.sin(Math.PI * frame.progress) * timingSet.bow;
-        frame.ink = deep ? ramp(phase, [timing.paper[1], 1]) : ease(phase, timing.ink);
+        frame.ink = arrival ? ease(phase, timing.arrival.copy) : deep ? ramp(phase, [timing.paper[1], 1]) : ease(phase, timing.ink);
         frame.slide = settle * (1 - frame.ink);
         dialog.style.setProperty("--ink", String(frame.ink));
         dialog.style.setProperty("--settle", frame.slide + "px");
@@ -178,8 +181,8 @@ export function createFlight(project: number) {
           visibility = ramp(phase, signature.menu);
           if (phase === 0 || phase === 1) frame.syncMenu();
         }
-        title(ramp(phase, timingSet.headline));
-        subtitle(ramp(phase, timingSet.credit));
+        title(arrival ? frame.ink : ramp(phase, timingSet.headline));
+        subtitle(arrival ? frame.ink : ramp(phase, timingSet.credit));
         shots.forEach((still, i) => {
           const stagger = .26 + Math.min(i, 4) * .065;
           const amount = ease(phase, [stagger, stagger + .48]);
@@ -188,13 +191,15 @@ export function createFlight(project: number) {
             "%,0) rotateY(" + (1 - amount) * -52 + "deg)";
         });
       };
+      if (direct) draw(1);
     },
     run(target: 0 | 1, done: () => void, instant = false) {
       cancelAnimationFrame(tick);
       frame.target = target;
       complete = done;
       const mode = timing[frame.variant];
-      duration = instant ? 0 : (frame.live ? target ? mode.enter : mode.exit : timing.reduced) * Math.abs(target - frame.phase);
+      const travel = frame.reader.arriving ? timing.arrival.duration : target ? mode.enter : mode.exit;
+      duration = instant ? 0 : (frame.live ? travel : timing.reduced) * Math.abs(target - frame.phase);
       last = performance.now();
       elapsed = 0;
       from = frame.phase;

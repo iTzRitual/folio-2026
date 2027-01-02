@@ -1,7 +1,7 @@
 // src/app/page.tsx
 "use client";
 
-import { memo, useCallback, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import type { LenisOptions } from "lenis";
@@ -20,6 +20,7 @@ import { usePageScrollRuntime } from "@/hooks/usePageScrollRuntime";
 import { pageScrollEasing } from "@/lib/pageScrollMotion";
 import type { LoopVariant } from "@/lib/scrollLoop";
 import { useTheme } from "@/context/ThemeContext";
+import { useProjectPost } from "@/context/WorkPreviewContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useSceneRecovery } from "@/hooks/useSceneRecovery";
 import { createDeskStop } from "@/components/RecordContact/deskStop";
@@ -95,6 +96,10 @@ function Portfolio({ pathname, Scene = DynamicScene }: { pathname: string; Scene
     const themeContext = useTheme();
     const { status, fail, ready } = useSceneRecovery();
     const rendererFailed = status === "failed";
+    const post = useProjectPost();
+    useLayoutEffect(() => {
+        if (removeLoader || rendererFailed) post?.loaded();
+    }, [post, removeLoader, rendererFailed]);
 
     const [debugSettings, setDebugSettings] =
         useState<DebugSettings>(() => {

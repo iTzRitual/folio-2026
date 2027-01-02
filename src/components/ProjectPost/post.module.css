@@ -29,6 +29,12 @@
   outline: none;
 }
 
+.page[data-state="preparing"] {
+  display: block;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .page[data-live], .page::backdrop {
   background: transparent;
 }

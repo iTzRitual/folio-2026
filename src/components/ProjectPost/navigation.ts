@@ -1,4 +1,6 @@
 import Lenis from "lenis";
+import { POST_MOTION } from "@/config/projectPost";
+import { ENTRANCE } from "@/config/studyEntrance";
 import { CONFIG } from "@/config/constants";
 import { pageScrollEasing } from "@/lib/pageScrollMotion";
 import { acquireRootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
@@ -18,6 +20,9 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
   let keyboard = false;
   let enteredFromRail = false;
   let reader: Lenis | undefined;
+  let loaded = false;
+  let waitingSince = 0;
+  let filmDeadline = 0;
 
   function point(event: PointerEvent) {
     if (event.pointerType === "touch") return;
@@ -38,6 +43,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
   }
 
   function read() {
+    frame.reader.arriving = false;
     dialog.dataset.state = "reading";
     if (variant !== "D" || reader || motion.matches) return;
     reader = new Lenis({
@@ -73,31 +79,48 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
     document.title = title;
   }
 
-  function show(instant = false) {
+  function configure() {
+    const options = new URLSearchParams(location.search);
+    const published = base === "/projects";
+    const style = options.get("reader") ?? (published ? "H" : null);
+    const effect = options.get("reveal") ?? (published ? "1" : null);
+    dialog.dataset.reader = style === "F" || style === "G" || style === "H" ? style : "E";
+    if (effect === "1" || effect === "quote") dialog.dataset.reveal = effect === "quote" ? effect : "block";
+    else delete dialog.dataset.reveal;
+  }
+
+  function discardEntry() {
+    if (dialog.dataset.state === "preparing") {
+      frame.cancel();
+      delete dialog.dataset.state;
+      dialog.removeAttribute("data-live");
+    }
+    lock?.release();
+    lock = undefined;
+    waitingSince = 0;
+  }
+
+  function show(direct = false) {
+    const prepared = dialog.dataset.state === "preparing" && frame.live && !motion.matches;
+    dialog.dataset.state = "opening";
     if (!dialog.open) {
-      if (!instant) lock = acquireRootScrollLock(window.scrollY, { preventNativeScroll: true });
+      lock ??= acquireRootScrollLock(window.scrollY, { preventNativeScroll: true });
       dialog.style.removeProperty("opacity");
       dialog.style.removeProperty("--ink");
       dialog.style.removeProperty("--settle");
-      const options = new URLSearchParams(location.search);
-      const published = base === "/projects";
-      const style = options.get("reader") ?? (published ? "H" : null);
-      const effect = options.get("reveal") ?? (published ? "1" : null);
-      dialog.dataset.reader = style === "F" || style === "G" || style === "H" ? style : "E";
-      if (effect === "1" || effect === "quote") dialog.dataset.reveal = effect === "quote" ? effect : "block";
-      else delete dialog.dataset.reveal;
+      if (!prepared) configure();
       dialog.showModal();
       dialog.scrollTop = 0;
       dialog.focus({ preventScroll: true });
-      frame.prepare(dialog, slug, variant, instant || motion.matches, false);
+      if (!prepared) frame.prepare(dialog, slug, variant, motion.matches, false);
     }
-    dialog.dataset.state = "opening";
     document.title = dialog.querySelector("[data-post-title]")?.textContent + " · Natan Mokrzycki";
-    frame.run(1, read, instant);
+    frame.run(1, read, direct && !frame.reader.arriving);
   }
 
   function hide() {
     if (!dialog.open || dialog.dataset.state === "closing") return;
+    if (frame.reader.arriving) frame.run(1, read, true);
     stopReading();
     dialog.querySelectorAll("video").forEach(film => film.pause());
     if (frame.phase === 1 && frame.live) frame.prepare(dialog, selected(), variant, motion.matches, true);
@@ -121,6 +144,10 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
   }
 
   function route() {
+    if (!loaded) {
+      discardEntry();
+      return;
+    }
     if (match()) show();
     else hide();
   }
@@ -129,12 +156,37 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
   dialog.addEventListener("pointermove", point, { passive: true });
   motion.addEventListener("change", syncMotion);
   window.addEventListener("popstate", route);
-  if (match()) show(true);
 
   return {
+    prepareEntry(y: number): "waiting" | "ready" | undefined {
+      if (loaded || !match()) return;
+      if (!lock) {
+        lock = acquireRootScrollLock(y, { preventNativeScroll: true });
+        waitingSince = performance.now();
+      } else lock.update(y);
+      if (window.scrollY !== y) window.scrollTo({ top: y, behavior: "instant" });
+      const now = performance.now();
+      if (motion.matches || now - waitingSince >= ENTRANCE.stallMs) return "ready";
+      if (dialog.dataset.state === "preparing") {
+        const playing = frame.sheet?.hasAttribute("data-loop") || now >= filmDeadline;
+        return frame.reader.joined && frame.inView && playing ? "ready" : "waiting";
+      }
+      if (!frame.available || !document.querySelector('[data-featured-project="' + slug + '"][data-active="true"]')) return "waiting";
+      if (variant !== "D") return "ready";
+      filmDeadline = now + POST_MOTION.arrival.filmWait;
+      configure();
+      dialog.dataset.state = "preparing";
+      frame.prepare(dialog, slug, variant, false, false, true);
+      return "waiting";
+    },
+    loaded() {
+      if (loaded) return;
+      loaded = true;
+      if (match()) show(true);
+    },
     align(y: number) {
-      if (lock) lock.update(y);
-      else window.scrollTo({ top: y, behavior: "instant" });
+      lock?.update(y);
+      if (window.scrollY !== y) window.scrollTo({ top: y, behavior: "instant" });
     },
     enter(focus: boolean) {
       if (dialog.open) return;
@@ -162,6 +214,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
       motion.removeEventListener("change", syncMotion);
       window.removeEventListener("popstate", route);
       if (dialog.open) finish();
+      else discardEntry();
     },
   };
 }

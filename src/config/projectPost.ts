@@ -8,6 +8,7 @@ export const POST_MOTION = {
     exit: { name: [0, .96], menu: [.51, 1] },
     lift: 6,
   },
+  arrival: { filmWait: 550, duration: 490, name: [0, .85], menu: [.48, .85], media: [.28, .9], copy: [.45, 1] },
   maxFrameMs: 50,
   turn: {
     roll: { duration: 620, copy: .42 },

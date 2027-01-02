@@ -19,6 +19,7 @@ export function ProjectReader({ variant, story, base, children, tools }: Props) 
   const index = projectsData.findIndex(project => project.slug === story.slug);
   const [flight] = useState(() => createFlight(index));
   const page = useRef<ReadingPage | null>(null);
+  const loaded = useRef(false);
   const [picked, setPicked] = useState(story.slug);
   const dialog = useRef<HTMLDialogElement>(null);
   const route = useRef<ReturnType<typeof navigation> | null>(null);
@@ -26,6 +27,7 @@ export function ProjectReader({ variant, story, base, children, tools }: Props) 
   useLayoutEffect(() => {
     const current = navigation(dialog.current!, flight, slug, variant, base);
     route.current = current;
+    if (loaded.current) current.loaded();
     return () => {
       current.dispose();
       route.current = null;
@@ -36,10 +38,15 @@ export function ProjectReader({ variant, story, base, children, tools }: Props) 
     const covered = () => flight.live && flight.wash === 1;
     return {
       index, covered, reader: flight.reader,
-      setLayout: variant === "D" ? layout => {
+      prepareEntry: () => route.current?.prepareEntry(page.current ? readingTarget(page.current, "projects", 0, index) : window.scrollY),
+      loaded() {
+        loaded.current = true;
+        route.current?.loaded();
+      },
+      setLayout: layout => {
         page.current = { layout, width: innerWidth, height: innerHeight };
-        if (dialog.current) applyColumnType(dialog.current, layout);
-      } : undefined,
+        if (variant === "D" && dialog.current) applyColumnType(dialog.current, layout);
+      },
       play: i => !covered() || (i === flight.reader.project && !flight.paused && flight.inView),
       active: () => flight.live,
       enter: keyboard => route.current?.enter(keyboard),

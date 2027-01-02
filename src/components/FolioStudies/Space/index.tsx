@@ -14,6 +14,8 @@ import { heroContent } from "@/data/content";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { caseStudyStage } from "@/lib/caseStudyStage";
 import { IS_REPEAT_VISIT } from "@/lib/visitSession";
+import { typeset } from "../Entrance/signature";
+import { spacePose } from "../Power/motion";
 import { Glass } from "./Glass";
 import { Line } from "./Line";
 import { compose, first, last, placeMasthead, type Frame } from "./layout";
@@ -55,6 +57,14 @@ export default function Space() {
       previous.alpha === alpha && previous.mark === mark && previous.unfold === unfold && previous.wash === wash) return;
     publication?.publish(intro.current);
     const pose = type.at(reduced && type.title ? Number(progress >= .4) : progress, publication ? 1 : intro.current);
+    if (reader?.arriving && reader.progress < 1) {
+      const { first, last } = spacePose(typeset(layout.size.width, layout.size.height), 0, 1, device);
+      const unit = layout.pxTo3DWidth;
+      pose.x = first.x * unit - viewport.width / 2;
+      pose.surname = last.x * unit - viewport.width / 2;
+      pose.size = first.size * unit;
+      pose.y = pose.surnameY = viewport.height / 2 - first.y * unit + pose.size * SPACE.karla.baseline;
+    }
     if (mark && unfold) placeMasthead(pose, mark, layout, unfold);
     frame.current = { ...pose, type, entry: intro.current, progress, alpha, wash, unfold, mark };
   }, -3);

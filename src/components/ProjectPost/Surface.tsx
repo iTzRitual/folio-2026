@@ -241,7 +241,7 @@ export function Surface({ group, plates, vertical }: ProjectSurfaceProps) {
       flight.sheet?.closest("dialog")?.removeAttribute("data-live");
     }
     const dialog = flight.variant === "D" && !reduced && flight.sheet?.closest("dialog");
-    const reading = dialog && dialog.open ? dialog : null;
+    const reading = dialog && (dialog.open || dialog.dataset.state === "preparing") ? dialog : null;
     if (reading?.dataset.state === "reading" && !flight.live && flight.available && plane) {
       flight.live = true;
       flight.wash = flight.progress = flight.opacity = 1;
@@ -257,7 +257,7 @@ export function Surface({ group, plates, vertical }: ProjectSurfaceProps) {
       flight.reader.joined = true;
     }
     plane?.layout(joined ? reading : null, flight, size.width, size.height, unit);
-    const article = plane?.print(flight.live && flight.ink > 0 ? reading : null, flight.reader.fold);
+    const article = plane?.print(flight.live && (flight.ink > 0 || flight.reader.arriving) ? reading : null, flight.reader.fold);
     if (!flight.live || !plane || !flight.sheet) return;
     if (article && reading) {
       flight.background = article.sync(camera, size.width, size.height, delta, sweep.runRef.current, flight);

@@ -18,6 +18,7 @@ export type ProjectSurfaceProps = {
 export type ReaderView = {
   project: number;
   joined: boolean;
+  arriving: boolean;
   wash: number;
   progress: number;
   fold: { value: number };
@@ -28,6 +29,8 @@ export type ReaderView = {
 
 export type ProjectPost = {
   reader: ReaderView;
+  prepareEntry: () => "waiting" | "ready" | undefined;
+  loaded: () => void;
   setLayout?: (layout: DetailsLayout) => void;
   index: number;
   active: () => boolean;
