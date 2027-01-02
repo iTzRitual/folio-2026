@@ -79,7 +79,7 @@ function overlay(sources: Strip[]) {
       }`,
     depthTest: false, depthWrite: false, toneMapped: false, transparent: true,
   }));
-  const material = sources[0].material;
+  let material = sources[0].material;
   const uniforms = {
     uPageBounds: { value: new Vector4() },
     uUnfold: { value: 0 },
@@ -91,7 +91,7 @@ function overlay(sources: Strip[]) {
   };
   background.frustumCulled = false;
   scene.add(background);
-  const pages = sources.map(source => {
+  function createPage(source: Strip) {
     const page = new Mesh(source.geometry, new ShaderMaterial({
       vertexShader: projection(source.material.vertexShader),
       fragmentShader: source.material.fragmentShader,
@@ -104,7 +104,8 @@ function overlay(sources: Strip[]) {
     page.frustumCulled = false;
     scene.add(page);
     return page;
-  });
+  }
+  const pages = sources.map(createPage);
   const quote = location.pathname.startsWith("/lab/case") || new URLSearchParams(location.search).get("reveal") === "quote";
   const samples = (quote ? [false, true] : [false]).map(illuminate =>
     readingMaterial(material.uniforms.uPoster.value, uniforms.uCurlFoldY, illuminate).material);
@@ -120,7 +121,23 @@ function overlay(sources: Strip[]) {
   let lastStyle = "";
   let articleTop = 0;
   return {
-    scene, sources, material,
+    scene,
+    get sources() { return sources; },
+    get material() { return material; },
+    select(next: Strip[]) {
+      if (next[0].geometry !== sources[0].geometry || material.vertexShader !== next[0].material.vertexShader ||
+        material.fragmentShader !== next[0].material.fragmentShader) return false;
+      for (const source of sources) source.material.visible = true;
+      sources = next;
+      material = sources[0].material;
+      for (let i = 0; i < next.length; i++) {
+        if (!pages[i]) pages.push(createPage(next[i]));
+        else Object.assign(pages[i].material.uniforms, next[i].material.uniforms, uniforms);
+      }
+      for (let i = next.length; i < pages.length; i++) pages[i].visible = false;
+      lastStyle = "";
+      return true;
+    },
     layout(dialog: HTMLDialogElement | null, flight: Flight, width: number, height: number, unit: number) {
       if (!dialog) {
         lastStyle = "";
@@ -159,7 +176,7 @@ function overlay(sources: Strip[]) {
       background.visible = !flight.reader.joined;
       background.material.uniforms.paper.value.set(flight.background);
       background.material.uniforms.wash.value = flight.wash;
-      for (let i = 0; i < pages.length; i++) {
+      for (let i = 0; i < sources.length; i++) {
         const page = pages[i];
         page.matrix.copy(sources[i].matrixWorld);
         page.matrixWorldNeedsUpdate = true;
@@ -228,10 +245,13 @@ export function Surface({ group, plates, vertical }: ProjectSurfaceProps) {
     }
     if (layer.current?.material !== film.material && (flight.available || flight.live)) {
       const previous = layer.current;
-      layer.current = overlay(nodes.slice(first, first + count) as Strip[]);
-      flight.reader.prepare = layer.current.scene;
-      gl.compile(layer.current.scene, camera);
-      previous?.dispose();
+      const next = nodes.slice(first, first + count) as Strip[];
+      if (!previous?.select(next)) {
+        layer.current = overlay(next);
+        flight.reader.prepare = layer.current.scene;
+        gl.compile(layer.current.scene, camera);
+        previous?.dispose();
+      }
     }
     const plane = layer.current;
     const unit = 2 * (camera.position.z - CONFIG.scene.DETAILS_GROUP_Z) / (camera.projectionMatrix.elements[5] * size.height);

@@ -23,6 +23,7 @@ uniform float time;
 uniform float direction;
 uniform float anchor;
 uniform bool fromTop;
+uniform bool incoming;
 uniform vec3 paper;
 varying vec2 point;
 
@@ -30,7 +31,7 @@ void main() {
   vec2 p = point;
   #ifdef ROLL
     float rest = 1. - time;
-    float t = 1. - rest * rest * rest * (1. + 2.55 * time);
+    float t = 1. - rest * rest * rest * rest;
     float sweep = 4. * t * (1. - t);
     float y = direction > 0. ? p.y : 1. - p.y;
     float x = 2. * p.x - 1.;
@@ -62,7 +63,7 @@ void main() {
     p = fromTop ? vec2(axis.y, 1. - axis.x) : axis;
     float shade = min(1., sweep * 2.) * (1. - smoothstep(.009, .036, abs(distanceToEdge)));
   #endif
-  vec3 colour = distanceToEdge < 0. ? texture2D(current, p).rgb : texture2D(previous, p).rgb;
+  vec3 colour = distanceToEdge < 0. ? (incoming ? texture2D(current, p).rgb : paper) : texture2D(previous, p).rgb;
   gl_FragColor = vec4(mix(colour, paper, shade), 1.);
 }
 `;
@@ -72,7 +73,7 @@ function createOverlay(mode: Kind) {
     vertexShader, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false,
     defines: mode === "roll" ? { ROLL: 1 } : {},
     uniforms: {
-      time: { value: 0 }, previous: { value: null }, current: { value: null },
+      time: { value: 0 }, incoming: { value: false }, previous: { value: null }, current: { value: null },
       rect: { value: new Vector4() }, direction: { value: 1 }, fromTop: { value: false },
       anchor: { value: 0 }, paper: { value: new Color() },
     },
@@ -131,15 +132,17 @@ function plate(gl: WebGLRenderer, { dialog, button }: Selection, mode: Kind, mes
       if (interrupted || !dialog.open || dialog.dataset.state !== "reading") return false;
       if (width !== gl.domElement.width || height !== gl.domElement.height) return false;
       const frame = Math.min(delta * 1000, POST_MOTION.maxFrameMs);
-      if (time.value === 0 && waiting < POST_MOTION.turn.wait) {
+      const selected = button.hasAttribute("aria-current");
+      if (mode === "wipe" && time.value === 0 && waiting < POST_MOTION.turn.wait) {
         const cover = dialog.querySelector<HTMLImageElement>("[data-post-screen] img");
-        if (!button.hasAttribute("aria-current") || !cover?.complete) waiting += frame;
+        if (!selected || !cover?.complete) waiting += frame;
         else elapsed += frame;
       } else elapsed += frame;
       time.value = elapsed / POST_MOTION.turn[mode].duration;
       if (time.value >= 1) return false;
       if (time.value >= POST_MOTION.turn[mode].copy) dialog.removeAttribute("data-turning");
-      gl.copyFramebufferToTexture(current, origin);
+      uniforms.incoming.value = selected;
+      if (selected) gl.copyFramebufferToTexture(current, origin);
       const clear = gl.autoClear;
       try {
         gl.autoClear = false;
@@ -201,6 +204,7 @@ export function createIndexTurn(mode: Kind): IndexTurn {
       cancel();
       if (!request.dialog.open || request.dialog.dataset.state !== "reading") return;
       page = plate(gl, request, mode, mesh);
+      if (mode === "roll") page?.paint(camera, POST_MOTION.turn.roll.launch / 1000);
       request.change();
     },
     cancel() {

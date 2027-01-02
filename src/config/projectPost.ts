@@ -11,7 +11,7 @@ export const POST_MOTION = {
   arrival: { filmWait: 550, duration: 490, name: [0, .85], menu: [.48, .85], media: [.28, .9], copy: [.45, 1] },
   maxFrameMs: 50,
   turn: {
-    roll: { duration: 620, copy: .42 },
+    roll: { duration: 465, copy: .22, launch: 16 },
     wipe: { duration: 455, copy: .64 },
     wait: 180,
   },
