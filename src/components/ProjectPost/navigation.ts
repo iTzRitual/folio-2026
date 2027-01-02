@@ -74,7 +74,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
       dialog.style.removeProperty("--ink");
       dialog.style.removeProperty("--settle");
       const style = new URLSearchParams(location.search).get("reader");
-      dialog.dataset.reader = style === "F" || style === "G" ? style : "E";
+      dialog.dataset.reader = style === "F" || style === "G" || style === "H" ? style : "E";
       dialog.toggleAttribute("data-reveal", new URLSearchParams(location.search).get("reveal") === "1");
       dialog.showModal();
       dialog.scrollTop = 0;
@@ -128,7 +128,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
       if (variant === "D") {
         const query = new URLSearchParams(location.search);
         const style = query.get("reader");
-        if (style === "E" || style === "F" || style === "G") path.searchParams.set("reader", style);
+        if (style && ["E", "F", "G", "H"].includes(style)) path.searchParams.set("reader", style);
         if (query.get("reveal") === "1") path.searchParams.set("reveal", "1");
       }
       history.pushState({ fromRail: slug }, "", path);

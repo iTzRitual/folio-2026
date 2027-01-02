@@ -19,6 +19,7 @@ const readers = [
   { id: "E", title: "Jak na głównej" },
   { id: "F", title: "Kolumna" },
   { id: "G", title: "Mały podpis" },
+  { id: "H", title: "Indeks" },
 ] as const;
 
 function select(group: "reader" | "variant" | "reveal", value: string) {

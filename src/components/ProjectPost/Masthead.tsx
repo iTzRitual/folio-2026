@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef } from "react";
-import { headerContent, heroContent } from "@/data/content";
+import { headerContent, heroContent, projectsData } from "@/data/content";
 import { useTheme } from "@/context/ThemeContext";
 import { readClock } from "@/lib/portfolioClock";
 import { FlightContext } from "./Surface";
@@ -35,7 +35,33 @@ export function BackMark() {
   </svg>]</span>;
 }
 
-export function Masthead({ back }: { back: () => void }) {
+interface NavigationProps {
+  active: string;
+  select: (slug: string) => void;
+}
+
+function ProjectIndex({ active, select }: NavigationProps) {
+  const index = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const node = index.current!;
+    const center = () => {
+      if (node.scrollWidth <= node.clientWidth) return;
+      const current = node.querySelector<HTMLElement>('[aria-current="page"]')!;
+      node.scrollLeft = current.offsetLeft - (node.clientWidth - current.offsetWidth) / 2;
+    };
+    const observer = new ResizeObserver(center);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [active]);
+  return <nav ref={index} aria-label="Featured Projects" className={styles.projectIndex} data-post-index="">
+    {projectsData.map(({ slug, title }) => <button key={slug} type="button" onClick={() => select(slug)}
+      aria-controls="reading-column" aria-current={active === slug ? "page" : undefined} data-project={slug}>
+      <span>{title}</span>
+    </button>)}
+  </nav>;
+}
+
+export function Masthead({ back, active, select }: NavigationProps & { back: () => void }) {
   const { theme, setTheme } = useTheme();
   const { actions } = useContext(FlightContext)!.reader;
   const register = (key: string) => (node: HTMLElement | null) => {
@@ -60,7 +86,9 @@ export function Masthead({ back }: { back: () => void }) {
           <path d="M2.5 2.5 13.5 13.5M13.5 2.5 2.5 13.5" stroke="currentColor" strokeWidth="1.8" />
         </svg>]</span>
         <span className={styles.returnLabel}><BackMark />Projects</span>
+        <span className={styles.shortBack}>[ BACK ]</span>
       </button>
+      <ProjectIndex active={active} select={select} />
     </div>
   </>;
 }

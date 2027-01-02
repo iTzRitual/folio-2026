@@ -113,7 +113,7 @@ export function createReadingSheet(dialog: HTMLDialogElement, fold: { value: num
         previousHeight = height;
         previousWidth = width;
         dirty = false;
-        const nodes = article.querySelectorAll<HTMLElement>("[data-post-title], [data-post-credit], h2, p, figcaption, figure img, figure video");
+        const nodes = article.querySelectorAll<HTMLElement>("[data-post-title], [data-post-credit], [data-preview] img, h2, p, figcaption, figure img, figure video");
         for (const node of nodes) {
           const box = node.getBoundingClientRect();
           blocks.set(node, { lines: [], start: box.top + scroll, end: box.bottom + scroll });

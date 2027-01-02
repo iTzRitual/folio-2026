@@ -16,6 +16,7 @@ type Props = { variant: PostVariant; story: Story; base: string; children: React
 
 export function ProjectReader({ variant, story, base, children }: Props) {
   const [flight] = useState(createFlight);
+  const [picked, setPicked] = useState(story.slug);
   const dialog = useRef<HTMLDialogElement>(null);
   const route = useRef<ReturnType<typeof navigation> | null>(null);
   const slug = story.slug;
@@ -50,9 +51,9 @@ export function ProjectReader({ variant, story, base, children }: Props) {
   const back = useCallback(() => route.current?.back(), []);
   return <FlightContext.Provider value={flight}>
     <ProjectPostContext.Provider value={post}>{children}</ProjectPostContext.Provider>
-    <dialog ref={dialog} data-post="" data-variant={variant} aria-labelledby="post-heading" data-lenis-prevent=""
+    <dialog ref={dialog} data-post="" data-variant={variant} aria-labelledby="post-heading" data-lenis-prevent="" onClose={() => setPicked(slug)}
       className={styles.page} style={{ "--page-width": HERO_SAFE_WIDTH_CSS } as CSSProperties}>
-      <Article variant={variant} story={story} back={back} />
+      <Article variant={variant} story={story} back={back} active={picked} select={setPicked} />
     </dialog>
   </FlightContext.Provider>;
 }

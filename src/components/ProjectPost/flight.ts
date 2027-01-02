@@ -114,7 +114,7 @@ export function createFlight() {
       const shot = element("[data-post-screen]");
       if (variant === "D" && frame.top) dialog.style.setProperty("--sheet-top", frame.top + "px");
       const rect = shot.getBoundingClientRect();
-      const deep = returning && rect.bottom < innerHeight * .15;
+      const deep = returning && (rect.bottom < innerHeight * .15 || shot.hasAttribute("data-preview"));
       frame.origin = null;
       if (deep) {
         const middle = innerHeight / 2;

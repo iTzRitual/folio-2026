@@ -29,24 +29,24 @@ function Contents({ story }: { story: Story }) {
   </nav>;
 }
 
-function Preview({ story }: { story: Story }) {
+function Preview({ story, preview }: { story: Story; preview: boolean }) {
   const flight = useContext(FlightContext)!;
-  return <div className={styles.screen} data-post-screen="">
-    <Picture shot={story.cover} />
-    <button type="button" aria-label="Pause preview" onClick={event => {
+  return <div className={styles.screen} data-post-screen="" data-preview={preview || undefined}>
+    <Picture key={story.slug} shot={story.cover} priority={preview} />
+    {!preview && <button type="button" aria-label={flight.paused ? "Resume preview" : "Pause preview"} onClick={event => {
       event.currentTarget.setAttribute("aria-label", flight.togglePreview() ? "Resume preview" : "Pause preview");
-    }} />
+    }} />}
   </div>;
 }
 
-export function Opening({ story, variant }: { story: Story; variant: PostVariant }) {
+export function Opening({ story, variant, preview }: { story: Story; variant: PostVariant; preview: boolean }) {
   return <header className={styles.opening}>
     <div className={styles.heading}>
-      <h1 id="post-heading"><span data-post-title="">{story.title}</span></h1>
+      <h1 id="post-heading" aria-live="polite"><span data-post-title="">{story.title}</span></h1>
       <p><span data-post-credit="">{story.subtitle}</span></p>
     </div>
     {story.intro && <div className={styles.intro}>{story.intro}</div>}
-    <Preview story={story} />
+    <Preview story={story} preview={preview} />
     {variant === "C" && <Contents story={story} />}
   </header>;
 }

@@ -143,7 +143,7 @@ function overlay(source: Strip) {
       background.material.uniforms.wash.value = flight.wash;
       page.matrix.copy(source.matrixWorld);
       page.matrixWorldNeedsUpdate = true;
-      page.visible = bounds.top < height && bounds.bottom > 0 && flight.opacity > 0;
+      page.visible = flight.inView && flight.opacity > 0;
       uniforms.uPageBounds.value.set(2 * bounds.left / width - 1, 1 - 2 * bounds.top / height,
         2 * bounds.width / width, -2 * bounds.height / height);
       uniforms.uUnfold.value = flight.progress;
@@ -225,7 +225,7 @@ export function Surface({ group, mesh, vertical }: ProjectSurfaceProps) {
       flight.background = article.sync(camera, size.width, size.height, clock.elapsedTime, sweep.runRef.current, flight);
     }
     const rect = flight.origin ?? flight.sheet.getBoundingClientRect();
-    flight.inView = rect.top < size.height && rect.bottom > 0;
+    flight.inView = rect.top < size.height && rect.bottom > 0 && (flight.progress < 1 || !flight.sheet.hasAttribute("data-preview"));
     flight.sheet.toggleAttribute("data-loop", !!plane.material.uniforms.uPlay.value);
     plane.sync(flight, rect, size.width, size.height);
   }, .75);
