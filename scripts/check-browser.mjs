@@ -126,7 +126,8 @@ try {
   const desktop = process.argv.includes("--desktop");
   const model = process.argv.includes("--model");
   const layout = process.argv.includes("--layout");
-  const profiling = process.argv.includes("--profile");
+  const mobileProfile = process.argv.includes("--profile-mobile");
+  const profiling = mobileProfile || process.argv.includes("--profile");
   const nullGame = process.argv.includes("--null");
   const nullDock = process.argv.includes("--null-dock");
   const nullProfile = process.argv.includes("--profile-null");
@@ -188,6 +189,9 @@ try {
   } else if (loops) {
     const { checkLoopBrowser } = await import("./check-loop-browser.mjs");
     console.log(await checkLoopBrowser(devtools, sessionId, url, path.join(root, "plans/browser-regressions/loops", process.env.LOOP_FRAMES ? "frames" : "checks")));
+  } else if (mobileProfile) {
+    const { profileMobile } = await import("./profile-mobile.mjs");
+    await profileMobile(devtools, base);
   } else if (profiling) {
     const { profilePortfolioBrowser } = await import("./profile-portfolio-browser.mjs");
     console.log(await profilePortfolioBrowser(devtools, sessionId, base, path.join(root, "plans/production-profile"), root));

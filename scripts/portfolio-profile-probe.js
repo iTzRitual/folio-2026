@@ -111,7 +111,7 @@
   const media = () => [...videos].map(video => ({ paused: video.paused, src: video.getAttribute("src"), readyState: video.readyState, width: video.videoWidth, height: video.videoHeight }));
   const registrationBalance = () => [...listeners.values()].filter(listener => !listener.once && !listener.signal).length;
   const frame = now => {
-    if (phase && lastFrame !== null) phase.frames.push({ interval: now - lastFrame, draws, compute, editor, targetBinds });
+    if (phase && lastFrame !== null) phase.frames.push({ interval: now - lastFrame, y: scrollY, draws, compute, editor, targetBinds });
     lastFrame = phase ? now : null;
     draws = compute = editor = targetBinds = 0;
     requestAnimationFrame(frame);
