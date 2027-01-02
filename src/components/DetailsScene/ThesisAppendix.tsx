@@ -10,6 +10,7 @@ import { thesisAppendix } from "@/data/content";
 import { LINK_ARROW_URL, useColorTexture } from "@/hooks/useColorTexture";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { applyCurlShader } from "@/lib/detailsCurl";
+import { portraitDesk } from "@/lib/mobileComposition";
 import { AppendixMotion, appendixBounds } from "@/lib/appendixMotion";
 import type { Publication } from "@/lib/qualificationsLayout";
 import { ControllerFilm } from "../ControllerFilm";
@@ -37,7 +38,7 @@ function filmShader(shader: WebGLProgramParametersWithUniforms, radius: { value:
 }
 
 export function ThesisAppendix({ layout, ready, delay }: { layout: Layout; ready: boolean; delay: number }) {
-    const { pxTo3DWidth: unit, pxTo3DHeight: vertical } = useHeroLayout();
+    const { pxTo3DWidth: unit, pxTo3DHeight: vertical, size: viewport } = useHeroLayout();
     const { x, y, width, size, labelWidth, expanded, drop, note, noteSize } = layout;
     const reduce = usePrefersReducedMotion();
     const poster = useColorTexture(project.preview);
@@ -56,7 +57,9 @@ export function ThesisAppendix({ layout, ready, delay }: { layout: Layout; ready
     const active = expand && intent !== null;
     const elapsed = useRef(0);
     const motion = useRef(new AppendixMotion());
+    const mobile = portraitDesk(viewport.width, viewport.height);
     const onVideo = useCallback((clip: HTMLVideoElement) => {
+        if (mobile) clip.preload = "auto";
         const texture = new VideoTexture(clip);
         texture.colorSpace = SRGBColorSpace;
         movie.current = texture;
@@ -64,7 +67,7 @@ export function ThesisAppendix({ layout, ready, delay }: { layout: Layout; ready
             movie.current = null;
             texture.dispose();
         };
-    }, []);
+    }, [mobile]);
 
     useEffect(() => {
         if (!active) return;

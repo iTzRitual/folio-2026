@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useThree } from "@react-three/fiber";
+import { useContext, useEffect, useMemo, useRef } from "react";
 import { CanvasTexture, MathUtils, SRGBColorSpace, type MeshBasicMaterial } from "three";
 import { CONFIG } from "@/config/constants";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
+import { ScenePreparationContext } from "@/context/ScenePreparationContext";
+import { portraitDesk } from "@/lib/mobileComposition";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { applyCurlShader } from "@/lib/detailsCurl";
 import type { DetailsLayout } from "@/lib/detailsLayout";
@@ -48,10 +51,26 @@ export function CourseSculpture({ item, ready }: { item: Sculpture; ready: boole
     const material = useRef<MeshBasicMaterial>(null);
     const state = useRef({ x: -1, y: -1, tap: false, pulse: C.TAP as number, elapsed: 0, turn: 0 });
     const surface = useMemo(() => createSurface(item.image), [item.image]);
+    const gl = useThree(state => state.gl);
+    const preparation = useContext(ScenePreparationContext);
+    const mobile = portraitDesk(size.width, size.height);
     useEffect(() => {
-        surface.load().catch(() => {});
-        return () => surface.map.dispose();
-    }, [surface]);
+        let cancelled = false;
+        const pending = mobile ? preparation?.pending : undefined;
+        pending?.add(surface);
+        void surface.load().then(() => {
+            if (cancelled || !pending) return;
+            surface.paint(0);
+            gl.initTexture(surface.map);
+        }, () => {}).catch(error => preparation?.fail(error)).finally(() => {
+            if (!cancelled) pending?.delete(surface);
+        });
+        return () => {
+            cancelled = true;
+            pending?.delete(surface);
+            surface.map.dispose();
+        };
+    }, [surface, gl, preparation, mobile]);
 
     useEffect(() => {
         if (!ready || reduced) return;
