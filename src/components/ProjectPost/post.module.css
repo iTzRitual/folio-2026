@@ -347,7 +347,9 @@
 
 .prose a { text-decoration: underline; text-underline-offset: .15em; }
 
-.prose [data-sequence] > div {
+.prose [data-clip] { position: relative; }
+
+.prose [data-basic] {
   display: flex;
   align-items: center;
   gap: 1.25em;
@@ -355,13 +357,13 @@
   margin-top: .4em;
 }
 
-.prose [data-sequence] button {
+.prose [data-basic] button {
   min-height: 44px;
   min-width: 4.4em;
   text-align: left;
 }
 
-.prose [data-sequence] input {
+.prose [data-basic] input {
   flex: 1;
   min-width: 0;
   height: 44px;
@@ -782,6 +784,13 @@
     background: var(--bg);
   }
   .page[data-reader="H"][data-live] .byline { background: transparent; }
+  .page[data-reader="H"]:not([data-live]) .byline::before {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--name-inset)) calc(-1 * var(--brand-x)) 0;
+    z-index: -1;
+    background: var(--bg);
+  }
   .page[data-reader="H"] .projectIndex {
     flex-direction: row;
     overflow-x: auto;

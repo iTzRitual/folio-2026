@@ -53,6 +53,7 @@ export function printFilm(node: HTMLVideoElement): Print[] {
   const { top, left, width, height } = node.getBoundingClientRect();
   const map = new VideoTexture(node);
   map.colorSpace = SRGBColorSpace;
+  map.needsUpdate = true;
   return [{ map, top, left, width, height, radius: parseFloat(getComputedStyle(node).borderTopLeftRadius) }];
 }
 

@@ -8,6 +8,8 @@ Edit [folio2026.tsx](./stories/folio2026.tsx) to change the article in all four 
 - `<Sequence src={path} poster={image} caption={caption} />` adds a silent clip with playback controls.
 - A chapter's optional `image` and `portrait` supply the contents thumbnails. The chapter body can use different media.
 
+Compare the inline player on [the skull transition](/lab/case/folio-2026?reader=H&player=C). Keys 1–3 switch between controls over the film, a time ruler and a filmstrip. H hides or restores the switcher. Focus the timeline and use the arrow keys to step through individual frames. The comparison only replaces the controls for `passage.mp4` in the lab. Its 112 frames at 30 fps and the twelve thumbnails in `passage-strip.webp` belong to this cut.
+
 Open [the reader comparison](/lab/case?reader=H) and use 1, 2, 3 or 4 before opening Folio 2026. E keeps the original signature, F aligns it with the article and G puts a smaller signature across from the Projects link. H aligns the article with a compact signature. The chevron and the name are one button to return to the gallery. The active project shifts right in the list or up in the horizontal phone layout. Projects without stories open an in-place preview using the poster and caption from `projectsData`. Escape and browser history return to the same project in the gallery.
 
 All four views bend the text and media together. Pick [Curl](/projects/folio-2026?reader=H) for just the bend, [Reveal](/projects/folio-2026?reader=H&reveal=1) for the line masks from the home page, or [Quote](/projects/folio-2026?reader=H&reveal=quote) to light up existing text as it moves into view.

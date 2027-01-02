@@ -12,9 +12,9 @@ import { applyColumnType } from "./typography";
 import type { PostVariant, Story } from "./types";
 import styles from "./post.module.css";
 
-type Props = { variant: PostVariant; story: Story; base: string; children: ReactNode };
+type Props = { variant: PostVariant; story: Story; base: string; children: ReactNode; tools?: ReactNode };
 
-export function ProjectReader({ variant, story, base, children }: Props) {
+export function ProjectReader({ variant, story, base, children, tools }: Props) {
   const [flight] = useState(createFlight);
   const [picked, setPicked] = useState(story.slug);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -54,6 +54,7 @@ export function ProjectReader({ variant, story, base, children }: Props) {
     <dialog ref={dialog} data-post="" data-variant={variant} aria-labelledby="post-heading" data-lenis-prevent="" onClose={() => setPicked(slug)}
       className={styles.page} style={{ "--page-width": HERO_SAFE_WIDTH_CSS } as CSSProperties}>
       <Article variant={variant} story={story} back={back} active={picked} select={setPicked} />
+      {picked === slug && tools}
     </dialog>
   </FlightContext.Provider>;
 }

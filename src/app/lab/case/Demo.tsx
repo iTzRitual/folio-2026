@@ -6,6 +6,7 @@ import type { Story } from "@/components/ProjectPost/types";
 import { WorkPreviewContext } from "@/context/WorkPreviewContext";
 import bar from "@/components/FolioStudies/Frames/switcher.module.css";
 import Home from "../../page";
+import { PlayerPicker, PlayerStudy, players } from "./Player";
 import styles from "./demo.module.css";
 
 const modes = [
@@ -28,12 +29,12 @@ const effects = [
   { value: "quote", label: "Quote", title: "Podświetlanie liter przy przewijaniu" },
 ] as const;
 
-function select(group: "reader" | "variant" | "reveal", value: string) {
+function select(group: "reader" | "variant" | "reveal" | "player", value: string) {
   const url = new URL(location.href);
   if (group === "reader") url.searchParams.delete("variant");
   if (value) url.searchParams.set(group, value);
   else url.searchParams.delete(group);
-  history.replaceState(null, "", url);
+  history.replaceState(history.state, "", url);
   window.dispatchEvent(new Event("post-variant"));
 }
 
@@ -82,10 +83,14 @@ export function Demo({ story }: { story: Story }) {
   const params = new URLSearchParams(query);
   const variant = modes.find(item => item.id === params.get("variant")?.toUpperCase());
   const reader = readers.find(item => item.id === params.get("reader"));
+  const player = reader?.id === "H" ? players.find(item => item.id === params.get("player")) : undefined;
   return <WorkPreviewContext.Provider value="D">
-    <ProjectReader variant={reader ? "D" : variant?.id ?? "D"} story={story} base="/lab/case">
-      <Home />
-      <Switcher current={reader ?? variant ?? readers[0]} reveal={params.get("reveal") ?? ""} />
-    </ProjectReader>
+    <PlayerStudy mode={player?.id}>
+      <ProjectReader variant={reader ? "D" : variant?.id ?? "D"} story={story} base="/lab/case"
+        tools={player && <PlayerPicker mode={player.id} select={id => select("player", id)} />}>
+        <Home />
+        <Switcher current={reader ?? variant ?? readers[0]} reveal={params.get("reveal") ?? ""} />
+      </ProjectReader>
+    </PlayerStudy>
   </WorkPreviewContext.Provider>;
 }
