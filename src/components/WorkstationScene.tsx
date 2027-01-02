@@ -237,8 +237,6 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const panelHost = useRef<HTMLDivElement>(null);
   const keyboardFocus = useRef<DesktopFocus | null>(null);
   const returnBridgeRef = useRef<DesktopReturn | null>(null);
-  const [portfolioShortcut] = useState(() => process.env.NODE_ENV === "development" &&
-    typeof window !== "undefined" && new URLSearchParams(location.search).get("wayfinding") === "portfolio");
   const readerReturn = useRef<{ section: ReadingDestination; keyboard: boolean } | null>(null);
   const returningFromReader = useRef(false);
   const previousRevealRef = useRef<number | null>(null);
@@ -1753,7 +1751,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     <group>
       {portrait && <MonitorFocus framing={framing} onFocus={focusMonitor} desktopHost={desktopHost} />}
       {journey?.contact && journey.visit && <Wayfinding room={surfaceGroupRef} framing={framing}
-        onPortfolio={portfolioShortcut ? returnToPortfolio : undefined} />}
+        onPortfolio={returnToPortfolio} />}
       {journey?.contact && <RecordCollection room={surfaceGroupRef} framing={framing} portrait={portrait} gaming={gaming} />}
       {journey?.contact && <SpeakerControls room={surfaceGroupRef} framing={framing} contact={journey.contact} />}
       <SceneHints room={surfaceGroupRef} portrait={portrait} />
