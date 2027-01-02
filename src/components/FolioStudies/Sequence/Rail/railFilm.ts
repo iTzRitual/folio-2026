@@ -1,5 +1,6 @@
 import { MathUtils, PlaneGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, Vector4, type Texture } from "three";
 import { CONFIG } from "@/config/constants";
+import type { ProjectPost } from "@/context/WorkPreviewContext";
 import { coastRail, curvedRail, RAIL, railModes, type RailMode } from "@/config/studyRail";
 import { curlUniforms } from "@/lib/detailsCurl";
 import { sweepUniforms } from "@/lib/themeSweep";
@@ -131,13 +132,14 @@ export function railFilm(vertical?: VerticalPlayback) {
     }
   }
 
-  function render(mode: RailMode, motion: Pick<Transport, "speed" | "bend" | "focusX" | "focusY" | "position" | "active">, dt: number, reduced: boolean, finish: number, compact = false, play?: (i: number) => boolean) {
+  function render(mode: RailMode, motion: Pick<Transport, "speed" | "bend" | "focusX" | "focusY" | "position" | "active">, dt: number, reduced: boolean, finish: number, compact = false, post?: ProjectPost | null) {
     if (style !== mode) resize(mode);
     common.uFinish.value = finish;
     if (mode === "invert") common.uMix.value = inversion.update(motion.speed, dt, reduced);
     common.uSpeed.value = motion.bend;
     common.uAim.value.set(motion.focusX, motion.focusY);
     const coast = coastRail(mode);
+    const reading = post?.active() ? post.index : -1;
     const { edge: start, fade } = RAIL.arc;
     if (playing && (reduced || Math.abs(railOffset(playing.index, motion.position, reel.length)) >= fade)) stopVideo();
     for (const { i, uniforms, sample, base, framing } of items) {
@@ -164,7 +166,7 @@ export function railFilm(vertical?: VerticalPlayback) {
             continue;
           }
           let player = loops.get(i);
-          const keep = vertical ? vertical.keep[i] : spine.visible(offset) && (!compact || motion.active === i);
+          const keep = i === reading || (vertical ? vertical.keep[i] : spine.visible(offset) && (!compact || motion.active === i));
           if (reduced || !keep) {
             player?.dispose();
             loops.delete(i);
@@ -172,13 +174,13 @@ export function railFilm(vertical?: VerticalPlayback) {
             uniforms.uLoop.value = poster;
             continue;
           }
-          const hot = vertical ? vertical.visible[i] : mode === "finite" ? spine.inView(i) : Math.abs(offset) < settings.endLoop;
+          const hot = i === reading || (vertical ? vertical.visible[i] : mode === "finite" ? spine.inView(i) : Math.abs(offset) < settings.endLoop);
           const start = mode === "finite" ? hot : !still && Math.abs(offset) < settings.startLoop;
           if (!player && poster && start) {
             player = clip(i, poster, 0, 0, sample.motion?.src);
             loops.set(i, player);
           }
-          player?.hold(!hot || play?.(i) === false);
+          player?.hold(!hot || post?.play(i) === false);
           if (player && hot) {
             uniforms.uLoop.value = player.sample(Math.min(dt, RAIL.motion.maxDt));
             if (framing && sample.motion) {

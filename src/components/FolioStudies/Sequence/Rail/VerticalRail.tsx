@@ -126,7 +126,7 @@ export function VerticalRail(props: FeaturedProjectsProps) {
     if (projectIndex && size.width === innerWidth && size.height === innerHeight) {
       projectIndex.publish(enabled ? motion.active : -1);
     }
-    if (!gate.current.visible) {
+    if (!gate.current.visible && !post?.active()) {
       if (node.visible) film.stop();
       node.visible = false;
       return;
@@ -152,7 +152,7 @@ export function VerticalRail(props: FeaturedProjectsProps) {
       }
     }
     if (enabled && bar && (!captions || mirrors.current)) lastFold.current = topEdge;
-    film.render(featuredRail.mode, motion, dt, reduced, featuredRail.treatment, false, post?.play);
+    film.render(featuredRail.mode, motion, dt, reduced, featuredRail.treatment, false, post);
     for (let i = 0; i < stack.items.length; i++) {
       if (!node.children[i].visible) continue;
       for (let j = 0; j < stack.items[i].length; j++) {

@@ -183,7 +183,9 @@ export function Surface({ group, mesh, vertical }: ProjectSurfaceProps) {
     flight.reader.joined = false;
     const node = group.current?.children[mesh];
     const film = (vertical ? node?.children[0] : node) as Strip | undefined;
-    flight.available = !!(group.current?.visible && node?.visible && film?.material.uniforms.uPoster.value);
+    const ready = !!film?.material.uniforms.uPoster.value;
+    flight.available = ready && (flight.live || !!(group.current?.visible && node?.visible));
+    flight.sheet?.toggleAttribute("data-waiting", !ready);
     if (!film) {
       layer.current?.scene.removeFromParent();
       layer.current?.print(null, flight.reader.fold);

@@ -172,7 +172,7 @@
   object-fit: cover;
 }
 
-.page[data-live] .screen:not([data-preview]) img { opacity: 0; }
+.page[data-live] .screen:not([data-preview], [data-waiting]) img { opacity: 0; }
 
 .screen button {
   display: none;

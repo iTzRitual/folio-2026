@@ -84,7 +84,7 @@ export function Rail(props: FeaturedProjectsProps & {
   useFrame((_, dt) => {
     const node = pictures.current;
     if (!node) return;
-    if (!gate.current.visible) {
+    if (!gate.current.visible && !post?.active()) {
       if (node.visible) {
         if (floating) coast.suspend();
         else motion.clear();
@@ -95,7 +95,7 @@ export function Rail(props: FeaturedProjectsProps & {
       return;
     }
     node.visible = true;
-    film.render(mode, motion, dt, reduced, treatment, grid.compact || inputMode === "coarse", post?.play);
+    film.render(mode, motion, dt, reduced, treatment, grid.compact || inputMode === "coarse", post);
     const cutoff = mode === "fold" ? 2.5 : curvedRail(mode) ? 2.1 : .55 + viewport.width / (2 * grid.step * unit);
     for (let i = 0; i < node.children.length; i++) {
       const { uOffset, uPoster } = film.items[i].uniforms;
