@@ -128,7 +128,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     rightX,
   } = useHeroLayout();
   const { revealProgressRef, loopProgressRef, loopVariant } = useHeroTransition();
-  const passage = useFolioStudy()?.passage;
+  const { passage, studioEntry } = useFolioStudy() ?? {};
   const { scrollVelocityRef, scrollSpeedRef } = useSceneMotion();
   const { camera, gl, scene, size, invalidate } = useThree();
   if (!(camera instanceof THREE.PerspectiveCamera)) {
@@ -490,12 +490,12 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       const surface = surfaceGroupRef.current;
       const crt = crtScreenRef.current;
       const page = pageGroupRef.current;
-      const portrait = page?.getObjectByName("BioPortrait");
-      if (portrait && !capture.ready) {
+      const bioPortrait = page?.getObjectByName("BioPortrait");
+      if (bioPortrait && !capture.ready) {
         capturePendingRef.current = true;
         invalidate();
       }
-      if (!capture.ready || !wallpaperSettled.current || !surface || !crt || !page || !portrait) {
+      if (!capture.ready || !wallpaperSettled.current || !surface || !crt || !page || !bioPortrait) {
         cancel = scheduleWork(prepareDesktop);
         return;
       }
@@ -514,7 +514,8 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
               surface.visible = true;
               surface.scale.setScalar(1);
               surface.position.y = 0;
-              cameraPath.sample(settings.sceneFraming.maxZoomOut, camera.position, cameraTarget);
+              if (portrait) frameMobileMonitor(camera, cameraTarget, planeWidth);
+              else cameraPath.sample(settings.sceneFraming.maxZoomOut, camera.position, cameraTarget);
               camera.lookAt(cameraTarget);
               draw();
               readyRef.current = true;
@@ -536,7 +537,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
         invalidate();
       };
       cancel = warmWorkstation({
-        gl, camera, world: scene, surface: null, portfolio: { desktop: crt.desktopScene, page, portrait },
+        gl, camera, world: scene, surface: null, portfolio: { desktop: crt.desktopScene, page, portrait: bioPortrait },
         progress: fraction => onProgress?.(0.85 + fraction * 0.1),
         complete: finish, fail: onFailure,
       });
@@ -563,7 +564,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       cancel();
       previewRef.current = null;
     };
-  }, [capture, gl, camera, scene, readyRef, previewRef, pageGroupRef, surfaceGroupRef, cameraPath, cameraTarget, settings.sceneFraming.maxZoomOut, size.height, size.width, desktop, onProgress, onFailure, invalidate, gaming]);
+  }, [capture, gl, camera, scene, readyRef, previewRef, pageGroupRef, surfaceGroupRef, cameraPath, cameraTarget, settings.sceneFraming.maxZoomOut, size.height, size.width, desktop, portrait, planeWidth, onProgress, onFailure, invalidate, gaming]);
 
   const syncOverlayRoot = useCallback((root: HTMLElement | null) => {
     if (hiddenOverlayRoot.current === root) return;
@@ -951,7 +952,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     const breakpoint = CONFIG.workstation.RETURN_BRIDGE_REVEAL_BREAKPOINT;
     const switchedLayout = previousPortrait.current !== portrait;
     previousPortrait.current = portrait;
-    if (portrait && reveal < SLEEP_AT && !waitingForMonitor.current) {
+    if (portrait && reveal < SLEEP_AT && !waitingForMonitor.current && !studioEntry?.pending && !passage?.motion.covered) {
       monitorState.power = false;
       waitingForMonitor.current = true;
     } else if (waitingForMonitor.current && (!portrait || reveal >= WAKE_AT)) {
@@ -1115,8 +1116,9 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       view.copy(camera, false);
     }
     const deskReveal = returningFromReader.current ? 0 : reveal;
+    const cameraDelta = passage?.motion.automatic ? 0 : delta;
     if (handheld) {
-      if (!prefersReducedMotion && lens.zoom < 1) lens.time += Math.min(delta, .08);
+      if (!prefersReducedMotion && lens.zoom < 1) lens.time += Math.min(cameraDelta, .08);
       const focus = returningFromReader.current ? 1 :
         lens.zoom * THREE.MathUtils.smoothstep(reveal, CONFIG.mobile.PHONE.LOWER_START, CONFIG.mobile.DESK.INTERACTION_START);
       frameMobileMonitor(view, cameraTarget, planeWidth, focus, prefersReducedMotion ? 0 : lens.time);
@@ -1127,7 +1129,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     view.up.set(0, 1, 0);
     view.lookAt(cameraTarget);
     applyPointerCamera(pointerCamera, view, cameraTarget, settings.pointerCamera,
-      deskReveal * (1 - returning), scrollSpeedRef.current, gaming.session ? 0 : delta,
+      deskReveal * (1 - returning), scrollSpeedRef.current, gaming.session ? 0 : cameraDelta,
       inputMode === "fine" && !portrait && !prefersReducedMotion);
     feed?.frameDesk(view, handheld ? lens.zoom : 0);
     const monitorZoom = returningFromReader.current ? 1 : lens.zoom;
@@ -1144,7 +1146,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       }
       journey.contact.exitView = returning > 0 ? loopView : null;
     }
-    journey?.frame(view, crtFrame, settings, planeWidth, portrait, delta);
+    journey?.frame(view, crtFrame, settings, planeWidth, portrait, cameraDelta);
     if (returning > 0 && loopVariant) {
       loopView.frame(loopVariant, prefersReducedMotion ? 0 : returning, planeWidth / crtFrame.screenWidth);
     } else {

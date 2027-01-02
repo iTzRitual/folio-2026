@@ -59,7 +59,8 @@ export function Glass({ frame, reduced, signal }: GlassProps) {
   const head = useRef<Group>(null);
   const original = useRef<Mesh<BufferGeometry, ShaderMaterial>>(null);
   const study = useFolioStudy();
-  const Pieces = study?.device && mobileComposition(size.width, size.height, study.device).compact ? undefined : study?.passage?.Pieces;
+  const compact = study?.device && mobileComposition(size.width, size.height, study.device).compact;
+  const Pieces = compact && !study?.studioEntry ? undefined : study?.passage?.Pieces;
   const shader = useRef<ShaderMaterial>(null);
   const aim = useRef({ x: 0, y: 0, time: 0, active: false });
   const uniforms = useMemo(() => ({

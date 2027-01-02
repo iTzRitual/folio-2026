@@ -10,6 +10,7 @@ export type ReadingPlace = {
   height: number;
   y: number;
   active: number;
+  studio?: boolean;
 };
 
 const placeKey = "folio:reading";
@@ -23,11 +24,22 @@ function timeline({ height, layout }: ReadingPage) {
   return scrollTimeline(height, layout.overflow / height, false);
 }
 
+function studioStop(name: string) {
+  if (name === "desk" || name === "studio") return "desk";
+  if (name === "cv" || name === "contact") return "contact";
+}
+
+export function startsInStudio() {
+  if (typeof window === "undefined" || location.pathname !== "/") return false;
+  const place = restoredPlace();
+  return place ? !!place.studio : !!studioStop(location.hash.slice(1).toLowerCase());
+}
+
 export function linkPosition(page: ReadingPage, hash: string, project?: string) {
   const name = hash.slice(1).toLowerCase();
   if (name === "hero" || name === "top") return 0;
-  if (name === "desk" || name === "studio") return Math.round(timeline(page).desk);
-  if (name === "cv" || name === "contact") return Math.round(timeline(page).contact);
+  const stop = studioStop(name);
+  if (stop) return Math.round(timeline(page)[stop]);
   const section = name === "about" ? "bio" : anchors.find(({ key, slug }) => name === key || name === slug)?.key;
   if (!section) return;
   const index = section === "projects" ? projectsData.findIndex(item => item.slug === project) : -1;
@@ -45,7 +57,8 @@ export function resumePosition(place: ReadingPlace, current: ReadingPage, measur
 }
 
 export function entrySurface(page: ReadingPage, y: number) {
-  const { revealStart, reveal } = timeline(page);
+  const { revealStart, reveal, desk, loopStart } = timeline(page);
+  if (y >= desk - 1 && y <= loopStart) return "studio";
   return y > revealStart + reveal * CONFIG.workstation.BROWSER_REVEAL_START ? "scene" : "section";
 }
 
@@ -63,7 +76,8 @@ export function restoredPlace(): ReadingPlace | undefined {
 }
 
 export function rememberPlace(page: ReadingPage, active: number) {
-  const place: ReadingPlace = { url: location.href, width: page.width, height: page.height, y: window.scrollY, active };
+  const y = window.scrollY;
+  const place: ReadingPlace = { url: location.href, width: page.width, height: page.height, y, active, studio: entrySurface(page, y) === "studio" };
   try {
     sessionStorage.setItem(placeKey, JSON.stringify(place));
   } catch {

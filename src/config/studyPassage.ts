@@ -9,6 +9,7 @@ export type Edit = keyof typeof edits;
 export const PASSAGE = {
   reveal: {
     hold: .62,
+    automatic: { hold: .245, readyFrames: 1, dissolve: .12 },
     retreat: .29,
     open: .58,
     dissolve: .34,

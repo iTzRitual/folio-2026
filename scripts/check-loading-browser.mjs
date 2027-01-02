@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 function observeLoader() {
-  const sample = window.loadingSample = { values: [], positions: [], exit: 0, revealShaders: 0, earlyHero: false, painted: false, raster: false, cleared: false };
+  const sample = window.loadingSample = { values: [], positions: [], passage: [], exit: 0, revealShaders: 0, earlyHero: false, painted: false, raster: false, cleared: false };
   const webgl = WebGL2RenderingContext.prototype;
   const shaderSource = webgl.shaderSource;
   webgl.shaderSource = function(shader, source) {
@@ -11,6 +11,8 @@ function observeLoader() {
   function frame(now) {
     const strip = document.querySelector("[data-loader-count]");
     if (strip) {
+      const phase = document.querySelector('[data-passage="studio"]')?.dataset.state;
+      if (phase && sample.passage.at(-1) !== phase) sample.passage.push(phase);
       const digits = strip.querySelector("[data-loading-value]");
       const value = Number.parseInt(digits?.textContent, 10);
       const marker = strip.querySelector("[data-loading-marker]");
@@ -112,5 +114,36 @@ export async function checkLoadingBrowser(devtools, sessionId, base) {
       assert.equal(await evaluate("window.loadingSample.revealShaders"), revealShaders, "Entering the room reuses the prepared bio shader");
     }
   }
-  return "PASS: cold and repeat loaders advance to 100 and support immediate workstation entry with normal and reduced motion.";
+  for (const [hash, mobile, reduced] of [["", false, false], ["#studio", false, false], ["#desk", true, false], ["#cv", false, true]]) {
+    if (hash) {
+      await send("Page.navigate", { url: "about:blank" });
+      await wait("location.href === 'about:blank'");
+    }
+    const width = mobile ? 390 : 1360;
+    const height = mobile ? 844 : 850;
+    await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
+    await send("Emulation.setTouchEmulationEnabled", { enabled: mobile });
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" }] });
+    if (hash) await send("Page.navigate", { url: new URL("/" + hash, base).href });
+    else {
+      assert.equal(await evaluate("location.hash"), "");
+      await send("Page.reload");
+      await wait("performance.getEntriesByType('navigation')[0]?.type === 'reload'");
+    }
+    if (mobile && !reduced) {
+      await wait("window.loadingSample?.passage.includes('open')");
+      await send("Emulation.setDeviceMetricsOverride", { width: height, height: width, deviceScaleFactor: 1, mobile });
+    }
+    await wait(`window.loadingSample?.exit > 0 && document.documentElement.style.overflow !== "hidden" &&
+      document.querySelector('[data-passage="studio"]')?.dataset.state === "rest"`);
+    const { values, passage } = await evaluate("window.loadingSample");
+    assert.equal(values.at(-1), 100);
+    assert.deepEqual(passage.filter(phase => phase === "charge" || phase === "open"), reduced ? [] : ["charge", "open"]);
+    const offset = await evaluate(`(() => {
+      const spacer = document.querySelector("[data-record-distance]");
+      return scrollY - (spacer.offsetTop - innerHeight + (location.hash === "#cv" ? spacer.offsetHeight : 0));
+    })()`);
+    assert(Math.abs(offset) <= 1, `${hash || "Reload"} reached the requested scene without a gesture`);
+  }
+  return "PASS: cold and repeat loaders reach 100, linked studio visits play the skull transition and reduced motion lands directly.";
 }

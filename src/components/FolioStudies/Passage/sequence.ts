@@ -4,9 +4,47 @@ const timing = PASSAGE.reveal;
 export type Stop = keyof typeof PASSAGE.labels;
 type Phase = "rest" | "charge" | "open" | "joining" | "dissolve";
 
+export function studioEntry() {
+  let state: "waiting" | "armed" | "playing" | "done" = "waiting";
+  let complete: (() => void) | undefined;
+  let timer: ReturnType<typeof setTimeout>;
+
+  function arrive() {
+    clearTimeout(timer);
+    state = "done";
+    const done = complete;
+    complete = undefined;
+    done?.();
+    return true;
+  }
+
+  return {
+    get pending() { return state !== "done"; },
+    get playing() { return state === "playing"; },
+    play(done: () => void) {
+      if (state !== "waiting") return;
+      state = "armed";
+      complete = done;
+      timer = setTimeout(arrive, (timing.automatic.hold + PASSAGE.openingSeconds.eject + timing.timeout) * 1000);
+    },
+    begin(motion: ReturnType<typeof sequence>, ready: boolean) {
+      if (state !== "armed") return;
+      if (!ready || motion.phase !== "rest") return arrive();
+      state = "playing";
+      motion.begin(false, timing.automatic);
+    },
+    arrive,
+    dispose() {
+      clearTimeout(timer);
+      complete = undefined;
+    },
+  };
+}
+
 export function sequence(stop: Stop, openingSeconds: number = timing.open) {
   let phase: Phase = "rest";
   let charge = 0;
+  let pace: typeof timing | typeof timing.automatic = timing;
   let residual = 0;
   let amount = 0;
   let elapsed = 0;
@@ -19,8 +57,9 @@ export function sequence(stop: Stop, openingSeconds: number = timing.open) {
     play = false;
   }
 
-  function begin(skip = false) {
+  function begin(skip = false, profile: typeof pace = timing) {
     if (phase !== "rest") return;
+    pace = profile;
     residual = charge;
     charge = skip ? 1 : 0;
     amount = 0;
@@ -53,7 +92,7 @@ export function sequence(stop: Stop, openingSeconds: number = timing.open) {
         amount = Math.max(0, amount - dt / timing.retreat);
         break;
       case "charge":
-        charge = Math.min(1, charge + dt / timing.hold);
+        charge = Math.min(1, charge + dt / pace.hold);
         if (charge === 1) phase = "open";
         break;
       case "open":
@@ -67,13 +106,13 @@ export function sequence(stop: Stop, openingSeconds: number = timing.open) {
       case "joining":
         elapsed += dt;
         ready = arrived ? ready + 1 : 0;
-        if (ready >= timing.readyFrames || elapsed >= timing.timeout) {
+        if (ready >= pace.readyFrames || elapsed >= timing.timeout) {
           if (!arrived) play = false;
           phase = "dissolve";
         }
         break;
       case "dissolve":
-        amount = reduced ? 0 : Math.max(0, amount - dt / timing.dissolve);
+        amount = reduced ? 0 : Math.max(0, amount - dt / pace.dissolve);
         if (amount === 0) reset();
         break;
     }
@@ -88,6 +127,7 @@ export function sequence(stop: Stop, openingSeconds: number = timing.open) {
   return {
     begin, release, cancel, reset, step, enterRide,
     get phase() { return phase; },
+    get automatic() { return phase !== "rest" && pace === timing.automatic; },
     get charge() { return charge; },
     get tension() { return tension(); },
     get amount() { return amount; },

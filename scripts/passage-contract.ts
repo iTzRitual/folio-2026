@@ -1,10 +1,33 @@
 import assert from "node:assert/strict";
 import { PASSAGE } from "@/config/studyPassage";
-import { sequence, type Stop } from "@/components/FolioStudies/Passage/sequence";
+import { sequence, studioEntry, type Stop } from "@/components/FolioStudies/Passage/sequence";
 
 export function verifyPassage() {
   for (const fps of [20, 30, 60, 120]) {
     const dt = 1 / fps;
+    for (const ready of [true, false]) {
+      const entry = studioEntry();
+      const flow = sequence("studio", PASSAGE.openingSeconds.eject);
+      let visits = 0;
+      entry.begin(flow, ready);
+      assert.equal(flow.phase, "rest");
+      entry.play(() => { visits++; });
+      entry.begin(flow, ready);
+      assert.equal(flow.automatic, ready);
+      assert.equal(visits, ready ? 0 : 1);
+      for (let i = 0; i < fps * 3; i++) {
+        entry.begin(flow, ready);
+        flow.step(dt, false, entry.playing, visits === 1, entry.arrive);
+      }
+      assert.equal(visits, 1);
+      assert.equal(entry.pending, false);
+      assert.equal(flow.phase, "rest");
+      flow.begin();
+      for (let i = 0; i < Math.ceil(PASSAGE.reveal.automatic.hold * fps); i++) flow.step(dt, false, true, false, () => false);
+      assert.equal(flow.phase, "charge");
+      assert.equal(flow.automatic, false);
+      entry.dispose();
+    }
     for (const duration of Object.values(PASSAGE.openingSeconds)) {
       const flow = sequence("studio", duration);
       let jumps = 0;

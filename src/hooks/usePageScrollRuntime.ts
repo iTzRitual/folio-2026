@@ -51,9 +51,11 @@ export function usePageScrollRuntime({
   const projectCaptions = projectStops === "all";
   const device = study?.device;
   const projectIndex = study?.projectIndex;
+  const studioEntry = study?.studioEntry;
   const page = useRef<ReadingPage | null>(null);
   const position = useRef(0);
   const resume = useRef<{ url: string; y: number } | null>(null);
+  const enteringStudio = useRef(false);
   const loaded = useRef(false);
   const reading = useRef<{ page: ReadingPage; y: number } | null>(null);
   const restore = useRef<number | undefined>(undefined);
@@ -327,17 +329,43 @@ export function usePageScrollRuntime({
     };
   }, [enabled, removeLoader, prefersReducedMotion, loopEnabled, onLoopFrame, overflowViewports, contactHold]);
 
-  const preparePage = useCallback(() => {
-    const current = page.current;
-    const lease = loaderScrollLeaseRef.current;
-    if (!current || !lease || location.pathname !== "/") return;
-    const top = resume.current?.url === location.href ? resume.current.y
-      : linkPosition(current, location.hash, history.state?.returnToProject);
-    if (!top) return;
-    lease.update(top);
+  const positionLoader = useCallback((top: number) => {
+    loaderScrollLeaseRef.current?.update(top);
     if (Math.abs(window.scrollY - top) >= 1) window.scrollTo({ top, behavior: "instant" });
-    return entrySurface(current, top);
   }, []);
+
+  const openingPosition = useCallback((current: ReadingPage) => (
+    resume.current?.url === location.href ? resume.current.y
+      : linkPosition(current, location.hash, history.state?.returnToProject)
+  ), []);
+
+  const preparePage = useCallback(() => {
+    enteringStudio.current = false;
+    const current = page.current;
+    if (!current || !loaderScrollLeaseRef.current || location.pathname !== "/") return;
+    const top = openingPosition(current);
+    if (!top) return;
+    const surface = entrySurface(current, top);
+    if (surface === "studio" && studioEntry && !prefersReducedMotion) {
+      enteringStudio.current = true;
+      return;
+    }
+    positionLoader(top);
+    return surface === "studio" ? "scene" : surface;
+  }, [studioEntry, prefersReducedMotion, positionLoader, openingPosition]);
+
+  const finishOpening = useCallback((done: () => void) => {
+    if (!enteringStudio.current) {
+      studioEntry?.arrive();
+      return done();
+    }
+    const arrive = () => {
+      if (page.current && location.pathname === "/") positionLoader(openingPosition(page.current) ?? 0);
+      done();
+    };
+    if (studioEntry && !prefersReducedMotion) studioEntry.play(arrive);
+    else arrive();
+  }, [studioEntry, positionLoader, prefersReducedMotion, openingPosition]);
 
   useEffect(() => {
     if (!enabled || !removeLoader) return;
@@ -381,5 +409,5 @@ export function usePageScrollRuntime({
     };
   }, [enabled, removeLoader]);
 
-  return { lenisRef, overflowViewports, openSection, preparePage };
+  return { lenisRef, overflowViewports, openSection, preparePage, finishOpening };
 }

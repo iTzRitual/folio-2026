@@ -6,7 +6,9 @@ import { SPACE } from "@/config/studySpace";
 import { FolioStudyContext, type FolioStudy } from "@/context/FolioStudyContext";
 import type { StudioDevice } from "@/lib/mobileComposition";
 import { projectDirection } from "@/lib/projectGallery";
+import { startsInStudio } from "@/lib/readingEntry";
 import { Entrance } from "../Entrance";
+import { studioEntry } from "../Passage/sequence";
 import { PowerSpace } from "../Power";
 
 export const spaceHero = {
@@ -25,6 +27,9 @@ const projects = {
 export function SpaceOpening({ children, withProjects = false }: PropsWithChildren<{ withProjects?: boolean }>) {
   const clock = useRef(0);
   const projectIndex = useRef(-1);
+  const [arrival] = useState(() => withProjects && startsInStudio() &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches ? studioEntry() : undefined);
+  useLayoutEffect(() => arrival?.dispose, [arrival]);
   const [device, setDevice] = useState<StudioDevice>(() => {
     const lab = process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_FOLIO_STUDIES === "1";
     const query = lab && typeof window !== "undefined" ? new URLSearchParams(location.search) : null;
@@ -60,6 +65,7 @@ export function SpaceOpening({ children, withProjects = false }: PropsWithChildr
   const [direction] = useState(() => typeof window === "undefined" ? null : projectDirection(window.location.search));
   const study = useMemo<FolioStudy>(() => ({
     ...spaceHero,
+    studioEntry: arrival,
     device: withProjects ? device : undefined,
     projectIndex: withProjects ? {
       read: () => projectIndex.current,
@@ -72,6 +78,6 @@ export function SpaceOpening({ children, withProjects = false }: PropsWithChildr
       publish: value => { clock.current = value; },
       handoff: { first: SPACE.signal.open[1], last: SPACE.signal.open[1] },
     },
-  }), [withProjects, direction, device]);
+  }), [withProjects, direction, device, arrival]);
   return <FolioStudyContext.Provider value={study}>{children}</FolioStudyContext.Provider>;
 }

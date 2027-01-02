@@ -8,6 +8,7 @@ import { sceneStops } from "@/components/RecordContact/settleScroll";
 import { CONFIG } from "@/config/constants";
 import { PASSAGE as P } from "@/config/studyPassage";
 import { SPACE } from "@/config/studySpace";
+import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
@@ -42,6 +43,7 @@ export function Threshold({ frame, passage, compact, stacked }: Props) {
   const held = useRef(false);
   const touching = useRef(false);
   const reduced = usePrefersReducedMotion();
+  const entry = useFolioStudy()?.studioEntry;
   const preload = () => {
     if (destination === "ride") void loadSession().catch(() => {});
   };
@@ -58,11 +60,15 @@ export function Threshold({ frame, passage, compact, stacked }: Props) {
       event.preventDefault();
       event.stopImmediatePropagation();
     }, { ...settings, capture: true });
-    window.addEventListener("blur", motion.cancel, settings);
+    const interrupt = () => { if (!motion.automatic) motion.cancel(); };
+    window.addEventListener("blur", interrupt, settings);
     window.addEventListener("keydown", event => {
-      if (event.key === "Escape") motion.cancel();
+      if (event.key === "Escape") {
+        if (motion.automatic) motion.reset();
+        else motion.cancel();
+      }
     }, settings);
-    window.addEventListener("wheel", motion.cancel, { ...settings, passive: true });
+    window.addEventListener("wheel", interrupt, { ...settings, passive: true });
     return () => {
       signal.abort();
       motion.reset();
@@ -89,8 +95,11 @@ export function Threshold({ frame, passage, compact, stacked }: Props) {
       && loopProgressRef.current === 0 && !rootScrollLock.active && (compact || passage.ready());
     const arrived = revealProgressRef.current >= reveal.unlock;
     if (motion.phase === "rest") info.direct = false;
-    const instant = compact || reduced || info.direct;
-    motion.step(delta, instant, enabled, arrived, jump);
+    entry?.begin(motion, passage.ready());
+    const automatic = entry?.playing;
+    const instant = (compact && !motion.automatic) || reduced || info.direct;
+    motion.step(delta, instant, enabled || !!automatic, arrived, automatic ? entry.arrive : jump);
+    if (automatic && motion.phase === "rest") entry.arrive();
     const visible = enabled && !motion.covered;
     const away = f.progress >= threshold && !rootScrollLock.active && loopProgressRef.current === 0;
     if (hit.hidden === (visible || away)) hit.hidden = !(visible || away);

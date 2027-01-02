@@ -46,7 +46,7 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
   const study = useFolioStudy();
   const desktopStudy = study && !mobileComposition(size.width, size.height, study.device).compact ? study : undefined;
   const loopShader = desktopStudy?.loopShader;
-  const passage = desktopStudy?.passage;
+  const passage = desktopStudy || study?.studioEntry ? study?.passage : undefined;
   const sampling = useMemo(() => desktopStudy?.reading?.createSampling(), [desktopStudy]);
   const journey = useContext(SceneJourneyContext);
   const links = loopShader ? journey?.contact?.links : undefined;

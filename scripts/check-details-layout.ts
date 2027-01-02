@@ -98,7 +98,7 @@ const touchScreen = (width: number, height: number) => ({
     for (const hash of ["#desk", "#cv"]) {
         const y = linkPosition(page, hash)!;
         const place = { url: "/" + hash, width: page.width, height: page.height, y, active: -1 };
-        assert.equal(entrySurface(page, y), "scene");
+        assert.equal(entrySurface(page, y), "studio");
         assert.equal(resumePosition(place, page, touchScreen), y);
         const rotated = touchScreen(page.height, page.width);
         assert.ok(Math.abs(resumePosition(place, rotated, touchScreen) - linkPosition(rotated, hash)!) <= 1);
