@@ -139,7 +139,7 @@ export function railFilm(vertical?: VerticalPlayback) {
     common.uSpeed.value = motion.bend;
     common.uAim.value.set(motion.focusX, motion.focusY);
     const coast = coastRail(mode);
-    const reading = post?.active() ? post.index : -1;
+    const reading = post?.active() ? post.reader.project : -1;
     const { edge: start, fade } = RAIL.arc;
     if (playing && (reduced || Math.abs(railOffset(playing.index, motion.position, reel.length)) >= fade)) stopVideo();
     for (const { i, uniforms, sample, base, framing } of items) {
@@ -206,8 +206,9 @@ export function railFilm(vertical?: VerticalPlayback) {
     }
   }
 
-  const offsets = reel.map((_, i) => items.find(item => item.i === i)!.uniforms.uOffset);
-  return { geometry, items, render, load, stop, spine, offsets };
+  const plates = reel.map(({ plates }, i) => ({ start: items.findIndex(item => item.i === i), count: plates.length }));
+  const offsets = plates.map(({ start }) => items[start].uniforms.uOffset);
+  return { geometry, items, plates, render, load, stop, spine, offsets };
 }
 
 export type RailFilm = ReturnType<typeof railFilm>;

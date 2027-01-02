@@ -198,6 +198,18 @@ async function checkCenteredStory({ send, evaluate, wait }, base) {
     assert.ok(Math.abs(page.center - width / 2) <= 1);
     assert.ok(page.width > 0 && (mobile || page.width < width * .7));
     console.log(`PASS: Folio title matches Experience and Featured Projects at ${width} × ${height}.`);
+    const active = slug => `!!document.querySelector('[data-featured-project="${slug}"][data-active="true"]')`;
+    await wait(`document.querySelector('dialog[data-live] [data-post-title][data-printed]') && ${active("folio-2026")}`, "live Folio cover");
+    const slug = mobile ? "magscan" : "galactic-reborn";
+    await evaluate(`document.querySelector('[data-post-index] button[data-project="${slug}"]').click()`);
+    await wait(`document.querySelector('dialog[data-live] [data-post-screen][data-loop]') && ${active(slug)}`, "selected film ready on the rail");
+    const target = await evaluate("window.scrollY");
+    await evaluate(`document.querySelector('[data-post-signature]').click()`);
+    await wait(`!document.querySelector('dialog[data-post][open]') && ${active(slug)}`, "signature returns to the selected project");
+    await send("Page.captureScreenshot", { format: "png" });
+    assert.equal(await evaluate("window.scrollY"), target);
+    assert.ok(await evaluate(active(slug)));
+    console.log(`PASS: The reader returns to ${slug} at ${width} × ${height}.`);
   }
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
 }

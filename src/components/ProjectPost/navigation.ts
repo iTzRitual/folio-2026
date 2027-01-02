@@ -10,6 +10,7 @@ export function postHref(base: string, slug: string, variant: PostVariant) {
 }
 
 export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: string, variant: PostVariant, base: string) {
+  const selected = () => dialog.dataset.project ?? slug;
   const match = () => location.pathname.replace(/\/$/, "") === base + "/" + slug;
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const title = document.title;
@@ -66,7 +67,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
     frame.cancel();
     dialog.querySelector("[data-post-screen] button")?.setAttribute("aria-label", "Pause preview");
     dialog.close();
-    if (keyboard) document.querySelector<HTMLElement>('[data-featured-project="' + slug + '"]')?.focus({ preventScroll: true });
+    if (keyboard) document.querySelector<HTMLElement>('[data-featured-project="' + selected() + '"]')?.focus({ preventScroll: true });
     lock?.release();
     lock = undefined;
     document.title = title;
@@ -99,7 +100,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
     if (!dialog.open || dialog.dataset.state === "closing") return;
     stopReading();
     dialog.querySelectorAll("video").forEach(film => film.pause());
-    if (frame.phase === 1 && frame.live) frame.prepare(dialog, slug, variant, motion.matches, true);
+    if (frame.phase === 1 && frame.live) frame.prepare(dialog, selected(), variant, motion.matches, true);
     dialog.dataset.state = "closing";
     frame.run(0, finish);
   }
@@ -108,7 +109,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
     if (!dialog.open || dialog.dataset.state === "closing") return;
     if (enteredFromRail && history.state?.fromRail === slug) history.back();
     else {
-      if (base === "/projects") history.replaceState({ returnToProject: slug }, "", "/" + location.search + "#projects");
+      if (base === "/projects") history.replaceState({ returnToProject: selected() }, "", "/" + location.search + "#projects");
       else history.replaceState(null, "", base + location.search);
       hide();
     }
@@ -131,6 +132,10 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
   if (match()) show(true);
 
   return {
+    align(y: number) {
+      if (lock) lock.update(y);
+      else window.scrollTo({ top: y, behavior: "instant" });
+    },
     enter(focus: boolean) {
       if (dialog.open) return;
       keyboard = focus;

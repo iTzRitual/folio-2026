@@ -67,6 +67,7 @@ export function Rail(props: FeaturedProjectsProps & {
     if (!floating) return motion.update(scroll, dt, reduced);
     const remaining = mode === "finite" && lenis?.isScrolling === "smooth" ? lenis.targetScroll - lenis.animatedScroll : 0;
     const destination = remaining ? railExposure(distance + remaining, step, travel, mode) : scroll;
+    if (post?.covered() && motion.active !== post.reader.project) motion.align(post.reader.project, scroll);
     const active = post?.active() ? motion.active : coast.advance(scroll, dt, reduced, distance, stopped, destination);
     if (projectIndex && size.width === innerWidth && size.height === innerHeight) {
       projectIndex.publish(distance >= -1 && distance <= travel + 1 ? active : -1);
@@ -120,7 +121,7 @@ export function Rail(props: FeaturedProjectsProps & {
             </mesh>
           ))}
         </group>
-        {post && <post.Surface group={pictures} mesh={film.items.findIndex(item => item.i === post.index)} />}
+        {post && <post.Surface group={pictures} plates={film.plates} />}
         <Gesture gate={gate} grid={grid} motion={motion} spine={floating ? film.spine : undefined}
           coast={floating ? coast : undefined} />
         {floating ? <CoastTitles gate={gate} grid={grid} film={film} coast={coast} /> :

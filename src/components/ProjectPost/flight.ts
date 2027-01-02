@@ -60,7 +60,7 @@ function lift(source: HTMLElement | null, dest: HTMLElement, deep: boolean) {
   };
 }
 
-export function createFlight() {
+export function createFlight(project: number) {
   let draw: (phase: number) => void = () => {};
   let index: HTMLElement | null = null;
   let visibility = 1;
@@ -73,7 +73,7 @@ export function createFlight() {
   let complete = () => {};
   const frame = {
     reader: {
-      joined: false, wash: 0, progress: 0, prepare: null, mark: null, fold: { value: 0 },
+      project, joined: false, wash: 0, progress: 0, prepare: null, mark: null, fold: { value: 0 },
       actions: new Map<string, HTMLElement>(),
     } as ReaderView,
     pointer: null as Vector2 | null,
@@ -81,6 +81,10 @@ export function createFlight() {
     available: false,
     inView: false,
     paused: false,
+    select(index: number) {
+      frame.reader.project = index;
+      frame.paused = false;
+    },
     togglePreview() {
       frame.paused = !frame.paused;
       return frame.paused;
@@ -135,7 +139,7 @@ export function createFlight() {
       const shot = element("[data-post-screen]");
       if (variant === "D" && frame.top) dialog.style.setProperty("--sheet-top", frame.top + "px");
       const rect = shot.getBoundingClientRect();
-      const deep = returning && (rect.bottom < innerHeight * .15 || shot.hasAttribute("data-preview"));
+      const deep = returning && rect.bottom < innerHeight * .15;
       frame.origin = null;
       if (deep) {
         const middle = innerHeight / 2;

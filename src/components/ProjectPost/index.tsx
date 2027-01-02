@@ -3,6 +3,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ProjectPostContext, type ProjectPost } from "@/context/WorkPreviewContext";
 import { projectsData } from "@/data/content";
+import { readingTarget, type ReadingPage } from "@/lib/readingPosition";
 import { HERO_SAFE_WIDTH_CSS } from "@/lib/heroSafeZone";
 import { Article } from "./Article";
 import { createFlight } from "./flight";
@@ -15,7 +16,9 @@ import styles from "./post.module.css";
 type Props = { variant: PostVariant; story: Story; base: string; children: ReactNode; tools?: ReactNode };
 
 export function ProjectReader({ variant, story, base, children, tools }: Props) {
-  const [flight] = useState(createFlight);
+  const index = projectsData.findIndex(project => project.slug === story.slug);
+  const [flight] = useState(() => createFlight(index));
+  const page = useRef<ReadingPage | null>(null);
   const [picked, setPicked] = useState(story.slug);
   const dialog = useRef<HTMLDialogElement>(null);
   const route = useRef<ReturnType<typeof navigation> | null>(null);
@@ -30,20 +33,28 @@ export function ProjectReader({ variant, story, base, children, tools }: Props) 
   }, [flight, slug, variant, base]);
   const post = useMemo<ProjectPost>(() => {
     const href = postHref(base, slug, variant);
-    const index = projectsData.findIndex(project => project.slug === slug);
     const covered = () => flight.live && flight.wash === 1;
     return {
       index, covered, reader: flight.reader,
       setLayout: variant === "D" ? layout => {
+        page.current = { layout, width: innerWidth, height: innerHeight };
         if (dialog.current) applyColumnType(dialog.current, layout);
       } : undefined,
-      play: i => !covered() || (i === index && !flight.paused && flight.inView),
+      play: i => !covered() || (i === flight.reader.project && !flight.paused && flight.inView),
       active: () => flight.live,
       enter: keyboard => route.current?.enter(keyboard),
       href,
       Surface,
     };
-  }, [flight, base, variant, slug]);
+  }, [flight, base, variant, slug, index]);
+  useLayoutEffect(() => {
+    const project = projectsData.findIndex(item => item.slug === picked);
+    if (project < 0 || project === flight.reader.project) return;
+    flight.select(project);
+    if (dialog.current?.open && page.current) {
+      route.current?.align(readingTarget(page.current, "projects", 0, project));
+    }
+  }, [picked, flight]);
   useLayoutEffect(() => {
     const link = document.querySelector<HTMLAnchorElement>('[data-featured-project="' + slug + '"]');
     if (link) link.setAttribute("href", post.href);
@@ -51,7 +62,7 @@ export function ProjectReader({ variant, story, base, children, tools }: Props) 
   const back = useCallback(() => route.current?.back(), []);
   return <FlightContext.Provider value={flight}>
     <ProjectPostContext.Provider value={post}>{children}</ProjectPostContext.Provider>
-    <dialog ref={dialog} data-post="" data-variant={variant} aria-labelledby="post-heading" data-lenis-prevent="" onClose={() => setPicked(slug)}
+    <dialog ref={dialog} data-post="" data-project={picked} data-variant={variant} aria-labelledby="post-heading" data-lenis-prevent="" onClose={() => setPicked(slug)}
       className={styles.page} style={{ "--page-width": HERO_SAFE_WIDTH_CSS } as CSSProperties}>
       <Article variant={variant} story={story} back={back} active={picked} select={setPicked} />
       {picked === slug && tools}

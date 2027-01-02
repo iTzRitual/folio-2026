@@ -31,11 +31,11 @@ function Contents({ story }: { story: Story }) {
 
 function Preview({ story, preview }: { story: Story; preview: boolean }) {
   const flight = useContext(FlightContext)!;
-  return <div className={styles.screen} data-post-screen="" data-preview={preview || undefined}>
+  return <div className={styles.screen} data-post-screen="">
     <Picture key={story.slug} shot={story.cover} priority={preview} />
-    {!preview && <button type="button" aria-label={flight.paused ? "Resume preview" : "Pause preview"} onClick={event => {
+    <button key={"play-" + story.slug} type="button" aria-label="Pause preview" onClick={event => {
       event.currentTarget.setAttribute("aria-label", flight.togglePreview() ? "Resume preview" : "Pause preview");
-    }} />}
+    }} />
   </div>;
 }
 

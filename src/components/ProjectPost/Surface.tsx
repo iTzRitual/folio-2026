@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Color, Mesh, PlaneGeometry, Scene, ShaderMaterial, Vector4, type BufferGeometry, type Camera, type WebGLRenderer } from "three";
 import type { ProjectSurfaceProps } from "@/context/WorkPreviewContext";
+import { featuredRail, railModes } from "@/config/studyRail";
 import { POST_MOTION } from "@/config/projectPost";
 import { useTheme } from "@/context/ThemeContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
@@ -40,9 +41,11 @@ uniform float uReadCurl;
 void main() {
   followRail();
   vec2 start = gl_Position.xy / gl_Position.w;
-  vec2 finish = uPageBounds.xy + vec2(uv.x, 1. - uv.y) * uPageBounds.zw;
+  vec2 panel = position.xy * uPlate.zw + uPlate.xy;
+  vec2 at = vec2(.5 + panel.x / ${railModes[featuredRail.mode].aspect}, .5 - panel.y);
+  vec2 finish = uPageBounds.xy + at * uPageBounds.zw;
   vec2 clip = mix(start, finish, uUnfold);
-  clip.y += uBend * sin(3.14159265 * uv.x) * (.35 + uv.y);
+  clip.y += uBend * sin(3.14159265 * at.x) * (1.35 - at.y);
   float w = mix(gl_Position.w, 1., uUnfold);
   float fade = 1.;
   if (uReadCurl > 0.) {
@@ -60,7 +63,7 @@ void main() {
 `;
 }
 
-function overlay(source: Strip) {
+function overlay(sources: Strip[]) {
   const scene = new Scene();
   let paper: ReturnType<typeof createReadingSheet> | undefined;
   const background = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
@@ -76,9 +79,8 @@ function overlay(source: Strip) {
       }`,
     depthTest: false, depthWrite: false, toneMapped: false, transparent: true,
   }));
-  const material = source.material;
+  const material = sources[0].material;
   const uniforms = {
-    ...material.uniforms,
     uPageBounds: { value: new Vector4() },
     uUnfold: { value: 0 },
     uBend: { value: 0 },
@@ -87,23 +89,28 @@ function overlay(source: Strip) {
     uReadCurl: { value: 0 },
     uCurlFoldY: { value: 0 },
   };
-  const page = new Mesh(source.geometry, new ShaderMaterial({
-    vertexShader: projection(material.vertexShader),
-    fragmentShader: material.fragmentShader,
-    defines: material.defines,
-    uniforms,
-    depthTest: false, depthWrite: false, toneMapped: false, transparent: true,
-  }));
-  page.renderOrder = POST_MOTION.filmOrder;
-  page.matrixAutoUpdate = false;
-  background.frustumCulled = page.frustumCulled = false;
-  scene.add(background, page);
+  background.frustumCulled = false;
+  scene.add(background);
+  const pages = sources.map(source => {
+    const page = new Mesh(source.geometry, new ShaderMaterial({
+      vertexShader: projection(source.material.vertexShader),
+      fragmentShader: source.material.fragmentShader,
+      defines: source.material.defines,
+      uniforms: { ...source.material.uniforms, ...uniforms },
+      depthTest: false, depthWrite: false, toneMapped: false, transparent: true,
+    }));
+    page.renderOrder = POST_MOTION.filmOrder;
+    page.matrixAutoUpdate = false;
+    page.frustumCulled = false;
+    scene.add(page);
+    return page;
+  });
   const quote = location.pathname.startsWith("/lab/case") || new URLSearchParams(location.search).get("reveal") === "quote";
   const samples = (quote ? [false, true] : [false]).map(illuminate =>
     readingMaterial(material.uniforms.uPoster.value, uniforms.uCurlFoldY, illuminate).material);
   samples.push(wipeMaterial(uniforms.uCurlFoldY));
   for (const ink of samples) {
-    const sample = new Mesh(page.geometry, ink);
+    const sample = new Mesh(sources[0].geometry, ink);
     sample.visible = false;
     scene.add(sample);
   }
@@ -113,7 +120,7 @@ function overlay(source: Strip) {
   let lastStyle = "";
   let articleTop = 0;
   return {
-    scene, source, material,
+    scene, sources, material,
     layout(dialog: HTMLDialogElement | null, flight: Flight, width: number, height: number, unit: number) {
       if (!dialog) {
         lastStyle = "";
@@ -152,9 +159,12 @@ function overlay(source: Strip) {
       background.visible = !flight.reader.joined;
       background.material.uniforms.paper.value.set(flight.background);
       background.material.uniforms.wash.value = flight.wash;
-      page.matrix.copy(source.matrixWorld);
-      page.matrixWorldNeedsUpdate = true;
-      page.visible = flight.inView && flight.opacity > 0;
+      for (let i = 0; i < pages.length; i++) {
+        const page = pages[i];
+        page.matrix.copy(sources[i].matrixWorld);
+        page.matrixWorldNeedsUpdate = true;
+        page.visible = flight.inView && flight.opacity > 0 && !!sources[i].material.uniforms.uPoster.value;
+      }
       uniforms.uPageBounds.value.set(2 * bounds.left / width - 1, 1 - 2 * bounds.top / height,
         2 * bounds.width / width, -2 * bounds.height / height);
       uniforms.uUnfold.value = flight.progress;
@@ -167,16 +177,16 @@ function overlay(source: Strip) {
     dispose() {
       scene.removeFromParent();
       paper?.dispose();
-      material.visible = true;
+      for (const source of sources) source.material.visible = true;
       samples.forEach(ink => ink.dispose());
       background.geometry.dispose();
       background.material.dispose();
-      page.material.dispose();
+      for (const page of pages) page.material.dispose();
     },
   };
 }
 
-export function Surface({ group, mesh, vertical }: ProjectSurfaceProps) {
+export function Surface({ group, plates, vertical }: ProjectSurfaceProps) {
   const flight = useContext(FlightContext)!;
   const turn = useContext(IndexTurnContext);
   const pointer = useThree(state => state.pointer);
@@ -202,21 +212,26 @@ export function Surface({ group, mesh, vertical }: ProjectSurfaceProps) {
   useFrame(({ gl, camera, scene, size }, delta) => {
     flight.syncMenu();
     flight.reader.joined = false;
-    const node = group.current?.children[mesh];
-    const film = (vertical ? node?.children[0] : node) as Strip | undefined;
+    const index = flight.reader.project;
+    const { start, count } = plates[index];
+    const first = vertical ? 0 : start;
+    const node = vertical ? group.current?.children[index] : group.current?.children[first];
+    const nodes = vertical ? node?.children : group.current?.children;
+    const film = nodes?.[first] as Strip | undefined;
     const ready = !!film?.material.uniforms.uPoster.value;
     flight.available = ready && (flight.live || !!(group.current?.visible && node?.visible));
     flight.sheet?.toggleAttribute("data-waiting", !ready);
-    if (!film) {
+    if (!film || !nodes) {
       layer.current?.scene.removeFromParent();
       layer.current?.print(null, flight.reader.fold);
       return;
     }
     if (layer.current?.material !== film.material && (flight.available || flight.live)) {
-      layer.current?.dispose();
-      layer.current = overlay(film);
+      const previous = layer.current;
+      layer.current = overlay(nodes.slice(first, first + count) as Strip[]);
       flight.reader.prepare = layer.current.scene;
       gl.compile(layer.current.scene, camera);
+      previous?.dispose();
     }
     const plane = layer.current;
     const unit = 2 * (camera.position.z - CONFIG.scene.DETAILS_GROUP_Z) / (camera.projectionMatrix.elements[5] * size.height);
@@ -234,7 +249,7 @@ export function Surface({ group, mesh, vertical }: ProjectSurfaceProps) {
       flight.reader.progress = flight.reader.wash = 1;
       reading.setAttribute("data-live", "");
     }
-    film.material.visible = !flight.live;
+    if (plane) for (const source of plane.sources) source.material.visible = !flight.live;
     const joined = !!(reading && flight.live && plane);
     if (!joined) plane?.scene.removeFromParent();
     else {
@@ -248,7 +263,7 @@ export function Surface({ group, mesh, vertical }: ProjectSurfaceProps) {
       flight.background = article.sync(camera, size.width, size.height, delta, sweep.runRef.current, flight);
     }
     const rect = flight.origin ?? flight.sheet.getBoundingClientRect();
-    flight.inView = rect.top < size.height && rect.bottom > 0 && (flight.progress < 1 || !flight.sheet.hasAttribute("data-preview"));
+    flight.inView = rect.top < size.height && rect.bottom > 0;
     flight.sheet.toggleAttribute("data-loop", !!plane.material.uniforms.uPlay.value);
     plane.sync(flight, rect, size.width, size.height);
   }, .75);

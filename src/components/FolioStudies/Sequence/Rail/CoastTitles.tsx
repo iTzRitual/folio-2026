@@ -101,7 +101,7 @@ export function CoastTitles({ gate, grid, film, coast }: Props) {
       const width = captionSpan(widths[i], emSize, height, captions?.rows[i]);
       spine.caption(ranges[i], offsets[i].value, width, emSize, size.width * .5 / pixels, touch, i === active);
       const [at, , scale, alpha] = ranges[i].box;
-      const lifted = post?.index === i && post.active();
+      const lifted = post?.reader.project === i && post.active();
       if (post) node.children[i].visible = !lifted;
       if (captions && copy.current && mirrors.current) {
         const mirror = mirrors.current.children[i] as HTMLElement;

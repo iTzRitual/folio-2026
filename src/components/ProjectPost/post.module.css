@@ -172,7 +172,7 @@
   object-fit: cover;
 }
 
-.page[data-live] .screen:not([data-preview], [data-waiting]) img { opacity: 0; }
+.page[data-live] .screen:not([data-waiting]) img { opacity: 0; }
 
 .screen button {
   display: none;
@@ -663,8 +663,6 @@
   .page .close { font-size: clamp(15px, 3.75vw, 21px); }
 }
 
-.page[data-reader="H"] .screen[data-preview] { aspect-ratio: 16 / 10; }
-.screen[data-preview] img { border-radius: inherit; }
 
 .page[data-reader="H"] {
   --brand-size: clamp(18px, 1.9vw, 36px);

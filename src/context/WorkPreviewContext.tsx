@@ -11,11 +11,12 @@ export const useWorkVariant = () => useWorkPreview() ?? "D";
 
 export type ProjectSurfaceProps = {
   group: RefObject<Group | null>;
-  mesh: number;
+  plates: readonly { start: number; count: number }[];
   vertical?: boolean;
 };
 
 export type ReaderView = {
+  project: number;
   joined: boolean;
   wash: number;
   progress: number;

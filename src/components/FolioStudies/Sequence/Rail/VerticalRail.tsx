@@ -144,7 +144,7 @@ export function VerticalRail(props: FeaturedProjectsProps) {
       const show = end > topEdge - extra && start < floor + extra;
       stack.setVisibility(i, show && enabled, end > topEdge - extra - step && start < floor + extra + step);
       node.children[i].visible = title + (captions?.height ?? 0) + extra > topEdge && start < floor + extra;
-      if (post?.index === i) node.children[i].children[stack.items[i].length].visible = !post.active();
+      if (post) node.children[i].children[stack.items[i].length].visible = post.reader.project !== i || !post.active();
       const link = bar?.children[i] as HTMLAnchorElement | undefined;
       if (link && enabled && moved) {
         const mirror = mirrors.current?.children[i] as HTMLElement | undefined;
@@ -184,7 +184,7 @@ export function VerticalRail(props: FeaturedProjectsProps) {
             </group>
           ))}
         </group>
-        {post && <post.Surface group={strips} mesh={post.index} vertical />}
+        {post && <post.Surface group={strips} plates={film.plates} vertical />}
         <PortfolioHtml center>
           <div ref={links} data-project-controls="" data-vertical-rail="" role="group" aria-label={DETAILS_SECTION_HEADINGS.projects}
             data-folded="" className="relative pointer-events-none font-karla font-light text-transparent"
