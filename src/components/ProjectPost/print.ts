@@ -3,6 +3,7 @@ import { CanvasTexture, LinearFilter, SRGBColorSpace, VideoTexture } from "three
 export type Print = {
   map: CanvasTexture | VideoTexture;
   radius?: number;
+  padding?: number;
   left: number;
   top: number;
   width: number;
@@ -93,7 +94,7 @@ export function printText(element: HTMLElement, density: number): Print[] {
     pen.translate(pad, baseline);
     pen.scale(rect.width / metrics.width, 1);
     pen.fillText(value, 0, 0);
-    lines.push({ map: ink(pen.canvas), top: rect.top - pad, left: rect.left - pad, width, height });
+    lines.push({ map: ink(pen.canvas), top: rect.top - pad, left: rect.left - pad, width, height, padding: pad });
   }
   return lines;
 }

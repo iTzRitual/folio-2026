@@ -89,9 +89,10 @@ export function HeaderItem({
     if (action && hit.current && aligned.current !== action) {
       const box = hit.current.getBoundingClientRect();
       if (box.width) {
-        Object.assign(action.style, {
-          left: box.left + "px", top: box.top + "px", width: box.width + "px", height: box.height + "px",
-        });
+        action.style.setProperty("--hit-left", box.left + "px");
+        action.style.setProperty("--hit-top", box.top + "px");
+        action.style.setProperty("--hit-width", box.width + "px");
+        action.style.setProperty("--hit-height", box.height + "px");
         aligned.current = action;
       }
     } else if (!action) aligned.current = null;

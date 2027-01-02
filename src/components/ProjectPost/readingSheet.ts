@@ -5,22 +5,23 @@ import type { SweepRun } from "@/context/ThemeContext";
 import { applyCurlShader, curlUniforms } from "@/lib/detailsCurl";
 import { mixHex } from "@/lib/oklab";
 import { sweepCoord, sweepProgress, sweepUniforms } from "@/lib/themeSweep";
-import { readingReveal } from "../DetailsScene/ReadingReveal";
+import { createQuoteInk } from "../FolioStudies/Quote/ink";
+import { createLineWipe } from "./lineWipe";
 import type { Flight } from "./flight";
 import { printFilm, printImage, printText, type Print } from "./print";
 
-export function readingMaterial(map: Texture, fold: { value: number }, reveal: boolean) {
+export function readingMaterial(map: Texture, fold: { value: number }, quote: boolean) {
   const material = new MeshBasicMaterial({
     map, transparent: true, toneMapped: false, depthWrite: false, depthTest: false,
   });
-  const ink = reveal ? readingReveal.createInk() : null;
+  const ink = quote ? createQuoteInk("byline") : null;
   material.onBeforeCompile = shader => {
-    if (ink) ink.compile(shader);
-    else applyCurlShader(shader);
+    applyCurlShader(shader);
+    ink?.compile(shader);
     shader.uniforms.uCurlFoldY = fold;
     shader.uniforms.uCurlDim = { value: 0 };
   };
-  material.customProgramCacheKey = () => ink ? "article-reveal" : "article-fold";
+  material.customProgramCacheKey = () => ink ? "article-quote" : "article-fold";
   return { material, ink };
 }
 
@@ -45,18 +46,19 @@ function sheetGeometry(print: Print, unit: number) {
   return sheet;
 }
 
-function makeLine(print: Print, unit: number, fold: { value: number }, reveal: boolean) {
-  const width = print.width * unit;
-  const height = print.height * unit;
+function makeLine(print: Print, unit: number, fold: { value: number }, mode: string | undefined, row: number) {
   const geometry = sheetGeometry(print, unit);
-  const { material, ink } = readingMaterial(print.map, fold, reveal);
+  const { material, ink } = readingMaterial(print.map, fold, mode === "quote");
   const mesh = new Mesh(geometry, material);
   mesh.renderOrder = POST_MOTION.textOrder;
   mesh.frustumCulled = false;
-  const bounds = { minX: -width / 2, maxX: width / 2, minY: -height / 2, maxY: height / 2 };
+  const half = (print.width / 2 - (print.padding ?? 0)) * unit;
+  ink?.span(-half, half);
   return {
-    mesh, ink, bounds, height: print.height, y: print.top, since: -1,
+    mesh, ink, height: print.height, y: print.top,
+    wipe: mode === "block" ? createLineWipe(mesh, print, unit, fold, row) : null,
     dispose() {
+      this.wipe?.dispose();
       material.dispose();
       geometry.dispose();
       print.map.dispose();
@@ -67,7 +69,7 @@ function makeLine(print: Print, unit: number, fold: { value: number }, reveal: b
 export function createReadingSheet(dialog: HTMLDialogElement, fold: { value: number }) {
   const group = new Group();
   const article = dialog.querySelector("article")!;
-  const reveal = dialog.hasAttribute("data-reveal");
+  const reveal = dialog.dataset.reveal;
   const posters = new WeakMap<HTMLVideoElement, HTMLImageElement>();
   const blocks = new Map<HTMLElement, { lines: ReturnType<typeof makeLine>[]; start: number; end: number }>();
   let dirty = true;
@@ -170,7 +172,7 @@ export function createReadingSheet(dialog: HTMLDialogElement, fold: { value: num
             continue;
           }
           for (const item of items) {
-            const line = makeLine(item, unit, fold, reveal && !image && !title && !credit);
+            const line = makeLine(item, unit, fold, image || title || credit ? undefined : reveal, lines.length);
             line.y += scroll - flight.slide;
             line.mesh.position.set((item.left + item.width / 2 - width / 2) * unit, 0, z);
             lines.push(line);
@@ -190,10 +192,15 @@ export function createReadingSheet(dialog: HTMLDialogElement, fold: { value: num
               ? mixHex(sweep.from[role], sweep.to[role], sweepProgress(sweepUniforms.uSweepFront.value, uv))
               : sweep.to[role]);
           }
-          if (!line.ink) continue;
-          if (line.since < 0 && y < height * .935) line.since = initialized && rebuild ? now - 1 : now;
-          const elapsed = line.since < 0 ? 0 : now - line.since;
-          if (line.ink.expose(line.bounds, unit, false, heading, 0, elapsed)) line.ink = null;
+          if (line.ink) {
+            const [start, finish] = POST_MOTION.illuminate;
+            const position = (y + line.height / 2) / height;
+            line.ink.expose(Math.min(1, Math.max(0, (start - position) / (start - finish))));
+          }
+          if (line.wipe && line.wipe.update(now, y / height, sweep.to.textHint, initialized && rebuild)) {
+            line.wipe.dispose();
+            line.wipe = null;
+          }
         }
       }
       initialized = true;

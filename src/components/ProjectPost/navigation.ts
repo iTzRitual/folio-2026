@@ -11,7 +11,7 @@ export function postHref(base: string, slug: string, variant: PostVariant) {
 
 export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: string, variant: PostVariant, base: string) {
   const match = () => location.pathname.replace(/\/$/, "") === base + "/" + slug;
-  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const title = document.title;
   let lock: RootScrollLockLease | undefined;
   let keyboard = false;
@@ -42,7 +42,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
 
   function read() {
     dialog.dataset.state = "reading";
-    if (variant !== "D" || reader || reduced()) return;
+    if (variant !== "D" || reader || motion.matches) return;
     dialog.addEventListener("pointermove", point, { passive: true });
     reader = new Lenis({
       wrapper: dialog,
@@ -54,6 +54,12 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
     });
     dialog.addEventListener("keydown", interruptWheel);
     dialog.addEventListener("pointerdown", interruptWheel);
+  }
+
+  function syncMotion() {
+    if (!dialog.open || dialog.dataset.state !== "reading") return;
+    if (motion.matches) stopReading();
+    else read();
   }
 
   function finish() {
@@ -73,13 +79,16 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
       dialog.style.removeProperty("opacity");
       dialog.style.removeProperty("--ink");
       dialog.style.removeProperty("--settle");
-      const style = new URLSearchParams(location.search).get("reader");
+      const options = new URLSearchParams(location.search);
+      const style = options.get("reader");
+      const effect = options.get("reveal");
       dialog.dataset.reader = style === "F" || style === "G" || style === "H" ? style : "E";
-      dialog.toggleAttribute("data-reveal", new URLSearchParams(location.search).get("reveal") === "1");
+      if (effect === "1" || effect === "quote") dialog.dataset.reveal = effect === "quote" ? effect : "block";
+      else delete dialog.dataset.reveal;
       dialog.showModal();
       dialog.scrollTop = 0;
       dialog.focus({ preventScroll: true });
-      frame.prepare(dialog, slug, variant, instant || reduced(), false);
+      frame.prepare(dialog, slug, variant, instant || motion.matches, false);
     }
     dialog.dataset.state = "opening";
     document.title = dialog.querySelector("[data-post-title]")?.textContent + " · Natan Mokrzycki";
@@ -90,7 +99,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
     if (!dialog.open || dialog.dataset.state === "closing") return;
     stopReading();
     dialog.querySelectorAll("video").forEach(film => film.pause());
-    if (frame.phase === 1 && frame.live) frame.prepare(dialog, slug, variant, reduced(), true);
+    if (frame.phase === 1 && frame.live) frame.prepare(dialog, slug, variant, motion.matches, true);
     dialog.dataset.state = "closing";
     frame.run(0, finish);
   }
@@ -116,6 +125,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
   }
 
   dialog.addEventListener("cancel", cancel);
+  motion.addEventListener("change", syncMotion);
   window.addEventListener("popstate", route);
   if (match()) show(true);
 
@@ -129,7 +139,8 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
         const query = new URLSearchParams(location.search);
         const style = query.get("reader");
         if (style && ["E", "F", "G", "H"].includes(style)) path.searchParams.set("reader", style);
-        if (query.get("reveal") === "1") path.searchParams.set("reveal", "1");
+        const effect = query.get("reveal");
+        if (effect === "1" || effect === "quote") path.searchParams.set("reveal", effect);
       }
       history.pushState({ fromRail: slug }, "", path);
       show();
@@ -137,6 +148,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
     back,
     dispose() {
       dialog.removeEventListener("cancel", cancel);
+      motion.removeEventListener("change", syncMotion);
       window.removeEventListener("popstate", route);
       if (dialog.open) finish();
     },

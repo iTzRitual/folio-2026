@@ -617,6 +617,10 @@
 
 .page[data-live] .mast :is(button, a) {
   position: fixed;
+  left: var(--hit-left);
+  top: var(--hit-top);
+  width: var(--hit-width);
+  height: var(--hit-height);
   pointer-events: auto;
   padding: 0;
   min-height: 0;
@@ -784,7 +788,7 @@
   .page[data-reader="H"] {
     --brand-size: min(6.6vw, 5.2dvh);
     --brand-y: calc(var(--mast-height) + 1.5dvh);
-    --reading-top: calc(var(--brand-y) + var(--brand-size) + 78px);
+    --reading-top: calc(var(--brand-y) + var(--brand-size) + 52px + max(26px, 7.3dvh));
   }
   .page[data-reader="H"] .byline {
     right: var(--safe-x);
@@ -801,6 +805,7 @@
     width: 100vw;
     margin: 8px calc(-1 * var(--safe-x)) 0;
     padding: 0 7vw;
+    scroll-padding-inline: 7vw;
     gap: 2em;
     touch-action: pan-x;
     scrollbar-width: none;

@@ -22,6 +22,12 @@ const readers = [
   { id: "H", title: "Indeks" },
 ] as const;
 
+const effects = [
+  { value: "", label: "Curl", title: "Samo zagięcie" },
+  { value: "1", label: "Reveal", title: "Zasłonięcie i odsłonięcie wierszy" },
+  { value: "quote", label: "Quote", title: "Podświetlanie liter przy przewijaniu" },
+] as const;
+
 function select(group: "reader" | "variant" | "reveal", value: string) {
   const url = new URL(location.href);
   if (group === "reader") url.searchParams.delete("variant");
@@ -40,7 +46,7 @@ function subscribe(update: () => void) {
   };
 }
 
-function Switcher({ current, reveal }: { current: typeof modes[number] | typeof readers[number]; reveal: boolean }) {
+function Switcher({ current, reveal }: { current: typeof modes[number] | typeof readers[number]; reveal: string }) {
   const compare = readers.some(item => item.id === current.id);
   const options = compare ? readers : modes;
   const param = compare ? "reader" : "variant";
@@ -64,8 +70,10 @@ function Switcher({ current, reveal }: { current: typeof modes[number] | typeof 
       aria-label={id + " · " + title} title={title} aria-keyshortcuts={String(i + 1)}
       onClick={() => select(param, id)}>{id}</button>)}
     {!short && <span>{current.title}</span>}
-    {compare && <button type="button" aria-pressed={reveal} className={styles.reveal}
-      title="Animacja odsłaniania tekstu" onClick={() => select("reveal", reveal ? "" : "1")}>Reveal</button>}
+    {compare && <div role="group" aria-label="Animacja tekstu" className={styles.effects}>
+      {effects.map(({ value, label, title }) => <button key={label} type="button" aria-pressed={reveal === value}
+        title={title} onClick={() => select("reveal", value)}>{label}</button>)}
+    </div>}
   </nav>;
 }
 
@@ -77,7 +85,7 @@ export function Demo({ story }: { story: Story }) {
   return <WorkPreviewContext.Provider value="D">
     <ProjectReader variant={reader ? "D" : variant?.id ?? "D"} story={story} base="/lab/case">
       <Home />
-      <Switcher current={reader ?? variant ?? readers[0]} reveal={params.get("reveal") === "1"} />
+      <Switcher current={reader ?? variant ?? readers[0]} reveal={params.get("reveal") ?? ""} />
     </ProjectReader>
   </WorkPreviewContext.Provider>;
 }

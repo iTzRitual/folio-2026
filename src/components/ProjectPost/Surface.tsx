@@ -89,9 +89,9 @@ function overlay(source: Strip) {
   page.matrixAutoUpdate = false;
   background.frustumCulled = page.frustumCulled = false;
   scene.add(background, page);
-  const inks = new URLSearchParams(location.search).get("reveal") === "1" ? [false, true] : [false];
-  const samples = inks.map(reveal => {
-    const { material: ink } = readingMaterial(material.uniforms.uPoster.value, uniforms.uCurlFoldY, reveal);
+  const quote = location.pathname.startsWith("/lab/case") || new URLSearchParams(location.search).get("reveal") === "quote";
+  const samples = (quote ? [false, true] : [false]).map(illuminate => {
+    const { material: ink } = readingMaterial(material.uniforms.uPoster.value, uniforms.uCurlFoldY, illuminate);
     const sample = new Mesh(page.geometry, ink);
     sample.visible = false;
     scene.add(sample);

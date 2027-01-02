@@ -54,11 +54,15 @@ export function createQuoteInk(study: QuoteStudy | "byline") {
     ` + shader.fragmentShader.replace("#include <opaque_fragment>", ink);
   }
 
+  function span(left: number, right: number) {
+    line.x = left;
+    line.y = 1 / (right - left);
+  }
+
   function measure(mesh: LetterMesh, text: string) {
     const bounds = readTextBounds(mesh);
     if (!bounds) return;
-    line.x = bounds.minX;
-    line.y = 1 / (bounds.maxX - bounds.minX);
+    span(bounds.minX, bounds.maxX);
     const caret = mesh.textRenderInfo?.caretPositions;
     if (study !== "column" || !caret) return;
     spaces.setScalar(bounds.maxX + 1);
@@ -73,5 +77,5 @@ export function createQuoteInk(study: QuoteStudy | "byline") {
     line.z = progress;
   }
 
-  return { expose, measure, compile };
+  return { expose, measure, compile, span };
 }

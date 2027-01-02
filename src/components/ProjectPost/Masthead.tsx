@@ -1,9 +1,11 @@
-import { useContext, useEffect, useRef } from "react";
+import { useContext, useEffect, useRef, useSyncExternalStore } from "react";
 import { headerContent, heroContent, projectsData } from "@/data/content";
 import { useTheme } from "@/context/ThemeContext";
 import { readClock } from "@/lib/portfolioClock";
 import { FlightContext } from "./Surface";
 import styles from "./post.module.css";
+
+const noSubscription = () => () => {};
 
 function LocalTime() {
   const time = useRef<HTMLTimeElement>(null);
@@ -63,6 +65,7 @@ function ProjectIndex({ active, select }: NavigationProps) {
 
 export function Masthead({ back, active, select }: NavigationProps & { back: () => void }) {
   const { theme, setTheme } = useTheme();
+  const activeTheme = useSyncExternalStore(noSubscription, () => theme, () => null);
   const { actions } = useContext(FlightContext)!.reader;
   const register = (key: string) => (node: HTMLElement | null) => {
     if (node) actions.set(key, node);
@@ -74,7 +77,7 @@ export function Masthead({ back, active, select }: NavigationProps & { back: () 
       <div>
         {headerContent.themeOptions.map((option, i) => <span key={option}>
           {!!i && <span aria-hidden="true">{headerContent.themeSeparator}</span>}
-          <button ref={register(option)} type="button" aria-pressed={option === theme} onClick={() => setTheme(option)}>{option}</button>
+          <button ref={register(option)} type="button" aria-pressed={option === activeTheme} onClick={() => setTheme(option)}>{option}</button>
         </span>)}
       </div>
       <a ref={register(headerContent.contact.label)} href={headerContent.contact.href}>{headerContent.contact.label}</a>
