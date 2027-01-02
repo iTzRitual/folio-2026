@@ -9,6 +9,7 @@ export const POST_MOTION = {
     lift: 6,
   },
   maxFrameMs: 50,
+  turn: { roll: 580, wipe: 455, wait: 180, copy: .64 },
   reduced: 145,
   ink: [.44, .99],
   paper: [.015, .435],

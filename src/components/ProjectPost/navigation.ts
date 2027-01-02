@@ -144,6 +144,8 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
         if (effect === "1" || effect === "quote" || effect === "0") path.searchParams.set("reveal", effect);
         const player = query.get("player");
         if (base === "/lab/case" && player) path.searchParams.set("player", player);
+        const turn = query.get("turn");
+        if (base === "/lab/case" && (turn === "roll" || turn === "wipe")) path.searchParams.set("turn", turn);
       }
       history.pushState({ fromRail: slug }, "", path);
       show();

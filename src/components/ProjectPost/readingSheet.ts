@@ -120,6 +120,7 @@ export function createReadingSheet(dialog: HTMLDialogElement, fold: { value: num
       const unit = 2 * (camera.position.z - z) / (camera.projectionMatrix.elements[5] * height);
       const scroll = dialog.scrollTop;
       const reading = dialog.dataset.state === "reading";
+      const revealReady = reading && !dialog.hasAttribute("data-turning");
       const atEnd = scroll + height >= dialog.scrollHeight - 1;
       const rebuild = dirty || previousWidth !== width || previousHeight !== height;
       if (rebuild) {
@@ -212,7 +213,7 @@ export function createReadingSheet(dialog: HTMLDialogElement, fold: { value: num
             const [start, finish] = POST_MOTION.illuminate;
             line.ink.expose(Math.min(1, Math.max(0, (start - position) / (start - finish))));
           }
-          if (line.wipe?.update(delta, reading && (atEnd || position <= POST_MOTION.wipeAt), sweep.to.textHint)) {
+          if (line.wipe?.update(delta, revealReady && (atEnd || position <= POST_MOTION.wipeAt), sweep.to.textHint)) {
             line.wipe.dispose();
             line.wipe = null;
           }

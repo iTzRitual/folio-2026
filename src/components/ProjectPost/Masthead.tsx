@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useSyncExternalStore } from "react";
 import { headerContent, heroContent, projectsData } from "@/data/content";
 import { useTheme } from "@/context/ThemeContext";
 import { readClock } from "@/lib/portfolioClock";
-import { FlightContext } from "./Surface";
+import { FlightContext, IndexTurnContext } from "./Surface";
 import styles from "./post.module.css";
 
 const noSubscription = () => () => {};
@@ -43,6 +43,7 @@ interface NavigationProps {
 }
 
 function ProjectIndex({ active, select }: NavigationProps) {
+  const turn = useContext(IndexTurnContext);
   const index = useRef<HTMLElement>(null);
   useEffect(() => {
     const node = index.current!;
@@ -56,7 +57,13 @@ function ProjectIndex({ active, select }: NavigationProps) {
     return () => observer.disconnect();
   }, [active]);
   return <nav ref={index} aria-label="Featured Projects" className={styles.projectIndex} data-post-index="">
-    {projectsData.map(({ slug, title }) => <button key={slug} type="button" onClick={() => select(slug)}
+    {projectsData.map(({ slug, title }) => <button key={slug} type="button" onClick={event => {
+      if (turn && event.detail && active !== slug) turn.select(event.currentTarget, () => select(slug));
+      else {
+        turn?.cancel();
+        select(slug);
+      }
+    }}
       aria-controls="reading-column" aria-current={active === slug ? "page" : undefined} data-project={slug}>
       <span>{title}</span>
     </button>)}

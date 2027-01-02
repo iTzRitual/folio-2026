@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Color, Mesh, PlaneGeometry, Scene, ShaderMaterial, Vector4, type BufferGeometry } from "three";
+import { Color, Mesh, PlaneGeometry, Scene, ShaderMaterial, Vector4, type BufferGeometry, type Camera, type WebGLRenderer } from "three";
 import type { ProjectSurfaceProps } from "@/context/WorkPreviewContext";
 import { POST_MOTION } from "@/config/projectPost";
 import { useTheme } from "@/context/ThemeContext";
@@ -15,6 +15,14 @@ import { curlUniforms } from "@/lib/detailsCurl";
 import type { Flight } from "./flight";
 
 export const FlightContext = createContext<Flight | null>(null);
+
+export type IndexTurn = {
+  select: (button: HTMLButtonElement, change: () => void) => void;
+  render: (gl: WebGLRenderer, camera: Camera, delta: number) => void;
+  cancel: () => void;
+};
+
+export const IndexTurnContext = createContext<IndexTurn | null>(null);
 
 type Strip = Mesh<BufferGeometry, ShaderMaterial>;
 
@@ -170,10 +178,13 @@ function overlay(source: Strip) {
 
 export function Surface({ group, mesh, vertical }: ProjectSurfaceProps) {
   const flight = useContext(FlightContext)!;
+  const turn = useContext(IndexTurnContext);
   const pointer = useThree(state => state.pointer);
   const { sweep } = useTheme();
   const reduced = usePrefersReducedMotion();
   const layer = useRef<ReturnType<typeof overlay> | null>(null);
+
+  useEffect(() => turn?.cancel, [turn, reduced]);
 
   useEffect(() => {
     flight.pointer = pointer;
@@ -242,7 +253,11 @@ export function Surface({ group, mesh, vertical }: ProjectSurfaceProps) {
     plane.sync(flight, rect, size.width, size.height);
   }, .75);
 
-  useFrame(({ gl, camera }) => {
+  useFrame(({ gl, camera }, delta) => {
+    if (turn) {
+      if (flight.reader.joined) turn.render(gl, camera, delta);
+      else turn.cancel();
+    }
     const plane = layer.current;
     if (!flight.live || flight.reader.joined || !plane || !flight.sheet) return;
     const clear = gl.autoClear;

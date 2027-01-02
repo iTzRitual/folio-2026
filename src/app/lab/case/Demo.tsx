@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, useSyncExternalStore, useEffect } from "react";
+import { useState, useSyncExternalStore, useEffect, useMemo } from "react";
 import { ProjectReader } from "@/components/ProjectPost";
+import { IndexTurnContext } from "@/components/ProjectPost/Surface";
 import type { Story } from "@/components/ProjectPost/types";
 import { WorkPreviewContext } from "@/context/WorkPreviewContext";
 import bar from "@/components/FolioStudies/Frames/switcher.module.css";
 import Home from "../../page";
 import { PlayerPicker, PlayerStudy, players } from "./Player";
+import { createIndexTurn } from "./turn";
 import styles from "./demo.module.css";
 
 const modes = [
@@ -84,13 +86,19 @@ export function Demo({ story }: { story: Story }) {
   const variant = modes.find(item => item.id === params.get("variant")?.toUpperCase());
   const reader = readers.find(item => item.id === params.get("reader"));
   const player = reader?.id === "H" ? players.find(item => item.id === params.get("player")) : undefined;
+  const turn = useMemo(() => {
+    const motion = new URLSearchParams(query).get("turn");
+    return motion === "roll" || motion === "wipe" ? createIndexTurn(motion) : null;
+  }, [query]);
   return <WorkPreviewContext.Provider value="D">
-    <PlayerStudy mode={player?.id}>
-      <ProjectReader variant={reader ? "D" : variant?.id ?? "D"} story={story} base="/lab/case"
-        tools={player && <PlayerPicker mode={player.id} select={id => select("player", id)} />}>
-        <Home />
-        <Switcher current={reader ?? variant ?? readers[0]} reveal={params.get("reveal") ?? ""} />
-      </ProjectReader>
-    </PlayerStudy>
+    <IndexTurnContext value={reader?.id === "H" ? turn : null}>
+      <PlayerStudy mode={player?.id}>
+        <ProjectReader variant={reader ? "D" : variant?.id ?? "D"} story={story} base="/lab/case"
+          tools={player && <PlayerPicker mode={player.id} select={id => select("player", id)} />}>
+          <Home />
+          <Switcher current={reader ?? variant ?? readers[0]} reveal={params.get("reveal") ?? ""} />
+        </ProjectReader>
+      </PlayerStudy>
+    </IndexTurnContext>
   </WorkPreviewContext.Provider>;
 }
