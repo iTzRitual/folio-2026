@@ -1,4 +1,4 @@
-import { Group, Mesh, SRGBColorSpace, Vector2, type Object3D } from "three";
+import { Group, Mesh, SRGBColorSpace, Vector2, type Object3D, type Texture } from "three";
 import type { RecordPlayer } from "@/lib/recordPlayer";
 import { catalogue, featuredRecord, shelfLayout, type Album } from "./catalogue";
 import { Cut } from "./choreography";
@@ -15,7 +15,7 @@ export function shelfProof(album: Album) {
   return photo(previews[album.id],album.title);
 }
 
-export function mountShelf(model: Object3D, player: RecordPlayer) {
+export function mountShelf(model: Object3D, player: RecordPlayer, finish: (sheet?: Texture) => void) {
   const hidden: Object3D[] = [];
   model.traverseVisible(object => {
     if (originalProps.test(object.name)) hidden.push(object);
@@ -40,13 +40,15 @@ export function mountShelf(model: Object3D, player: RecordPlayer) {
     shelf.add(card);
     return { cut, card, art, stock };
   });
-  const sheet = photo(shelfLayout.source, "Record covers", false, () => {
+  const sheet = photo(shelfLayout.source, "Record covers", false, loaded => {
+    if (!loaded) return finish();
     for (const { stock, art } of rack) {
       stock.card.uniforms.artwork.value = sheet.texture;
       stock.card.uniforms.reverseFace.value = sheet.texture;
       stock.card.uniforms.useSheet.value = true;
       art.dispose();
     }
+    finish(sheet.texture);
   });
   sheet.texture.colorSpace = SRGBColorSpace;
   const shade = shelfShadows(rack.map(item => item.cut));

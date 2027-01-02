@@ -1,9 +1,10 @@
 "use client";
 
-import { useFrame, useLoader } from "@react-three/fiber";
+import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { MathUtils, Matrix4, TextureLoader, Mesh, type Group, type Object3D } from "three";
+import { ScenePreparationContext } from "@/context/ScenePreparationContext";
 import type { Journey } from "@/context/SceneJourneyContext";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { CONFIG } from "@/config/constants";
@@ -93,10 +94,26 @@ export function Sleeve({ contact, model }: { contact: NonNullable<Journey["conta
   useLayoutEffect(() => {
     if (platter.current) platter.current.visible = player.loaded;
   }, [player]);
+  const gl = useThree(state => state.gl);
+  const preparation = useContext(ScenePreparationContext);
   useLayoutEffect(() => {
     const cabinet = letter.current?.parent?.children[0];
-    if (cabinet && kineticEdition()) return mountShelf(cabinet,player);
-  }, [player]);
+    if (!cabinet || !kineticEdition()) return;
+    preparation?.pending.add(cabinet);
+    const release = mountShelf(cabinet, player, sheet => {
+      try {
+        if (sheet) gl.initTexture(sheet);
+      } catch (error) {
+        preparation?.fail(error);
+      } finally {
+        preparation?.pending.delete(cabinet);
+      }
+    });
+    return () => {
+      preparation?.pending.delete(cabinet);
+      release();
+    };
+  }, [gl, player, preparation]);
   useEffect(() => () => stock.dispose(), [stock]);
   useEffect(() => () => {
     vinyl.geometry.dispose();

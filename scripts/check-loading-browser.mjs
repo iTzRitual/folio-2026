@@ -3,6 +3,11 @@ import assert from "node:assert/strict";
 function observeLoader() {
   const sample = window.loadingSample = { values: [], positions: [], passage: [], exit: 0, revealShaders: 0, earlyHero: false, painted: false, raster: false, cleared: false };
   const webgl = WebGL2RenderingContext.prototype;
+  const upload = webgl.texSubImage2D;
+  webgl.texSubImage2D = function(...args) {
+    if (args.at(-1)?.src?.endsWith("/pressings/shelf.webp")) sample.shelf = performance.now();
+    return upload.apply(this, args);
+  };
   const shaderSource = webgl.shaderSource;
   webgl.shaderSource = function(shader, source) {
     if (source.includes("uniform vec2 uBlockRadiusUv;")) sample.revealShaders++;
@@ -155,7 +160,7 @@ export async function checkLoadingBrowser(devtools, sessionId, base) {
   await send("Emulation.setTouchEmulationEnabled", { enabled: true });
   await send("Emulation.setEmulatedMedia", { features: [] });
   await send("Network.enable");
-  await send("Network.setBlockedURLs", { urls: ["*edifier-r1280dbs*"] });
+  await send("Network.setBlockedURLs", { urls: ["*edifier-r1280dbs*", "*/pressings/shelf.webp*"] });
   await send("Network.setCacheDisabled", { cacheDisabled: true });
   await send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: 205000, uploadThroughput: 625000 });
   await send("Page.navigate", { url: new URL("/", base).href });
@@ -174,6 +179,7 @@ export async function checkLoadingBrowser(devtools, sessionId, base) {
   await evaluate(studio + ".click()");
   await wait(`!!document.querySelector('button[aria-label="Log in to CRT"]:not([hidden])')`);
   assert.ok(await evaluate('performance.getEntriesByType("resource").some(r => r.name.includes("edifier-r1280dbs") && !r.transferSize)'));
+  assert.ok(await evaluate('performance.getEntriesByType("resource").some(r => r.name.includes("/pressings/shelf.webp") && !r.transferSize)'));
   await send("Network.setBlockedURLs", { urls: [] });
   for (const [width, height, file] of [[390, 844, "paper.glb"], [844, 390, "phone.glb"]]) {
     await send("Page.navigate", { url: "about:blank" });
@@ -196,11 +202,12 @@ export async function checkLoadingBrowser(devtools, sessionId, base) {
     await wait('!!document.querySelector("[data-cabinet-paper]:not([hidden])")');
     await evaluate('document.querySelector("[data-cabinet-paper]").click()');
     await wait(`!!document.querySelector('main[aria-label="CV and contact"]')?.parentElement.matches(':not([hidden]):not([inert])')`);
+    assert.ok(await evaluate("window.loadingSample.shelf <= window.loadingSample.exit"), "The record shelf reaches the GPU before the mobile loader closes");
     const late = await evaluate(`performance.getEntriesByType('resource').filter(r => r.name.includes("/glbs/") &&
       r.responseEnd > window.loadingSample.exit).map(r => r.name)`);
     assert.deepEqual(late, [], "The first CV visit needs no more models");
   }
   await send("Page.navigate", { url: "about:blank" });
   await wait("location.href === 'about:blank'");
-  return "PASS: held mobile hand and phone models, immediate CV, first and repeat visits, direct studio links, reduced motion, reading during a slow load and entering without speakers.";
+  return "PASS: held mobile hand and phone models, immediate CV, first and repeat visits, direct studio links, reduced motion, reading during a slow load and entering without speakers or the record cover atlas.";
 }

@@ -1,6 +1,6 @@
 import { Texture } from "three";
 
-export function photo(url: string, title: string, deferred = false, onReady?: () => void) {
+export function photo(url: string, title: string, deferred = false, onSettled?: (loaded: boolean) => void) {
   const img = new Image();
   let original: HTMLImageElement | HTMLCanvasElement = img;
   let disposed = false;
@@ -12,9 +12,9 @@ export function photo(url: string, title: string, deferred = false, onReady?: ()
   img.decoding = "async";
   const loaded = () => { texture.needsUpdate = true; };
   img.onload = () => {
-    onReady?.();
     if (deferred && typeof createImageBitmap === "function") pending = true;
     else loaded();
+    onSettled?.(true);
   };
   async function rasterize() {
     try {
@@ -37,7 +37,7 @@ export function photo(url: string, title: string, deferred = false, onReady?: ()
     return true;
   }
   img.onerror = () => {
-    if (onReady) return;
+    if (onSettled) return onSettled(false);
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 512;
     const c = canvas.getContext("2d");
