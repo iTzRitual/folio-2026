@@ -44,7 +44,7 @@ export function Sequence({ src, poster, caption }: { src: string; poster: Shot; 
           if (!video) return;
           if (video.paused) void video.play().catch(() => setPlaying(false));
           else video.pause();
-        }}>{playing ? "[ Pause ]" : "[ Play ]"}</button>
+        }}>{playing ? "Pause" : "Play"}</button>
         <input ref={position} aria-label="Video position" type="range" min="0" max="1" step=".01" defaultValue="0"
           onInput={event => {
             const video = film.current;

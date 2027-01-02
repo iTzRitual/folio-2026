@@ -92,16 +92,14 @@
   white-space: nowrap;
 }
 
-.back > span {
+.back > span, .returnLabel > span:first-child {
   display: inline-flex;
   align-items: center;
-  gap: .05em;
-  font-weight: 800;
   line-height: 1;
   transition: transform .24s ease-out;
 }
 
-.back svg { width: .87em; height: .87em; }
+.back svg, .returnLabel svg { width: .87em; height: .87em; }
 
 .story {
   width: var(--measure);
@@ -191,7 +189,7 @@
 .page .screen button:focus-visible { outline-offset: -4px; }
 
 .screen button::after {
-  content: "[ " attr(aria-label) " ]";
+  content: attr(aria-label);
   color: var(--text-primary);
   background: var(--bg);
   padding: .18em .5em;
@@ -373,7 +371,7 @@
 .chapters footer { font-size: clamp(30px, 4.2vw, 87px); }
 
 @media (hover: hover) {
-  .back:hover > span { transform: translateX(-.2em); }
+  .back:hover > span, .close:hover .returnLabel > span:first-child { transform: translateX(-.15em); }
   .bar > a:hover > span { transform: translate(.12em,-.12em); }
   .contents a:hover span span { transform: translateY(.18em); }
   .contents a:is(:hover, :focus-visible) { flex: 2.6; }
@@ -644,22 +642,12 @@
   line-height: 1;
 }
 
-.cross, .returnLabel > span {
-  display: inline-flex;
-  align-items: center;
-  gap: .06em;
-  font-weight: 800;
-  padding: .16em .28em .18em;
-  transition: background-color .18s ease, color .18s ease;
+.cross {
+  width: 1em;
+  height: 1em;
 }
 
-.cross svg, .returnLabel svg { width: .87em; height: .87em; }
-.returnLabel, .shortBack, .projectIndex { display: none; }
-
-.page .close:is(:hover, :focus-visible) :is(.cross, .returnLabel > span) {
-  color: var(--bg);
-  background: var(--text-primary);
-}
+.returnLabel, .projectIndex { display: none; }
 
 .page[data-reader="F"] {
   --brand-size: min(calc(var(--measure) / 10), 8.6dvh);
@@ -673,8 +661,8 @@
   --brand-y: calc(var(--mast-height) + .75dvh);
   --reading-top: calc(var(--brand-y) + max(var(--brand-size), 44px) + 6.2dvh);
 }
-.page[data-reader="G"] .cross { display: none; }
-.page[data-reader="G"] .returnLabel {
+.page:is([data-reader="G"], [data-reader="H"]) .cross { display: none; }
+.page:is([data-reader="G"], [data-reader="H"]) .returnLabel {
   display: flex;
   align-items: center;
   gap: .35em;
@@ -698,37 +686,35 @@
 .screen[data-preview] img { border-radius: inherit; }
 
 .page[data-reader="H"] {
-  --brand-size: clamp(20px, 2.45vw, 46px);
-  --reading-top: calc(var(--mast-height) + clamp(63px, 7.6dvh, 105px));
+  --brand-size: clamp(18px, 1.9vw, 36px);
+  --reading-top: calc(var(--mast-height) + clamp(38px, 5.8dvh, 84px));
   --brand-y: calc(var(--reading-top) - var(--brand-size) * .16);
+  --brand-x: max(var(--safe-x), var(--brand-size) + 12px);
   --rail: calc(8.06 * var(--brand-size));
   --rail-gap: clamp(26px, 3.2vw, 80px);
-  --index-type: clamp(17px, 1.48vw, 29px);
+  --index-type: clamp(15px, 1.18vw, 22px);
+  --touch-row: 44px;
+  --name-inset: calc((var(--touch-row) - var(--brand-size)) / 2);
 }
 .page[data-reader="H"] .byline {
+  left: var(--brand-x);
   right: auto;
   width: var(--rail);
   flex-direction: column;
   align-items: flex-start;
   background: transparent;
 }
-.page[data-reader="H"] .cross { display: none; }
+.page[data-reader="H"] .returnLabel > span:last-child { display: none; }
 .page[data-reader="H"] .close {
   position: absolute;
-  bottom: calc(100% + clamp(3px, .7dvh, 18px));
-  left: -.23em;
-  font-size: clamp(14px, 1.03vw, 20px);
-  font-weight: 800;
-  white-space: nowrap;
-}
-.shortBack {
-  padding: .25em;
-  transition: background-color .18s ease, color .18s ease;
-}
-.page[data-reader="H"] .shortBack { display: block; }
-.page[data-reader="H"] .close:is(:hover, :focus-visible) .shortBack {
-  background: var(--text-primary);
-  color: var(--bg);
+  top: .5em;
+  transform: translateY(-50%);
+  left: calc(-1em - 8px);
+  width: calc(1em + 8px + var(--rail));
+  min-height: var(--touch-row);
+  padding-inline-start: 8px;
+  justify-items: start;
+  font-size: var(--brand-size);
 }
 .page[data-reader="H"] .projectIndex {
   position: relative;
@@ -737,58 +723,59 @@
   align-items: flex-start;
   font-size: var(--index-type);
   line-height: 1.1;
-  margin-block-start: clamp(14px, 2.7dvh, 46px);
+  margin-block-start: clamp(14px, 2.2dvh, 36px);
   pointer-events: auto;
   opacity: var(--ink);
   transform: translateY(var(--settle));
 }
 .projectIndex button {
-  min-height: max(42px, 2.05em);
+  min-height: max(34px, 2.05em);
+  padding-inline-end: .65em;
+  font-weight: 400;
   text-align: left;
-  color: var(--text-secondary);
-  transition: color .16s ease;
+  color: color-mix(in srgb, var(--text-secondary) 82%, var(--bg));
+  transition: color .2s ease;
   white-space: nowrap;
 }
-.projectIndex button:is(:hover, :focus-visible, [aria-current]) {
-  color: var(--text-primary);
+.projectIndex span {
+  display: inline-block;
+  transition: transform .24s cubic-bezier(.22, 1, .36, 1);
 }
-.projectIndex button[aria-current] { font-weight: 700; }
-.projectIndex span { position: relative; }
-.projectIndex button[aria-current] span::before,
-.projectIndex button[aria-current] span::after {
-  position: absolute;
-  font-weight: 700;
+@media (hover: hover) {
+  .projectIndex button:hover { color: var(--text-body); }
 }
-.projectIndex button[aria-current] span::before { content: "["; right: calc(100% + .26em); }
-.projectIndex button[aria-current] span::after { content: "]"; left: calc(100% + .26em); }
+.projectIndex button:is(:focus-visible, [aria-current]) { color: var(--text-primary); }
+.projectIndex button[aria-current] span { transform: translateX(.65em); }
 
-@media (min-width: 700px) {
+@media (pointer: coarse) {
+  .projectIndex button { min-height: var(--touch-row); }
+}
+
+@media (width >= 560px) {
   .page[data-reader="H"] .story {
-    --start: max(var(--inset), var(--safe-x) + var(--rail) + var(--rail-gap));
+    --start: max(var(--inset), var(--brand-x) + var(--rail) + var(--rail-gap));
     margin-inline-start: var(--start);
     width: min(var(--measure), 100% - var(--start) - var(--safe-x));
   }
 }
 
-@media (min-width: 700px) and (max-height: 510px) {
-  .page[data-reader="H"] { --reading-top: 100px; }
-  .page[data-reader="H"] .close { bottom: 100%; }
+@media (width >= 560px) and (max-height: 510px) {
+  .page[data-reader="H"] { --reading-top: 82px; }
   .page[data-reader="H"] .projectIndex {
-    margin-top: 6px;
-    max-height: calc(100dvh - var(--brand-y) - var(--brand-size) - 12px);
+    margin-top: var(--name-inset);
+    max-height: calc(100dvh - var(--brand-y) - var(--brand-size) - var(--name-inset));
     padding-inline: .75em;
     margin-inline-start: -.75em;
     overflow-y: auto;
     scrollbar-width: none;
   }
-  .projectIndex button { min-height: 36px; }
 }
 
-@media (max-width: 699px) {
+@media (width < 560px) {
   .page[data-reader="H"] {
-    --brand-size: min(6.6vw, 5.2dvh);
-    --brand-y: calc(var(--mast-height) + 1.5dvh);
-    --reading-top: calc(var(--brand-y) + var(--brand-size) + 52px + max(26px, 7.3dvh));
+    --brand-size: clamp(18px, 5.5vw, 24px);
+    --brand-y: calc(var(--mast-height) + var(--name-inset));
+    --reading-top: calc(var(--mast-height) + 2 * var(--touch-row) + max(26px, 7.3dvh));
   }
   .page[data-reader="H"] .byline {
     right: var(--safe-x);
@@ -796,27 +783,25 @@
     background: var(--bg);
   }
   .page[data-reader="H"][data-live] .byline { background: transparent; }
-  .page[data-reader="H"] .close {
-    inset: calc(var(--brand-size) * .5 - 22px) 0 auto auto;
-  }
   .page[data-reader="H"] .projectIndex {
     flex-direction: row;
     overflow-x: auto;
     width: 100vw;
-    margin: 8px calc(-1 * var(--safe-x)) 0;
+    margin: var(--name-inset) calc(-1 * var(--brand-x)) 0;
     padding: 0 7vw;
     scroll-padding-inline: 7vw;
-    gap: 2em;
+    gap: 1.6em;
     touch-action: pan-x;
     scrollbar-width: none;
     mask-image: linear-gradient(90deg, transparent, black 6%, black 94%, transparent);
   }
-  .projectIndex button { min-height: 44px; }
+  .projectIndex button { min-height: var(--touch-row); padding-inline-end: 0; }
+  .projectIndex button[aria-current] span { transform: translateY(-.2em); }
   .page .projectIndex button:focus-visible { outline-offset: -1px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cross, .returnLabel > span, .shortBack, .projectIndex button { transition: none; }
+  .returnLabel > span:first-child, .projectIndex button, .projectIndex span { transition: none; }
 }
 
 .page [data-printed] {

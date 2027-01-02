@@ -32,9 +32,9 @@ function LocalTime() {
 }
 
 export function BackMark() {
-  return <span aria-hidden="true">[<svg viewBox="0 0 16 16" width="16" height="16" fill="none">
-    <path d="M10.5 2.5 5 8l5.5 5.5" stroke="currentColor" strokeWidth="2" />
-  </svg>]</span>;
+  return <span aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16" fill="none">
+    <path d="M10.5 2.75 5.25 8l5.25 5.25" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+  </svg></span>;
 }
 
 interface NavigationProps {
@@ -85,11 +85,10 @@ export function Masthead({ back, active, select }: NavigationProps & { back: () 
     <div className={styles.byline}>
       <strong data-post-name="" aria-hidden="true">{heroContent.title}</strong>
       <button className={styles.close} type="button" data-post-signature="" onClick={back} aria-label="Back to Featured Projects">
-        <span className={styles.cross} aria-hidden="true">[<svg viewBox="0 0 16 16" fill="none">
-          <path d="M2.5 2.5 13.5 13.5M13.5 2.5 2.5 13.5" stroke="currentColor" strokeWidth="1.8" />
-        </svg>]</span>
-        <span className={styles.returnLabel}><BackMark />Projects</span>
-        <span className={styles.shortBack}>[ BACK ]</span>
+        <svg className={styles.cross} aria-hidden="true" viewBox="0 0 16 16" fill="none">
+          <path d="M2.5 2.5 13.5 13.5M13.5 2.5 2.5 13.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+        <span className={styles.returnLabel}><BackMark /><span>Projects</span></span>
       </button>
       <ProjectIndex active={active} select={select} />
     </div>

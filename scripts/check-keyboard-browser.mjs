@@ -136,9 +136,14 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     const layout = await evaluate(`(() => {
       const dialog = document.querySelector('${indexed}');
       const box = attr => dialog.querySelector('[data-post-' + attr + ']').getBoundingClientRect();
-      const name = box('name'), screen = box('screen'), index = box('index');
-      return { top: screen.top - name.top, left: screen.left - name.right, gap: screen.top - index.bottom };
+      const name = box('name'), screen = box('screen'), index = box('index'), back = box('signature');
+      const arrow = dialog.querySelector('[data-post-signature] span svg').getBoundingClientRect();
+      const aligned = arrow.width > 0 && arrow.right < name.left &&
+        Math.abs(arrow.top + arrow.height / 2 - name.top - name.height / 2) < 1;
+      return { top: screen.top - name.top, left: screen.left - name.right, gap: screen.top - index.bottom,
+        aligned, separate: back.bottom <= index.top + .1 };
     })()`);
+    assert.ok(layout.aligned && layout.separate, "back chevron shares the name line and clears the project list");
     if (mobile) assert.ok(layout.gap > 0);
     else assert.ok(layout.left > 0 && Math.abs(layout.top) < 10);
     await evaluate(`document.querySelector('${indexed} [data-post-signature]').focus({ preventScroll: true })`);
