@@ -223,7 +223,23 @@ async function checkCenteredStory({ send, evaluate, wait }, base) {
     const active = slug => `!!document.querySelector('[data-featured-project="${slug}"][data-active="true"]')`;
     await wait(`document.querySelector('dialog[data-live] [data-post-title][data-printed]') && ${active("folio-2026")}`, "live Folio cover");
     const slug = mobile ? "magscan" : "galactic-reborn";
-    await evaluate(`document.querySelector('[data-post-index] button[data-project="${slug}"]').click()`);
+    const frames = await evaluate(`new Promise(resolve => {
+      const dialog = document.querySelector("dialog[data-post]");
+      const article = dialog.querySelector("article");
+      const deadline = performance.now() + 3000;
+      let turning = 0;
+      let masked = false;
+      function frame() {
+        if (dialog.hasAttribute("data-turning")) masked = true;
+        if (getComputedStyle(article).pointerEvents === "none") turning++;
+        else if (dialog.dataset.project === "${slug}") return resolve(masked ? turning : 0);
+        if (performance.now() > deadline) return resolve(0);
+        requestAnimationFrame(frame);
+      }
+      dialog.querySelector('[data-post-index] button[data-project="${slug}"]').click();
+      requestAnimationFrame(frame);
+    })`);
+    assert.ok(frames >= 2, "the published reader animates the change before unlocking the next article");
     await wait(`document.querySelector('dialog[data-live] [data-post-screen][data-loop]') && ${active(slug)}`, "selected film ready on the rail");
     const target = await evaluate("window.scrollY");
     await evaluate(`document.querySelector('[data-post-signature]').click()`);

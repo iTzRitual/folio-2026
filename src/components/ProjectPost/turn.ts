@@ -1,9 +1,9 @@
 import { Color, FramebufferTexture, LinearFilter, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector4, type Camera, type WebGLRenderer } from "three";
 import { POST_MOTION } from "@/config/projectPost";
-import type { IndexTurn } from "@/components/ProjectPost/Surface";
-import styles from "./demo.module.css";
+import type { IndexTurn } from "./Surface";
+import styles from "./post.module.css";
 
-type Kind = "roll" | "wipe";
+export type TurnKind = "roll" | "wipe";
 type Selection = { dialog: HTMLDialogElement; button: HTMLButtonElement; change: () => void };
 
 const vertexShader = `
@@ -68,7 +68,7 @@ void main() {
 }
 `;
 
-function createOverlay(mode: Kind) {
+function createOverlay(mode: TurnKind) {
   const mesh = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
     vertexShader, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false,
     defines: mode === "roll" ? { ROLL: 1 } : {},
@@ -82,7 +82,7 @@ function createOverlay(mode: Kind) {
   return mesh;
 }
 
-function plate(gl: WebGLRenderer, { dialog, button }: Selection, mode: Kind, mesh: ReturnType<typeof createOverlay>) {
+function plate(gl: WebGLRenderer, { dialog, button }: Selection, mode: TurnKind, mesh: ReturnType<typeof createOverlay>) {
   const { width, height } = gl.domElement;
   const article = dialog.querySelector("article")!.getBoundingClientRect();
   const active = dialog.querySelector("[data-post-index] [aria-current]")!;
@@ -163,7 +163,7 @@ function plate(gl: WebGLRenderer, { dialog, button }: Selection, mode: Kind, mes
   };
 }
 
-export function createIndexTurn(mode: Kind): IndexTurn {
+export function createIndexTurn(mode: TurnKind): IndexTurn {
   let pending: Selection | undefined;
   let page: ReturnType<typeof plate>;
   let mesh: ReturnType<typeof createOverlay> | undefined;

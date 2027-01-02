@@ -8,16 +8,18 @@ import { HERO_SAFE_WIDTH_CSS } from "@/lib/heroSafeZone";
 import { Article } from "./Article";
 import { createFlight } from "./flight";
 import { navigation, postHref } from "./navigation";
-import { FlightContext, Surface } from "./Surface";
+import { FlightContext, IndexTurnContext, Surface } from "./Surface";
+import { createIndexTurn, type TurnKind } from "./turn";
 import { applyColumnType } from "./typography";
 import type { PostVariant, Story } from "./types";
 import styles from "./post.module.css";
 
-type Props = { variant: PostVariant; story: Story; base: string; children: ReactNode; tools?: ReactNode };
+type Props = { variant: PostVariant; story: Story; base: string; children: ReactNode; tools?: ReactNode; transition?: TurnKind | null };
 
-export function ProjectReader({ variant, story, base, children, tools }: Props) {
+export function ProjectReader({ variant, story, base, children, tools, transition = "roll" }: Props) {
   const index = projectsData.findIndex(project => project.slug === story.slug);
   const [flight] = useState(() => createFlight(index));
+  const turn = useMemo(() => transition && createIndexTurn(transition), [transition]);
   const page = useRef<ReadingPage | null>(null);
   const loaded = useRef(false);
   const [picked, setPicked] = useState(story.slug);
@@ -68,11 +70,13 @@ export function ProjectReader({ variant, story, base, children, tools }: Props) 
   }, [slug, post.href]);
   const back = useCallback(() => route.current?.back(), []);
   return <FlightContext.Provider value={flight}>
-    <ProjectPostContext.Provider value={post}>{children}</ProjectPostContext.Provider>
-    <dialog ref={dialog} data-post="" data-project={picked} data-variant={variant} aria-labelledby="post-heading" data-lenis-prevent="" onClose={() => setPicked(slug)}
-      className={styles.page} style={{ "--page-width": HERO_SAFE_WIDTH_CSS } as CSSProperties}>
-      <Article variant={variant} story={story} back={back} active={picked} select={setPicked} />
-      {picked === slug && tools}
-    </dialog>
+    <IndexTurnContext value={turn}>
+      <ProjectPostContext.Provider value={post}>{children}</ProjectPostContext.Provider>
+      <dialog ref={dialog} data-post="" data-project={picked} data-variant={variant} aria-labelledby="post-heading" data-lenis-prevent="" onClose={() => setPicked(slug)}
+        className={styles.page} style={{ "--page-width": HERO_SAFE_WIDTH_CSS } as CSSProperties}>
+        <Article variant={variant} story={story} back={back} active={picked} select={setPicked} />
+        {picked === slug && tools}
+      </dialog>
+    </IndexTurnContext>
   </FlightContext.Provider>;
 }

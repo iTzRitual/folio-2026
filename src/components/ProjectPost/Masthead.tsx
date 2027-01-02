@@ -58,7 +58,7 @@ function ProjectIndex({ active, select }: NavigationProps) {
   }, [active]);
   return <nav ref={index} aria-label="Featured Projects" className={styles.projectIndex} data-post-index="">
     {projectsData.map(({ slug, title }) => <button key={slug} type="button" onClick={event => {
-      if (turn && event.detail && active !== slug) turn.select(event.currentTarget, () => select(slug));
+      if (turn && active !== slug) turn.select(event.currentTarget, () => select(slug));
       else {
         turn?.cancel();
         select(slug);

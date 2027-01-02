@@ -43,6 +43,9 @@
   overflow-y: hidden;
 }
 
+.turning article { pointer-events: none; }
+.turning article :is(footer, [data-clip] > div, [data-post-screen] button, [data-post-screen] img) { visibility: hidden; }
+
 .page :is(a, button, input) {
   cursor: pointer;
   touch-action: manipulation;

@@ -1,6 +1,4 @@
 .switcher { width: max-content; }
-.turning article { pointer-events: none; }
-.turning article :is(footer, [data-clip] > div, [data-post-screen] button, [data-post-screen] img) { visibility: hidden; }
 .switcher span { min-width: 98px; text-align: center; }
 .switcher button[aria-pressed="true"] { background: white; color: #141414; }
 .switcher button:focus-visible { outline: 2px solid currentColor; }

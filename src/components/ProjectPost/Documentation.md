@@ -14,7 +14,7 @@ Open [the reader comparison](/lab/case?reader=H) and use 1, 2, 3 or 4 before ope
 
 All four views bend the text and media together. The [published reader](/projects/folio-2026) uses H with the line masks from the home page. Pick [Curl](/projects/folio-2026?reader=H&reveal=0) for just the bend or [Quote](/projects/folio-2026?reader=H&reveal=quote) to light up existing text as it moves into view.
 
-Try switching projects from the index in the lab. [Roll](/lab/case/folio-2026?reader=H&reveal=1&turn=roll) moves the column up or down according to the order in the index. [Wipe](/lab/case/folio-2026?reader=H&reveal=1&turn=wipe) opens the next image from the selected title. Both keep the header in place and use the same reveal for the new copy. Keyboard activation and reduced motion switch projects immediately.
+Switch projects in the [published reader](/projects/folio-2026) with a click, a tap or the keyboard. The default [Roll](/lab/case/folio-2026?reader=H&reveal=1&turn=roll) moves the column up or down according to the order in the index. The lab also offers [Wipe](/lab/case/folio-2026?reader=H&reveal=1&turn=wipe), which opens the next image from the selected title. Both keep the header in place and use the same reveal for the new copy. Reduced motion and the HTML fallback switch projects immediately.
 
 [The earlier transitions](/lab/case?variant=A) still use 1, 2, 3 and 4. Each accepts a direct link such as `/lab/case/folio-2026?variant=C`.
 
