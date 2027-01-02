@@ -16,6 +16,7 @@ import { CONFIG } from "@/config/constants";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
+import { useProjectPost } from "@/context/WorkPreviewContext";
 
 type SceneMotionContextValue = {
   pointerRef: MutableRefObject<Vector2>;
@@ -39,6 +40,7 @@ export function useSceneMotion() {
 }
 
 export function SceneMotionProvider({ children }: { children: ReactNode }) {
+  const post = useProjectPost();
   const scroll = useDebugSettings().scrollBlur;
   const { inputMode } = useSceneCapabilities();
   const { revealProgressRef, loopProgressRef } = useHeroTransition();
@@ -69,8 +71,8 @@ export function SceneMotionProvider({ children }: { children: ReactNode }) {
   );
 
   useFrame(({ pointer }, delta) => {
-    const mappedX = (pointer.x + 1) / 2;
-    const mappedY = (pointer.y + 1) / 2;
+    const mappedX = post?.reader.pointer?.x ?? (pointer.x + 1) / 2;
+    const mappedY = post?.reader.pointer?.y ?? (pointer.y + 1) / 2;
     const targetPointer = targetPointerRef.current;
 
     if (

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, type ComponentType, type MouseEvent, type RefObject } from "react";
-import type { Group } from "three";
+import type { Group, Scene } from "three";
 import type { DetailsLayout } from "@/lib/detailsLayout";
 
 export type WorkVariant = "A" | "B" | "C" | "D" | "E";
@@ -15,7 +15,19 @@ export type ProjectSurfaceProps = {
   vertical?: boolean;
 };
 
+export type ReaderView = {
+  joined: boolean;
+  wash: number;
+  progress: number;
+  fold: { value: number };
+  mark: DOMRect | null;
+  actions: Map<string, HTMLElement>;
+  prepare: Scene | null;
+  pointer: { x: number; y: number } | null;
+};
+
 export type ProjectPost = {
+  reader: ReaderView;
   setLayout?: (layout: DetailsLayout) => void;
   index: number;
   active: () => boolean;

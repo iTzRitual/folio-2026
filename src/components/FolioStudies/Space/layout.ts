@@ -146,4 +146,19 @@ export function compose(layout: HeroLayoutContextType, device?: StudioDevice) {
 }
 
 export type Typesetting = ReturnType<typeof compose>;
-export type Frame = ReturnType<Typesetting["at"]> & { type: Typesetting; entry: number; progress: number; alpha: number };
+export type Frame = ReturnType<Typesetting["at"]> & {
+  type: Typesetting; entry: number; progress: number; alpha: number;
+  mark?: DOMRect | null; unfold?: number; wash?: number;
+};
+
+export function placeMasthead(pose: ReturnType<Typesetting["at"]>, mark: DOMRect, layout: HeroLayoutContextType, t: number) {
+  const { viewport, pxTo3DWidth: unit } = layout;
+  const size = mark.height * unit;
+  const x = mark.x * unit - viewport.width / 2 - firstStart * size;
+  const y = viewport.height / 2 - mark.y * unit;
+  pose.x = lerp(pose.x, x, t);
+  pose.surname = lerp(pose.surname, x + advance * size, t);
+  pose.y = lerp(pose.y, y, t);
+  pose.surnameY = lerp(pose.surnameY, y, t);
+  pose.size = lerp(pose.size, size, t);
+}

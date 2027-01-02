@@ -50,7 +50,7 @@ export function Line({ frame, place, size, children, title, color, right }: Line
     painted.current = state;
     const [x, y, em, opacity] = place(state);
     const presence = transfer === undefined ? MathUtils.smoothstep(state.entry, start, end) : Number(state.entry >= transfer);
-    const alpha = opacity * state.alpha * presence;
+    const alpha = opacity * state.alpha * presence * (title ? 1 : 1 - (state.wash ?? 0));
     node.visible = alpha > 0;
     if (twin.current && twin.current.hidden === node.visible) twin.current.hidden = !node.visible;
     if (!node.visible) return;

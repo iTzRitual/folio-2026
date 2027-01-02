@@ -6,6 +6,7 @@ import { ShaderMaterial } from "three";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
+import { useProjectPost } from "@/context/WorkPreviewContext";
 import { caseStudyStage } from "@/lib/caseStudyStage";
 import { curlUniforms } from "@/lib/detailsCurl";
 import { SWEEP_GLSL, sweepUniforms } from "@/lib/themeSweep";
@@ -52,6 +53,7 @@ export function CurlEdgeFade() {
   const { topSpanMult, bottomSpanMult } = useDebugSettings().edgeFade;
   const { viewport } = useHeroLayout();
   const { progressRef, revealProgressRef } = useHeroTransition();
+  const post = useProjectPost();
   const materialRef = useRef<ShaderMaterial>(null);
 
   const uniforms = useMemo(
@@ -73,7 +75,7 @@ export function CurlEdgeFade() {
     const material = materialRef.current;
     if (!material) return;
 
-    const foldY = curlUniforms.uCurlFoldY.value;
+    const foldY = post?.reader.joined ? post.reader.fold.value : curlUniforms.uCurlFoldY.value;
     const radius = curlUniforms.uCurlRadius.value;
 
     material.uniforms.uTopY.value = foldY;

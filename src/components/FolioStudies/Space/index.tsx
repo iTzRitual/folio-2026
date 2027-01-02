@@ -9,13 +9,14 @@ import { useAnimationContext } from "@/context/AnimationContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
+import { useProjectPost } from "@/context/WorkPreviewContext";
 import { heroContent } from "@/data/content";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { caseStudyStage } from "@/lib/caseStudyStage";
 import { IS_REPEAT_VISIT } from "@/lib/visitSession";
 import { Glass } from "./Glass";
 import { Line } from "./Line";
-import { compose, first, last, type Frame } from "./layout";
+import { compose, first, last, placeMasthead, type Frame } from "./layout";
 
 const { lerp, smoothstep } = MathUtils;
 const { close, entry } = SPACE;
@@ -37,6 +38,7 @@ export default function Space() {
   const type = useMemo(() => compose(layout, device), [layout, device]);
   const intro = useRef(0);
   const frame = useRef<Frame | null>(null);
+  const post = useProjectPost();
 
   useFrame((_, delta) => {
     const progress = progressRef.current;
@@ -45,10 +47,16 @@ export default function Space() {
     else if (reduced || loopProgressRef.current > 0) intro.current = 1;
     else intro.current = Math.min(1, Math.max(progress * 4, intro.current + Math.min(delta, .07) / duration));
     const previous = frame.current;
-    if (previous?.type === type && previous.entry === intro.current && previous.progress === progress && previous.alpha === alpha) return;
+    const reader = post?.reader.joined ? post.reader : null;
+    const mark = reader?.mark;
+    const unfold = reader?.progress;
+    const wash = reader?.wash;
+    if (previous?.type === type && previous.entry === intro.current && previous.progress === progress &&
+      previous.alpha === alpha && previous.mark === mark && previous.unfold === unfold && previous.wash === wash) return;
     publication?.publish(intro.current);
     const pose = type.at(reduced && type.title ? Number(progress >= .4) : progress, publication ? 1 : intro.current);
-    frame.current = { ...pose, type, entry: intro.current, progress, alpha };
+    if (mark && unfold) placeMasthead(pose, mark, layout, unfold);
+    frame.current = { ...pose, type, entry: intro.current, progress, alpha, wash, unfold, mark };
   }, -3);
 
   const width = rightX - leftX;

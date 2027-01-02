@@ -3,13 +3,14 @@
 import { Text } from "@react-three/drei";
 import { PortfolioHtml } from "../PortfolioHtml";
 import { useFrame } from "@react-three/fiber";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import gsap from "gsap";
 import * as THREE from "three";
 import type { Mesh } from "three";
 import { AnimatedRevealText } from "../AnimatedRevealText";
 import { CONFIG, FONTS } from "@/config/constants";
 import { useSweptColor } from "@/context/ThemeContext";
+import { useProjectPost } from "@/context/WorkPreviewContext";
 import { mixHex } from "@/lib/oklab";
 import { HEADER_LAYER } from "../Effects/HeaderExclusionEffect";
 
@@ -54,6 +55,19 @@ export function HeaderItem({
   const restHex = useRef("");
   const hoverHex = useRef("");
   const hoverCursor = useRef(0);
+  const post = useProjectPost();
+  const hit = useRef<HTMLAnchorElement | HTMLButtonElement | null>(null);
+  const aligned = useRef<HTMLElement | null>(null);
+  const track = (element: HTMLAnchorElement | HTMLButtonElement | null) => {
+    hit.current = element;
+    aligned.current = null;
+  };
+  useLayoutEffect(() => {
+    aligned.current = null;
+    if (!post?.reader.joined) return;
+    const id = requestAnimationFrame(() => { aligned.current = null; });
+    return () => cancelAnimationFrame(id);
+  });
 
   const restColor = useSweptColor(
     "textSecondary",
@@ -70,11 +84,26 @@ export function HeaderItem({
     }, []),
   );
 
+  useFrame(() => {
+    const action = post?.reader.joined && hit.current ? post.reader.actions.get(text) : null;
+    if (action && hit.current && aligned.current !== action) {
+      const box = hit.current.getBoundingClientRect();
+      if (box.width) {
+        Object.assign(action.style, {
+          left: box.left + "px", top: box.top + "px", width: box.width + "px", height: box.height + "px",
+        });
+        aligned.current = action;
+      }
+    } else if (!action) aligned.current = null;
+  }, .85);
+
   useFrame((_, delta) => {
     const material = materialRef.current;
     if (!material) return;
 
-    const wanted = hoveredRef.current || focusedRef.current ? 1 : 0;
+    const action = post?.reader.joined ? post.reader.actions.get(text) : null;
+    const hovered = action ? action.matches(":hover, :focus-visible") : hoveredRef.current || focusedRef.current;
+    const wanted = hovered ? 1 : 0;
     const step = delta / CONFIG.header.HOVER_DURATION;
     hoverCursor.current =
       wanted > hoverCursor.current
@@ -203,6 +232,7 @@ export function HeaderItem({
       >
         {href ? (
           <a
+            ref={track}
             href={href}
             aria-label={text}
             className={`${twinClass} relative`}
@@ -216,6 +246,7 @@ export function HeaderItem({
           </a>
         ) : onActivate ? (
           <button
+            ref={track}
             type="button"
             aria-label={text}
             className={`${twinClass} relative bg-transparent border-0 cursor-pointer`}

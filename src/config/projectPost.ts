@@ -6,4 +6,10 @@ export const POST_MOTION = {
   reduced: 145,
   ink: [.44, .99],
   paper: [.015, .435],
+  settleRem: 1.65,
+  preload: .4,
+  rowPixels: 7,
+  cornerSteps: 8,
+  filmOrder: 12,
+  textOrder: 14,
 } as const;

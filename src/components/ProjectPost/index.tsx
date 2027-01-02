@@ -32,7 +32,7 @@ export function ProjectReader({ variant, story, base, children }: Props) {
     const index = projectsData.findIndex(project => project.slug === slug);
     const covered = () => flight.live && flight.wash === 1;
     return {
-      index, covered,
+      index, covered, reader: flight.reader,
       setLayout: variant === "D" ? layout => {
         if (dialog.current) applyColumnType(dialog.current, layout);
       } : undefined,

@@ -1,0 +1,66 @@
+import { useContext, useEffect, useRef } from "react";
+import { headerContent, heroContent } from "@/data/content";
+import { useTheme } from "@/context/ThemeContext";
+import { readClock } from "@/lib/portfolioClock";
+import { FlightContext } from "./Surface";
+import styles from "./post.module.css";
+
+function LocalTime() {
+  const time = useRef<HTMLTimeElement>(null);
+  useEffect(() => {
+    const node = time.current!;
+    const dialog = node.closest("dialog")!;
+    let timer: number | undefined;
+    const update = () => { node.textContent = readClock(new Date()); };
+    const sync = () => {
+      clearInterval(timer);
+      if (!dialog.open) return;
+      update();
+      timer = window.setInterval(update, 1000);
+    };
+    const watcher = new MutationObserver(sync);
+    watcher.observe(dialog, { attributes: true, attributeFilter: ["open"] });
+    sync();
+    return () => {
+      watcher.disconnect();
+      clearInterval(timer);
+    };
+  }, []);
+  return <time ref={time} aria-label="Local time in Poland" />;
+}
+
+export function BackMark() {
+  return <span aria-hidden="true">[<svg viewBox="0 0 16 16" width="16" height="16" fill="none">
+    <path d="M10.5 2.5 5 8l5.5 5.5" stroke="currentColor" strokeWidth="2" />
+  </svg>]</span>;
+}
+
+export function Masthead({ back }: { back: () => void }) {
+  const { theme, setTheme } = useTheme();
+  const { actions } = useContext(FlightContext)!.reader;
+  const register = (key: string) => (node: HTMLElement | null) => {
+    if (node) actions.set(key, node);
+    else actions.delete(key);
+  };
+  return <>
+    <div className={styles.mast} data-post-mast="">
+      <LocalTime />
+      <div>
+        {headerContent.themeOptions.map((option, i) => <span key={option}>
+          {!!i && <span aria-hidden="true">{headerContent.themeSeparator}</span>}
+          <button ref={register(option)} type="button" aria-pressed={option === theme} onClick={() => setTheme(option)}>{option}</button>
+        </span>)}
+      </div>
+      <a ref={register(headerContent.contact.label)} href={headerContent.contact.href}>{headerContent.contact.label}</a>
+    </div>
+    <div className={styles.byline}>
+      <strong data-post-name="" aria-hidden="true">{heroContent.title}</strong>
+      <button className={styles.close} type="button" data-post-signature="" onClick={back} aria-label="Back to Featured Projects">
+        <span className={styles.cross} aria-hidden="true">[<svg viewBox="0 0 16 16" fill="none">
+          <path d="M2.5 2.5 13.5 13.5M13.5 2.5 2.5 13.5" stroke="currentColor" strokeWidth="1.8" />
+        </svg>]</span>
+        <span className={styles.returnLabel}><BackMark />Projects</span>
+      </button>
+    </div>
+  </>;
+}

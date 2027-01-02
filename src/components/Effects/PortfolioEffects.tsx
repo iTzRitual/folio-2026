@@ -17,6 +17,7 @@ import { PortfolioEffectPipeline } from "./PortfolioEffectPipeline";
 import type { LoopView } from "../Workstation/LoopView";
 import type { WorkstationRedraw } from "../Workstation/WorkstationRedraw";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
+import { curlUniforms } from "@/lib/detailsCurl";
 import { useProjectPost } from "@/context/WorkPreviewContext";
 import { inFront } from "../Collection/catalogue";
 
@@ -85,11 +86,22 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
   useFrame((_, delta) => {
     const pipeline = pipelineRef.current;
     if (!pipeline) return;
-    if (inFront.has(gl) || post?.covered()) {
+    if (post?.reader.prepare) {
+      const target = gl.getRenderTarget();
+      try {
+        gl.setRenderTarget(pipeline.composer.inputBuffer);
+        gl.compile(post.reader.prepare, camera);
+        post.reader.prepare = null;
+      } finally {
+        gl.setRenderTarget(target);
+      }
+    }
+    const article = post?.reader.joined ? post.reader : null;
+    if (inFront.has(gl) || (post?.covered() && !article)) {
       redraw?.invalidate();
       return;
     }
-    const workstationSurfaceActive = revealProgressRef.current >= CONFIG.workstation.BROWSER_REVEAL_START;
+    const workstationSurfaceActive = !article && revealProgressRef.current >= CONFIG.workstation.BROWSER_REVEAL_START;
     const looping = loopProgressRef.current > 0 && !isCaseStudyActive();
     const pointerIntensity = !workstationSurfaceActive && inputMode === "fine" ? motion.pointerIntensityRef.current : 0;
     const fullPointer = desktopStudy?.heroAberration === "full" && !!passage?.style;
@@ -125,6 +137,7 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
     );
     if (enabled) sampling?.update(layout, header.fontSize, progressRef.current, motion, gain * pointerIntensity, split);
     const autoClear = gl.autoClear;
+    const dim = curlUniforms.uCurlDim.value;
     gl.autoClear = true;
     try {
       const preview = previewRef.current;
@@ -159,9 +172,11 @@ export function PortfolioEffects({ previewRef, loopView, redraw }: {
         redraw.render(pipeline.composer, camera, delta);
       } else {
         redraw?.invalidate();
+        if (article) curlUniforms.uCurlDim.value = article.wash;
         pipeline.composer.render(delta);
       }
     } finally {
+      curlUniforms.uCurlDim.value = dim;
       gl.autoClear = autoClear;
     }
   }, 1);

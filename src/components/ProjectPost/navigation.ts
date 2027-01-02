@@ -18,6 +18,13 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
   let enteredFromRail = false;
   let reader: Lenis | undefined;
 
+  function point(event: PointerEvent) {
+    if (event.pointerType === "touch") return;
+    const pointer = frame.reader.pointer ??= { x: 0, y: 0 };
+    pointer.x = event.clientX / innerWidth;
+    pointer.y = 1 - event.clientY / innerHeight;
+  }
+
   function interruptWheel() {
     if (reader?.isScrolling !== "smooth") return;
     reader.stop();
@@ -25,6 +32,8 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
   }
 
   function stopReading() {
+    dialog.removeEventListener("pointermove", point);
+    frame.reader.pointer = null;
     dialog.removeEventListener("keydown", interruptWheel);
     dialog.removeEventListener("pointerdown", interruptWheel);
     reader?.destroy();
@@ -34,6 +43,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
   function read() {
     dialog.dataset.state = "reading";
     if (variant !== "D" || reader || reduced()) return;
+    dialog.addEventListener("pointermove", point, { passive: true });
     reader = new Lenis({
       wrapper: dialog,
       content: dialog.querySelector("article")!,
@@ -63,6 +73,9 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
       dialog.style.removeProperty("opacity");
       dialog.style.removeProperty("--ink");
       dialog.style.removeProperty("--settle");
+      const style = new URLSearchParams(location.search).get("reader");
+      dialog.dataset.reader = style === "F" || style === "G" ? style : "E";
+      dialog.toggleAttribute("data-reveal", new URLSearchParams(location.search).get("reveal") === "1");
       dialog.showModal();
       dialog.scrollTop = 0;
       dialog.focus({ preventScroll: true });
@@ -86,7 +99,7 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
     if (!dialog.open || dialog.dataset.state === "closing") return;
     if (enteredFromRail && history.state?.fromRail === slug) history.back();
     else {
-      if (base === "/projects") history.replaceState({ returnToProject: slug }, "", "/#projects");
+      if (base === "/projects") history.replaceState({ returnToProject: slug }, "", "/" + location.search + "#projects");
       else history.replaceState(null, "", base + location.search);
       hide();
     }
@@ -111,7 +124,14 @@ export function navigation(dialog: HTMLDialogElement, frame: Flight, slug: strin
       if (dialog.open) return;
       keyboard = focus;
       enteredFromRail = true;
-      history.pushState({ fromRail: slug }, "", postHref(base, slug, variant));
+      const path = new URL(postHref(base, slug, variant), location.href);
+      if (variant === "D") {
+        const query = new URLSearchParams(location.search);
+        const style = query.get("reader");
+        if (style === "E" || style === "F" || style === "G") path.searchParams.set("reader", style);
+        if (query.get("reveal") === "1") path.searchParams.set("reveal", "1");
+      }
+      history.pushState({ fromRail: slug }, "", path);
       show();
     },
     back,

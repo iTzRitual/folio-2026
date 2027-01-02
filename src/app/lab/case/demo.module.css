@@ -2,4 +2,8 @@
 .switcher span { min-width: 98px; text-align: center; }
 .switcher button[aria-pressed="true"] { background: white; color: #141414; }
 .switcher button:focus-visible { outline: 2px solid currentColor; }
+.switcher .reveal { padding-inline: 12px; }
+@media (max-width: 332px) {
+  .switcher span { display: none; }
+}
 :global(body:has(dialog[data-post][open])) .switcher { display: none; }

@@ -1,4 +1,5 @@
 import { POST_MOTION as timing } from "@/config/projectPost";
+import type { ReaderView } from "@/context/WorkPreviewContext";
 import type { PostVariant } from "./types";
 
 export type Flight = ReturnType<typeof createFlight>;
@@ -66,6 +67,11 @@ export function createFlight() {
   let duration = 0;
   let complete = () => {};
   const frame = {
+    reader: {
+      joined: false, wash: 0, progress: 0, prepare: null, pointer: null, mark: null, fold: { value: 0 },
+      actions: new Map<string, HTMLElement>(),
+    } as ReaderView,
+    top: 0,
     available: false,
     inView: false,
     paused: false,
@@ -81,17 +87,24 @@ export function createFlight() {
     progress: 0,
     bend: 0,
     wash: 0,
+    ink: 1,
+    slide: 0,
     opacity: 1,
     phase: 0,
     target: 0,
     cancel() {
       cancelAnimationFrame(tick);
+      frame.reader.joined = false;
+      frame.reader.mark = null;
+      frame.reader.pointer = null;
       tick = 0;
       frame.live = false;
       frame.paused = false;
       frame.sheet = null;
       frame.origin = null;
       frame.phase = 0;
+      frame.ink = 1;
+      frame.slide = 0;
     },
     prepare(dialog: HTMLDialogElement, slug: string, variant: PostVariant, reduced: boolean, returning: boolean) {
       const timingSet = timing[variant];
@@ -99,6 +112,7 @@ export function createFlight() {
       const link = document.querySelector<HTMLElement>('[data-featured-project="' + slug + '"]');
       const caption = document.querySelector<HTMLElement>('[data-project-caption="' + slug + '"]');
       const shot = element("[data-post-screen]");
+      if (variant === "D" && frame.top) dialog.style.setProperty("--sheet-top", frame.top + "px");
       const rect = shot.getBoundingClientRect();
       const deep = returning && rect.bottom < innerHeight * .15;
       frame.origin = null;
@@ -117,6 +131,7 @@ export function createFlight() {
       const compact = innerHeight >= innerWidth * .92 || innerWidth <= 820;
       const title = lift(link, element("[data-post-title]"), deep);
       const subtitle = lift(caption, element("[data-post-credit]"), deep);
+      const settle = timing.settleRem * parseFloat(getComputedStyle(document.documentElement).fontSize);
       const shots = Array.from(dialog.querySelectorAll<HTMLElement>("[data-post-still]"));
       draw = phase => {
         if (!frame.live) {
@@ -128,9 +143,12 @@ export function createFlight() {
         const cover = compact && variant !== "B" && variant !== "D" ? ramp(phase, [.12,.26]) * (1 - ramp(phase, [.39,.63])) : 0;
         frame.opacity = deep ? 1 - ramp(phase, [.34, 1]) : 1 - cover * .89;
         frame.bend = Math.sin(Math.PI * frame.progress) * timingSet.bow;
-        const ink = deep ? ramp(phase, [.29, 1]) : ease(phase, timing.ink);
-        dialog.style.setProperty("--ink", String(ink));
-        dialog.style.setProperty("--settle", 1.65 * (1 - ink) + "rem");
+        frame.ink = deep ? ramp(phase, [timing.paper[1], 1]) : ease(phase, timing.ink);
+        frame.slide = settle * (1 - frame.ink);
+        dialog.style.setProperty("--ink", String(frame.ink));
+        dialog.style.setProperty("--settle", frame.slide + "px");
+        frame.reader.wash = frame.wash;
+        frame.reader.progress = frame.progress;
         title(ramp(phase, timingSet.headline));
         subtitle(ramp(phase, timingSet.credit));
         shots.forEach((still, i) => {

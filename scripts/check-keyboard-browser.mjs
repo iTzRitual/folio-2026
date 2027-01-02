@@ -111,6 +111,22 @@ export async function checkKeyboardBrowser(devtools, sessionId, base) {
     await press("Enter", "h2" + section("projects"));
     await press("Tab", project(0));
     await press(mobile ? "ArrowDown" : "ArrowRight", project(1));
+    await press(mobile ? "ArrowDown" : "ArrowRight", project(2));
+    await key("Enter");
+    const article = 'dialog[data-post][open][data-state="reading"]';
+    await wait(`document.querySelector('${article} [data-post-title]') && location.pathname === "/projects/folio-2026"`, "Folio 2026 reader");
+    if (mobile) {
+      assert.equal(await evaluate(`document.querySelector('${article} [data-printed]')`), null);
+    } else {
+      await wait(`document.querySelector('${article} [data-post-title][data-printed]')`, "WebGL story");
+    }
+    await press("Tab", article + " [data-post-mast] span:first-child > button");
+    await press("Tab", article + " [data-post-mast] span:last-child > button");
+    await press("Tab", article + ' [data-post-mast] a[href^="mailto:"]');
+    await press("Tab", article + " [data-post-signature]");
+    await press("Escape", project(2));
+    await wait(`!document.querySelector('dialog[data-post] [data-printed]') && location.pathname === "/"`, "released article");
+    await press(mobile ? "ArrowUp" : "ArrowLeft", project(1));
     await press(mobile ? "ArrowUp" : "ArrowLeft", project(0));
     await press("End", reader);
     await evaluate("document.querySelector('[data-cv-pages] [data-page]').focus({ preventScroll: true })");

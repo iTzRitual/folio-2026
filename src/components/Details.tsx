@@ -12,6 +12,7 @@ import { useDebugSettings } from "@/context/DebugSettingsContext";
 import { Group, MathUtils } from "three";
 import { useAnimationContext } from "@/context/AnimationContext";
 import { useHeroTransition } from "@/context/HeroTransitionContext";
+import { useProjectPost } from "@/context/WorkPreviewContext";
 import { useFontsReady } from "@/hooks/useFontsReady";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { DetailsSection } from "./DetailsScene/DetailsSection";
@@ -71,6 +72,10 @@ export function Details({
   const { progressRef, detailsScrollRef, modelAnchorRef } = useHeroTransition();
   const fontsReady = useFontsReady();
   const rootGroupRef = useRef<Group>(null);
+  const post = useProjectPost();
+  useFrame(() => {
+    if (rootGroupRef.current) rootGroupRef.current.visible = !(post?.reader.joined && post.covered());
+  }, .8);
   const lastPointerSyncY = useRef(Number.NEGATIVE_INFINITY);
 
   const [revealed, setRevealed] = useState<

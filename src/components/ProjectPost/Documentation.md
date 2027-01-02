@@ -8,7 +8,9 @@ Edit [folio2026.tsx](./stories/folio2026.tsx) to change the article in all four 
 - `<Sequence src={path} poster={image} caption={caption} />` adds a silent clip with playback controls.
 - A chapter's optional `image` and `portrait` supply the contents thumbnails. The chapter body can use different media.
 
-Open [the gallery](/lab/case?variant=A) and use 1, 2, 3 or 4 to compare the transitions. Only Folio 2026 opens the reader. Each preview also accepts a direct link such as `/lab/case/folio-2026?variant=C`. Escape and browser history return to the same project when opened from the gallery.
+Open [the reader comparison](/lab/case?reader=F) and use 1, 2 or 3 before opening Folio 2026. E keeps the original signature, F aligns it with the article and G puts a smaller signature across from the Projects link. Toggle Reveal to compare line animation on the next visit. A direct link such as `/projects/folio-2026?reader=F&reveal=1` opens the same view. Escape and browser history return to the same project.
+
+[The earlier transitions](/lab/case?variant=A) still use 1, 2, 3 and 4. Each accepts a direct link such as `/lab/case/folio-2026?variant=C`.
 
 On the main site, Folio 2026 opens in the centered reader at [/projects/folio-2026](/projects/folio-2026). The other gallery entries retain their external destinations.
 

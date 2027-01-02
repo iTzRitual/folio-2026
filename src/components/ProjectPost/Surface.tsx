@@ -4,6 +4,13 @@ import { createContext, useContext, useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, Mesh, PlaneGeometry, Scene, ShaderMaterial, Vector4, type BufferGeometry } from "three";
 import type { ProjectSurfaceProps } from "@/context/WorkPreviewContext";
+import { POST_MOTION } from "@/config/projectPost";
+import { useTheme } from "@/context/ThemeContext";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { SWEEP_GLSL, sweepUniforms } from "@/lib/themeSweep";
+import { createReadingSheet, readingMaterial } from "./readingSheet";
+import { CONFIG } from "@/config/constants";
+import { curlUniforms } from "@/lib/detailsCurl";
 import type { Flight } from "./flight";
 
 export const FlightContext = createContext<Flight | null>(null);
@@ -19,6 +26,7 @@ uniform vec4 uPageBounds;
 uniform float uUnfold;
 uniform float uBend;
 uniform float uPresence;
+uniform float uReadCurl;
 
 void main() {
   followRail();
@@ -27,25 +35,34 @@ void main() {
   vec2 clip = mix(start, finish, uUnfold);
   clip.y += uBend * sin(3.14159265 * uv.x) * (.35 + uv.y);
   float w = mix(gl_Position.w, 1., uUnfold);
+  float fade = 1.;
+  if (uReadCurl > 0.) {
+    vec2 scale = vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
+    vec3 sheet = vec3(clip * (cameraPosition.z - uCurlSheetZ) / scale, uCurlSheetZ);
+    sheet.yz += sheetCurlOffset(sheet, fade) * uReadCurl;
+    clip = sheet.xy * scale / (cameraPosition.z - sheet.z);
+  }
   gl_Position = vec4(clip * w, 0., w);
   vScreen = .5 + .5 * clip;
   vDepth = mix(vDepth, 1., uUnfold);
   vSide *= 1. - uUnfold;
-  vSheet = mix(vSheet, 1., uUnfold) * uPresence;
+  vSheet = mix(vSheet, 1., uUnfold) * uPresence * mix(1., fade, uReadCurl);
 }
 `;
 }
 
 function overlay(source: Strip) {
   const scene = new Scene();
+  let paper: ReturnType<typeof createReadingSheet> | undefined;
   const background = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
-    uniforms: { paper: { value: new Color() }, wash: { value: 0 } },
-    vertexShader: "void main() { gl_Position = vec4(position.xy, 0., 1.); }",
-    fragmentShader: `
+    uniforms: { ...sweepUniforms, paper: { value: new Color() }, wash: { value: 0 } },
+    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
+    fragmentShader: SWEEP_GLSL + `
+      varying vec2 vUv;
       uniform vec3 paper;
       uniform float wash;
       void main() {
-        gl_FragColor = vec4(paper, wash);
+        gl_FragColor = vec4(uSweepActive > 0. ? themeSweptColor(vUv) : paper, wash);
         #include <colorspace_fragment>
       }`,
     depthTest: false, depthWrite: false, toneMapped: false, transparent: true,
@@ -58,6 +75,8 @@ function overlay(source: Strip) {
     uBend: { value: 0 },
     uPresence: { value: 1 },
     uCurlDim: { value: 0 },
+    uReadCurl: { value: 0 },
+    uCurlFoldY: { value: 0 },
   };
   const page = new Mesh(source.geometry, new ShaderMaterial({
     vertexShader: projection(material.vertexShader),
@@ -66,13 +85,60 @@ function overlay(source: Strip) {
     uniforms,
     depthTest: false, depthWrite: false, toneMapped: false, transparent: true,
   }));
-  page.renderOrder = 1;
+  page.renderOrder = POST_MOTION.filmOrder;
   page.matrixAutoUpdate = false;
   background.frustumCulled = page.frustumCulled = false;
   scene.add(background, page);
+  const inks = new URLSearchParams(location.search).get("reveal") === "1" ? [false, true] : [false];
+  const samples = inks.map(reveal => {
+    const { material: ink } = readingMaterial(material.uniforms.uPoster.value, uniforms.uCurlFoldY, reveal);
+    const sample = new Mesh(page.geometry, ink);
+    sample.visible = false;
+    scene.add(sample);
+    return ink;
+  });
+  let lastWidth = 0;
+  let lastHeight = 0;
+  let lastTop = 0;
+  let lastStyle = "";
+  let articleTop = 0;
   return {
     scene, source, material,
+    layout(dialog: HTMLDialogElement | null, flight: Flight, width: number, height: number, unit: number) {
+      if (!dialog) {
+        lastStyle = "";
+        return;
+      }
+      const style = dialog.dataset.reader ?? "E";
+      if (lastWidth !== width || lastHeight !== height || lastTop !== flight.top || lastStyle !== style) {
+        lastWidth = width;
+        lastHeight = height;
+        lastTop = flight.top;
+        lastStyle = style;
+        dialog.style.setProperty("--sheet-top", flight.top + "px");
+        const slot = dialog.querySelector<HTMLElement>("[data-post-name]")!;
+        if (style === "E") {
+          const title = document.querySelector("[data-hero-title]:not([hidden])")?.getBoundingClientRect();
+          if (title?.height) dialog.style.setProperty("--name-center", title.top + title.height / 2 + "px");
+          flight.reader.mark = null;
+        } else flight.reader.mark = slot.getBoundingClientRect();
+        articleTop = flight.sheet!.getBoundingClientRect().top + dialog.scrollTop;
+      }
+      const target = (height / 2 - articleTop) * unit;
+      flight.reader.fold.value = curlUniforms.uCurlFoldY.value + (target - curlUniforms.uCurlFoldY.value) * flight.progress;
+    },
+    print(dialog: HTMLDialogElement | null, fold: { value: number }) {
+      if (!dialog) {
+        paper?.dispose();
+        paper = undefined;
+      } else if (!paper) {
+        paper = createReadingSheet(dialog, fold);
+        scene.add(paper.group);
+      }
+      return paper;
+    },
     sync(flight: Flight, bounds: DOMRect, width: number, height: number) {
+      background.visible = !flight.reader.joined;
       background.material.uniforms.paper.value.set(flight.background);
       background.material.uniforms.wash.value = flight.wash;
       page.matrix.copy(source.matrixWorld);
@@ -84,9 +150,14 @@ function overlay(source: Strip) {
       uniforms.uBend.value = flight.bend;
       uniforms.uPresence.value = flight.opacity;
       uniforms.uCurlDim.value = material.uniforms.uCurlDim.value * (1 - flight.progress);
+      uniforms.uReadCurl.value = paper && !flight.origin ? flight.ink : 0;
+      uniforms.uCurlFoldY.value = flight.reader.joined ? flight.reader.fold.value : material.uniforms.uCurlFoldY.value;
     },
     dispose() {
+      scene.removeFromParent();
+      paper?.dispose();
       material.visible = true;
+      samples.forEach(ink => ink.dispose());
       background.geometry.dispose();
       background.material.dispose();
       page.material.dispose();
@@ -96,34 +167,72 @@ function overlay(source: Strip) {
 
 export function Surface({ group, mesh, vertical }: ProjectSurfaceProps) {
   const flight = useContext(FlightContext)!;
+  const { sweep } = useTheme();
+  const reduced = usePrefersReducedMotion();
   const layer = useRef<ReturnType<typeof overlay> | null>(null);
 
   useEffect(() => () => {
     layer.current?.dispose();
     layer.current = null;
+    flight.reader.joined = false;
+    flight.reader.prepare = null;
     flight.available = false;
   }, [flight]);
 
-  useFrame(({ gl, camera }) => {
+  useFrame(({ gl, camera, scene, size, clock }) => {
+    flight.reader.joined = false;
     const node = group.current?.children[mesh];
     const film = (vertical ? node?.children[0] : node) as Strip | undefined;
     flight.available = !!(group.current?.visible && node?.visible && film?.material.uniforms.uPoster.value);
-    if (!film) return;
+    if (!film) {
+      layer.current?.scene.removeFromParent();
+      layer.current?.print(null, flight.reader.fold);
+      return;
+    }
     if (layer.current?.material !== film.material && (flight.available || flight.live)) {
       layer.current?.dispose();
       layer.current = overlay(film);
+      flight.reader.prepare = layer.current.scene;
       gl.compile(layer.current.scene, camera);
     }
-    film.material.visible = !flight.live;
-  }, .75);
-
-  useFrame(({ gl, camera, size }) => {
     const plane = layer.current;
+    const unit = 2 * (camera.position.z - CONFIG.scene.DETAILS_GROUP_Z) / (camera.projectionMatrix.elements[5] * size.height);
+    flight.top = size.height / 2 - curlUniforms.uCurlFoldY.value / unit;
+    if (reduced && flight.live && flight.variant === "D") {
+      flight.live = false;
+      flight.sheet?.closest("dialog")?.removeAttribute("data-live");
+    }
+    const dialog = flight.variant === "D" && !reduced && flight.sheet?.closest("dialog");
+    const reading = dialog && dialog.open ? dialog : null;
+    if (reading?.dataset.state === "reading" && !flight.live && flight.available && plane) {
+      flight.live = true;
+      flight.wash = flight.progress = flight.opacity = 1;
+      flight.bend = 0;
+      flight.reader.progress = flight.reader.wash = 1;
+      reading.setAttribute("data-live", "");
+    }
+    film.material.visible = !flight.live;
+    const joined = !!(reading && flight.live && plane);
+    if (!joined) plane?.scene.removeFromParent();
+    else {
+      if (plane.scene.parent !== scene) scene.add(plane.scene);
+      flight.reader.joined = true;
+    }
+    plane?.layout(joined ? reading : null, flight, size.width, size.height, unit);
+    const article = plane?.print(flight.live && flight.ink > 0 ? reading : null, flight.reader.fold);
     if (!flight.live || !plane || !flight.sheet) return;
+    if (article && reading) {
+      flight.background = article.sync(camera, size.width, size.height, clock.elapsedTime, sweep.runRef.current, flight);
+    }
     const rect = flight.origin ?? flight.sheet.getBoundingClientRect();
     flight.inView = rect.top < size.height && rect.bottom > 0;
     flight.sheet.toggleAttribute("data-loop", !!plane.material.uniforms.uPlay.value);
     plane.sync(flight, rect, size.width, size.height);
+  }, .75);
+
+  useFrame(({ gl, camera }) => {
+    const plane = layer.current;
+    if (!flight.live || flight.reader.joined || !plane || !flight.sheet) return;
     const clear = gl.autoClear;
     gl.autoClear = false;
     try {
