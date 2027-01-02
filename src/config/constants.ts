@@ -262,7 +262,7 @@ export const CONFIG = {
       PULL_END: .54,
       LOWER_START: .515,
       REST: .51,
-      COMMIT: .14,
+      SWIPE_VIEWPORTS: .6,
       HIDE_AT: .91,
       BACKGROUND_HEIGHT: 900,
     },

@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 import { useFolioStudy } from "@/context/FolioStudyContext";
 import { SceneJourneyContext, type Journey } from "@/context/SceneJourneyContext";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { portraitDesk } from "@/lib/mobileComposition";
 import { staticPhoneFrame } from "@/lib/phoneReveal";
 import { LOOP_VIEWPORTS } from "@/lib/scrollLoop";
 import { rootScrollLock, type RootScrollLockLease } from "@/lib/rootScrollLock";
@@ -133,14 +134,14 @@ export function RecordContact({ children, pathname, openSection, stop, lenisRef,
         journey.contact.arrival = 1;
       }
       if (preview && progress === 1 && journey.contact) journey.contact.progress = 1;
-      const holdingPhone = reduced && stops.phone < desk && staticPhoneFrame((y - bio) / (desk - bio)) === CONFIG.mobile.PHONE.REST;
+      const holdingPhone = reduced && portraitDesk(innerWidth, innerHeight) && staticPhoneFrame((y - bio) / (desk - bio)) === CONFIG.mobile.PHONE.REST;
       const away = inRoom && (holdingPhone || contactTarget(progress, reduced) > .09);
       if (scene.inert !== away) scene.inert = away;
     };
     const measure = () => {
       const previous = stops;
       stops = sceneStops(spacer);
-      if (active) stop.measure(stops.desk, stops.cv, stops.phone);
+      if (active) stop.measure(stops.desk, stops.cv);
       if (previous.desk !== stops.desk || previous.cv !== stops.cv || previous.bio !== stops.bio) {
         const lenis = lenisRef.current?.lenis;
         const resize = activeTravel(lenis);

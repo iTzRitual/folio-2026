@@ -2,7 +2,7 @@ import { sampleVertical, verticalPath } from "@/components/FolioStudies/Sequence
 import { projectScroll } from "@/lib/projectScroll";
 import { entrySurface, linkPosition, resumePosition } from "@/lib/readingEntry";
 import { readingPosition, readingTarget } from "@/lib/readingPosition";
-import { phoneLanding } from "@/components/RecordContact/settleScroll";
+import { restingScroll } from "@/components/RecordContact/settleScroll";
 import { typeset } from "@/components/FolioStudies/Entrance/signature";
 import { spacePose } from "@/components/FolioStudies/Power/motion";
 import { studioTitle } from "@/components/FolioStudies/Space/layout";
@@ -271,6 +271,11 @@ for (const variant of ["a", "b", "pick"] as const) {
         for (const next of [page(height, width), page(width, height - 76)]) {
             const after = next.layout;
             const offset = next.height * (CONFIG.scrollTimeline.VIEWPORTS - 1);
+            for (const progress of [.25, .5, .75]) {
+                const y = start + before.overflow + progress * height * CONFIG.workstation.REVEAL_VIEWPORTS;
+                const target = offset + after.overflow + progress * next.height * CONFIG.workstation.REVEAL_VIEWPORTS;
+                assert.ok(Math.abs(readingPosition(current, next, y)! - target) < 1);
+            }
             for (const id of ["experience", "achievements", "education", "courses", "bio"] as const) {
                 const y = start + before.sections[id].headingY;
                 const result = readingPosition(current, next, y)!;
@@ -300,12 +305,13 @@ for (const variant of ["a", "b", "pick"] as const) {
         assert.equal(page(1180, 820).layout.projectStage.compact, false);
     }
 }
-const stops = { bio: 100, phone: 610, desk: 1100, cv: 1800 };
-assert.equal(phoneLanding(220, 1, stops), stops.phone);
-assert.equal(phoneLanding(720, 1, stops), stops.desk);
-assert.equal(phoneLanding(490, -1, stops), stops.bio);
-assert.equal(phoneLanding(960, -1, stops), stops.phone);
-assert.equal(phoneLanding(610, 1, stops), undefined);
+for (const y of [220, 490, 610, 720, 960]) {
+    for (const direction of [-1, 0, 1]) {
+        assert.equal(restingScroll(y, direction, 100, 1100, 1800, "free"), undefined);
+    }
+}
+assert.equal(restingScroll(1250, 1, 100, 1100, 1800, "free"), 1100);
+assert.equal(restingScroll(1550, 1, 100, 1100, 1800, "free"), 1800);
 
 for (const title of titles) for (const field of fields) for (const screen of screens) for (const line of lines) {
     assert.deepEqual(readEdition(["mix", title, field, screen, line].join("-")), { title, field, screen, line });

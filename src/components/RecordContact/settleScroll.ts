@@ -9,8 +9,7 @@ const { REST, REVEAL_VIEWPORTS } = CONFIG.workstation;
 export function sceneStops(spacer: HTMLElement) {
   const desk = spacer.offsetTop - innerHeight;
   const bio = Math.floor(desk - innerHeight * REVEAL_VIEWPORTS);
-  const phone = portraitDesk(innerWidth, innerHeight) ? Math.round(bio + (desk - bio) * CONFIG.mobile.PHONE.REST) : desk;
-  return { bio, phone, desk, cv: desk + Math.max(1, spacer.offsetHeight) };
+  return { bio, desk, cv: desk + Math.max(1, spacer.offsetHeight) };
 }
 
 type Stops = ReturnType<typeof sceneStops>;
@@ -54,19 +53,12 @@ export function activeTravel(lenis?: Lenis) {
   if (lenis?.isScrolling === "smooth" && typeof resize === "function") return (next: Stops) => resize(next);
 }
 
-export function restingScroll(target: number, direction: number, start: number, desk: number, contact: number, step = false) {
+export function restingScroll(target: number, direction: number, start: number, desk: number, contact: number, mode: "step" | "free" | "settle" = "settle") {
+  if (mode === "free" && target < desk) return;
   if (target <= start + 1 || target >= contact - 1 || Math.abs(target - desk) <= 1) return;
   const [a, b] = target < desk ? [start, desk] : [desk, contact];
-  if (step) return direction > 0 ? b : a;
+  if (mode === "step") return direction > 0 ? b : a;
   const threshold = direction === 0 ? .5 : direction > 0 ? REST.THRESHOLD : 1 - REST.THRESHOLD;
-  return target < a + (b - a) * threshold ? a : b;
-}
-
-export function phoneLanding(target: number, direction: number, { bio, phone, desk }: Stops, step = false) {
-  if (Math.abs(target - phone) <= 1) return;
-  const [a, b] = target < phone ? [bio, phone] : [phone, desk];
-  const fraction = step ? 0 : CONFIG.mobile.PHONE.COMMIT;
-  const threshold = direction === 0 ? .5 : direction > 0 ? fraction : 1 - fraction;
   return target < a + (b - a) * threshold ? a : b;
 }
 
@@ -80,12 +72,15 @@ export function settleScroll(
   const options = { passive: true, signal: signal.signal };
   let timer = 0;
   let touching = false;
+  let touchStart = 0;
+  let carry = 0;
   let step = false;
   let direction = 0;
   let previousY = window.scrollY;
 
   function cancel() {
     window.clearTimeout(timer);
+    cancelAnimationFrame(carry);
     step = false;
     direction = 0;
   }
@@ -98,9 +93,8 @@ export function settleScroll(
     const smooth = lenis?.isScrolling === "smooth";
     const raw = smooth ? lenis.targetScroll : window.scrollY;
     const target = lenis?.options.infinite ? wrapScroll(raw, lenis.limit) : raw;
-    const end = stops.phone < desk && target > start + 1 && target < desk - 1
-      ? phoneLanding(target, direction, stops, step)
-      : restingScroll(target, direction, start, desk, contact, step);
+    const mode = step ? "step" : portraitDesk(innerWidth, innerHeight) ? "free" : "settle";
+    const end = restingScroll(target, direction, start, desk, contact, mode);
     cancel();
     if (end === undefined) return;
     if (!lenis) {
@@ -114,7 +108,7 @@ export function settleScroll(
     const slope = smooth && end !== y
       ? Math.min(2, Math.max(0, CONFIG.scrollTimeline.LENIS_DECAY * (target - y) * duration / (end - y)))
       : 0;
-    moveScene(lenis, stops, end === desk ? "desk" : end === contact ? "cv" : end === stops.phone ? "phone" : "bio", duration, slope);
+    moveScene(lenis, stops, end === desk ? "desk" : end === contact ? "cv" : "bio", duration, slope);
   }
 
   function schedule() {
@@ -131,13 +125,34 @@ export function settleScroll(
   }, options);
   window.addEventListener("touchstart", event => {
     if (nested(event)) return;
+    touchStart = window.scrollY;
     touching = true;
     cancel();
   }, options);
   const release = (event: TouchEvent) => {
     if (!touching || event.touches.length) return;
     touching = false;
-    schedule();
+    const distance = window.scrollY - touchStart;
+    const forward = Math.sign(distance);
+    if (event.type !== "touchend" || direction !== forward || rootScrollLock.active ||
+      Math.abs(distance) < innerHeight * CONFIG.mobile.PHONE.SWIPE_VIEWPORTS || !portraitDesk(innerWidth, innerHeight)) {
+      schedule();
+      return;
+    }
+    const stops = sceneStops(spacer);
+    if (window.scrollY <= stops.bio || window.scrollY >= stops.desk || touchStart > stops.desk + 1) {
+      schedule();
+      return;
+    }
+    carry = requestAnimationFrame(() => {
+      const lenis = getLenis();
+      if (!lenis || touching || rootScrollLock.active || activeTravel(lenis)) return;
+      const y = lenis.scroll;
+      if (y <= stops.bio || y >= stops.desk) return;
+      const to = forward > 0 ? "desk" : "bio";
+      const fraction = Math.abs(stops[to] - y) / (stops.desk - stops.bio);
+      moveScene(lenis, stops, to, REST.MIN_SECONDS + REST.TRAVEL_SECONDS * fraction, 2);
+    });
   };
   window.addEventListener("touchend", release, options);
   window.addEventListener("touchcancel", release, options);
@@ -170,7 +185,7 @@ export function settleScroll(
       }
       if (atDesk && event.key !== "ArrowUp") {
         event.preventDefault();
-        moveScene(lenis, stops, stops.phone < stops.desk ? "phone" : "bio", REST.MIN_SECONDS + REST.TRAVEL_SECONDS);
+        moveScene(lenis, stops, "bio", REST.MIN_SECONDS + REST.TRAVEL_SECONDS);
         return;
       }
     }

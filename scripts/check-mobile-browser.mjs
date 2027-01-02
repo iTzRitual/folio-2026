@@ -109,7 +109,7 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   }
   const repository = "https://github.com/iTzRitual/folio-2026";
   const study = `document.querySelector('dialog[data-post][open][data-state="reading"]')`;
-  const studyLink = `${study}.querySelector('a').getAttribute('href')`;
+  const studyLink = `${study}.querySelector('a[href^="https://github.com/"]').getAttribute('href')`;
   const closed = "!document.querySelector('dialog[data-post][open]') && document.body.style.overflow !== 'hidden'";
   await evaluate(`history.pushState(null, "", "${path}");
     dispatchEvent(new PopStateEvent("popstate"))`);
@@ -120,7 +120,7 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await evaluate("history.forward()");
   await wait(`!!${study}`);
   assert.equal(await evaluate(studyLink), repository);
-  await tap(`${study}.querySelector('button')`);
+  await tap(`${study}.querySelector('[data-post-signature]')`);
   await wait(closed);
   const paper = `document.querySelector('main[aria-label="CV and contact"]').parentElement`;
   const toolbar = `document.querySelector('[aria-controls="contact-messages"]').parentElement`;
@@ -320,10 +320,39 @@ export async function checkMobileBrowser(devtools, sessionId, base) {
   await swipeDown();
   await wait(`!!${login} && !${leave}`);
   assert.equal(await evaluate("scrollY"), deskScroll, "One swipe exits the CRT without leaving the desk");
-  await swipeDown();
-  await wait(`scrollY < ${deskScroll} - innerHeight * .8 && !${login} && !document.documentElement.classList.contains("lenis-scrolling")`);
-  assert.ok(await evaluate("!!document.querySelector('.workstation-html-overlay-hidden')"), "The first swipe settles on the phone");
-  await swipeDown();
+  const flick = async direction => {
+    const height = await evaluate("innerHeight");
+    for (let i = 0; i <= 6; i++) {
+      const y = height * (.5 + direction * (.42 - i * .14));
+      await send("Input.dispatchTouchEvent", { type: i ? "touchMove" : "touchStart", touchPoints: [{ x: 28, y }] });
+      await new Promise(resolve => setTimeout(resolve, 16));
+    }
+    await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await new Promise(resolve => setTimeout(resolve, 1700));
+  };
+  const desk = "document.querySelector('[data-record-distance]').offsetTop - innerHeight";
+  const progress = `(1 + (scrollY - (${desk})) / (1.75 * innerHeight))`;
+  for (const [width, height] of [[390, 844], [844, 390]]) {
+    await resize(width, height);
+    await evaluate(`scrollTo(0, ${desk})`);
+    await wait(`!!${login}`);
+    await flick(-1);
+    assert.ok(await evaluate(`${progress} < .25`), "One downward flick crosses the phone toward Bio");
+    await evaluate(`scrollTo(0, ${desk} - 1.75 * innerHeight)`);
+    await frames();
+    await flick(1);
+    assert.ok(await evaluate(`Math.abs(scrollY - (${desk})) < 2`), "One upward flick reaches the desk");
+    for (const p of [.25, .5, .75]) {
+      await evaluate(`scrollTo(0, ${desk} - ${1 - p} * 1.75 * innerHeight)`);
+      await frames();
+      await resize(height, width);
+      assert.ok(Math.abs((await evaluate(progress)) - p) < .005, "Rotation preserves the reveal fraction");
+      await resize(width, height);
+      assert.ok(Math.abs((await evaluate(progress)) - p) < .005, "The reveal stays where the gesture stopped");
+    }
+  }
+  await resize(390, 844);
+  await evaluate(`scrollTo(0, ${desk} - 1.75 * innerHeight)`);
   await wait("!document.querySelector('.workstation-html-overlay-hidden') && document.body.style.overflow !== 'hidden'");
   await send("Page.navigate", { url: base });
   const studio = `document.querySelector('[data-passage="studio"]:not([hidden])')`;
