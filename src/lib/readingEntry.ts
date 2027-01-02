@@ -1,0 +1,72 @@
+import { CONFIG } from "@/config/constants";
+import { projectsData } from "@/data/content";
+import { DETAILS_SECTION_HEADINGS, DETAILS_SECTION_KEYS } from "@/data/detailsContent";
+import { readingPosition, readingTarget, type ReadingPage } from "./readingPosition";
+import { scrollTimeline } from "./scrollLoop";
+
+export type ReadingPlace = {
+  url: string;
+  width: number;
+  height: number;
+  y: number;
+  active: number;
+};
+
+const placeKey = "folio:reading";
+
+const anchors = DETAILS_SECTION_KEYS.map(key => ({
+  key,
+  slug: DETAILS_SECTION_HEADINGS[key].toLowerCase().replace(/\?$/, "").replaceAll(" ", "-"),
+}));
+
+function timeline({ height, layout }: ReadingPage) {
+  return scrollTimeline(height, layout.overflow / height, false);
+}
+
+export function linkPosition(page: ReadingPage, hash: string, project?: string) {
+  const name = hash.slice(1).toLowerCase();
+  if (name === "hero" || name === "top") return 0;
+  if (name === "desk" || name === "studio") return Math.round(timeline(page).desk);
+  if (name === "cv" || name === "contact") return Math.round(timeline(page).contact);
+  const section = name === "about" ? "bio" : anchors.find(({ key, slug }) => name === key || name === slug)?.key;
+  if (!section) return;
+  const index = section === "projects" ? projectsData.findIndex(item => item.slug === project) : -1;
+  return readingTarget(page, section, 0, index < 0 ? undefined : index);
+}
+
+export function resumePosition(place: ReadingPlace, current: ReadingPage, measure: (width: number, height: number) => ReadingPage) {
+  const { width, height, y, active } = place;
+  if (width === current.width && height === current.height) return y;
+  const source = measure(width, height);
+  const old = timeline(source);
+  const next = timeline(current);
+  if (y >= old.desk - 1) return Math.round(next.desk + (y - old.desk) * current.height / height);
+  return Math.round(readingPosition(source, current, y, active) ?? next.desk);
+}
+
+export function entrySurface(page: ReadingPage, y: number) {
+  const { revealStart, reveal } = timeline(page);
+  return y > revealStart + reveal * CONFIG.workstation.BROWSER_REVEAL_START ? "scene" : "section";
+}
+
+export function restoredPlace(): ReadingPlace | undefined {
+  const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  if (navigation?.type !== "reload" && navigation?.type !== "back_forward") return;
+  try {
+    const saved = sessionStorage.getItem(placeKey);
+    if (!saved) return;
+    const place = JSON.parse(saved) as ReadingPlace;
+    if (place.url === location.href && place.width > 0 && place.height > 0 && Number.isFinite(place.y)) return place;
+  } catch {
+    return;
+  }
+}
+
+export function rememberPlace(page: ReadingPage, active: number) {
+  const place: ReadingPlace = { url: location.href, width: page.width, height: page.height, y: window.scrollY, active };
+  try {
+    sessionStorage.setItem(placeKey, JSON.stringify(place));
+  } catch {
+    return;
+  }
+}

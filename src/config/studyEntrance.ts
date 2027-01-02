@@ -5,6 +5,7 @@ export const ENTRANCE = {
   stallMs: 2400,
   completionMs: 280,
   percentHoldMs: 120,
+  destinationMs: 540,
   crossingMs: 1020,
   completeAt: .9995,
   print: {

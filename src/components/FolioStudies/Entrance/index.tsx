@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, type ComponentType } from "react";
-import type { LoaderProps } from "@/components/Loader";
+import type { LoaderProps, LoadingDestination } from "@/components/Loader";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useProjectPost } from "@/context/WorkPreviewContext";
 import { useFolioStudy } from "@/context/FolioStudyContext";
@@ -15,16 +15,17 @@ export interface OpeningProps {
   onComplete: () => void;
   onPresent?: () => void;
   repeat: boolean;
+  destination?: LoadingDestination;
   counter?: "fixed" | "travel";
 }
 
 type EntranceProps = LoaderProps & { Visual: ComponentType<OpeningProps>; counter?: OpeningProps["counter"] };
 
-export function Entrance({ ref, ready, onComplete, onPresent, Visual, counter }: EntranceProps) {
+export function Entrance({ ref, ready, onComplete, onPresent, preparePage, Visual, counter }: EntranceProps) {
   const meter = useMemo(() => openingProgress(counter === "travel"), [counter]);
   const progress = useRef(0);
   const canDismiss = useMemo(() => openingPercentHold(), []);
-  const [leaving, setLeaving] = useState(false);
+  const [leaving, setLeaving] = useState<"hero" | LoadingDestination>();
   const device = useFolioStudy()?.device;
   const post = useProjectPost();
   const reduced = usePrefersReducedMotion();
@@ -35,7 +36,8 @@ export function Entrance({ ref, ready, onComplete, onPresent, Visual, counter }:
   const advance = useEffectEvent((ms: number) => {
     const printed = progress.current === 1;
     const entry = ready ? post?.prepareEntry() : undefined;
-    if (entry && !staged.current) {
+    const destination = ready && !entry ? preparePage?.() : undefined;
+    if ((entry || destination) && !staged.current) {
       staged.current = true;
       onPresent?.();
     }
@@ -46,10 +48,11 @@ export function Entrance({ ref, ready, onComplete, onPresent, Visual, counter }:
       number.current.textContent = counter ? `${percent}%` : String(percent).padStart(3, "0");
     }
     if (value < 1) return false;
-    if (entry || reduced || (!device && mobileComposition(innerWidth, innerHeight).compact)) {
+    if (entry || destination || reduced || (!device && mobileComposition(innerWidth, innerHeight).compact)) {
       if (counter && !canDismiss(reduced || printed, ms)) return false;
-      onComplete();
-    } else setLeaving(true);
+      if (destination && !reduced) setLeaving(destination);
+      else onComplete();
+    } else setLeaving("hero");
     return true;
   });
 
@@ -76,7 +79,7 @@ export function Entrance({ ref, ready, onComplete, onPresent, Visual, counter }:
             {counter ? "0%" : "000"}
           </span>
         ) : (
-          <Visual progress={progress} ready={leaving} onComplete={onComplete} onPresent={onPresent} repeat={IS_REPEAT_VISIT} counter={counter} />
+          <Visual progress={progress} ready={!!leaving} destination={leaving === "hero" ? undefined : leaving} onComplete={onComplete} onPresent={onPresent} repeat={IS_REPEAT_VISIT} counter={counter} />
         )}
       </div>
     </div>

@@ -117,7 +117,10 @@ async function checkProjectCaptions({ send, evaluate, wait }, base) {
   await send("Page.navigate", { url: new URL("/#projects", base).href });
   const rail = "[data-project-controls]:not([data-folded])";
   const link = rail + " a[data-featured-project]:not([data-folded])";
-  await wait(`document.fonts.status === "loaded" && document.querySelectorAll('${link}').length >= 3 && scrollY > 0`, "project preview");
+  const ready = `document.fonts.status === "loaded" && !document.querySelector('[data-loader-count]') &&
+    document.querySelectorAll('${link}').length >= 3 && scrollY > 0`;
+  await wait(ready, "project preview");
+  const start = await evaluate("scrollY");
   const check = async () => {
     const rows = await evaluate(`[...document.querySelectorAll('${link}')].map(title => {
       const caption = document.getElementById(title.getAttribute("aria-describedby"));
@@ -156,6 +159,22 @@ async function checkProjectCaptions({ send, evaluate, wait }, base) {
   assert.equal(first.active, true);
   assert.equal(moved.slug, second.slug);
   assert.ok(moved.title.left < second.title.left, "the second title moves with the slide");
+  const y = await evaluate(`new Promise(resolve => {
+    let last = scrollY, stable = 0;
+    function tick() {
+      stable = last === scrollY ? stable + 1 : 0;
+      last = scrollY;
+      if (stable >= 4) resolve(last);
+      else requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  })`);
+  assert.ok(y > start, "the gallery advanced beyond the linked section");
+  const origin = await evaluate("performance.timeOrigin");
+  await send("Page.reload");
+  await wait(`performance.timeOrigin !== ${origin} && ${ready}`, "restored gallery");
+  assert.ok(Math.abs((await evaluate("scrollY")) - y) < 1, "reload preserves the reading position over the original hash");
+  assert.equal((await check()).find(row => row.active).slug, second.slug);
   console.log("PASS: Active and neighboring descriptions follow their titles with clear space between projects.");
 }
 

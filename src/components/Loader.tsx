@@ -9,7 +9,10 @@ export interface LoaderHandle {
   advanceWorkstation(progress: number): void;
 }
 
+export type LoadingDestination = "section" | "scene";
+
 export interface LoaderProps {
+  preparePage?: () => LoadingDestination | undefined;
   ref: Ref<LoaderHandle>;
   ready: boolean;
   onComplete: () => void;

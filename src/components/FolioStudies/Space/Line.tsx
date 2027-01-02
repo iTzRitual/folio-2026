@@ -85,6 +85,7 @@ export function Line({ frame, place, size, children, title, color, right }: Line
         <div
           ref={twin}
           hidden
+          data-hero-word={title}
           data-hero-title={title === "first" ? "" : undefined}
           aria-hidden={title === "last" || undefined}
           className={`whitespace-nowrap font-karla text-transparent pointer-events-auto leading-none ${title ? "font-extrabold" : "font-light"}`}

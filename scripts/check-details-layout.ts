@@ -1,6 +1,7 @@
 import { sampleVertical, verticalPath } from "@/components/FolioStudies/Sequence/Rail/verticalPath";
 import { projectScroll } from "@/lib/projectScroll";
-import { readingPosition } from "@/lib/readingPosition";
+import { entrySurface, linkPosition, resumePosition } from "@/lib/readingEntry";
+import { readingPosition, readingTarget } from "@/lib/readingPosition";
 import { phoneLanding } from "@/components/RecordContact/settleScroll";
 import { typeset } from "@/components/FolioStudies/Entrance/signature";
 import { spacePose } from "@/components/FolioStudies/Power/motion";
@@ -81,6 +82,29 @@ const touchScreen = (width: number, height: number) => ({
     }),
 });
 
+{
+    const page = touchScreen(390, 844);
+    for (const [hash, key] of [
+        ["#experience", "experience"], ["#featured-projects", "projects"], ["#recognition", "achievements"],
+        ["#what-can-i-do", "skills"], ["#education", "education"], ["#courses", "courses"], ["#about-me", "bio"],
+    ] as const) {
+        const target = readingTarget(page, key);
+        assert.equal(linkPosition(page, hash), target);
+        assert.equal(entrySurface(page, target), "section");
+    }
+    assert.equal(linkPosition(page, "#top"), 0);
+    assert.equal(linkPosition(page, "#unrelated"), undefined);
+    assert.equal(linkPosition(page, "#projects", projectsData[2].slug), readingTarget(page, "projects", 0, 2));
+    for (const hash of ["#desk", "#cv"]) {
+        const y = linkPosition(page, hash)!;
+        const place = { url: "/" + hash, width: page.width, height: page.height, y, active: -1 };
+        assert.equal(entrySurface(page, y), "scene");
+        assert.equal(resumePosition(place, page, touchScreen), y);
+        const rotated = touchScreen(page.height, page.width);
+        assert.ok(Math.abs(resumePosition(place, rotated, touchScreen) - linkPosition(rotated, hash)!) <= 1);
+    }
+}
+
 for (const [width, height] of [[320, 568], [375, 500], [390, 844], [430, 932], [744, 1133], [768, 1024],
     [820, 1180], [1024, 1366], [1180, 820], [1366, 1024]]) {
     const portrait = touchScreen(width, height);
@@ -107,6 +131,7 @@ for (const [width, height] of [[320, 568], [375, 500], [390, 844], [430, 932], [
         assert.equal(scroll.index, i);
         const at = sections.projects.headingY + height * (CONFIG.scrollTimeline.VIEWPORTS - 1) + distance;
         const y = readingPosition(portrait, rotated, at, i)!;
+        assert.equal(resumePosition({ url: "/", width, height, y: at, active: i }, rotated, touchScreen), Math.round(y));
         const next = rotated.layout.projectStage;
         const offset = y - width * (CONFIG.scrollTimeline.VIEWPORTS - 1) - rotated.layout.sections.projects.headingY;
         assert.equal(projectScroll(offset, next, rotated.layout.projectLineHeight, last, -1).index, i);

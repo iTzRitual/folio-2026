@@ -52,6 +52,7 @@ export function FeaturedProjects(props: FeaturedProjectsProps) {
   }, [projectAnchor, ready, layout, lenis, size.height, device]);
 
   useEffect(() => {
+    if (location.pathname === "/" && !preview) return;
     const landing = post && (location.pathname === post.href ||
       (location.hash === "#projects" && history.state?.returnToProject === projectsData[post.index].slug));
     if ((!direction && !projectAnchor) || visited.current || (!preview && !landing && location.hash !== "#projects")) return;

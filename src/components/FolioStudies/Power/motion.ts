@@ -121,6 +121,25 @@ export function powerPose(layout: SignatureLayout, reveal: number, split = 1) {
   };
 }
 
+export function settledName() {
+  const first = document.querySelector<HTMLElement>('[data-hero-word="first"]')?.getBoundingClientRect();
+  const last = document.querySelector<HTMLElement>('[data-hero-word="last"]')?.getBoundingClientRect();
+  if (!first?.height || !last?.height) return;
+  const word = ({ x, y, height }: DOMRect): Word => ({ x, y: y + height * SPACE.karla.baseline, size: height });
+  return { first: word(first), last: word(last) };
+}
+
+export function approachName(start: { first: Word; last: Word }, target: ReturnType<typeof settledName>, reveal: number) {
+  if (!target) return start;
+  const t = 1 - (1 - Math.min(1, reveal / POWER.destination.settle)) ** 3;
+  const word = (a: Word, b: Word) => ({
+    x: mix(a.x, b.x, t),
+    y: mix(a.y, b.y, t),
+    size: mix(a.size, b.size, t),
+  });
+  return { first: word(start.first, target.first), last: word(start.last, target.last) };
+}
+
 export function printWord({ x, y, size }: Word) {
   return `translate(${x} ${y}) scale(${size / SIGNATURE.em})`;
 }

@@ -12,7 +12,7 @@ import type { OpeningProps } from "../Entrance";
 import { smooth, type SignatureLayout } from "../Entrance/signature";
 import { useOpeningFrame } from "../Entrance/useOpeningFrame";
 import { TravellingCounter, type DrawCounter } from "./TravellingCounter";
-import { advanceSplit, field, first, last, meterPose, opening, plateTransform, powerPose, printWord, scanPosition, spacePose } from "./motion";
+import { advanceSplit, approachName, field, first, last, meterPose, opening, plateTransform, powerPose, printWord, scanPosition, settledName, spacePose } from "./motion";
 import css from "./Power.module.css";
 
 const { em, ink, travel } = SIGNATURE;
@@ -30,7 +30,10 @@ export function PowerSpace(props: OpeningProps) {
 
 export default function Power({ space, ...props }: OpeningProps & { space?: boolean }) {
   const device = useFolioStudy()?.device;
-  const backdrop = space ? SPACE.signal.paper : travel.paper;
+  const target = useRef<ReturnType<typeof settledName>>(undefined);
+  const scene = props.destination === "scene";
+  const backdrop = scene ? POWER.destination.scene : props.destination ? POWER.destination.paper : space ? SPACE.signal.paper : travel.paper;
+  const inkRange = scene ? POWER.destination.clear : props.destination ? POWER.destination.ink : travel.ink;
   const meterStyle = {
     top: `${OFFSET.footer * 100}%`,
     letterSpacing: `${CONFIG.professionLabel.LETTER_SPACING}em`,
@@ -97,7 +100,12 @@ export default function Power({ space, ...props }: OpeningProps & { space?: bool
     if (prev.layout !== layout) plate.current!.setAttribute("transform", plateTransform(layout));
     else if (prev.reveal === reveal && prev.split === split) return;
 
-    const frame = space ? spacePose(layout, reveal, split, device) : powerPose(layout, reveal, split);
+    let frame;
+    if (props.destination) {
+      if (!target.current || prev.layout !== layout) target.current = scene ? undefined : settledName();
+      frame = approachName(spacePose(layout, 0, split, device), target.current, reveal);
+      if (scene) surface.current!.style.transform = "scaleY(" + (1 - smooth(reveal, ...POWER.destination.collapse)) + ")";
+    } else frame = space ? spacePose(layout, reveal, split, device) : powerPose(layout, reveal, split);
     given.current!.setAttribute("transform", printWord(frame.first));
     family.current!.setAttribute("transform", printWord(frame.last));
     prev.layout = layout;
@@ -109,7 +117,7 @@ export default function Power({ space, ...props }: OpeningProps & { space?: bool
       else raster.current!.style.opacity = String(1 - smooth(reveal, ...POWER.sweep));
     }
     if (prev.reveal < backdrop[1] && reveal >= backdrop[1]) screen.current!.dataset.locked = "";
-    surface.current!.style.opacity = String(1 - smooth(reveal, ...travel.ink));
+    surface.current!.style.opacity = String(1 - smooth(reveal, ...inkRange));
     paper.current!.style.opacity = String(1 - smooth(reveal, ...backdrop));
     prev.reveal = reveal;
   });

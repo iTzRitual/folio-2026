@@ -6,6 +6,7 @@ import type { LenisRef } from "lenis/react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { previewPacing, projectDirection } from "@/lib/projectGallery";
+import { entrySurface, linkPosition, rememberPlace, restoredPlace, resumePosition } from "@/lib/readingEntry";
 import { readingPosition, readingTarget, type ReadingPage } from "@/lib/readingPosition";
 import { focusEasing, focusTravel, sectionEasing, sectionTravel } from "@/lib/pageScrollMotion";
 import { DETAILS_SECTION_KEYS, type DetailsSectionKey } from "@/data/detailsContent";
@@ -52,6 +53,8 @@ export function usePageScrollRuntime({
   const projectIndex = study?.projectIndex;
   const page = useRef<ReadingPage | null>(null);
   const position = useRef(0);
+  const resume = useRef<{ url: string; y: number } | null>(null);
+  const loaded = useRef(false);
   const reading = useRef<{ page: ReadingPage; y: number } | null>(null);
   const restore = useRef<number | undefined>(undefined);
   const contactHold = study?.loopShader?.contactHold;
@@ -84,6 +87,15 @@ export function usePageScrollRuntime({
       if (fontsReady) {
         const previous = page.current;
         const current = { width: input.viewportWidth, height: input.viewportHeight, layout };
+        if (!loaded.current && location.pathname === "/") {
+          const place = restoredPlace();
+          if (place) {
+            const y = resumePosition(place, current, (width, height) => ({
+              width, height, layout: calculateDetailsLayout({ ...input, viewportWidth: width, viewportHeight: height }),
+            }));
+            resume.current = { url: place.url, y };
+          }
+        }
         const resized = previous && (previous.width !== current.width || previous.height !== current.height || previous.layout.overflow !== layout.overflow);
         if (device && resized && (previous.layout.projectStage.compact || layout.projectStage.compact ||
           previous.layout.projectStage.rail?.flow || layout.projectStage.rail?.flow) && !rootScrollLock.active) {
@@ -162,16 +174,15 @@ export function usePageScrollRuntime({
     ScrollTrigger.refresh();
   }, [overflowViewports]);
 
-  const moveTo = useCallback((section: DetailsSectionKey | undefined, offset: number, index?: number, reader?: { keyboard: boolean }) => {
+  const moveTo = useCallback((y: number, mode: "section" | "focus", heading?: DetailsSectionKey) => {
     const current = page.current;
     if (!enabled || !removeLoader || !current || rootScrollLock.active) return;
-    const y = section ? readingTarget(current, section, offset, index) : 0;
     const lenis = lenisRef.current?.lenis;
     const focus = () => {
-      if (!reader?.keyboard || !section) return;
+      if (!heading) return;
       requestAnimationFrame(() => {
         if (rootScrollLock.active || Math.abs(window.scrollY - y) > 2) return;
-        document.querySelector<HTMLElement>('h2[data-reading-section="' + section + '"]')?.focus({ preventScroll: true });
+        document.querySelector<HTMLElement>('h2[data-reading-section="' + heading + '"]')?.focus({ preventScroll: true });
       });
     };
     if (!lenis?.limit) {
@@ -183,14 +194,14 @@ export function usePageScrollRuntime({
     lenis.scrollTo(lenis.animatedScroll + distance, {
       programmatic: false,
       immediate: prefersReducedMotion || Math.abs(distance) < 1,
-      duration: reader ? sectionTravel(distance, current.height) : focusTravel(distance, current.height),
-      easing: reader ? sectionEasing : focusEasing,
+      duration: mode === "section" ? sectionTravel(distance, current.height) : focusTravel(distance, current.height),
+      easing: mode === "section" ? sectionEasing : focusEasing,
       onComplete: focus,
     });
   }, [enabled, removeLoader, prefersReducedMotion]);
 
   const openSection = useCallback((section: DetailsSectionKey, keyboard: boolean) => {
-    moveTo(section, 0, undefined, { keyboard });
+    if (page.current) moveTo(readingTarget(page.current, section), "section", keyboard ? section : undefined);
   }, [moveTo]);
 
   useEffect(() => {
@@ -202,8 +213,9 @@ export function usePageScrollRuntime({
       if (!anchor) return;
       const { readingSection, readingOffset, projectIndex } = anchor.dataset;
       const section = DETAILS_SECTION_KEYS.find(key => key === readingSection);
-      if (!section && readingSection !== "hero") return;
-      moveTo(section, Number(readingOffset ?? 0), projectIndex === undefined ? undefined : Number(projectIndex));
+      if (!page.current || (!section && readingSection !== "hero")) return;
+      const index = projectIndex === undefined ? undefined : Number(projectIndex);
+      moveTo(section ? readingTarget(page.current, section, Number(readingOffset ?? 0), index) : 0, "focus");
     };
     document.addEventListener("focusin", reveal);
     return () => document.removeEventListener("focusin", reveal);
@@ -315,11 +327,44 @@ export function usePageScrollRuntime({
     };
   }, [enabled, removeLoader, prefersReducedMotion, loopEnabled, onLoopFrame, overflowViewports, contactHold]);
 
+  const preparePage = useCallback(() => {
+    const current = page.current;
+    const lease = loaderScrollLeaseRef.current;
+    if (!current || !lease || location.pathname !== "/") return;
+    const top = resume.current?.url === location.href ? resume.current.y
+      : linkPosition(current, location.hash, history.state?.returnToProject);
+    if (!top) return;
+    lease.update(top);
+    if (Math.abs(window.scrollY - top) >= 1) window.scrollTo({ top, behavior: "instant" });
+    return entrySurface(current, top);
+  }, []);
+
   useEffect(() => {
-    if ("scrollRestoration" in window.history) {
-      window.history.scrollRestoration = "manual";
-    }
-    window.scrollTo(0, 0);
+    if (!enabled || !removeLoader) return;
+    loaded.current = true;
+    const save = () => {
+      if (page.current && location.pathname === "/") rememberPlace(page.current, projectIndex?.read() ?? -1);
+    };
+    const hidden = () => { if (document.hidden) save(); };
+    const jump = () => {
+      if (location.pathname !== "/" || !page.current) return;
+      const top = linkPosition(page.current, location.hash);
+      if (top !== undefined) moveTo(top, "section");
+    };
+    window.addEventListener("pagehide", save);
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("hashchange", jump);
+    return () => {
+      window.removeEventListener("pagehide", save);
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("hashchange", jump);
+    };
+  }, [enabled, removeLoader, projectIndex, moveTo]);
+
+  useLayoutEffect(() => {
+    const original = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    return () => { history.scrollRestoration = original; };
   }, []);
 
   useEffect(() => {
@@ -336,5 +381,5 @@ export function usePageScrollRuntime({
     };
   }, [enabled, removeLoader]);
 
-  return { lenisRef, overflowViewports, openSection };
+  return { lenisRef, overflowViewports, openSection, preparePage };
 }

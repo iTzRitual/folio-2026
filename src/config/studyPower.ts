@@ -7,6 +7,14 @@ export const POWER = {
   scan: [-.81, -.12, .73],
   sweep: [.035, .165],
   pitch: .023,
+  destination: {
+    settle: .47,
+    paper: [.355, .63],
+    ink: [.59, .735],
+    collapse: [.02, .38],
+    clear: [.22, .43],
+    scene: [.28, .72],
+  },
   line: { height: .32, opacity: .34 },
   counter: {
     size: .039,

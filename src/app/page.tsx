@@ -113,7 +113,7 @@ function Portfolio({ pathname, Scene = DynamicScene }: { pathname: string; Scene
         const desk = createDeskStop();
         return Scene === StudioScene ? withHeroArrival(desk) : desk;
     }, [Scene]);
-    const { lenisRef, overflowViewports, openSection } = usePageScrollRuntime({
+    const { lenisRef, overflowViewports, openSection, preparePage } = usePageScrollRuntime({
         enabled: !rendererFailed,
         loopEnabled,
         onLoopFrame: stop.afterScroll,
@@ -147,6 +147,7 @@ function Portfolio({ pathname, Scene = DynamicScene }: { pathname: string; Scene
                                     <Opening
                                         ref={loaderRef}
                                         ready={status === "ready" && fontsReady}
+                                        preparePage={preparePage}
                                         onPresent={present}
                                         onComplete={() => setRemoveLoader(true)}
                                     />
