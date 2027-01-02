@@ -5,7 +5,6 @@ import { useGLTF } from "@react-three/drei";
 import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type ReactNode } from "react";
 import * as THREE from "three";
 import { CONFIG } from "@/config/constants";
-import type { DetailsSectionKey } from "@/data/detailsContent";
 import { MonitorLogin } from "./Mobile/MonitorLogin";
 import { MonitorFocus } from "./Mobile/MonitorFocus";
 import { Wayfinding } from "./Wayfinding";
@@ -31,7 +30,7 @@ import type { DesktopFocus } from "@/lib/desktopFocus";
 import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { rootScrollLock } from "@/lib/rootScrollLock";
 import { useSceneCapabilities } from "@/context/SceneCapabilitiesContext";
-import { SceneJourneyContext } from "@/context/SceneJourneyContext";
+import { SceneJourneyContext, type ReadingDestination } from "@/context/SceneJourneyContext";
 import { useSceneMotion } from "@/context/SceneMotionContext";
 import { useTheme } from "@/context/ThemeContext";
 import { createWorkstationScrollbarController } from "@/lib/workstationScrollbar";
@@ -238,7 +237,9 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   const panelHost = useRef<HTMLDivElement>(null);
   const keyboardFocus = useRef<DesktopFocus | null>(null);
   const returnBridgeRef = useRef<DesktopReturn | null>(null);
-  const readerReturn = useRef<{ section: DetailsSectionKey; keyboard: boolean } | null>(null);
+  const [portfolioShortcut] = useState(() => process.env.NODE_ENV === "development" &&
+    typeof window !== "undefined" && new URLSearchParams(location.search).get("wayfinding") === "portfolio");
+  const readerReturn = useRef<{ section: ReadingDestination; keyboard: boolean } | null>(null);
   const returningFromReader = useRef(false);
   const previousRevealRef = useRef<number | null>(null);
   const sourceLoadStartedRef = useRef(false);
@@ -873,11 +874,32 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
     desktopController.switchTo(appId, prefersReducedMotion, desktopPresentation);
   };
 
+  const openSection = (section: ReadingDestination, keyboard: boolean) => {
+    if (readerReturn.current) return;
+    if (!framing.current.focused || prefersReducedMotion || !desktopPresentation.canPresent("safari")) {
+      focusMonitor(false);
+      journey?.openSection?.(section, keyboard);
+      return;
+    }
+    readerReturn.current = { section, keyboard };
+    if (!phoneReveal) switchToApp("safari");
+    else if (desktopController.activeApp) animateWindowTo(desktopController.activeApp, 1);
+  };
+
   const playClips = useCallback((selected: boolean) => {
     monitorState.inputMode = "LINE";
     monitorState.lineInput = selected ? "B" : "A";
     syncPlayStationSignal();
   }, [monitorState, syncPlayStationSignal]);
+
+  const returnToPortfolio = (keyboard: boolean) => {
+    if (!monitorHasSignal(monitorState)) {
+      monitorState.power = true;
+      monitorState.syncExternal = false;
+      playClips(false);
+    }
+    openSection("hero", keyboard);
+  };
 
   const commands: Partial<Record<string, (delta: number, origin?: Element | null) => void>> = {
     gaming: (delta, origin) => { if (delta <= CONFIG.monitor.TAP_SLOP) gaming.launch(origin); },
@@ -1730,7 +1752,8 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
   return (
     <group>
       {portrait && <MonitorFocus framing={framing} onFocus={focusMonitor} desktopHost={desktopHost} />}
-      {journey?.contact && journey.visit && <Wayfinding room={surfaceGroupRef} framing={framing} />}
+      {journey?.contact && journey.visit && <Wayfinding room={surfaceGroupRef} framing={framing}
+        onPortfolio={portfolioShortcut ? returnToPortfolio : undefined} />}
       {journey?.contact && <RecordCollection room={surfaceGroupRef} framing={framing} portrait={portrait} gaming={gaming} />}
       {journey?.contact && <SpeakerControls room={surfaceGroupRef} framing={framing} contact={journey.contact} />}
       <SceneHints room={surfaceGroupRef} portrait={portrait} />
@@ -1748,16 +1771,7 @@ export function WorkstationScene({ children, readyRef, previewRef, loopView, red
       <MonitorKeyboard framing={framing} portrait={portrait} panelHost={panelHost} monitor={monitorState}
         desktop={desktopController} capture={capture} sources={sourceManifestRef} playClips={playClips}
         host={desktopHost} focusRef={keyboardFocus} commands={commands} runAction={runAction}
-        openSection={(section, keyboard) => {
-          if (prefersReducedMotion || !desktopPresentation.canPresent("safari")) {
-            focusMonitor(false);
-            journey?.openSection?.(section, keyboard);
-            return;
-          }
-          readerReturn.current = { section, keyboard };
-          if (phoneReveal) animateWindowTo("reader", 1);
-          else switchToApp("safari");
-        }}
+        openSection={openSection}
         minimize={app => animateWindowTo(app, 1)} close={closeWindow} onSignal={syncPlayStationSignal}
         controlsScale={desktop.safariControlsScale} />
       <group ref={pageGroupRef}>

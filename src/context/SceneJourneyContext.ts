@@ -8,9 +8,12 @@ import type { LoopView } from "@/components/Workstation/LoopView";
 import type { RecordFrame } from "@/config/recordFrame";
 import type { DebugSettings } from "@/config/debugSettings";
 
+export type ReadingDestination = DetailsSectionKey | "hero";
+
 export type Journey = {
   frame: (camera: PerspectiveCamera, crt: ReturnType<typeof getCRTReferenceFrame>, settings: DebugSettings, width: number, portrait: boolean, delta: number) => void;
-  openSection?: (section: DetailsSectionKey, keyboard: boolean) => void;
+  openSection?: (section: ReadingDestination, keyboard: boolean) => void;
+  returningToHero?: RefObject<boolean>;
   visit?: (stage: "bio" | "desk" | "cv" | "home", immediate?: boolean) => void;
   deskLock?: RefObject<RootScrollLockLease | null>;
   contact?: {

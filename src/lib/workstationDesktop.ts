@@ -96,7 +96,7 @@ export class WorkstationDesktop {
     if (this.pending) return !phone && this.pending === "safari" ? "minimizing" : "cancelled";
     if (phone) {
       if (!this.active) return "ready";
-      return this.active === "reader" && this.windows.reader.animation?.to === 1 ? "minimizing" : "cancelled";
+      return this.windows[this.active].animation?.to === 1 ? "minimizing" : "cancelled";
     }
     if (this.active !== "safari" || this.windows.safari.animation?.to === 1) return "cancelled";
     return this.openApp === "safari" ? "ready" : "restoring";

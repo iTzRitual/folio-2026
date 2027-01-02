@@ -11,6 +11,7 @@ import { isCaseStudyActive } from "@/lib/caseStudyStage";
 import { portraitDesk } from "@/lib/mobileComposition";
 import { rootScrollLock, subscribeRootScrollLock } from "@/lib/rootScrollLock";
 import { actionProjection } from "../Workstation/actionProjection";
+import command from "../Workstation/action.module.css";
 import { SceneAction } from "../Workstation/SceneAction";
 import { cabinetAnchor } from "./cabinet";
 import { crossingFocus, tabCrossing, type Crossing } from "./keyboard";
@@ -19,7 +20,8 @@ import styles from "./wayfinding.module.css";
 
 type Props = {
   room: RefObject<Group | null>;
-  framing: RefObject<{ active: boolean; focused: boolean; zoom: number }>;
+  framing: RefObject<{ active: boolean; focused: boolean; zoom: number; controls: boolean }>;
+  onPortfolio?: (keyboard: boolean) => void;
 };
 
 const origin = (): [number, number] => [0, 0];
@@ -28,7 +30,7 @@ const enterLabel = "View music cabinet";
 const exitLabel = "Back to desk";
 const hitArea = { "--range": W.RADIUS + "px", "--release": W.RELEASE_RADIUS + "px", "--touch": W.TOUCH_RADIUS + "px" } as CSSProperties;
 
-export function Wayfinding({ room, framing }: Props) {
+export function Wayfinding({ room, framing, onPortfolio }: Props) {
   const journey = useContext(SceneJourneyContext);
   const contact = journey?.contact;
   const motion = useFolioStudy()?.passage?.motion;
@@ -48,6 +50,10 @@ export function Wayfinding({ room, framing }: Props) {
   function go(stage: "desk" | "cv" | "cabinet" | "home", keyboard: boolean) {
     if (!contact || rootScrollLock.active || isCaseStudyActive()) return;
     pending.current = keyboard ? stage : null;
+    if (stage === "home" && onPortfolio) {
+      onPortfolio(keyboard);
+      return;
+    }
     if (stage === "cabinet" || (stage === "desk" && contact.cabinet.ready)) {
       contact.cabinet.approach(stage === "cabinet");
       return;
@@ -148,9 +154,11 @@ export function Wayfinding({ room, framing }: Props) {
   useFrame(({ camera, size }) => {
     if (!contact || !cue.current || !back.current) return;
     const lens = framing.current;
-    const visible = !!room.current?.visible && !rootScrollLock.active && !isCaseStudyActive() && !lens.focused && !lens.zoom &&
+    const available = !!room.current?.visible && !rootScrollLock.active && !isCaseStudyActive() &&
       !motion?.covered && motion?.phase !== "open" && !loopProgressRef.current;
+    const visible = available && !lens.focused && !lens.zoom;
     const desk = visible && lens.active && contact.progress === 0;
+    const showHome = desk || (!!onPortfolio && available && lens.active && lens.focused && !lens.controls);
     const reading = visible && contact.progress === 1 && !contact.exitView && contact.messages?.current?.dataset.open !== "true";
     const resting = visible && contact.cabinet.ready;
     if (resting && room.current) {
@@ -167,7 +175,7 @@ export function Wayfinding({ room, framing }: Props) {
     const button = cue.current;
     const exit = back.current;
     if (button.hidden === desk) button.hidden = !desk;
-    if (home.current && home.current.hidden === desk) home.current.hidden = !desk;
+    if (home.current && home.current.hidden === showHome) home.current.hidden = !showHome;
     if (exit.hidden === (reading || resting)) exit.hidden = !reading && !resting;
     if (desk && room.current) place(button, room.current, camera, size.width, size.height);
     if (reading || resting) {
@@ -232,7 +240,15 @@ export function Wayfinding({ room, framing }: Props) {
       hidden onClick={event => go("desk", !event.detail)}>
       <Direction label="Desk" caption={exitLabel} right />
     </SceneAction>
-    <button ref={home} type="button" className="keyboard-passage font-karla" data-studio-return="" hidden
-      aria-keyshortcuts="Escape" onClick={() => go("home", true)}>Back to portfolio</button>
+    <button ref={home} type="button" className={onPortfolio ? `${command.action} ${styles.portfolio}` : "keyboard-passage font-karla"}
+      data-studio-return="" hidden aria-label="Back to portfolio" aria-keyshortcuts={onPortfolio ? undefined : "Escape"}
+      onClick={event => go("home", !onPortfolio || !event.detail)}>
+      {onPortfolio ? <span className={command.bracket}>
+        <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <path d="M8 14V2M2.5 7.5 8 2l5.5 5.5" />
+        </svg>
+        Portfolio
+      </span> : "Back to portfolio"}
+    </button>
   </>, document.body)}</Html>;
 }

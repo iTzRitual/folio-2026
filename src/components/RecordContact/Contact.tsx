@@ -60,6 +60,7 @@ export function RecordContact({ children, pathname, openSection, stop, lenisRef,
   const room = useRef<HTMLDivElement>(null);
   const travel = useRef<HTMLDivElement>(null);
   const deskLock = useRef<RootScrollLockLease | null>(null);
+  const returningToHero = useRef(false);
   const phoneLock = useRef<RootScrollLockLease | null>(null);
   const reduced = usePrefersReducedMotion();
   const previewMessages = pathname === "/lab/messages" || pathname === "/lab/hands";
@@ -81,13 +82,14 @@ export function RecordContact({ children, pathname, openSection, stop, lenisRef,
     } else moveScene(lenis, stops, stage);
   }, [reduced, lenisRef]);
   const value = useMemo<Journey>(() => ({
-    ...journey, visit, deskLock,
+    ...journey, visit, deskLock, returningToHero,
     openSection(section, keyboard) {
       stop.resetGesture();
       openSection(section, keyboard);
     },
   }), [journey, visit, openSection, stop]);
   const onScroll = useCallback<DeskStop["nativeScroll"]>(lenis => {
+    returningToHero.current = !!lenis.isScrolling && lenis.userData.returningToHero === true;
     stop.nativeScroll(lenis);
     const scene = room.current;
     if (scene?.inert && lenis.actualScroll < lenis.dimensions.height) scene.inert = false;

@@ -9,7 +9,8 @@ import { previewPacing, projectDirection } from "@/lib/projectGallery";
 import { entrySurface, linkPosition, restoredPlace, resumePosition, trackReading } from "@/lib/readingEntry";
 import { readingPosition, readingTarget, type ReadingPage } from "@/lib/readingPosition";
 import { focusEasing, focusTravel, sectionEasing, sectionTravel } from "@/lib/pageScrollMotion";
-import { DETAILS_SECTION_KEYS, type DetailsSectionKey } from "@/data/detailsContent";
+import { DETAILS_SECTION_KEYS } from "@/data/detailsContent";
+import type { ReadingDestination } from "@/context/SceneJourneyContext";
 import { calculateDetailsLayout, calculateDetailsOverflowViewports } from "@/lib/detailsLayout";
 import { scrollTimeline } from "@/lib/scrollLoop";
 import { useFolioStudy } from "@/context/FolioStudyContext";
@@ -176,12 +177,12 @@ export function usePageScrollRuntime({
     ScrollTrigger.refresh();
   }, [overflowViewports]);
 
-  const moveTo = useCallback((y: number, mode: "section" | "focus", heading?: DetailsSectionKey) => {
+  const moveTo = useCallback((y: number, mode: "section" | "focus", heading?: ReadingDestination) => {
     const current = page.current;
     if (!enabled || !removeLoader || !current || rootScrollLock.active) return;
     const lenis = lenisRef.current?.lenis;
     const focus = () => {
-      if (!heading) return;
+      if (!heading || heading === "hero") return;
       requestAnimationFrame(() => {
         if (rootScrollLock.active || Math.abs(window.scrollY - y) > 2) return;
         document.querySelector<HTMLElement>('h2[data-reading-section="' + heading + '"]')?.focus({ preventScroll: true });
@@ -195,6 +196,7 @@ export function usePageScrollRuntime({
     const distance = y - lenis.scroll;
     lenis.scrollTo(lenis.animatedScroll + distance, {
       programmatic: false,
+      userData: heading === "hero" ? { returningToHero: true } : undefined,
       immediate: prefersReducedMotion || Math.abs(distance) < 1,
       duration: mode === "section" ? sectionTravel(distance, current.height) : focusTravel(distance, current.height),
       easing: mode === "section" ? sectionEasing : focusEasing,
@@ -202,8 +204,9 @@ export function usePageScrollRuntime({
     });
   }, [enabled, removeLoader, prefersReducedMotion]);
 
-  const openSection = useCallback((section: DetailsSectionKey, keyboard: boolean) => {
-    if (page.current) moveTo(readingTarget(page.current, section), "section", keyboard ? section : undefined);
+  const openSection = useCallback((section: ReadingDestination, keyboard: boolean) => {
+    if (section === "hero") moveTo(0, "section", "hero");
+    else if (page.current) moveTo(readingTarget(page.current, section), "section", keyboard ? section : undefined);
   }, [moveTo]);
 
   useEffect(() => {

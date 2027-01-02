@@ -18,6 +18,19 @@
 
 .cue[hidden], .sleeve[hidden], :global(body:has(dialog[data-collection][open])) :is(.cue, .sleeve) { display: none }
 
+.portfolio {
+  position: fixed;
+  z-index: 31;
+  top: max(1.2dvh, 6px, env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+}
+:global(body:has([data-gaming])) .portfolio { display: none }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .portfolio svg { transition: transform 160ms ease-out }
+  .portfolio:hover svg { transform: translateY(-2px) }
+}
+
 .cue {
   z-index: 31;
   translate: -50% -50%;

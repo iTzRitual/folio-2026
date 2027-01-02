@@ -6,6 +6,7 @@ import { LINK_ARROW_URL, useColorTexture } from "@/hooks/useColorTexture";
 import gsap from "gsap";
 import {
   useCallback,
+  useContext,
   useMemo,
   useRef,
   useState,
@@ -17,6 +18,7 @@ import type { Group, Mesh } from "three";
 import * as THREE from "three";
 import { CONFIG } from "../../config/constants";
 import { useSweptColor, type ThemeRole } from "@/context/ThemeContext";
+import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { caseStudyStage } from "@/lib/caseStudyStage";
 import { curlFadePowerShader, curlRowTransform } from "@/lib/detailsCurl";
 import {
@@ -127,6 +129,7 @@ export function DetailsLink({
   const hoveredRef = useRef(false);
   const plateShownRef = useRef(false);
   const reading = useDesktopRevealStudy()?.reading;
+  const returningToHero = useContext(SceneJourneyContext)?.returningToHero;
   const plateElapsed = useRef(0);
   const restHexRef = useRef("");
   const activeHexRef = useRef("");
@@ -134,7 +137,7 @@ export function DetailsLink({
 
   const { groupRef, twinRef } = useCurlFade<HTMLDivElement>(
     (visibility, delta) => {
-      let shown = plateShownRef.current ? 1 : 0;
+      let shown = plateShownRef.current || returningToHero?.current ? 1 : 0;
       if (reading && !plateShownRef.current && startTrigger &&
         (plateElapsed.current > 0 || visibility >= CONFIG.detailsReveal.MIN_VISIBLE_OPACITY)) {
         plateElapsed.current += Math.min(delta, CONFIG.detailsReveal.MAX_FRAME_DELTA);

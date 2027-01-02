@@ -2,11 +2,12 @@
 
 import { PortfolioHtml } from "../PortfolioHtml";
 import { Text } from "@react-three/drei";
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Mesh } from "three";
 import * as THREE from "three";
 import { DETAILS_SECTION_HEADINGS, type DetailsSectionKey } from "@/data/detailsContent";
 import { CONFIG } from "@/config/constants";
+import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { useSweptColor, type ThemeRole } from "@/context/ThemeContext";
 import { applyCurlShader } from "@/lib/detailsCurl";
 import { readTextBounds, sameTextBounds, type TextBounds } from "@/lib/textBounds";
@@ -72,6 +73,7 @@ export function DetailsText({
   const [skipWipe, setSkipWipe] = useState(false);
 
   const study = useDesktopRevealStudy();
+  const returningToHero = useContext(SceneJourneyContext)?.returningToHero;
   const reading = study?.reading;
   const reveal = useMemo(() => reading?.createInk(), [reading]);
   const elapsed = useRef(0);
@@ -97,6 +99,10 @@ export function DetailsText({
       } else {
         mesh.clipRect = null;
       }
+      return;
+    }
+    if (returningToHero?.current && !reveal) {
+      ink.opacity = 1;
       return;
     }
     if (reveal && !shownRef.current) {

@@ -58,6 +58,9 @@ export function createDeskStop() {
   function virtualScroll(data: VirtualScrollData, lenis?: Lenis) {
     const { event, deltaY } = data;
     if (event.target instanceof Element && event.target.closest("[data-lenis-prevent]")) return true;
+    if ((deltaY || event.type === "touchstart") && !event.ctrlKey && !rootScrollLock.active && lenis?.userData?.returningToHero) {
+      lenis.scrollTo(lenis.animatedScroll, { immediate: true, programmatic: false });
+    }
     if (event.type !== "wheel" || !deltaY || event.ctrlKey || !Number.isFinite(top) || rootScrollLock.active) return true;
     touchUntil = 0;
     const limit = lenis?.options.infinite ? lenis.limit : 0;

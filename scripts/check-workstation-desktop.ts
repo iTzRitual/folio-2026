@@ -258,6 +258,14 @@ for (const phone of [false, true]) {
   assert.equal(visible.reader, false);
   desktop.switchTo("finder", false, presentation);
   assert.equal(phase(), "cancelled");
+  if (phone) {
+    advance();
+    desktop.animateTo("finder", 1, false, presentation);
+    advance(duration / 2);
+    assert.equal(phase(), "minimizing");
+    advance(duration / 2);
+    assert.equal(phase(), "ready");
+  }
 }
 
 function revealFixture() {

@@ -17,6 +17,7 @@ import { curlDropOpacity, curlRiseOpacity } from "@/lib/detailsCurl";
 import { CONFIG } from "@/config/constants";
 import { STUDY_REVEAL } from "@/config/studyReveal";
 import { useHeroLayout } from "@/context/HeroLayoutContext";
+import { SceneJourneyContext } from "@/context/SceneJourneyContext";
 import { mobileComposition } from "@/lib/mobileComposition";
 import { useDesktopRevealStudy } from "./useCurlFade";
 import { roundedCurlShader } from "@/lib/revealBlockShader";
@@ -93,6 +94,7 @@ function LineWipe({
     renderOrder = 0,
 }: CurlRevealBlockProps & { finish: (done: true) => void }) {
     const prefersReducedMotion = usePrefersReducedMotion();
+    const returningToHero = useContext(SceneJourneyContext)?.returningToHero;
     const brisk = !!useDesktopRevealStudy();
     const lead = brisk ? Math.min(delay * STUDY_REVEAL.lead, STUDY_REVEAL.maxDelay) : delay;
     const write = brisk ? Math.min(duration, STUDY_REVEAL.cover) : duration;
@@ -121,6 +123,10 @@ function LineWipe({
     useFrame((_, delta) => {
         const mesh = meshRef.current;
         if (!mesh) return;
+        if (returningToHero?.current) {
+            mesh.visible = false;
+            return;
+        }
         const state = playhead.current;
         const settings = CONFIG.detailsReveal;
         const dt = Math.min(delta, settings.MAX_FRAME_DELTA);
